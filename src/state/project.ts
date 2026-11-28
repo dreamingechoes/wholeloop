@@ -1,0 +1,82 @@
+// Turns a run's events into its current state. Pure, so phases are easy to test and every reader
+// (terminal, skills, a future app) gets the same answer from the same log.
+import type { CheckResult, RunEvent } from './events.js'
+
+export type Phase = 'planning' | 'approved' | 'building' | 'blocked' | 'committed' | 'in review'
+
+export interface RunState {
+  id: string
+  repo: string
+  slug: string
+  phase: Phase
+  specHash: string | null
+  branch: string | null
+  base: string | null
+  attempts: number
+  limit: number | null
+  lastCheck: { attempt: number; passed: boolean; tree: string; checks: CheckResult[] } | null
+  commit: string | null
+  pr: { url: string; number: number } | null
+  updatedAt: string
+}
+
+export function projectRun(events: readonly RunEvent[]): RunState | null {
+  const first = events[0]
+  if (!first || first.type !== 'plan.started') return null
+  const state: RunState = {
+    id: first.run,
+    repo: first.repo,
+    slug: first.slug,
+    phase: 'planning',
+    specHash: null,
+    branch: null,
+    base: null,
+    attempts: 0,
+    limit: null,
+    lastCheck: null,
+    commit: null,
+    pr: null,
+    updatedAt: first.at,
+  }
+  for (const event of events) {
+    state.updatedAt = event.at
+    switch (event.type) {
+      case 'plan.approved':
+        state.specHash = event.hash
+        state.phase = 'approved'
+        break
+      case 'build.started':
+        state.branch = event.branch
+        state.base = event.base
+        state.limit = event.limit
+        state.phase = 'building'
+        break
+      case 'check.recorded':
+        state.attempts = Math.max(state.attempts, event.attempt)
+        state.lastCheck = {
+          attempt: event.attempt,
+          passed: event.passed,
+          tree: event.tree,
+          checks: event.checks,
+        }
+        break
+      case 'build.committed':
+        state.commit = event.commit
+        state.phase = 'committed'
+        break
+      case 'pr.opened':
+        state.pr = { url: event.url, number: event.number }
+        state.phase = 'in review'
+        break
+    }
+  }
+  if (
+    state.phase === 'building' &&
+    state.lastCheck &&
+    !state.lastCheck.passed &&
+    state.limit !== null &&
+    state.attempts >= state.limit
+  )
+    state.phase = 'blocked'
+  return state
+}

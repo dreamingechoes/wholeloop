@@ -1,0 +1,93 @@
+// wl status: where every piece of work is. Its JSON form is the stable interface for skills,
+// scripts and a future desktop app, so fields are only ever added (#17).
+import { existsSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { parse } from '../cli/args.js'
+import type { Command } from '../cli/commands.js'
+import { EXIT } from '../cli/errors.js'
+import { printJson } from '../cli/output.js'
+import { repoRoot } from '../shared/git.js'
+import { storeRoot } from './location.js'
+import type { Phase, RunState } from './project.js'
+import { listRuns } from './runs.js'
+
+export type StatusPhase = Phase | 'missing'
+export type StatusRun = Omit<RunState, 'phase'> & { phase: StatusPhase }
+
+export function statusRuns(runs: RunState[], exists: (path: string) => boolean): StatusRun[] {
+  return runs.map((run) => (exists(run.repo) ? run : { ...run, phase: 'missing' }))
+}
+
+export function describe(run: StatusRun): string {
+  const failing = run.lastCheck?.checks.filter((check) => !check.passed).map((check) => check.name)
+  const attempt = `attempt ${run.attempts} of ${run.limit ?? '?'}`
+  switch (run.phase) {
+    case 'planning':
+      return 'spec in progress'
+    case 'approved':
+      return `ready to build: /wl-build ${run.slug}`
+    case 'building':
+      if (!run.lastCheck) return 'implementing, no checks run yet'
+      return run.lastCheck.passed
+        ? `${attempt}, checks passing`
+        : `${attempt}, ${failing?.join(', ') || 'checks'} failing`
+    case 'blocked':
+      return `attempt limit reached, ${failing?.join(', ') || 'checks'} failing`
+    case 'committed':
+      return `commit ${run.commit?.slice(0, 7)}, ready for a pull request: wl pr ${run.slug}`
+    case 'in review':
+      return run.pr?.url ?? 'pull request open'
+    case 'missing':
+      return 'repository not found'
+  }
+}
+
+export function formatRuns(runs: StatusRun[], grouped: boolean): string {
+  const width = Math.max(4, ...runs.map((run) => run.slug.length))
+  const phaseWidth = Math.max(...runs.map((run) => run.phase.length))
+  const line = (run: StatusRun) =>
+    `${run.slug.padEnd(width)}  ${run.phase.padEnd(phaseWidth)}  ${describe(run)}`
+  if (!grouped) return runs.map(line).join('\n')
+  const home = homedir()
+  const byRepo = new Map<string, StatusRun[]>()
+  for (const run of runs) byRepo.set(run.repo, [...(byRepo.get(run.repo) ?? []), run])
+  return [...byRepo]
+    .map(([repo, list]) => {
+      const shown = repo.startsWith(`${home}/`) ? `~${repo.slice(home.length)}` : repo
+      return [shown, ...list.map((run) => `  ${line(run)}`)].join('\n')
+    })
+    .join('\n\n')
+}
+
+export const statusCommand: Command = {
+  summary: 'Show where each piece of work is',
+  async run(args, io) {
+    const { values } = parse(
+      args,
+      { all: { type: 'boolean' }, json: { type: 'boolean' } },
+      'wl status [--all] [--json]',
+    )
+    const store = storeRoot(io.env)
+    const root = values.all ? null : repoRoot(io.cwd)
+    const all = values.all === true || root === null
+    const runs = statusRuns(listRuns(store, all ? {} : { repo: root ?? '' }), existsSync)
+    if (values.json) {
+      printJson(io, 'wholeloop/status@1', { scope: all ? 'all' : 'repository', runs })
+      return EXIT.ok
+    }
+    if (!runs.length) {
+      io.out(
+        all
+          ? 'No work recorded yet. Start with /wl-plan <idea>.'
+          : 'No work in this repository yet. Start with /wl-plan <idea>.',
+      )
+      return EXIT.ok
+    }
+    // Open work first: anything not yet in a pull request, most recent first.
+    const order = (run: StatusRun) => (run.phase === 'in review' || run.phase === 'missing' ? 1 : 0)
+    runs.sort((a, b) => order(a) - order(b) || b.updatedAt.localeCompare(a.updatedAt))
+    if (!values.all && root === null) io.out('Not inside a git repository; showing all work.\n')
+    io.out(formatRuns(runs, all))
+    return EXIT.ok
+  },
+}

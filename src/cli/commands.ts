@@ -1,4 +1,6 @@
-// The registry of wl commands. Each later command adds one entry; help is generated from it.
+// The registry of wl commands. Each command lives with its feature and is listed here once;
+// help is generated from this table.
+import { statusCommand } from '../state/status.js'
 import type { Io } from './io.js'
 
 export interface Command {
@@ -7,4 +9,6 @@ export interface Command {
   run(args: string[], io: Io): Promise<number>
 }
 
-export const COMMANDS: Record<string, Command> = {}
+export const COMMANDS: Record<string, Command> = {
+  status: statusCommand,
+}

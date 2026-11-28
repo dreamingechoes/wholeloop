@@ -1,0 +1,35 @@
+// The events a run records. They are the only source of truth about where a piece of work is;
+// everything shown to people or to an app is derived from them by projectRun.
+export interface CheckResult {
+  name: string
+  passed: boolean
+}
+
+interface Base {
+  schema: 'wholeloop/event@1'
+  at: string
+  run: string
+  repo: string
+}
+
+export type RunEvent = Base &
+  (
+    | { type: 'plan.started'; slug: string }
+    | { type: 'plan.approved'; hash: string }
+    | { type: 'build.started'; branch: string; base: string; limit: number }
+    | {
+        type: 'check.recorded'
+        attempt: number
+        passed: boolean
+        tree: string
+        checks: CheckResult[]
+      }
+    | { type: 'build.committed'; commit: string }
+    | { type: 'pr.opened'; url: string; number: number }
+  )
+
+export type EventType = RunEvent['type']
+
+/** The fields a caller supplies; the store fills in schema, time, run and repository. */
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
+export type NewEvent = DistributiveOmit<RunEvent, 'schema' | 'at' | 'run' | 'repo'>
