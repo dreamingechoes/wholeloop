@@ -1,0 +1,50 @@
+// Dispatches argv to a command and turns failures into the documented exit codes.
+import { VERSION } from '../version.js'
+import { COMMANDS } from './commands.js'
+import { CliError, EXIT } from './errors.js'
+import type { Io } from './io.js'
+
+export function helpText(): string {
+  const names = Object.keys(COMMANDS).sort()
+  const width = Math.max(8, ...names.map((name) => name.length))
+  const lines = [
+    'wl: take an idea to a reviewed pull request with a coding agent.',
+    '',
+    'Usage: wl <command> [options]',
+    '',
+    'Commands:',
+    ...names.map((name) => `  ${name.padEnd(width)}  ${COMMANDS[name]?.summary ?? ''}`),
+    '',
+    'Options:',
+    `  ${'--help'.padEnd(width)}  Show this help`,
+    `  ${'--version'.padEnd(width)}  Show the version`,
+  ]
+  return lines.join('\n')
+}
+
+export async function run(argv: string[], io: Io): Promise<number> {
+  const [first, ...rest] = argv
+  if (first === undefined || first === '--help' || first === '-h' || first === 'help') {
+    io.out(helpText())
+    return EXIT.ok
+  }
+  if (first === '--version' || first === '-v') {
+    io.out(VERSION)
+    return EXIT.ok
+  }
+  const command = COMMANDS[first]
+  if (!command) {
+    io.err(`Unknown command "${first}". Run wl --help.`)
+    return EXIT.usage
+  }
+  try {
+    return await command.run(rest, io)
+  } catch (error) {
+    if (error instanceof CliError) {
+      io.err(error.message)
+      return error.code
+    }
+    io.err(`Unexpected failure: ${error instanceof Error ? error.message : String(error)}`)
+    return EXIT.unexpected
+  }
+}

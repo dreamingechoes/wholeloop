@@ -1,0 +1,48 @@
+{
+  "name": "wholeloop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Take an idea to a reviewed pull request with a coding agent, through a short loop verified by your project's own checks.",
+  "license": "MIT",
+  "author": "Iván González Sáiz",
+  "type": "module",
+  "bin": {
+    "wl": "dist/wl.mjs",
+    "wholeloop": "dist/wl.mjs"
+  },
+  "files": [
+    "dist",
+    "skills",
+    "adapters"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dreamingechoes/wholeloop.git"
+  },
+  "homepage": "https://github.com/dreamingechoes/wholeloop#readme",
+  "bugs": {
+    "url": "https://github.com/dreamingechoes/wholeloop/issues"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "test": "vitest run",
+    "check": "node scripts/check.mjs",
+    "prepare": "node scripts/install-hooks.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@types/node": "22.20.7",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "allowScripts": {
+    "esbuild": false
+  }
+}
