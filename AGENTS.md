@@ -1,0 +1,60 @@
+# AGENTS.md: working on wholeloop
+
+wholeloop takes an idea to a reviewed pull request: plan a spec, build it against the target
+repository's own checks, commit exactly what passed, open a pull request. Read issue #1 first.
+
+## Where things are
+
+- `src/` the `wl` core (TypeScript). `skills/` client-neutral skills. `adapters/<client>/` the only
+  place that may know about a specific client. `measure/` live measurement, not shipped.
+- Plans, tasks and decisions are GitHub issues, milestones and the wholeloop Project. Read an issue
+  with `gh issue view <n>`. Decisions carry the `type: decision` label.
+
+## How to work an issue
+
+1. Take the next issue in Todo, in the current milestone, whose dependencies are closed. Move it to
+   In progress.
+2. Read the whole issue, the decisions it links and the code it touches before writing anything.
+3. Deliver it end to end: code, tests and any README change in the same change.
+4. Run `npm run check`. Trust only its final `CHECK PASS` or `CHECK FAIL` line.
+5. Tick the acceptance criteria. Close the issue with a comment saying what was verified and how.
+6. If the issue turns out too large or unclear, split it or ask in a comment before coding.
+   If a choice changes a decision, open a new `type: decision` issue that links the old one.
+
+## Code
+
+- TypeScript strict, ESM, Node >= 22. No runtime dependencies without a reason in the commit body.
+- Small modules with one responsibility. Keep I/O (filesystem, processes, git, gh) at the edges, in
+  `src/shared/` helpers or a command's entry point, so the logic stays pure and testable.
+- Every module starts with a one- or two-line comment saying why it exists. Comments explain
+  constraints and rejected alternatives, never what the code already says.
+- Every command supports `--json`, printing one object with a `schema` field such as
+  `wholeloop/check@1`. Human output is short. Errors say what to do next.
+- Exit codes: 0 success, 1 negative result, 2 usage error, 3 refused precondition, 4 unexpected.
+- Never trust the agent's own report: anything that claims success reads it from recorded state.
+- Only `wl` writes the per-user store, and only through `src/state/` (#6, #17).
+
+## Skills
+
+- `skills/<name>/SKILL.md`, at most 80 lines, front matter `name` and `description`.
+- Client-neutral wording. Each `wl` call is one plain command: no pipes, heredocs, `cd`, `&&`, or
+  variable assignments, so a single permission rule covers it.
+- The agent edits files with its normal editing tools and never writes JSON for the core.
+
+## Tests
+
+- Vitest. Table-driven where there are several cases. Real temporary directories and git
+  repositories over mocks. Replace `gh` and client binaries with small fixture scripts on PATH.
+- The gate (`npm run check`) must stay under one minute. Live measurement is never part of it.
+
+## Commits
+
+- Conventional Commits: `<type>(<scope>): <description>`, imperative, lowercase, no period, subject
+  at most 72 characters. The body says why, what was rejected and how it was verified.
+- Reference the issue: `Closes #n` or `Refs #n`.
+- No attribution to tools or assistants, no backticks or `$(...)` in messages.
+- Never bypass the pre-push hook.
+
+## Writing
+
+- English for everything in the repository and in issues. Plain, direct sentences.

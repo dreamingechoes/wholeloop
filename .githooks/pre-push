@@ -1,0 +1,6 @@
+#!/bin/sh
+# Blocks a push when the local gate fails; CI does not run while the repository is private (#3).
+if ! npm run check --silent; then
+  echo "Run npm run check to see the failure." >&2
+  exit 1
+fi
