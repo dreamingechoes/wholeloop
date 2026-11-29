@@ -32,6 +32,10 @@ const skillFiles = () =>
   )
 const skillNames = () => Object.keys(SKILLS).sort()
 
+/** "a", "a and b", "a, b and c". */
+export const englishList = (items: string[]) =>
+  items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : (items[0] ?? '')
+
 function context(io: Io): AdapterContext {
   return { home: io.env.HOME || homedir(), env: io.env, root: repoRoot(io.cwd) }
 }
@@ -112,7 +116,7 @@ export const installCommand: Command = {
       )
       return EXIT.refused
     }
-    const names = skillNames().join(' and ')
+    const names = englishList(skillNames())
     const lines =
       result.status === 'already installed'
         ? [`Already installed: ${names} for ${adapter.label} (${scope} scope).`]

@@ -1,6 +1,8 @@
 // wl build start | finish | commit: the build half of the loop (#10). The agent edits files; these
 // commands own the branch, the limits and the commit, and report only recorded results.
 
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { detectOrRefuse } from '../check/command.js'
 import {
   approvalsLevel,
@@ -18,6 +20,7 @@ import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { branchName, DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
 import { parseSpec } from '../plan/spec.js'
+import { specPath } from '../plan/workspace.js'
 import {
   branchExists,
   currentBranch,
@@ -181,6 +184,15 @@ function prepareConfigCommit(root: string, checks: Check[], slug: string) {
   return { tree, message: hooked.message }
 }
 
+/** Writes the change a commit of `tree` would add, and returns the file's path. */
+function writeChange(root: string, slug: string, tree: string): string {
+  const file = `${dirname(specPath(root, slug))}/change.diff`
+  mkdirSync(dirname(file), { recursive: true })
+  const diff = git(root, ['diff', '--stat', '--patch', '--no-renames', 'HEAD', tree])
+  writeFileSync(file, diff ? `${diff}\n` : '')
+  return file
+}
+
 async function finish(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(args, { json: { type: 'boolean' } }, USAGE, true)
   const { root, store, run } = loadRun(io, positionals[0], USAGE)
@@ -199,6 +211,9 @@ async function finish(args: string[], io: Io): Promise<number> {
     current,
     readRunFile(store, run.id, 'spec.md') ?? '',
   )
+  // Exactly what a commit would hold, next to the spec, so /wl-review reads it without running
+  // git (#66). The work folder is never committed.
+  const diffFile = writeChange(root, run.slug, current)
   const passed = Boolean(last?.passed) && !changedSince
   if (values.json) {
     printJson(io, 'wholeloop/build-finish@1', {
@@ -211,6 +226,7 @@ async function finish(args: string[], io: Io): Promise<number> {
       lastCheck: last,
       criteria: last?.criteria ?? [],
       diffStat: changes.stat,
+      changeFile: diffFile,
       files: changes.files,
       attention,
       otherCommits: others,
@@ -236,7 +252,7 @@ async function finish(args: string[], io: Io): Promise<number> {
         ]
       : []),
     passed
-      ? `Ready to commit once the person approves: wl build commit ${run.slug} --message "<subject>"`
+      ? `Ready to commit once the person approves: wl build commit ${run.slug} --message "<subject>"\nFor an independent review first, the person can run /wl-review ${run.slug} in a new session.`
       : 'Not ready to commit.',
   ]
   io.out(lines.join('\n'))

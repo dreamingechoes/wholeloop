@@ -506,6 +506,28 @@ describe('wl build finish and commit', () => {
     expect(ready.stdout.join('\n')).toMatch(/✓ test[\s\S]*titles\.js[\s\S]*Ready to commit/)
   })
 
+  it('writes the change a commit would hold, new files included, for a review', async () => {
+    const { repo, io } = await approvedBuild()
+    await run(['build', 'start', SLUG], io())
+    addSpecTest(repo)
+    writeFileSync(join(repo, 'titles.js'), fixed)
+    writeFileSync(join(repo, 'NOTES.md'), 'Titles collapse inner spaces.\n')
+    expect(await run(['check', '--for', SLUG], io())).toBe(0)
+    const finish = io()
+    expect(await run(['build', 'finish', SLUG], finish)).toBe(0)
+    expect(finish.stdout.join('\n')).toContain(
+      `For an independent review first, the person can run /wl-review ${SLUG} in a new session.`,
+    )
+    const change = readFileSync(join(repo, '.wholeloop', 'work', SLUG, 'change.diff'), 'utf8')
+    expect(change).toContain('+Titles collapse inner spaces.')
+    expect(
+      await run(['build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces'], io()),
+    ).toBe(0)
+    expect(change).toBe(
+      `${sh(repo, 'git', ['diff', '--stat', '--patch', '--no-renames', 'HEAD^', 'HEAD'])}\n`,
+    )
+  })
+
   it('refuses to commit after a change made since the last check', async () => {
     const { repo, io } = await passing()
     appendFileSync(join(repo, 'titles.js'), '// tweak\n')

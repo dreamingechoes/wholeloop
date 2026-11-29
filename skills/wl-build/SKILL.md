@@ -43,8 +43,9 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    `wl build finish <slug>`
 
    Show the person its output, what you changed and why, and how each criterion was verified.
-   Ask them to approve the result or ask for changes. If they ask for changes, make them and go
-   back to step 4: any edit after a check needs a new check. If `wl build start` printed
+   Ask them to approve the result or ask for changes, and mention that they can first ask for an
+   independent review with `/wl-review <slug>` in a new session. If they ask for changes, make
+   them and go back to step 4: any edit after a check needs a new check. If `wl build start` printed
    `Approvals: spec` or `Approvals: none`, do not wait for an approval: go on to step 6.
 
 6. When they approve, commit with a Conventional Commit subject, and one paragraph on why the

@@ -195,8 +195,9 @@ export async function main(argv: string[]): Promise<number> {
     sh('wl', ['build', 'start', SLUG])
     for (const file of ['titles.js', 'titles.test.js'])
       cpSync(join(repo, 'measure', 'review', 'cases', values.case ?? '', file), join(project, file))
+    // Left uncommitted, as when the person would ask for a review: the skill's own wl build
+    // finish writes the change it reads.
     sh('wl', ['check', '--for', SLUG])
-    sh('wl', ['build', 'commit', SLUG, '--message', 'fix(titles): collapse repeated spaces'])
   }
   if (reviewReal) {
     const specText = readFileSync(resolve(values.spec ?? ''), 'utf8')
@@ -207,16 +208,16 @@ export async function main(argv: string[]): Promise<number> {
       writeFileSync(join(project, '.wholeloop', 'work', '.gitignore'), '*\n')
     writeFileSync(join(folder, 'spec.md'), specText)
   }
-  if (skill === 'review') {
-    // The change as one file, so the review reads it without running a command.
-    const commit = reviewReal ? (values.commit ?? 'HEAD') : 'HEAD'
+  if (reviewReal) {
+    // A real build is already committed and has no run in this store, so the change is written
+    // from its commit, and the skill wl install would have put there is copied in.
     writeFileSync(
       join(project, '.wholeloop', 'work', reviewSlug, 'change.diff'),
-      sh('git', ['show', '--stat', '--patch', '--format=%s%n%n%b', commit]),
+      sh('git', ['show', '--stat', '--patch', '--format=%s%n%n%b', values.commit ?? 'HEAD']),
     )
     mkdirSync(join(project, '.claude', 'skills', 'wl-review'), { recursive: true })
     cpSync(
-      join(repo, 'measure', 'review', 'SKILL.md'),
+      join(repo, 'skills', 'wl-review', 'SKILL.md'),
       join(project, '.claude', 'skills', 'wl-review', 'SKILL.md'),
     )
   }
