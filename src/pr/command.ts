@@ -8,7 +8,8 @@ import { attentionBetween, otherCommits, treeChanges } from '../build/changes.js
 import { loadRun } from '../build/context.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
-import { CliError, EXIT } from '../cli/errors.js'
+import { asRefusal, CliError, EXIT } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { parseSpec } from '../plan/spec.js'
 import { defaultBranch, git, isClean, remoteUrl } from '../shared/git.js'
@@ -61,10 +62,8 @@ function setupCommits(root: string, shas: string[], head: string) {
   })
 }
 
-export const prCommand: Command = {
-  summary: 'Open a draft pull request for a committed build, or mark it ready',
-  usage: [USAGE],
-  async run(args, io) {
+async function openPullRequest(args: string[], io: Io): Promise<number> {
+  {
     const { values, positionals } = parse(
       args,
       { ready: { type: 'boolean' }, json: { type: 'boolean' } },
@@ -230,6 +229,22 @@ export const prCommand: Command = {
       return EXIT.ok
     } finally {
       rmSync(dir, { recursive: true, force: true })
+    }
+  }
+}
+
+export const prCommand: Command = {
+  summary: 'Open a draft pull request for a committed build, or mark it ready',
+  usage: [USAGE],
+  async run(args, io) {
+    try {
+      return await openPullRequest(args, io)
+    } catch (error) {
+      // A git or gh failure wl did not foresee still ends with what to do (#68).
+      throw asRefusal(
+        error,
+        `ask the person to look at the repository's state, then run wl pr ${args[0] ?? '<slug>'} again.`,
+      )
     }
   },
 }

@@ -70,6 +70,10 @@ has an issue (`wl plan start finance-tracker-cli --issue 42 "<idea>"`), and `<ty
 otherwise. The commit subject and the pull request title are the same Conventional Commit line,
 and an issue is linked with `Refs #42` in the commit and `Closes #42` in the pull request.
 
+A build only ever creates its branch. If a branch with that name already exists, locally or on
+`origin`, for example from an earlier run of the same work, `wl build start` refuses and says what
+to do; it never adopts, renames or deletes it.
+
 To use another branch pattern, set it in `.wholeloop/config.json`:
 
 ```json

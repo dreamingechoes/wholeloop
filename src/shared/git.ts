@@ -55,6 +55,16 @@ export function defaultBranch(root: string): string {
   }
 }
 
+/** Whether origin has the branch, as far as the last fetch knows; no network is touched. */
+export function remoteBranchExists(root: string, branch: string): boolean {
+  try {
+    git(root, ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`])
+    return true
+  } catch {
+    return false
+  }
+}
+
 export function branchExists(root: string, branch: string): boolean {
   try {
     git(root, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`])

@@ -15,7 +15,7 @@ import {
 } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
+import { asRefusal, CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { branchName, DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
@@ -26,10 +26,12 @@ import {
   currentBranch,
   defaultBranch,
   git,
+  remoteBranchExists,
   uncommittedPaths,
   validBranchName,
 } from '../shared/git.js'
 import type { RunState } from '../state/project.js'
+import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { formatAttention } from './attention.js'
 import { checkBase, describeBaseline } from './baseline.js'
@@ -67,6 +69,7 @@ async function start(args: string[], io: Io): Promise<number> {
     throw usageError('--limit needs a whole number of attempts, 1 or more.', START_USAGE)
 
   const branch = run.branch ?? newBranch(root, run)
+  if (!run.branch) refuseTakenBranch(context, branch)
   const here = currentBranch(root)
   const base = defaultBranch(root)
   if (here !== branch && here !== base)
@@ -95,20 +98,31 @@ async function start(args: string[], io: Io): Promise<number> {
   // Every refusal is above this line. A refused start leaves the branch and the run's events
   // exactly as they were, so the cause can be fixed and the command run again. Only a commit
   // hook may have changed a file, which it would also have done on a commit made by hand.
-  const resuming = branchExists(root, branch)
-  if (here !== branch)
-    git(root, resuming ? ['switch', '--quiet', branch] : ['switch', '--quiet', '--create', branch])
-  const configCommit = config ? commitTree(root, config.tree, config.message) : null
-  const changedLimit = run.limit !== null && limit !== run.limit
-  if (!run.branch || changedLimit || configCommit)
-    appendEvent(store, run.id, root, {
-      type: 'build.started',
-      branch,
-      base: run.base ?? git(root, ['rev-parse', base]),
-      limit,
-      approvals,
-      ...(configCommit ? { setupCommit: configCommit } : {}),
-    })
+  let configCommit: string | null = null
+  try {
+    const resuming = branchExists(root, branch)
+    if (here !== branch)
+      git(
+        root,
+        resuming ? ['switch', '--quiet', branch] : ['switch', '--quiet', '--create', branch],
+      )
+    configCommit = config ? commitTree(root, config.tree, config.message) : null
+    const changedLimit = run.limit !== null && limit !== run.limit
+    if (!run.branch || changedLimit || configCommit)
+      appendEvent(store, run.id, root, {
+        type: 'build.started',
+        branch,
+        base: run.base ?? git(root, ['rev-parse', base]),
+        limit,
+        approvals,
+        ...(configCommit ? { setupCommit: configCommit } : {}),
+      })
+  } catch (error) {
+    throw asRefusal(
+      error,
+      `ask the person to look at the repository's state, then run wl build start ${run.slug} again.`,
+    )
+  }
   const payload = {
     run: run.id,
     slug: run.slug,
@@ -136,6 +150,24 @@ async function start(args: string[], io: Io): Promise<number> {
       ].join('\n'),
     )
   return EXIT.ok
+}
+
+/**
+ * A new build only ever creates its branch. One that already exists, here or on origin, was left
+ * by other work, such as an earlier run of the same spec, and is never adopted (#68).
+ */
+function refuseTakenBranch({ root, store, run }: RunContext, branch: string): void {
+  const local = branchExists(root, branch)
+  if (!local && !remoteBranchExists(root, branch)) return
+  const owner = listRuns(store, { repo: root }).find(
+    (other) => other.id !== run.id && other.branch === branch,
+  )
+  const where = local ? '' : ' on origin'
+  throw new CliError(
+    `The branch ${branch} already exists${where}${owner ? `, from the earlier run ${owner.id}` : ''}, and this build did not create it.`,
+    EXIT.refused,
+    `ask the person to remove ${branch}${where} or keep it under another name, or to choose another branch pattern with wl config set branch "<pattern>", then run wl build start ${run.slug} again.`,
+  )
 }
 
 /** The repository's config, or null when it is missing or unreadable; detection reports why. */
