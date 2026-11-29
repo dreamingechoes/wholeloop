@@ -58,7 +58,11 @@ function forkPoint(root: string, run: RunState, tip: string): string | null {
 export function otherCommits(root: string, run: RunState, tip = 'HEAD'): Commit[] {
   const from = forkPoint(root, run, tip)
   if (!from) return []
-  const own = new Set([...run.setupCommits, ...(run.commit ? [run.commit] : [])])
+  const own = new Set([
+    ...run.setupCommits,
+    ...run.buildCommits,
+    ...(run.commit ? [run.commit] : []),
+  ])
   return git(root, ['log', '--reverse', '--format=%H%x09%s', `${from}..${tip}`])
     .split('\n')
     .filter(Boolean)

@@ -396,18 +396,6 @@ describe('a refused wl build start', () => {
         return ['build', 'start', SLUG, '--limit', '5']
       },
     ],
-    [
-      'an already committed build',
-      3,
-      async ({ repo, io }) => {
-        await run(['build', 'start', SLUG], io())
-        addSpecTest(repo)
-        writeFileSync(join(repo, 'titles.js'), fixed)
-        await run(['check', '--for', SLUG], io())
-        await run(['build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces'], io())
-        return ['build', 'start', SLUG]
-      },
-    ],
   ]
 
   it.each(cases)('on %s changes nothing', async (_, code, arrange) => {
@@ -597,9 +585,10 @@ describe('wl build finish and commit', () => {
       commit: sha,
       committedTree: sh(repo, 'git', ['rev-parse', 'HEAD^{tree}']),
     })
+    // Starting it again opens it for a follow-up instead of refusing (#76).
     const again = io()
-    expect(await run(['build', 'start', SLUG], again)).toBe(3)
-    expect(again.stderr.join('')).toContain('already committed')
+    expect(await run(['build', 'start', SLUG], again)).toBe(0)
+    expect(again.stdout.join('\n')).toContain(`Reopened ${SLUG} on feat/${SLUG} for a follow-up`)
   })
 
   it('records a commit made by a call that could not record it, without committing twice', async () => {

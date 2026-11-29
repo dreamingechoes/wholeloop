@@ -223,6 +223,7 @@ describe('wl status', () => {
         'base',
         'baseline',
         'branch',
+        'buildCommits',
         'commit',
         'committedTree',
         'history',

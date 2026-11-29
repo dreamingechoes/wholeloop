@@ -40,6 +40,8 @@ export interface RunState {
     checks: BaselineCheck[]
   } | null
   commit: string | null
+  /** Every commit the build made, oldest first; more than one after a follow-up (#76). */
+  buildCommits: string[]
   committedTree: string | null
   why: string | null
   pr: { url: string; number: number } | null
@@ -68,6 +70,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     history: [],
     baseline: null,
     commit: null,
+    buildCommits: [],
     committedTree: null,
     why: null,
     pr: null,
@@ -121,11 +124,23 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         }
         break
       case 'build.committed':
+        // A reworded commit replaces the one it rewords; any other is one more build commit.
+        if (event.reworded && state.commit)
+          state.buildCommits = state.buildCommits.map((sha) =>
+            sha === state.commit ? event.commit : sha,
+          )
+        else state.buildCommits.push(event.commit)
         state.commit = event.commit
         state.committedTree = event.tree ?? null
         state.why = event.why ?? state.why
         // A reworded commit keeps the build in review if a pull request is already open.
         if (!event.reworded) state.phase = 'committed'
+        break
+      case 'build.reopened':
+        state.phase = 'building'
+        break
+      case 'pr.updated':
+        state.phase = 'in review'
         break
       case 'pr.opened':
         state.pr = { url: event.url, number: event.number }

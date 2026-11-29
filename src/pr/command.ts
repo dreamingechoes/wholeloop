@@ -50,6 +50,19 @@ function resolve(root: string, revision: string): string | null {
   }
 }
 
+/** Pushes the build branch. Never with force: an unexpected remote state is the person's to see. */
+function pushBranch(root: string, branch: string): void {
+  try {
+    git(root, ['push', '--quiet', '--set-upstream', 'origin', branch])
+  } catch {
+    throw new CliError(
+      `The push of ${branch} was rejected, probably because the remote branch has changed. wl never force-pushes.`,
+      EXIT.refused,
+      `ask the person to look at the remote ${branch} before trying again.`,
+    )
+  }
+}
+
 /** The setup commits wl made that are still on the branch, with their subjects. */
 function setupCommits(root: string, shas: string[], head: string) {
   return shas.flatMap((sha) => {
@@ -133,6 +146,17 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
     if (open) {
       if (!run.pr)
         appendEvent(store, run.id, root, { type: 'pr.opened', url: open.url, number: open.number })
+      // A follow-up commit after the pull request opened goes to that same pull request (#76).
+      const followUp = run.phase === 'committed' && run.pr !== null
+      if (followUp) {
+        pushBranch(root, branch)
+        appendEvent(store, run.id, root, {
+          type: 'pr.updated',
+          url: open.url,
+          number: open.number,
+          commit: head,
+        })
+      }
       // --ready also applies to the build's own draft once it exists, so marking it ready never
       // needs gh directly (#54). On a pull request that is already ready it changes nothing.
       const marked = values.ready === true && open.isDraft === true
@@ -156,26 +180,20 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
           number: open.number,
           draft,
           existing: true,
+          updated: followUp,
         })
       else
         io.out(
-          marked
-            ? `Marked the pull request ready for review: ${open.url}`
-            : `A pull request is already open${draft === false ? ' and ready for review' : draft ? ' as a draft' : ''}: ${open.url}${draft ? `\nTo mark it ready, run wl pr ${run.slug} --ready.` : ''}`,
+          followUp
+            ? `Pushed the follow-up ${head.slice(0, 7)} to the open pull request: ${open.url}`
+            : marked
+              ? `Marked the pull request ready for review: ${open.url}`
+              : `A pull request is already open${draft === false ? ' and ready for review' : draft ? ' as a draft' : ''}: ${open.url}${draft ? `\nTo mark it ready, run wl pr ${run.slug} --ready.` : ''}`,
         )
       return EXIT.ok
     }
 
-    // Never a force push: an unexpected remote state stops here for the person to look at.
-    try {
-      git(root, ['push', '--quiet', '--set-upstream', 'origin', branch])
-    } catch {
-      throw new CliError(
-        `The push of ${branch} was rejected, probably because the remote branch has changed. wl never force-pushes.`,
-        EXIT.refused,
-        `ask the person to look at the remote ${branch} before trying again.`,
-      )
-    }
+    pushBranch(root, branch)
     const specText = readRunFile(store, run.id, 'spec.md') ?? ''
     const spec = parseSpec(specText)
     const dir = mkdtempSync(join(tmpdir(), 'wl-pr-'))

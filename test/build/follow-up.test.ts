@@ -1,0 +1,80 @@
+// A committed build takes a follow-up commit on its own branch, through the same gate, and its
+// open pull request receives it (#76).
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { run } from '../../src/cli/run.js'
+import { findRun } from '../../src/state/runs.js'
+import { committedBuild, SLUG, titleTests } from '../helpers/flow.js'
+import { run as sh } from '../helpers/temp.js'
+
+const OPEN = JSON.stringify([
+  { url: 'https://github.com/example/fixture/pull/7', number: 7, isDraft: true },
+])
+const createCalls = (log: string) =>
+  existsSync(log)
+    ? readFileSync(log, 'utf8')
+        .trim()
+        .split('\n')
+        .filter((line) => line.startsWith('["pr","create"'))
+    : []
+
+async function reopened() {
+  const context = await committedBuild()
+  const { repo, store, io } = context
+  expect(await run(['pr', SLUG], io())).toBe(0)
+  const first = sh(repo, 'git', ['rev-parse', 'HEAD'])
+  const start = io()
+  expect(await run(['build', 'start', SLUG], start)).toBe(0)
+  expect(start.stdout.join('\n')).toContain(
+    `Reopened ${SLUG} on fix/${SLUG} for a follow-up to ${first.slice(0, 7)}.`,
+  )
+  return { ...context, first, state: () => findRun(store, repo, SLUG) }
+}
+
+describe('a follow-up on a committed build', () => {
+  it('passes a new attempt, commits on the same branch and reaches the open pull request', async () => {
+    const { repo, remote, gh, io, first, state } = await reopened()
+    expect(state()?.phase).toBe('building')
+    writeFileSync(
+      join(repo, 'titles.test.js'),
+      titleTests(
+        "test('collapses spaces', () => assert.equal(title('a  b'), 'a b'))",
+        "test('collapses long runs', () => assert.equal(title('a     b'), 'a b'))",
+      ),
+    )
+    expect(await run(['check', '--for', SLUG], io())).toBe(0)
+    const finish = io()
+    expect(await run(['build', 'finish', SLUG], finish)).toBe(0)
+    expect(finish.stdout.join('\n')).not.toContain('Also on this branch')
+    expect(
+      await run(['build', 'commit', SLUG, '--message', 'test(titles): cover long runs'], io()),
+    ).toBe(0)
+    const second = sh(repo, 'git', ['rev-parse', 'HEAD'])
+    expect(sh(repo, 'git', ['rev-parse', 'HEAD^'])).toBe(first)
+    expect(sh(repo, 'git', ['log', '-1', '--format=%B'])).toContain(
+      `Follows up ${first.slice(0, 7)}.`,
+    )
+    expect(state()?.buildCommits).toEqual([first, second])
+
+    const pr = io({ FAKE_GH_EXISTING: OPEN })
+    expect(await run(['pr', SLUG], pr)).toBe(0)
+    expect(pr.stdout.join('')).toBe(
+      `Pushed the follow-up ${second.slice(0, 7)} to the open pull request: https://github.com/example/fixture/pull/7`,
+    )
+    expect(sh(remote, 'git', ['rev-parse', `fix/${SLUG}`])).toBe(second)
+    expect(createCalls(gh.log)).toHaveLength(1)
+    expect(state()?.phase).toBe('in review')
+  })
+
+  it('still refuses to commit a follow-up whose criterion failed', async () => {
+    const { repo, io } = await reopened()
+    writeFileSync(join(repo, 'titles.test.js'), titleTests("test('something else', () => {})"))
+    expect(await run(['check', '--for', SLUG], io())).toBe(1)
+    const out = io()
+    expect(
+      await run(['build', 'commit', SLUG, '--message', 'test(titles): rename a test'], out),
+    ).toBe(3)
+    expect(out.stderr.join('')).toContain('a criterion did not')
+  })
+})
