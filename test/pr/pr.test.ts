@@ -105,6 +105,27 @@ describe('wl pr', () => {
     expect(create[create.indexOf('--head') + 1]).toBe(`wl/${SLUG}`)
   })
 
+  it('accepts a reworded build commit and records its new SHA', async () => {
+    const { repo, store, gh, io } = await committedBuild()
+    sh(repo, 'git', ['commit', '-q', '--amend', '-m', 'fix(titles): collapse runs of spaces'])
+    const reworded = sh(repo, 'git', ['rev-parse', 'HEAD'])
+    expect(await run(['pr', SLUG], io())).toBe(0)
+    expect(findRun(store, repo, SLUG)).toMatchObject({ phase: 'in review', commit: reworded })
+    const create = calls(gh.log).find((args) => args[1] === 'create') ?? []
+    expect(create[create.indexOf('--title') + 1]).toBe('fix(titles): collapse runs of spaces')
+  })
+
+  it('refuses a branch whose content changed after the build commit', async () => {
+    const { repo, gh, io } = await committedBuild()
+    writeFileSync(join(repo, 'extra.txt'), 'x')
+    sh(repo, 'git', ['add', 'extra.txt'])
+    sh(repo, 'git', ['commit', '-qm', 'chore: something extra'])
+    const out = io()
+    expect(await run(['pr', SLUG], out)).toBe(3)
+    expect(out.stderr.join('')).toContain(`fix/${SLUG} no longer holds the build of ${SLUG}`)
+    expect(calls(gh.log).some((args) => args[1] === 'create')).toBe(false)
+  })
+
   it('finishes the job when run again after gh failed to open the pull request', async () => {
     const { repo, remote, store, gh, io } = await committedBuild()
     const env = { FAKE_GH_CREATE_FAIL_ONCE: join(gh.bin, 'failed-once') }

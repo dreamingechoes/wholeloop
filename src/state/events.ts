@@ -30,7 +30,14 @@ export type RunEvent = Base &
         issue?: number | null
       }
     | { type: 'plan.approved'; hash: string; workType?: WorkType; issue?: number | null }
-    | { type: 'build.started'; branch: string; base: string; limit: number }
+    | {
+        type: 'build.started'
+        branch: string
+        base: string
+        limit: number
+        // The commit that declared the checks on the build branch, when wl made one (#27).
+        setupCommit?: string
+      }
     | {
         type: 'check.recorded'
         attempt: number
@@ -45,7 +52,13 @@ export type RunEvent = Base &
         passed: boolean
         checks: BaselineCheck[]
       }
-    | { type: 'build.committed'; commit: string }
+    | {
+        type: 'build.committed'
+        commit: string
+        // The committed tree identifies the build; a reworded commit keeps it (#31).
+        tree?: string
+        reworded?: boolean
+      }
     | { type: 'pr.opened'; url: string; number: number }
   )
 

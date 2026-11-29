@@ -15,6 +15,7 @@ export interface RunState {
   specHash: string | null
   branch: string | null
   base: string | null
+  setupCommits: string[]
   attempts: number
   limit: number | null
   lastCheck: { attempt: number; passed: boolean; tree: string; checks: CheckResult[] } | null
@@ -26,6 +27,7 @@ export interface RunState {
     checks: BaselineCheck[]
   } | null
   commit: string | null
+  committedTree: string | null
   pr: { url: string; number: number } | null
   updatedAt: string
 }
@@ -43,11 +45,13 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     specHash: null,
     branch: null,
     base: null,
+    setupCommits: [],
     attempts: 0,
     limit: null,
     lastCheck: null,
     baseline: null,
     commit: null,
+    committedTree: null,
     pr: null,
     updatedAt: first.at,
   }
@@ -64,6 +68,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.branch = event.branch
         state.base = event.base
         state.limit = event.limit
+        if (event.setupCommit) state.setupCommits.push(event.setupCommit)
         state.phase = 'building'
         break
       case 'check.recorded':
@@ -86,7 +91,9 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         break
       case 'build.committed':
         state.commit = event.commit
-        state.phase = 'committed'
+        state.committedTree = event.tree ?? null
+        // A reworded commit keeps the build in review if a pull request is already open.
+        if (!event.reworded) state.phase = 'committed'
         break
       case 'pr.opened':
         state.pr = { url: event.url, number: event.number }

@@ -39,6 +39,14 @@ function requireGh(cwd: string, env: NodeJS.ProcessEnv): void {
   }
 }
 
+function resolve(root: string, revision: string): string | null {
+  try {
+    return git(root, ['rev-parse', '--verify', '--quiet', revision])
+  } catch {
+    return null
+  }
+}
+
 export const prCommand: Command = {
   summary: 'Open a draft pull request for a committed build',
   async run(args, io) {
@@ -56,11 +64,15 @@ export const prCommand: Command = {
       )
     // Read from the run's events, never recomputed, so a changed branch pattern cannot break it.
     const branch = run.branch
-    try {
-      git(root, ['merge-base', '--is-ancestor', run.commit, branch])
-    } catch {
-      throw new CliError(`The committed build of ${run.slug} is not on ${branch}.`, EXIT.refused)
-    }
+    // The build is identified by its tree, not its SHA: rewording the commit message keeps the
+    // tree that passed the checks, so it is accepted; changing the content is not (#31).
+    const head = resolve(root, branch)
+    const committedTree = run.committedTree ?? resolve(root, `${run.commit}^{tree}`)
+    if (!head || !committedTree || resolve(root, `${head}^{tree}`) !== committedTree)
+      throw new CliError(
+        `${branch} no longer holds the build of ${run.slug} as it was committed, so wl cannot vouch for it. Move ${branch} back to ${run.commit.slice(0, 7)}, or open the pull request yourself.`,
+        EXIT.refused,
+      )
     if (!isClean(root))
       throw new CliError(
         'Commit or stash your uncommitted changes before opening a pull request.',
@@ -69,6 +81,13 @@ export const prCommand: Command = {
     if (!remoteUrl(root))
       throw new CliError('This repository has no origin remote to push to.', EXIT.refused)
     requireGh(root, io.env)
+    if (head !== run.commit)
+      appendEvent(store, run.id, root, {
+        type: 'build.committed',
+        commit: head,
+        tree: committedTree,
+        reworded: true,
+      })
 
     const existing = JSON.parse(
       gh(root, io.env, [
@@ -124,7 +143,7 @@ export const prCommand: Command = {
           branch,
           '--title',
           // The commit's subject, so a squash merge keeps the Conventional Commit line (#30).
-          git(root, ['log', '-1', '--format=%s', run.commit]),
+          git(root, ['log', '-1', '--format=%s', head]),
           '--body-file',
           bodyFile,
         ])
