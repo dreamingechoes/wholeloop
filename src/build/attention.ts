@@ -57,6 +57,7 @@ export function worthALook(
   files: readonly FileChange[],
   specText: string,
   dependenciesChanged: (path: string) => boolean,
+  contentOf: (path: string) => string | null = () => null,
 ): Attention[] {
   const mentioned = (path: string) => specText.includes(path) || specText.includes(basename(path))
   // A file "next to" one the spec names shares its folder: a stylesheet beside a component, a
@@ -69,6 +70,23 @@ export function worthALook(
   // A spec that names no file gives nothing to compare against, and flagging every file of the
   // change would only be noise.
   const namesFiles = paths.length > 0 || files.some((file) => mentioned(file.path))
+  // Below a folder the spec names counts as next to it: a helper in lib/utils beside lib/mdx.ts.
+  const isNearby = (dir: string) =>
+    [...nearby].some((near) => dir === near || (near !== '.' && dir.startsWith(`${near}/`)))
+  // A file a mentioned file imports is part of what the spec asked for, such as a new helper the
+  // spec's files now share (#71). Import lines are enough to tell.
+  const sources = files
+    .filter((file) => file.status !== 'D' && mentioned(file.path))
+    .map((file) => contentOf(file.path) ?? '')
+  const imported = (path: string) => {
+    const module = basename(path)
+      .replace(/\.[^.]+$/, '')
+      .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const line = new RegExp(
+      `(?:from|require\\(|import)\\s*\\(?\\s*['"][^'"]*/${module}(?:\\.[\\w]+)?['"]`,
+    )
+    return sources.some((source) => line.test(source))
+  }
   const items: Attention[] = []
   for (const { path, status } of files) {
     const name = basename(path)
@@ -83,7 +101,8 @@ export function worthALook(
               ? 'CI, build or tooling configuration changed'
               : namesFiles &&
                   !mentioned(path) &&
-                  !nearby.has(dirname(path)) &&
+                  !isNearby(dirname(path)) &&
+                  !imported(path) &&
                   !TEST.some((test) => test.test(path))
                 ? 'not mentioned in the spec'
                 : null

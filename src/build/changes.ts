@@ -82,7 +82,10 @@ function fileAt(root: string, revision: string, path: string): string | null {
  * the working tree fingerprint, which git show reads like any revision.
  */
 export function attentionBetween(root: string, from: string, to: string, specText: string) {
-  return worthALook(treeChanges(root, from, to).files, specText, (path) =>
-    packageDependenciesDiffer(fileAt(root, from, path), fileAt(root, to, path)),
+  return worthALook(
+    treeChanges(root, from, to).files,
+    specText,
+    (path) => packageDependenciesDiffer(fileAt(root, from, path), fileAt(root, to, path)),
+    (path) => fileAt(root, to, path),
   )
 }
