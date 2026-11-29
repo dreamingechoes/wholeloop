@@ -1,6 +1,6 @@
 ---
 name: wl-review
-description: Review a wholeloop build against its approved spec with a fresh eye before the person approves it, and report only problems you can point to. Use when the person runs /wl-review <slug>.
+description: Review a wholeloop build against its approved spec with a fresh eye, before or after its commit, and report only problems you can point to. Use when the person runs /wl-review <slug>.
 ---
 
 # Review a build against its spec
@@ -20,7 +20,8 @@ commands.
    `wl build finish <slug>`
 
    It prints the checks, each criterion's result and anything worth a look, and writes the
-   change it would commit to `.wholeloop/work/<slug>/change.diff`.
+   build's change to `.wholeloop/work/<slug>/change.diff`: what a commit would hold, or the
+   build commit once there is one, as its last line says.
 
 2. Read the spec at `.wholeloop/work/<slug>/spec.md`, then `change.diff`. Read the repository's
    guidance file if there is one (`AGENTS.md` or `CONTRIBUTING.md`), and the source files you
