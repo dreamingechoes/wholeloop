@@ -39,6 +39,8 @@ export type RunEvent = Base &
         setupCommit?: string
         // The repository's approvals setting when the build started (#56).
         approvals?: string
+        // How far the agent verifies beyond wl, as set when the build started (#74).
+        verify?: string
       }
     | {
         type: 'check.recorded'

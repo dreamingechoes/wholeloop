@@ -164,7 +164,10 @@ describe('npm run measure', () => {
 })
 
 describe('the build scenario', () => {
-  it('starts from a spec that wl plan approve accepts', () => {
-    expect(approvalProblems(parseSpec(readFileSync('measure/spec.md', 'utf8')))).toEqual([])
-  })
+  it.each(['measure/spec.md', 'measure/spec-verify.md'])(
+    'starts from %s, which wl plan approve accepts',
+    (file) => {
+      expect(approvalProblems(parseSpec(readFileSync(file, 'utf8')))).toEqual([])
+    },
+  )
 })

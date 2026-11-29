@@ -12,6 +12,7 @@ import {
   CONFIG_PATH,
   type Config,
   readConfig,
+  verifyLevel,
 } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
@@ -65,6 +66,7 @@ async function start(args: string[], io: Io): Promise<number> {
       ? (run.limit ?? attemptLimit(settings) ?? DEFAULT_LIMIT)
       : Number(values.limit)
   const approvals = run.approvals ?? approvalsLevel(settings)
+  const verify = run.verify ?? verifyLevel(settings)
   if (!Number.isInteger(limit) || limit < 1)
     throw usageError('--limit needs a whole number of attempts, 1 or more.', START_USAGE)
 
@@ -115,6 +117,7 @@ async function start(args: string[], io: Io): Promise<number> {
         base: run.base ?? git(root, ['rev-parse', base]),
         limit,
         approvals,
+        verify,
         ...(configCommit ? { setupCommit: configCommit } : {}),
       })
   } catch (error) {
@@ -132,6 +135,7 @@ async function start(args: string[], io: Io): Promise<number> {
     resumed: Boolean(run.branch),
     configCommit,
     approvals,
+    verify,
     baseline: baseCheck?.baseline ?? null,
   }
   if (values.json) printJson(io, 'wholeloop/build-start@1', payload)
@@ -147,6 +151,7 @@ async function start(args: string[], io: Io): Promise<number> {
         ...(baseCheck ? [describeBaseline(baseCheck.baseline, baseCheck.reused)] : []),
         `Attempts: ${run.attempts} of ${limit} used. Check with wl check --for ${run.slug}.`,
         `Approvals: ${approvals}`,
+        `Verify: ${verify}`,
       ].join('\n'),
     )
   return EXIT.ok

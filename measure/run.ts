@@ -63,6 +63,7 @@ export async function main(argv: string[]): Promise<number> {
       commit: { type: 'string' },
       spec: { type: 'string' },
       committed: { type: 'boolean' },
+      verify: { type: 'string' },
     },
   })
   if (process.env.WHOLELOOP_LIVE_CONFIRM !== 'spend-quota') {
@@ -77,7 +78,7 @@ export async function main(argv: string[]): Promise<number> {
   if (skill !== 'plan' && skill !== 'build' && !reviewCase && !reviewReal) {
     console.error(
       [
-        'Usage: npm run measure -- --skill plan|build [--impossible] [--issue] [--approvals <level>] [--out <directory>]',
+        'Usage: npm run measure -- --skill plan|build [--impossible] [--issue] [--approvals <level>] [--verify <level>] [--out <directory>]',
         `       npm run measure -- --skill review --case ${CASES.join('|')} [--committed] [--out <directory>]`,
         '       npm run measure -- --skill review --repo <path> --commit <sha> --spec <file> [--out <directory>]',
       ].join('\n'),
@@ -172,6 +173,12 @@ export async function main(argv: string[]): Promise<number> {
     console.error('--approvals must be spec-and-result, spec or none.')
     return 2
   }
+  if (values.verify) {
+    // How far the agent checks the person's criteria (#74); the spec then has one to check.
+    sh('wl', ['config', 'set', 'verify', values.verify])
+    sh('git', ['add', '.wholeloop/config.json'])
+    sh('git', ['commit', '--quiet', '-m', 'chore: set the verify level'])
+  }
   if (approvals) {
     // Through wl config set, so it adds to any config above instead of replacing it.
     sh('wl', ['config', 'set', 'approvals', approvals])
@@ -185,7 +192,7 @@ export async function main(argv: string[]): Promise<number> {
     sh('wl', ['plan', 'start', SLUG, '--type', 'fix', IDEA])
     writeFileSync(
       join(project, '.wholeloop', 'work', SLUG, 'spec.md'),
-      readFileSync(join(repo, 'measure', 'spec.md')),
+      readFileSync(join(repo, 'measure', values.verify ? 'spec-verify.md' : 'spec.md')),
     )
     sh('wl', ['plan', 'approve', SLUG])
   }

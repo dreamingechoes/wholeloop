@@ -67,6 +67,10 @@ export function withCheck(
 export const APPROVALS = ['spec-and-result', 'spec', 'none'] as const
 export type Approvals = (typeof APPROVALS)[number]
 
+/** How far the agent verifies beyond what wl records (#72). */
+export const VERIFY = ['criteria', 'standard', 'thorough'] as const
+export type Verify = (typeof VERIFY)[number]
+
 type Parsed = { value: string | number } | { problem: string }
 
 /**
@@ -89,6 +93,14 @@ export const SETTINGS = {
       value.includes('{slug}')
         ? { value }
         : { problem: 'branch must contain {slug}, such as {type}/{issue}-{slug}.' },
+  },
+  verify: {
+    default: 'standard' as Verify,
+    help: `one of ${VERIFY.join(', ')}`,
+    parse: (value: string): Parsed =>
+      (VERIFY as readonly string[]).includes(value)
+        ? { value }
+        : { problem: `verify must be one of ${VERIFY.join(', ')}.` },
   },
   limit: {
     default: 3,
@@ -133,6 +145,11 @@ export function settingValues(
 /** The approvals level a repository set, or the default. */
 export function approvalsLevel(config: Config | null): Approvals {
   return settingValues(config).find((setting) => setting.key === 'approvals')?.value as Approvals
+}
+
+/** How far the agent verifies beyond wl, as the repository set it, or the default. */
+export function verifyLevel(config: Config | null): Verify {
+  return settingValues(config).find((setting) => setting.key === 'verify')?.value as Verify
 }
 
 /** The default number of attempts a repository set, or null for wl's own default. */
