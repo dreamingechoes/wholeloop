@@ -1,0 +1,98 @@
+// A repository with a committed wholeloop build, for tests of what comes after the build.
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
+import { delimiter, join } from 'node:path'
+import { run } from '../../src/cli/run.js'
+import { specPath } from '../../src/plan/workspace.js'
+import { memoryIo } from './io.js'
+import { run as sh, tempDir, tempRepo } from './temp.js'
+
+export const SLUG = 'collapse-spaces-in-titles'
+export const SPEC = `---
+slug: ${SLUG}
+status: draft
+---
+# Collapse spaces in titles
+
+## Goal
+Titles never contain repeated spaces.
+
+## Context
+Titles are trimmed but inner spaces are kept.
+
+## Acceptance criteria
+- [ ] 'a  b' becomes 'a b' — checked by test "collapses spaces"
+
+## Out of scope
+- Tabs.
+
+## Checks
+npm test
+
+## Open questions
+`
+
+/** A fake gh that records its arguments and the body it was given, driven by environment variables. */
+export function fakeGh(): { bin: string; log: string } {
+  const bin = tempDir('wl-bin-')
+  const log = join(bin, 'gh.log')
+  writeFileSync(
+    join(bin, 'gh'),
+    `#!/usr/bin/env node
+const fs = require('node:fs')
+const args = process.argv.slice(2)
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n')
+if (args[0] === 'auth') process.exit(process.env.FAKE_GH_AUTH === 'fail' ? 1 : 0)
+if (args[0] === 'pr' && args[1] === 'list') { console.log(process.env.FAKE_GH_EXISTING || '[]'); process.exit(0) }
+if (args[0] === 'pr' && args[1] === 'create') {
+  const body = args[args.indexOf('--body-file') + 1]
+  fs.copyFileSync(body, ${JSON.stringify(join(bin, 'body.md'))})
+  console.log('https://github.com/example/fixture/pull/7')
+  process.exit(0)
+}
+process.exit(2)
+`,
+  )
+  chmodSync(join(bin, 'gh'), 0o755)
+  return { bin, log }
+}
+
+export async function committedBuild() {
+  const repo = tempRepo({
+    'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
+    'titles.js': 'module.exports = (value) => value.trim()\n',
+    'titles.test.js': [
+      "const { test } = require('node:test')",
+      "const assert = require('node:assert/strict')",
+      "const title = require('./titles.js')",
+      "test('collapses spaces', () => assert.equal(title('a  b'), 'a b'))",
+      '',
+    ].join('\n'),
+  })
+  const remote = join(tempDir('wl-remote-'), 'origin.git')
+  mkdirSync(remote)
+  sh(remote, 'git', ['init', '--quiet', '--bare'])
+  sh(repo, 'git', ['remote', 'add', 'origin', remote])
+  const store = tempDir()
+  const gh = fakeGh()
+  const env = {
+    ...process.env,
+    WHOLELOOP_HOME: store,
+    PATH: `${gh.bin}${delimiter}${process.env.PATH}`,
+  }
+  const io = (extra: NodeJS.ProcessEnv = {}) => memoryIo(repo, { ...env, ...extra })
+  await run(['plan', 'start', 'Collapse spaces in titles'], io())
+  writeFileSync(specPath(repo, SLUG), SPEC)
+  await run(['plan', 'approve', SLUG], io())
+  await run(['build', 'start', SLUG], io())
+  writeFileSync(
+    join(repo, 'titles.js'),
+    "module.exports = (value) => value.trim().replace(/ +/g, ' ')\n",
+  )
+  await run(['check', '--for', SLUG], io())
+  const committed = await run(
+    ['build', 'commit', SLUG, '--message', 'fix(titles): collapse repeated spaces'],
+    io(),
+  )
+  if (committed !== 0) throw new Error('fixture build did not commit')
+  return { repo, remote, store, gh, io }
+}

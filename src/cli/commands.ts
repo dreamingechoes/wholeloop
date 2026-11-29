@@ -3,6 +3,7 @@
 import { buildCommand } from '../build/command.js'
 import { checkCommand } from '../check/command.js'
 import { planCommand } from '../plan/command.js'
+import { prCommand } from '../pr/command.js'
 import { statusCommand } from '../state/status.js'
 import type { Io } from './io.js'
 
@@ -16,5 +17,6 @@ export const COMMANDS: Record<string, Command> = {
   build: buildCommand,
   check: checkCommand,
   plan: planCommand,
+  pr: prCommand,
   status: statusCommand,
 }
