@@ -1,0 +1,79 @@
+// How an acceptance criterion says it is checked (#36). One precise syntax, parsed by a pure
+// function, so approval can refuse a vague criterion and the build can verify each one (#38).
+
+export type CriterionCheck =
+  | { kind: 'test'; name: string }
+  | { kind: 'command'; command: string }
+  /** `detail` says what the person looks at, such as "at 375px width". */
+  | { kind: 'person'; detail: string }
+
+export interface Criterion {
+  text: string
+  checks: CriterionCheck[]
+}
+
+export const CHECKED_BY_FORMS =
+  '— checked by test "<name>", — checked by command "<command>" or — checked by the person'
+
+/** The checklist lines of an Acceptance criteria section, without their checkbox. */
+export function criterionLines(section: string): string[] {
+  return section
+    .split('\n')
+    .filter((line) => /^\s*-\s*\[[ x]\]/i.test(line))
+    .map((line) => line.replace(/^\s*-\s*\[[ x]\]\s*/i, ''))
+}
+
+// A quoted name or command: "double quotes" or a `code span`.
+const QUOTED = /^(?:"([^"]+)"|`([^`]+)`)/
+// Where one check ends and the next begins: "and", optionally "and by", then a known form.
+const NEXT = /\s+and\s+(?:by\s+)?(?=test\s|command\s|the person\b)/i
+
+/**
+ * Parses the checks at the end of a criterion, after its last "checked by". Returns null when
+ * there is no "checked by", or when what follows is not a sequence of known forms joined by
+ * "and". A person check may carry free text saying what to look at; tests and commands may not,
+ * because #38 runs them exactly as written.
+ */
+export function parseCriterion(line: string): Criterion | null {
+  const at = line.toLowerCase().lastIndexOf('checked by')
+  if (at < 0) return null
+  const text = line
+    .slice(0, at)
+    .replace(/[\s—–-]+$/, '')
+    .trim()
+  let rest = line.slice(at + 'checked by'.length).trim()
+  const checks: CriterionCheck[] = []
+  while (rest) {
+    rest = rest.replace(/^by\s+/i, '')
+    const kind = /^(test|command)\s+/i.exec(rest)
+    if (kind?.[1]) {
+      const quoted = QUOTED.exec(rest.slice(kind[0].length))
+      const value = quoted?.[1] ?? quoted?.[2]
+      if (!quoted || !value?.trim()) return null
+      checks.push(
+        kind[1].toLowerCase() === 'test'
+          ? { kind: 'test', name: value.trim() }
+          : { kind: 'command', command: value.trim() },
+      )
+      rest = rest
+        .slice(kind[0].length + quoted[0].length)
+        .replace(/^[.,;]\s*$/, '')
+        .trim()
+    } else if (/^the person\b/i.test(rest)) {
+      const after = rest.slice('the person'.length)
+      const next = NEXT.exec(after)
+      const detail = (next ? after.slice(0, next.index) : after).replace(/^[\s,:]+|[.\s]+$/g, '')
+      checks.push({ kind: 'person', detail })
+      rest = next ? after.slice(next.index + next[0].length) : ''
+      continue
+    } else return null
+    if (!rest) break
+    const joined = /^and\s+/i.exec(rest)
+    if (!joined) return null
+    rest = rest.slice(joined[0].length)
+  }
+  return checks.length ? { text, checks } : null
+}
+
+export const checkedByPerson = (criterion: Criterion) =>
+  criterion.checks.some((check) => check.kind === 'person')

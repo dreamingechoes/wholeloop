@@ -25,7 +25,11 @@ import { installFiles, readRecord, sha256, uninstallFiles } from './files.js'
 import { SKILLS } from './skills.js'
 
 const skillFiles = () =>
-  Object.fromEntries(Object.entries(SKILLS).map(([name, text]) => [join(name, 'SKILL.md'), text]))
+  Object.fromEntries(
+    Object.entries(SKILLS).flatMap(([name, files]) =>
+      Object.entries(files).map(([path, text]) => [join(name, path), text]),
+    ),
+  )
 const skillNames = () => Object.keys(SKILLS).sort()
 
 function context(io: Io): AdapterContext {
@@ -114,9 +118,15 @@ export const installCommand: Command = {
         ? [`Already installed: ${names} for ${adapter.label} (${scope} scope).`]
         : [`Installed ${names} for ${adapter.label} (${scope} scope).`]
     for (const path of result.kept) lines.push(`Kept your edited ${join(dir, path)}.`)
+    // The same test as wl doctor, so the two never disagree about whether the rule is there.
+    const ruled = existsSync(settings) && adapter.hasRule(readFileSync(settings, 'utf8'))
     lines.push(
-      `To let them run wl without asking each time, add this rule to ${settings}:`,
-      `  ${adapter.ruleSnippet}`,
+      ...(ruled
+        ? [`The rule that lets them run wl is already in ${settings}.`]
+        : [
+            `To let them run wl without asking each time, add this rule to ${settings}:`,
+            `  ${adapter.ruleSnippet}`,
+          ]),
       `Restart ${adapter.label}, then try: /wl-plan <idea>`,
       // Uncommitted skills would block wl build start and could end up inside a feature commit.
       ...(scope === 'project' && ctx.root

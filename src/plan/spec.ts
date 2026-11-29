@@ -1,6 +1,7 @@
 // The spec format: a short Markdown file with a little front matter. Parsing and validation are
 // pure functions on its text, so wl plan and wl build agree on what an approvable spec is.
 import { createHash } from 'node:crypto'
+import { CHECKED_BY_FORMS, checkedByPerson, criterionLines, parseCriterion } from './criteria.js'
 import { parseIssue, typeProblem } from './naming.js'
 
 export const REQUIRED_SECTIONS = ['Goal', 'Acceptance criteria', 'Checks'] as const
@@ -78,12 +79,18 @@ export function parseSpec(text: string): Spec {
   return { frontMatter, title, sections, body }
 }
 
-const isPlaceholder = (text: string) => /<[^>\n]+>/.test(text)
+// Code spans are literal text: `<time>` names an HTML element, not a gap to fill in (#36).
+const withoutCode = (text: string) => text.replace(/(`+)[^`]*?\1/g, '')
+const isPlaceholder = (text: string) => /<[^>\n]+>/.test(withoutCode(text))
+const MAX_CRITERIA = 7
 const isEmpty = (text: string | undefined) =>
   !text?.trim() || /^(none|n\/a|-)\.?$/i.test(text.trim())
 
-/** Every reason the spec cannot be approved yet; empty when it can. */
-export function approvalProblems(spec: Spec): string[] {
+/**
+ * Every reason the spec cannot be approved yet; empty when it can. `hasChecks` says whether wl
+ * has any check to run in the repository, which the spec alone cannot tell.
+ */
+export function approvalProblems(spec: Spec, hasChecks = true): string[] {
   const problems: string[] = []
   if (!spec.title || isPlaceholder(spec.title)) problems.push('The spec needs a title (# Title).')
   for (const name of REQUIRED_SECTIONS) {
@@ -91,17 +98,35 @@ export function approvalProblems(spec: Spec): string[] {
     if (isEmpty(content)) problems.push(`${name} is empty.`)
     else if (isPlaceholder(content ?? '')) problems.push(`${name} still contains a <placeholder>.`)
   }
-  const criteria = (spec.sections.get('Acceptance criteria') ?? '')
-    .split('\n')
-    .filter((line) => /^\s*-\s*\[[ x]\]/i.test(line))
-  if (!criteria.length && !isEmpty(spec.sections.get('Acceptance criteria')))
+  const lines = criterionLines(spec.sections.get('Acceptance criteria') ?? '')
+  if (!lines.length && !isEmpty(spec.sections.get('Acceptance criteria')))
     problems.push('Acceptance criteria must be a checklist (- [ ] ...).')
-  criteria.forEach((line, index) => {
-    if (!/checked by/i.test(line))
+  if (lines.length > MAX_CRITERIA)
+    problems.push(
+      `There are ${lines.length} acceptance criteria. Keep it to ${MAX_CRITERIA} at most, or split the work into smaller specs.`,
+    )
+  const criteria = lines.map((line, index) => {
+    // A lost line break joins two criteria; each needs its own line and its own result.
+    if (/-\s*\[[ x]\]/i.test(withoutCode(line)))
       problems.push(
-        `Acceptance criterion ${index + 1} does not say how it is checked ("— checked by ...").`,
+        `Acceptance criterion ${index + 1} holds two criteria on one line. Put each on its own line.`,
       )
+    const criterion = parseCriterion(line)
+    // A placeholder is already reported for the whole section; one problem per cause is enough.
+    if (!criterion && !isPlaceholder(line))
+      problems.push(
+        `Acceptance criterion ${index + 1} does not end with a recognised check. End it with ${CHECKED_BY_FORMS}, joined by "and" when there are several.`,
+      )
+    return criterion
   })
+  if (criteria.length && criteria.every((criterion) => criterion && checkedByPerson(criterion)))
+    problems.push(
+      'Every criterion is checked by the person. Check at least one with a test or a command, such as — checked by command "npm test".',
+    )
+  if (!hasChecks)
+    problems.push(
+      'wl has no check to run in this repository. Ask the person which command proves a change works, then declare it with wl config add-check <name> "<command>".',
+    )
   const { type, issue } = spec.frontMatter
   const badType = type === undefined ? null : typeProblem(type)
   if (badType) problems.push(badType)

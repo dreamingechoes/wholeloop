@@ -11,8 +11,8 @@ Task titles never contain repeated spaces.
 title() trims the ends but keeps repeated inner spaces, so 'a  b' stays 'a  b'.
 
 ## Acceptance criteria
-- [ ] 'a  b' becomes 'a b' — checked by a new test "collapses repeated spaces"
-- [ ] Existing behaviour is unchanged — checked by npm test
+- [ ] 'a  b' becomes 'a b' — checked by test "collapses repeated spaces"
+- [ ] Existing behaviour is unchanged — checked by command "npm test"
 
 ## Out of scope
 - Tabs and other whitespace.

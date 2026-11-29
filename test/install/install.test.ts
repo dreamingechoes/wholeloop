@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { delimiter, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { installFiles, readRecord } from '../../src/install/files.js'
@@ -42,7 +42,7 @@ describe.each([
     expect(await run(['install', 'claude', '--scope', scope], out)).toBe(0)
     const dir = skillsDir(home, repo)
     for (const name of names)
-      expect(readFileSync(join(dir, name, 'SKILL.md'), 'utf8')).toBe(SKILLS[name])
+      expect(readFileSync(join(dir, name, 'SKILL.md'), 'utf8')).toBe(SKILLS[name]?.['SKILL.md'])
     expect(out.stdout.join('\n')).toBe(
       [
         `Installed ${names.join(' and ')} for Claude Code (${scope} scope).`,
@@ -60,6 +60,33 @@ describe.each([
     const again = io()
     expect(await run(['install', 'claude', '--scope', scope], again)).toBe(0)
     expect(again.stdout[0]).toContain('Already installed')
+  })
+
+  it('installs every file of each skill, its references included, and records them', async () => {
+    const { home, repo, io } = setup()
+    expect(await run(['install', 'claude', '--scope', scope], io())).toBe(0)
+    const dir = skillsDir(home, repo)
+    const record = JSON.parse(readFileSync(join(dir, '.wholeloop-install.json'), 'utf8')) as {
+      files: { path: string }[]
+    }
+    const paths = record.files.map((file) => file.path)
+    for (const name of names)
+      for (const [path, text] of Object.entries(SKILLS[name] ?? {})) {
+        expect(readFileSync(join(dir, name, path), 'utf8')).toBe(text)
+        expect(paths).toContain(join(name, path))
+      }
+    expect(paths).toContain(join('wl-plan', 'references', 'spec-guide.md'))
+  })
+
+  it('does not ask for the permission rule when the settings already have it', async () => {
+    const { home, repo, io } = setup()
+    mkdirSync(dirname(settings(home, repo)), { recursive: true })
+    writeFileSync(settings(home, repo), JSON.stringify({ permissions: { allow: ['Bash(wl:*)'] } }))
+    const out = io()
+    expect(await run(['install', 'claude', '--scope', scope], out)).toBe(0)
+    const text = out.stdout.join('\n')
+    expect(text).toContain(`The rule that lets them run wl is already in ${settings(home, repo)}.`)
+    expect(text).not.toContain('add this rule')
   })
 
   it('removes exactly what it wrote, keeping an edited file and foreign files', async () => {

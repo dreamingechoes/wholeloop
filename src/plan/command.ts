@@ -115,6 +115,15 @@ async function start(args: string[], io: Io): Promise<number> {
   return EXIT.ok
 }
 
+/** Whether wl has a check to run here. A broken config counts as none: wl check explains it. */
+function hasChecks(root: string): boolean {
+  try {
+    return detectChecks(root).checks.length > 0
+  } catch {
+    return false
+  }
+}
+
 async function approve(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(args, { json: { type: 'boolean' } }, USAGE, true)
   const slug = positionals[0]
@@ -138,7 +147,7 @@ async function approve(args: string[], io: Io): Promise<number> {
     )
   const text = readFileSync(file, 'utf8')
   const spec = parseSpec(text)
-  const problems = approvalProblems(spec)
+  const problems = approvalProblems(spec, hasChecks(root))
   if (problems.length)
     throw new CliError(
       `The spec cannot be approved yet:\n${problems.map((problem) => `- ${problem}`).join('\n')}`,

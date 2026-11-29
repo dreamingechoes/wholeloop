@@ -22,6 +22,20 @@ describe.each(names)('skill %s', (name) => {
     expect(text).not.toMatch(/\b(claude|codex|cursor|copilot|gemini|opencode)\b/i)
   })
 
+  // Guides load only at the step that needs them, so each has its own budget (#35).
+  const references = existsSync(join('skills', name, 'references'))
+    ? readdirSync(join('skills', name, 'references'))
+    : []
+  it.each(references)(
+    'keeps references/%s within 150 lines, client-neutral, and points to it',
+    (file) => {
+      const guide = readFileSync(join('skills', name, 'references', file), 'utf8')
+      expect(guide.trimEnd().split('\n').length).toBeLessThanOrEqual(150)
+      expect(guide).not.toMatch(/\b(claude|codex|cursor|copilot|gemini|opencode)\b/i)
+      expect(text).toContain(`references/${file}`)
+    },
+  )
+
   it('only uses plain wl commands that one permission rule covers', () => {
     const commands = [...text.matchAll(/`(wl [^`]+)`/g)].map((match) => match[1] ?? '')
     expect(commands.length).toBeGreaterThan(0)
