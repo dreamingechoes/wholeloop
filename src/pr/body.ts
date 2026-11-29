@@ -1,6 +1,7 @@
 // The pull request description: why the change was made, what changed, how each criterion is
 // covered and what the checks proved (#32). The spec is not committed (#6), so the description
 // carries it in full for the reviewer. It never claims more than wl recorded.
+import type { Attention } from '../build/attention.js'
 import type { Commit, FileChange } from '../build/changes.js'
 import { checkedByPerson, criterionLines, parseCriterion } from '../plan/criteria.js'
 import type { Spec } from '../plan/spec.js'
@@ -12,6 +13,10 @@ export interface PullRequest {
   run: RunState
   files: FileChange[]
   others: Commit[]
+  /** Parts of the change beyond what the spec describes (#39). */
+  attention?: Attention[]
+  /** Commits wl made on the branch before the change, such as the one declaring the checks. */
+  setup?: Commit[]
 }
 
 const STATUS: Record<string, string> = {
@@ -108,7 +113,15 @@ function attempts(run: RunState): string {
 /** The spec's own section, as the agent wrote it when the work changed the issue's terms (#53). */
 export const DIFFERENCES = 'Differences from the issue'
 
-export function pullRequestBody({ spec, specText, run, files, others }: PullRequest): string {
+export function pullRequestBody({
+  spec,
+  specText,
+  run,
+  files,
+  others,
+  attention = [],
+  setup = [],
+}: PullRequest): string {
   const checks = run.lastCheck?.checks ?? []
   const differences = spec.sections.get(DIFFERENCES)?.trim()
   return [
@@ -119,6 +132,14 @@ export function pullRequestBody({ spec, specText, run, files, others }: PullRequ
     ...(differences ? [`## ${DIFFERENCES}`, differences, ''] : []),
     ...(files.length ? ['## Changes', ...files.map(describeFile), ''] : []),
     ...criteria(spec, run),
+    ...(attention.length
+      ? [
+          '### Worth a look',
+          'These parts of the change go beyond what the spec describes:',
+          ...attention.map((item) => `- \`${item.path}\`: ${item.reason}`),
+          '',
+        ]
+      : []),
     '## Checks',
     '| Check | Result |',
     '| --- | --- |',
@@ -126,6 +147,16 @@ export function pullRequestBody({ spec, specText, run, files, others }: PullRequ
     '',
     attempts(run),
     '',
+    ...(setup.length
+      ? [
+          '## Set up by wl',
+          ...setup.map(
+            (commit) =>
+              `- ${commit.sha.slice(0, 7)} ${commit.subject}: declares the checks wl ran, committed apart so it never mixes with the change.`,
+          ),
+          '',
+        ]
+      : []),
     ...(others.length
       ? [
           '## Also on this branch',

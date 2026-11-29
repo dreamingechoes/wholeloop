@@ -2,6 +2,7 @@
 // call, so a rebase or a moved default branch never leaves a stale answer (#31).
 import { defaultBranch, git } from '../shared/git.js'
 import type { RunState } from '../state/project.js'
+import { packageDependenciesDiffer, worthALook } from './attention.js'
 
 export interface FileChange {
   path: string
@@ -66,4 +67,22 @@ export function otherCommits(root: string, run: RunState, tip = 'HEAD'): Commit[
       return { sha, subject }
     })
     .filter((commit) => !own.has(commit.sha))
+}
+
+function fileAt(root: string, revision: string, path: string): string | null {
+  try {
+    return git(root, ['show', `${revision}:${path}`])
+  } catch {
+    return null
+  }
+}
+
+/**
+ * What deserves a closer look between two trees or commits (#39). Both may be tree ids, such as
+ * the working tree fingerprint, which git show reads like any revision.
+ */
+export function attentionBetween(root: string, from: string, to: string, specText: string) {
+  return worthALook(treeChanges(root, from, to).files, specText, (path) =>
+    packageDependenciesDiffer(fileAt(root, from, path), fileAt(root, to, path)),
+  )
 }

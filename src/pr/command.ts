@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { otherCommits, treeChanges } from '../build/changes.js'
+import { attentionBetween, otherCommits, treeChanges } from '../build/changes.js'
 import { loadRun } from '../build/context.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
@@ -47,6 +47,18 @@ function resolve(root: string, revision: string): string | null {
   } catch {
     return null
   }
+}
+
+/** The setup commits wl made that are still on the branch, with their subjects. */
+function setupCommits(root: string, shas: string[], head: string) {
+  return shas.flatMap((sha) => {
+    try {
+      git(root, ['merge-base', '--is-ancestor', sha, head])
+      return [{ sha, subject: git(root, ['log', '-1', '--format=%s', sha]) }]
+    } catch {
+      return []
+    }
+  })
 }
 
 export const prCommand: Command = {
@@ -172,6 +184,8 @@ export const prCommand: Command = {
           run: build,
           files: treeChanges(root, `${head}^`, head).files,
           others: otherCommits(root, build, head),
+          attention: attentionBetween(root, `${head}^`, head, specText),
+          setup: setupCommits(root, run.setupCommits, head),
         }),
       )
       let created: string

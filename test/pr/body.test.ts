@@ -126,6 +126,31 @@ ${details}`)
     )
   })
 
+  it('points out what goes beyond the spec, and names the commit that declared the checks', () => {
+    const body = request({
+      attention: [
+        { path: 'package-lock.json', reason: 'a lockfile changed' },
+        { path: 'src/other.js', reason: 'not mentioned in the spec' },
+      ],
+      setup: [
+        { sha: '93d1093abc', subject: 'chore(wholeloop): declare the checks for this project' },
+      ],
+    })
+    expect(body).toContain(
+      [
+        '### Worth a look',
+        'These parts of the change go beyond what the spec describes:',
+        '- `package-lock.json`: a lockfile changed',
+        '- `src/other.js`: not mentioned in the spec',
+        '',
+        '## Checks',
+      ].join('\n'),
+    )
+    expect(body).toContain(
+      '## Set up by wl\n- 93d1093 chore(wholeloop): declare the checks for this project: declares the checks wl ran, committed apart so it never mixes with the change.\n\n<details>',
+    )
+  })
+
   it('repeats the differences from the issue right after the link to it', () => {
     const withDifferences = specText.replace(
       '## Checks',
