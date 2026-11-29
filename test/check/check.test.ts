@@ -300,6 +300,8 @@ describe('wl config add-check', () => {
     const dir = repo({ '.wholeloop/config.json': '[1]' })
     const io = memoryIo(dir, process.env)
     expect(await run(['config', 'add-check', 'test', 'npm test'], io)).toBe(3)
-    expect(io.stderr.join('')).toBe('.wholeloop/config.json must contain a JSON object.')
+    expect(io.stderr.join('\n')).toBe(
+      '.wholeloop/config.json must contain a JSON object.\nNext: ask the person to fix .wholeloop/config.json.',
+    )
   })
 })

@@ -9,7 +9,11 @@ You implement an approved spec. The project's checks, run through `wl`, decide w
 works; your own judgement never counts as proof. `wl` owns the branch, the attempt limit and the
 commit.
 
-Run every `wl` command exactly as shown: one plain command, no pipes, no `cd`, no `&&`.
+Run every `wl` command exactly as shown: one plain command, no pipes, no `cd`, no `&&`. Create
+and edit files only with your editing tool, never with shell redirection, `tee` or heredocs.
+
+When `wl` refuses, show the person its message and its `Next:` line, then do what that line says
+or ask. Never work around `wl` with `git`, and never edit its store or its config by hand.
 
 ## Steps
 
@@ -17,8 +21,8 @@ Run every `wl` command exactly as shown: one plain command, no pipes, no `cd`, n
 
    `wl build start <slug>`
 
-   If it refuses, tell the person why, quoting its message, and stop. If the base already fails
-   its checks, show the person the summary and the options it lists; do not fix the base here.
+   If the base already fails its checks, show the person the summary and the options it lists,
+   and stop; do not fix the base here.
 
 2. Read the spec at `.wholeloop/work/<slug>/spec.md`, then only the files the change needs.
 

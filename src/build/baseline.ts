@@ -71,6 +71,7 @@ export async function checkBase(
         '- If the spec depends on the failing behaviour, plan it again.',
       ].join('\n'),
       EXIT.refused,
+      'show the person the summary and ask which option to take.',
     )
   return { baseline: { at, ...observed }, reused: false }
 }

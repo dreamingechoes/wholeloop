@@ -22,7 +22,7 @@ const SLUG_MAX = 40
 
 export function slugProblem(slug: string): string | null {
   if (SLUG.test(slug) && slug.length <= SLUG_MAX) return null
-  return 'Name the work with 2 to 5 English words in kebab-case, for example: wl plan start finance-tracker-cli "<idea>"'
+  return 'Name the work with 2 to 5 English words in kebab-case, such as finance-tracker-cli.'
 }
 
 export function isWorkType(value: string): value is WorkType {

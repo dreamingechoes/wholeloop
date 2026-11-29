@@ -2,7 +2,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { parseStream, type TimedEvent } from '../../measure/parse.js'
+import { classifyShell, parseStream, type TimedEvent } from '../../measure/parse.js'
 import { tempDir } from '../helpers/temp.js'
 
 const assistant = (id: string, content: unknown[], parent?: string): Record<string, unknown> => ({
@@ -49,9 +49,50 @@ describe('stream parser', () => {
       firstQuestionMs: 300,
       tokens: { input: 10, output: 5, cacheRead: 100, cacheCreation: 20 },
       denials: ['Write'],
+      shell: { wl: 0, 'read-only': 0, other: 0, 'writes-file': 0, compound: 0, 'git-write': 0 },
+      departures: [],
       resultSeen: true,
       isError: false,
     })
+  })
+
+  it.each([
+    ['wl check --for collapse-spaces', 'wl'],
+    ['wl build commit x --message "fix: a; b && c"', 'wl'],
+    ['git status --short', 'read-only'],
+    ['ls -la .wholeloop', 'read-only'],
+    ['npm test 2>&1', 'other'],
+    ['node --test > /dev/null', 'other'],
+    [`cat > package.json <<'EOF'\n{"private":true}\nEOF`, 'writes-file'],
+    ['echo done >> notes.md', 'writes-file'],
+    ['npm test | tee out.log', 'writes-file'],
+    ['ls -la .wholeloop; wl --help; wl help config 2>&1 | head -50', 'compound'],
+    ['git branch --show-current && git status --short', 'read-only'],
+    ['ls; cat package.json; cat titles.js 2>/dev/null', 'read-only'],
+    ['npm ci && npm test', 'compound'],
+    [
+      'git stash push --include-untracked --message "wl finance build in progress" && git switch main',
+      'git-write',
+    ],
+    ['git -c commit.gpgsign=false commit -m "x"', 'git-write'],
+    ['git rebase --autostash fix/status-public-fixture', 'git-write'],
+  ])('classifies %j as %s', (command, kind) => {
+    expect(classifyShell(command)).toBe(kind)
+  })
+
+  it('counts shell commands and lists the ones that leave the path', () => {
+    const bash = (id: string, command: string) =>
+      assistant(id, [{ type: 'tool_use', id, name: 'Bash', input: { command } }])
+    const report = parseStream(
+      timed(
+        bash('a', 'wl build start x'),
+        bash('b', "cat > package.json <<'EOF'\n{}\nEOF"),
+        bash('c', 'wl check --for x'),
+        bash('d', 'git rebase main'),
+      ),
+    )
+    expect(report.shell).toMatchObject({ wl: 2, 'writes-file': 1, 'git-write': 1 })
+    expect(report.departures).toEqual(["cat > package.json <<'EOF'\n{}\nEOF", 'git rebase main'])
   })
 
   it('reports a truncated stream as not finished', () => {

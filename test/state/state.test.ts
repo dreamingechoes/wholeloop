@@ -258,7 +258,7 @@ describe('wl status', () => {
   it('refuses an unknown option with a usage error', async () => {
     const io = memoryIo(tempRepo(), { WHOLELOOP_HOME: tempDir() })
     expect(await runCli(['status', '--bogus'], io)).toBe(2)
-    expect(io.stderr.join('')).toContain('Usage: wl status [--all] [--json]')
+    expect(io.stderr.join('')).toContain('Next: run it as wl status [--all] [--json]')
   })
 
   it('describes a missing repository without touching it', () => {

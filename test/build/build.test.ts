@@ -70,7 +70,9 @@ describe('wl build start', () => {
     const { io } = await approvedBuild({ approve: false })
     const out = io()
     expect(await run(['build', 'start', SLUG], out)).toBe(3)
-    expect(out.stderr.join('')).toBe(`${SLUG} is not approved yet. Run wl plan approve ${SLUG}.`)
+    expect(out.stderr.join('')).toBe(
+      `${SLUG} is not approved yet.\nNext: ask the person to approve the spec, then run wl plan approve ${SLUG}.`,
+    )
   })
 
   it('refuses a spec edited after approval', async () => {
@@ -90,7 +92,9 @@ describe('wl build start', () => {
     sh(repo, 'git', ['switch', '-qc', 'elsewhere'])
     const out = io()
     expect(await run(['build', 'start', SLUG], out)).toBe(3)
-    expect(out.stderr.join('')).toBe(`Switch to main or feat/${SLUG} before building ${SLUG}.`)
+    expect(out.stderr.join('')).toBe(
+      `A build starts from main or resumes on feat/${SLUG}, and the current branch is neither.\nNext: ask the person to switch to main.`,
+    )
   })
 
   it('creates the branch, records build.started once, and resumes', async () => {
@@ -235,7 +239,7 @@ describe('declaring the checks before a build', () => {
     writeFileSync(join(repo, 'scratch.txt'), 'x')
     const out = io()
     expect(await run(['build', 'start', SLUG], out)).toBe(3)
-    expect(out.stderr.join('')).toContain('Commit or stash your uncommitted changes')
+    expect(out.stderr.join('')).toContain('There are uncommitted changes.')
   })
 })
 
@@ -311,7 +315,7 @@ describe('build branches', () => {
     const out = io()
     expect(await run(['build', 'start', SLUG], out)).toBe(3)
     expect(out.stderr.join('')).toBe(
-      `The branch pattern "{type}..{slug}" gives "feat..${SLUG}", which is not a valid branch name. Fix "branch" in .wholeloop/config.json.`,
+      `The branch pattern "{type}..{slug}" gives "feat..${SLUG}", which is not a valid branch name.\nNext: ask the person to fix "branch" in .wholeloop/config.json.`,
     )
   })
 
@@ -453,7 +457,9 @@ describe('wl check --for', () => {
     sh(repo, 'git', ['switch', '-q', 'main'])
     const out = io()
     expect(await run(['check', '--for', SLUG], out)).toBe(3)
-    expect(out.stderr.join('')).toBe(`Switch to feat/${SLUG} before checking ${SLUG}.`)
+    expect(out.stderr.join('')).toBe(
+      `${SLUG} is built on feat/${SLUG}, not on the current branch.\nNext: wl build start ${SLUG}`,
+    )
   })
 })
 
@@ -574,7 +580,9 @@ describe('wl build finish and commit', () => {
 
     const other = io()
     expect(await run(['build', 'commit', SLUG, '--message', 'fix: something else'], other)).toBe(3)
-    expect(other.stderr.join('')).toBe(`Nothing to commit: the build of ${SLUG} has no changes.`)
+    expect(other.stderr.join('')).toMatch(
+      new RegExp(`^Nothing to commit: the build of ${SLUG} has no changes\\.\\nNext: `),
+    )
 
     const out = io()
     expect(await run(['build', 'commit', SLUG, '--message', message], out)).toBe(0)

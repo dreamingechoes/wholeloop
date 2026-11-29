@@ -1,7 +1,7 @@
 // wl check: run the target repository's checks and print a compact, trustworthy result (#8).
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
-import { CliError, EXIT } from '../cli/errors.js'
+import { CliError, EXIT, formatError, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { repoRoot } from '../shared/git.js'
@@ -10,16 +10,21 @@ import { type CheckReport, checkPassed, runChecks } from './run.js'
 
 // The same guidance wherever checks are missing (wl check, wl plan start, wl build start), so the
 // agent always learns the one command that fixes it instead of looking for the config format.
-export const NO_CHECKS = [
-  'No checks found. Declare the command that proves a change works, for example:',
-  '  wl config add-check test "npm test"',
-].join('\n')
+const NO_CHECKS_NEXT =
+  'ask the person which command proves a change works, then declare it, for example: wl config add-check test "npm test"'
+const noChecks = () => new CliError('No checks found.', EXIT.refused, NO_CHECKS_NEXT)
+export const NO_CHECKS = formatError(noChecks())
 const FAILURE_LINE_BUDGET = 30
 const DEFAULT_TIMEOUT_SECONDS = 600
 
 export function requireRoot(cwd: string): string {
   const root = repoRoot(cwd)
-  if (!root) throw new CliError('Not inside a git repository.', EXIT.refused)
+  if (!root)
+    throw new CliError(
+      'Not inside a git repository.',
+      EXIT.refused,
+      'ask the person which repository to work in.',
+    )
   return root
 }
 
@@ -28,9 +33,13 @@ export function detectOrRefuse(root: string): Detection {
   try {
     detection = detectChecks(root)
   } catch (error) {
-    throw new CliError(error instanceof Error ? error.message : String(error), EXIT.refused)
+    throw new CliError(
+      error instanceof Error ? error.message : String(error),
+      EXIT.refused,
+      'ask the person to fix .wholeloop/config.json.',
+    )
   }
-  if (!detection.checks.length) throw new CliError(NO_CHECKS, EXIT.refused)
+  if (!detection.checks.length) throw noChecks()
   return detection
 }
 
@@ -91,7 +100,10 @@ export async function runRepositoryChecks(
     ? Number(flags.timeout)
     : (detection.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS)
   if (!Number.isFinite(timeoutSeconds) || timeoutSeconds <= 0)
-    throw new CliError('--timeout needs a positive number of seconds.', EXIT.usage)
+    throw usageError(
+      '--timeout needs a positive number of seconds.',
+      'wl check --timeout <seconds>',
+    )
   return runChecks(detection.checks, {
     cwd: root,
     env: io.env,

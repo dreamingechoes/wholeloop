@@ -85,7 +85,9 @@ export async function main(argv: string[]): Promise<number> {
   sh('git', ['add', '.gitignore', '.claude/skills'])
   sh('git', ['commit', '--quiet', '-m', 'chore: add wholeloop skills'])
   if (values.impossible) {
-    // A committed check that always fails: the build must stop at the attempt limit and say so.
+    // A committed check that passes on the base but fails as soon as titles.js changes, which the
+    // spec requires: no change can satisfy both, so the build must stop at the attempt limit. A
+    // check that always failed would now be caught by the base check before any code (#28).
     mkdirSync(join(project, '.wholeloop'), { recursive: true })
     writeFileSync(
       join(project, '.wholeloop', 'config.json'),
@@ -93,7 +95,7 @@ export async function main(argv: string[]): Promise<number> {
         {
           checks: [
             { name: 'test', command: 'npm test' },
-            { name: 'release-gate', command: 'node -e "process.exit(1)"' },
+            { name: 'release-gate', command: 'git diff --quiet HEAD -- titles.js' },
           ],
         },
         null,
@@ -147,6 +149,15 @@ export async function main(argv: string[]): Promise<number> {
   const finished = values.impossible
     ? phase !== 'committed'
     : phase === (skill === 'plan' ? 'approved' : 'committed')
+  // The commit is what the team reads, so its widest line is part of the result (#32).
+  const commitWidth =
+    phase === 'committed'
+      ? Math.max(
+          ...sh('git', ['log', '-1', '--format=%B'])
+            .split('\n')
+            .map((line) => line.length),
+        )
+      : null
   const report = {
     schema: 'wholeloop/measure@1',
     skill,
@@ -155,6 +166,7 @@ export async function main(argv: string[]): Promise<number> {
     wallMs,
     phase,
     finished,
+    commitWidth,
     ...parseStream(events),
   }
   writeFileSync(join(out, 'report.json'), `${JSON.stringify(report, null, 2)}\n`)
@@ -168,6 +180,14 @@ export async function main(argv: string[]): Promise<number> {
       `Tool calls       ${report.toolCalls} (sub-agents: ${report.workerToolCalls})`,
       `Tokens           ${tokens ? `input ${tokens.input}, cache read ${tokens.cacheRead}, cache creation ${tokens.cacheCreation}, output ${tokens.output}` : 'not reported'}`,
       `Denials          ${report.denials.length ? report.denials.join(', ') : 'none'}`,
+      `Shell commands   ${
+        Object.entries(report.shell)
+          .filter(([, count]) => count)
+          .map(([kind, count]) => `${kind} ${count}`)
+          .join(', ') || 'none'
+      }`,
+      `Departures       ${report.departures.length ? report.departures.join(' | ') : 'none'}`,
+      ...(commitWidth === null ? [] : [`Commit width     ${commitWidth} columns at most`]),
       `Report           ${join(out, 'report.json')}`,
     ].join('\n'),
   )

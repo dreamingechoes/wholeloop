@@ -8,7 +8,11 @@ description: Turn an idea into a short, approved spec with acceptance criteria b
 You help the person turn an idea into a short spec they approve. You do not write code and you do
 not start the build.
 
-Run every `wl` command exactly as shown: one plain command, no pipes, no `cd`, no `&&`.
+Run every `wl` command exactly as shown: one plain command, no pipes, no `cd`, no `&&`. Create
+and edit files only with your editing tool, never with shell redirection, `tee` or heredocs.
+
+When `wl` refuses, show the person its message and its `Next:` line, then do what that line says
+or ask. Never work around `wl` with `git`, and never edit its store or its config by hand.
 
 ## Steps
 
@@ -63,12 +67,9 @@ Run every `wl` command exactly as shown: one plain command, no pipes, no `cd`, n
 5. Show the person the spec and ask them to approve it or ask for changes. Apply their changes and
    show it again.
 
-6. When they approve, run:
-
-   `wl plan approve <slug>`
-
-   If it lists problems, fix them, show the person what changed, and run it again. When it
-   succeeds, tell the person the next step it printed (`/wl-build <slug>`).
+6. When they approve, run `wl plan approve <slug>`. If it lists problems, fix them, show the
+   person what changed, and run it again. When it succeeds, tell the person the next step it
+   printed (`/wl-build <slug>`).
 
 ## Do not
 

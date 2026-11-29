@@ -5,7 +5,7 @@ import { detectOrRefuse } from '../check/command.js'
 import { branchPattern, type Check, CONFIG_PATH, readConfig } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
-import { CliError, EXIT } from '../cli/errors.js'
+import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { branchName, DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
@@ -26,6 +26,7 @@ import { loadRun, type RunContext, requireApprovedSpec } from './context.js'
 import { commitMessage, plain, subjectProblem } from './message.js'
 import { commitTree, workingTree } from './tree.js'
 
+const START_USAGE = 'wl build start <slug> [--limit <n>] [--recheck-base]'
 const USAGE =
   'wl build start <slug> [--limit <n>] [--recheck-base] | wl build finish <slug> | wl build commit <slug> --message "<subject>" [--why "<paragraph>"]'
 const DEFAULT_LIMIT = 3
@@ -40,28 +41,30 @@ async function start(args: string[], io: Io): Promise<number> {
   const context = loadRun(io, positionals[0], USAGE)
   const { root, store, run } = context
   if (run.phase === 'committed' || run.phase === 'in review')
-    throw new CliError(
-      `${run.slug} is already committed. Open a pull request with wl pr ${run.slug}.`,
-      EXIT.refused,
-    )
+    throw new CliError(`${run.slug} is already committed.`, EXIT.refused, `wl pr ${run.slug}`)
   requireApprovedSpec(context)
   const limit = values.limit === undefined ? (run.limit ?? DEFAULT_LIMIT) : Number(values.limit)
   if (!Number.isInteger(limit) || limit < 1)
-    throw new CliError('--limit needs a whole number of attempts, 1 or more.', EXIT.usage)
+    throw usageError('--limit needs a whole number of attempts, 1 or more.', START_USAGE)
 
   const branch = run.branch ?? newBranch(root, run)
   const here = currentBranch(root)
   const base = defaultBranch(root)
   if (here !== branch && here !== base)
-    throw new CliError(`Switch to ${base} or ${branch} before building ${run.slug}.`, EXIT.refused)
+    throw new CliError(
+      `A build starts from ${base} or resumes on ${branch}, and the current branch is neither.`,
+      EXIT.refused,
+      `ask the person to switch to ${base}.`,
+    )
   // Declaring the checks is setup, not part of the change: when the config is the only pending
   // change, it gets a commit of its own on the build branch instead of riding in the feature.
   const pending = here === branch ? [] : uncommittedPaths(root)
   const declaresChecks = pending.length === 1 && pending[0] === CONFIG_PATH
   if (pending.length && !declaresChecks)
     throw new CliError(
-      'Commit or stash your uncommitted changes before starting a build.',
+      'There are uncommitted changes.',
       EXIT.refused,
+      'ask the person to commit or stash them before the build starts.',
     )
   const checks = detectOrRefuse(root).checks
   // A resumed build already checked its base when it started.
@@ -123,8 +126,9 @@ function newBranch(root: string, run: RunState): string {
   const valid = validBranchName(root, name)
   if (!valid)
     throw new CliError(
-      `The branch pattern "${pattern}" gives "${name}", which is not a valid branch name. Fix "branch" in ${CONFIG_PATH}.`,
+      `The branch pattern "${pattern}" gives "${name}", which is not a valid branch name.`,
       EXIT.refused,
+      `ask the person to fix "branch" in ${CONFIG_PATH}.`,
     )
   return valid
 }
@@ -145,7 +149,7 @@ async function finish(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(args, { json: { type: 'boolean' } }, USAGE, true)
   const { root, run } = loadRun(io, positionals[0], USAGE)
   if (!run.branch || !run.base)
-    throw new CliError(`No build for ${run.slug}. Run wl build start ${run.slug}.`, EXIT.refused)
+    throw new CliError(`No build for ${run.slug}.`, EXIT.refused, `wl build start ${run.slug}`)
   const last = run.lastCheck
   const current = workingTree(root)
   const changedSince = last ? current !== last.tree : false
@@ -205,22 +209,33 @@ async function commit(args: string[], io: Io): Promise<number> {
   const subject = values.message?.trim() ?? ''
   const why = plain(values.why ?? '') || null
   const problem = subjectProblem(subject)
-  if (problem) throw new CliError(problem, EXIT.refused)
+  if (problem)
+    throw new CliError(
+      problem,
+      EXIT.refused,
+      `wl build commit ${run.slug} --message "<type>(<scope>): <description>" --why "<paragraph>"`,
+    )
   if (run.phase === 'committed' || run.phase === 'in review')
-    throw new CliError(`${run.slug} is already committed.`, EXIT.refused)
+    throw new CliError(`${run.slug} is already committed.`, EXIT.refused, `wl pr ${run.slug}`)
   if (!run.branch || currentBranch(root) !== run.branch)
-    throw new CliError(`Switch to the build branch of ${run.slug} first.`, EXIT.refused)
+    throw new CliError(
+      `${run.slug} is built on ${run.branch ?? 'its own branch'}, not on the current branch.`,
+      EXIT.refused,
+      `wl build start ${run.slug}`,
+    )
   const last = run.lastCheck
   if (!last?.passed)
     throw new CliError(
-      `The last recorded check for ${run.slug} did not pass. Run wl check --for ${run.slug}.`,
+      `The last recorded check for ${run.slug} did not pass.`,
       EXIT.refused,
+      `wl check --for ${run.slug}`,
     )
   const tree = workingTree(root)
   if (tree !== last.tree)
     throw new CliError(
-      `Files changed after the last check. Run wl check --for ${run.slug} again.`,
+      'Files changed after the last check.',
       EXIT.refused,
+      `wl check --for ${run.slug}`,
     )
   if (git(root, ['rev-parse', 'HEAD^{tree}']) === tree) {
     // HEAD already holds exactly the tree that passed. With the same subject, it is the commit
@@ -229,6 +244,7 @@ async function commit(args: string[], io: Io): Promise<number> {
       throw new CliError(
         `Nothing to commit: the build of ${run.slug} has no changes.`,
         EXIT.refused,
+        'ask the person whether the build still needs a change.',
       )
     return recordCommit(io, context, git(root, ['rev-parse', 'HEAD']), why, values.json, true)
   }
@@ -280,6 +296,6 @@ export const buildCommand: Command = {
     if (sub === 'start') return start(rest, io)
     if (sub === 'finish') return finish(rest, io)
     if (sub === 'commit') return commit(rest, io)
-    throw new CliError(`Usage: ${USAGE}`, EXIT.usage)
+    throw usageError('Choose start, finish or commit.', USAGE)
   },
 }

@@ -32,10 +32,11 @@ function requireGh(cwd: string, env: NodeJS.ProcessEnv): void {
   } catch (error) {
     const missing = (error as NodeJS.ErrnoException).code === 'ENOENT'
     throw new CliError(
-      missing
-        ? 'The GitHub CLI (gh) is not installed. Install it from https://cli.github.com and run gh auth login.'
-        : 'gh is not signed in. Run gh auth login, then try again.',
+      missing ? 'The GitHub CLI (gh) is not installed.' : 'gh is not signed in.',
       EXIT.refused,
+      missing
+        ? 'ask the person to install gh from https://cli.github.com and run gh auth login.'
+        : 'ask the person to run gh auth login.',
     )
   }
 }
@@ -60,8 +61,9 @@ export const prCommand: Command = {
     const { root, store, run } = loadRun(io, positionals[0], USAGE)
     if (!run.commit || !run.branch)
       throw new CliError(
-        `${run.slug} has no committed build. Finish it with /wl-build ${run.slug}.`,
+        `${run.slug} has no committed build.`,
         EXIT.refused,
+        `ask the person to finish the build with /wl-build ${run.slug}.`,
       )
     // Read from the run's events, never recomputed, so a changed branch pattern cannot break it.
     const branch = run.branch
@@ -71,16 +73,22 @@ export const prCommand: Command = {
     const committedTree = run.committedTree ?? resolve(root, `${run.commit}^{tree}`)
     if (!head || !committedTree || resolve(root, `${head}^{tree}`) !== committedTree)
       throw new CliError(
-        `${branch} no longer holds the build of ${run.slug} as it was committed, so wl cannot vouch for it. Move ${branch} back to ${run.commit.slice(0, 7)}, or open the pull request yourself.`,
+        `${branch} no longer holds the build of ${run.slug} as it was committed, so wl cannot vouch for it.`,
         EXIT.refused,
+        `ask the person whether to move ${branch} back to ${run.commit.slice(0, 7)}, or to open the pull request by hand.`,
       )
     if (!isClean(root))
       throw new CliError(
-        'Commit or stash your uncommitted changes before opening a pull request.',
+        'There are uncommitted changes.',
         EXIT.refused,
+        'ask the person to commit or stash them, then run wl pr again.',
       )
     if (!remoteUrl(root))
-      throw new CliError('This repository has no origin remote to push to.', EXIT.refused)
+      throw new CliError(
+        'This repository has no origin remote to push to.',
+        EXIT.refused,
+        'ask the person to add an origin remote.',
+      )
     requireGh(root, io.env)
     if (head !== run.commit)
       appendEvent(store, run.id, root, {
@@ -122,8 +130,9 @@ export const prCommand: Command = {
       git(root, ['push', '--quiet', '--set-upstream', 'origin', branch])
     } catch {
       throw new CliError(
-        `The push of ${branch} was rejected, probably because the remote branch has changed. Look at it before trying again; wl never force-pushes.`,
+        `The push of ${branch} was rejected, probably because the remote branch has changed. wl never force-pushes.`,
         EXIT.refused,
+        `ask the person to look at the remote ${branch} before trying again.`,
       )
     }
     const specText = readRunFile(store, run.id, 'spec.md') ?? ''
@@ -163,8 +172,9 @@ export const prCommand: Command = {
         // the creation, so a failure here never leaves the person with work to undo.
         const detail = String((error as { stderr?: unknown }).stderr ?? '').trim()
         throw new CliError(
-          `${branch} is pushed, but gh could not open the pull request${detail ? `: ${detail}` : '.'}\nRun wl pr ${run.slug} again once the cause is fixed.`,
+          `${branch} is pushed, but gh could not open the pull request${detail ? `: ${detail}` : '.'}`,
           EXIT.refused,
+          `wl pr ${run.slug}, once the cause is fixed.`,
         )
       }
       const url = created.split('\n').at(-1) as string

@@ -17,19 +17,21 @@ export async function checkForBuild(
   const context = loadRun(io, slug, 'wl check --for <slug>')
   const { root, store, run } = context
   if (run.phase === 'planning' || run.phase === 'approved' || !run.branch)
-    throw new CliError(
-      `No build in progress for ${slug}. Run wl build start ${slug}.`,
-      EXIT.refused,
-    )
+    throw new CliError(`No build in progress for ${slug}.`, EXIT.refused, `wl build start ${slug}`)
   if (run.phase === 'committed' || run.phase === 'in review')
-    throw new CliError(`${slug} is already committed.`, EXIT.refused)
+    throw new CliError(`${slug} is already committed.`, EXIT.refused, `wl pr ${slug}`)
   if (run.phase === 'blocked')
     throw new CliError(
-      `Attempt limit (${run.limit}) reached for ${slug}. Review the failures with the person before continuing.`,
+      `Attempt limit (${run.limit}) reached for ${slug}.`,
       EXIT.refused,
+      `ask the person to review the failures with you; they may raise the limit with wl build start ${slug} --limit <n>.`,
     )
   if (currentBranch(root) !== run.branch)
-    throw new CliError(`Switch to ${run.branch} before checking ${slug}.`, EXIT.refused)
+    throw new CliError(
+      `${slug} is built on ${run.branch}, not on the current branch.`,
+      EXIT.refused,
+      `wl build start ${slug}`,
+    )
 
   const tree = workingTree(root)
   const report = await runRepositoryChecks(root, flags, io)
