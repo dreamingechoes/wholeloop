@@ -1,0 +1,76 @@
+// Runs a shell command in its own process group with a timeout, so a check that hangs or leaves
+// children behind is stopped completely. Output is kept to a bounded tail.
+import { spawn } from 'node:child_process'
+
+export interface CommandResult {
+  exitCode: number | null
+  output: string
+  timedOut: boolean
+  truncated: boolean
+  durationMs: number
+}
+
+export interface CommandOptions {
+  cwd: string
+  env: NodeJS.ProcessEnv
+  timeoutMs: number
+  /** Time between SIGTERM and SIGKILL when the timeout expires. */
+  killGraceMs?: number
+  maxBytes?: number
+}
+
+export function runCommand(command: string, options: CommandOptions): Promise<CommandResult> {
+  const { cwd, env, timeoutMs, killGraceMs = 5000, maxBytes = 2 * 1024 * 1024 } = options
+  const started = performance.now()
+  return new Promise((resolve) => {
+    const child = spawn('sh', ['-c', command], {
+      cwd,
+      env,
+      detached: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    const chunks: Buffer[] = []
+    let size = 0
+    let truncated = false
+    const keep = (chunk: Buffer) => {
+      chunks.push(chunk)
+      size += chunk.length
+      // Drop the oldest output past the limit: failure details are usually at the end.
+      while (size > maxBytes && chunks.length > 1) {
+        size -= chunks.shift()?.length ?? 0
+        truncated = true
+      }
+    }
+    child.stdout.on('data', keep)
+    child.stderr.on('data', keep)
+
+    let timedOut = false
+    const signalGroup = (signal: NodeJS.Signals) => {
+      try {
+        if (child.pid) process.kill(-child.pid, signal)
+      } catch {
+        // The group has already exited.
+      }
+    }
+    let killTimer: NodeJS.Timeout | undefined
+    const timer = setTimeout(() => {
+      timedOut = true
+      signalGroup('SIGTERM')
+      killTimer = setTimeout(() => signalGroup('SIGKILL'), killGraceMs)
+    }, timeoutMs)
+
+    child.on('close', (code) => {
+      clearTimeout(timer)
+      if (killTimer) clearTimeout(killTimer)
+      // Children that outlived the shell still belong to the group; end them too.
+      if (timedOut) signalGroup('SIGKILL')
+      resolve({
+        exitCode: timedOut ? null : code,
+        output: Buffer.concat(chunks).toString('utf8'),
+        timedOut,
+        truncated,
+        durationMs: Math.round(performance.now() - started),
+      })
+    })
+  })
+}

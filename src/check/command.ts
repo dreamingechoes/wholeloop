@@ -1,0 +1,124 @@
+// wl check: run the target repository's checks and print a compact, trustworthy result (#8).
+import { parse } from '../cli/args.js'
+import type { Command } from '../cli/commands.js'
+import { CliError, EXIT } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
+import { printJson } from '../cli/output.js'
+import { repoRoot } from '../shared/git.js'
+import { type Detection, detectChecks } from './detect.js'
+import { type CheckReport, checkPassed, runChecks } from './run.js'
+
+export const NO_CHECKS =
+  'No checks found. Add test, lint or typecheck scripts to package.json, or list commands in .wholeloop/config.json.'
+const FAILURE_LINE_BUDGET = 30
+const DEFAULT_TIMEOUT_SECONDS = 600
+
+export function requireRoot(cwd: string): string {
+  const root = repoRoot(cwd)
+  if (!root) throw new CliError('Not inside a git repository.', EXIT.refused)
+  return root
+}
+
+export function detectOrRefuse(root: string): Detection {
+  let detection: Detection
+  try {
+    detection = detectChecks(root)
+  } catch (error) {
+    throw new CliError(error instanceof Error ? error.message : String(error), EXIT.refused)
+  }
+  if (!detection.checks.length) throw new CliError(NO_CHECKS, EXIT.refused)
+  return detection
+}
+
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`
+
+export function formatReport(report: CheckReport): string {
+  const width = Math.max(...report.checks.map((check) => check.name.length))
+  const lines: string[] = []
+  let budget = FAILURE_LINE_BUDGET
+  for (const check of report.checks) {
+    const ok = checkPassed(check)
+    lines.push(`${ok ? '✓' : '✗'} ${check.name.padEnd(width)}  ${seconds(check.durationMs)}`)
+    if (ok) continue
+    const shown = check.summary.slice(0, Math.max(budget, 0))
+    lines.push(...shown.map((line) => `    ${line}`))
+    if (shown.length < check.summary.length)
+      lines.push(
+        `    … ${check.summary.length - shown.length} more lines; run ${check.command} to see them`,
+      )
+    budget -= shown.length
+  }
+  const failed = report.checks.filter((check) => !checkPassed(check)).length
+  lines.push(
+    report.passed
+      ? `PASS (${report.checks.length} checks, ${seconds(report.durationMs)})`
+      : `FAIL (${failed} of ${report.checks.length} checks)`,
+  )
+  return lines.join('\n')
+}
+
+export function reportJson(report: CheckReport): Record<string, unknown> {
+  return {
+    passed: report.passed,
+    durationMs: report.durationMs,
+    checks: report.checks.map(({ name, command, exitCode, durationMs, timedOut, summary }) => ({
+      name,
+      command,
+      exitCode,
+      durationMs,
+      timedOut,
+      summary,
+    })),
+  }
+}
+
+export interface CheckFlags {
+  bail?: boolean | undefined
+  timeout?: string | undefined
+}
+
+export async function runRepositoryChecks(
+  root: string,
+  flags: CheckFlags,
+  io: Io,
+): Promise<CheckReport> {
+  const detection = detectOrRefuse(root)
+  const timeoutSeconds = flags.timeout
+    ? Number(flags.timeout)
+    : (detection.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS)
+  if (!Number.isFinite(timeoutSeconds) || timeoutSeconds <= 0)
+    throw new CliError('--timeout needs a positive number of seconds.', EXIT.usage)
+  return runChecks(detection.checks, {
+    cwd: root,
+    env: io.env,
+    timeoutMs: timeoutSeconds * 1000,
+    bail: flags.bail === true,
+  })
+}
+
+export const checkCommand: Command = {
+  summary: "Run the repository's own checks and summarise failures",
+  async run(args, io) {
+    const { values } = parse(
+      args,
+      {
+        list: { type: 'boolean' },
+        bail: { type: 'boolean' },
+        timeout: { type: 'string' },
+        json: { type: 'boolean' },
+      },
+      'wl check [--list] [--bail] [--timeout <seconds>] [--json]',
+    )
+    const root = requireRoot(io.cwd)
+    if (values.list) {
+      const detection = detectOrRefuse(root)
+      if (values.json) printJson(io, 'wholeloop/check-list@1', { ...detection })
+      else io.out(detection.checks.map((check) => `${check.name}: ${check.command}`).join('\n'))
+      return EXIT.ok
+    }
+    const report = await runRepositoryChecks(root, values, io)
+    if (values.json) printJson(io, 'wholeloop/check@1', reportJson(report))
+    else io.out(formatReport(report))
+    return report.passed ? EXIT.ok : EXIT.negative
+  },
+}

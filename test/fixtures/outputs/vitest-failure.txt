@@ -1,0 +1,29 @@
+
+ RUN  v5.1.2 /project
+
+ ❯ titles.test.js (2 tests | 1 failed) 3ms
+   × collapses spaces 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  titles.test.js > collapses spaces
+AssertionError: expected 'a  b' to be 'a b' // Object.is equality
+
+Expected: "a b"
+Received: "a  b"
+
+ ❯ titles.test.js:3:56
+      1| const title = (value) => value.trim()
+      2| test('trims titles', () => { expect(title(' a ')).toBe('a') })
+      3| test('collapses spaces', () => { expect(title('a  b')).toBe('a b') })
+       |                                                        ^
+      4|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  01:00:29
+   Duration  81ms (transform 56%, import 17%, tests 14%, worker 12%)
+

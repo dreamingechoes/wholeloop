@@ -1,0 +1,67 @@
+// Runs detected checks one after another and keeps what a person or agent needs from each.
+import { runCommand } from '../shared/process.js'
+import type { Check } from './detect.js'
+import { relevantLines } from './summary.js'
+
+export interface CheckOutcome extends Check {
+  exitCode: number | null
+  durationMs: number
+  timedOut: boolean
+  summary: string[]
+}
+
+export interface CheckReport {
+  passed: boolean
+  durationMs: number
+  checks: CheckOutcome[]
+}
+
+export interface RunOptions {
+  cwd: string
+  env: NodeJS.ProcessEnv
+  timeoutMs: number
+  bail?: boolean
+  killGraceMs?: number
+}
+
+const passed = (outcome: CheckOutcome) => outcome.exitCode === 0 && !outcome.timedOut
+
+export async function runChecks(checks: Check[], options: RunOptions): Promise<CheckReport> {
+  const started = performance.now()
+  // Non-interactive and colourless: no watch modes, no escape codes in the captured output.
+  const env = { ...options.env, CI: '1', NO_COLOR: '1', FORCE_COLOR: '0' }
+  const outcomes: CheckOutcome[] = []
+  for (const check of checks) {
+    const result = await runCommand(check.command, {
+      cwd: options.cwd,
+      env,
+      timeoutMs: options.timeoutMs,
+      ...(options.killGraceMs === undefined ? {} : { killGraceMs: options.killGraceMs }),
+    })
+    const outcome: CheckOutcome = {
+      ...check,
+      exitCode: result.exitCode,
+      durationMs: result.durationMs,
+      timedOut: result.timedOut,
+      summary: [],
+    }
+    if (!passed(outcome)) {
+      outcome.summary = result.timedOut
+        ? [
+            `Timed out after ${Math.round(options.timeoutMs / 1000)}s.`,
+            ...relevantLines(result.output, 10),
+          ]
+        : relevantLines(result.output)
+      if (result.truncated) outcome.summary.unshift('(Earlier output was dropped: over 2 MB.)')
+    }
+    outcomes.push(outcome)
+    if (options.bail && !passed(outcome)) break
+  }
+  return {
+    passed: outcomes.length > 0 && outcomes.every(passed),
+    durationMs: Math.round(performance.now() - started),
+    checks: outcomes,
+  }
+}
+
+export { passed as checkPassed }
