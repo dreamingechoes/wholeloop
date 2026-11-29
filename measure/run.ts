@@ -104,7 +104,7 @@ export async function main(argv: string[]): Promise<number> {
     sh('git', ['commit', '--quiet', '-m', 'chore: add a release gate'])
   }
   if (skill === 'build') {
-    sh('wl', ['plan', 'start', IDEA])
+    sh('wl', ['plan', 'start', SLUG, '--type', 'fix', IDEA])
     writeFileSync(
       join(project, '.wholeloop', 'work', SLUG, 'spec.md'),
       readFileSync(join(repo, 'measure', 'spec.md')),

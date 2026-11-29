@@ -58,7 +58,7 @@ async function approvedBuild(options: { approve?: boolean } = {}) {
   })
   const store = tempDir()
   const io = () => memoryIo(repo, { ...process.env, WHOLELOOP_HOME: store })
-  await run(['plan', 'start', 'Collapse spaces in titles'], io())
+  await run(['plan', 'start', SLUG, 'Collapse spaces in titles'], io())
   writeFileSync(specPath(repo, SLUG), spec)
   if (options.approve !== false) expect(await run(['plan', 'approve', SLUG], io())).toBe(0)
   const state = () => findRun(store, repo, SLUG)
@@ -90,27 +90,27 @@ describe('wl build start', () => {
     sh(repo, 'git', ['switch', '-qc', 'elsewhere'])
     const out = io()
     expect(await run(['build', 'start', SLUG], out)).toBe(3)
-    expect(out.stderr.join('')).toBe(`Switch to main or wl/${SLUG} before building ${SLUG}.`)
+    expect(out.stderr.join('')).toBe(`Switch to main or feat/${SLUG} before building ${SLUG}.`)
   })
 
   it('creates the branch, records build.started once, and resumes', async () => {
     const { repo, io, state } = await approvedBuild()
     expect(await run(['build', 'start', SLUG], io())).toBe(0)
-    expect(sh(repo, 'git', ['branch', '--show-current'])).toBe(`wl/${SLUG}`)
-    expect(state()).toMatchObject({ phase: 'building', branch: `wl/${SLUG}`, limit: 3 })
+    expect(sh(repo, 'git', ['branch', '--show-current'])).toBe(`feat/${SLUG}`)
+    expect(state()).toMatchObject({ phase: 'building', branch: `feat/${SLUG}`, limit: 3 })
     const again = io()
     expect(await run(['build', 'start', SLUG], again)).toBe(0)
     expect(again.stdout.join('')).toContain(`Resumed ${SLUG}`)
     sh(repo, 'git', ['switch', '-q', 'main'])
     expect(await run(['build', 'start', SLUG], io())).toBe(0)
-    expect(sh(repo, 'git', ['branch', '--show-current'])).toBe(`wl/${SLUG}`)
+    expect(sh(repo, 'git', ['branch', '--show-current'])).toBe(`feat/${SLUG}`)
   })
 })
 
 describe('checking the base', () => {
   const planAnother = async (repo: string, io: () => ReturnType<typeof memoryIo>) => {
     const other = 'tidy-titles'
-    await run(['plan', 'start', 'Tidy titles'], io())
+    await run(['plan', 'start', 'tidy-titles', 'Tidy titles'], io())
     writeFileSync(specPath(repo, other), spec.replaceAll(SLUG, other))
     expect(await run(['plan', 'approve', other], io())).toBe(0)
     return other
@@ -128,7 +128,7 @@ describe('checking the base', () => {
     expect(message).toContain(
       `Options:\n- Fix the base first, in its own change, then run wl build start ${SLUG} again.`,
     )
-    expect(sh(repo, 'git', ['branch', '--list', `wl/${SLUG}`])).toBe('')
+    expect(sh(repo, 'git', ['branch', '--list', `feat/${SLUG}`])).toBe('')
     expect(sh(repo, 'git', ['branch', '--show-current'])).toBe('main')
     expect(state()).toMatchObject({
       phase: 'approved',
@@ -139,7 +139,7 @@ describe('checking the base', () => {
       },
     })
     const plan = io()
-    await run(['plan', 'start', 'Another idea'], plan)
+    await run(['plan', 'start', 'another-idea', 'Another idea'], plan)
     expect(plan.stdout.join('\n')).toMatch(
       /Base: failing \(test\), checked \d{4}-\d\d-\d\d \d\d:\d\d UTC\./,
     )
@@ -236,6 +236,48 @@ describe('declaring the checks before a build', () => {
     const out = io()
     expect(await run(['build', 'start', SLUG], out)).toBe(3)
     expect(out.stderr.join('')).toContain('Commit or stash your uncommitted changes')
+  })
+})
+
+describe('build branches', () => {
+  it('refuses a branch pattern that gives an invalid branch name', async () => {
+    const { repo, io } = await approvedBuild()
+    writeFileSync(
+      join(repo, '.wholeloop', 'config.json'),
+      JSON.stringify({
+        branch: '{type}..{slug}',
+        checks: [{ name: 'test', command: 'node --test' }],
+      }),
+    )
+    sh(repo, 'git', ['add', '-A'])
+    sh(repo, 'git', ['commit', '-qm', 'pattern'])
+    const out = io()
+    expect(await run(['build', 'start', SLUG], out)).toBe(3)
+    expect(out.stderr.join('')).toBe(
+      `The branch pattern "{type}..{slug}" gives "feat..${SLUG}", which is not a valid branch name. Fix "branch" in .wholeloop/config.json.`,
+    )
+  })
+
+  it('keeps the recorded branch when the pattern changes mid-build', async () => {
+    const { repo, io, state } = await approvedBuild()
+    expect(await run(['build', 'start', SLUG], io())).toBe(0)
+    writeFileSync(
+      join(repo, '.wholeloop', 'config.json'),
+      JSON.stringify({
+        branch: 'other/{slug}',
+        checks: [{ name: 'test', command: 'node --test' }],
+      }),
+    )
+    addSpecTest(repo)
+    writeFileSync(join(repo, 'titles.js'), fixed)
+    expect(await run(['build', 'start', SLUG], io())).toBe(0)
+    expect(await run(['check', '--for', SLUG], io())).toBe(0)
+    expect(await run(['build', 'finish', SLUG], io())).toBe(0)
+    expect(
+      await run(['build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces'], io()),
+    ).toBe(0)
+    expect(sh(repo, 'git', ['branch', '--show-current'])).toBe(`feat/${SLUG}`)
+    expect(state()).toMatchObject({ phase: 'committed', branch: `feat/${SLUG}` })
   })
 })
 
@@ -354,7 +396,7 @@ describe('wl check --for', () => {
     sh(repo, 'git', ['switch', '-q', 'main'])
     const out = io()
     expect(await run(['check', '--for', SLUG], out)).toBe(3)
-    expect(out.stderr.join('')).toBe(`Switch to wl/${SLUG} before checking ${SLUG}.`)
+    expect(out.stderr.join('')).toBe(`Switch to feat/${SLUG} before checking ${SLUG}.`)
   })
 })
 
@@ -442,7 +484,7 @@ describe('wl build finish and commit', () => {
     ).toBe(0)
     const sha = sh(repo, 'git', ['rev-parse', 'HEAD'])
     expect(out.stdout.join('')).toBe(
-      `Committed ${sha.slice(0, 7)} on wl/${SLUG}. Open a pull request with wl pr ${SLUG}.`,
+      `Committed ${sha.slice(0, 7)} on feat/${SLUG}. Open a pull request with wl pr ${SLUG}.`,
     )
     expect(sh(repo, 'git', ['rev-parse', 'HEAD^{tree}'])).toBe(state()?.lastCheck?.tree)
     expect(sh(repo, 'git', ['log', '-1', '--format=%B'])).toBe(
@@ -476,7 +518,7 @@ describe('wl build finish and commit', () => {
     const out = io()
     expect(await run(['build', 'commit', SLUG, '--message', message], out)).toBe(0)
     expect(out.stdout.join('')).toBe(
-      `Recorded the existing commit ${sha.slice(0, 7)} on wl/${SLUG}. Open a pull request with wl pr ${SLUG}.`,
+      `Recorded the existing commit ${sha.slice(0, 7)} on feat/${SLUG}. Open a pull request with wl pr ${SLUG}.`,
     )
     expect(sh(repo, 'git', ['rev-list', '--count', 'main..HEAD'])).toBe('1')
     expect(state()).toMatchObject({ phase: 'committed', commit: sha })

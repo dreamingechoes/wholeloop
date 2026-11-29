@@ -22,7 +22,7 @@ describe('wl pr', () => {
     expect(out.stdout).toEqual([
       'Opened a draft pull request: https://github.com/example/fixture/pull/7',
     ])
-    expect(sh(remote, 'git', ['rev-parse', `wl/${SLUG}`])).toBe(
+    expect(sh(remote, 'git', ['rev-parse', `fix/${SLUG}`])).toBe(
       sh(repo, 'git', ['rev-parse', 'HEAD']),
     )
     const create = calls(gh.log).find((args) => args[1] === 'create') ?? []
@@ -33,9 +33,9 @@ describe('wl pr', () => {
       '--base',
       'main',
       '--head',
-      `wl/${SLUG}`,
+      `fix/${SLUG}`,
       '--title',
-      'Collapse spaces in titles',
+      'fix(titles): collapse repeated spaces',
     ])
     const body = readFileSync(join(gh.bin, 'body.md'), 'utf8')
     expect(body).toContain('## Goal\nTitles never contain repeated spaces.')
@@ -77,16 +77,44 @@ describe('wl pr', () => {
     expect(calls(gh.log).some((args) => args[1] === 'create')).toBe(false)
   })
 
+  it('links the issue from the commit and the pull request', async () => {
+    const { repo, gh, io } = await committedBuild({ issue: 42 })
+    expect(sh(repo, 'git', ['log', '-1', '--format=%B']).split('\n').at(-1)).toBe('Refs #42')
+    expect(sh(repo, 'git', ['branch', '--show-current'])).toBe(`fix/42-${SLUG}`)
+    expect(await run(['pr', SLUG], io())).toBe(0)
+    const create = calls(gh.log).find((args) => args[1] === 'create') ?? []
+    expect(create[create.indexOf('--head') + 1]).toBe(`fix/42-${SLUG}`)
+    expect(readFileSync(join(gh.bin, 'body.md'), 'utf8')).toMatch(/^Closes #42\n\n## Goal/)
+  })
+
+  it('still opens a pull request for a run recorded with a wl/<slug> branch', async () => {
+    const { repo, remote, store, gh, io } = await committedBuild()
+    const runId = findRun(store, repo, SLUG)?.id ?? ''
+    const events = join(store, 'runs', runId, 'events.jsonl')
+    const legacy = readFileSync(events, 'utf8')
+      .replaceAll(`fix/${SLUG}`, `wl/${SLUG}`)
+      .replace(/,"idea":"[^"]*","workType":"fix","issue":null/, '')
+    writeFileSync(events, legacy)
+    sh(repo, 'git', ['branch', '-m', `wl/${SLUG}`])
+    expect(findRun(store, repo, SLUG)).toMatchObject({ workType: 'fix', branch: `wl/${SLUG}` })
+    expect(await run(['pr', SLUG], io())).toBe(0)
+    expect(sh(remote, 'git', ['rev-parse', `wl/${SLUG}`])).toBe(
+      sh(repo, 'git', ['rev-parse', 'HEAD']),
+    )
+    const create = calls(gh.log).find((args) => args[1] === 'create') ?? []
+    expect(create[create.indexOf('--head') + 1]).toBe(`wl/${SLUG}`)
+  })
+
   it('finishes the job when run again after gh failed to open the pull request', async () => {
     const { repo, remote, store, gh, io } = await committedBuild()
     const env = { FAKE_GH_CREATE_FAIL_ONCE: join(gh.bin, 'failed-once') }
     const failed = io(env)
     expect(await run(['pr', SLUG], failed)).toBe(3)
     expect(failed.stderr.join('\n')).toBe(
-      `wl/${SLUG} is pushed, but gh could not open the pull request: HTTP 502: Bad Gateway\nRun wl pr ${SLUG} again once the cause is fixed.`,
+      `fix/${SLUG} is pushed, but gh could not open the pull request: HTTP 502: Bad Gateway\nRun wl pr ${SLUG} again once the cause is fixed.`,
     )
     expect(findRun(store, repo, SLUG)?.phase).toBe('committed')
-    expect(sh(remote, 'git', ['rev-parse', `wl/${SLUG}`])).toBe(
+    expect(sh(remote, 'git', ['rev-parse', `fix/${SLUG}`])).toBe(
       sh(repo, 'git', ['rev-parse', 'HEAD']),
     )
     expect(await run(['pr', SLUG], io(env))).toBe(0)
@@ -97,11 +125,11 @@ describe('wl pr', () => {
   it('never force-pushes over a remote branch that has diverged', async () => {
     const { repo, remote, gh, io } = await committedBuild()
     const orphan = sh(repo, 'git', ['commit-tree', 'HEAD^{tree}', '-m', 'someone else'])
-    sh(repo, 'git', ['push', '--quiet', 'origin', `${orphan}:refs/heads/wl/${SLUG}`])
+    sh(repo, 'git', ['push', '--quiet', 'origin', `${orphan}:refs/heads/fix/${SLUG}`])
     const out = io()
     expect(await run(['pr', SLUG], out)).toBe(3)
     expect(out.stderr.join('')).toContain('wl never force-pushes')
-    expect(sh(remote, 'git', ['rev-parse', `wl/${SLUG}`])).toBe(orphan)
+    expect(sh(remote, 'git', ['rev-parse', `fix/${SLUG}`])).toBe(orphan)
     expect(calls(gh.log).some((args) => args[1] === 'create')).toBe(false)
   })
 
@@ -130,7 +158,7 @@ describe('wl pr', () => {
   it('refuses a build that is not committed yet', async () => {
     const { repo, io } = await committedBuild()
     const out = io()
-    await run(['plan', 'start', 'Another idea'], io())
+    await run(['plan', 'start', 'another-idea', 'Another idea'], io())
     expect(await run(['pr', 'another-idea'], out)).toBe(3)
     expect(out.stderr.join('')).toContain('has no committed build')
     expect(repo).toBeTruthy()

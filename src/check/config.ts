@@ -62,6 +62,11 @@ export function withCheck(
   return { config: { ...config, checks: updated } }
 }
 
+/** The branch pattern a project sets in its config, if any (#29). */
+export function branchPattern(config: Config | null): string | null {
+  return typeof config?.branch === 'string' && config.branch ? config.branch : null
+}
+
 export function writeConfig(root: string, config: Config): void {
   const file = configFile(root)
   mkdirSync(dirname(file), { recursive: true })

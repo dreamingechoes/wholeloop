@@ -1,3 +1,5 @@
+import type { WorkType } from '../plan/naming.js'
+
 // The events a run records. They are the only source of truth about where a piece of work is;
 // everything shown to people or to an app is derived from them by projectRun.
 export interface CheckResult {
@@ -19,8 +21,15 @@ interface Base {
 
 export type RunEvent = Base &
   (
-    | { type: 'plan.started'; slug: string }
-    | { type: 'plan.approved'; hash: string }
+    | {
+        type: 'plan.started'
+        slug: string
+        // Absent in runs recorded before names carried a type and an issue (#30).
+        idea?: string
+        workType?: WorkType
+        issue?: number | null
+      }
+    | { type: 'plan.approved'; hash: string; workType?: WorkType; issue?: number | null }
     | { type: 'build.started'; branch: string; base: string; limit: number }
     | {
         type: 'check.recorded'

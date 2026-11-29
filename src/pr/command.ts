@@ -49,12 +49,13 @@ export const prCommand: Command = {
       true,
     )
     const { root, store, run } = loadRun(io, positionals[0], USAGE)
-    const branch = `wl/${run.slug}`
-    if (!run.commit)
+    if (!run.commit || !run.branch)
       throw new CliError(
         `${run.slug} has no committed build. Finish it with /wl-build ${run.slug}.`,
         EXIT.refused,
       )
+    // Read from the run's events, never recomputed, so a changed branch pattern cannot break it.
+    const branch = run.branch
     try {
       git(root, ['merge-base', '--is-ancestor', run.commit, branch])
     } catch {
@@ -122,7 +123,8 @@ export const prCommand: Command = {
           '--head',
           branch,
           '--title',
-          spec.title || run.slug,
+          // The commit's subject, so a squash merge keeps the Conventional Commit line (#30).
+          git(root, ['log', '-1', '--format=%s', run.commit]),
           '--body-file',
           bodyFile,
         ])

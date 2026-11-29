@@ -15,7 +15,12 @@ export function commitMessage(
   goal: string,
   checks: string,
   attempt: string,
+  issue: number | null = null,
 ): string {
-  const body = [goal.trim(), `Checks: ${checks} passed (attempt ${attempt}).`].filter(Boolean)
+  const body = [
+    goal.trim(),
+    `Checks: ${checks} passed (attempt ${attempt}).`,
+    issue ? `Refs #${issue}` : '',
+  ].filter(Boolean)
   return `${subject}\n\n${body.join('\n\n')}\n`
 }

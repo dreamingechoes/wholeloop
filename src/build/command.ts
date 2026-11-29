@@ -2,14 +2,23 @@
 // commands own the branch, the limits and the commit, and report only recorded results.
 
 import { detectOrRefuse } from '../check/command.js'
-import { type Check, CONFIG_PATH } from '../check/config.js'
+import { branchPattern, type Check, CONFIG_PATH, readConfig } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import { branchName, DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
 import { parseSpec } from '../plan/spec.js'
-import { branchExists, currentBranch, defaultBranch, git, uncommittedPaths } from '../shared/git.js'
+import {
+  branchExists,
+  currentBranch,
+  defaultBranch,
+  git,
+  uncommittedPaths,
+  validBranchName,
+} from '../shared/git.js'
+import type { RunState } from '../state/project.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { checkBase, describeBaseline } from './baseline.js'
 import { loadRun, type RunContext, requireApprovedSpec } from './context.js'
@@ -39,7 +48,7 @@ async function start(args: string[], io: Io): Promise<number> {
   if (!Number.isInteger(limit) || limit < 1)
     throw new CliError('--limit needs a whole number of attempts, 1 or more.', EXIT.usage)
 
-  const branch = `wl/${run.slug}`
+  const branch = run.branch ?? newBranch(root, run)
   const here = currentBranch(root)
   const base = defaultBranch(root)
   if (here !== branch && here !== base)
@@ -98,6 +107,24 @@ async function start(args: string[], io: Io): Promise<number> {
       ].join('\n'),
     )
   return EXIT.ok
+}
+
+/** The branch for a new build, from the project's pattern; refuses a name git would reject. */
+function newBranch(root: string, run: RunState): string {
+  let pattern = DEFAULT_BRANCH_PATTERN
+  try {
+    pattern = branchPattern(readConfig(root)) ?? pattern
+  } catch {
+    // An unreadable config is reported by check detection, with the same message as wl check.
+  }
+  const name = branchName(pattern, { slug: run.slug, type: run.workType, issue: run.issue })
+  const valid = validBranchName(root, name)
+  if (!valid)
+    throw new CliError(
+      `The branch pattern "${pattern}" gives "${name}", which is not a valid branch name. Fix "branch" in ${CONFIG_PATH}.`,
+      EXIT.refused,
+    )
+  return valid
 }
 
 function commitConfig(root: string, checks: Check[]): string {
@@ -196,6 +223,7 @@ async function commit(args: string[], io: Io): Promise<number> {
     spec.sections.get('Goal') ?? '',
     last.checks.map((check) => check.name).join(', '),
     `${last.attempt} of ${run.limit}`,
+    run.issue,
   )
   return recordCommit(io, context, commitTree(root, tree, message), values.json, false)
 }

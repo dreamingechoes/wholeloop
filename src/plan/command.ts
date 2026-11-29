@@ -1,10 +1,11 @@
 // wl plan start | approve: create a spec for an idea and record the person's approval (#9).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import { describeBaseline } from '../build/baseline.js'
 import { workingTree } from '../build/tree.js'
 import { NO_CHECKS, requireRoot } from '../check/command.js'
+import { branchPattern, readConfig } from '../check/config.js'
 import { detectChecks } from '../check/detect.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
@@ -15,25 +16,47 @@ import { remoteUrl } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { findRun, latestBaseline } from '../state/runs.js'
 import { appendEvent, newRunId, registerRepo, writeRunFile } from '../state/store.js'
-import { approvalProblems, bodyHash, parseSpec, slugify, withFrontMatter } from './spec.js'
+import {
+  branchName,
+  DEFAULT_BRANCH_PATTERN,
+  isWorkType,
+  parseIssue,
+  slugProblem,
+  typeProblem,
+} from './naming.js'
+import { approvalProblems, bodyHash, parseSpec, withFrontMatter } from './spec.js'
 import { specPath, workDir } from './workspace.js'
 
-const USAGE = 'wl plan start "<idea>" [--json] | wl plan approve <slug> [--json]'
-
-function uniqueSlug(root: string, base: string): string {
-  let slug = base
-  for (let n = 2; existsSync(join(specPath(root, slug), '..')); n++) slug = `${base}-${n}`
-  return slug
-}
+const USAGE =
+  'wl plan start <slug> [--type <type>] [--issue <n>] "<idea>" [--json] | wl plan approve <slug> [--json]'
 
 async function start(args: string[], io: Io): Promise<number> {
-  const { values, positionals } = parse(args, { json: { type: 'boolean' } }, USAGE, true)
-  const idea = positionals.join(' ').trim()
-  if (!idea) throw new CliError(`Describe the idea in quotes.\nUsage: ${USAGE}`, EXIT.usage)
+  const { values, positionals } = parse(
+    args,
+    { type: { type: 'string' }, issue: { type: 'string' }, json: { type: 'boolean' } },
+    USAGE,
+    true,
+  )
+  const [slug = '', ...words] = positionals
+  const idea = words.join(' ').trim()
+  const badSlug = slugProblem(slug)
+  if (badSlug) throw new CliError(`${badSlug}\nUsage: ${USAGE}`, EXIT.usage)
+  if (!idea)
+    throw new CliError(`Describe the idea in quotes after the slug.\nUsage: ${USAGE}`, EXIT.usage)
+  const workType = values.type ?? 'feat'
+  if (!isWorkType(workType)) throw new CliError(typeProblem(workType) ?? '', EXIT.usage)
+  const issue = values.issue === undefined ? null : parseIssue(values.issue)
+  if (values.issue !== undefined && issue === null)
+    throw new CliError('The issue must be a positive number, such as --issue 42.', EXIT.usage)
   const root = requireRoot(io.cwd)
-  workDir(root)
-  const slug = uniqueSlug(root, slugify(idea))
   const file = specPath(root, slug)
+  // A silent suffix would hide the clash, so an existing name is the person's call.
+  if (existsSync(dirname(file)))
+    throw new CliError(
+      `A spec named ${slug} already exists at ${relative(io.cwd, dirname(file)) || dirname(file)}. Choose another name, or remove that folder if its work is finished.`,
+      EXIT.refused,
+    )
+  workDir(root)
   // Only the folder is reserved: the agent writes the spec in one go from the template in the
   // skill, because a client must read an existing file before replacing it, which costs a call.
   mkdirSync(join(file, '..'), { recursive: true })
@@ -41,14 +64,17 @@ async function start(args: string[], io: Io): Promise<number> {
   const store = storeRoot(io.env)
   const run = newRunId(slug)
   registerRepo(store, root, remoteUrl(root))
-  appendEvent(store, run, root, { type: 'plan.started', slug })
+  appendEvent(store, run, root, { type: 'plan.started', slug, idea, workType, issue })
 
   let checks: { name: string; command: string }[] = []
+  let pattern = DEFAULT_BRANCH_PATTERN
   try {
     checks = detectChecks(root).checks
+    pattern = branchPattern(readConfig(root)) ?? pattern
   } catch {
     // A broken config is reported by wl check; planning can still go ahead.
   }
+  const branch = branchName(pattern, { slug, type: workType, issue })
   const names = [
     'AGENTS.md',
     ...Object.values(ADAPTERS).flatMap((adapter) => adapter.guidanceFiles),
@@ -60,12 +86,23 @@ async function start(args: string[], io: Io): Promise<number> {
     ? latestBaseline(store, root, workingTree(root))
     : null
   if (values.json) {
-    printJson(io, 'wholeloop/plan-start@1', { run, slug, spec: file, checks, guidance, baseline })
+    printJson(io, 'wholeloop/plan-start@1', {
+      run,
+      slug,
+      type: workType,
+      issue,
+      branch,
+      spec: file,
+      checks,
+      guidance,
+      baseline,
+    })
     return EXIT.ok
   }
   io.out(
     [
       `Spec: ${relative(io.cwd, file) || file}`,
+      `Branch: ${branch}`,
       checks.length
         ? `Checks: ${checks.map((check) => `${check.name} (${check.command})`).join(', ')}`
         : NO_CHECKS,
@@ -88,7 +125,7 @@ async function approve(args: string[], io: Io): Promise<number> {
   const file = specPath(root, slug)
   if (!run)
     throw new CliError(
-      `No plan named ${slug} here. Start one with wl plan start "<idea>".`,
+      `No plan named ${slug} here. Start one with wl plan start ${slug} "<idea>".`,
       EXIT.refused,
     )
   if (!existsSync(file))
@@ -105,7 +142,12 @@ async function approve(args: string[], io: Io): Promise<number> {
       EXIT.refused,
     )
   const hash = bodyHash(spec)
-  if (run.specHash === hash) {
+  // The front matter is the person's last word on the type and the issue.
+  const declaredType = spec.frontMatter.type ?? ''
+  const workType = isWorkType(declaredType) ? declaredType : run.workType
+  const declaredIssue = spec.frontMatter.issue
+  const issue = declaredIssue === undefined ? run.issue : parseIssue(declaredIssue)
+  if (run.specHash === hash && workType === run.workType && issue === run.issue) {
     if (values.json)
       printJson(io, 'wholeloop/plan-approve@1', { run: run.id, slug, hash, changed: false })
     else io.out(`${slug} is already approved. Next: /wl-build ${slug}`)
@@ -116,7 +158,7 @@ async function approve(args: string[], io: Io): Promise<number> {
     approved: new Date().toISOString().slice(0, 10),
   })
   writeFileSync(file, approvedText)
-  appendEvent(store, run.id, root, { type: 'plan.approved', hash })
+  appendEvent(store, run.id, root, { type: 'plan.approved', hash, workType, issue })
   writeRunFile(store, run.id, 'spec.md', approvedText)
   if (values.json)
     printJson(io, 'wholeloop/plan-approve@1', { run: run.id, slug, hash, changed: true })
