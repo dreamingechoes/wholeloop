@@ -8,8 +8,12 @@ import { repoRoot } from '../shared/git.js'
 import { type Detection, detectChecks } from './detect.js'
 import { type CheckReport, checkPassed, runChecks } from './run.js'
 
-export const NO_CHECKS =
-  'No checks found. Add test, lint or typecheck scripts to package.json, or list commands in .wholeloop/config.json.'
+// The same guidance wherever checks are missing (wl check, wl plan start, wl build start), so the
+// agent always learns the one command that fixes it instead of looking for the config format.
+export const NO_CHECKS = [
+  'No checks found. Declare the command that proves a change works, for example:',
+  '  wl config add-check test "npm test"',
+].join('\n')
 const FAILURE_LINE_BUDGET = 30
 const DEFAULT_TIMEOUT_SECONDS = 600
 

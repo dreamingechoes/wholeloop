@@ -23,6 +23,28 @@ Early development; not published yet. Plans, decisions and progress live in the
 4. `wl pr <slug>` opens a draft pull request with the spec and the check results.
 5. `wl status` shows where every piece of work is.
 
+## Checks
+
+`wl` proves a change with the commands your project already uses:
+
+- One script that runs everything, if `package.json` has one: `check`, `ci`, `verify` or `validate`,
+  in that order. It runs alone, because it usually already includes the others.
+- Otherwise `typecheck` (or `types`, `tsc`), `lint` and `test`. npm's placeholder test script is
+  ignored.
+- Scripts run with the package manager your lockfile names (npm, pnpm, yarn or bun).
+
+To choose the checks yourself, declare them; this writes `.wholeloop/config.json`, which overrides
+detection:
+
+```sh
+wl config add-check test "npm test"
+wl config add-check lint "npm run lint"
+wl check --list
+```
+
+Commit the file, or leave it as the only change: `wl build start` then commits it on its own,
+before the build, so it never mixes with the change being reviewed.
+
 ## Install from source
 
 Requires Node 22 or newer.

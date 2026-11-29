@@ -17,6 +17,9 @@ Run every `wl` command exactly as shown: one plain command, no pipes, no `cd`, n
    `wl plan start "<the idea, in the person's words>"`
 
    It prints the spec path and slug, the project's checks, and a guidance file if one exists.
+   If it finds no checks, ask the person which command proves the work, then declare it:
+
+   `wl config add-check <name> "<command>"`
 
 2. Read only what you need: the guidance file if listed, and at most three source files the idea
    is about. Do not explore the whole repository.

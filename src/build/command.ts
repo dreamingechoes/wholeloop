@@ -2,13 +2,14 @@
 // commands own the branch, the limits and the commit, and report only recorded results.
 
 import { detectOrRefuse } from '../check/command.js'
+import { type Check, CONFIG_PATH } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { parseSpec } from '../plan/spec.js'
-import { branchExists, currentBranch, defaultBranch, git, isClean } from '../shared/git.js'
+import { branchExists, currentBranch, defaultBranch, git, uncommittedPaths } from '../shared/git.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { loadRun, type RunContext, requireApprovedSpec } from './context.js'
 import { commitMessage, subjectProblem } from './message.js'
@@ -42,7 +43,11 @@ async function start(args: string[], io: Io): Promise<number> {
   const base = defaultBranch(root)
   if (here !== branch && here !== base)
     throw new CliError(`Switch to ${base} or ${branch} before building ${run.slug}.`, EXIT.refused)
-  if (here !== branch && !isClean(root))
+  // Declaring the checks is setup, not part of the change: when the config is the only pending
+  // change, it gets a commit of its own on the build branch instead of riding in the feature.
+  const pending = here === branch ? [] : uncommittedPaths(root)
+  const declaresChecks = pending.length === 1 && pending[0] === CONFIG_PATH
+  if (pending.length && !declaresChecks)
     throw new CliError(
       'Commit or stash your uncommitted changes before starting a build.',
       EXIT.refused,
@@ -62,6 +67,7 @@ async function start(args: string[], io: Io): Promise<number> {
       base: run.base ?? git(root, ['rev-parse', base]),
       limit,
     })
+  const configCommit = declaresChecks ? commitConfig(root, checks) : null
   const payload = {
     run: run.id,
     slug: run.slug,
@@ -69,18 +75,34 @@ async function start(args: string[], io: Io): Promise<number> {
     limit,
     attempts: run.attempts,
     resumed: Boolean(run.branch),
+    configCommit,
   }
   if (values.json) printJson(io, 'wholeloop/build-start@1', payload)
   else
     io.out(
       [
         `${run.branch ? 'Resumed' : 'Started'} ${run.slug} on ${branch}.`,
+        ...(configCommit
+          ? [`Committed ${CONFIG_PATH} on its own as ${configCommit.slice(0, 7)}.`]
+          : []),
         `Spec: .wholeloop/work/${run.slug}/spec.md`,
         `Checks: ${checks.map((check) => check.name).join(', ')}`,
         `Attempts: ${run.attempts} of ${limit} used. Check with wl check --for ${run.slug}.`,
       ].join('\n'),
     )
   return EXIT.ok
+}
+
+function commitConfig(root: string, checks: Check[]): string {
+  const message = [
+    'chore(wholeloop): declare the checks for this project',
+    '',
+    'wl runs these commands to decide whether a change works:',
+    '',
+    ...checks.map((check) => `- ${check.name}: ${check.command}`),
+    '',
+  ].join('\n')
+  return commitTree(root, workingTree(root), message)
 }
 
 async function finish(args: string[], io: Io): Promise<number> {

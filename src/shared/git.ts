@@ -64,6 +64,20 @@ export function branchExists(root: string, branch: string): boolean {
   }
 }
 
+/** Paths with uncommitted changes, including every untracked file that is not ignored. */
+export function uncommittedPaths(root: string): string[] {
+  const entries = git(root, ['status', '--porcelain', '-z', '--untracked-files=all']).split('\0')
+  const paths: string[] = []
+  for (let index = 0; index < entries.length; index++) {
+    const entry = entries[index] ?? ''
+    if (!entry) continue
+    paths.push(entry.slice(3))
+    // A rename or copy is followed by its original path, which is not a change of its own.
+    if (entry[0] === 'R' || entry[0] === 'C') index++
+  }
+  return paths
+}
+
 /** Uncommitted changes, including untracked files that are not ignored. */
 export function isClean(root: string): boolean {
   return git(root, ['status', '--porcelain']) === ''
