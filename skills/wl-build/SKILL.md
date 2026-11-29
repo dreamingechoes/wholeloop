@@ -17,7 +17,8 @@ Run every `wl` command exactly as shown: one plain command, no pipes, no `cd`, n
 
    `wl build start <slug>`
 
-   If it refuses, tell the person why, quoting its message, and stop.
+   If it refuses, tell the person why, quoting its message, and stop. If the base already fails
+   its checks, show the person the summary and the options it lists; do not fix the base here.
 
 2. Read the spec at `.wholeloop/work/<slug>/spec.md`, then only the files the change needs.
 

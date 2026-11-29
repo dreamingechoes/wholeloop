@@ -5,6 +5,11 @@ export interface CheckResult {
   passed: boolean
 }
 
+/** A check run on the base, with its command, so a later build can tell whether it still applies. */
+export interface BaselineCheck extends CheckResult {
+  command: string
+}
+
 interface Base {
   schema: 'wholeloop/event@1'
   at: string
@@ -23,6 +28,13 @@ export type RunEvent = Base &
         passed: boolean
         tree: string
         checks: CheckResult[]
+      }
+    | {
+        type: 'check.baseline'
+        commit: string
+        tree: string
+        passed: boolean
+        checks: BaselineCheck[]
       }
     | { type: 'build.committed'; commit: string }
     | { type: 'pr.opened'; url: string; number: number }

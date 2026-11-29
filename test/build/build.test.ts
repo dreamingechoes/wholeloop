@@ -35,18 +35,25 @@ npm test
 `
 const failing = 'module.exports = (value) => value.trim()\n'
 const fixed = "module.exports = (value) => value.trim().replace(/ +/g, ' ')\n"
+// The base passes its checks; the build adds the spec's test, which fails until the fix lands.
+const tests = (...cases: string[]) =>
+  [
+    "const { test } = require('node:test')",
+    "const assert = require('node:assert/strict')",
+    "const title = require('./titles.js')",
+    "test('trims titles', () => assert.equal(title(' a '), 'a'))",
+    ...cases,
+    '',
+  ].join('\n')
+const collapseTest = "test('collapses spaces', () => assert.equal(title('a  b'), 'a b'))"
+const addSpecTest = (repo: string) =>
+  writeFileSync(join(repo, 'titles.test.js'), tests(collapseTest))
 
 async function approvedBuild(options: { approve?: boolean } = {}) {
   const repo = tempRepo({
     'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
     'titles.js': failing,
-    'titles.test.js': [
-      "const { test } = require('node:test')",
-      "const assert = require('node:assert/strict')",
-      "const title = require('./titles.js')",
-      "test('collapses spaces', () => assert.equal(title('a  b'), 'a b'))",
-      '',
-    ].join('\n'),
+    'titles.test.js': tests(),
     '.gitignore': 'ignored.log\n',
   })
   const store = tempDir()
@@ -97,6 +104,96 @@ describe('wl build start', () => {
     sh(repo, 'git', ['switch', '-q', 'main'])
     expect(await run(['build', 'start', SLUG], io())).toBe(0)
     expect(sh(repo, 'git', ['branch', '--show-current'])).toBe(`wl/${SLUG}`)
+  })
+})
+
+describe('checking the base', () => {
+  const planAnother = async (repo: string, io: () => ReturnType<typeof memoryIo>) => {
+    const other = 'tidy-titles'
+    await run(['plan', 'start', 'Tidy titles'], io())
+    writeFileSync(specPath(repo, other), spec.replaceAll(SLUG, other))
+    expect(await run(['plan', 'approve', other], io())).toBe(0)
+    return other
+  }
+
+  it('refuses a failing base before creating anything, without spending an attempt', async () => {
+    const { repo, io, state } = await approvedBuild()
+    addSpecTest(repo)
+    sh(repo, 'git', ['commit', '-qam', 'a test that fails on the base'])
+    const out = io()
+    expect(await run(['build', 'start', SLUG], out)).toBe(3)
+    const message = out.stderr.join('\n')
+    expect(message).toMatch(/^The base already fails its checks, before any change:\n✗ test/)
+    expect(message).toContain('collapses spaces')
+    expect(message).toContain(
+      `Options:\n- Fix the base first, in its own change, then run wl build start ${SLUG} again.`,
+    )
+    expect(sh(repo, 'git', ['branch', '--list', `wl/${SLUG}`])).toBe('')
+    expect(sh(repo, 'git', ['branch', '--show-current'])).toBe('main')
+    expect(state()).toMatchObject({
+      phase: 'approved',
+      attempts: 0,
+      baseline: {
+        passed: false,
+        checks: [{ name: 'test', command: 'npm run test', passed: false }],
+      },
+    })
+    const plan = io()
+    await run(['plan', 'start', 'Another idea'], plan)
+    expect(plan.stdout.join('\n')).toMatch(
+      /Base: failing \(test\), checked \d{4}-\d\d-\d\d \d\d:\d\d UTC\./,
+    )
+  })
+
+  it('records a passing base, then reuses it for the same tree and checks', async () => {
+    const count = join(tempDir(), 'count')
+    const { repo, io, state } = await approvedBuild()
+    writeFileSync(
+      join(repo, '.wholeloop', 'config.json'),
+      JSON.stringify({
+        checks: [{ name: 'test', command: `echo run >> ${count} && node --test` }],
+      }),
+    )
+    sh(repo, 'git', ['add', '-A'])
+    sh(repo, 'git', ['commit', '-qm', 'declare checks'])
+    const runs = () => readFileSync(count, 'utf8').trim().split('\n').length
+
+    const first = io()
+    expect(await run(['build', 'start', SLUG], first)).toBe(0)
+    expect(first.stdout.join('\n')).toContain('Base: all checks pass.')
+    expect(state()).toMatchObject({ attempts: 0, baseline: { passed: true } })
+    expect(runs()).toBe(1)
+
+    sh(repo, 'git', ['switch', '-q', 'main'])
+    expect(await run(['build', 'start', SLUG], io())).toBe(0)
+    expect(runs()).toBe(1)
+
+    sh(repo, 'git', ['switch', '-q', 'main'])
+    const plan = io()
+    const other = await planAnother(repo, () => plan)
+    expect(plan.stdout.join('\n')).toMatch(/Base: all checks pass \(checked .+ UTC\)\./)
+    const reused = io()
+    expect(await run(['build', 'start', other], reused)).toBe(0)
+    expect(reused.stdout.join('\n')).toMatch(/Base: all checks pass \(checked .+ UTC\)\./)
+    expect(runs()).toBe(1)
+  })
+
+  it('runs the base again with --recheck-base', async () => {
+    const count = join(tempDir(), 'count')
+    const { repo, io } = await approvedBuild()
+    writeFileSync(
+      join(repo, '.wholeloop', 'config.json'),
+      JSON.stringify({
+        checks: [{ name: 'test', command: `echo run >> ${count} && node --test` }],
+      }),
+    )
+    sh(repo, 'git', ['add', '-A'])
+    sh(repo, 'git', ['commit', '-qm', 'declare checks'])
+    expect(await run(['build', 'start', SLUG], io())).toBe(0)
+    sh(repo, 'git', ['switch', '-q', 'main'])
+    const other = await planAnother(repo, io)
+    expect(await run(['build', 'start', other, '--recheck-base'], io())).toBe(0)
+    expect(readFileSync(count, 'utf8').trim().split('\n')).toHaveLength(2)
   })
 })
 
@@ -231,8 +328,9 @@ describe('a refused wl build start', () => {
 
 describe('wl check --for', () => {
   it('records attempts and enforces the limit in the core', async () => {
-    const { io, state } = await approvedBuild()
+    const { repo, io, state } = await approvedBuild()
     await run(['build', 'start', SLUG, '--limit', '2'], io())
+    addSpecTest(repo)
     expect(await run(['check', '--for', SLUG], io())).toBe(1)
     const second = io()
     expect(await run(['check', '--for', SLUG], second)).toBe(1)
@@ -279,6 +377,7 @@ describe('wl build finish and commit', () => {
   const passing = async () => {
     const context = await approvedBuild()
     await run(['build', 'start', SLUG], context.io())
+    addSpecTest(context.repo)
     writeFileSync(join(context.repo, 'titles.js'), fixed)
     expect(await run(['check', '--for', SLUG], context.io())).toBe(0)
     return context
@@ -322,8 +421,9 @@ describe('wl build finish and commit', () => {
   })
 
   it('refuses when the last check failed', async () => {
-    const { io } = await approvedBuild()
+    const { repo, io } = await approvedBuild()
     await run(['build', 'start', SLUG], io())
+    addSpecTest(repo)
     await run(['check', '--for', SLUG], io())
     const out = io()
     expect(await run(['build', 'commit', SLUG, '--message', 'fix: collapse spaces'], out)).toBe(3)

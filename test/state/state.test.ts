@@ -220,6 +220,7 @@ describe('wl status', () => {
       [
         'attempts',
         'base',
+        'baseline',
         'branch',
         'commit',
         'id',

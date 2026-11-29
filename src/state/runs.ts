@@ -15,3 +15,19 @@ export function listRuns(store: string, filter: { repo?: string } = {}): RunStat
 export function findRun(store: string, repo: string, slug: string): RunState | null {
   return listRuns(store, { repo }).find((run) => run.slug === slug) ?? null
 }
+
+/**
+ * The most recent base check recorded for a repository, from any run, optionally only for one
+ * tree. Reading every run is fine at the scale of one person's work; an index can come later.
+ */
+export function latestBaseline(
+  store: string,
+  repo: string,
+  tree?: string,
+): NonNullable<RunState['baseline']> | null {
+  let latest: RunState['baseline'] = null
+  for (const run of listRuns(store, { repo }))
+    if (run.baseline && (!tree || run.baseline.tree === tree))
+      if (!latest || run.baseline.at > latest.at) latest = run.baseline
+  return latest
+}

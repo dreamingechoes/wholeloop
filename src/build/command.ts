@@ -11,18 +11,19 @@ import { printJson } from '../cli/output.js'
 import { parseSpec } from '../plan/spec.js'
 import { branchExists, currentBranch, defaultBranch, git, uncommittedPaths } from '../shared/git.js'
 import { appendEvent, readRunFile } from '../state/store.js'
+import { checkBase, describeBaseline } from './baseline.js'
 import { loadRun, type RunContext, requireApprovedSpec } from './context.js'
 import { commitMessage, subjectProblem } from './message.js'
 import { commitTree, workingTree } from './tree.js'
 
 const USAGE =
-  'wl build start <slug> [--limit <n>] | wl build finish <slug> | wl build commit <slug> --message "<subject>"'
+  'wl build start <slug> [--limit <n>] [--recheck-base] | wl build finish <slug> | wl build commit <slug> --message "<subject>"'
 const DEFAULT_LIMIT = 3
 
 async function start(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,
-    { limit: { type: 'string' }, json: { type: 'boolean' } },
+    { limit: { type: 'string' }, 'recheck-base': { type: 'boolean' }, json: { type: 'boolean' } },
     USAGE,
     true,
   )
@@ -53,6 +54,10 @@ async function start(args: string[], io: Io): Promise<number> {
       EXIT.refused,
     )
   const checks = detectOrRefuse(root).checks
+  // A resumed build already checked its base when it started.
+  const baseCheck = run.branch
+    ? null
+    : await checkBase(context, checks, io, values['recheck-base'] === true)
 
   // Every refusal is above this line. A refused start leaves the branch, the working tree and
   // the run's events exactly as they were, so the cause can be fixed and the command run again.
@@ -76,6 +81,7 @@ async function start(args: string[], io: Io): Promise<number> {
     attempts: run.attempts,
     resumed: Boolean(run.branch),
     configCommit,
+    baseline: baseCheck?.baseline ?? null,
   }
   if (values.json) printJson(io, 'wholeloop/build-start@1', payload)
   else
@@ -87,6 +93,7 @@ async function start(args: string[], io: Io): Promise<number> {
           : []),
         `Spec: .wholeloop/work/${run.slug}/spec.md`,
         `Checks: ${checks.map((check) => check.name).join(', ')}`,
+        ...(baseCheck ? [describeBaseline(baseCheck.baseline, baseCheck.reused)] : []),
         `Attempts: ${run.attempts} of ${limit} used. Check with wl check --for ${run.slug}.`,
       ].join('\n'),
     )
