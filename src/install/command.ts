@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { homedir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { delimiter, join, relative } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
@@ -112,6 +112,12 @@ export const installCommand: Command = {
       `To let them run wl without asking each time, add this rule to ${settings}:`,
       `  ${adapter.ruleSnippet}`,
       `Restart ${adapter.label}, then try: /wl-plan <idea>`,
+      // Uncommitted skills would block wl build start and could end up inside a feature commit.
+      ...(scope === 'project' && ctx.root
+        ? [
+            `Commit ${relative(ctx.root, dir)} so your team gets the skills, and keep ${relative(ctx.root, settings)} out of git.`,
+          ]
+        : []),
     )
     if (!findOnPath('wl', io.env))
       lines.push(

@@ -4,10 +4,13 @@ import { build } from 'esbuild'
 import { readSkills } from './skills.mjs'
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+// --outfile lets the live measurement build its own copy instead of replacing dist/ under tests.
+const flag = process.argv.indexOf('--outfile')
+const outfile = flag >= 0 ? process.argv[flag + 1] : 'dist/wl.mjs'
 
 await build({
   entryPoints: ['src/cli/main.ts'],
-  outfile: 'dist/wl.mjs',
+  outfile,
   bundle: true,
   platform: 'node',
   format: 'esm',

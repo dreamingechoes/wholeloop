@@ -33,7 +33,8 @@
     "lint:fix": "biome check --write .",
     "test": "vitest run",
     "check": "node scripts/check.mjs",
-    "prepare": "node scripts/install-hooks.mjs"
+    "prepare": "node scripts/install-hooks.mjs",
+    "measure": "node scripts/measure.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

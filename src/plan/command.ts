@@ -13,21 +13,14 @@ import { remoteUrl } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { findRun } from '../state/runs.js'
 import { appendEvent, newRunId, registerRepo, writeRunFile } from '../state/store.js'
-import {
-  approvalProblems,
-  bodyHash,
-  parseSpec,
-  slugify,
-  template,
-  withFrontMatter,
-} from './spec.js'
+import { approvalProblems, bodyHash, parseSpec, slugify, withFrontMatter } from './spec.js'
 import { specPath, workDir } from './workspace.js'
 
 const USAGE = 'wl plan start "<idea>" [--json] | wl plan approve <slug> [--json]'
 
 function uniqueSlug(root: string, base: string): string {
   let slug = base
-  for (let n = 2; existsSync(specPath(root, slug)); n++) slug = `${base}-${n}`
+  for (let n = 2; existsSync(join(specPath(root, slug), '..')); n++) slug = `${base}-${n}`
   return slug
 }
 
@@ -39,8 +32,9 @@ async function start(args: string[], io: Io): Promise<number> {
   workDir(root)
   const slug = uniqueSlug(root, slugify(idea))
   const file = specPath(root, slug)
+  // Only the folder is reserved: the agent writes the spec in one go from the template in the
+  // skill, because a client must read an existing file before replacing it, which costs a call.
   mkdirSync(join(file, '..'), { recursive: true })
-  writeFileSync(file, template(slug, idea))
 
   const store = storeRoot(io.env)
   const run = newRunId(slug)
@@ -69,7 +63,7 @@ async function start(args: string[], io: Io): Promise<number> {
         ? `Checks: ${checks.map((check) => `${check.name} (${check.command})`).join(', ')}`
         : 'Checks: none found; the spec must say how the change is proved.',
       ...(guidance ? [`Guidance: ${guidance}`] : []),
-      `Next: fill in the spec, ask the person to approve it, then run wl plan approve ${slug}`,
+      `Next: write the spec at that path, ask the person to approve it, then run wl plan approve ${slug}`,
     ].join('\n'),
   )
   return EXIT.ok
@@ -84,9 +78,14 @@ async function approve(args: string[], io: Io): Promise<number> {
   const store = storeRoot(io.env)
   const run = findRun(store, root, slug)
   const file = specPath(root, slug)
-  if (!run || !existsSync(file))
+  if (!run)
     throw new CliError(
       `No plan named ${slug} here. Start one with wl plan start "<idea>".`,
+      EXIT.refused,
+    )
+  if (!existsSync(file))
+    throw new CliError(
+      `Write the spec at ${file} first, then run wl plan approve ${slug}.`,
       EXIT.refused,
     )
   const text = readFileSync(file, 'utf8')

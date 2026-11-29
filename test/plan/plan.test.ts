@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
@@ -58,20 +58,20 @@ describe('slugs', () => {
 })
 
 describe('wl plan start', () => {
-  it('writes the template in a self-ignoring folder and records plan.started', async () => {
+  it('reserves the spec folder in a self-ignoring folder and records plan.started', async () => {
     const { repo, store, io } = setup()
     const out = io()
     expect(await run(['plan', 'start', 'Collapse spaces in titles'], out)).toBe(0)
+    // Only the folder exists: the agent writes the spec in one go from the skill's template.
     const file = specPath(repo, 'collapse-spaces-in-titles')
-    expect(readFileSync(file, 'utf8')).toBe(
-      template('collapse-spaces-in-titles', 'Collapse spaces in titles'),
-    )
+    expect(existsSync(join(file, '..'))).toBe(true)
+    expect(existsSync(file)).toBe(false)
     expect(sh(repo, 'git', ['status', '--porcelain'])).toBe('')
     expect(out.stdout.join('\n').split('\n')).toEqual([
       'Spec: .wholeloop/work/collapse-spaces-in-titles/spec.md',
       'Checks: test (npm run test)',
       'Guidance: AGENTS.md',
-      'Next: fill in the spec, ask the person to approve it, then run wl plan approve collapse-spaces-in-titles',
+      'Next: write the spec at that path, ask the person to approve it, then run wl plan approve collapse-spaces-in-titles',
     ])
     const [runId] = readdirRuns(store)
     expect(readRun(store, runId ?? '')[0]).toMatchObject({
@@ -116,7 +116,8 @@ describe('wl plan approve', () => {
   }
 
   it('lists every problem with the untouched template at once', async () => {
-    const { io, slug } = await started()
+    const { io, slug, file } = await started()
+    writeFileSync(file, template(slug, 'Collapse spaces in titles'))
     const out = io()
     expect(await run(['plan', 'approve', slug], out)).toBe(3)
     expect(out.stderr.join('\n')).toBe(
@@ -181,6 +182,28 @@ describe('wl plan approve', () => {
     expect(bodyHash(parseSpec(ready('x').replace('Tabs.', 'Tabs and newlines.')))).not.toBe(
       bodyHash(base),
     )
+  })
+
+  it('asks for the spec when it has not been written yet', async () => {
+    const { io, slug, file } = await started()
+    const out = io()
+    expect(await run(['plan', 'approve', slug], out)).toBe(3)
+    expect(out.stderr.join('')).toBe(
+      `Write the spec at ${file} first, then run wl plan approve ${slug}.`,
+    )
+  })
+
+  it('keeps the skill template and the parser in step', () => {
+    const skill = readFileSync(join('skills', 'wl-plan', 'SKILL.md'), 'utf8')
+    for (const heading of [
+      'Goal',
+      'Context',
+      'Acceptance criteria',
+      'Out of scope',
+      'Checks',
+      'Open questions',
+    ])
+      expect(skill).toContain(`## ${heading}`)
   })
 
   it('refuses an unknown slug', async () => {

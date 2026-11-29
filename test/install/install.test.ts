@@ -48,6 +48,11 @@ describe.each([
         `To let them run wl without asking each time, add this rule to ${settings(home, repo)}:`,
         '  { "permissions": { "allow": ["Bash(wl:*)"] } }',
         'Restart Claude Code, then try: /wl-plan <idea>',
+        ...(scope === 'project'
+          ? [
+              'Commit .claude/skills so your team gets the skills, and keep .claude/settings.local.json out of git.',
+            ]
+          : []),
       ].join('\n'),
     )
     expect(existsSync(settings(home, repo))).toBe(false)
