@@ -1,0 +1,121 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { run } from '../../src/cli/run.js'
+import { findRun } from '../../src/state/runs.js'
+import { committedBuild, SLUG } from '../helpers/flow.js'
+import { run as sh } from '../helpers/temp.js'
+
+const calls = (log: string) =>
+  existsSync(log)
+    ? readFileSync(log, 'utf8')
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line) as string[])
+    : []
+
+describe('wl pr', () => {
+  it('pushes the branch and opens a draft with the spec and the checks', async () => {
+    const { repo, remote, store, gh, io } = await committedBuild()
+    const out = io()
+    expect(await run(['pr', SLUG], out)).toBe(0)
+    expect(out.stdout).toEqual([
+      'Opened a draft pull request: https://github.com/example/fixture/pull/7',
+    ])
+    expect(sh(remote, 'git', ['rev-parse', `wl/${SLUG}`])).toBe(
+      sh(repo, 'git', ['rev-parse', 'HEAD']),
+    )
+    const create = calls(gh.log).find((args) => args[1] === 'create') ?? []
+    expect(create.slice(0, 9)).toEqual([
+      'pr',
+      'create',
+      '--draft',
+      '--base',
+      'main',
+      '--head',
+      `wl/${SLUG}`,
+      '--title',
+      'Collapse spaces in titles',
+    ])
+    const body = readFileSync(join(gh.bin, 'body.md'), 'utf8')
+    expect(body).toContain('## Goal\nTitles never contain repeated spaces.')
+    expect(body).toContain("- [ ] 'a  b' becomes 'a b' — checked by test \"collapses spaces\"")
+    expect(body).toContain('| test | passed |')
+    expect(body).toContain('Passed on attempt 1 of 3.')
+    expect(body).toContain(
+      '<details><summary>Full spec</summary>\n\n---\nslug: collapse-spaces-in-titles\nstatus: approved',
+    )
+    expect(findRun(store, repo, SLUG)).toMatchObject({ phase: 'in review', pr: { number: 7 } })
+    const status = io()
+    await run(['status'], status)
+    expect(status.stdout.join('')).toContain('in review')
+  })
+
+  it('opens a ready pull request with --ready and prints pr@1 with --json', async () => {
+    const { gh, io } = await committedBuild()
+    const out = io()
+    expect(await run(['pr', SLUG, '--ready', '--json'], out)).toBe(0)
+    expect(JSON.parse(out.stdout.join(''))).toEqual({
+      schema: 'wholeloop/pr@1',
+      url: 'https://github.com/example/fixture/pull/7',
+      number: 7,
+      draft: false,
+      existing: false,
+    })
+    expect(calls(gh.log).find((args) => args[1] === 'create')).not.toContain('--draft')
+  })
+
+  it('reports an open pull request instead of opening another', async () => {
+    const { gh, io } = await committedBuild()
+    const out = io({
+      FAKE_GH_EXISTING: '[{"url":"https://github.com/example/fixture/pull/3","number":3}]',
+    })
+    expect(await run(['pr', SLUG], out)).toBe(0)
+    expect(out.stdout).toEqual([
+      'A pull request is already open: https://github.com/example/fixture/pull/3',
+    ])
+    expect(calls(gh.log).some((args) => args[1] === 'create')).toBe(false)
+  })
+
+  it('never force-pushes over a remote branch that has diverged', async () => {
+    const { repo, remote, gh, io } = await committedBuild()
+    const orphan = sh(repo, 'git', ['commit-tree', 'HEAD^{tree}', '-m', 'someone else'])
+    sh(repo, 'git', ['push', '--quiet', 'origin', `${orphan}:refs/heads/wl/${SLUG}`])
+    const out = io()
+    expect(await run(['pr', SLUG], out)).toBe(3)
+    expect(out.stderr.join('')).toContain('wl never force-pushes')
+    expect(sh(remote, 'git', ['rev-parse', `wl/${SLUG}`])).toBe(orphan)
+    expect(calls(gh.log).some((args) => args[1] === 'create')).toBe(false)
+  })
+
+  it.each([
+    [
+      'uncommitted changes',
+      async (repo: string) => writeFileSync(join(repo, 'stray.txt'), 'x'),
+      {},
+      'uncommitted changes',
+    ],
+    ['a signed-out gh', async () => {}, { FAKE_GH_AUTH: 'fail' }, 'gh is not signed in'],
+    [
+      'no origin',
+      async (repo: string) => sh(repo, 'git', ['remote', 'remove', 'origin']),
+      {},
+      'no origin remote',
+    ],
+  ])('refuses %s', async (_name, prepare, env, message) => {
+    const { repo, io } = await committedBuild()
+    await prepare(repo)
+    const out = io(env)
+    expect(await run(['pr', SLUG], out)).toBe(3)
+    expect(out.stderr.join('')).toContain(message)
+  })
+
+  it('refuses a build that is not committed yet', async () => {
+    const { repo, io } = await committedBuild()
+    const out = io()
+    await run(['plan', 'start', 'Another idea'], io())
+    expect(await run(['pr', 'another-idea'], out)).toBe(3)
+    expect(out.stderr.join('')).toContain('has no committed build')
+    expect(repo).toBeTruthy()
+  })
+})
