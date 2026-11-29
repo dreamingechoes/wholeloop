@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileS
 import { delimiter, dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
+import { englishList } from '../../src/install/command.js'
 import { installFiles, readRecord } from '../../src/install/files.js'
 import { SKILLS } from '../../src/install/skills.js'
 import { VERSION } from '../../src/version.js'
@@ -45,7 +46,7 @@ describe.each([
       expect(readFileSync(join(dir, name, 'SKILL.md'), 'utf8')).toBe(SKILLS[name]?.['SKILL.md'])
     expect(out.stdout.join('\n')).toBe(
       [
-        `Installed ${names.join(' and ')} for Claude Code (${scope} scope).`,
+        `Installed ${englishList(names)} for Claude Code (${scope} scope).`,
         `To let them run wl without asking each time, add this rule to ${settings(home, repo)}:`,
         '  { "permissions": { "allow": ["Bash(wl:*)"] } }',
         'Restart Claude Code, then try: /wl-plan <idea>',
