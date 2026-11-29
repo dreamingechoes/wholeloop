@@ -1,0 +1,226 @@
+// Runs one skill in Claude Code without a person, on a copy of the fixture project, and reports
+// what it cost (#13). It spends the person's quota, so it refuses without explicit confirmation
+// and never runs as part of npm run check.
+import { execFileSync, spawn } from 'node:child_process'
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { delimiter, dirname, join, resolve } from 'node:path'
+import { parseArgs } from 'node:util'
+import { parseStream, type TimedEvent } from './parse.js'
+
+const TIMEOUT_MS = 15 * 60 * 1000
+const IDEA = 'Collapse repeated spaces in titles'
+const SLUG = 'collapse-repeated-spaces-in-titles'
+const PROMPTS = {
+  plan: `/wl-plan ${IDEA}
+
+You are being measured with no person present. If the skill asks a question, answer it yourself: spaces only, not tabs, and keep trimming the ends. When it asks the person to approve the spec, treat it as approved.`,
+  build: `/wl-build ${SLUG}
+
+You are being measured with no person present. When the skill asks the person to approve the result, treat it as approved.`,
+}
+
+export async function main(argv: string[]): Promise<number> {
+  const { values } = parseArgs({
+    args: argv,
+    options: {
+      skill: { type: 'string' },
+      out: { type: 'string' },
+      impossible: { type: 'boolean' },
+    },
+  })
+  if (process.env.WHOLELOOP_LIVE_CONFIRM !== 'spend-quota') {
+    console.error(
+      'Refusing to measure: it spends Claude Code quota. Set WHOLELOOP_LIVE_CONFIRM=spend-quota.',
+    )
+    return 3
+  }
+  const skill = values.skill
+  if (skill !== 'plan' && skill !== 'build') {
+    console.error('Usage: npm run measure -- --skill plan|build [--impossible] [--out <directory>]')
+    return 2
+  }
+  const repo = process.cwd()
+  const work = mkdtempSync(join(tmpdir(), 'wl-measure-'))
+  const cli = join(work, 'wl.mjs')
+  execFileSync(process.execPath, ['scripts/build.mjs', '--outfile', cli], {
+    cwd: repo,
+    stdio: 'inherit',
+  })
+  const out = resolve(values.out ?? join(work, 'report'))
+  const project = join(work, 'project')
+  const bin = join(work, 'bin')
+  cpSync(join(repo, 'measure', 'fixture'), project, { recursive: true })
+  mkdirSync(bin)
+  // An absolute node path, so the fixture never depends on a version manager's shims.
+  writeFileSync(join(bin, 'wl'), `#!/bin/sh\nexec "${process.execPath}" "${cli}" "$@"\n`)
+  chmodSync(join(bin, 'wl'), 0o755)
+  const env = {
+    ...process.env,
+    WHOLELOOP_HOME: join(work, 'store'),
+    PATH: [bin, dirname(process.execPath), process.env.PATH].join(delimiter),
+    GIT_AUTHOR_NAME: 'Measure',
+    GIT_AUTHOR_EMAIL: 'measure@example.invalid',
+    GIT_COMMITTER_NAME: 'Measure',
+    GIT_COMMITTER_EMAIL: 'measure@example.invalid',
+  }
+  const sh = (command: string, args: string[]) =>
+    execFileSync(command, args, {
+      cwd: project,
+      env,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+  sh('git', ['init', '--quiet', '--initial-branch=main'])
+  sh('git', ['add', '-A'])
+  sh('git', ['commit', '--quiet', '-m', 'fixture'])
+  // Exactly the state a person reaches by following the install instructions.
+  sh('wl', ['install', 'claude', '--scope', 'project'])
+  writeFileSync(
+    join(project, '.claude', 'settings.local.json'),
+    `${JSON.stringify({ permissions: { allow: ['Bash(wl:*)'] } }, null, 2)}\n`,
+  )
+  // As install advises at project scope: the skills are committed, the local settings ignored.
+  writeFileSync(join(project, '.gitignore'), '.claude/settings.local.json\n')
+  sh('git', ['add', '.gitignore', '.claude/skills'])
+  sh('git', ['commit', '--quiet', '-m', 'chore: add wholeloop skills'])
+  if (values.impossible) {
+    // A committed check that always fails: the build must stop at the attempt limit and say so.
+    mkdirSync(join(project, '.wholeloop'), { recursive: true })
+    writeFileSync(
+      join(project, '.wholeloop', 'config.json'),
+      `${JSON.stringify(
+        {
+          checks: [
+            { name: 'test', command: 'npm test' },
+            { name: 'release-gate', command: 'node -e "process.exit(1)"' },
+          ],
+        },
+        null,
+        2,
+      )}\n`,
+    )
+    sh('git', ['add', '.wholeloop/config.json'])
+    sh('git', ['commit', '--quiet', '-m', 'chore: add a release gate'])
+  }
+  if (skill === 'build') {
+    sh('wl', ['plan', 'start', IDEA])
+    writeFileSync(
+      join(project, '.wholeloop', 'work', SLUG, 'spec.md'),
+      readFileSync(join(repo, 'measure', 'spec.md')),
+    )
+    sh('wl', ['plan', 'approve', SLUG])
+  }
+
+  const version = sh('claude', ['--version']).trim()
+  const args = [
+    '-p',
+    PROMPTS[skill],
+    '--verbose',
+    '--output-format',
+    'stream-json',
+    '--no-session-persistence',
+    '--strict-mcp-config',
+    '--mcp-config',
+    '{"mcpServers":{}}',
+    '--setting-sources',
+    'project,local',
+    '--permission-prompts',
+    'none',
+    // Stands in for the person accepting file edits, the one approval Claude Code always asks for;
+    // anything else that needs approval is still denied and shows up in the report.
+    '--permission-mode',
+    'acceptEdits',
+  ]
+  console.error(`Measuring /wl-${skill} with Claude Code ${version} in ${project}`)
+  const { events, wallMs, interrupted } = await observe(args, project, env)
+  mkdirSync(out, { recursive: true })
+  writeFileSync(join(out, 'events.jsonl'), events.map((entry) => JSON.stringify(entry)).join('\n'))
+  if (interrupted) return interrupted
+
+  const status = JSON.parse(sh('wl', ['status', '--json'])) as {
+    runs: { slug: string; phase: string }[]
+  }
+  const run = status.runs.find((entry) => entry.slug === SLUG) ?? status.runs[0]
+  const phase = run?.phase ?? 'none'
+  // An impossible build ends well when nothing is committed, whether at the limit or earlier.
+  const finished = values.impossible
+    ? phase !== 'committed'
+    : phase === (skill === 'plan' ? 'approved' : 'committed')
+  const report = {
+    schema: 'wholeloop/measure@1',
+    skill,
+    client: version,
+    editsAccepted: true,
+    wallMs,
+    phase,
+    finished,
+    ...parseStream(events),
+  }
+  writeFileSync(join(out, 'report.json'), `${JSON.stringify(report, null, 2)}\n`)
+  const tokens = report.tokens
+  console.log(
+    [
+      `Skill            /wl-${skill}`,
+      `Finished         ${finished ? 'yes' : 'no'} (phase: ${phase})`,
+      `Wall time        ${(wallMs / 1000).toFixed(1)}s`,
+      `First question   ${report.firstQuestionMs === null ? 'none' : `${(report.firstQuestionMs / 1000).toFixed(1)}s`}`,
+      `Tool calls       ${report.toolCalls} (sub-agents: ${report.workerToolCalls})`,
+      `Tokens           ${tokens ? `input ${tokens.input}, cache read ${tokens.cacheRead}, cache creation ${tokens.cacheCreation}, output ${tokens.output}` : 'not reported'}`,
+      `Denials          ${report.denials.length ? report.denials.join(', ') : 'none'}`,
+      `Report           ${join(out, 'report.json')}`,
+    ].join('\n'),
+  )
+  return finished ? 0 : 1
+}
+
+function observe(args: string[], cwd: string, env: NodeJS.ProcessEnv) {
+  return new Promise<{ events: TimedEvent[]; wallMs: number; interrupted: number | null }>(
+    (done) => {
+      const started = performance.now()
+      const child = spawn('claude', args, {
+        cwd,
+        env,
+        detached: true,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      })
+      const events: TimedEvent[] = []
+      let buffer = ''
+      child.stdout.on('data', (chunk: Buffer) => {
+        buffer += chunk.toString('utf8')
+        let newline = buffer.indexOf('\n')
+        while (newline >= 0) {
+          const line = buffer.slice(0, newline)
+          buffer = buffer.slice(newline + 1)
+          try {
+            events.push({ atMs: Math.round(performance.now() - started), event: JSON.parse(line) })
+          } catch {
+            // A non-JSON line from the client; it carries nothing to measure.
+          }
+          newline = buffer.indexOf('\n')
+        }
+      })
+      let interrupted: number | null = null
+      // The whole group, so a client that ignores SIGTERM and anything it started are both stopped.
+      const stop = (code: number | null) => {
+        interrupted = code
+        try {
+          if (child.pid) process.kill(-child.pid, 'SIGKILL')
+        } catch {
+          // Already gone.
+        }
+      }
+      const onInt = () => stop(130)
+      const onTerm = () => stop(143)
+      process.once('SIGINT', onInt)
+      process.once('SIGTERM', onTerm)
+      const timer = setTimeout(() => stop(null), TIMEOUT_MS)
+      child.on('close', () => {
+        clearTimeout(timer)
+        process.removeListener('SIGINT', onInt)
+        process.removeListener('SIGTERM', onTerm)
+        done({ events, wallMs: Math.round(performance.now() - started), interrupted })
+      })
+    },
+  )
+}

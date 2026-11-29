@@ -1,0 +1,7 @@
+{
+  "name": "measure-fixture",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}

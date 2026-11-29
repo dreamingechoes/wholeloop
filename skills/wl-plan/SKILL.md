@@ -16,39 +16,56 @@ Run every `wl` command exactly as shown: one plain command, no pipes, no `cd`, n
 
    `wl plan start "<the idea, in the person's words>"`
 
-   It prints the spec path, the checks the project already has, and a guidance file such as
-   `AGENTS.md` if one exists.
+   It prints the spec path and slug, the project's checks, and a guidance file if one exists.
 
-2. Read only what you need to understand the idea: the guidance file if one was listed, and at
-   most three source files that the idea is about. Do not explore the whole repository.
+2. Read only what you need: the guidance file if listed, and at most three source files the idea
+   is about. Do not explore the whole repository.
 
-3. Ask questions only when an answer would change the spec. Ask at most three, all in one
-   message. If the idea is clear, ask none and go on.
+3. Ask questions only when an answer would change the spec: at most three, in one message. If the
+   idea is clear, ask none.
 
-4. Fill in the spec with your editing tool. Keep it short:
-   - **Title**: a few words, replacing the idea on the `#` line.
-   - **Goal**: one or two sentences on what changes.
-   - **Context**: what exists today and why this is needed.
-   - **Acceptance criteria**: three to seven checklist items. End each one with
-     `— checked by <a test name, a command, or the person>`.
-   - **Out of scope**: what this change deliberately does not do.
-   - **Checks**: the commands that prove it, normally the ones `wl plan start` listed, plus any new
-     test the change should add.
-   - **Open questions**: leave it empty. If something is still open, ask the person instead.
-     Replace every `<placeholder>`.
+4. Create the spec at the printed path in one write, with exactly these sections:
 
-5. Show the person the spec and ask them to approve it or ask for changes. Make the changes they
-   ask for and show it again.
+   ```markdown
+   ---
+   slug: <slug>
+   status: draft
+   ---
+   # <A short title>
+
+   ## Goal
+   <One or two sentences: what changes.>
+
+   ## Context
+   <What exists today and why this is needed.>
+
+   ## Acceptance criteria
+   - [ ] <Observable result> — checked by <a test name, a command, or the person>
+
+   ## Out of scope
+   - <What this change deliberately does not do.>
+
+   ## Checks
+   <The commands that prove it, normally the listed checks, plus any new test to add.>
+
+   ## Open questions
+   ```
+
+   Write three to seven criteria, each ending with "— checked by …". Leave Open questions empty:
+   ask the person instead. No `<placeholder>` may remain.
+
+5. Show the person the spec and ask them to approve it or ask for changes. Apply their changes and
+   show it again.
 
 6. When they approve, run:
 
    `wl plan approve <slug>`
 
-   If it lists problems, fix each one in the spec, show the person what changed, and run it again.
-   When it succeeds, tell the person the next step it printed (`/wl-build <slug>`).
+   If it lists problems, fix them, show the person what changed, and run it again. When it
+   succeeds, tell the person the next step it printed (`/wl-build <slug>`).
 
 ## Do not
 
-- Do not write or change any code, test or configuration file other than the spec.
+- Do not write or change any file other than the spec.
 - Do not run the project's tests or builds; planning only reads.
 - Do not approve on the person's behalf: run `wl plan approve` only after they say so.
