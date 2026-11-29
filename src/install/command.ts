@@ -1,0 +1,268 @@
+// wl install | uninstall <client> and wl doctor (#12, #16). Installation is two terminal steps:
+// npm install -g wholeloop, then wl install <client>. Client settings are never written.
+import {
+  accessSync,
+  constants,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { homedir } from 'node:os'
+import { delimiter, join } from 'node:path'
+import { ADAPTERS } from '../../adapters/index.js'
+import { parse } from '../cli/args.js'
+import type { Command } from '../cli/commands.js'
+import { CliError, EXIT } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
+import { printJson } from '../cli/output.js'
+import { repoRoot } from '../shared/git.js'
+import { storeRoot } from '../state/location.js'
+import { VERSION } from '../version.js'
+import type { AdapterContext, ClientAdapter, Scope } from './adapter.js'
+import { installFiles, readRecord, sha256, uninstallFiles } from './files.js'
+import { SKILLS } from './skills.js'
+
+const skillFiles = () =>
+  Object.fromEntries(Object.entries(SKILLS).map(([name, text]) => [join(name, 'SKILL.md'), text]))
+const skillNames = () => Object.keys(SKILLS).sort()
+
+function context(io: Io): AdapterContext {
+  return { home: io.env.HOME || homedir(), env: io.env, root: repoRoot(io.cwd) }
+}
+
+function adapterFor(id: string | undefined, usage: string): ClientAdapter {
+  const adapter = id ? ADAPTERS[id] : undefined
+  if (!adapter)
+    throw new CliError(
+      `Name a client: ${Object.keys(ADAPTERS).join(', ')}.\nUsage: ${usage}`,
+      EXIT.usage,
+    )
+  return adapter
+}
+
+function scopeOf(value: string | undefined, ctx: AdapterContext): Scope {
+  const scope = (value ?? 'user') as Scope
+  if (scope !== 'user' && scope !== 'project')
+    throw new CliError('--scope is user or project.', EXIT.usage)
+  if (scope === 'project' && !ctx.root)
+    throw new CliError('Project scope needs a git repository; run it inside one.', EXIT.refused)
+  return scope
+}
+
+export function findOnPath(name: string, env: NodeJS.ProcessEnv): string | null {
+  for (const dir of (env.PATH ?? '').split(delimiter)) {
+    if (!dir) continue
+    const file = join(dir, name)
+    try {
+      accessSync(file, constants.X_OK)
+      return file
+    } catch {
+      // Not here.
+    }
+  }
+  return null
+}
+
+const INSTALL_USAGE = 'wl install <client> [--scope user|project] [--json]'
+const UNINSTALL_USAGE = 'wl uninstall <client> [--scope user|project] [--json]'
+
+export const installCommand: Command = {
+  summary: 'Install the skills into a coding agent',
+  async run(args, io) {
+    const { values, positionals } = parse(
+      args,
+      { scope: { type: 'string' }, json: { type: 'boolean' } },
+      INSTALL_USAGE,
+      true,
+    )
+    const adapter = adapterFor(positionals[0], INSTALL_USAGE)
+    const ctx = context(io)
+    const scope = scopeOf(values.scope, ctx)
+    const dir = adapter.skillsDir(scope, ctx)
+    const result = installFiles(dir, adapter.id, VERSION, skillFiles())
+    const settings = adapter.settingsFile(scope, ctx)
+    if (values.json) {
+      printJson(io, 'wholeloop/install@1', {
+        client: adapter.id,
+        scope,
+        dir,
+        ...result,
+        settings,
+        rule: adapter.rule,
+      })
+      return result.status === 'refused' ? EXIT.refused : EXIT.ok
+    }
+    if (result.status === 'refused') {
+      io.err(
+        `Not installed: these files exist and were not written by wholeloop:\n${result.foreign
+          .map((path) => `  ${join(dir, path)}`)
+          .join('\n')}\nMove them aside, then run wl install ${adapter.id} again.`,
+      )
+      return EXIT.refused
+    }
+    const names = skillNames().join(' and ')
+    const lines =
+      result.status === 'already installed'
+        ? [`Already installed: ${names} for ${adapter.label} (${scope} scope).`]
+        : [`Installed ${names} for ${adapter.label} (${scope} scope).`]
+    for (const path of result.kept) lines.push(`Kept your edited ${join(dir, path)}.`)
+    lines.push(
+      `To let them run wl without asking each time, add this rule to ${settings}:`,
+      `  ${adapter.ruleSnippet}`,
+      `Restart ${adapter.label}, then try: /wl-plan <idea>`,
+    )
+    if (!findOnPath('wl', io.env))
+      lines.push(
+        'Warning: wl is not on your PATH. Run npm install -g wholeloop (or npm link in a clone).',
+      )
+    io.out(lines.join('\n'))
+    return EXIT.ok
+  },
+}
+
+export const uninstallCommand: Command = {
+  summary: 'Remove the skills that wl install wrote',
+  async run(args, io) {
+    const { values, positionals } = parse(
+      args,
+      { scope: { type: 'string' }, json: { type: 'boolean' } },
+      UNINSTALL_USAGE,
+      true,
+    )
+    const adapter = adapterFor(positionals[0], UNINSTALL_USAGE)
+    const ctx = context(io)
+    const scope = scopeOf(values.scope, ctx)
+    const dir = adapter.skillsDir(scope, ctx)
+    const result = uninstallFiles(dir)
+    if (values.json) {
+      printJson(io, 'wholeloop/uninstall@1', {
+        client: adapter.id,
+        scope,
+        dir,
+        installed: Boolean(result),
+        ...result,
+      })
+      return EXIT.ok
+    }
+    if (!result) {
+      io.out(`Nothing to remove: wholeloop is not installed for ${adapter.label} (${scope} scope).`)
+      return EXIT.ok
+    }
+    const lines = [
+      `Removed ${result.removed.length} wholeloop files for ${adapter.label} (${scope} scope).`,
+    ]
+    for (const path of result.kept)
+      lines.push(`Kept ${join(dir, path)}: it was edited after installation.`)
+    io.out(lines.join('\n'))
+    return EXIT.ok
+  },
+}
+
+interface Finding {
+  name: string
+  ok: boolean
+  detail: string
+}
+
+export const doctorCommand: Command = {
+  summary: 'Check that wl, the skills and the store are ready',
+  async run(args, io) {
+    const { values } = parse(args, { json: { type: 'boolean' } }, 'wl doctor [--json]')
+    const ctx = context(io)
+    const findings: Finding[] = []
+    const wl = findOnPath('wl', io.env)
+    findings.push({
+      name: 'wl',
+      ok: Boolean(wl),
+      detail: wl
+        ? `${wl} (${VERSION})`
+        : 'not on PATH; run npm install -g wholeloop (or npm link in a clone)',
+    })
+    let installedSomewhere = false
+    for (const adapter of Object.values(ADAPTERS)) {
+      for (const scope of ['user', 'project'] as const) {
+        if (scope === 'project' && !ctx.root) continue
+        const dir = adapter.skillsDir(scope, ctx)
+        const record = readRecord(dir)
+        if (!record) {
+          findings.push({
+            name: `${adapter.id} ${scope}`,
+            ok: true,
+            detail: 'skills not installed',
+          })
+          continue
+        }
+        installedSomewhere = true
+        const edited = record.files.filter(
+          (file) =>
+            existsSync(join(dir, file.path)) &&
+            sha256(readFileSync(join(dir, file.path), 'utf8')) !== file.sha256,
+        )
+        const missing = record.files.filter((file) => !existsSync(join(dir, file.path)))
+        const stale = record.version !== VERSION
+        findings.push({
+          name: `${adapter.id} ${scope}`,
+          ok: !missing.length && !stale,
+          detail: [
+            `skills ${record.version} in ${dir}`,
+            ...(stale
+              ? [
+                  `older than wl ${VERSION}; run wl install ${adapter.id}${scope === 'project' ? ' --scope project' : ''}`,
+                ]
+              : []),
+            ...(missing.length ? [`missing ${missing.map((file) => file.path).join(', ')}`] : []),
+            ...(edited.length ? [`edited ${edited.map((file) => file.path).join(', ')}`] : []),
+          ].join('; '),
+        })
+        const settings = adapter.settingsFile(scope, ctx)
+        const ruled = existsSync(settings) && adapter.hasRule(readFileSync(settings, 'utf8'))
+        findings.push({
+          name: `${adapter.id} ${scope} rule`,
+          ok: ruled,
+          detail: ruled
+            ? `${adapter.rule} in ${settings}`
+            : `add ${adapter.ruleSnippet} to ${settings}`,
+        })
+      }
+    }
+    if (!installedSomewhere)
+      findings.push({
+        name: 'skills',
+        ok: false,
+        detail: `not installed anywhere; run wl install <${Object.keys(ADAPTERS).join('|')}>`,
+      })
+    const store = storeRoot(io.env)
+    let writable = false
+    try {
+      mkdirSync(store, { recursive: true })
+      const probe = join(store, `.doctor-${process.pid}`)
+      writeFileSync(probe, '')
+      rmSync(probe)
+      writable = true
+    } catch {
+      // Reported below.
+    }
+    findings.push({
+      name: 'store',
+      ok: writable,
+      detail: writable ? store : `cannot write ${store}`,
+    })
+    const ok = findings.every((finding) => finding.ok)
+    if (values.json) printJson(io, 'wholeloop/doctor@1', { ok, findings })
+    else {
+      const width = Math.max(...findings.map((finding) => finding.name.length))
+      io.out(
+        [
+          ...findings.map(
+            (finding) =>
+              `${finding.ok ? '✓' : '✗'} ${finding.name.padEnd(width)}  ${finding.detail}`,
+          ),
+          ok ? 'Everything is in place.' : 'Fix the items marked ✗, then run wl doctor again.',
+        ].join('\n'),
+      )
+    }
+    return ok ? EXIT.ok : EXIT.negative
+  },
+}

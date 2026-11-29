@@ -2,6 +2,7 @@
 // help is generated from this table.
 import { buildCommand } from '../build/command.js'
 import { checkCommand } from '../check/command.js'
+import { doctorCommand, installCommand, uninstallCommand } from '../install/command.js'
 import { planCommand } from '../plan/command.js'
 import { prCommand } from '../pr/command.js'
 import { statusCommand } from '../state/status.js'
@@ -16,7 +17,10 @@ export interface Command {
 export const COMMANDS: Record<string, Command> = {
   build: buildCommand,
   check: checkCommand,
+  doctor: doctorCommand,
+  install: installCommand,
   plan: planCommand,
   pr: prCommand,
   status: statusCommand,
+  uninstall: uninstallCommand,
 }
