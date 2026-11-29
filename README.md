@@ -22,8 +22,11 @@ Early development; not published yet. Plans, decisions and progress live in the
    an attempt. The agent then implements the spec on its own branch and runs `wl check` until the
    project's checks pass, up to a limit.
 3. You review the result; `wl build commit` commits exactly what passed.
-4. `wl pr <slug>` opens a draft pull request with the spec and the check results.
+4. `wl pr <slug>` opens a draft pull request with the spec and the check results. With `--ready`
+   it opens it ready for review, or marks the build's open draft ready.
 5. `wl status` shows where every piece of work is.
+
+`wl <command> --help` shows how each command is used.
 
 ## Names
 

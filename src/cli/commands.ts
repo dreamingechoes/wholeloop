@@ -12,6 +12,8 @@ import type { Io } from './io.js'
 export interface Command {
   /** One line for `wl --help`. */
   summary: string
+  /** Every form of the command, for `wl <command> --help`. */
+  usage: string[]
   run(args: string[], io: Io): Promise<number>
 }
 

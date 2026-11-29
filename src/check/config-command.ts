@@ -10,6 +10,7 @@ const USAGE = 'wl config add-check <name> "<command>" [--replace] [--json]'
 
 export const configCommand: Command = {
   summary: 'Declare the checks that prove a change works',
+  usage: [USAGE],
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub !== 'add-check') throw usageError('Choose add-check.', USAGE)

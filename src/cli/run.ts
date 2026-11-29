@@ -1,6 +1,6 @@
 // Dispatches argv to a command and turns failures into the documented exit codes.
 import { VERSION } from '../version.js'
-import { COMMANDS } from './commands.js'
+import { COMMANDS, type Command } from './commands.js'
 import { CliError, EXIT, formatError } from './errors.js'
 import type { Io } from './io.js'
 import { printJson } from './output.js'
@@ -23,6 +23,15 @@ export function helpText(): string {
   return lines.join('\n')
 }
 
+export function commandHelp(name: string, command: Command): string {
+  return [
+    `wl ${name}: ${command.summary}`,
+    '',
+    'Usage:',
+    ...command.usage.map((form) => `  ${form}`),
+  ].join('\n')
+}
+
 export async function run(argv: string[], io: Io): Promise<number> {
   const [first, ...rest] = argv
   if (first === undefined || first === '--help' || first === '-h' || first === 'help') {
@@ -37,6 +46,12 @@ export async function run(argv: string[], io: Io): Promise<number> {
   if (!command) {
     io.err(`Unknown command "${first}". Run wl --help.`)
     return EXIT.usage
+  }
+  // Anything after -- is an argument, so a commit message or idea that reads --help stays one.
+  const options = rest.includes('--') ? rest.slice(0, rest.indexOf('--')) : rest
+  if (options.includes('--help') || options.includes('-h')) {
+    io.out(commandHelp(first, command))
+    return EXIT.ok
   }
   try {
     return await command.run(rest, io)

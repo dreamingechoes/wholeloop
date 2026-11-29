@@ -1,9 +1,11 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { COMMANDS } from '../../src/cli/commands.js'
 import { EXIT } from '../../src/cli/errors.js'
-import { helpText, run } from '../../src/cli/run.js'
+import { commandHelp, helpText, run } from '../../src/cli/run.js'
 import { memoryIo } from '../helpers/io.js'
+import { tempDir, tempRepo } from '../helpers/temp.js'
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
 const binary = (...args: string[]) =>
@@ -26,6 +28,34 @@ describe('wl dispatch', () => {
     const io = memoryIo()
     expect(await run(['frobnicate'], io)).toBe(EXIT.usage)
     expect(io.stderr).toEqual(['Unknown command "frobnicate". Run wl --help.'])
+  })
+})
+
+describe('help for each command', () => {
+  const cases = Object.keys(COMMANDS).flatMap((name) => [
+    [name, '--help'],
+    [name, '-h'],
+  ])
+  it.each(cases)('wl %s %s prints its summary and every form', async (name, flag) => {
+    const command = COMMANDS[name]
+    if (!command) throw new Error(name)
+    const io = memoryIo()
+    expect(await run([name, flag], io)).toBe(EXIT.ok)
+    const text = io.stdout.join('\n')
+    expect(text).toBe(commandHelp(name, command))
+    expect(text.startsWith(`wl ${name}: ${command.summary}`)).toBe(true)
+    for (const form of command.usage) expect(text).toContain(`  ${form}`)
+    expect(command.usage.length).toBeGreaterThan(0)
+  })
+
+  it('wins over the rest of the arguments, but not after --', async () => {
+    const io = memoryIo()
+    expect(await run(['build', 'commit', 'some-work', '--help'], io)).toBe(EXIT.ok)
+    expect(io.stdout.join('\n')).toContain('wl build commit <slug>')
+    // A real repository and store, so the command after -- runs where it can do no harm.
+    const literal = memoryIo(tempRepo(), { ...process.env, WHOLELOOP_HOME: tempDir() })
+    expect(await run(['plan', 'start', 'tidy-titles', '--', '--help'], literal)).toBe(EXIT.ok)
+    expect(literal.stdout.join('\n')).not.toContain('Usage:')
   })
 })
 
