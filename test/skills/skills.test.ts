@@ -1,0 +1,30 @@
+// Skills are read by every client, so they stay short, client-neutral and allowlistable (#4, #12).
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+const names = existsSync('skills') ? readdirSync('skills') : []
+
+describe.each(names)('skill %s', (name) => {
+  const text = readFileSync(join('skills', name, 'SKILL.md'), 'utf8')
+
+  it('has name and description front matter matching its folder', () => {
+    const front = /^---\n([\s\S]*?)\n---\n/.exec(text)?.[1] ?? ''
+    expect(front).toMatch(new RegExp(`^name: ${name}$`, 'm'))
+    expect(front).toMatch(/^description: .{20,}$/m)
+  })
+
+  it('stays within 80 lines', () => {
+    expect(text.trimEnd().split('\n').length).toBeLessThanOrEqual(80)
+  })
+
+  it('names no client', () => {
+    expect(text).not.toMatch(/\b(claude|codex|cursor|copilot|gemini|opencode)\b/i)
+  })
+
+  it('only uses plain wl commands that one permission rule covers', () => {
+    const commands = [...text.matchAll(/`(wl [^`]+)`/g)].map((match) => match[1] ?? '')
+    expect(commands.length).toBeGreaterThan(0)
+    for (const command of commands) expect(command).not.toMatch(/\||&&|;|<<|\$\(|^cd\b|=\S/)
+  })
+})

@@ -22,7 +22,7 @@ export interface RunState {
 
 export function projectRun(events: readonly RunEvent[]): RunState | null {
   const first = events[0]
-  if (!first || first.type !== 'plan.started') return null
+  if (first?.type !== 'plan.started') return null
   const state: RunState = {
     id: first.run,
     repo: first.repo,
