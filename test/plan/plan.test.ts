@@ -140,7 +140,7 @@ describe('wl plan start', () => {
     const out = io()
     expect(await run(['plan', 'start', 'tidy-titles', 'Tidy titles again'], out)).toBe(3)
     expect(out.stderr.join('')).toBe(
-      'A spec named tidy-titles already exists at .wholeloop/work/tidy-titles. Choose another name, or remove that folder if its work is finished.',
+      'A spec named tidy-titles already exists at .wholeloop/work/tidy-titles.\nNext: choose another slug, or ask the person whether .wholeloop/work/tidy-titles can be removed because its work is finished.',
     )
   })
 
@@ -196,6 +196,7 @@ describe('wl plan approve', () => {
         '- Goal still contains a <placeholder>.',
         '- Acceptance criteria still contains a <placeholder>.',
         '- Checks still contains a <placeholder>.',
+        `Next: fix each problem in the spec, show the person what changed, then run wl plan approve ${slug}.`,
       ].join('\n'),
     )
   })
@@ -269,7 +270,7 @@ describe('wl plan approve', () => {
     const out = io()
     expect(await run(['plan', 'approve', slug], out)).toBe(3)
     expect(out.stderr.join('')).toBe(
-      `Write the spec at ${file} first, then run wl plan approve ${slug}.`,
+      `The spec at ${file} is not written yet.\nNext: write the spec there, then run wl plan approve ${slug}.`,
     )
   })
 

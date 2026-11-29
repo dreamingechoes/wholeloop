@@ -9,7 +9,7 @@ import { branchPattern, readConfig } from '../check/config.js'
 import { detectChecks } from '../check/detect.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
-import { CliError, EXIT } from '../cli/errors.js'
+import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { remoteUrl } from '../shared/git.js'
@@ -27,34 +27,35 @@ import {
 import { approvalProblems, bodyHash, parseSpec, withFrontMatter } from './spec.js'
 import { specPath, workDir } from './workspace.js'
 
-const USAGE =
-  'wl plan start <slug> [--type <type>] [--issue <n>] "<idea>" [--json] | wl plan approve <slug> [--json]'
+const START_USAGE = 'wl plan start <slug> [--type <type>] [--issue <n>] "<idea>" [--json]'
+const USAGE = `${START_USAGE} | wl plan approve <slug> [--json]`
 
 async function start(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,
     { type: { type: 'string' }, issue: { type: 'string' }, json: { type: 'boolean' } },
-    USAGE,
+    START_USAGE,
     true,
   )
   const [slug = '', ...words] = positionals
   const idea = words.join(' ').trim()
   const badSlug = slugProblem(slug)
-  if (badSlug) throw new CliError(`${badSlug}\nUsage: ${USAGE}`, EXIT.usage)
-  if (!idea)
-    throw new CliError(`Describe the idea in quotes after the slug.\nUsage: ${USAGE}`, EXIT.usage)
+  if (badSlug) throw usageError(badSlug, START_USAGE)
+  if (!idea) throw usageError('Describe the idea in quotes after the slug.', START_USAGE)
   const workType = values.type ?? 'feat'
-  if (!isWorkType(workType)) throw new CliError(typeProblem(workType) ?? '', EXIT.usage)
+  if (!isWorkType(workType)) throw usageError(typeProblem(workType) ?? '', START_USAGE)
   const issue = values.issue === undefined ? null : parseIssue(values.issue)
   if (values.issue !== undefined && issue === null)
-    throw new CliError('The issue must be a positive number, such as --issue 42.', EXIT.usage)
+    throw usageError('The issue must be a positive number, such as --issue 42.', START_USAGE)
   const root = requireRoot(io.cwd)
   const file = specPath(root, slug)
   // A silent suffix would hide the clash, so an existing name is the person's call.
+  const folder = relative(io.cwd, dirname(file)) || dirname(file)
   if (existsSync(dirname(file)))
     throw new CliError(
-      `A spec named ${slug} already exists at ${relative(io.cwd, dirname(file)) || dirname(file)}. Choose another name, or remove that folder if its work is finished.`,
+      `A spec named ${slug} already exists at ${folder}.`,
       EXIT.refused,
+      `choose another slug, or ask the person whether ${folder} can be removed because its work is finished.`,
     )
   workDir(root)
   // Only the folder is reserved: the agent writes the spec in one go from the template in the
@@ -118,20 +119,22 @@ async function approve(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(args, { json: { type: 'boolean' } }, USAGE, true)
   const slug = positionals[0]
   if (!slug || positionals.length > 1)
-    throw new CliError(`Name one spec.\nUsage: ${USAGE}`, EXIT.usage)
+    throw usageError('Name one spec.', 'wl plan approve <slug> [--json]')
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
   const run = findRun(store, root, slug)
   const file = specPath(root, slug)
   if (!run)
     throw new CliError(
-      `No plan named ${slug} here. Start one with wl plan start ${slug} "<idea>".`,
+      `No plan named ${slug} here.`,
       EXIT.refused,
+      `wl plan start ${slug} "<idea>"`,
     )
   if (!existsSync(file))
     throw new CliError(
-      `Write the spec at ${file} first, then run wl plan approve ${slug}.`,
+      `The spec at ${file} is not written yet.`,
       EXIT.refused,
+      `write the spec there, then run wl plan approve ${slug}.`,
     )
   const text = readFileSync(file, 'utf8')
   const spec = parseSpec(text)
@@ -140,6 +143,7 @@ async function approve(args: string[], io: Io): Promise<number> {
     throw new CliError(
       `The spec cannot be approved yet:\n${problems.map((problem) => `- ${problem}`).join('\n')}`,
       EXIT.refused,
+      `fix each problem in the spec, show the person what changed, then run wl plan approve ${slug}.`,
     )
   const hash = bodyHash(spec)
   // The front matter is the person's last word on the type and the issue.
@@ -172,6 +176,6 @@ export const planCommand: Command = {
     const [sub, ...rest] = args
     if (sub === 'start') return start(rest, io)
     if (sub === 'approve') return approve(rest, io)
-    throw new CliError(`Usage: ${USAGE}`, EXIT.usage)
+    throw usageError('Choose start or approve.', USAGE)
   },
 }

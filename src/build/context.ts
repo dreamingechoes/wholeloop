@@ -1,7 +1,7 @@
 // Looks up a run by slug in the current repository; shared by build, check --for and pr.
 import { existsSync, readFileSync } from 'node:fs'
 import { requireRoot } from '../check/command.js'
-import { CliError, EXIT } from '../cli/errors.js'
+import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { bodyHash, parseSpec } from '../plan/spec.js'
 import { specPath } from '../plan/workspace.js'
@@ -16,14 +16,15 @@ export interface RunContext {
 }
 
 export function loadRun(io: Io, slug: string | undefined, usage: string): RunContext {
-  if (!slug) throw new CliError(`Name the work by its slug.\nUsage: ${usage}`, EXIT.usage)
+  if (!slug) throw usageError('Name the work by its slug.', usage)
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
   const run = findRun(store, root, slug)
   if (!run)
     throw new CliError(
-      `No work named ${slug} here. Start with wl plan start "<idea>".`,
+      `No work named ${slug} here.`,
       EXIT.refused,
+      `wl plan start ${slug} "<idea>"`,
     )
   return { root, store, run }
 }
@@ -33,12 +34,14 @@ export function requireApprovedSpec({ root, run }: RunContext): void {
   const file = specPath(root, run.slug)
   if (!run.specHash)
     throw new CliError(
-      `${run.slug} is not approved yet. Run wl plan approve ${run.slug}.`,
+      `${run.slug} is not approved yet.`,
       EXIT.refused,
+      `ask the person to approve the spec, then run wl plan approve ${run.slug}.`,
     )
   if (!existsSync(file) || bodyHash(parseSpec(readFileSync(file, 'utf8'))) !== run.specHash)
     throw new CliError(
-      `The spec for ${run.slug} changed after approval. Show the person the change, then run wl plan approve ${run.slug}.`,
+      `The spec for ${run.slug} changed after approval.`,
       EXIT.refused,
+      `show the person the change and, once they approve it, run wl plan approve ${run.slug}.`,
     )
 }

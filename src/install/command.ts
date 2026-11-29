@@ -14,7 +14,7 @@ import { delimiter, join, relative } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
-import { CliError, EXIT } from '../cli/errors.js'
+import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { repoRoot } from '../shared/git.js'
@@ -34,20 +34,24 @@ function context(io: Io): AdapterContext {
 
 function adapterFor(id: string | undefined, usage: string): ClientAdapter {
   const adapter = id ? ADAPTERS[id] : undefined
-  if (!adapter)
-    throw new CliError(
-      `Name a client: ${Object.keys(ADAPTERS).join(', ')}.\nUsage: ${usage}`,
-      EXIT.usage,
-    )
+  if (!adapter) throw usageError(`Name a client: ${Object.keys(ADAPTERS).join(', ')}.`, usage)
   return adapter
 }
 
 function scopeOf(value: string | undefined, ctx: AdapterContext): Scope {
   const scope = (value ?? 'user') as Scope
   if (scope !== 'user' && scope !== 'project')
-    throw new CliError('--scope is user or project.', EXIT.usage)
+    throw new CliError(
+      '--scope is user or project.',
+      EXIT.usage,
+      'run it again with --scope user or --scope project.',
+    )
   if (scope === 'project' && !ctx.root)
-    throw new CliError('Project scope needs a git repository; run it inside one.', EXIT.refused)
+    throw new CliError(
+      'Project scope needs a git repository.',
+      EXIT.refused,
+      'ask the person to run it inside the repository, or use --scope user.',
+    )
   return scope
 }
 

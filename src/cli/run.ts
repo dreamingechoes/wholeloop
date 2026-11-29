@@ -1,8 +1,9 @@
 // Dispatches argv to a command and turns failures into the documented exit codes.
 import { VERSION } from '../version.js'
 import { COMMANDS } from './commands.js'
-import { CliError, EXIT } from './errors.js'
+import { CliError, EXIT, formatError } from './errors.js'
 import type { Io } from './io.js'
+import { printJson } from './output.js'
 
 export function helpText(): string {
   const names = Object.keys(COMMANDS).sort()
@@ -41,7 +42,14 @@ export async function run(argv: string[], io: Io): Promise<number> {
     return await command.run(rest, io)
   } catch (error) {
     if (error instanceof CliError) {
-      io.err(error.message)
+      // With --json a caller reads one object from stdout, so refusals come the same way.
+      if (rest.includes('--json'))
+        printJson(io, 'wholeloop/error@1', {
+          code: error.code,
+          message: error.message,
+          next: error.next,
+        })
+      else io.err(formatError(error))
       return error.code
     }
     io.err(`Unexpected failure: ${error instanceof Error ? error.message : String(error)}`)

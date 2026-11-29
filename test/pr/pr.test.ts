@@ -153,7 +153,7 @@ describe('wl pr', () => {
     const failed = io(env)
     expect(await run(['pr', SLUG], failed)).toBe(3)
     expect(failed.stderr.join('\n')).toBe(
-      `fix/${SLUG} is pushed, but gh could not open the pull request: HTTP 502: Bad Gateway\nRun wl pr ${SLUG} again once the cause is fixed.`,
+      `fix/${SLUG} is pushed, but gh could not open the pull request: HTTP 502: Bad Gateway\nNext: wl pr ${SLUG}, once the cause is fixed.`,
     )
     expect(findRun(store, repo, SLUG)?.phase).toBe('committed')
     expect(sh(remote, 'git', ['rev-parse', `fix/${SLUG}`])).toBe(
