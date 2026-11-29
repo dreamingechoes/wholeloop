@@ -1,0 +1,7 @@
+{
+  "number": 7,
+  "title": "Pasted titles show gaps",
+  "url": "https://example.invalid/issues/7",
+  "labels": [{ "name": "bug" }],
+  "body": "Titles pasted from other tools often carry several spaces in a row, which shows as a gap in the list.\n\n## Acceptance criteria\n\n- [ ] A run of spaces inside a title is shown as a single space: 'a   b' is shown as 'a b'\n- [ ] Spaces at the start and end are still removed\n- [ ] Tabs inside a title are kept as they are\n\n## Out of scope\n\n- Cleaning titles that are already stored."
+}

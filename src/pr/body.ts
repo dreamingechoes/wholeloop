@@ -73,12 +73,18 @@ function attempts(run: RunState): string {
     .join(' ')
 }
 
+/** The spec's own section, as the agent wrote it when the work changed the issue's terms (#53). */
+export const DIFFERENCES = 'Differences from the issue'
+
 export function pullRequestBody({ spec, specText, run, files, others }: PullRequest): string {
   const checks = run.lastCheck?.checks ?? []
+  const differences = spec.sections.get(DIFFERENCES)?.trim()
   return [
     run.why ?? spec.sections.get('Goal') ?? '',
     '',
     ...(run.issue ? [`Closes #${run.issue}`, ''] : []),
+    // Right after the issue link, so a reviewer who knows the issue sees first where it differs.
+    ...(differences ? [`## ${DIFFERENCES}`, differences, ''] : []),
     ...(files.length ? ['## Changes', ...files.map(describeFile), ''] : []),
     ...criteria(spec),
     '## Checks',
