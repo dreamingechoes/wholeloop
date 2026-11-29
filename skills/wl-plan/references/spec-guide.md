@@ -37,7 +37,18 @@ without asking you what you meant.
 Describe behaviour, not code. Name a class, a function or a file only when that is the
 requirement itself, such as a public API or a file that must stay unchanged.
 
-When the work comes from an issue, keep its criteria and its wording, and make them verifiable.
+
+## When the work has an issue
+
+`wl plan start` saves the issue next to the spec as `issue.md`. The issue is the starting point:
+
+- Keep its criteria, its out-of-scope items and its wording, such as "1 minute" or "N minutes".
+- Add only what makes them verifiable: a `checked by` form, a concrete example, a number.
+- Anything you change, add beyond it or drop goes under a `## Differences from the issue`
+  section, one line each with the reason, placed before Out of scope. The person approves those
+  differences with the spec, and the pull request repeats them.
+
+When the issue already meets this guide, the spec is the issue with its `checked by` forms.
 
 ## How each criterion is checked
 

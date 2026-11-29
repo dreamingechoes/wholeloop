@@ -120,6 +120,20 @@ ${details}`)
     )
   })
 
+  it('repeats the differences from the issue right after the link to it', () => {
+    const withDifferences = specText.replace(
+      '## Checks',
+      '## Differences from the issue\n- The issue asks for "N minutes"; the person chose "N min read".\n\n## Checks',
+    )
+    const body = request(
+      { spec: parseSpec(withDifferences), specText: withDifferences },
+      { issue: 2 },
+    )
+    expect(body).toContain(
+      'Closes #2\n\n## Differences from the issue\n- The issue asks for "N minutes"; the person chose "N min read".\n\n## Changes',
+    )
+  })
+
   it('without a why, with every criterion for the person and no recorded base', () => {
     const personal = specText.replace('checked by test "collapses spaces"', 'checked by review')
     const body = pullRequestBody({

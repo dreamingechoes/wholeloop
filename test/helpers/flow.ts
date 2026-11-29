@@ -69,6 +69,11 @@ if (args[0] === 'pr' && args[1] === 'create') {
   console.log('https://github.com/example/fixture/pull/7')
   process.exit(0)
 }
+if (args[0] === 'issue' && args[1] === 'view') {
+  if (process.env.FAKE_GH_ISSUE === 'fail') { console.error('GraphQL: Could not resolve to an issue with the number of ' + args[2] + '.'); process.exit(1) }
+  console.log(process.env.FAKE_GH_ISSUE || JSON.stringify({ number: Number(args[2]), title: 'Fixture issue', body: '', labels: [] }))
+  process.exit(0)
+}
 if (args[0] === 'pr' && args[1] === 'ready') process.exit(process.env.FAKE_GH_READY === 'fail' ? 1 : 0)
 process.exit(2)
 `,

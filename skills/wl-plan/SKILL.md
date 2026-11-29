@@ -22,18 +22,20 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
    `wl plan start <slug> --type <type> "<the idea>"`
 
-   It prints the spec path, the branch, the project's checks, and any guidance file.
+   It prints the spec path, the branch, the project's checks, any guidance file, and the issue.
    If it finds no checks, ask the person which command proves the work, then declare it:
 
    `wl config add-check <name> "<command>"`
 
-2. Read the spec guide next to this skill, `references/spec-guide.md`. Then read only what you
-   need: the guidance file if listed, and at most three source files the idea is about.
+2. Read the spec guide next to this skill, `references/spec-guide.md`, and the issue file if
+   one was printed: the spec starts from it. Then read only what you need: the guidance file if
+   listed, and at most three source files the idea is about.
 
 3. Ask questions only when an answer would change the spec: at most three, in one message. If the
    idea is clear, ask none.
 
-4. Create the spec at the printed path in one write, with exactly these sections:
+4. Create the spec at the printed path in one write, with exactly these sections, plus
+   `## Differences from the issue` when the guide calls for it:
 
    ```markdown
    ---

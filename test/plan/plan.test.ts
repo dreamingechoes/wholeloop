@@ -1,12 +1,14 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { NO_CHECKS } from '../../src/check/command.js'
 import { run } from '../../src/cli/run.js'
+import { formatIssue } from '../../src/plan/issue.js'
 import { branchName, slugProblem } from '../../src/plan/naming.js'
 import { approvalProblems, bodyHash, parseSpec, template } from '../../src/plan/spec.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { readRun, readRunFile } from '../../src/state/store.js'
+import { fakeGh } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
 import { run as sh, tempDir, tempRepo } from '../helpers/temp.js'
 
@@ -41,7 +43,15 @@ const setup = () => {
     'AGENTS.md': '# rules\n',
   })
   const store = tempDir()
-  return { repo, store, io: () => memoryIo(repo, { WHOLELOOP_HOME: store }) }
+  // A fake gh on PATH, so a plan with an issue never reaches the real one.
+  const gh = fakeGh()
+  const io = (extra: NodeJS.ProcessEnv = {}) =>
+    memoryIo(repo, {
+      WHOLELOOP_HOME: store,
+      PATH: `${gh.bin}${delimiter}${process.env.PATH}`,
+      ...extra,
+    })
+  return { repo, store, gh, io }
 }
 
 describe('names', () => {
@@ -132,6 +142,48 @@ describe('wl plan start', () => {
       guidance: 'AGENTS.md',
     })
     expect(payload.run).toMatch(/^tidy-titles-[0-9a-f]{6}$/)
+  })
+
+  it('reads the issue with gh and keeps it next to the spec and in the store', async () => {
+    const { repo, store, gh, io } = setup()
+    const issue = {
+      number: 2,
+      title: 'Show reading time in the list',
+      body: '## Acceptance criteria\n- [ ] Reads "1 minute" or "N minutes"',
+      labels: [{ name: 'enhancement' }],
+    }
+    const out = io({ FAKE_GH_ISSUE: JSON.stringify(issue) })
+    expect(
+      await run(['plan', 'start', 'list-reading-time', '--issue', '2', 'Reading time'], out),
+    ).toBe(0)
+    expect(out.stdout.join('\n')).toContain(
+      'Issue: .wholeloop/work/list-reading-time/issue.md (#2, Show reading time in the list)',
+    )
+    const text = readFileSync(
+      join(repo, '.wholeloop', 'work', 'list-reading-time', 'issue.md'),
+      'utf8',
+    )
+    expect(text).toBe(formatIssue(issue))
+    expect(text).toContain('Reads "1 minute" or "N minutes"')
+    const [runId] = readdirRuns(store)
+    expect(readRunFile(store, runId ?? '', 'issue.md')).toBe(text)
+    expect(readFileSync(gh.log, 'utf8')).toContain(
+      '["issue","view","2","--json","number,title,body,labels,url"]',
+    )
+  })
+
+  it('still starts the plan when gh cannot read the issue, and says why', async () => {
+    const { repo, io } = setup()
+    const out = io({ FAKE_GH_ISSUE: 'fail' })
+    expect(
+      await run(['plan', 'start', 'list-reading-time', '--issue', '9', 'Reading time'], out),
+    ).toBe(0)
+    expect(out.stdout.join('\n')).toContain(
+      'Issue: #9 could not be read: GraphQL: Could not resolve to an issue with the number of 9. Ask the person for its criteria, or plan from the idea.',
+    )
+    expect(existsSync(join(repo, '.wholeloop', 'work', 'list-reading-time', 'issue.md'))).toBe(
+      false,
+    )
   })
 
   it('refuses a slug that is already taken instead of renaming it', async () => {

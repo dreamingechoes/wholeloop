@@ -43,6 +43,10 @@ checked:
 spec that only the person can check. `/wl-plan` follows the guide in
 `skills/wl-plan/references/spec-guide.md`.
 
+When the work has an issue, `wl plan start --issue <n>` reads it with `gh` and the spec starts
+from it: the issue's criteria and wording stay, and any change is listed under
+`## Differences from the issue`, which the pull request repeats.
+
 ## Names
 
 Work is named the way a team would name it. The branch is `<type>/<issue>-<slug>` when the work

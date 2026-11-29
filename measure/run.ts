@@ -27,6 +27,7 @@ export async function main(argv: string[]): Promise<number> {
       skill: { type: 'string' },
       out: { type: 'string' },
       impossible: { type: 'boolean' },
+      issue: { type: 'boolean' },
     },
   })
   if (process.env.WHOLELOOP_LIVE_CONFIRM !== 'spend-quota') {
@@ -37,7 +38,9 @@ export async function main(argv: string[]): Promise<number> {
   }
   const skill = values.skill
   if (skill !== 'plan' && skill !== 'build') {
-    console.error('Usage: npm run measure -- --skill plan|build [--impossible] [--out <directory>]')
+    console.error(
+      'Usage: npm run measure -- --skill plan|build [--impossible] [--issue] [--out <directory>]',
+    )
     return 2
   }
   const repo = process.cwd()
@@ -55,6 +58,18 @@ export async function main(argv: string[]): Promise<number> {
   // An absolute node path, so the fixture never depends on a version manager's shims.
   writeFileSync(join(bin, 'wl'), `#!/bin/sh\nexec "${process.execPath}" "${cli}" "$@"\n`)
   chmodSync(join(bin, 'wl'), 0o755)
+  if (values.issue) {
+    // A fixture issue whose wording differs from the idea, served by a stand-in for gh, so the
+    // measurement shows whether the spec keeps the issue's terms (#53).
+    const issue = JSON.stringify(
+      JSON.parse(readFileSync(join(repo, 'measure', 'issue.json'), 'utf8')),
+    )
+    writeFileSync(
+      join(bin, 'gh'),
+      `#!/bin/sh\nif [ "$1" = issue ] && [ "$2" = view ]; then cat <<'ISSUE'\n${issue}\nISSUE\nexit 0; fi\nexit 1\n`,
+    )
+    chmodSync(join(bin, 'gh'), 0o755)
+  }
   const env = {
     ...process.env,
     WHOLELOOP_HOME: join(work, 'store'),
@@ -115,9 +130,13 @@ export async function main(argv: string[]): Promise<number> {
   }
 
   const version = sh('claude', ['--version']).trim()
+  const prompt =
+    values.issue && skill === 'plan'
+      ? PROMPTS.plan.replace(IDEA, `${IDEA}. This is issue #7.`)
+      : PROMPTS[skill]
   const args = [
     '-p',
-    PROMPTS[skill],
+    prompt,
     '--verbose',
     '--output-format',
     'stream-json',

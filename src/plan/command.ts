@@ -16,6 +16,7 @@ import { remoteUrl } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { findRun, latestBaseline } from '../state/runs.js'
 import { appendEvent, newRunId, registerRepo, writeRunFile } from '../state/store.js'
+import { readIssue } from './issue.js'
 import {
   branchName,
   DEFAULT_BRANCH_PATTERN,
@@ -66,6 +67,14 @@ async function start(args: string[], io: Io): Promise<number> {
   const run = newRunId(slug)
   registerRepo(store, root, remoteUrl(root))
   appendEvent(store, run, root, { type: 'plan.started', slug, idea, workType, issue })
+  // Copied next to the spec so the agent reads it like any file of the work, and into the store
+  // so the record keeps what the plan started from.
+  const read = issue === null ? null : readIssue(root, io.env, issue)
+  const issueFile = read && 'text' in read ? join(dirname(file), 'issue.md') : null
+  if (read && 'text' in read && issueFile) {
+    writeFileSync(issueFile, read.text)
+    writeRunFile(store, run, 'issue.md', read.text)
+  }
 
   let checks: { name: string; command: string }[] = []
   let pattern = DEFAULT_BRANCH_PATTERN
@@ -97,6 +106,8 @@ async function start(args: string[], io: Io): Promise<number> {
       checks,
       guidance,
       baseline,
+      issueFile,
+      issueProblem: read && 'problem' in read ? read.problem : null,
     })
     return EXIT.ok
   }
@@ -109,6 +120,14 @@ async function start(args: string[], io: Io): Promise<number> {
         : NO_CHECKS,
       ...(baseline ? [describeBaseline(baseline, true)] : []),
       ...(guidance ? [`Guidance: ${guidance}`] : []),
+      ...(read && 'text' in read && issueFile
+        ? [`Issue: ${relative(io.cwd, issueFile) || issueFile} (#${issue}, ${read.title})`]
+        : []),
+      ...(read && 'problem' in read
+        ? [
+            `Issue: #${issue} could not be read: ${read.problem}. Ask the person for its criteria, or plan from the idea.`,
+          ]
+        : []),
       `Next: write the spec at that path, ask the person to approve it, then run wl plan approve ${slug}`,
     ].join('\n'),
   )
