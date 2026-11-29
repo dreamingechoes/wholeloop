@@ -48,6 +48,9 @@ export function classifyShell(command: string): ShellClass {
 function single(command: string): ShellClass {
   const [program = '', sub = ''] = command.split(/\s+/)
   if (program === 'wl') return 'wl'
+  // sed prints a range with -n and only writes with -i, so -n alone is a read (#36).
+  if (program === 'sed' && /(?:^|\s)-n\b/.test(command) && !/(?:^|\s)-i/.test(command))
+    return 'read-only'
   if (READ_ONLY.has(program) || (program === 'git' && GIT_READ.has(sub))) return 'read-only'
   return 'other'
 }

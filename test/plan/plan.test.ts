@@ -24,7 +24,7 @@ Titles are trimmed but inner spaces are kept.
 
 ## Acceptance criteria
 - [ ] 'a  b' becomes 'a b' — checked by test "collapses spaces"
-- [ ] Existing behaviour is unchanged — checked by npm test
+- [ ] Existing behaviour is unchanged — checked by command "npm test"
 
 ## Out of scope
 - Tabs.
@@ -204,8 +204,8 @@ describe('wl plan approve', () => {
   it.each([
     [
       'a criterion without how it is checked',
-      (s: string) => s.replace(' — checked by npm test', ''),
-      'Acceptance criterion 2 does not say how it is checked',
+      (s: string) => s.replace(' — checked by command "npm test"', ''),
+      'Acceptance criterion 2 does not end with a recognised check',
     ],
     [
       'open questions left',

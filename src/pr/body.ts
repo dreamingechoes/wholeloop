@@ -2,6 +2,7 @@
 // covered and what the checks proved (#32). The spec is not committed (#6), so the description
 // carries it in full for the reviewer. It never claims more than wl recorded.
 import type { Commit, FileChange } from '../build/changes.js'
+import { checkedByPerson, criterionLines, parseCriterion } from '../plan/criteria.js'
 import type { Spec } from '../plan/spec.js'
 import type { RunState } from '../state/project.js'
 
@@ -31,18 +32,19 @@ function describeFile({ path, status, insertions, deletions }: FileChange): stri
   return `- \`${path}\`: ${kind}${lines ? `, ${lines}` : ''}`
 }
 
-/** A criterion the person checks, as opposed to one a check or a command covers. */
-export function checkedByPerson(criterion: string): boolean {
-  return /checked by\b.*\b(the person|the reviewer|review)\b/i.test(criterion)
+/**
+ * A criterion the reviewer has to check: one the person checks, or one whose checks wl cannot
+ * read, such as in a spec approved before #36. Doubt goes to the reviewer, never to the checks.
+ */
+export function forReviewer(line: string): boolean {
+  const criterion = parseCriterion(line)
+  return criterion ? checkedByPerson(criterion) : true
 }
 
 function criteria(spec: Spec): string[] {
-  const all = (spec.sections.get('Acceptance criteria') ?? '')
-    .split('\n')
-    .filter((line) => /^\s*-\s*\[[ x]\]/i.test(line))
-    .map((line) => line.replace(/^\s*-\s*\[[ x]\]\s*/i, ''))
-  const forPerson = all.filter(checkedByPerson)
-  const byChecks = all.filter((criterion) => !checkedByPerson(criterion))
+  const all = criterionLines(spec.sections.get('Acceptance criteria') ?? '')
+  const forPerson = all.filter(forReviewer)
+  const byChecks = all.filter((criterion) => !forReviewer(criterion))
   // Criteria covered by the checks are listed without checkboxes: wl does not verify them one by
   // one yet, so ticking them would claim more than it knows, and leaving them unticked would
   // suggest the reviewer has to.

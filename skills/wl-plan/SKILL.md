@@ -27,8 +27,8 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
    `wl config add-check <name> "<command>"`
 
-2. Read only what you need: the guidance file if listed, and at most three source files the idea
-   is about. Do not explore the whole repository.
+2. Read the spec guide next to this skill, `references/spec-guide.md`. Then read only what you
+   need: the guidance file if listed, and at most three source files the idea is about.
 
 3. Ask questions only when an answer would change the spec: at most three, in one message. If the
    idea is clear, ask none.
@@ -50,7 +50,7 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    <What exists today and why this is needed.>
 
    ## Acceptance criteria
-   - [ ] <Observable result> — checked by <a test name, a command, or the person>
+   - [ ] <Observable result> — checked by test "<name>", command "<command>" or the person
 
    ## Out of scope
    - <What this change deliberately does not do.>
@@ -61,8 +61,8 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    ## Open questions
    ```
 
-   Write three to seven criteria, each ending with "— checked by …". Leave Open questions empty:
-   ask the person instead. No `<placeholder>` may remain.
+   Write three to seven criteria, each ending with one of those `checked by` forms. Leave Open
+   questions empty: ask the person instead. No `<placeholder>` may remain outside code spans.
 
 5. Show the person the spec and ask them to approve it or ask for changes. Apply their changes and
    show it again.

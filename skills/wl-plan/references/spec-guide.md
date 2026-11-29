@@ -1,0 +1,126 @@
+# Writing a spec that holds
+
+A spec is the contract for the build, the checks and the review. A good one is short, says what
+changes for the user or the code, and lets anyone tell pass from fail for each criterion. Read
+this before writing the spec.
+
+## The repository comes first
+
+Before applying anything here, read the repository's own guidance: the file `wl plan start`
+listed, such as `AGENTS.md` or `CONTRIBUTING.md`, and the linter and formatter settings if
+the change touches style. Where they disagree with this guide, the repository wins.
+
+## Goal
+
+One or two sentences on the outcome, not the implementation. "Readers see how long each post
+takes before opening it", not "add readingTime to getAllFilesFrontMatter".
+
+## Context
+
+What exists today and why the change is needed, naming the files and functions involved. Write
+down what you found by reading, so the build does not have to rediscover it.
+
+## Acceptance criteria
+
+Three to seven criteria. More than seven usually means two pieces of work: split them.
+
+Each criterion is **one observable behaviour**. A reader must be able to tell pass from fail
+without asking you what you meant.
+
+| Weak | Strong |
+| --- | --- |
+| Titles are handled correctly | `'a  b'` becomes `'a b'` |
+| It is fast | Listing 10,000 entries takes under 200 ms |
+| Errors are handled | An unreadable data file prints its path and exits with 1 |
+| The UI looks good | The reading time sits on the date's line below 1280px wide |
+
+Describe behaviour, not code. Name a class, a function or a file only when that is the
+requirement itself, such as a public API or a file that must stay unchanged.
+
+When the work comes from an issue, keep its criteria and its wording, and make them verifiable.
+
+## How each criterion is checked
+
+Every criterion ends with one of these forms, joined by "and" when it needs more than one:
+
+- `— checked by test "<test name>"`: a test, new or existing, that fails without the change.
+- `— checked by command "<command>"`: a command that exits with 0 when the criterion holds.
+  Use backticks instead of quotes when the command contains quotes.
+- `— checked by the person`, optionally followed by what to look at: "at 375px and 1280px
+  widths", "in light and dark mode".
+
+Prefer them in that order. Anything a program can compute is checked by a test or a command, not
+by the person: comparing two outputs, counting results, checking that a file is ignored or stays
+unchanged. A short script in the spec's folder, `.wholeloop/work/<slug>/`, is a good command:
+that folder is never committed.
+
+Keep `the person` for what needs eyes or judgement: layout, wording, how something feels to use.
+A spec where every criterion is checked by the person is refused.
+
+Include one criterion for the project's own checks when they matter, using the commands
+`wl plan start` printed, so there is nothing to look up: "Lint and tests pass — checked by
+command `npm run check`".
+
+## Non-functional requirements, when they matter
+
+Add a criterion only when the change touches the area. Give a number when there is one.
+
+- **Performance:** data size, time or memory limits, no work repeated per item.
+- **Errors:** what the user sees when input is missing, invalid or too large.
+- **Security and privacy:** secrets never logged or committed, input validated at the boundary,
+  personal data kept where it belongs.
+- **Compatibility:** supported platforms, browsers or versions, and old data still readable.
+- **Migration:** what happens to existing data, and whether it can be undone.
+
+## Out of scope
+
+List what the change deliberately does not do, each with a short reason when it is not obvious.
+This is where the person sees the decisions you made by leaving things out.
+
+## Checks
+
+List the checks `wl plan start` printed, plus any new test the build adds. Do not list commands
+`wl` will not run; put those in a criterion as `checked by command`.
+
+## No hidden decisions
+
+When a choice belongs to the person, such as a format, a default or a trade-off, ask it before
+writing the spec, with your recommendation. Do not settle it silently in the text. Open
+questions must be empty when the spec is approved.
+
+## Before you show it
+
+- Every criterion is one line, starting with `- [ ]`, ending with a `checked by` form.
+- No `<placeholder>` remains outside code spans.
+- Someone who did not see the conversation could build it and judge it.
+
+## Example
+
+```markdown
+---
+slug: collapse-title-spaces
+type: fix
+status: draft
+---
+# Collapse repeated spaces in titles
+
+## Goal
+Titles never show repeated spaces, wherever they come from.
+
+## Context
+`title()` in `src/titles.js` trims titles but keeps inner spaces, so pasted titles show gaps.
+
+## Acceptance criteria
+- [ ] `'a  b'` becomes `'a b'` — checked by test "collapses inner spaces"
+- [ ] Tabs and line breaks inside a title become one space — checked by test "collapses whitespace"
+- [ ] Titles already clean are returned unchanged — checked by test "keeps clean titles"
+- [ ] Lint and tests pass — checked by command "npm run check"
+
+## Out of scope
+- Changing titles already stored: they are cleaned when read.
+
+## Checks
+npm run check, with the three new tests in `src/titles.test.js`.
+
+## Open questions
+```

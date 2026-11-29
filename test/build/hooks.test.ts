@@ -38,7 +38,10 @@ if (!text.endsWith('// formatted\\n')) {
   execFileSync('git', ['add', file])
 }`
 
-async function approved(files: Record<string, string> = {}) {
+async function approved(
+  files: Record<string, string> = {},
+  beforeApprove: (io: () => ReturnType<typeof memoryIo>) => Promise<unknown> = async () => {},
+) {
   const repo = tempRepo({
     'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
     'titles.js': 'module.exports = (value) => value.trim()\n',
@@ -49,6 +52,7 @@ async function approved(files: Record<string, string> = {}) {
   const io = () => memoryIo(repo, { ...process.env, WHOLELOOP_HOME: store })
   await run(['plan', 'start', SLUG, '--type', 'fix', 'Collapse spaces in titles'], io())
   writeFileSync(specPath(repo, SLUG), SPEC)
+  await beforeApprove(io)
   expect(await run(['plan', 'approve', SLUG], io())).toBe(0)
   const state = () => findRun(store, repo, SLUG)
   return { repo, io, state, hooks: join(repo, '.git', 'hooks') }
@@ -172,9 +176,10 @@ describe('commit-msg', () => {
 
 describe('the commit that declares the checks', () => {
   const withConfig = async () => {
-    const context = await approved({ 'package.json': JSON.stringify({ name: 'fixture' }) })
-    expect(await run(['config', 'add-check', 'test', 'node --test'], context.io())).toBe(0)
-    return context
+    // Approval needs a check to exist, so it is declared before, and left uncommitted.
+    return approved({ 'package.json': JSON.stringify({ name: 'fixture' }) }, async (io) =>
+      expect(await run(['config', 'add-check', 'test', 'node --test'], io())).toBe(0),
+    )
   }
 
   it('goes through the hooks', async () => {

@@ -28,6 +28,21 @@ Early development; not published yet. Plans, decisions and progress live in the
 
 `wl <command> --help` shows how each command is used.
 
+## Specs
+
+A spec has three to seven acceptance criteria, each one observable and ending with how it is
+checked:
+
+```markdown
+- [ ] `'a  b'` becomes `'a b'` — checked by test "collapses repeated spaces"
+- [ ] Data stays out of git — checked by command "git check-ignore data/transactions.json"
+- [ ] The date and the reading time fit on one line — checked by the person at 375px width
+```
+
+`wl plan approve` refuses a criterion without one of these forms, two criteria on one line, and a
+spec that only the person can check. `/wl-plan` follows the guide in
+`skills/wl-plan/references/spec-guide.md`.
+
 ## Names
 
 Work is named the way a team would name it. The branch is `<type>/<issue>-<slug>` when the work

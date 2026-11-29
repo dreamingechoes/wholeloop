@@ -3,6 +3,7 @@ import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { classifyShell, parseStream, type TimedEvent } from '../../measure/parse.js'
+import { approvalProblems, parseSpec } from '../../src/plan/spec.js'
 import { tempDir } from '../helpers/temp.js'
 
 const assistant = (id: string, content: unknown[], parent?: string): Record<string, unknown> => ({
@@ -76,6 +77,10 @@ describe('stream parser', () => {
     ],
     ['git -c commit.gpgsign=false commit -m "x"', 'git-write'],
     ['git rebase --autostash fix/status-public-fixture', 'git-write'],
+    ['sed -n 185,240p lib/mdx.ts', 'read-only'],
+    ['sed -n 1,20p lib/mdx.ts; grep -n date README.md', 'read-only'],
+    ["sed -i '' 's/a/b/' lib/mdx.ts", 'other'],
+    ["sed -n -i '' 's/a/b/p' lib/mdx.ts", 'other'],
   ])('classifies %j as %s', (command, kind) => {
     expect(classifyShell(command)).toBe(kind)
   })
@@ -156,4 +161,10 @@ describe('npm run measure', () => {
       child.kill('SIGKILL')
     }
   }, 60000)
+})
+
+describe('the build scenario', () => {
+  it('starts from a spec that wl plan approve accepts', () => {
+    expect(approvalProblems(parseSpec(readFileSync('measure/spec.md', 'utf8')))).toEqual([])
+  })
 })

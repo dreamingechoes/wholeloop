@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseSpec } from '../../src/plan/spec.js'
-import { checkedByPerson, type PullRequest, pullRequestBody } from '../../src/pr/body.js'
+import { forReviewer, type PullRequest, pullRequestBody } from '../../src/pr/body.js'
 import type { RunState } from '../../src/state/project.js'
 
 const specText = `---
@@ -143,8 +143,9 @@ describe('criteria checked by the person', () => {
     ['looks right — checked by review', true],
     ['is fast — checked by test "fast" and the person', true],
     ['passes — checked by test "collapses spaces"', false],
-    ['is ignored — checked by git check-ignore data', false],
+    ['is ignored — checked by command "git check-ignore data"', false],
+    ['is ignored — checked by git check-ignore data', true],
   ])('%j', (criterion, expected) => {
-    expect(checkedByPerson(criterion)).toBe(expected)
+    expect(forReviewer(criterion)).toBe(expected)
   })
 })
