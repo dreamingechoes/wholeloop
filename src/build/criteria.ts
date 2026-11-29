@@ -35,9 +35,10 @@ export async function verifyCriteria(
     [...results.values()].some((status) => status === 'passed'),
   )
   const results: CriterionResult[] = []
-  for (const line of criterionLines(
-    parseSpec(specText).sections.get('Acceptance criteria') ?? '',
-  )) {
+  // Each distinct command runs once per attempt, however many criteria name it (#70).
+  const commands = new Map<string, { status: CriterionStatus; evidence: string; at: number }>()
+  const lines = criterionLines(parseSpec(specText).sections.get('Acceptance criteria') ?? '')
+  for (const [index, line] of lines.entries()) {
     const criterion = parseCriterion(line)
     if (!criterion) {
       results.push({
@@ -48,8 +49,24 @@ export async function verifyCriteria(
       continue
     }
     const parts: { status: CriterionStatus; evidence: string }[] = []
-    for (const check of criterion.checks)
-      parts.push(await verifyOne(check, report, outputs, namesPassing, options))
+    for (const check of criterion.checks) {
+      if (check.kind !== 'command') {
+        parts.push(verifyOne(check, outputs, namesPassing))
+        continue
+      }
+      const command = check.command.trim()
+      const earlier = commands.get(command)
+      if (earlier) {
+        parts.push({
+          status: earlier.status,
+          evidence: `command "${command}": same result as criterion ${earlier.at}`,
+        })
+        continue
+      }
+      const part = await verifyCommand(command, report, options)
+      commands.set(command, { ...part, at: index + 1 })
+      parts.push(part)
+    }
     results.push({
       text: criterion.text,
       status: worst(parts.map((part) => part.status)),
@@ -59,38 +76,49 @@ export async function verifyCriteria(
   return results
 }
 
-async function verifyOne(
-  check: CriterionCheck,
-  report: CheckReport,
+function verifyOne(
+  check: Exclude<CriterionCheck, { kind: 'command' }>,
   outputs: { name: string; results: ReturnType<typeof testResults> }[],
   namesPassing: boolean,
-  options: VerifyOptions,
-): Promise<{ status: CriterionStatus; evidence: string }> {
+): { status: CriterionStatus; evidence: string } {
   if (check.kind === 'person')
     return {
       status: 'person',
       evidence: `for the person${check.detail ? `, ${check.detail}` : ''}`,
     }
-  if (check.kind === 'test') {
-    for (const { name, results } of outputs) {
-      const status = findTest(results, check.name)
-      if (status === 'passed')
-        return { status: 'passed', evidence: `test "${check.name}" passed in ${name}` }
-      if (status === 'failed')
-        return { status: 'failed', evidence: `test "${check.name}" failed in ${name}` }
-      if (status === 'skipped')
-        return { status: 'failed', evidence: `test "${check.name}" was skipped in ${name}` }
-    }
-    return namesPassing
-      ? { status: 'failed', evidence: `no test named "${check.name}" ran in the checks` }
-      : {
-          status: 'unverified',
-          evidence: `the checks do not list passing tests by name, so test "${check.name}" cannot be confirmed; a check with a verbose reporter would`,
-        }
+  // What is left is a test, read from the checks' output.
+  for (const { name, results } of outputs) {
+    const status = findTest(results, check.name)
+    if (status === 'passed')
+      return { status: 'passed', evidence: `test "${check.name}" passed in ${name}` }
+    if (status === 'failed')
+      return { status: 'failed', evidence: `test "${check.name}" failed in ${name}` }
+    if (status === 'skipped')
+      return { status: 'failed', evidence: `test "${check.name}" was skipped in ${name}` }
   }
+  return namesPassing
+    ? { status: 'failed', evidence: `no test named "${check.name}" ran in the checks` }
+    : {
+        status: 'unverified',
+        evidence: `the checks do not list passing tests by name, so test "${check.name}" cannot be confirmed; a check with a verbose reporter would`,
+      }
+}
+
+async function verifyCommand(
+  command: string,
+  report: CheckReport,
+  options: VerifyOptions,
+): Promise<{ status: CriterionStatus; evidence: string }> {
   // Running a command costs time and its result means little on a change that already fails.
   if (!report.passed) return { status: 'not run', evidence: 'the checks failed first' }
-  const result = await runCommand(check.command, {
+  // A command that is one of the checks already ran in this attempt, and passed.
+  const check = report.checks.find((outcome) => outcome.command.trim() === command)
+  if (check)
+    return {
+      status: 'passed',
+      evidence: `command "${command}" is the check ${check.name}, which passed in this attempt`,
+    }
+  const result = await runCommand(command, {
     cwd: options.cwd,
     env: { ...options.env, CI: '1', NO_COLOR: '1', FORCE_COLOR: '0' },
     timeoutMs: options.timeoutMs,
@@ -99,14 +127,14 @@ async function verifyOne(
   if (result.timedOut)
     return {
       status: 'failed',
-      evidence: `command "${check.command}" timed out after ${Math.round(options.timeoutMs / 1000)}s`,
+      evidence: `command "${command}" timed out after ${Math.round(options.timeoutMs / 1000)}s`,
     }
   if (result.exitCode === 0)
-    return { status: 'passed', evidence: `command "${check.command}" exited 0 in ${seconds}` }
+    return { status: 'passed', evidence: `command "${command}" exited 0 in ${seconds}` }
   const last = result.output.trim().split('\n').at(-1)?.trim()
   return {
     status: 'failed',
-    evidence: `command "${check.command}" exited ${result.exitCode}${last ? `: ${last.slice(0, 160)}` : ''}`,
+    evidence: `command "${command}" exited ${result.exitCode}${last ? `: ${last.slice(0, 160)}` : ''}`,
   }
 }
 

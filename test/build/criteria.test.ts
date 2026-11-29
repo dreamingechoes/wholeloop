@@ -175,6 +175,34 @@ describe('verifying each criterion', () => {
     expect(criterion?.evidence).toContain('a check with a verbose reporter would')
   })
 
+  it('runs a command once per attempt however many criteria name it', async () => {
+    const counter = join(tempDir(), 'runs.txt')
+    const count = `node -e "require('fs').appendFileSync('${counter}', 'x')"`
+    const { state, check } = await build([
+      "'a  b' becomes 'a b' — checked by test \"collapses spaces\"",
+      `The list shows it — checked by command \`${count}\``,
+      `The page shows it — checked by command \`${count}\``,
+    ])
+    expect((await check()).code).toBe(0)
+    expect(readFileSync(counter, 'utf8')).toBe('x')
+    expect(state()?.lastCheck?.criteria?.[2]).toEqual({
+      text: 'The page shows it',
+      status: 'passed',
+      evidence: `command "${count}": same result as criterion 2`,
+    })
+  })
+
+  it('reuses the result of a check instead of running its command again', async () => {
+    const { state, check } = await build([
+      "'a  b' becomes 'a b' — checked by test \"collapses spaces\"",
+      'Nothing else breaks — checked by command "npm run test"',
+    ])
+    expect((await check()).code).toBe(0)
+    expect(state()?.lastCheck?.criteria?.[1]?.evidence).toBe(
+      'command "npm run test" is the check test, which passed in this attempt',
+    )
+  })
+
   it('does not run commands when the checks already failed', async () => {
     const { repo, state, check } = await build([
       "'a  b' becomes 'a b' — checked by test \"collapses spaces\"",
