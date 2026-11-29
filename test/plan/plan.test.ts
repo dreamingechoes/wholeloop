@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { NO_CHECKS } from '../../src/check/command.js'
 import { run } from '../../src/cli/run.js'
 import { approvalProblems, bodyHash, parseSpec, slugify, template } from '../../src/plan/spec.js'
 import { specPath } from '../../src/plan/workspace.js'
@@ -58,6 +59,21 @@ describe('slugs', () => {
 })
 
 describe('wl plan start', () => {
+  it.each([
+    ['an aggregate check script', { check: 'node --test' }, ['Checks: check (npm run check)']],
+    ['no checks', {}, NO_CHECKS.split('\n')],
+  ])('lists the checks for a project with %s', async (_name, scripts, lines) => {
+    const repo = tempRepo({ 'package.json': JSON.stringify({ scripts }) })
+    const out = memoryIo(repo, { WHOLELOOP_HOME: tempDir() })
+    expect(await run(['plan', 'start', 'Tidy titles'], out)).toBe(0)
+    expect(
+      out.stdout
+        .join('\n')
+        .split('\n')
+        .slice(1, 1 + lines.length),
+    ).toEqual(lines)
+  })
+
   it('reserves the spec folder in a self-ignoring folder and records plan.started', async () => {
     const { repo, store, io } = setup()
     const out = io()

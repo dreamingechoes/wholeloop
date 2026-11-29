@@ -1,12 +1,10 @@
 // Finds the target repository's own checks: an explicit list in .wholeloop/config.json, or the
-// usual package.json scripts, run with the package manager the lockfile points to.
+// package.json scripts the project already uses, run with the package manager its lockfile names.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { type Check, configuredChecks, readConfig } from './config.js'
 
-export interface Check {
-  name: string
-  command: string
-}
+export type { Check } from './config.js'
 
 export interface Detection {
   source: 'config' | 'package.json' | 'none'
@@ -14,11 +12,19 @@ export interface Detection {
   timeoutSeconds: number | null
 }
 
+// One script that runs everything is what the project's CI usually trusts, so it is used alone:
+// adding the individual scripts would run the tests twice. A project whose aggregate script is
+// not the right gate says so in .wholeloop/config.json.
+const AGGREGATE_SCRIPTS = ['check', 'ci', 'verify', 'validate']
+
 const SCRIPT_GROUPS: [name: string, scripts: string[]][] = [
   ['typecheck', ['typecheck', 'types', 'tsc']],
   ['lint', ['lint']],
   ['test', ['test']],
 ]
+
+// The test script npm init writes; it fails on purpose and proves nothing.
+const NPM_PLACEHOLDER = /no test specified/
 
 const LOCKFILES: [file: string, manager: string][] = [
   ['pnpm-lock.yaml', 'pnpm'],
@@ -27,38 +33,34 @@ const LOCKFILES: [file: string, manager: string][] = [
   ['bun.lockb', 'bun'],
 ]
 
-export function readConfig(root: string): Record<string, unknown> | null {
-  const file = join(root, '.wholeloop', 'config.json')
-  if (!existsSync(file)) return null
-  const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'))
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
-    throw new Error('.wholeloop/config.json must contain a JSON object.')
-  return parsed as Record<string, unknown>
-}
-
 export function detectChecks(root: string): Detection {
   const config = readConfig(root)
   const timeoutSeconds = typeof config?.timeoutSeconds === 'number' ? config.timeoutSeconds : null
-  if (config && Array.isArray(config.checks)) {
-    const checks = config.checks.map((entry, index) => {
-      const { name, command } = (entry ?? {}) as Partial<Check>
-      if (typeof name !== 'string' || typeof command !== 'string' || !name || !command)
-        throw new Error(`.wholeloop/config.json checks[${index}] needs a name and a command.`)
-      return { name, command }
-    })
-    return { source: 'config', checks, timeoutSeconds }
-  }
+  const configured = configuredChecks(config)
+  if (configured) return { source: 'config', checks: configured, timeoutSeconds }
+
   const packageFile = join(root, 'package.json')
   if (!existsSync(packageFile)) return { source: 'none', checks: [], timeoutSeconds }
-  const scripts = (JSON.parse(readFileSync(packageFile, 'utf8')).scripts ?? {}) as Record<
+  const declared = (JSON.parse(readFileSync(packageFile, 'utf8')).scripts ?? {}) as Record<
     string,
     unknown
   >
+  const usable = (name: string) =>
+    typeof declared[name] === 'string' && !NPM_PLACEHOLDER.test(declared[name])
   const manager = LOCKFILES.find(([file]) => existsSync(join(root, file)))?.[1] ?? 'npm'
+  const run = (script: string) => `${manager} run ${script}`
+
+  const aggregate = AGGREGATE_SCRIPTS.find(usable)
+  if (aggregate)
+    return {
+      source: 'package.json',
+      checks: [{ name: aggregate, command: run(aggregate) }],
+      timeoutSeconds,
+    }
   const checks: Check[] = []
   for (const [name, candidates] of SCRIPT_GROUPS) {
-    const script = candidates.find((candidate) => typeof scripts[candidate] === 'string')
-    if (script) checks.push({ name, command: `${manager} run ${script}` })
+    const script = candidates.find(usable)
+    if (script) checks.push({ name, command: run(script) })
   }
   return { source: checks.length ? 'package.json' : 'none', checks, timeoutSeconds }
 }

@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { NO_CHECKS } from '../../src/check/command.js'
+import { withCheck } from '../../src/check/config.js'
 import { detectChecks } from '../../src/check/detect.js'
 import { runChecks } from '../../src/check/run.js'
 import { relevantLines } from '../../src/check/summary.js'
@@ -51,6 +53,29 @@ describe('check detection', () => {
         ...config({ checks: [{ name: 'unit', command: 'make test' }] }),
       },
       ['unit: make test'],
+    ],
+    [
+      'an aggregate check script, alone',
+      { 'package.json': pkg({ check: 'x', test: 'x' }) },
+      ['check: npm run check'],
+    ],
+    ['ci', { 'package.json': pkg({ ci: 'x', lint: 'x' }) }, ['ci: npm run ci']],
+    ['verify', { 'package.json': pkg({ verify: 'x' }) }, ['verify: npm run verify']],
+    ['validate', { 'package.json': pkg({ validate: 'x' }) }, ['validate: npm run validate']],
+    [
+      'aggregate scripts in order',
+      { 'package.json': pkg({ validate: 'x', verify: 'x', ci: 'x', check: 'x' }) },
+      ['check: npm run check'],
+    ],
+    [
+      'an aggregate script with the lockfile manager',
+      { 'package.json': pkg({ check: 'x' }), 'pnpm-lock.yaml': '' },
+      ['check: pnpm run check'],
+    ],
+    [
+      'the npm placeholder test script ignored',
+      { 'package.json': pkg({ test: 'echo "Error: no test specified" && exit 1', lint: 'x' }) },
+      ['lint: npm run lint'],
     ],
     ['no checks', { 'package.json': pkg({ build: 'x' }) }, []],
     ['no package.json', {}, []],
@@ -172,10 +197,11 @@ describe('wl check', () => {
     expect(existsSync(join(dir, 'ran'))).toBe(false)
   })
 
-  it('refuses with exit code 3 when there are no checks', async () => {
+  it('refuses with exit code 3 when there are no checks, naming the command that fixes it', async () => {
     const io = memoryIo(repo({ 'package.json': pkg({}) }), process.env)
     expect(await run(['check'], io)).toBe(3)
-    expect(io.stderr.join('')).toContain('No checks found.')
+    expect(io.stderr.join('')).toBe(NO_CHECKS)
+    expect(NO_CHECKS).toContain('wl config add-check test "npm test"')
   })
 
   it('refuses outside a git repository', async () => {
@@ -194,5 +220,86 @@ describe('wl check', () => {
     expect(report.checks[0]?.summary[0]).toBe('Timed out after 0s.')
     const child = Number(readFileSync(join(dir, 'child.pid'), 'utf8'))
     expect(() => process.kill(child, 0)).toThrow()
+  })
+})
+
+describe('wl config add-check', () => {
+  const read = (dir: string) =>
+    JSON.parse(readFileSync(join(dir, '.wholeloop', 'config.json'), 'utf8'))
+
+  it.each([
+    ['an invalid name', { name: 'Unit Tests', command: 'npm test' }, false, 'lowercase letters'],
+    ['an empty command', { name: 'test', command: '  ' }, false, 'Give the command'],
+    ['a duplicate name', { name: 'test', command: 'npm t' }, false, 'already exists'],
+  ])('refuses %s', (_name, check, replace, problem) => {
+    const existing = { checks: [{ name: 'test', command: 'npm test' }] }
+    expect(withCheck(existing, check, replace)).toEqual({
+      problem: expect.stringContaining(problem),
+    })
+  })
+
+  it('replaces a check in place with --replace', () => {
+    const existing = {
+      checks: [
+        { name: 'lint', command: 'npm run lint' },
+        { name: 'test', command: 'npm test' },
+      ],
+    }
+    expect(withCheck(existing, { name: 'lint', command: 'make lint' }, true)).toEqual({
+      config: {
+        checks: [
+          { name: 'lint', command: 'make lint' },
+          { name: 'test', command: 'npm test' },
+        ],
+      },
+    })
+  })
+
+  it('creates the config, then adds to it keeping other keys', async () => {
+    const dir = repo({ 'package.json': pkg({}) })
+    const first = memoryIo(dir, process.env)
+    expect(await run(['config', 'add-check', 'test', 'npm test'], first)).toBe(0)
+    expect(first.stdout.join('\n')).toContain('  test: npm test')
+    expect(readFileSync(join(dir, '.wholeloop', 'config.json'), 'utf8')).toBe(
+      '{\n  "checks": [\n    {\n      "name": "test",\n      "command": "npm test"\n    }\n  ]\n}\n',
+    )
+    writeFileSync(
+      join(dir, '.wholeloop', 'config.json'),
+      JSON.stringify({ timeoutSeconds: 60, checks: read(dir).checks }),
+    )
+    const json = memoryIo(dir, process.env)
+    expect(await run(['config', 'add-check', 'lint', 'npm run lint', '--json'], json)).toBe(0)
+    expect(JSON.parse(json.stdout.join(''))).toEqual({
+      schema: 'wholeloop/config@1',
+      file: '.wholeloop/config.json',
+      checks: [
+        { name: 'test', command: 'npm test' },
+        { name: 'lint', command: 'npm run lint' },
+      ],
+    })
+    expect(read(dir).timeoutSeconds).toBe(60)
+    const io = memoryIo(dir, process.env)
+    expect(await run(['check', '--list'], io)).toBe(0)
+    expect(io.stdout.join('\n')).toBe('test: npm test\nlint: npm run lint')
+  })
+
+  it('refuses a duplicate, replaces with --replace, and rejects bad usage', async () => {
+    const dir = repo(config({ checks: [{ name: 'test', command: 'npm test' }] }))
+    const duplicate = memoryIo(dir, process.env)
+    expect(await run(['config', 'add-check', 'test', 'npm t'], duplicate)).toBe(3)
+    expect(duplicate.stderr.join('')).toContain('Add --replace')
+    expect(
+      await run(['config', 'add-check', 'test', 'npm t', '--replace'], memoryIo(dir, process.env)),
+    ).toBe(0)
+    expect(read(dir).checks).toEqual([{ name: 'test', command: 'npm t' }])
+    expect(await run(['config', 'add-check', 'test'], memoryIo(dir, process.env))).toBe(2)
+    expect(await run(['config', 'remove-check', 'test'], memoryIo(dir, process.env))).toBe(2)
+  })
+
+  it('refuses to edit a config that is not valid', async () => {
+    const dir = repo({ '.wholeloop/config.json': '[1]' })
+    const io = memoryIo(dir, process.env)
+    expect(await run(['config', 'add-check', 'test', 'npm test'], io)).toBe(3)
+    expect(io.stderr.join('')).toBe('.wholeloop/config.json must contain a JSON object.')
   })
 })

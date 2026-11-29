@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
-import { requireRoot } from '../check/command.js'
+import { NO_CHECKS, requireRoot } from '../check/command.js'
 import { detectChecks } from '../check/detect.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
@@ -61,7 +61,7 @@ async function start(args: string[], io: Io): Promise<number> {
       `Spec: ${relative(io.cwd, file) || file}`,
       checks.length
         ? `Checks: ${checks.map((check) => `${check.name} (${check.command})`).join(', ')}`
-        : 'Checks: none found; the spec must say how the change is proved.',
+        : NO_CHECKS,
       ...(guidance ? [`Guidance: ${guidance}`] : []),
       `Next: write the spec at that path, ask the person to approve it, then run wl plan approve ${slug}`,
     ].join('\n'),
