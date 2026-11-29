@@ -31,7 +31,9 @@ export interface RunState {
     criteria: CriterionResult[] | null
   } | null
   /** Every attempt, oldest first, with the checks that failed in it. */
-  history: { attempt: number; passed: boolean; failing: string[] }[]
+  history: { attempt: number; passed: boolean; failing: string[]; followUp: number }[]
+  /** 0 for the build itself, then 1, 2… for each follow-up, whose attempts count afresh (#83). */
+  followUp: number
   baseline: {
     at: string
     commit: string
@@ -68,6 +70,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     verify: null,
     lastCheck: null,
     history: [],
+    followUp: 0,
     baseline: null,
     commit: null,
     buildCommits: [],
@@ -104,6 +107,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           criteria: event.criteria ?? null,
         }
         state.history.push({
+          followUp: state.followUp,
           attempt: event.attempt,
           passed: event.passed,
           failing: [
@@ -138,6 +142,10 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         break
       case 'build.reopened':
         state.phase = 'building'
+        state.followUp += 1
+        state.attempts = 0
+        state.lastCheck = null
+        state.limit = event.limit ?? state.limit
         break
       case 'pr.updated':
         state.phase = 'in review'

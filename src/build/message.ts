@@ -34,7 +34,7 @@ export function plain(text: string): string {
 
 export function commitMessage(text: CommitText): string {
   const checks = [
-    `Checks: ${text.checks.join(', ')} passed on attempt ${text.attempt} of ${text.limit}.`,
+    `Checks: ${text.checks.join(', ')} passed on attempt ${text.attempt} of ${text.limit}${text.followUp ? ' of this follow-up' : ''}.`,
     ...(text.basePassed ? ['The base passed the same checks before the change.'] : []),
   ].join(' ')
   const body = [

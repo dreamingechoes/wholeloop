@@ -67,6 +67,35 @@ describe('a follow-up on a committed build', () => {
     expect(state()?.phase).toBe('in review')
   })
 
+  it('gets its own attempts, even when the build used every one', async () => {
+    const { repo, io, state } = await reopened()
+    expect(state()?.attempts).toBe(0)
+    // Fail every attempt of the follow-up but the last, which must still be allowed to run.
+    writeFileSync(join(repo, 'titles.test.js'), titleTests("test('something else', () => {})"))
+    expect(await run(['check', '--for', SLUG], io())).toBe(1)
+    expect(await run(['check', '--for', SLUG], io())).toBe(1)
+    writeFileSync(
+      join(repo, 'titles.test.js'),
+      titleTests("test('collapses spaces', () => assert.equal(title('a  b'), 'a b'))"),
+    )
+    writeFileSync(join(repo, 'NOTES.md'), 'Follow-up.\n')
+    const third = io()
+    expect(await run(['check', '--for', SLUG], third)).toBe(0)
+    expect(third.stdout.join('\n')).toContain('Attempt 3 of 3.')
+    expect(state()?.history.map((entry) => [entry.followUp, entry.attempt, entry.passed])).toEqual([
+      [0, 1, true],
+      [1, 1, false],
+      [1, 2, false],
+      [1, 3, true],
+    ])
+    expect(
+      await run(['build', 'commit', SLUG, '--message', 'docs(titles): note the follow-up'], io()),
+    ).toBe(0)
+    expect(sh(repo, 'git', ['log', '-1', '--format=%B'])).toContain(
+      'passed on attempt 3 of 3 of this follow-up.',
+    )
+  })
+
   it('still refuses to commit a follow-up whose criterion failed', async () => {
     const { repo, io } = await reopened()
     writeFileSync(join(repo, 'titles.test.js'), titleTests("test('something else', () => {})"))

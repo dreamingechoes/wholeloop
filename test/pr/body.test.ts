@@ -43,7 +43,7 @@ const run: RunState = {
     checks: [{ name: 'test', passed: true }],
     criteria: null,
   },
-  history: [{ attempt: 1, passed: true, failing: [] }],
+  history: [{ attempt: 1, passed: true, failing: [], followUp: 0 }],
   baseline: {
     at: '2026-12-01T10:00:00.000Z',
     commit: 'base',
@@ -53,6 +53,7 @@ const run: RunState = {
   },
   commit: 'commit',
   buildCommits: ['commit'],
+  followUp: 0,
   committedTree: 'tree',
   why: 'Repeated spaces made titles hard to scan, so they collapse to one.',
   pr: null,
@@ -121,8 +122,8 @@ ${details}`)
         issue: 42,
         attempts: 2,
         history: [
-          { attempt: 1, passed: false, failing: ['test'] },
-          { attempt: 2, passed: true, failing: [] },
+          { attempt: 1, passed: false, failing: ['test'], followUp: 0 },
+          { attempt: 2, passed: true, failing: [], followUp: 0 },
         ],
       },
     )
