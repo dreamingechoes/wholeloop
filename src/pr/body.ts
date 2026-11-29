@@ -6,6 +6,7 @@ import type { RunState } from '../state/project.js'
 export function pullRequestBody(spec: Spec, specText: string, run: RunState): string {
   const checks = run.lastCheck?.checks ?? []
   return [
+    ...(run.issue ? [`Closes #${run.issue}`, ''] : []),
     '## Goal',
     spec.sections.get('Goal') ?? '',
     '',

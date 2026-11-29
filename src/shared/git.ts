@@ -64,6 +64,15 @@ export function branchExists(root: string, branch: string): boolean {
   }
 }
 
+/** The name git would use for a new branch, or null when the name is not valid. */
+export function validBranchName(root: string, name: string): string | null {
+  try {
+    return git(root, ['check-ref-format', '--branch', name])
+  } catch {
+    return null
+  }
+}
+
 /** Paths with uncommitted changes, including every untracked file that is not ignored. */
 export function uncommittedPaths(root: string): string[] {
   const entries = git(root, ['status', '--porcelain', '-z', '--untracked-files=all']).split('\0')

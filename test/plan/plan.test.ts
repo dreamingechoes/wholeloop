@@ -1,9 +1,10 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { NO_CHECKS } from '../../src/check/command.js'
 import { run } from '../../src/cli/run.js'
-import { approvalProblems, bodyHash, parseSpec, slugify, template } from '../../src/plan/spec.js'
+import { branchName, slugProblem } from '../../src/plan/naming.js'
+import { approvalProblems, bodyHash, parseSpec, template } from '../../src/plan/spec.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { readRun, readRunFile } from '../../src/state/store.js'
 import { memoryIo } from '../helpers/io.js'
@@ -43,18 +44,28 @@ const setup = () => {
   return { repo, store, io: () => memoryIo(repo, { WHOLELOOP_HOME: store }) }
 }
 
-describe('slugs', () => {
+describe('names', () => {
   it.each([
-    ['Collapse repeated spaces in titles', 'collapse-repeated-spaces-in-titles'],
-    ['  Añadir exportación CSV!  ', 'anadir-exportacion-csv'],
-    [
-      'Make the dashboard load faster for people with very many projects',
-      'make-the-dashboard-load-faster-for',
-    ],
-    ['!!!', 'work'],
-  ])('%j becomes %s', (idea, slug) => {
-    expect(slugify(idea)).toBe(slug)
-    expect(slugify(idea).length).toBeLessThanOrEqual(40)
+    ['finance-tracker-cli', null],
+    ['collapse-spaces', null],
+    ['one-two-three-four-five', null],
+    ['tracker', 'Name the work with 2 to 5 English words'],
+    ['one-two-three-four-five-six', 'Name the work with 2 to 5 English words'],
+    ['Finance-Tracker', 'Name the work with 2 to 5 English words'],
+    ['quiero implementar', 'Name the work with 2 to 5 English words'],
+    [`${'a'.repeat(20)}-${'b'.repeat(20)}`, 'Name the work with 2 to 5 English words'],
+  ])('slug %j', (slug, problem) => {
+    if (problem === null) expect(slugProblem(slug)).toBeNull()
+    else expect(slugProblem(slug)).toContain(problem)
+  })
+
+  it.each([
+    ['{type}/{issue}-{slug}', 42, 'feat/42-finance-tracker-cli'],
+    ['{type}/{issue}-{slug}', null, 'feat/finance-tracker-cli'],
+    ['{issue}/{slug}', null, 'finance-tracker-cli'],
+    ['work/{type}-{slug}', 7, 'work/feat-finance-tracker-cli'],
+  ])('branch pattern %s with issue %s', (pattern, issue, branch) => {
+    expect(branchName(pattern, { slug: 'finance-tracker-cli', type: 'feat', issue })).toBe(branch)
   })
 })
 
@@ -65,19 +76,21 @@ describe('wl plan start', () => {
   ])('lists the checks for a project with %s', async (_name, scripts, lines) => {
     const repo = tempRepo({ 'package.json': JSON.stringify({ scripts }) })
     const out = memoryIo(repo, { WHOLELOOP_HOME: tempDir() })
-    expect(await run(['plan', 'start', 'Tidy titles'], out)).toBe(0)
+    expect(await run(['plan', 'start', 'tidy-titles', 'Tidy titles'], out)).toBe(0)
     expect(
       out.stdout
         .join('\n')
         .split('\n')
-        .slice(1, 1 + lines.length),
+        .slice(2, 2 + lines.length),
     ).toEqual(lines)
   })
 
   it('reserves the spec folder in a self-ignoring folder and records plan.started', async () => {
     const { repo, store, io } = setup()
     const out = io()
-    expect(await run(['plan', 'start', 'Collapse spaces in titles'], out)).toBe(0)
+    expect(
+      await run(['plan', 'start', 'collapse-spaces-in-titles', 'Collapse spaces in titles'], out),
+    ).toBe(0)
     // Only the folder exists: the agent writes the spec in one go from the skill's template.
     const file = specPath(repo, 'collapse-spaces-in-titles')
     expect(existsSync(join(file, '..'))).toBe(true)
@@ -85,6 +98,7 @@ describe('wl plan start', () => {
     expect(sh(repo, 'git', ['status', '--porcelain'])).toBe('')
     expect(out.stdout.join('\n').split('\n')).toEqual([
       'Spec: .wholeloop/work/collapse-spaces-in-titles/spec.md',
+      'Branch: feat/collapse-spaces-in-titles',
       'Checks: test (npm run test)',
       'Guidance: AGENTS.md',
       'Next: write the spec at that path, ask the person to approve it, then run wl plan approve collapse-spaces-in-titles',
@@ -93,28 +107,65 @@ describe('wl plan start', () => {
     expect(readRun(store, runId ?? '')[0]).toMatchObject({
       type: 'plan.started',
       slug: 'collapse-spaces-in-titles',
+      idea: 'Collapse spaces in titles',
+      workType: 'feat',
+      issue: null,
       repo,
     })
   })
 
-  it('adds a suffix when the slug is taken', async () => {
+  it('prints the type, the issue and the branch with --json, following a configured pattern', async () => {
     const { repo, io } = setup()
-    await run(['plan', 'start', 'Tidy titles'], io())
+    mkdirSync(join(repo, '.wholeloop'))
+    writeFileSync(join(repo, '.wholeloop', 'config.json'), '{ "branch": "{issue}-{slug}" }')
     const out = io()
-    await run(['plan', 'start', 'Tidy titles', '--json'], out)
+    const args = ['plan', 'start', 'tidy-titles', '--type', 'fix', '--issue', '42', 'Tidy titles']
+    expect(await run([...args, '--json'], out)).toBe(0)
     const payload = JSON.parse(out.stdout.join(''))
     expect(payload).toMatchObject({
       schema: 'wholeloop/plan-start@1',
-      slug: 'tidy-titles-2',
-      spec: specPath(repo, 'tidy-titles-2'),
+      slug: 'tidy-titles',
+      type: 'fix',
+      issue: 42,
+      branch: '42-tidy-titles',
+      spec: specPath(repo, 'tidy-titles'),
       guidance: 'AGENTS.md',
     })
-    expect(payload.run).toMatch(/^tidy-titles-2-[0-9a-f]{6}$/)
+    expect(payload.run).toMatch(/^tidy-titles-[0-9a-f]{6}$/)
+  })
+
+  it('refuses a slug that is already taken instead of renaming it', async () => {
+    const { io } = setup()
+    await run(['plan', 'start', 'tidy-titles', 'Tidy titles'], io())
+    const out = io()
+    expect(await run(['plan', 'start', 'tidy-titles', 'Tidy titles again'], out)).toBe(3)
+    expect(out.stderr.join('')).toBe(
+      'A spec named tidy-titles already exists at .wholeloop/work/tidy-titles. Choose another name, or remove that folder if its work is finished.',
+    )
+  })
+
+  it.each([
+    [['plan', 'start', 'Tidy titles'], 'Name the work with 2 to 5 English words'],
+    [['plan', 'start', 'tidy-titles'], 'Describe the idea in quotes after the slug.'],
+    [['plan', 'start', 'tidy-titles', '--type', 'feature', 'Tidy'], 'The type must be one of'],
+    [
+      ['plan', 'start', 'tidy-titles', '--issue', 'abc', 'Tidy'],
+      'The issue must be a positive number',
+    ],
+  ])('refuses %j as a usage error without creating anything', async (args, message) => {
+    const { repo, io } = setup()
+    const out = io()
+    expect(await run(args, out)).toBe(2)
+    expect(out.stderr.join('')).toContain(message)
+    expect(existsSync(join(repo, '.wholeloop'))).toBe(false)
   })
 
   it('refuses outside a git repository and without an idea', async () => {
     expect(
-      await run(['plan', 'start', 'x'], memoryIo(tempDir(), { WHOLELOOP_HOME: tempDir() })),
+      await run(
+        ['plan', 'start', 'tidy-titles', 'x'],
+        memoryIo(tempDir(), { WHOLELOOP_HOME: tempDir() }),
+      ),
     ).toBe(3)
     expect(await run(['plan', 'start'], setup().io())).toBe(2)
   })
@@ -123,7 +174,10 @@ describe('wl plan start', () => {
 describe('wl plan approve', () => {
   const started = async () => {
     const context = setup()
-    await run(['plan', 'start', 'Collapse spaces in titles'], context.io())
+    await run(
+      ['plan', 'start', 'collapse-spaces-in-titles', 'Collapse spaces in titles'],
+      context.io(),
+    )
     return {
       ...context,
       slug: 'collapse-spaces-in-titles',
@@ -161,6 +215,16 @@ describe('wl plan approve', () => {
       'an empty goal',
       (s: string) => s.replace('Titles never contain repeated spaces.', ''),
       'Goal is empty.',
+    ],
+    [
+      'an unknown type',
+      (s: string) => s.replace('status: draft', 'type: feature\nstatus: draft'),
+      'The type must be one of',
+    ],
+    [
+      'a malformed issue',
+      (s: string) => s.replace('status: draft', 'issue: #42\nstatus: draft'),
+      'The issue must be a positive number',
     ],
     [
       'criteria that are not a checklist',

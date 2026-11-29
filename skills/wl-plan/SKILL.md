@@ -12,11 +12,13 @@ Run every `wl` command exactly as shown: one plain command, no pipes, no `cd`, n
 
 ## Steps
 
-1. Start the plan with the person's idea, in quotes:
+1. Name the work: a slug of 2 to 5 English words in kebab-case that says what changes, and its
+   type (feat, fix, refactor, perf, docs, test, build, ci or chore). Add `--issue <n>` only if
+   the person named an issue. Then start the plan with the idea in the person's words:
 
-   `wl plan start "<the idea, in the person's words>"`
+   `wl plan start <slug> --type <type> "<the idea>"`
 
-   It prints the spec path and slug, the project's checks, and a guidance file if one exists.
+   It prints the spec path, the branch, the project's checks, and any guidance file.
    If it finds no checks, ask the person which command proves the work, then declare it:
 
    `wl config add-check <name> "<command>"`
@@ -32,6 +34,7 @@ Run every `wl` command exactly as shown: one plain command, no pipes, no `cd`, n
    ```markdown
    ---
    slug: <slug>
+   type: <type>
    status: draft
    ---
    # <A short title>

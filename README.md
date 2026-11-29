@@ -16,13 +16,27 @@ Early development; not published yet. Plans, decisions and progress live in the
 
 ## The loop
 
-1. `/wl-plan <idea>`: the agent drafts a short spec with acceptance criteria; you approve it.
+1. `/wl-plan <idea>`: the agent names the work (a short English slug and its type, such as
+   `feat finance-tracker-cli`), drafts a short spec with acceptance criteria, and you approve it.
 2. `/wl-build <slug>`: `wl` first checks that the base passes, so an existing failure never costs
-   an attempt. The agent then implements the spec on `wl/<slug>` and runs `wl check` until the
+   an attempt. The agent then implements the spec on its own branch and runs `wl check` until the
    project's checks pass, up to a limit.
 3. You review the result; `wl build commit` commits exactly what passed.
 4. `wl pr <slug>` opens a draft pull request with the spec and the check results.
 5. `wl status` shows where every piece of work is.
+
+## Names
+
+Work is named the way a team would name it. The branch is `<type>/<issue>-<slug>` when the work
+has an issue (`wl plan start finance-tracker-cli --issue 42 "<idea>"`), and `<type>/<slug>`
+otherwise. The commit subject and the pull request title are the same Conventional Commit line,
+and an issue is linked with `Refs #42` in the commit and `Closes #42` in the pull request.
+
+To use another branch pattern, set it in `.wholeloop/config.json`:
+
+```json
+{ "branch": "{type}/{issue}-{slug}" }
+```
 
 ## Checks
 

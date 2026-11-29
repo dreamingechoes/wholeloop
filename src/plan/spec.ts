@@ -1,6 +1,7 @@
 // The spec format: a short Markdown file with a little front matter. Parsing and validation are
 // pure functions on its text, so wl plan and wl build agree on what an approvable spec is.
 import { createHash } from 'node:crypto'
+import { parseIssue, typeProblem } from './naming.js'
 
 export const REQUIRED_SECTIONS = ['Goal', 'Acceptance criteria', 'Checks'] as const
 export const SECTIONS = [
@@ -19,28 +20,10 @@ export interface Spec {
   body: string
 }
 
-/** Lowercase ASCII words joined by hyphens, at most 40 characters, cut on a word boundary. */
-export function slugify(idea: string): string {
-  const words = idea
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-    .split(' ')
-    .filter(Boolean)
-  let slug = ''
-  for (const word of words) {
-    const next = slug ? `${slug}-${word}` : word
-    if (next.length > 40) break
-    slug = next
-  }
-  return slug || words[0]?.slice(0, 40) || 'work'
-}
-
 export function template(slug: string, idea: string): string {
   return `---
 slug: ${slug}
+type: feat
 status: draft
 ---
 # ${idea.trim().replace(/\s+/g, ' ')}
@@ -119,6 +102,11 @@ export function approvalProblems(spec: Spec): string[] {
         `Acceptance criterion ${index + 1} does not say how it is checked ("— checked by ...").`,
       )
   })
+  const { type, issue } = spec.frontMatter
+  const badType = type === undefined ? null : typeProblem(type)
+  if (badType) problems.push(badType)
+  if (issue !== undefined && parseIssue(issue) === null)
+    problems.push('The issue must be a positive number, such as issue: 42.')
   if (
     !isEmpty(spec.sections.get('Open questions')) &&
     !isPlaceholder(spec.sections.get('Open questions') ?? '')
