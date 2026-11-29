@@ -44,6 +44,12 @@ fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n')
 if (args[0] === 'auth') process.exit(process.env.FAKE_GH_AUTH === 'fail' ? 1 : 0)
 if (args[0] === 'pr' && args[1] === 'list') { console.log(process.env.FAKE_GH_EXISTING || '[]'); process.exit(0) }
 if (args[0] === 'pr' && args[1] === 'create') {
+  const failOnce = process.env.FAKE_GH_CREATE_FAIL_ONCE
+  if (failOnce && !fs.existsSync(failOnce)) {
+    fs.writeFileSync(failOnce, '')
+    console.error('HTTP 502: Bad Gateway')
+    process.exit(1)
+  }
   const body = args[args.indexOf('--body-file') + 1]
   fs.copyFileSync(body, ${JSON.stringify(join(bin, 'body.md'))})
   console.log('https://github.com/example/fixture/pull/7')
