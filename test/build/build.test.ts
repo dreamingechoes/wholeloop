@@ -1,0 +1,228 @@
+import { appendFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { workingTree } from '../../src/build/tree.js'
+import { run } from '../../src/cli/run.js'
+import { specPath } from '../../src/plan/workspace.js'
+import { findRun } from '../../src/state/runs.js'
+import { memoryIo } from '../helpers/io.js'
+import { run as sh, tempDir, tempRepo } from '../helpers/temp.js'
+
+const SLUG = 'collapse-spaces-in-titles'
+const spec = `---
+slug: ${SLUG}
+status: draft
+---
+# Collapse spaces in titles
+
+## Goal
+Titles never contain repeated spaces.
+
+## Context
+Titles are trimmed but inner spaces are kept.
+
+## Acceptance criteria
+- [ ] 'a  b' becomes 'a b' — checked by test "collapses spaces"
+
+## Out of scope
+- Tabs.
+
+## Checks
+npm test
+
+## Open questions
+`
+const failing = 'module.exports = (value) => value.trim()\n'
+const fixed = "module.exports = (value) => value.trim().replace(/ +/g, ' ')\n"
+
+async function approvedBuild(options: { approve?: boolean } = {}) {
+  const repo = tempRepo({
+    'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
+    'titles.js': failing,
+    'titles.test.js': [
+      "const { test } = require('node:test')",
+      "const assert = require('node:assert/strict')",
+      "const title = require('./titles.js')",
+      "test('collapses spaces', () => assert.equal(title('a  b'), 'a b'))",
+      '',
+    ].join('\n'),
+    '.gitignore': 'ignored.log\n',
+  })
+  const store = tempDir()
+  const io = () => memoryIo(repo, { ...process.env, WHOLELOOP_HOME: store })
+  await run(['plan', 'start', 'Collapse spaces in titles'], io())
+  writeFileSync(specPath(repo, SLUG), spec)
+  if (options.approve !== false) expect(await run(['plan', 'approve', SLUG], io())).toBe(0)
+  const state = () => findRun(store, repo, SLUG)
+  return { repo, store, io, state }
+}
+
+describe('wl build start', () => {
+  it('refuses a spec that is not approved', async () => {
+    const { io } = await approvedBuild({ approve: false })
+    const out = io()
+    expect(await run(['build', 'start', SLUG], out)).toBe(3)
+    expect(out.stderr.join('')).toBe(`${SLUG} is not approved yet. Run wl plan approve ${SLUG}.`)
+  })
+
+  it('refuses a spec edited after approval', async () => {
+    const { repo, io } = await approvedBuild()
+    appendFileSync(specPath(repo, SLUG), '\nOne more thought.\n')
+    const out = io()
+    expect(await run(['build', 'start', SLUG], out)).toBe(3)
+    expect(out.stderr.join('')).toContain('changed after approval')
+  })
+
+  it('refuses uncommitted changes and a branch other than the default', async () => {
+    const { repo, io } = await approvedBuild()
+    writeFileSync(join(repo, 'scratch.txt'), 'x')
+    expect(await run(['build', 'start', SLUG], io())).toBe(3)
+    sh(repo, 'git', ['add', 'scratch.txt'])
+    sh(repo, 'git', ['commit', '-qm', 'scratch'])
+    sh(repo, 'git', ['switch', '-qc', 'elsewhere'])
+    const out = io()
+    expect(await run(['build', 'start', SLUG], out)).toBe(3)
+    expect(out.stderr.join('')).toBe(`Switch to main or wl/${SLUG} before building ${SLUG}.`)
+  })
+
+  it('creates the branch, records build.started once, and resumes', async () => {
+    const { repo, io, state } = await approvedBuild()
+    expect(await run(['build', 'start', SLUG], io())).toBe(0)
+    expect(sh(repo, 'git', ['branch', '--show-current'])).toBe(`wl/${SLUG}`)
+    expect(state()).toMatchObject({ phase: 'building', branch: `wl/${SLUG}`, limit: 3 })
+    const again = io()
+    expect(await run(['build', 'start', SLUG], again)).toBe(0)
+    expect(again.stdout.join('')).toContain(`Resumed ${SLUG}`)
+    sh(repo, 'git', ['switch', '-q', 'main'])
+    expect(await run(['build', 'start', SLUG], io())).toBe(0)
+    expect(sh(repo, 'git', ['branch', '--show-current'])).toBe(`wl/${SLUG}`)
+  })
+})
+
+describe('wl check --for', () => {
+  it('records attempts and enforces the limit in the core', async () => {
+    const { io, state } = await approvedBuild()
+    await run(['build', 'start', SLUG, '--limit', '2'], io())
+    expect(await run(['check', '--for', SLUG], io())).toBe(1)
+    const second = io()
+    expect(await run(['check', '--for', SLUG], second)).toBe(1)
+    expect(second.stdout.join('\n')).toContain('Attempt 2 of 2.')
+    expect(state()?.phase).toBe('blocked')
+    const refused = io()
+    expect(await run(['check', '--for', SLUG], refused)).toBe(3)
+    expect(refused.stderr.join('')).toContain('Attempt limit (2) reached')
+    const status = io()
+    await run(['status'], status)
+    expect(status.stdout.join('')).toContain('blocked')
+    expect(await run(['build', 'start', SLUG, '--limit', '3'], io())).toBe(0)
+    expect(state()?.phase).toBe('building')
+    expect(await run(['check', '--for', SLUG], io())).toBe(1)
+  })
+
+  it('refuses before a build starts and away from the build branch', async () => {
+    const { repo, io } = await approvedBuild()
+    expect(await run(['check', '--for', SLUG], io())).toBe(3)
+    await run(['build', 'start', SLUG], io())
+    sh(repo, 'git', ['switch', '-q', 'main'])
+    const out = io()
+    expect(await run(['check', '--for', SLUG], out)).toBe(3)
+    expect(out.stderr.join('')).toBe(`Switch to wl/${SLUG} before checking ${SLUG}.`)
+  })
+})
+
+describe('working tree fingerprint', () => {
+  it('changes on tracked edits and new files, and ignores ignored files', () => {
+    const repo = tempRepo({ 'a.txt': 'a\n', '.gitignore': 'ignored.log\n' })
+    const clean = workingTree(repo)
+    writeFileSync(join(repo, 'ignored.log'), 'noise')
+    expect(workingTree(repo)).toBe(clean)
+    writeFileSync(join(repo, 'new.txt'), 'new')
+    const withNew = workingTree(repo)
+    expect(withNew).not.toBe(clean)
+    writeFileSync(join(repo, 'a.txt'), 'changed\n')
+    expect(workingTree(repo)).not.toBe(withNew)
+    expect(sh(repo, 'git', ['status', '--porcelain'])).toContain('?? new.txt')
+  })
+})
+
+describe('wl build finish and commit', () => {
+  const passing = async () => {
+    const context = await approvedBuild()
+    await run(['build', 'start', SLUG], context.io())
+    writeFileSync(join(context.repo, 'titles.js'), fixed)
+    expect(await run(['check', '--for', SLUG], context.io())).toBe(0)
+    return context
+  }
+
+  it('finish reports only recorded results', async () => {
+    const { repo, io } = await approvedBuild()
+    await run(['build', 'start', SLUG], io())
+    const none = io()
+    expect(await run(['build', 'finish', SLUG], none)).toBe(1)
+    expect(none.stdout.join('')).toContain('No checks recorded yet.')
+    writeFileSync(join(repo, 'titles.js'), fixed)
+    expect(await run(['check', '--for', SLUG], io())).toBe(0)
+    const ready = io()
+    expect(await run(['build', 'finish', SLUG], ready)).toBe(0)
+    expect(ready.stdout.join('\n')).toMatch(/✓ test[\s\S]*titles\.js[\s\S]*Ready to commit/)
+  })
+
+  it('refuses to commit after a change made since the last check', async () => {
+    const { repo, io } = await passing()
+    appendFileSync(join(repo, 'titles.js'), '// tweak\n')
+    const finish = io()
+    expect(await run(['build', 'finish', SLUG], finish)).toBe(1)
+    expect(finish.stdout.join('')).toContain('Files changed after the last check')
+    const out = io()
+    expect(
+      await run(['build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces'], out),
+    ).toBe(3)
+    expect(out.stderr.join('')).toContain('Files changed after the last check')
+  })
+
+  it.each([
+    ['collapse spaces', 'Conventional Commit'],
+    [`fix: ${'x'.repeat(70)}`, 'keep it to 72'],
+    ['fix: collapse spaces.', 'period'],
+  ])('refuses the message %j', async (message, reason) => {
+    const { io } = await passing()
+    const out = io()
+    expect(await run(['build', 'commit', SLUG, '--message', message], out)).toBe(3)
+    expect(out.stderr.join('')).toContain(reason)
+  })
+
+  it('refuses when the last check failed', async () => {
+    const { io } = await approvedBuild()
+    await run(['build', 'start', SLUG], io())
+    await run(['check', '--for', SLUG], io())
+    const out = io()
+    expect(await run(['build', 'commit', SLUG, '--message', 'fix: collapse spaces'], out)).toBe(3)
+    expect(out.stderr.join('')).toContain('did not pass')
+  })
+
+  it('commits exactly the tree that passed, with the goal and checks in the body', async () => {
+    const { repo, io, state } = await passing()
+    writeFileSync(join(repo, 'ignored.log'), 'not part of the change')
+    const out = io()
+    expect(
+      await run(
+        ['build', 'commit', SLUG, '--message', 'fix(titles): collapse repeated spaces'],
+        out,
+      ),
+    ).toBe(0)
+    const sha = sh(repo, 'git', ['rev-parse', 'HEAD'])
+    expect(out.stdout.join('')).toBe(
+      `Committed ${sha.slice(0, 7)} on wl/${SLUG}. Open a pull request with wl pr ${SLUG}.`,
+    )
+    expect(sh(repo, 'git', ['rev-parse', 'HEAD^{tree}'])).toBe(state()?.lastCheck?.tree)
+    expect(sh(repo, 'git', ['log', '-1', '--format=%B'])).toBe(
+      'fix(titles): collapse repeated spaces\n\nTitles never contain repeated spaces.\n\nChecks: test passed (attempt 1 of 3).',
+    )
+    expect(sh(repo, 'git', ['status', '--porcelain'])).toBe('')
+    expect(sh(repo, 'git', ['rev-list', '--count', 'main..HEAD'])).toBe('1')
+    expect(state()).toMatchObject({ phase: 'committed', commit: sha })
+    const again = io()
+    expect(await run(['build', 'start', SLUG], again)).toBe(3)
+    expect(again.stderr.join('')).toContain('already committed')
+  })
+})

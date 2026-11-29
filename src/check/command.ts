@@ -106,9 +106,13 @@ export const checkCommand: Command = {
         bail: { type: 'boolean' },
         timeout: { type: 'string' },
         json: { type: 'boolean' },
+        for: { type: 'string' },
       },
-      'wl check [--list] [--bail] [--timeout <seconds>] [--json]',
+      'wl check [--list] [--bail] [--timeout <seconds>] [--json] [--for <slug>]',
     )
+    // Imported here rather than at the top: the build module itself depends on this one.
+    if (values.for)
+      return (await import('../build/attempts.js')).checkForBuild(values.for, values, io)
     const root = requireRoot(io.cwd)
     if (values.list) {
       const detection = detectOrRefuse(root)
