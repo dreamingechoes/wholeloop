@@ -211,17 +211,24 @@ export const doctorCommand: Command = {
             sha256(readFileSync(join(dir, file.path), 'utf8')) !== file.sha256,
         )
         const missing = record.files.filter((file) => !existsSync(join(dir, file.path)))
-        const stale = record.version !== VERSION
+        // The version alone misses skills that changed without a new version, as in a linked
+        // clone, so the recorded hashes are compared with what wl would install now (#49).
+        const recorded = new Map(record.files.map((file) => [file.path, file.sha256]))
+        const changed = Object.entries(skillFiles()).some(
+          ([path, content]) => recorded.get(path) !== sha256(content),
+        )
+        const older = record.version !== VERSION
+        const reinstall = `run wl install ${adapter.id}${scope === 'project' ? ' --scope project' : ''}`
         findings.push({
           name: `${adapter.id} ${scope}`,
-          ok: !missing.length && !stale,
+          ok: !missing.length && !older && !changed,
           detail: [
             `skills ${record.version} in ${dir}`,
-            ...(stale
-              ? [
-                  `older than wl ${VERSION}; run wl install ${adapter.id}${scope === 'project' ? ' --scope project' : ''}`,
-                ]
-              : []),
+            ...(older
+              ? [`older than wl ${VERSION}; ${reinstall}`]
+              : changed
+                ? [`different from the skills in wl ${VERSION}; ${reinstall}`]
+                : []),
             ...(missing.length ? [`missing ${missing.map((file) => file.path).join(', ')}`] : []),
             ...(edited.length ? [`edited ${edited.map((file) => file.path).join(', ')}`] : []),
           ].join('; '),

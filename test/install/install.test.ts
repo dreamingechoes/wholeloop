@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -146,6 +147,47 @@ describe('wl doctor', () => {
     const out = io(env)
     expect(await run(['doctor'], out)).toBe(1)
     expect(out.stdout.join('\n')).toContain(mark)
+  })
+
+  it('reports skills whose content changed without a version change, until reinstalled', async () => {
+    const { home, io } = setup()
+    await run(['install', 'claude'], io())
+    writeFileSync(
+      join(home, '.claude', 'settings.json'),
+      '{"permissions":{"allow":["Bash(wl:*)"]}}',
+    )
+    const recordFile = join(home, '.claude', 'skills', '.wholeloop-install.json')
+    const record = JSON.parse(readFileSync(recordFile, 'utf8'))
+    const skill = join(home, '.claude', 'skills', 'wl-build', 'SKILL.md')
+    // What an earlier build of the same version installed: other content, recorded as wl's own.
+    writeFileSync(skill, 'an earlier text\n')
+    record.files = record.files.map((file: { path: string; sha256: string }) =>
+      file.path === join('wl-build', 'SKILL.md')
+        ? { ...file, sha256: createHash('sha256').update('an earlier text\n').digest('hex') }
+        : file,
+    )
+    writeFileSync(recordFile, JSON.stringify(record))
+    const out = io()
+    expect(await run(['doctor'], out)).toBe(1)
+    expect(out.stdout.join('\n')).toContain(
+      `different from the skills in wl ${VERSION}; run wl install claude`,
+    )
+    expect(await run(['install', 'claude'], io())).toBe(0)
+    expect(await run(['doctor'], io())).toBe(0)
+  })
+
+  it('reports an edited skill as edited, not as out of date', async () => {
+    const { home, io } = setup()
+    await run(['install', 'claude'], io())
+    writeFileSync(
+      join(home, '.claude', 'settings.json'),
+      '{"permissions":{"allow":["Bash(wl:*)"]}}',
+    )
+    writeFileSync(join(home, '.claude', 'skills', 'wl-plan', 'SKILL.md'), 'my own version\n')
+    const out = io()
+    expect(await run(['doctor'], out)).toBe(0)
+    expect(out.stdout.join('\n')).toContain('edited wl-plan/SKILL.md')
+    expect(out.stdout.join('\n')).not.toContain('different from the skills')
   })
 
   it('reports skills older than the binary and an unwritable store', async () => {
