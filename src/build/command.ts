@@ -259,12 +259,21 @@ async function finish(args: string[], io: Io): Promise<number> {
   // committed.
   const diffFile = writeChange(root, run.slug, from, to)
   const passed = Boolean(last?.passed) && !changedSince
+  // A file that appeared after the last check, such as a temporary fixture left in the project's
+  // own folders, is named, so the cause of "changed after the last check" is visible (#84).
+  const added =
+    last && changedSince
+      ? treeChanges(root, last.tree, current)
+          .files.filter((file) => file.status === 'A')
+          .map((file) => file.path)
+      : []
   if (values.json) {
     printJson(io, 'wholeloop/build-finish@1', {
       run: run.id,
       slug: run.slug,
       passed,
       changedSinceCheck: changedSince,
+      addedSinceCheck: added,
       attempts: run.attempts,
       limit: run.limit,
       lastCheck: last,
@@ -286,7 +295,14 @@ async function finish(args: string[], io: Io): Promise<number> {
       : `No checks recorded yet. Run wl check --for ${run.slug}.`,
     ...formatCriteria(last?.criteria ?? []),
     ...(changedSince
-      ? [`Files changed after the last check. Run wl check --for ${run.slug} again.`]
+      ? [
+          `Files changed after the last check. Run wl check --for ${run.slug} again.`,
+          ...(added.length
+            ? [
+                `New since then: ${added.join(', ')}. A temporary file belongs in .wholeloop/work/${run.slug}/, which is never committed.`,
+              ]
+            : []),
+        ]
       : []),
     changes.stat || (committed ? 'The build commit changes nothing.' : 'No changes to commit.'),
     ...formatAttention(attention),

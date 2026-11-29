@@ -62,6 +62,11 @@ When the spec names a script in its folder, `.wholeloop/work/<slug>/`, write it 
 attempt. That folder is never committed, so the script verifies the change without becoming
 part of it.
 
+Temporary files you need to verify something, such as a sample post, a fixture or a data file,
+go in that same folder, never in the project's own folders. When the project only reads them
+from its own folders, say what you would need instead of writing there. If you wrote one there
+anyway, tell the person before the next attempt, and remove it.
+
 Run each command on its own: one command per call, without chains, pipes or redirection, so
 each stays readable and within the permissions the person granted.
 

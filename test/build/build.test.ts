@@ -1,4 +1,4 @@
-import { appendFileSync, chmodSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { workingTree } from '../../src/build/tree.js'
@@ -524,6 +524,26 @@ describe('wl build finish and commit', () => {
     expect(readFileSync(join(repo, '.wholeloop', 'work', SLUG, 'change.diff'), 'utf8')).toBe(
       committed,
     )
+  })
+
+  it('names a file that appeared after the last check, such as a temporary fixture', async () => {
+    const { repo, io } = await passing()
+    mkdirSync(join(repo, 'data'))
+    writeFileSync(join(repo, 'data', 'zz-sample.md'), 'temporary\n')
+    const finish = io()
+    expect(await run(['build', 'finish', SLUG], finish)).toBe(1)
+    expect(finish.stdout.join('\n')).toContain(
+      `New since then: data/zz-sample.md. A temporary file belongs in .wholeloop/work/${SLUG}/, which is never committed.`,
+    )
+    const json = io()
+    await run(['build', 'finish', SLUG, '--json'], json)
+    expect(JSON.parse(json.stdout.join('')).addedSinceCheck).toEqual(['data/zz-sample.md'])
+    // The spec's own folder is never part of the change, so files there are never named.
+    rmSync(join(repo, 'data'), { recursive: true })
+    writeFileSync(join(repo, '.wholeloop', 'work', SLUG, 'sample.md'), 'fine\n')
+    const clean = io()
+    expect(await run(['build', 'finish', SLUG], clean)).toBe(0)
+    expect(clean.stdout.join('\n')).not.toContain('New since then')
   })
 
   it('refuses to commit after a change made since the last check', async () => {
