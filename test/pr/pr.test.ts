@@ -42,7 +42,7 @@ describe('wl pr', () => {
       /^Titles never contain repeated spaces\.\n\n## Changes\n- `titles\.js`: modified/,
     )
     expect(body).toContain(
-      "### Covered by the checks\n- 'a  b' becomes 'a b' — checked by test \"collapses spaces\"",
+      "## Acceptance criteria\n### Verified by wl\n- [x] 'a  b' becomes 'a b' — test \"collapses spaces\" passed in test\n\n## Checks",
     )
     expect(body).toContain('| test | passed |')
     expect(body).toContain('Passed on attempt 1 of 3.')

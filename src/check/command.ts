@@ -91,12 +91,8 @@ export interface CheckFlags {
   timeout?: string | undefined
 }
 
-export async function runRepositoryChecks(
-  root: string,
-  flags: CheckFlags,
-  io: Io,
-): Promise<CheckReport> {
-  const detection = detectOrRefuse(root)
+/** The time each check, and each criterion command (#38), may take before it is stopped. */
+export function checkTimeoutMs(detection: Detection, flags: CheckFlags): number {
   const timeoutSeconds = flags.timeout
     ? Number(flags.timeout)
     : (detection.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS)
@@ -105,10 +101,19 @@ export async function runRepositoryChecks(
       '--timeout needs a positive number of seconds.',
       'wl check --timeout <seconds>',
     )
+  return timeoutSeconds * 1000
+}
+
+export async function runRepositoryChecks(
+  root: string,
+  flags: CheckFlags,
+  io: Io,
+): Promise<CheckReport> {
+  const detection = detectOrRefuse(root)
   return runChecks(detection.checks, {
     cwd: root,
     env: io.env,
-    timeoutMs: timeoutSeconds * 1000,
+    timeoutMs: checkTimeoutMs(detection, flags),
     bail: flags.bail === true,
   })
 }

@@ -8,6 +8,8 @@ export interface CheckOutcome extends Check {
   durationMs: number
   timedOut: boolean
   summary: string[]
+  /** The bounded output tail, kept in memory for reading test results (#38), never recorded. */
+  output?: string
 }
 
 export interface CheckReport {
@@ -44,6 +46,7 @@ export async function runChecks(checks: Check[], options: RunOptions): Promise<C
       durationMs: result.durationMs,
       timedOut: result.timedOut,
       summary: [],
+      output: result.output,
     }
     if (!passed(outcome)) {
       outcome.summary = result.timedOut

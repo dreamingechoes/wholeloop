@@ -34,7 +34,13 @@ const run: RunState = {
   setupCommits: [],
   attempts: 1,
   limit: 3,
-  lastCheck: { attempt: 1, passed: true, tree: 'tree', checks: [{ name: 'test', passed: true }] },
+  lastCheck: {
+    attempt: 1,
+    passed: true,
+    tree: 'tree',
+    checks: [{ name: 'test', passed: true }],
+    criteria: null,
+  },
   history: [{ attempt: 1, passed: true, failing: [] }],
   baseline: {
     at: '2026-12-01T10:00:00.000Z',

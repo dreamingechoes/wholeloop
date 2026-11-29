@@ -41,7 +41,39 @@ export function forReviewer(line: string): boolean {
   return criterion ? checkedByPerson(criterion) : true
 }
 
-function criteria(spec: Spec): string[] {
+function criteria(spec: Spec, run: RunState): string[] {
+  const results = run.lastCheck?.criteria
+  if (results?.length) {
+    // Recorded results (#38): what wl verified is ticked with its evidence, and only what it could
+    // not verify is left to the reviewer.
+    const verified = results.filter((result) => result.status === 'passed')
+    const open = results.filter((result) => result.status !== 'passed')
+    return [
+      '## Acceptance criteria',
+      ...(verified.length
+        ? [
+            '### Verified by wl',
+            ...verified.map((result) => `- [x] ${result.text} — ${result.evidence}`),
+            '',
+          ]
+        : []),
+      ...(open.length
+        ? [
+            '### For the reviewer',
+            ...open.map(
+              (result) =>
+                `- [ ] ${result.text} — ${result.status === 'person' ? result.evidence : `not verified by wl: ${result.evidence}`}`,
+            ),
+            '',
+          ]
+        : []),
+    ]
+  }
+  return legacyCriteria(spec)
+}
+
+/** For a build checked before #38, which recorded no results per criterion. */
+function legacyCriteria(spec: Spec): string[] {
   const all = criterionLines(spec.sections.get('Acceptance criteria') ?? '')
   const forPerson = all.filter(forReviewer)
   const byChecks = all.filter((criterion) => !forReviewer(criterion))
@@ -86,7 +118,7 @@ export function pullRequestBody({ spec, specText, run, files, others }: PullRequ
     // Right after the issue link, so a reviewer who knows the issue sees first where it differs.
     ...(differences ? [`## ${DIFFERENCES}`, differences, ''] : []),
     ...(files.length ? ['## Changes', ...files.map(describeFile), ''] : []),
-    ...criteria(spec),
+    ...criteria(spec, run),
     '## Checks',
     '| Check | Result |',
     '| --- | --- |',

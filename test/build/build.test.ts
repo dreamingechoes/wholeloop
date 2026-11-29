@@ -225,12 +225,15 @@ describe('declaring the checks before a build', () => {
     )
     expect(state()?.base).toBe(sh(repo, 'git', ['rev-parse', 'main']))
 
+    addSpecTest(repo)
     writeFileSync(join(repo, 'titles.js'), fixed)
     expect(await run(['check', '--for', SLUG], io())).toBe(0)
     expect(
       await run(['build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces'], io()),
     ).toBe(0)
-    expect(sh(repo, 'git', ['show', '--name-only', '--format=', 'HEAD'])).toBe('titles.js')
+    expect(sh(repo, 'git', ['show', '--name-only', '--format=', 'HEAD'])).toBe(
+      'titles.js\ntitles.test.js',
+    )
   })
 
   it('still refuses other uncommitted changes next to the config', async () => {
@@ -398,6 +401,7 @@ describe('a refused wl build start', () => {
       3,
       async ({ repo, io }) => {
         await run(['build', 'start', SLUG], io())
+        addSpecTest(repo)
         writeFileSync(join(repo, 'titles.js'), fixed)
         await run(['check', '--for', SLUG], io())
         await run(['build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces'], io())
@@ -494,6 +498,7 @@ describe('wl build finish and commit', () => {
     const none = io()
     expect(await run(['build', 'finish', SLUG], none)).toBe(1)
     expect(none.stdout.join('')).toContain('No checks recorded yet.')
+    addSpecTest(repo)
     writeFileSync(join(repo, 'titles.js'), fixed)
     expect(await run(['check', '--for', SLUG], io())).toBe(0)
     const ready = io()

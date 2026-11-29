@@ -39,19 +39,22 @@ is truly needed, say why in the `--why` paragraph.
 
 ## Verify beyond the checks
 
-Passing checks are the gate, not the end. Before `wl build finish`, make sure each criterion
-holds:
+Passing checks are the gate, not the end. `wl check --for` also verifies each criterion and
+prints one line per criterion:
 
-- **`checked by test`**: the test exists under that name and ran in the checks.
-- **`checked by command`**: when the command is one of the checks `wl check` ran, it already
-  passed; do not run it again. Otherwise run it and see it succeed.
+- **`checked by test`**: `wl` confirms the test ran under that name and passed. A missing or
+  skipped test fails the attempt.
+- **`checked by command`**: `wl` runs the command itself; do not run it yourself.
 - **`checked by the person`**: look yourself first, so the person confirms rather than discovers.
   Build or run the project when the change shows up only there. For a visual change, look at the
   result at the widths and themes the criterion names, with a browser tool when one is available.
 
-When a criterion can be computed, such as comparing two outputs or counting results, write a
-short script in the spec's folder, `.wholeloop/work/<slug>/`, and run it. That folder is never
-committed, so the script verifies the change without becoming part of it.
+A criterion marked `?` could not be verified, for example because the checks do not print test
+names. Tell the person which ones, so they know what is left to them.
+
+When the spec names a script in its folder, `.wholeloop/work/<slug>/`, write it there before the
+attempt. That folder is never committed, so the script verifies the change without becoming
+part of it.
 
 Run each command on its own: one command per call, without chains, pipes or redirection, so
 each stays readable and within the permissions the person granted.
