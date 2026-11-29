@@ -60,6 +60,14 @@ wl check --list
 Commit the file, or leave it as the only change: `wl build start` then commits it on its own,
 before the build, so it never mixes with the change being reviewed.
 
+## Commit hooks
+
+Every commit `wl` makes goes through the repository's `pre-commit` and `commit-msg` hooks, found
+where git looks for them, including `core.hooksPath` as husky sets it. If a hook fails, nothing is
+committed and `wl` shows its output. If `pre-commit` changes a file, for example by formatting it,
+nothing is committed either: the change is kept, and the checks run again with `wl check`, so the
+commit still holds exactly what passed. A `commit-msg` hook may rewrite the message.
+
 ## Install from source
 
 Requires Node 22 or newer.
