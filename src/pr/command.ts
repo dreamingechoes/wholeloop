@@ -111,21 +111,31 @@ export const prCommand: Command = {
     try {
       const bodyFile = join(dir, 'body.md')
       writeFileSync(bodyFile, pullRequestBody(spec, specText, run))
-      const url = gh(root, io.env, [
-        'pr',
-        'create',
-        ...(values.ready ? [] : ['--draft']),
-        '--base',
-        defaultBranch(root),
-        '--head',
-        branch,
-        '--title',
-        spec.title || run.slug,
-        '--body-file',
-        bodyFile,
-      ])
-        .split('\n')
-        .at(-1) as string
+      let created: string
+      try {
+        created = gh(root, io.env, [
+          'pr',
+          'create',
+          ...(values.ready ? [] : ['--draft']),
+          '--base',
+          defaultBranch(root),
+          '--head',
+          branch,
+          '--title',
+          spec.title || run.slug,
+          '--body-file',
+          bodyFile,
+        ])
+      } catch (error) {
+        // The branch is already pushed. Running wl pr again pushes nothing new and retries only
+        // the creation, so a failure here never leaves the person with work to undo.
+        const detail = String((error as { stderr?: unknown }).stderr ?? '').trim()
+        throw new CliError(
+          `${branch} is pushed, but gh could not open the pull request${detail ? `: ${detail}` : '.'}\nRun wl pr ${run.slug} again once the cause is fixed.`,
+          EXIT.refused,
+        )
+      }
+      const url = created.split('\n').at(-1) as string
       const number = Number(/\/pull\/(\d+)/.exec(url)?.[1] ?? 0)
       appendEvent(store, run.id, root, { type: 'pr.opened', url, number })
       if (values.json)

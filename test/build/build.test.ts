@@ -1,4 +1,4 @@
-import { appendFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { workingTree } from '../../src/build/tree.js'
@@ -96,6 +96,93 @@ describe('wl build start', () => {
     sh(repo, 'git', ['switch', '-q', 'main'])
     expect(await run(['build', 'start', SLUG], io())).toBe(0)
     expect(sh(repo, 'git', ['branch', '--show-current'])).toBe(`wl/${SLUG}`)
+  })
+})
+
+describe('a refused wl build start', () => {
+  const noScripts = JSON.stringify({ name: 'fixture' })
+  const commitAll = (repo: string, message: string) => {
+    sh(repo, 'git', ['add', '-A'])
+    sh(repo, 'git', ['commit', '-qm', message])
+  }
+  type Context = Awaited<ReturnType<typeof approvedBuild>>
+  const cases: [string, number, (context: Context) => Promise<string[]>][] = [
+    [
+      'a spec edited after approval',
+      3,
+      async ({ repo }) => {
+        appendFileSync(specPath(repo, SLUG), '\nOne more thought.\n')
+        return ['build', 'start', SLUG]
+      },
+    ],
+    ['an invalid limit', 2, async () => ['build', 'start', SLUG, '--limit', '0']],
+    [
+      'uncommitted changes',
+      3,
+      async ({ repo }) => {
+        writeFileSync(join(repo, 'scratch.txt'), 'x')
+        return ['build', 'start', SLUG]
+      },
+    ],
+    [
+      'another branch',
+      3,
+      async ({ repo }) => {
+        sh(repo, 'git', ['switch', '-qc', 'elsewhere'])
+        return ['build', 'start', SLUG]
+      },
+    ],
+    [
+      'no checks to run',
+      3,
+      async ({ repo }) => {
+        writeFileSync(join(repo, 'package.json'), noScripts)
+        commitAll(repo, 'drop scripts')
+        return ['build', 'start', SLUG]
+      },
+    ],
+    [
+      'no checks when resuming with a new limit',
+      3,
+      async ({ repo, io }) => {
+        await run(['build', 'start', SLUG], io())
+        writeFileSync(join(repo, 'package.json'), noScripts)
+        return ['build', 'start', SLUG, '--limit', '5']
+      },
+    ],
+    [
+      'an already committed build',
+      3,
+      async ({ repo, io }) => {
+        await run(['build', 'start', SLUG], io())
+        writeFileSync(join(repo, 'titles.js'), fixed)
+        await run(['check', '--for', SLUG], io())
+        await run(['build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces'], io())
+        return ['build', 'start', SLUG]
+      },
+    ],
+  ]
+
+  it.each(cases)('on %s changes nothing', async (_, code, arrange) => {
+    const context = await approvedBuild()
+    const { repo, store, state } = context
+    const args = await arrange(context)
+    const events = join(store, 'runs', state()?.id ?? '', 'events.jsonl')
+    const before = {
+      events: readFileSync(events, 'utf8'),
+      branch: sh(repo, 'git', ['branch', '--show-current']),
+      branches: sh(repo, 'git', ['branch', '--list']),
+      status: sh(repo, 'git', ['status', '--porcelain']),
+    }
+    const out = context.io()
+    expect(await run(args, out)).toBe(code)
+    expect(out.stderr.join('')).not.toBe('')
+    expect({
+      events: readFileSync(events, 'utf8'),
+      branch: sh(repo, 'git', ['branch', '--show-current']),
+      branches: sh(repo, 'git', ['branch', '--list']),
+      status: sh(repo, 'git', ['status', '--porcelain']),
+    }).toEqual(before)
   })
 })
 
@@ -224,5 +311,31 @@ describe('wl build finish and commit', () => {
     const again = io()
     expect(await run(['build', 'start', SLUG], again)).toBe(3)
     expect(again.stderr.join('')).toContain('already committed')
+  })
+
+  it('records a commit made by a call that could not record it, without committing twice', async () => {
+    const { repo, store, io, state } = await passing()
+    const events = join(store, 'runs', state()?.id ?? '', 'events.jsonl')
+    const message = 'fix(titles): collapse repeated spaces'
+    chmodSync(events, 0o444)
+    try {
+      expect(await run(['build', 'commit', SLUG, '--message', message], io())).toBe(4)
+    } finally {
+      chmodSync(events, 0o644)
+    }
+    const sha = sh(repo, 'git', ['rev-parse', 'HEAD'])
+    expect(state()?.phase).toBe('building')
+
+    const other = io()
+    expect(await run(['build', 'commit', SLUG, '--message', 'fix: something else'], other)).toBe(3)
+    expect(other.stderr.join('')).toBe(`Nothing to commit: the build of ${SLUG} has no changes.`)
+
+    const out = io()
+    expect(await run(['build', 'commit', SLUG, '--message', message], out)).toBe(0)
+    expect(out.stdout.join('')).toBe(
+      `Recorded the existing commit ${sha.slice(0, 7)} on wl/${SLUG}. Open a pull request with wl pr ${SLUG}.`,
+    )
+    expect(sh(repo, 'git', ['rev-list', '--count', 'main..HEAD'])).toBe('1')
+    expect(state()).toMatchObject({ phase: 'committed', commit: sha })
   })
 })

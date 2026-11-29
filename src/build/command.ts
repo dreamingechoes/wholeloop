@@ -10,7 +10,7 @@ import { printJson } from '../cli/output.js'
 import { parseSpec } from '../plan/spec.js'
 import { branchExists, currentBranch, defaultBranch, git, isClean } from '../shared/git.js'
 import { appendEvent, readRunFile } from '../state/store.js'
-import { loadRun, requireApprovedSpec } from './context.js'
+import { loadRun, type RunContext, requireApprovedSpec } from './context.js'
 import { commitMessage, subjectProblem } from './message.js'
 import { commitTree, workingTree } from './tree.js'
 
@@ -47,7 +47,10 @@ async function start(args: string[], io: Io): Promise<number> {
       'Commit or stash your uncommitted changes before starting a build.',
       EXIT.refused,
     )
+  const checks = detectOrRefuse(root).checks
 
+  // Every refusal is above this line. A refused start leaves the branch, the working tree and
+  // the run's events exactly as they were, so the cause can be fixed and the command run again.
   const resuming = branchExists(root, branch)
   if (here !== branch)
     git(root, resuming ? ['switch', '--quiet', branch] : ['switch', '--quiet', '--create', branch])
@@ -59,7 +62,6 @@ async function start(args: string[], io: Io): Promise<number> {
       base: run.base ?? git(root, ['rev-parse', base]),
       limit,
     })
-  const checks = detectOrRefuse(root).checks
   const payload = {
     run: run.id,
     slug: run.slug,
@@ -128,7 +130,8 @@ async function commit(args: string[], io: Io): Promise<number> {
     USAGE,
     true,
   )
-  const { root, store, run } = loadRun(io, positionals[0], USAGE)
+  const context = loadRun(io, positionals[0], USAGE)
+  const { root, store, run } = context
   const subject = values.message?.trim() ?? ''
   const problem = subjectProblem(subject)
   if (problem) throw new CliError(problem, EXIT.refused)
@@ -148,6 +151,16 @@ async function commit(args: string[], io: Io): Promise<number> {
       `Files changed after the last check. Run wl check --for ${run.slug} again.`,
       EXIT.refused,
     )
+  if (git(root, ['rev-parse', 'HEAD^{tree}']) === tree) {
+    // HEAD already holds exactly the tree that passed. With the same subject, it is the commit
+    // a previous call made before it could record it, so record it instead of committing twice.
+    if (git(root, ['log', '-1', '--format=%s']) !== subject)
+      throw new CliError(
+        `Nothing to commit: the build of ${run.slug} has no changes.`,
+        EXIT.refused,
+      )
+    return recordCommit(io, context, git(root, ['rev-parse', 'HEAD']), values.json, true)
+  }
   const spec = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '')
   const message = commitMessage(
     subject,
@@ -155,13 +168,27 @@ async function commit(args: string[], io: Io): Promise<number> {
     last.checks.map((check) => check.name).join(', '),
     `${last.attempt} of ${run.limit}`,
   )
-  const sha = commitTree(root, tree, message)
+  return recordCommit(io, context, commitTree(root, tree, message), values.json, false)
+}
+
+function recordCommit(
+  io: Io,
+  { root, store, run }: RunContext,
+  sha: string,
+  json: boolean | undefined,
+  recovered: boolean,
+): number {
   appendEvent(store, run.id, root, { type: 'build.committed', commit: sha })
-  if (values.json)
-    printJson(io, 'wholeloop/build-commit@1', { run: run.id, slug: run.slug, commit: sha })
+  if (json)
+    printJson(io, 'wholeloop/build-commit@1', {
+      run: run.id,
+      slug: run.slug,
+      commit: sha,
+      recovered,
+    })
   else
     io.out(
-      `Committed ${sha.slice(0, 7)} on ${run.branch}. Open a pull request with wl pr ${run.slug}.`,
+      `${recovered ? 'Recorded the existing commit' : 'Committed'} ${sha.slice(0, 7)} on ${run.branch}. Open a pull request with wl pr ${run.slug}.`,
     )
   return EXIT.ok
 }

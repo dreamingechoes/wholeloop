@@ -77,6 +77,23 @@ describe('wl pr', () => {
     expect(calls(gh.log).some((args) => args[1] === 'create')).toBe(false)
   })
 
+  it('finishes the job when run again after gh failed to open the pull request', async () => {
+    const { repo, remote, store, gh, io } = await committedBuild()
+    const env = { FAKE_GH_CREATE_FAIL_ONCE: join(gh.bin, 'failed-once') }
+    const failed = io(env)
+    expect(await run(['pr', SLUG], failed)).toBe(3)
+    expect(failed.stderr.join('\n')).toBe(
+      `wl/${SLUG} is pushed, but gh could not open the pull request: HTTP 502: Bad Gateway\nRun wl pr ${SLUG} again once the cause is fixed.`,
+    )
+    expect(findRun(store, repo, SLUG)?.phase).toBe('committed')
+    expect(sh(remote, 'git', ['rev-parse', `wl/${SLUG}`])).toBe(
+      sh(repo, 'git', ['rev-parse', 'HEAD']),
+    )
+    expect(await run(['pr', SLUG], io(env))).toBe(0)
+    expect(calls(gh.log).filter((args) => args[1] === 'create')).toHaveLength(2)
+    expect(findRun(store, repo, SLUG)).toMatchObject({ phase: 'in review', pr: { number: 7 } })
+  })
+
   it('never force-pushes over a remote branch that has diverged', async () => {
     const { repo, remote, gh, io } = await committedBuild()
     const orphan = sh(repo, 'git', ['commit-tree', 'HEAD^{tree}', '-m', 'someone else'])
