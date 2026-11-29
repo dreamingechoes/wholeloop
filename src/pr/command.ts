@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { otherCommits, treeChanges } from '../build/changes.js'
 import { loadRun } from '../build/context.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
@@ -130,7 +131,17 @@ export const prCommand: Command = {
     const dir = mkdtempSync(join(tmpdir(), 'wl-pr-'))
     try {
       const bodyFile = join(dir, 'body.md')
-      writeFileSync(bodyFile, pullRequestBody(spec, specText, run))
+      const build = { ...run, commit: head }
+      writeFileSync(
+        bodyFile,
+        pullRequestBody({
+          spec,
+          specText,
+          run: build,
+          files: treeChanges(root, `${head}^`, head).files,
+          others: otherCommits(root, build, head),
+        }),
+      )
       let created: string
       try {
         created = gh(root, io.env, [

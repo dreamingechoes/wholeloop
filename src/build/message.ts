@@ -1,4 +1,7 @@
-// Conventional Commit subjects, checked before wl build commit writes anything.
+// The build commit's message: a Conventional Commit subject, then why the change was made and what
+// proved it, wrapped as most repositories expect (#32).
+import { wrap } from '../shared/text.js'
+
 const TYPES = 'feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
 const SUBJECT = new RegExp(`^(${TYPES})(\\([\\w./-]+\\))?!?: \\S.*$`)
 
@@ -10,17 +13,32 @@ export function subjectProblem(subject: string): string | null {
   return null
 }
 
-export function commitMessage(
-  subject: string,
-  goal: string,
-  checks: string,
-  attempt: string,
-  issue: number | null = null,
-): string {
+export interface CommitText {
+  subject: string
+  /** Why the change was made and what was rejected; the spec's goal when none was given. */
+  why: string
+  checks: string[]
+  attempt: number
+  limit: number
+  /** Whether the base passed the same checks before the change; null when it was not checked. */
+  basePassed: boolean | null
+  issue: number | null
+}
+
+/** Backticks are replaced, so the message is never misread if someone pastes it into a shell. */
+export function plain(text: string): string {
+  return text.replaceAll('`', "'").trim()
+}
+
+export function commitMessage(text: CommitText): string {
+  const checks = [
+    `Checks: ${text.checks.join(', ')} passed on attempt ${text.attempt} of ${text.limit}.`,
+    ...(text.basePassed ? ['The base passed the same checks before the change.'] : []),
+  ].join(' ')
   const body = [
-    goal.trim(),
-    `Checks: ${checks} passed (attempt ${attempt}).`,
-    issue ? `Refs #${issue}` : '',
+    wrap(plain(text.why)),
+    wrap(checks),
+    ...(text.issue ? [`Refs #${text.issue}`] : []),
   ].filter(Boolean)
-  return `${subject}\n\n${body.join('\n\n')}\n`
+  return `${text.subject}\n\n${body.join('\n\n')}\n`
 }

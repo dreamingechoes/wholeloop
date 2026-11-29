@@ -40,7 +40,12 @@ export async function checkBase(
 ): Promise<{ baseline: Baseline; reused: boolean }> {
   const tree = workingTree(root)
   const known = recheck ? null : latestBaseline(store, root, tree)
-  if (known?.passed && sameChecks(known, checks)) return { baseline: known, reused: true }
+  if (known?.passed && sameChecks(known, checks)) {
+    // Recorded in this run too, so its commit and pull request can say the base passed.
+    const { at, ...observed } = known
+    appendEvent(store, run.id, root, { type: 'check.baseline', checkedAt: at, ...observed })
+    return { baseline: known, reused: true }
+  }
 
   const report = await runRepositoryChecks(root, {}, io)
   const observed = {

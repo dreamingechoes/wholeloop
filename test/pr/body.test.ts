@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest'
+import { parseSpec } from '../../src/plan/spec.js'
+import { checkedByPerson, type PullRequest, pullRequestBody } from '../../src/pr/body.js'
+import type { RunState } from '../../src/state/project.js'
+
+const specText = `---
+slug: collapse-spaces
+type: fix
+status: approved
+---
+# Collapse spaces in titles
+
+## Goal
+Titles never contain repeated spaces.
+
+## Acceptance criteria
+- [ ] 'a  b' becomes 'a b' — checked by test "collapses spaces"
+- [ ] The title reads well on the dashboard — checked by the person
+
+## Checks
+npm test
+`
+
+const run: RunState = {
+  id: 'collapse-spaces-abc123',
+  repo: '/repo',
+  slug: 'collapse-spaces',
+  workType: 'fix',
+  issue: null,
+  phase: 'committed',
+  specHash: 'hash',
+  branch: 'fix/collapse-spaces',
+  base: 'base',
+  setupCommits: [],
+  attempts: 1,
+  limit: 3,
+  lastCheck: { attempt: 1, passed: true, tree: 'tree', checks: [{ name: 'test', passed: true }] },
+  history: [{ attempt: 1, passed: true, failing: [] }],
+  baseline: {
+    at: '2026-12-01T10:00:00.000Z',
+    commit: 'base',
+    tree: 'base-tree',
+    passed: true,
+    checks: [{ name: 'test', command: 'npm test', passed: true }],
+  },
+  commit: 'commit',
+  committedTree: 'tree',
+  why: 'Repeated spaces made titles hard to scan, so they collapse to one.',
+  pr: null,
+  updatedAt: '2026-12-01T10:05:00.000Z',
+}
+
+const request = (changes: Partial<PullRequest> = {}, state: Partial<RunState> = {}) =>
+  pullRequestBody({
+    spec: parseSpec(specText),
+    specText,
+    run: { ...run, ...state },
+    files: [
+      { path: 'titles.js', status: 'M', insertions: 1, deletions: 1 },
+      { path: 'titles.test.js', status: 'A', insertions: 6, deletions: 0 },
+      { path: 'logo.png', status: 'A', insertions: null, deletions: null },
+    ],
+    others: [],
+    ...changes,
+  })
+
+const details = `<details><summary>Full spec</summary>
+
+${specText.trim()}
+
+</details>
+`
+
+describe('the pull request body', () => {
+  it('passing on the first attempt', () => {
+    expect(request()).toBe(`Repeated spaces made titles hard to scan, so they collapse to one.
+
+## Changes
+- \`titles.js\`: modified, +1 -1
+- \`titles.test.js\`: added, +6
+- \`logo.png\`: added, binary
+
+## Acceptance criteria
+### For the reviewer
+- [ ] The title reads well on the dashboard — checked by the person
+
+### Covered by the checks
+- 'a  b' becomes 'a b' — checked by test "collapses spaces"
+
+## Checks
+| Check | Result |
+| --- | --- |
+| test | passed |
+
+Passed on attempt 1 of 3. The base passed the same checks before the change.
+
+${details}`)
+  })
+
+  it('after a failed attempt, with an issue and another commit on the branch', () => {
+    const body = request(
+      {
+        others: [
+          { sha: '2bbf359a02401c927188990add2e017d55ef8a03', subject: 'fix: set the status' },
+        ],
+      },
+      {
+        issue: 42,
+        attempts: 2,
+        history: [
+          { attempt: 1, passed: false, failing: ['test'] },
+          { attempt: 2, passed: true, failing: [] },
+        ],
+      },
+    )
+    expect(body).toMatch(/^Repeated spaces .+\n\nCloses #42\n\n## Changes\n/)
+    expect(body).toContain('Passed on attempt 2 of 3. Attempt 1 failed: test. The base passed')
+    expect(body).toContain(
+      '## Also on this branch\nThese commits are not part of the approved spec:\n- 2bbf359 fix: set the status\n\n<details>',
+    )
+  })
+
+  it('without a why, with every criterion for the person and no recorded base', () => {
+    const personal = specText.replace('checked by test "collapses spaces"', 'checked by review')
+    const body = pullRequestBody({
+      spec: parseSpec(personal),
+      specText: personal,
+      run: { ...run, why: null, baseline: null },
+      files: [],
+      others: [],
+    })
+    expect(body).toMatch(/^Titles never contain repeated spaces\.\n\n## Acceptance/)
+    expect(body).toContain('### For the reviewer\n- [ ] ')
+    expect(body).not.toContain('### Covered by the checks')
+    expect(body).toContain('Passed on attempt 1 of 3.\n')
+  })
+})
+
+describe('criteria checked by the person', () => {
+  it.each([
+    ['works — checked by the person', true],
+    ['reads well — checked by the reviewer', true],
+    ['looks right — checked by review', true],
+    ['is fast — checked by test "fast" and the person', true],
+    ['passes — checked by test "collapses spaces"', false],
+    ['is ignored — checked by git check-ignore data', false],
+  ])('%j', (criterion, expected) => {
+    expect(checkedByPerson(criterion)).toBe(expected)
+  })
+})

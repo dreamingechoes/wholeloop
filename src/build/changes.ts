@@ -16,11 +16,15 @@ export interface Commit {
 }
 
 /**
- * The difference between HEAD and a tree, which is exactly what committing that tree adds. Unlike
- * `git diff` against the working tree, the tree includes new untracked files.
+ * The difference between two trees or commits. From HEAD to the working tree fingerprint it is
+ * exactly what committing that tree adds, new untracked files included, unlike `git diff`.
  */
-export function treeChanges(root: string, tree: string): { stat: string; files: FileChange[] } {
-  const range = ['--no-renames', 'HEAD', tree]
+export function treeChanges(
+  root: string,
+  from: string,
+  to: string,
+): { stat: string; files: FileChange[] } {
+  const range = ['--no-renames', from, to]
   // Binary files show "-" instead of line counts.
   const count = (value: string) => (value === '-' ? null : Number(value))
   const counts = new Map<string, [number | null, number | null]>()
@@ -41,20 +45,20 @@ export function treeChanges(root: string, tree: string): { stat: string; files: 
 }
 
 /** Where the branch left the default branch, now; falls back to the base recorded at start. */
-function forkPoint(root: string, run: RunState): string | null {
+function forkPoint(root: string, run: RunState, tip: string): string | null {
   try {
-    return git(root, ['merge-base', 'HEAD', defaultBranch(root)])
+    return git(root, ['merge-base', tip, defaultBranch(root)])
   } catch {
     return run.base
   }
 }
 
-/** Commits on the build branch that wl did not make, oldest first. */
-export function otherCommits(root: string, run: RunState): Commit[] {
-  const from = forkPoint(root, run)
+/** Commits up to `tip` on the build branch that wl did not make, oldest first. */
+export function otherCommits(root: string, run: RunState, tip = 'HEAD'): Commit[] {
+  const from = forkPoint(root, run, tip)
   if (!from) return []
   const own = new Set([...run.setupCommits, ...(run.commit ? [run.commit] : [])])
-  return git(root, ['log', '--reverse', '--format=%H%x09%s', `${from}..HEAD`])
+  return git(root, ['log', '--reverse', '--format=%H%x09%s', `${from}..${tip}`])
     .split('\n')
     .filter(Boolean)
     .map((line) => {

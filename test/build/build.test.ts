@@ -545,7 +545,7 @@ describe('wl build finish and commit', () => {
     )
     expect(sh(repo, 'git', ['rev-parse', 'HEAD^{tree}'])).toBe(state()?.lastCheck?.tree)
     expect(sh(repo, 'git', ['log', '-1', '--format=%B'])).toBe(
-      'fix(titles): collapse repeated spaces\n\nTitles never contain repeated spaces.\n\nChecks: test passed (attempt 1 of 3).',
+      'fix(titles): collapse repeated spaces\n\nTitles never contain repeated spaces.\n\nChecks: test passed on attempt 1 of 3. The base passed the same checks\nbefore the change.',
     )
     expect(sh(repo, 'git', ['status', '--porcelain'])).toBe('')
     expect(sh(repo, 'git', ['rev-list', '--count', 'main..HEAD'])).toBe('1')

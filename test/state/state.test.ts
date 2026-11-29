@@ -224,6 +224,7 @@ describe('wl status', () => {
         'branch',
         'commit',
         'committedTree',
+        'history',
         'id',
         'issue',
         'lastCheck',
@@ -235,6 +236,7 @@ describe('wl status', () => {
         'slug',
         'specHash',
         'updatedAt',
+        'why',
         'workType',
       ].sort(),
     )

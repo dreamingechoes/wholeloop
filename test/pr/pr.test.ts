@@ -38,8 +38,12 @@ describe('wl pr', () => {
       'fix(titles): collapse repeated spaces',
     ])
     const body = readFileSync(join(gh.bin, 'body.md'), 'utf8')
-    expect(body).toContain('## Goal\nTitles never contain repeated spaces.')
-    expect(body).toContain("- [ ] 'a  b' becomes 'a b' — checked by test \"collapses spaces\"")
+    expect(body).toMatch(
+      /^Titles never contain repeated spaces\.\n\n## Changes\n- `titles\.js`: modified/,
+    )
+    expect(body).toContain(
+      "### Covered by the checks\n- 'a  b' becomes 'a b' — checked by test \"collapses spaces\"",
+    )
     expect(body).toContain('| test | passed |')
     expect(body).toContain('Passed on attempt 1 of 3.')
     expect(body).toContain(
@@ -77,6 +81,21 @@ describe('wl pr', () => {
     expect(calls(gh.log).some((args) => args[1] === 'create')).toBe(false)
   })
 
+  it('carries the why given at commit into the commit body and the pull request', async () => {
+    const why =
+      'Repeated spaces made titles hard to scan. Collapsing them in titles.js keeps one rule in one place; a CSS fix was rejected because exports would still repeat them.'
+    const { repo, gh, io } = await committedBuild({ why })
+    const message = sh(repo, 'git', ['log', '-1', '--format=%B'])
+    expect(message.split('\n')[2]).toBe(
+      'Repeated spaces made titles hard to scan. Collapsing them in titles.js',
+    )
+    for (const line of message.split('\n')) expect(line.length).toBeLessThanOrEqual(72)
+    expect(await run(['pr', SLUG], io())).toBe(0)
+    expect(readFileSync(join(gh.bin, 'body.md'), 'utf8').startsWith(`${why}\n\n## Changes`)).toBe(
+      true,
+    )
+  })
+
   it('links the issue from the commit and the pull request', async () => {
     const { repo, gh, io } = await committedBuild({ issue: 42 })
     expect(sh(repo, 'git', ['log', '-1', '--format=%B']).split('\n').at(-1)).toBe('Refs #42')
@@ -84,7 +103,9 @@ describe('wl pr', () => {
     expect(await run(['pr', SLUG], io())).toBe(0)
     const create = calls(gh.log).find((args) => args[1] === 'create') ?? []
     expect(create[create.indexOf('--head') + 1]).toBe(`fix/42-${SLUG}`)
-    expect(readFileSync(join(gh.bin, 'body.md'), 'utf8')).toMatch(/^Closes #42\n\n## Goal/)
+    expect(readFileSync(join(gh.bin, 'body.md'), 'utf8')).toMatch(
+      /^Titles never contain repeated spaces\.\n\nCloses #42\n\n## Changes/,
+    )
   })
 
   it('still opens a pull request for a run recorded with a wl/<slug> branch', async () => {
