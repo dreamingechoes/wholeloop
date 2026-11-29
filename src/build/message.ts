@@ -23,6 +23,8 @@ export interface CommitText {
   /** Whether the base passed the same checks before the change; null when it was not checked. */
   basePassed: boolean | null
   issue: number | null
+  /** The build commit this one follows up, after a review or the person's look (#76). */
+  followUp?: string | null
 }
 
 /** Backticks are replaced, so the message is never misread if someone pastes it into a shell. */
@@ -37,6 +39,7 @@ export function commitMessage(text: CommitText): string {
   ].join(' ')
   const body = [
     wrap(plain(text.why)),
+    ...(text.followUp ? [`Follows up ${text.followUp.slice(0, 7)}.`] : []),
     wrap(checks),
     ...(text.issue ? [`Refs #${text.issue}`] : []),
   ].filter(Boolean)

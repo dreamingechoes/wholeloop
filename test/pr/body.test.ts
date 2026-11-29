@@ -52,6 +52,7 @@ const run: RunState = {
     checks: [{ name: 'test', command: 'npm test', passed: true }],
   },
   commit: 'commit',
+  buildCommits: ['commit'],
   committedTree: 'tree',
   why: 'Repeated spaces made titles hard to scan, so they collapse to one.',
   pr: null,

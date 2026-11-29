@@ -46,7 +46,8 @@ commands.
    - <path>:<line> — <what is wrong, in one sentence>. <Why it matters, in one sentence>.
    ```
 
-   Then end with one line: `Findings: <n>`. The person decides what to change before approving.
+   Then end with one line: `Findings: <n>`. The person decides what to change: before the commit
+   through the build itself, after it with a follow-up (`/wl-build <slug>` again).
 
 ## Do not
 

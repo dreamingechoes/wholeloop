@@ -75,6 +75,10 @@ export type RunEvent = Base &
     | { type: 'pr.opened'; url: string; number: number }
     // A draft marked ready for review by wl pr --ready (#54).
     | { type: 'pr.ready'; url: string; number: number }
+    // A committed build opened again for a follow-up commit on the same branch (#76).
+    | { type: 'build.reopened' }
+    // A follow-up commit pushed to the build's open pull request (#76).
+    | { type: 'pr.updated'; url: string; number: number; commit: string }
   )
 
 export type EventType = RunEvent['type']

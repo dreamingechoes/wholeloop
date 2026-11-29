@@ -57,8 +57,9 @@ async function start(args: string[], io: Io): Promise<number> {
   )
   const context = loadRun(io, positionals[0], USAGE)
   const { root, store, run } = context
-  if (run.phase === 'committed' || run.phase === 'in review')
-    throw new CliError(`${run.slug} is already committed.`, EXIT.refused, `wl pr ${run.slug}`)
+  // A committed build opens again for a follow-up on its own branch, such as after a review of
+  // its pull request (#76). It keeps its attempts, its limit and its commits.
+  const reopening = run.phase === 'committed' || run.phase === 'in review'
   requireApprovedSpec(context)
   const settings = configOrNull(root)
   const limit =
@@ -110,6 +111,7 @@ async function start(args: string[], io: Io): Promise<number> {
       )
     configCommit = config ? commitTree(root, config.tree, config.message) : null
     const changedLimit = run.limit !== null && limit !== run.limit
+    if (reopening) appendEvent(store, run.id, root, { type: 'build.reopened' })
     if (!run.branch || changedLimit || configCommit)
       appendEvent(store, run.id, root, {
         type: 'build.started',
@@ -133,6 +135,7 @@ async function start(args: string[], io: Io): Promise<number> {
     limit,
     attempts: run.attempts,
     resumed: Boolean(run.branch),
+    reopened: reopening,
     configCommit,
     approvals,
     verify,
@@ -142,7 +145,9 @@ async function start(args: string[], io: Io): Promise<number> {
   else
     io.out(
       [
-        `${run.branch ? 'Resumed' : 'Started'} ${run.slug} on ${branch}.`,
+        reopening
+          ? `Reopened ${run.slug} on ${branch} for a follow-up to ${run.commit?.slice(0, 7)}. Make the change, then check and commit as before; wl pr ${run.slug} pushes it to the pull request.`
+          : `${run.branch ? 'Resumed' : 'Started'} ${run.slug} on ${branch}.`,
         ...(configCommit
           ? [`Committed ${CONFIG_PATH} on its own as ${configCommit.slice(0, 7)}.`]
           : []),
@@ -363,6 +368,7 @@ async function commit(args: string[], io: Io): Promise<number> {
     limit: run.limit ?? last.attempt,
     basePassed: run.baseline?.passed ?? null,
     issue: run.issue,
+    followUp: run.commit,
   })
   const hooked = runCommitHooks(root, tree, message, {
     retry: `wl check --for ${run.slug}`,

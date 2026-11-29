@@ -56,12 +56,17 @@ from it: the issue's criteria and wording stay, and any change is listed under
 
 ## Review
 
-Before approving a build, the person can ask for an independent review with `/wl-review <slug>`
-in a new session. The reviewer knows only the spec, the change `wl build finish` wrote next to it
-and the repository, and reports located problems the checks cannot see: requirements not really
-met, changes nobody asked for, logic copied instead of reused, avoidable cost, and tests that
-would not catch a regression. It is optional: measured on seeded defects, it found two of three
-with no false findings, at about a fifth of a build's tokens (#65).
+The person can ask for an independent review of a build with `/wl-review <slug>` in a new
+session, before its commit or after it, as under the `spec` approvals level. The reviewer knows
+only the spec, the change `wl build finish` wrote next to it and the repository, and reports
+located problems the checks cannot see: requirements not really met, changes nobody asked for,
+logic copied instead of reused, avoidable cost, and tests that would not catch a regression.
+
+The review is optional (#65). Measured on builds with seeded defects, it found all three, with no
+false findings, at about a third to a half of a build's tokens.
+
+After the commit, running `/wl-build <slug>` again reopens the build for a follow-up on its
+branch, through the same checks and criteria, and `wl pr` pushes it to the open pull request.
 
 ## Names
 

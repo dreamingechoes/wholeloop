@@ -40,7 +40,9 @@ export function describe(run: StatusRun): string {
     case 'blocked':
       return `attempt limit reached, ${failing?.join(', ') || 'checks'} failing`
     case 'committed':
-      return `commit ${run.commit?.slice(0, 7)}, ready for a pull request: wl pr ${run.slug}${approvalsNote(run)}`
+      return run.pr
+        ? `follow-up ${run.commit?.slice(0, 7)} ready for ${run.pr.url}: wl pr ${run.slug}${approvalsNote(run)}`
+        : `commit ${run.commit?.slice(0, 7)}, ready for a pull request: wl pr ${run.slug}${approvalsNote(run)}`
     case 'in review':
       return `${run.pr?.url ?? 'pull request open'}${approvalsNote(run)}`
     case 'missing':
