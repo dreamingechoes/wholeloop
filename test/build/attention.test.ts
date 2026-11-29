@@ -23,7 +23,7 @@ status: draft
 Titles never contain repeated spaces.
 
 ## Context
-\`title()\` in \`titles.js\` trims titles but keeps inner spaces.
+\`title()\` in \`titles.js\` trims titles but keeps inner spaces, and \`lib/mdx.js\` reads them.
 
 ## Acceptance criteria
 - [ ] 'a  b' becomes 'a b' — checked by test "collapses spaces"
@@ -101,6 +101,28 @@ describe('worth a look', () => {
       { path: 'package-lock.json', reason: 'a lockfile changed' },
       { path: 'package.json', reason: 'dependencies changed' },
       { path: 'src/other.js', reason: 'not mentioned in the spec' },
+    ])
+  })
+
+  it('leaves alone a new helper that a file of the spec imports, and one below a folder it names', async () => {
+    const { repo, finish } = await build()
+    mkdirSync(join(repo, 'shared'))
+    writeFileSync(
+      join(repo, 'shared', 'collapse.js'),
+      "module.exports = (v) => v.replace(/ +/g, ' ')\n",
+    )
+    writeFileSync(
+      join(repo, 'titles.js'),
+      "const collapse = require('./shared/collapse.js')\nmodule.exports = (value) => collapse(value.trim())\n",
+    )
+    mkdirSync(join(repo, 'lib', 'utils'), { recursive: true })
+    writeFileSync(join(repo, 'lib', 'mdx.js'), 'module.exports = 1\n')
+    writeFileSync(join(repo, 'lib', 'utils', 'format.js'), 'module.exports = 2\n')
+    mkdirSync(join(repo, 'other'))
+    writeFileSync(join(repo, 'other', 'unrelated.js'), 'module.exports = 3\n')
+    const { json } = await finish()
+    expect(json.attention).toEqual([
+      { path: 'other/unrelated.js', reason: 'not mentioned in the spec' },
     ])
   })
 
