@@ -313,6 +313,7 @@ function recordCommit(
 
 export const buildCommand: Command = {
   summary: 'Start, finish or commit the build of an approved spec',
+  usage: USAGE.split(' | '),
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub === 'start') return start(rest, io)

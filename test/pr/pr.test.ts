@@ -81,6 +81,69 @@ describe('wl pr', () => {
     expect(calls(gh.log).some((args) => args[1] === 'create')).toBe(false)
   })
 
+  it.each([
+    [
+      'marks an open draft ready with --ready',
+      true,
+      ['--ready'],
+      'Marked the pull request ready for review: https://github.com/example/fixture/pull/3',
+      true,
+    ],
+    [
+      'leaves a ready pull request as it is',
+      false,
+      ['--ready'],
+      'A pull request is already open and ready for review: https://github.com/example/fixture/pull/3',
+      false,
+    ],
+    [
+      'says how to mark an open draft ready',
+      true,
+      [],
+      'A pull request is already open as a draft: https://github.com/example/fixture/pull/3\nTo mark it ready, run wl pr collapse-spaces-in-titles --ready.',
+      false,
+    ],
+  ])('%s', async (_name, isDraft, extra, output, marks) => {
+    const { store, repo, gh, io } = await committedBuild()
+    const out = io({
+      FAKE_GH_EXISTING: JSON.stringify([
+        { url: 'https://github.com/example/fixture/pull/3', number: 3, isDraft },
+      ]),
+    })
+    expect(await run(['pr', SLUG, ...extra], out)).toBe(0)
+    expect(out.stdout.join('\n')).toBe(output)
+    expect(calls(gh.log).some((args) => args[1] === 'ready')).toBe(marks)
+    const events = readFileSync(
+      join(store, 'runs', findRun(store, repo, SLUG)?.id ?? '', 'events.jsonl'),
+      'utf8',
+    )
+    expect(events.includes('"type":"pr.ready"')).toBe(marks)
+    // Running it again changes nothing more.
+    if (marks) {
+      const again = io({
+        FAKE_GH_EXISTING: JSON.stringify([
+          { url: 'https://github.com/example/fixture/pull/3', number: 3, isDraft: false },
+        ]),
+      })
+      expect(await run(['pr', SLUG, '--ready'], again)).toBe(0)
+      expect(calls(gh.log).filter((args) => args[1] === 'ready')).toHaveLength(1)
+    }
+  })
+
+  it('refuses with a next step when gh cannot mark the draft ready', async () => {
+    const { io } = await committedBuild()
+    const out = io({
+      FAKE_GH_READY: 'fail',
+      FAKE_GH_EXISTING: JSON.stringify([
+        { url: 'https://github.com/example/fixture/pull/3', number: 3, isDraft: true },
+      ]),
+    })
+    expect(await run(['pr', SLUG, '--ready'], out)).toBe(3)
+    expect(out.stderr.join('').split('\n').at(-1)).toBe(
+      `Next: wl pr ${SLUG} --ready, once the cause is fixed.`,
+    )
+  })
+
   it('carries the why given at commit into the commit body and the pull request', async () => {
     const why =
       'Repeated spaces made titles hard to scan. Collapsing them in titles.js keeps one rule in one place; a CSS fix was rejected because exports would still repeat them.'

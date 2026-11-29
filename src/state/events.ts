@@ -66,6 +66,8 @@ export type RunEvent = Base &
         hooks?: string[]
       }
     | { type: 'pr.opened'; url: string; number: number }
+    // A draft marked ready for review by wl pr --ready (#54).
+    | { type: 'pr.ready'; url: string; number: number }
   )
 
 export type EventType = RunEvent['type']

@@ -71,9 +71,11 @@ export function findOnPath(name: string, env: NodeJS.ProcessEnv): string | null 
 
 const INSTALL_USAGE = 'wl install <client> [--scope user|project] [--json]'
 const UNINSTALL_USAGE = 'wl uninstall <client> [--scope user|project] [--json]'
+const DOCTOR_USAGE = 'wl doctor [--json]'
 
 export const installCommand: Command = {
   summary: 'Install the skills into a coding agent',
+  usage: [INSTALL_USAGE],
   async run(args, io) {
     const { values, positionals } = parse(
       args,
@@ -134,6 +136,7 @@ export const installCommand: Command = {
 
 export const uninstallCommand: Command = {
   summary: 'Remove the skills that wl install wrote',
+  usage: [UNINSTALL_USAGE],
   async run(args, io) {
     const { values, positionals } = parse(
       args,
@@ -178,8 +181,9 @@ interface Finding {
 
 export const doctorCommand: Command = {
   summary: 'Check that wl, the skills and the store are ready',
+  usage: [DOCTOR_USAGE],
   async run(args, io) {
-    const { values } = parse(args, { json: { type: 'boolean' } }, 'wl doctor [--json]')
+    const { values } = parse(args, { json: { type: 'boolean' } }, DOCTOR_USAGE)
     const ctx = context(io)
     const findings: Finding[] = []
     const wl = findOnPath('wl', io.env)

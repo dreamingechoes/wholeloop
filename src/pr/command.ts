@@ -50,7 +50,8 @@ function resolve(root: string, revision: string): string | null {
 }
 
 export const prCommand: Command = {
-  summary: 'Open a draft pull request for a committed build',
+  summary: 'Open a draft pull request for a committed build, or mark it ready',
+  usage: [USAGE],
   async run(args, io) {
     const { values, positionals } = parse(
       args,
@@ -107,21 +108,43 @@ export const prCommand: Command = {
         '--state',
         'open',
         '--json',
-        'url,number',
+        'url,number,isDraft',
       ]) || '[]',
-    ) as { url: string; number: number }[]
+    ) as { url: string; number: number; isDraft?: boolean }[]
     const open = existing[0]
     if (open) {
       if (!run.pr)
         appendEvent(store, run.id, root, { type: 'pr.opened', url: open.url, number: open.number })
+      // --ready also applies to the build's own draft once it exists, so marking it ready never
+      // needs gh directly (#54). On a pull request that is already ready it changes nothing.
+      const marked = values.ready === true && open.isDraft === true
+      if (marked) {
+        try {
+          gh(root, io.env, ['pr', 'ready', String(open.number)])
+        } catch (error) {
+          const detail = String((error as { stderr?: unknown }).stderr ?? '').trim()
+          throw new CliError(
+            `gh could not mark ${open.url} ready for review${detail ? `: ${detail}` : '.'}`,
+            EXIT.refused,
+            `wl pr ${run.slug} --ready, once the cause is fixed.`,
+          )
+        }
+        appendEvent(store, run.id, root, { type: 'pr.ready', url: open.url, number: open.number })
+      }
+      const draft = marked ? false : (open.isDraft ?? null)
       if (values.json)
         printJson(io, 'wholeloop/pr@1', {
           url: open.url,
           number: open.number,
-          draft: null,
+          draft,
           existing: true,
         })
-      else io.out(`A pull request is already open: ${open.url}`)
+      else
+        io.out(
+          marked
+            ? `Marked the pull request ready for review: ${open.url}`
+            : `A pull request is already open${draft === false ? ' and ready for review' : draft ? ' as a draft' : ''}: ${open.url}${draft ? `\nTo mark it ready, run wl pr ${run.slug} --ready.` : ''}`,
+        )
       return EXIT.ok
     }
 

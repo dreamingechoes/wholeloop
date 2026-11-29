@@ -50,7 +50,8 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
    `wl build commit <slug> --message "<type>(<scope>): <description>" --why "<paragraph>"`
 
-   Then tell the person they can open a pull request with `wl pr <slug>`.
+   Then tell the person they can open a draft pull request with `wl pr <slug>`. Add `--ready`
+   when they want it ready for review; on a draft that is already open, it marks it ready.
 
 ## Do not
 

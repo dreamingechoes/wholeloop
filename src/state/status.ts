@@ -11,6 +11,8 @@ import { storeRoot } from './location.js'
 import type { Phase, RunState } from './project.js'
 import { listRuns } from './runs.js'
 
+const USAGE = 'wl status [--all] [--json]'
+
 export type StatusPhase = Phase | 'missing'
 export type StatusRun = Omit<RunState, 'phase'> & { phase: StatusPhase }
 
@@ -61,12 +63,9 @@ export function formatRuns(runs: StatusRun[], grouped: boolean): string {
 
 export const statusCommand: Command = {
   summary: 'Show where each piece of work is',
+  usage: [USAGE],
   async run(args, io) {
-    const { values } = parse(
-      args,
-      { all: { type: 'boolean' }, json: { type: 'boolean' } },
-      'wl status [--all] [--json]',
-    )
+    const { values } = parse(args, { all: { type: 'boolean' }, json: { type: 'boolean' } }, USAGE)
     const store = storeRoot(io.env)
     const root = values.all ? null : repoRoot(io.cwd)
     const all = values.all === true || root === null

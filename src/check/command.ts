@@ -14,6 +14,7 @@ const NO_CHECKS_NEXT =
   'ask the person which command proves a change works, then declare it, for example: wl config add-check test "npm test"'
 const noChecks = () => new CliError('No checks found.', EXIT.refused, NO_CHECKS_NEXT)
 export const NO_CHECKS = formatError(noChecks())
+const USAGE = 'wl check [--list] [--bail] [--timeout <seconds>] [--json] [--for <slug>]'
 const FAILURE_LINE_BUDGET = 30
 const DEFAULT_TIMEOUT_SECONDS = 600
 
@@ -114,6 +115,7 @@ export async function runRepositoryChecks(
 
 export const checkCommand: Command = {
   summary: "Run the repository's own checks and summarise failures",
+  usage: [USAGE],
   async run(args, io) {
     const { values } = parse(
       args,
@@ -124,7 +126,7 @@ export const checkCommand: Command = {
         json: { type: 'boolean' },
         for: { type: 'string' },
       },
-      'wl check [--list] [--bail] [--timeout <seconds>] [--json] [--for <slug>]',
+      USAGE,
     )
     // Imported here rather than at the top: the build module itself depends on this one.
     if (values.for)

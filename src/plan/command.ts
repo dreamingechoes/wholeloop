@@ -172,6 +172,7 @@ async function approve(args: string[], io: Io): Promise<number> {
 
 export const planCommand: Command = {
   summary: 'Start a spec for an idea, or approve it',
+  usage: [START_USAGE, 'wl plan approve <slug> [--json]'],
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub === 'start') return start(rest, io)
