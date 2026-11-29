@@ -1,6 +1,7 @@
 // wl plan start | approve: create a spec for an idea and record the person's approval (#9).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { ADAPTERS } from '../../adapters/index.js'
 import { requireRoot } from '../check/command.js'
 import { detectChecks } from '../check/detect.js'
 import { parse } from '../cli/args.js'
@@ -52,7 +53,11 @@ async function start(args: string[], io: Io): Promise<number> {
   } catch {
     // A broken config is reported by wl check; planning can still go ahead.
   }
-  const guidance = ['AGENTS.md', 'CLAUDE.md'].find((name) => existsSync(join(root, name))) ?? null
+  const names = [
+    'AGENTS.md',
+    ...Object.values(ADAPTERS).flatMap((adapter) => adapter.guidanceFiles),
+  ]
+  const guidance = names.find((name) => existsSync(join(root, name))) ?? null
   if (values.json) {
     printJson(io, 'wholeloop/plan-start@1', { run, slug, spec: file, checks, guidance })
     return EXIT.ok
