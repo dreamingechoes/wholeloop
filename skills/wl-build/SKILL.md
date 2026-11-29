@@ -1,0 +1,53 @@
+---
+name: wl-build
+description: Implement an approved wholeloop spec on its own branch, using the project's own checks as the only proof that it works, then commit exactly what passed once the person approves. Use when the person runs /wl-build <slug>.
+---
+
+# Build an approved spec
+
+You implement an approved spec. The project's checks, run through `wl`, decide whether the change
+works; your own judgement never counts as proof. `wl` owns the branch, the attempt limit and the
+commit.
+
+Run every `wl` command exactly as shown: one plain command, no pipes, no `cd`, no `&&`.
+
+## Steps
+
+1. Start the build:
+
+   `wl build start <slug>`
+
+   If it refuses, tell the person why, quoting its message, and stop.
+
+2. Read the spec at `.wholeloop/work/<slug>/spec.md`, then only the files the change needs.
+
+3. Implement the change with your editing tool, including every test the spec's Checks section
+   asks for. Keep the change as small as the spec allows; do not refactor unrelated code.
+
+4. Run the checks as one attempt:
+
+   `wl check --for <slug>`
+
+   If it fails, read its summary, fix the cause in the code (never by weakening a test the spec
+   relies on), and run it again. Repeat until it passes. If `wl` says the attempt limit is
+   reached, stop and show the person the last summary.
+
+5. When the checks pass, run:
+
+   `wl build finish <slug>`
+
+   Show the person its output and a short description of what you changed and why. Ask them to
+   approve the result or ask for changes. If they ask for changes, make them and go back to
+   step 4: any edit after a check needs a new check.
+
+6. When they approve, commit with a Conventional Commit subject that describes the change:
+
+   `wl build commit <slug> --message "<type>(<scope>): <description>"`
+
+   Then tell the person they can open a pull request with `wl pr <slug>`.
+
+## Do not
+
+- Do not say the change works, passes or is done unless `wl build finish` says so.
+- Do not commit, push or switch branches yourself; `wl` does that.
+- Do not edit the spec. If it is wrong or incomplete, stop and tell the person.

@@ -1,0 +1,178 @@
+// wl build start | finish | commit: the build half of the loop (#10). The agent edits files; these
+// commands own the branch, the limits and the commit, and report only recorded results.
+
+import { detectOrRefuse } from '../check/command.js'
+import { parse } from '../cli/args.js'
+import type { Command } from '../cli/commands.js'
+import { CliError, EXIT } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
+import { printJson } from '../cli/output.js'
+import { parseSpec } from '../plan/spec.js'
+import { branchExists, currentBranch, defaultBranch, git, isClean } from '../shared/git.js'
+import { appendEvent, readRunFile } from '../state/store.js'
+import { loadRun, requireApprovedSpec } from './context.js'
+import { commitMessage, subjectProblem } from './message.js'
+import { commitTree, workingTree } from './tree.js'
+
+const USAGE =
+  'wl build start <slug> [--limit <n>] | wl build finish <slug> | wl build commit <slug> --message "<subject>"'
+const DEFAULT_LIMIT = 3
+
+async function start(args: string[], io: Io): Promise<number> {
+  const { values, positionals } = parse(
+    args,
+    { limit: { type: 'string' }, json: { type: 'boolean' } },
+    USAGE,
+    true,
+  )
+  const context = loadRun(io, positionals[0], USAGE)
+  const { root, store, run } = context
+  if (run.phase === 'committed' || run.phase === 'in review')
+    throw new CliError(
+      `${run.slug} is already committed. Open a pull request with wl pr ${run.slug}.`,
+      EXIT.refused,
+    )
+  requireApprovedSpec(context)
+  const limit = values.limit === undefined ? (run.limit ?? DEFAULT_LIMIT) : Number(values.limit)
+  if (!Number.isInteger(limit) || limit < 1)
+    throw new CliError('--limit needs a whole number of attempts, 1 or more.', EXIT.usage)
+
+  const branch = `wl/${run.slug}`
+  const here = currentBranch(root)
+  const base = defaultBranch(root)
+  if (here !== branch && here !== base)
+    throw new CliError(`Switch to ${base} or ${branch} before building ${run.slug}.`, EXIT.refused)
+  if (here !== branch && !isClean(root))
+    throw new CliError(
+      'Commit or stash your uncommitted changes before starting a build.',
+      EXIT.refused,
+    )
+
+  const resuming = branchExists(root, branch)
+  if (here !== branch)
+    git(root, resuming ? ['switch', '--quiet', branch] : ['switch', '--quiet', '--create', branch])
+  const changedLimit = run.limit !== null && limit !== run.limit
+  if (!run.branch || changedLimit)
+    appendEvent(store, run.id, root, {
+      type: 'build.started',
+      branch,
+      base: run.base ?? git(root, ['rev-parse', base]),
+      limit,
+    })
+  const checks = detectOrRefuse(root).checks
+  const payload = {
+    run: run.id,
+    slug: run.slug,
+    branch,
+    limit,
+    attempts: run.attempts,
+    resumed: Boolean(run.branch),
+  }
+  if (values.json) printJson(io, 'wholeloop/build-start@1', payload)
+  else
+    io.out(
+      [
+        `${run.branch ? 'Resumed' : 'Started'} ${run.slug} on ${branch}.`,
+        `Spec: .wholeloop/work/${run.slug}/spec.md`,
+        `Checks: ${checks.map((check) => check.name).join(', ')}`,
+        `Attempts: ${run.attempts} of ${limit} used. Check with wl check --for ${run.slug}.`,
+      ].join('\n'),
+    )
+  return EXIT.ok
+}
+
+async function finish(args: string[], io: Io): Promise<number> {
+  const { values, positionals } = parse(args, { json: { type: 'boolean' } }, USAGE, true)
+  const { root, run } = loadRun(io, positionals[0], USAGE)
+  if (!run.branch || !run.base)
+    throw new CliError(`No build for ${run.slug}. Run wl build start ${run.slug}.`, EXIT.refused)
+  const last = run.lastCheck
+  const changedSince = last ? workingTree(root) !== last.tree : false
+  const diff = git(root, ['diff', '--stat', run.base])
+  const passed = Boolean(last?.passed) && !changedSince
+  if (values.json) {
+    printJson(io, 'wholeloop/build-finish@1', {
+      run: run.id,
+      slug: run.slug,
+      passed,
+      changedSinceCheck: changedSince,
+      attempts: run.attempts,
+      limit: run.limit,
+      lastCheck: last,
+      diffStat: diff,
+    })
+    return passed ? EXIT.ok : EXIT.negative
+  }
+  const lines = [
+    last
+      ? `Last check (attempt ${last.attempt} of ${run.limit}): ${last.checks
+          .map((check) => `${check.passed ? '✓' : '✗'} ${check.name}`)
+          .join('  ')}`
+      : 'No checks recorded yet. Run wl check --for ' + run.slug + '.',
+    ...(changedSince
+      ? [`Files changed after the last check. Run wl check --for ${run.slug} again.`]
+      : []),
+    diff || 'No changes against the base.',
+    passed
+      ? `Ready to commit once the person approves: wl build commit ${run.slug} --message "<subject>"`
+      : 'Not ready to commit.',
+  ]
+  io.out(lines.join('\n'))
+  return passed ? EXIT.ok : EXIT.negative
+}
+
+async function commit(args: string[], io: Io): Promise<number> {
+  const { values, positionals } = parse(
+    args,
+    { message: { type: 'string' }, json: { type: 'boolean' } },
+    USAGE,
+    true,
+  )
+  const { root, store, run } = loadRun(io, positionals[0], USAGE)
+  const subject = values.message?.trim() ?? ''
+  const problem = subjectProblem(subject)
+  if (problem) throw new CliError(problem, EXIT.refused)
+  if (run.phase === 'committed' || run.phase === 'in review')
+    throw new CliError(`${run.slug} is already committed.`, EXIT.refused)
+  if (!run.branch || currentBranch(root) !== run.branch)
+    throw new CliError(`Switch to the build branch of ${run.slug} first.`, EXIT.refused)
+  const last = run.lastCheck
+  if (!last?.passed)
+    throw new CliError(
+      `The last recorded check for ${run.slug} did not pass. Run wl check --for ${run.slug}.`,
+      EXIT.refused,
+    )
+  const tree = workingTree(root)
+  if (tree !== last.tree)
+    throw new CliError(
+      `Files changed after the last check. Run wl check --for ${run.slug} again.`,
+      EXIT.refused,
+    )
+  const spec = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '')
+  const message = commitMessage(
+    subject,
+    spec.sections.get('Goal') ?? '',
+    last.checks.map((check) => check.name).join(', '),
+    `${last.attempt} of ${run.limit}`,
+  )
+  const sha = commitTree(root, tree, message)
+  appendEvent(store, run.id, root, { type: 'build.committed', commit: sha })
+  if (values.json)
+    printJson(io, 'wholeloop/build-commit@1', { run: run.id, slug: run.slug, commit: sha })
+  else
+    io.out(
+      `Committed ${sha.slice(0, 7)} on ${run.branch}. Open a pull request with wl pr ${run.slug}.`,
+    )
+  return EXIT.ok
+}
+
+export const buildCommand: Command = {
+  summary: 'Start, finish or commit the build of an approved spec',
+  async run(args, io) {
+    const [sub, ...rest] = args
+    if (sub === 'start') return start(rest, io)
+    if (sub === 'finish') return finish(rest, io)
+    if (sub === 'commit') return commit(rest, io)
+    throw new CliError(`Usage: ${USAGE}`, EXIT.usage)
+  },
+}
