@@ -65,6 +65,34 @@ describe('a follow-up on a committed build', () => {
     expect(sh(remote, 'git', ['rev-parse', `fix/${SLUG}`])).toBe(second)
     expect(createCalls(gh.log)).toHaveLength(1)
     expect(state()?.phase).toBe('in review')
+
+    // The description now describes the build as it stands (#82).
+    const body = readFileSync(join(gh.bin, 'edited.md'), 'utf8')
+    expect(body).toContain('- `titles.test.js`: modified, +2')
+    expect(body).toContain(
+      `## Follow-ups\nCommits after the first one, each through the same checks and criteria:\n- ${second.slice(0, 7)} test(titles): cover long runs\n`,
+    )
+    expect(body).toContain('Passed on attempt 1 of 3 of follow-up 1.')
+  })
+
+  it('says how to retry when the description cannot be updated, keeping the push', async () => {
+    const { repo, remote, io, state } = await reopened()
+    writeFileSync(join(repo, 'NOTES.md'), 'Follow-up.\n')
+    expect(await run(['check', '--for', SLUG], io())).toBe(0)
+    expect(await run(['build', 'commit', SLUG, '--message', 'docs(titles): add notes'], io())).toBe(
+      0,
+    )
+    const out = io({ FAKE_GH_EXISTING: OPEN, FAKE_GH_EDIT: 'fail' })
+    expect(await run(['pr', SLUG], out)).toBe(3)
+    expect(out.stderr.join('')).toBe(
+      `The follow-up is on https://github.com/example/fixture/pull/7, but gh could not update its description: HTTP 502: Bad Gateway\nNext: wl pr ${SLUG}, once the cause is fixed, to update it.`,
+    )
+    expect(sh(remote, 'git', ['rev-parse', `fix/${SLUG}`])).toBe(
+      sh(repo, 'git', ['rev-parse', 'HEAD']),
+    )
+    expect(state()?.phase).toBe('in review')
+    const retry = io({ FAKE_GH_EXISTING: OPEN })
+    expect(await run(['pr', SLUG], retry)).toBe(0)
   })
 
   it('gets its own attempts, even when the build used every one', async () => {

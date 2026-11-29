@@ -17,6 +17,8 @@ export interface PullRequest {
   attention?: Attention[]
   /** Commits wl made on the branch before the change, such as the one declaring the checks. */
   setup?: Commit[]
+  /** Follow-up commits after the first build commit, oldest first (#76, #82). */
+  followUps?: Commit[]
 }
 
 const STATUS: Record<string, string> = {
@@ -98,11 +100,18 @@ function legacyCriteria(spec: Spec): string[] {
 
 function attempts(run: RunState): string {
   const last = run.history.at(-1)
+  // A follow-up counts its attempts afresh (#83), so each part speaks of its own.
+  const label = (followUp: number) => (followUp ? ` of follow-up ${followUp}` : '')
   const failed = run.history
     .filter((attempt) => !attempt.passed)
-    .map((attempt) => `Attempt ${attempt.attempt} failed: ${attempt.failing.join(', ')}.`)
+    .map(
+      (attempt) =>
+        `Attempt ${attempt.attempt}${label(attempt.followUp)} failed: ${attempt.failing.join(', ')}.`,
+    )
   return [
-    last ? `Passed on attempt ${last.attempt} of ${run.limit ?? last.attempt}.` : '',
+    last
+      ? `Passed on attempt ${last.attempt} of ${run.limit ?? last.attempt}${label(last.followUp)}.`
+      : '',
     ...failed,
     run.baseline?.passed ? 'The base passed the same checks before the change.' : '',
   ]
@@ -138,6 +147,7 @@ export function pullRequestBody({
   others,
   attention = [],
   setup = [],
+  followUps = [],
 }: PullRequest): string {
   const checks = run.lastCheck?.checks ?? []
   const differences = spec.sections.get(DIFFERENCES)?.trim()
@@ -164,6 +174,14 @@ export function pullRequestBody({
     '',
     attempts(run),
     '',
+    ...(followUps.length
+      ? [
+          '## Follow-ups',
+          'Commits after the first one, each through the same checks and criteria:',
+          ...followUps.map((commit) => `- ${commit.sha.slice(0, 7)} ${commit.subject}`),
+          '',
+        ]
+      : []),
     ...(setup.length
       ? [
           '## Set up by wl',
