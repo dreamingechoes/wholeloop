@@ -13,6 +13,7 @@ import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { parseSpec } from '../plan/spec.js'
 import { defaultBranch, git, isClean, remoteUrl } from '../shared/git.js'
+import type { RunState } from '../state/project.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { pullRequestBody } from './body.js'
 
@@ -47,6 +48,49 @@ function resolve(root: string, revision: string): string | null {
     return git(root, ['rev-parse', '--verify', '--quiet', revision])
   } catch {
     return null
+  }
+}
+
+/** The description of the build's pull request, from the base to the latest build commit. */
+function buildBody(root: string, store: string, run: RunState, head: string): string {
+  const specText = readRunFile(store, run.id, 'spec.md') ?? ''
+  const first = run.buildCommits[0] ?? head
+  const build = { ...run, commit: head }
+  const subject = (sha: string) => git(root, ['log', '-1', '--format=%s', sha])
+  return pullRequestBody({
+    spec: parseSpec(specText),
+    specText,
+    run: build,
+    files: treeChanges(root, `${first}^`, head).files,
+    others: otherCommits(root, build, head),
+    attention: attentionBetween(root, `${first}^`, head, specText),
+    setup: setupCommits(root, run.setupCommits, head),
+    followUps: run.buildCommits.slice(1).map((sha) => ({ sha, subject: subject(sha) })),
+  })
+}
+
+function refreshBody(
+  root: string,
+  store: string,
+  run: RunState,
+  head: string,
+  open: { url: string; number: number },
+  io: Io,
+): void {
+  const dir = mkdtempSync(join(tmpdir(), 'wl-pr-'))
+  try {
+    const bodyFile = join(dir, 'body.md')
+    writeFileSync(bodyFile, buildBody(root, store, run, head))
+    gh(root, io.env, ['pr', 'edit', String(open.number), '--body-file', bodyFile])
+  } catch (error) {
+    const detail = String((error as { stderr?: unknown }).stderr ?? '').trim()
+    throw new CliError(
+      `The follow-up is on ${open.url}, but gh could not update its description${detail ? `: ${detail}` : '.'}`,
+      EXIT.refused,
+      `wl pr ${run.slug}, once the cause is fixed, to update it.`,
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
   }
 }
 
@@ -157,6 +201,9 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
           commit: head,
         })
       }
+      // Once a build has follow-ups, the description is rebuilt so it describes the build as it
+      // now stands. Running wl pr again retries it after a failure (#82).
+      if (run.buildCommits.length > 1) refreshBody(root, store, run, head, open, io)
       // --ready also applies to the build's own draft once it exists, so marking it ready never
       // needs gh directly (#54). On a pull request that is already ready it changes nothing.
       const marked = values.ready === true && open.isDraft === true
@@ -194,24 +241,10 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
     }
 
     pushBranch(root, branch)
-    const specText = readRunFile(store, run.id, 'spec.md') ?? ''
-    const spec = parseSpec(specText)
     const dir = mkdtempSync(join(tmpdir(), 'wl-pr-'))
     try {
       const bodyFile = join(dir, 'body.md')
-      const build = { ...run, commit: head }
-      writeFileSync(
-        bodyFile,
-        pullRequestBody({
-          spec,
-          specText,
-          run: build,
-          files: treeChanges(root, `${head}^`, head).files,
-          others: otherCommits(root, build, head),
-          attention: attentionBetween(root, `${head}^`, head, specText),
-          setup: setupCommits(root, run.setupCommits, head),
-        }),
-      )
+      writeFileSync(bodyFile, buildBody(root, store, run, head))
       let created: string
       try {
         created = gh(root, io.env, [
