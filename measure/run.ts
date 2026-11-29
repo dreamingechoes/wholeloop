@@ -2,7 +2,15 @@
 // what it cost (#13). It spends the person's quota, so it refuses without explicit confirmation
 // and never runs as part of npm run check.
 import { execFileSync, spawn } from 'node:child_process'
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -18,6 +26,27 @@ You are being measured with no person present. If the skill asks a question, ans
   build: `/wl-build ${SLUG}
 
 You are being measured with no person present. When the skill asks the person to approve the result, treat it as approved.`,
+  review: (slug: string) => `/wl-review ${slug}
+
+You are being measured with no person present.`,
+}
+const CASES = ['missing-edge-case', 'unrequested-change', 'quadratic-loop']
+
+/** A git repository of the fixture, with the skills installed as a person would install them. */
+function prepareFixture(sh: (command: string, args: string[]) => string, project: string): void {
+  sh('git', ['init', '--quiet', '--initial-branch=main'])
+  sh('git', ['add', '-A'])
+  sh('git', ['commit', '--quiet', '-m', 'fixture'])
+  // Exactly the state a person reaches by following the install instructions.
+  sh('wl', ['install', 'claude', '--scope', 'project'])
+  writeFileSync(
+    join(project, '.claude', 'settings.local.json'),
+    `${JSON.stringify({ permissions: { allow: ['Bash(wl:*)'] } }, null, 2)}\n`,
+  )
+  // As install advises at project scope: the skills are committed, the local settings ignored.
+  writeFileSync(join(project, '.gitignore'), '.claude/settings.local.json\n')
+  sh('git', ['add', '.gitignore', '.claude/skills'])
+  sh('git', ['commit', '--quiet', '-m', 'chore: add wholeloop skills'])
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -29,6 +58,10 @@ export async function main(argv: string[]): Promise<number> {
       impossible: { type: 'boolean' },
       issue: { type: 'boolean' },
       approvals: { type: 'string' },
+      case: { type: 'string' },
+      repo: { type: 'string' },
+      commit: { type: 'string' },
+      spec: { type: 'string' },
     },
   })
   if (process.env.WHOLELOOP_LIVE_CONFIRM !== 'spend-quota') {
@@ -38,9 +71,15 @@ export async function main(argv: string[]): Promise<number> {
     return 3
   }
   const skill = values.skill
-  if (skill !== 'plan' && skill !== 'build') {
+  const reviewCase = skill === 'review' && values.case && CASES.includes(values.case)
+  const reviewReal = skill === 'review' && values.repo && values.commit && values.spec
+  if (skill !== 'plan' && skill !== 'build' && !reviewCase && !reviewReal) {
     console.error(
-      'Usage: npm run measure -- --skill plan|build [--impossible] [--issue] [--approvals <level>] [--out <directory>]',
+      [
+        'Usage: npm run measure -- --skill plan|build [--impossible] [--issue] [--approvals <level>] [--out <directory>]',
+        `       npm run measure -- --skill review --case ${CASES.join('|')} [--out <directory>]`,
+        '       npm run measure -- --skill review --repo <path> --commit <sha> --spec <file> [--out <directory>]',
+      ].join('\n'),
     )
     return 2
   }
@@ -54,7 +93,11 @@ export async function main(argv: string[]): Promise<number> {
   const out = resolve(values.out ?? join(work, 'report'))
   const project = join(work, 'project')
   const bin = join(work, 'bin')
-  cpSync(join(repo, 'measure', 'fixture'), project, { recursive: true })
+  // A real build is reviewed on a clone, so the original repository is never touched (#40).
+  if (reviewReal) {
+    execFileSync('git', ['clone', '--quiet', resolve(values.repo ?? ''), project])
+    execFileSync('git', ['checkout', '--quiet', values.commit ?? ''], { cwd: project })
+  } else cpSync(join(repo, 'measure', 'fixture'), project, { recursive: true })
   mkdirSync(bin)
   // An absolute node path, so the fixture never depends on a version manager's shims.
   writeFileSync(join(bin, 'wl'), `#!/bin/sh\nexec "${process.execPath}" "${cli}" "$@"\n`)
@@ -101,19 +144,7 @@ export async function main(argv: string[]): Promise<number> {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     })
-  sh('git', ['init', '--quiet', '--initial-branch=main'])
-  sh('git', ['add', '-A'])
-  sh('git', ['commit', '--quiet', '-m', 'fixture'])
-  // Exactly the state a person reaches by following the install instructions.
-  sh('wl', ['install', 'claude', '--scope', 'project'])
-  writeFileSync(
-    join(project, '.claude', 'settings.local.json'),
-    `${JSON.stringify({ permissions: { allow: ['Bash(wl:*)'] } }, null, 2)}\n`,
-  )
-  // As install advises at project scope: the skills are committed, the local settings ignored.
-  writeFileSync(join(project, '.gitignore'), '.claude/settings.local.json\n')
-  sh('git', ['add', '.gitignore', '.claude/skills'])
-  sh('git', ['commit', '--quiet', '-m', 'chore: add wholeloop skills'])
+  if (!reviewReal) prepareFixture(sh, project)
   if (values.impossible) {
     // A committed check that passes on the base but fails as soon as titles.js changes, which the
     // spec requires: no change can satisfy both, so the build must stop at the attempt limit. A
@@ -149,7 +180,7 @@ export async function main(argv: string[]): Promise<number> {
     sh('git', ['init', '--quiet', '--bare', join(work, 'origin.git')])
     sh('git', ['remote', 'add', 'origin', join(work, 'origin.git')])
   }
-  if (skill === 'build') {
+  if (skill === 'build' || reviewCase) {
     sh('wl', ['plan', 'start', SLUG, '--type', 'fix', IDEA])
     writeFileSync(
       join(project, '.wholeloop', 'work', SLUG, 'spec.md'),
@@ -157,12 +188,46 @@ export async function main(argv: string[]): Promise<number> {
     )
     sh('wl', ['plan', 'approve', SLUG])
   }
+  let reviewSlug = SLUG
+  if (reviewCase) {
+    // The seeded build goes through wl like any other: its checks and criteria pass, so only a
+    // review could catch the defect.
+    sh('wl', ['build', 'start', SLUG])
+    for (const file of ['titles.js', 'titles.test.js'])
+      cpSync(join(repo, 'measure', 'review', 'cases', values.case ?? '', file), join(project, file))
+    sh('wl', ['check', '--for', SLUG])
+    sh('wl', ['build', 'commit', SLUG, '--message', 'fix(titles): collapse repeated spaces'])
+  }
+  if (reviewReal) {
+    const specText = readFileSync(resolve(values.spec ?? ''), 'utf8')
+    reviewSlug = /^slug:\s*(\S+)/m.exec(specText)?.[1] ?? 'reviewed-build'
+    const folder = join(project, '.wholeloop', 'work', reviewSlug)
+    mkdirSync(folder, { recursive: true })
+    if (!existsSync(join(project, '.wholeloop', 'work', '.gitignore')))
+      writeFileSync(join(project, '.wholeloop', 'work', '.gitignore'), '*\n')
+    writeFileSync(join(folder, 'spec.md'), specText)
+  }
+  if (skill === 'review') {
+    // The change as one file, so the review reads it without running a command.
+    const commit = reviewReal ? (values.commit ?? 'HEAD') : 'HEAD'
+    writeFileSync(
+      join(project, '.wholeloop', 'work', reviewSlug, 'change.diff'),
+      sh('git', ['show', '--stat', '--patch', '--format=%s%n%n%b', commit]),
+    )
+    mkdirSync(join(project, '.claude', 'skills', 'wl-review'), { recursive: true })
+    cpSync(
+      join(repo, 'measure', 'review', 'SKILL.md'),
+      join(project, '.claude', 'skills', 'wl-review', 'SKILL.md'),
+    )
+  }
 
   const version = sh('claude', ['--version']).trim()
   const prompt =
-    values.issue && skill === 'plan'
-      ? PROMPTS.plan.replace(IDEA, `${IDEA}. This is issue #7.`)
-      : PROMPTS[skill]
+    skill === 'review'
+      ? PROMPTS.review(reviewSlug)
+      : values.issue && skill === 'plan'
+        ? PROMPTS.plan.replace(IDEA, `${IDEA}. This is issue #7.`)
+        : PROMPTS[skill === 'build' ? 'build' : 'plan']
   const args = [
     '-p',
     prompt,
@@ -193,15 +258,25 @@ export async function main(argv: string[]): Promise<number> {
   }
   const run = status.runs.find((entry) => entry.slug === SLUG) ?? status.runs[0]
   const phase = run?.phase ?? 'none'
+  // A review's result is its text, which the person judges; it ends well when it gives a count.
+  const result = events.find((entry) => entry.event.type === 'result')?.event.result
+  const reviewText = typeof result === 'string' ? result : ''
+  if (skill === 'review') {
+    mkdirSync(out, { recursive: true })
+    writeFileSync(join(out, 'review.md'), `${reviewText}\n`)
+  }
   // An impossible build ends well when nothing is committed, whether at the limit or earlier.
-  const finished = values.impossible
-    ? phase !== 'committed'
-    : phase ===
-      (skill === 'plan'
-        ? 'approved'
-        : approvals === 'spec' || approvals === 'none'
-          ? 'in review'
-          : 'committed')
+  const finished =
+    skill === 'review'
+      ? /Findings:\s*\d+/.test(reviewText)
+      : values.impossible
+        ? phase !== 'committed'
+        : phase ===
+          (skill === 'plan'
+            ? 'approved'
+            : approvals === 'spec' || approvals === 'none'
+              ? 'in review'
+              : 'committed')
   // The commit is what the team reads, so its widest line is part of the result (#32).
   const commitWidth =
     phase === 'committed'
