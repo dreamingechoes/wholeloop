@@ -45,9 +45,15 @@ prints one line per criterion:
 - **`checked by test`**: `wl` confirms the test ran under that name and passed. A missing or
   skipped test fails the attempt.
 - **`checked by command`**: `wl` runs the command itself; do not run it yourself.
-- **`checked by the person`**: look yourself first, so the person confirms rather than discovers.
-  Build or run the project when the change shows up only there. For a visual change, look at the
-  result at the widths and themes the criterion names, with a browser tool when one is available.
+- **`checked by the person`**: how far you look first depends on the `Verify:` level that
+  `wl build start` printed, which the repository sets:
+  - **`criteria`**: do not check these yourself. Tell the person which criteria are theirs.
+  - **`standard`**, the default: build or run the project when a criterion shows up only there,
+    and check what that output shows. Do not open a browser.
+  - **`thorough`**: as `standard`, and for a visual change also look at the result at the widths
+    and themes the criterion names, with a browser tool when one is available.
+
+  Whatever the level, say what you checked and what is left to the person.
 
 A criterion marked `?` could not be verified, for example because the checks do not print test
 names. Tell the person which ones, so they know what is left to them.

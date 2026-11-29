@@ -38,7 +38,8 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    relies on), and run it again. Repeat until it passes. If `wl` says the attempt limit is
    reached, stop and show the person the last summary.
 
-5. When the checks pass, verify each criterion as the guide describes, then run:
+5. When the checks pass, verify each criterion as the guide describes for the `Verify:` level
+   `wl build start` printed, then run:
 
    `wl build finish <slug>`
 

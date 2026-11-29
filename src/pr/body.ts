@@ -118,6 +118,15 @@ const APPROVALS: Record<string, string> = {
   none: "Planned, built and opened without a person's approval, as this repository's approvals setting (none) allows. It stays a draft until a person reviews it.",
 }
 
+// How far the agent verified beyond what wl recorded (#74), so the reviewer knows what is left.
+const VERIFIED: Record<string, string> = {
+  criteria: 'criteria: the agent relied on what wl recorded and left the rest to the reviewer.',
+  standard:
+    'standard: the agent also built or ran the project where a criterion needed it, without a browser.',
+  thorough:
+    'thorough: the agent also looked at visual changes in a browser where a criterion needed it.',
+}
+
 /** The spec's own section, as the agent wrote it when the work changed the issue's terms (#53). */
 export const DIFFERENCES = 'Differences from the issue'
 
@@ -175,6 +184,7 @@ export function pullRequestBody({
       : []),
     `**Approvals:** ${APPROVALS[run.approvals ?? 'spec-and-result'] ?? APPROVALS['spec-and-result']}`,
     '',
+    ...(run.verify && VERIFIED[run.verify] ? [`**Verify:** ${VERIFIED[run.verify]}`, ''] : []),
     '<details><summary>Full spec</summary>',
     '',
     specText.trim(),

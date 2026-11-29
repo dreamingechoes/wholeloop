@@ -17,6 +17,9 @@ describe('withSetting', () => {
     ['approvals', 'spec-and-result', { approvals: 'spec-and-result' }],
     ['branch', '{issue}-{slug}', { branch: '{issue}-{slug}' }],
     ['limit', '5', { limit: 5 }],
+    ['verify', 'criteria', { verify: 'criteria' }],
+    ['verify', 'standard', { verify: 'standard' }],
+    ['verify', 'thorough', { verify: 'thorough' }],
   ])('sets %s to %s', (key, value, expected) => {
     expect(withSetting({ checks: [] }, key, value)).toEqual({ config: { checks: [], ...expected } })
   })
@@ -26,7 +29,12 @@ describe('withSetting', () => {
     ['branch', '{type}/work', 'branch must contain {slug}, such as {type}/{issue}-{slug}.'],
     ['limit', '0', 'limit must be a whole number of attempts, 1 or more.'],
     ['limit', '2.5', 'limit must be a whole number of attempts, 1 or more.'],
-    ['colour', 'blue', 'Unknown setting colour. The settings are approvals, branch, limit.'],
+    ['verify', 'browser', 'verify must be one of criteria, standard, thorough.'],
+    [
+      'colour',
+      'blue',
+      'Unknown setting colour. The settings are approvals, branch, verify, limit.',
+    ],
   ])('refuses %s %s', (key, value, problem) => {
     expect(withSetting(null, key, value)).toEqual({ problem })
   })
@@ -47,6 +55,7 @@ describe('wl config set and show', () => {
         'Settings (.wholeloop/config.json):',
         '  approvals  spec-and-result  (default)',
         '  branch     {type}/{issue}-{slug}  (default)',
+        '  verify     standard  (default)',
         '  limit      3  (default)',
         'Checks: detected from the project; declare them with wl config add-check.',
       ].join('\n'),
@@ -59,6 +68,7 @@ describe('wl config set and show', () => {
     expect(JSON.parse(json.stdout.join('')).settings).toEqual([
       { key: 'approvals', value: 'spec', source: 'file' },
       { key: 'branch', value: '{type}/{issue}-{slug}', source: 'default' },
+      { key: 'verify', value: 'standard', source: 'default' },
       { key: 'limit', value: 3, source: 'default' },
     ])
     expect(JSON.parse(readFileSync(join(dir, '.wholeloop', 'config.json'), 'utf8'))).toEqual({
@@ -72,7 +82,7 @@ describe('wl config set and show', () => {
     const [problem, next] = out.stderr.join('').split('\n')
     expect(problem).toBe('approvals must be one of spec-and-result, spec, none.')
     expect(next).toBe(
-      'Next: run it as wl config set <approvals|branch|limit> <value> [--json], where approvals is one of spec-and-result, spec, none; branch is a pattern with {slug}, and optionally {type} and {issue}; limit is a whole number of attempts, 1 or more',
+      'Next: run it as wl config set <approvals|branch|verify|limit> <value> [--json], where approvals is one of spec-and-result, spec, none; branch is a pattern with {slug}, and optionally {type} and {issue}; verify is one of criteria, standard, thorough; limit is a whole number of attempts, 1 or more',
     )
   })
 
@@ -151,6 +161,19 @@ describe('the settings in a build', () => {
     expect(await run(['pr', SLUG], context.io())).toBe(0)
     expect(readFileSync(join(context.gh.bin, 'body.md'), 'utf8')).toContain(
       "**Approvals:** The person approved the spec. The result was committed without a separate approval, as this repository's approvals setting (spec) allows, once the checks and every automatic criterion passed.",
+    )
+  })
+
+  it('records the verify level, prints it at start and states it in the pull request', async () => {
+    const context = await approved({ verify: 'criteria' })
+    const start = context.io()
+    expect(await run(['build', 'start', SLUG], start)).toBe(0)
+    expect(start.stdout.join('\n')).toContain('Approvals: spec-and-result\nVerify: criteria')
+    expect(context.state()?.verify).toBe('criteria')
+    await commitBuild(context)
+    expect(await run(['pr', SLUG], context.io())).toBe(0)
+    expect(readFileSync(join(context.gh.bin, 'body.md'), 'utf8')).toContain(
+      '**Verify:** criteria: the agent relied on what wl recorded and left the rest to the reviewer.',
     )
   })
 

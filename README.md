@@ -111,6 +111,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | --- | --- | --- |
 | `approvals` | `spec-and-result` | How often the loop stops for the person |
 | `branch` | `{type}/{issue}-{slug}` | The branch name for each build |
+| `verify` | `standard` | How far the agent checks the person's criteria before handing over: `criteria` (not at all), `standard` (builds or runs the project, no browser) or `thorough` (also a browser for visual changes) |
 | `limit` | `3` | Attempts per build, unless `wl build start --limit` says otherwise |
 
 The approvals levels:

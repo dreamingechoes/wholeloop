@@ -35,6 +35,7 @@ const run: RunState = {
   attempts: 1,
   limit: 3,
   approvals: null,
+  verify: null,
   lastCheck: {
     attempt: 1,
     passed: true,
