@@ -111,6 +111,7 @@ describe('wl plan start', () => {
       'Branch: feat/collapse-spaces-in-titles',
       'Checks: test (npm run test)',
       'Guidance: AGENTS.md',
+      'Approvals: spec-and-result',
       'Next: write the spec at that path, ask the person to approve it, then run wl plan approve collapse-spaces-in-titles',
     ])
     const [runId] = readdirRuns(store)

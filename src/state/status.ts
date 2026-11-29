@@ -20,6 +20,10 @@ export function statusRuns(runs: RunState[], exists: (path: string) => boolean):
   return runs.map((run) => (exists(run.repo) ? run : { ...run, phase: 'missing' }))
 }
 
+// The default needs no mention; a lighter level is worth seeing next to the work it applies to.
+const approvalsNote = (run: StatusRun) =>
+  run.approvals && run.approvals !== 'spec-and-result' ? ` (approvals: ${run.approvals})` : ''
+
 export function describe(run: StatusRun): string {
   const failing = run.lastCheck?.checks.filter((check) => !check.passed).map((check) => check.name)
   const attempt = `attempt ${run.attempts} of ${run.limit ?? '?'}`
@@ -29,16 +33,16 @@ export function describe(run: StatusRun): string {
     case 'approved':
       return `ready to build: /wl-build ${run.slug}`
     case 'building':
-      if (!run.lastCheck) return 'implementing, no checks run yet'
+      if (!run.lastCheck) return `implementing, no checks run yet${approvalsNote(run)}`
       return run.lastCheck.passed
-        ? `${attempt}, checks passing`
-        : `${attempt}, ${failing?.join(', ') || 'checks'} failing`
+        ? `${attempt}, checks passing${approvalsNote(run)}`
+        : `${attempt}, ${failing?.join(', ') || 'checks'} failing${approvalsNote(run)}`
     case 'blocked':
       return `attempt limit reached, ${failing?.join(', ') || 'checks'} failing`
     case 'committed':
-      return `commit ${run.commit?.slice(0, 7)}, ready for a pull request: wl pr ${run.slug}`
+      return `commit ${run.commit?.slice(0, 7)}, ready for a pull request: wl pr ${run.slug}${approvalsNote(run)}`
     case 'in review':
-      return run.pr?.url ?? 'pull request open'
+      return `${run.pr?.url ?? 'pull request open'}${approvalsNote(run)}`
     case 'missing':
       return 'repository not found'
   }

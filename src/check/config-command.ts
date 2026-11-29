@@ -1,55 +1,136 @@
-// wl config add-check: declare a check in .wholeloop/config.json without writing JSON by hand (#27).
+// wl config: declare checks and set preferences in .wholeloop/config.json without writing JSON by
+// hand (#27, #56). Every preference has a default; a repository only stores what it changes.
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import { branchName } from '../plan/naming.js'
+import { validBranchName } from '../shared/git.js'
 import { requireRoot } from './command.js'
-import { CONFIG_PATH, configuredChecks, readConfig, withCheck, writeConfig } from './config.js'
+import {
+  CONFIG_PATH,
+  type Config,
+  configuredChecks,
+  readConfig,
+  SETTING_KEYS,
+  SETTINGS,
+  settingValues,
+  withCheck,
+  withSetting,
+  writeConfig,
+} from './config.js'
 
-const USAGE = 'wl config add-check <name> "<command>" [--replace] [--json]'
+const ADD_CHECK = 'wl config add-check <name> "<command>" [--replace] [--json]'
+const SET = `wl config set <${SETTING_KEYS.join('|')}> <value> [--json]`
+const SHOW = 'wl config show [--json]'
+
+function current(root: string): Config | null {
+  try {
+    const config = readConfig(root)
+    configuredChecks(config)
+    return config
+  } catch (error) {
+    throw new CliError(
+      error instanceof Error ? error.message : String(error),
+      EXIT.refused,
+      `ask the person to fix ${CONFIG_PATH}.`,
+    )
+  }
+}
+
+function show(io: Io, config: Config | null, json: boolean | undefined): number {
+  const settings = settingValues(config)
+  const checks = configuredChecks(config) ?? []
+  if (json) {
+    printJson(io, 'wholeloop/config@1', { file: CONFIG_PATH, settings, checks })
+    return EXIT.ok
+  }
+  const width = Math.max(...SETTING_KEYS.map((key) => key.length))
+  io.out(
+    [
+      `Settings (${CONFIG_PATH}):`,
+      ...settings.map(
+        ({ key, value, source }) =>
+          `  ${key.padEnd(width)}  ${value}${source === 'default' ? '  (default)' : ''}`,
+      ),
+      checks.length
+        ? `Checks:\n${checks.map((check) => `  ${check.name}: ${check.command}`).join('\n')}`
+        : 'Checks: detected from the project; declare them with wl config add-check.',
+    ].join('\n'),
+  )
+  return EXIT.ok
+}
+
+async function addCheck(args: string[], io: Io): Promise<number> {
+  const { values, positionals } = parse(
+    args,
+    { replace: { type: 'boolean' }, json: { type: 'boolean' } },
+    ADD_CHECK,
+    true,
+  )
+  const [name, command, ...extra] = positionals
+  if (!name || command === undefined || extra.length)
+    throw usageError('Name the check and quote its command.', ADD_CHECK)
+  const root = requireRoot(io.cwd)
+  const result = withCheck(current(root), { name, command }, values.replace === true)
+  if ('problem' in result)
+    throw new CliError(result.problem, EXIT.refused, `run it as ${ADD_CHECK}`)
+  writeConfig(root, result.config)
+  const checks = configuredChecks(result.config) ?? []
+  if (values.json) {
+    printJson(io, 'wholeloop/config@1', { file: CONFIG_PATH, checks })
+    return EXIT.ok
+  }
+  io.out(
+    [
+      `Checks in ${CONFIG_PATH}:`,
+      ...checks.map((check) => `  ${check.name}: ${check.command}`),
+      'wl build start commits this file on its own before the build when it is the only change.',
+    ].join('\n'),
+  )
+  return EXIT.ok
+}
+
+async function set(args: string[], io: Io): Promise<number> {
+  const { values, positionals } = parse(args, { json: { type: 'boolean' } }, SET, true)
+  const [key, value, ...extra] = positionals
+  if (!key || value === undefined || extra.length)
+    throw usageError('Name the setting and its value.', SET)
+  const root = requireRoot(io.cwd)
+  const result = withSetting(current(root), key, value)
+  if ('problem' in result)
+    throw new CliError(
+      result.problem,
+      EXIT.refused,
+      `run it as ${SET}, where ${SETTING_KEYS.map((name) => `${name} is ${SETTINGS[name].help}`).join('; ')}`,
+    )
+  // A pattern can only be judged by git, on the names it produces, with and without an issue.
+  if (key === 'branch')
+    for (const issue of [42, null]) {
+      const name = branchName(value, { slug: 'example-work', type: 'feat', issue })
+      if (!validBranchName(root, name))
+        throw new CliError(
+          `The pattern gives "${name}", which git does not accept as a branch name.`,
+          EXIT.refused,
+          `run it as ${SET} with a pattern such as {type}/{issue}-{slug}`,
+        )
+    }
+  writeConfig(root, result.config)
+  return show(io, result.config, values.json)
+}
 
 export const configCommand: Command = {
-  summary: 'Declare the checks that prove a change works',
-  usage: [USAGE],
+  summary: 'Declare the checks and set the preferences for this repository',
+  usage: [ADD_CHECK, SET, SHOW],
   async run(args, io) {
     const [sub, ...rest] = args
-    if (sub !== 'add-check') throw usageError('Choose add-check.', USAGE)
-    const { values, positionals } = parse(
-      rest,
-      { replace: { type: 'boolean' }, json: { type: 'boolean' } },
-      USAGE,
-      true,
-    )
-    const [name, command, ...extra] = positionals
-    if (!name || command === undefined || extra.length)
-      throw usageError('Name the check and quote its command.', USAGE)
-    const root = requireRoot(io.cwd)
-    let current: ReturnType<typeof readConfig>
-    try {
-      current = readConfig(root)
-      configuredChecks(current)
-    } catch (error) {
-      throw new CliError(
-        error instanceof Error ? error.message : String(error),
-        EXIT.refused,
-        `ask the person to fix ${CONFIG_PATH}.`,
-      )
+    if (sub === 'add-check') return addCheck(rest, io)
+    if (sub === 'set') return set(rest, io)
+    if (sub === 'show') {
+      const { values } = parse(rest, { json: { type: 'boolean' } }, SHOW)
+      return show(io, current(requireRoot(io.cwd)), values.json)
     }
-    const result = withCheck(current, { name, command }, values.replace === true)
-    if ('problem' in result) throw new CliError(result.problem, EXIT.refused, `run it as ${USAGE}`)
-    writeConfig(root, result.config)
-    const checks = configuredChecks(result.config) ?? []
-    if (values.json) {
-      printJson(io, 'wholeloop/config@1', { file: CONFIG_PATH, checks })
-      return EXIT.ok
-    }
-    io.out(
-      [
-        `Checks in ${CONFIG_PATH}:`,
-        ...checks.map((check) => `  ${check.name}: ${check.command}`),
-        'wl build start commits this file on its own before the build when it is the only change.',
-      ].join('\n'),
-    )
-    return EXIT.ok
+    throw usageError('Choose add-check, set or show.', [ADD_CHECK, SET, SHOW].join(' | '))
   },
 }

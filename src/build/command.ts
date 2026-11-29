@@ -2,7 +2,15 @@
 // commands own the branch, the limits and the commit, and report only recorded results.
 
 import { detectOrRefuse } from '../check/command.js'
-import { branchPattern, type Check, CONFIG_PATH, readConfig } from '../check/config.js'
+import {
+  approvalsLevel,
+  attemptLimit,
+  branchPattern,
+  type Check,
+  CONFIG_PATH,
+  type Config,
+  readConfig,
+} from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
@@ -46,7 +54,12 @@ async function start(args: string[], io: Io): Promise<number> {
   if (run.phase === 'committed' || run.phase === 'in review')
     throw new CliError(`${run.slug} is already committed.`, EXIT.refused, `wl pr ${run.slug}`)
   requireApprovedSpec(context)
-  const limit = values.limit === undefined ? (run.limit ?? DEFAULT_LIMIT) : Number(values.limit)
+  const settings = configOrNull(root)
+  const limit =
+    values.limit === undefined
+      ? (run.limit ?? attemptLimit(settings) ?? DEFAULT_LIMIT)
+      : Number(values.limit)
+  const approvals = run.approvals ?? approvalsLevel(settings)
   if (!Number.isInteger(limit) || limit < 1)
     throw usageError('--limit needs a whole number of attempts, 1 or more.', START_USAGE)
 
@@ -90,6 +103,7 @@ async function start(args: string[], io: Io): Promise<number> {
       branch,
       base: run.base ?? git(root, ['rev-parse', base]),
       limit,
+      approvals,
       ...(configCommit ? { setupCommit: configCommit } : {}),
     })
   const payload = {
@@ -100,6 +114,7 @@ async function start(args: string[], io: Io): Promise<number> {
     attempts: run.attempts,
     resumed: Boolean(run.branch),
     configCommit,
+    approvals,
     baseline: baseCheck?.baseline ?? null,
   }
   if (values.json) printJson(io, 'wholeloop/build-start@1', payload)
@@ -114,9 +129,19 @@ async function start(args: string[], io: Io): Promise<number> {
         `Checks: ${checks.map((check) => check.name).join(', ')}`,
         ...(baseCheck ? [describeBaseline(baseCheck.baseline, baseCheck.reused)] : []),
         `Attempts: ${run.attempts} of ${limit} used. Check with wl check --for ${run.slug}.`,
+        `Approvals: ${approvals}`,
       ].join('\n'),
     )
   return EXIT.ok
+}
+
+/** The repository's config, or null when it is missing or unreadable; detection reports why. */
+function configOrNull(root: string): Config | null {
+  try {
+    return readConfig(root)
+  } catch {
+    return null
+  }
 }
 
 /** The branch for a new build, from the project's pattern; refuses a name git would reject. */
