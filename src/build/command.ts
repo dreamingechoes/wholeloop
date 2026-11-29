@@ -20,8 +20,9 @@ import {
 } from '../shared/git.js'
 import type { RunState } from '../state/project.js'
 import { appendEvent, readRunFile } from '../state/store.js'
+import { formatAttention } from './attention.js'
 import { checkBase, describeBaseline } from './baseline.js'
-import { otherCommits, treeChanges } from './changes.js'
+import { attentionBetween, otherCommits, treeChanges } from './changes.js'
 import { loadRun, type RunContext, requireApprovedSpec } from './context.js'
 import { formatCriteria } from './criteria.js'
 import { type HookName, runCommitHooks } from './hooks.js'
@@ -157,7 +158,7 @@ function prepareConfigCommit(root: string, checks: Check[], slug: string) {
 
 async function finish(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(args, { json: { type: 'boolean' } }, USAGE, true)
-  const { root, run } = loadRun(io, positionals[0], USAGE)
+  const { root, store, run } = loadRun(io, positionals[0], USAGE)
   if (!run.branch || !run.base)
     throw new CliError(`No build for ${run.slug}.`, EXIT.refused, `wl build start ${run.slug}`)
   const last = run.lastCheck
@@ -167,6 +168,12 @@ async function finish(args: string[], io: Io): Promise<number> {
   // through since the build started.
   const changes = treeChanges(root, 'HEAD', current)
   const others = otherCommits(root, run)
+  const attention = attentionBetween(
+    root,
+    'HEAD',
+    current,
+    readRunFile(store, run.id, 'spec.md') ?? '',
+  )
   const passed = Boolean(last?.passed) && !changedSince
   if (values.json) {
     printJson(io, 'wholeloop/build-finish@1', {
@@ -180,6 +187,7 @@ async function finish(args: string[], io: Io): Promise<number> {
       criteria: last?.criteria ?? [],
       diffStat: changes.stat,
       files: changes.files,
+      attention,
       otherCommits: others,
     })
     return passed ? EXIT.ok : EXIT.negative
@@ -195,6 +203,7 @@ async function finish(args: string[], io: Io): Promise<number> {
       ? [`Files changed after the last check. Run wl check --for ${run.slug} again.`]
       : []),
     changes.stat || 'No changes to commit.',
+    ...formatAttention(attention),
     ...(others.length
       ? [
           'Also on this branch, not made by wl:',
