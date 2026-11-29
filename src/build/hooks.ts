@@ -1,0 +1,123 @@
+// The repository's own commit hooks, run the way git commit runs them (#51). wl commits with git
+// commit-tree so that the commit holds exactly the tree that passed the checks, and commit-tree
+// runs no hooks: without this, a project's pre-commit and commit-msg rules would be skipped.
+import { spawnSync } from 'node:child_process'
+import { accessSync, constants, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { CliError, EXIT } from '../cli/errors.js'
+import { git } from '../shared/git.js'
+import { workingTree } from './tree.js'
+
+export type HookName = 'pre-commit' | 'commit-msg'
+
+/** What to tell the agent when a hook stops the commit. */
+export interface HookSteps {
+  /** The command that checks the changed tree again, or retries the commit after a fix. */
+  retry: string
+  /** The next step when commit-msg rejects the message. */
+  message: string
+}
+
+/** The hook git would run, honouring core.hooksPath; null when it is missing or not executable. */
+export function findHook(root: string, name: HookName): string | null {
+  const path = resolve(root, git(root, ['rev-parse', '--git-path', `hooks/${name}`]))
+  try {
+    accessSync(path, constants.X_OK)
+    return statSync(path).isFile() ? path : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Runs pre-commit and commit-msg for a commit of `tree`, which must be the current working tree,
+ * and returns the message to commit with the hooks that ran. The tree is staged first, because
+ * hooks such as lint-staged act on the staged files. A failing hook refuses the commit, and so
+ * does a pre-commit that changes any file: what is committed must stay the tree that passed the
+ * checks, so a formatted file goes back through them. The hook's own changes are kept.
+ */
+export function runCommitHooks(
+  root: string,
+  tree: string,
+  message: string,
+  steps: HookSteps,
+): { message: string; hooks: HookName[] } {
+  const hooks: HookName[] = []
+  const preCommit = findHook(root, 'pre-commit')
+  if (preCommit) {
+    git(root, ['add', '--all'])
+    const ran = runHook(root, preCommit, [])
+    const changed = changedPaths(root, tree)
+    if (ran.status !== 0 || changed.length) {
+      // Unstage, so the index is not left half-way through a commit that never happened.
+      git(root, ['reset', '--quiet'])
+      if (ran.status !== 0)
+        throw new CliError(
+          withOutput('The pre-commit hook failed, so nothing was committed.', ran.output),
+          EXIT.refused,
+          `fix what the hook reports, then run ${steps.retry}`,
+        )
+      throw new CliError(
+        `The pre-commit hook changed ${changed.join(', ')}, so nothing was committed.`,
+        EXIT.refused,
+        steps.retry,
+      )
+    }
+    hooks.push('pre-commit')
+  }
+  const commitMsg = findHook(root, 'commit-msg')
+  if (commitMsg) {
+    // The file git itself would pass, so a hook that looks for it by name still finds it.
+    const file = resolve(root, git(root, ['rev-parse', '--git-path', 'COMMIT_EDITMSG']))
+    writeFileSync(file, message)
+    const ran = runHook(root, commitMsg, [file])
+    if (ran.status !== 0) {
+      if (preCommit) git(root, ['reset', '--quiet'])
+      throw new CliError(
+        withOutput(
+          'The commit-msg hook rejected the message, so nothing was committed.',
+          ran.output,
+        ),
+        EXIT.refused,
+        steps.message,
+      )
+    }
+    // A hook may rewrite the message, for example to add a trailer; git commits what it leaves.
+    message = `${readFileSync(file, 'utf8').trimEnd()}\n`
+    hooks.push('commit-msg')
+  }
+  return { message, hooks }
+}
+
+function runHook(root: string, path: string, args: string[]): { status: number; output: string } {
+  const index = resolve(root, git(root, ['rev-parse', '--git-path', 'index']))
+  const result = spawnSync(path, args, {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 16 * 1024 * 1024,
+    // git commit names the index for its hooks; some, like lint-staged, read it.
+    env: { ...process.env, GIT_INDEX_FILE: index },
+  })
+  if (result.error) return { status: 1, output: result.error.message }
+  return { status: result.status ?? 1, output: `${result.stdout}${result.stderr}` }
+}
+
+/** Paths a hook changed, in the working tree or in what it staged, relative to `tree`. */
+function changedPaths(root: string, tree: string): string[] {
+  const paths = new Set<string>()
+  for (const after of [workingTree(root), git(root, ['write-tree'])]) {
+    if (after === tree) continue
+    const diff = git(root, ['diff', '--name-only', '--no-renames', tree, after])
+    for (const path of diff.split('\n')) if (path) paths.add(path)
+  }
+  return [...paths]
+}
+
+/** A refusal with the end of the hook's output, which is where tools put the reason. */
+function withOutput(problem: string, output: string): string {
+  const lines = output.trim().split('\n').filter(Boolean)
+  if (!lines.length) return problem
+  const shown = lines.slice(-20)
+  return [problem, ...(lines.length > shown.length ? ['…'] : []), ...shown].join('\n')
+}

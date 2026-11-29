@@ -23,6 +23,7 @@ import { appendEvent, readRunFile } from '../state/store.js'
 import { checkBase, describeBaseline } from './baseline.js'
 import { otherCommits, treeChanges } from './changes.js'
 import { loadRun, type RunContext, requireApprovedSpec } from './context.js'
+import { type HookName, runCommitHooks } from './hooks.js'
 import { commitMessage, plain, subjectProblem } from './message.js'
 import { commitTree, workingTree } from './tree.js'
 
@@ -71,13 +72,15 @@ async function start(args: string[], io: Io): Promise<number> {
   const baseCheck = run.branch
     ? null
     : await checkBase(context, checks, io, values['recheck-base'] === true)
+  const config = declaresChecks ? prepareConfigCommit(root, checks, run.slug) : null
 
-  // Every refusal is above this line. A refused start leaves the branch, the working tree and
-  // the run's events exactly as they were, so the cause can be fixed and the command run again.
+  // Every refusal is above this line. A refused start leaves the branch and the run's events
+  // exactly as they were, so the cause can be fixed and the command run again. Only a commit
+  // hook may have changed a file, which it would also have done on a commit made by hand.
   const resuming = branchExists(root, branch)
   if (here !== branch)
     git(root, resuming ? ['switch', '--quiet', branch] : ['switch', '--quiet', '--create', branch])
-  const configCommit = declaresChecks ? commitConfig(root, checks) : null
+  const configCommit = config ? commitTree(root, config.tree, config.message) : null
   const changedLimit = run.limit !== null && limit !== run.limit
   if (!run.branch || changedLimit || configCommit)
     appendEvent(store, run.id, root, {
@@ -133,7 +136,9 @@ function newBranch(root: string, run: RunState): string {
   return valid
 }
 
-function commitConfig(root: string, checks: Check[]): string {
+/** The commit that declares the checks, after the repository's commit hooks accepted it. */
+function prepareConfigCommit(root: string, checks: Check[], slug: string) {
+  const tree = workingTree(root)
   const message = [
     'chore(wholeloop): declare the checks for this project',
     '',
@@ -142,7 +147,11 @@ function commitConfig(root: string, checks: Check[]): string {
     ...checks.map((check) => `- ${check.name}: ${check.command}`),
     '',
   ].join('\n')
-  return commitTree(root, workingTree(root), message)
+  const hooked = runCommitHooks(root, tree, message, {
+    retry: `wl build start ${slug}`,
+    message: `ask the person to make the commit-msg hook accept this message, or to commit ${CONFIG_PATH} themselves.`,
+  })
+  return { tree, message: hooked.message }
 }
 
 async function finish(args: string[], io: Io): Promise<number> {
@@ -258,7 +267,12 @@ async function commit(args: string[], io: Io): Promise<number> {
     basePassed: run.baseline?.passed ?? null,
     issue: run.issue,
   })
-  return recordCommit(io, context, commitTree(root, tree, message), why, values.json, false)
+  const hooked = runCommitHooks(root, tree, message, {
+    retry: `wl check --for ${run.slug}`,
+    message: `wl build commit ${run.slug} --message "<a subject the hook accepts>" --why "<paragraph>"`,
+  })
+  const sha = commitTree(root, tree, hooked.message)
+  return recordCommit(io, context, sha, why, values.json, false, hooked.hooks)
 }
 
 function recordCommit(
@@ -268,12 +282,14 @@ function recordCommit(
   why: string | null,
   json: boolean | undefined,
   recovered: boolean,
+  hooks: HookName[] = [],
 ): number {
   appendEvent(store, run.id, root, {
     type: 'build.committed',
     commit: sha,
     tree: git(root, ['rev-parse', `${sha}^{tree}`]),
     ...(why ? { why } : {}),
+    ...(hooks.length ? { hooks } : {}),
   })
   if (json)
     printJson(io, 'wholeloop/build-commit@1', {
@@ -281,10 +297,16 @@ function recordCommit(
       slug: run.slug,
       commit: sha,
       recovered,
+      hooks,
     })
   else
     io.out(
-      `${recovered ? 'Recorded the existing commit' : 'Committed'} ${sha.slice(0, 7)} on ${run.branch}. Open a pull request with wl pr ${run.slug}.`,
+      [
+        `${recovered ? 'Recorded the existing commit' : 'Committed'} ${sha.slice(0, 7)} on ${run.branch}. Open a pull request with wl pr ${run.slug}.`,
+        ...(hooks.length
+          ? [`The repository's ${hooks.join(' and ')} hook${hooks.length > 1 ? 's' : ''} passed.`]
+          : []),
+      ].join('\n'),
     )
   return EXIT.ok
 }

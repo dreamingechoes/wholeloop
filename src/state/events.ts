@@ -62,6 +62,8 @@ export type RunEvent = Base &
         reworded?: boolean
         // Why the change was made, as given at commit time; the pull request reuses it (#32).
         why?: string
+        // The repository's commit hooks that ran and passed before the commit (#51).
+        hooks?: string[]
       }
     | { type: 'pr.opened'; url: string; number: number }
   )
