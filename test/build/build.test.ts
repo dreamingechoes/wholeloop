@@ -516,15 +516,25 @@ describe('wl build finish and commit', () => {
     const finish = io()
     expect(await run(['build', 'finish', SLUG], finish)).toBe(0)
     expect(finish.stdout.join('\n')).toContain(
-      `For an independent review first, the person can run /wl-review ${SLUG} in a new session.`,
+      `For an independent review first, the person can run /wl-review ${SLUG} in a new session; it reads .wholeloop/work/${SLUG}/change.diff.`,
     )
     const change = readFileSync(join(repo, '.wholeloop', 'work', SLUG, 'change.diff'), 'utf8')
     expect(change).toContain('+Titles collapse inner spaces.')
     expect(
       await run(['build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces'], io()),
     ).toBe(0)
-    expect(change).toBe(
-      `${sh(repo, 'git', ['diff', '--stat', '--patch', '--no-renames', 'HEAD^', 'HEAD'])}\n`,
+    const committed = `${sh(repo, 'git', ['diff', '--stat', '--patch', '--no-renames', 'HEAD^', 'HEAD'])}\n`
+    expect(change).toBe(committed)
+
+    // After the commit, as when a review comes later under the spec approvals level (#69).
+    const after = io()
+    expect(await run(['build', 'finish', SLUG], after)).toBe(0)
+    const sha = sh(repo, 'git', ['rev-parse', '--short=7', 'HEAD'])
+    expect(after.stdout.join('\n')).toContain(
+      `Committed as ${sha}. The committed change is in .wholeloop/work/${SLUG}/change.diff, for /wl-review ${SLUG} in a new session.`,
+    )
+    expect(readFileSync(join(repo, '.wholeloop', 'work', SLUG, 'change.diff'), 'utf8')).toBe(
+      committed,
     )
   })
 

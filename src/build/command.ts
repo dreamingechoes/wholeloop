@@ -216,11 +216,13 @@ function prepareConfigCommit(root: string, checks: Check[], slug: string) {
   return { tree, message: hooked.message }
 }
 
-/** Writes the change a commit of `tree` would add, and returns the file's path. */
-function writeChange(root: string, slug: string, tree: string): string {
+const relativeChange = (slug: string) => `.wholeloop/work/${slug}/change.diff`
+
+/** Writes the change between two trees or commits next to the spec, and returns its path. */
+function writeChange(root: string, slug: string, from: string, to: string): string {
   const file = `${dirname(specPath(root, slug))}/change.diff`
   mkdirSync(dirname(file), { recursive: true })
-  const diff = git(root, ['diff', '--stat', '--patch', '--no-renames', 'HEAD', tree])
+  const diff = git(root, ['diff', '--stat', '--patch', '--no-renames', from, to])
   writeFileSync(file, diff ? `${diff}\n` : '')
   return file
 }
@@ -233,19 +235,17 @@ async function finish(args: string[], io: Io): Promise<number> {
   const last = run.lastCheck
   const current = workingTree(root)
   const changedSince = last ? current !== last.tree : false
-  // Exactly what wl build commit would commit, new files included, whatever the branch went
-  // through since the build started.
-  const changes = treeChanges(root, 'HEAD', current)
+  // Before the commit, the change is what wl build commit would commit, new files included,
+  // whatever the branch went through. After it, the change is the build commit itself, so a
+  // review that comes later, as under the spec approvals level, still sees it (#69).
+  const committed = run.phase === 'committed' || run.phase === 'in review' ? run.commit : null
+  const [from, to] = committed ? [`${committed}^`, committed] : ['HEAD', current]
+  const changes = treeChanges(root, from, to)
   const others = otherCommits(root, run)
-  const attention = attentionBetween(
-    root,
-    'HEAD',
-    current,
-    readRunFile(store, run.id, 'spec.md') ?? '',
-  )
-  // Exactly what a commit would hold, next to the spec, so /wl-review reads it without running
-  // git (#66). The work folder is never committed.
-  const diffFile = writeChange(root, run.slug, current)
+  const attention = attentionBetween(root, from, to, readRunFile(store, run.id, 'spec.md') ?? '')
+  // Next to the spec, so /wl-review reads it without running git (#66). The work folder is never
+  // committed.
+  const diffFile = writeChange(root, run.slug, from, to)
   const passed = Boolean(last?.passed) && !changedSince
   if (values.json) {
     printJson(io, 'wholeloop/build-finish@1', {
@@ -259,6 +259,7 @@ async function finish(args: string[], io: Io): Promise<number> {
       criteria: last?.criteria ?? [],
       diffStat: changes.stat,
       changeFile: diffFile,
+      committed,
       files: changes.files,
       attention,
       otherCommits: others,
@@ -275,7 +276,7 @@ async function finish(args: string[], io: Io): Promise<number> {
     ...(changedSince
       ? [`Files changed after the last check. Run wl check --for ${run.slug} again.`]
       : []),
-    changes.stat || 'No changes to commit.',
+    changes.stat || (committed ? 'The build commit changes nothing.' : 'No changes to commit.'),
     ...formatAttention(attention),
     ...(others.length
       ? [
@@ -283,9 +284,11 @@ async function finish(args: string[], io: Io): Promise<number> {
           ...others.map((other) => `  ${other.sha.slice(0, 7)} ${other.subject}`),
         ]
       : []),
-    passed
-      ? `Ready to commit once the person approves: wl build commit ${run.slug} --message "<subject>"\nFor an independent review first, the person can run /wl-review ${run.slug} in a new session.`
-      : 'Not ready to commit.',
+    committed
+      ? `Committed as ${committed.slice(0, 7)}. The committed change is in ${relativeChange(run.slug)}, for /wl-review ${run.slug} in a new session.`
+      : passed
+        ? `Ready to commit once the person approves: wl build commit ${run.slug} --message "<subject>"\nFor an independent review first, the person can run /wl-review ${run.slug} in a new session; it reads ${relativeChange(run.slug)}.`
+        : 'Not ready to commit.',
   ]
   io.out(lines.join('\n'))
   return passed ? EXIT.ok : EXIT.negative

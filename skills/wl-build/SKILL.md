@@ -54,7 +54,7 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    `wl build commit <slug> --message "<type>(<scope>): <description>" --why "<paragraph>"`
 
    With `Approvals: spec` or `none`, then open the pull request with `wl pr <slug>` and report
-   it. Otherwise tell the person they can open a draft pull request with `wl pr <slug>`, adding
+   it, adding that the person can run `/wl-review <slug>` on it in a new session. Otherwise tell the person they can open a draft pull request with `wl pr <slug>`, adding
    `--ready` when they want it ready for review; on an open draft, it marks it ready.
 
 ## Do not

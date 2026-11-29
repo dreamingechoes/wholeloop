@@ -62,6 +62,7 @@ export async function main(argv: string[]): Promise<number> {
       repo: { type: 'string' },
       commit: { type: 'string' },
       spec: { type: 'string' },
+      committed: { type: 'boolean' },
     },
   })
   if (process.env.WHOLELOOP_LIVE_CONFIRM !== 'spend-quota') {
@@ -77,7 +78,7 @@ export async function main(argv: string[]): Promise<number> {
     console.error(
       [
         'Usage: npm run measure -- --skill plan|build [--impossible] [--issue] [--approvals <level>] [--out <directory>]',
-        `       npm run measure -- --skill review --case ${CASES.join('|')} [--out <directory>]`,
+        `       npm run measure -- --skill review --case ${CASES.join('|')} [--committed] [--out <directory>]`,
         '       npm run measure -- --skill review --repo <path> --commit <sha> --spec <file> [--out <directory>]',
       ].join('\n'),
     )
@@ -198,6 +199,9 @@ export async function main(argv: string[]): Promise<number> {
     // Left uncommitted, as when the person would ask for a review: the skill's own wl build
     // finish writes the change it reads.
     sh('wl', ['check', '--for', SLUG])
+    // As under the spec approvals level, where the review comes after the commit (#69).
+    if (values.committed)
+      sh('wl', ['build', 'commit', SLUG, '--message', 'fix(titles): collapse repeated spaces'])
   }
   if (reviewReal) {
     const specText = readFileSync(resolve(values.spec ?? ''), 'utf8')
