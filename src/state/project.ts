@@ -1,6 +1,6 @@
 // Turns a run's events into its current state. Pure, so phases are easy to test and every reader
 // (terminal, skills, a future app) gets the same answer from the same log.
-import type { CheckResult, RunEvent } from './events.js'
+import type { BaselineCheck, CheckResult, RunEvent } from './events.js'
 
 export type Phase = 'planning' | 'approved' | 'building' | 'blocked' | 'committed' | 'in review'
 
@@ -15,6 +15,13 @@ export interface RunState {
   attempts: number
   limit: number | null
   lastCheck: { attempt: number; passed: boolean; tree: string; checks: CheckResult[] } | null
+  baseline: {
+    at: string
+    commit: string
+    tree: string
+    passed: boolean
+    checks: BaselineCheck[]
+  } | null
   commit: string | null
   pr: { url: string; number: number } | null
   updatedAt: string
@@ -34,6 +41,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     attempts: 0,
     limit: null,
     lastCheck: null,
+    baseline: null,
     commit: null,
     pr: null,
     updatedAt: first.at,
@@ -57,6 +65,15 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           attempt: event.attempt,
           passed: event.passed,
           tree: event.tree,
+          checks: event.checks,
+        }
+        break
+      case 'check.baseline':
+        state.baseline = {
+          at: event.at,
+          commit: event.commit,
+          tree: event.tree,
+          passed: event.passed,
           checks: event.checks,
         }
         break

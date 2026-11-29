@@ -17,7 +17,8 @@ Early development; not published yet. Plans, decisions and progress live in the
 ## The loop
 
 1. `/wl-plan <idea>`: the agent drafts a short spec with acceptance criteria; you approve it.
-2. `/wl-build <slug>`: the agent implements it on `wl/<slug>` and runs `wl check` until the
+2. `/wl-build <slug>`: `wl` first checks that the base passes, so an existing failure never costs
+   an attempt. The agent then implements the spec on `wl/<slug>` and runs `wl check` until the
    project's checks pass, up to a limit.
 3. You review the result; `wl build commit` commits exactly what passed.
 4. `wl pr <slug>` opens a draft pull request with the spec and the check results.

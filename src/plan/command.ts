@@ -2,6 +2,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
+import { describeBaseline } from '../build/baseline.js'
+import { workingTree } from '../build/tree.js'
 import { NO_CHECKS, requireRoot } from '../check/command.js'
 import { detectChecks } from '../check/detect.js'
 import { parse } from '../cli/args.js'
@@ -11,7 +13,7 @@ import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { remoteUrl } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
-import { findRun } from '../state/runs.js'
+import { findRun, latestBaseline } from '../state/runs.js'
 import { appendEvent, newRunId, registerRepo, writeRunFile } from '../state/store.js'
 import { approvalProblems, bodyHash, parseSpec, slugify, withFrontMatter } from './spec.js'
 import { specPath, workDir } from './workspace.js'
@@ -52,8 +54,13 @@ async function start(args: string[], io: Io): Promise<number> {
     ...Object.values(ADAPTERS).flatMap((adapter) => adapter.guidanceFiles),
   ]
   const guidance = names.find((name) => existsSync(join(root, name))) ?? null
+  // Planning runs no checks, but a base check already recorded for this exact tree is worth
+  // knowing. The tree is only computed when the repository has a recorded base check at all.
+  const baseline = latestBaseline(store, root)
+    ? latestBaseline(store, root, workingTree(root))
+    : null
   if (values.json) {
-    printJson(io, 'wholeloop/plan-start@1', { run, slug, spec: file, checks, guidance })
+    printJson(io, 'wholeloop/plan-start@1', { run, slug, spec: file, checks, guidance, baseline })
     return EXIT.ok
   }
   io.out(
@@ -62,6 +69,7 @@ async function start(args: string[], io: Io): Promise<number> {
       checks.length
         ? `Checks: ${checks.map((check) => `${check.name} (${check.command})`).join(', ')}`
         : NO_CHECKS,
+      ...(baseline ? [describeBaseline(baseline, true)] : []),
       ...(guidance ? [`Guidance: ${guidance}`] : []),
       `Next: write the spec at that path, ask the person to approve it, then run wl plan approve ${slug}`,
     ].join('\n'),

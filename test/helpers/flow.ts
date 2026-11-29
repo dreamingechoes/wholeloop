@@ -31,6 +31,20 @@ npm test
 ## Open questions
 `
 
+const COLLAPSE_TEST = "test('collapses spaces', () => assert.equal(title('a  b'), 'a b'))"
+
+/** The fixture's tests: the base passes them, and a build adds the spec's case. */
+export function titleTests(...cases: string[]): string {
+  return [
+    "const { test } = require('node:test')",
+    "const assert = require('node:assert/strict')",
+    "const title = require('./titles.js')",
+    "test('trims titles', () => assert.equal(title(' a '), 'a'))",
+    ...cases,
+    '',
+  ].join('\n')
+}
+
 /** A fake gh that records its arguments and the body it was given, driven by environment variables. */
 export function fakeGh(): { bin: string; log: string } {
   const bin = tempDir('wl-bin-')
@@ -66,13 +80,7 @@ export async function committedBuild() {
   const repo = tempRepo({
     'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
     'titles.js': 'module.exports = (value) => value.trim()\n',
-    'titles.test.js': [
-      "const { test } = require('node:test')",
-      "const assert = require('node:assert/strict')",
-      "const title = require('./titles.js')",
-      "test('collapses spaces', () => assert.equal(title('a  b'), 'a b'))",
-      '',
-    ].join('\n'),
+    'titles.test.js': titleTests(),
   })
   const remote = join(tempDir('wl-remote-'), 'origin.git')
   mkdirSync(remote)
@@ -90,6 +98,7 @@ export async function committedBuild() {
   writeFileSync(specPath(repo, SLUG), SPEC)
   await run(['plan', 'approve', SLUG], io())
   await run(['build', 'start', SLUG], io())
+  writeFileSync(join(repo, 'titles.test.js'), titleTests(COLLAPSE_TEST))
   writeFileSync(
     join(repo, 'titles.js'),
     "module.exports = (value) => value.trim().replace(/ +/g, ' ')\n",

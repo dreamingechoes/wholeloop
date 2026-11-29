@@ -1,0 +1,71 @@
+// Checks the base before a build, so a failure the change did not cause is found before any code
+// is written and never costs an attempt (#28).
+import { formatReport, runRepositoryChecks } from '../check/command.js'
+import type { Check } from '../check/config.js'
+import { CliError, EXIT } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
+import { git } from '../shared/git.js'
+import type { RunState } from '../state/project.js'
+import { latestBaseline } from '../state/runs.js'
+import { appendEvent } from '../state/store.js'
+import type { RunContext } from './context.js'
+import { workingTree } from './tree.js'
+
+export type Baseline = NonNullable<RunState['baseline']>
+
+const sameChecks = (baseline: Baseline, checks: Check[]) =>
+  baseline.checks.length === checks.length &&
+  baseline.checks.every(
+    (check, index) =>
+      check.name === checks[index]?.name && check.command === checks[index]?.command,
+  )
+
+export function describeBaseline(baseline: Baseline, reused: boolean): string {
+  const when = `checked ${baseline.at.slice(0, 16).replace('T', ' ')} UTC`
+  if (baseline.passed) return `Base: all checks pass${reused ? ` (${when})` : ''}.`
+  const failing = baseline.checks.filter((check) => !check.passed).map((check) => check.name)
+  return `Base: failing (${failing.join(', ')}), ${when}.`
+}
+
+/**
+ * Runs the checks on the base, or reuses a passing result recorded for the same tree and the
+ * same checks. Only passing results are reused: a failing base is usually being fixed, and the
+ * person needs the current failure, not an old one. Refuses when the base fails.
+ */
+export async function checkBase(
+  { root, store, run }: RunContext,
+  checks: Check[],
+  io: Io,
+  recheck: boolean,
+): Promise<{ baseline: Baseline; reused: boolean }> {
+  const tree = workingTree(root)
+  const known = recheck ? null : latestBaseline(store, root, tree)
+  if (known?.passed && sameChecks(known, checks)) return { baseline: known, reused: true }
+
+  const report = await runRepositoryChecks(root, {}, io)
+  const observed = {
+    commit: git(root, ['rev-parse', 'HEAD']),
+    tree,
+    passed: report.passed,
+    checks: report.checks.map((check) => ({
+      name: check.name,
+      command: check.command,
+      passed: check.exitCode === 0 && !check.timedOut,
+    })),
+  }
+  // Recorded even when the build is refused: it describes the repository, not the build.
+  const { at } = appendEvent(store, run.id, root, { type: 'check.baseline', ...observed })
+  if (!report.passed)
+    throw new CliError(
+      [
+        'The base already fails its checks, before any change:',
+        formatReport(report),
+        'Options:',
+        `- Fix the base first, in its own change, then run wl build start ${run.slug} again.`,
+        '- If a check is known to be broken and unrelated, leave it out in .wholeloop/config.json and say so in the spec.',
+        '- If the spec depends on the failing behaviour, plan it again.',
+      ].join('\n'),
+      EXIT.refused,
+    )
+  return { baseline: { at, ...observed }, reused: false }
+}
