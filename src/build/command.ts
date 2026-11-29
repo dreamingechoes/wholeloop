@@ -62,10 +62,12 @@ async function start(args: string[], io: Io): Promise<number> {
   const reopening = run.phase === 'committed' || run.phase === 'in review'
   requireApprovedSpec(context)
   const settings = configOrNull(root)
+  // A follow-up is new work, so its attempts and its limit start afresh (#83).
   const limit =
     values.limit === undefined
-      ? (run.limit ?? attemptLimit(settings) ?? DEFAULT_LIMIT)
+      ? ((reopening ? null : run.limit) ?? attemptLimit(settings) ?? DEFAULT_LIMIT)
       : Number(values.limit)
+  const attemptsUsed = reopening ? 0 : run.attempts
   const approvals = run.approvals ?? approvalsLevel(settings)
   const verify = run.verify ?? verifyLevel(settings)
   if (!Number.isInteger(limit) || limit < 1)
@@ -111,8 +113,8 @@ async function start(args: string[], io: Io): Promise<number> {
       )
     configCommit = config ? commitTree(root, config.tree, config.message) : null
     const changedLimit = run.limit !== null && limit !== run.limit
-    if (reopening) appendEvent(store, run.id, root, { type: 'build.reopened' })
-    if (!run.branch || changedLimit || configCommit)
+    if (reopening) appendEvent(store, run.id, root, { type: 'build.reopened', limit })
+    else if (!run.branch || changedLimit || configCommit)
       appendEvent(store, run.id, root, {
         type: 'build.started',
         branch,
@@ -133,7 +135,7 @@ async function start(args: string[], io: Io): Promise<number> {
     slug: run.slug,
     branch,
     limit,
-    attempts: run.attempts,
+    attempts: attemptsUsed,
     resumed: Boolean(run.branch),
     reopened: reopening,
     configCommit,
@@ -154,7 +156,7 @@ async function start(args: string[], io: Io): Promise<number> {
         `Spec: .wholeloop/work/${run.slug}/spec.md`,
         `Checks: ${checks.map((check) => check.name).join(', ')}`,
         ...(baseCheck ? [describeBaseline(baseCheck.baseline, baseCheck.reused)] : []),
-        `Attempts: ${run.attempts} of ${limit} used. Check with wl check --for ${run.slug}.`,
+        `Attempts: ${attemptsUsed} of ${limit} used${reopening ? ' for this follow-up' : ''}. Check with wl check --for ${run.slug}.`,
         `Approvals: ${approvals}`,
         `Verify: ${verify}`,
       ].join('\n'),
