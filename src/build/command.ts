@@ -21,6 +21,7 @@ import {
 import type { RunState } from '../state/project.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { checkBase, describeBaseline } from './baseline.js'
+import { otherCommits, treeChanges } from './changes.js'
 import { loadRun, type RunContext, requireApprovedSpec } from './context.js'
 import { commitMessage, subjectProblem } from './message.js'
 import { commitTree, workingTree } from './tree.js'
@@ -73,15 +74,16 @@ async function start(args: string[], io: Io): Promise<number> {
   const resuming = branchExists(root, branch)
   if (here !== branch)
     git(root, resuming ? ['switch', '--quiet', branch] : ['switch', '--quiet', '--create', branch])
+  const configCommit = declaresChecks ? commitConfig(root, checks) : null
   const changedLimit = run.limit !== null && limit !== run.limit
-  if (!run.branch || changedLimit)
+  if (!run.branch || changedLimit || configCommit)
     appendEvent(store, run.id, root, {
       type: 'build.started',
       branch,
       base: run.base ?? git(root, ['rev-parse', base]),
       limit,
+      ...(configCommit ? { setupCommit: configCommit } : {}),
     })
-  const configCommit = declaresChecks ? commitConfig(root, checks) : null
   const payload = {
     run: run.id,
     slug: run.slug,
@@ -145,8 +147,12 @@ async function finish(args: string[], io: Io): Promise<number> {
   if (!run.branch || !run.base)
     throw new CliError(`No build for ${run.slug}. Run wl build start ${run.slug}.`, EXIT.refused)
   const last = run.lastCheck
-  const changedSince = last ? workingTree(root) !== last.tree : false
-  const diff = git(root, ['diff', '--stat', run.base])
+  const current = workingTree(root)
+  const changedSince = last ? current !== last.tree : false
+  // Exactly what wl build commit would commit, new files included, whatever the branch went
+  // through since the build started.
+  const changes = treeChanges(root, current)
+  const others = otherCommits(root, run)
   const passed = Boolean(last?.passed) && !changedSince
   if (values.json) {
     printJson(io, 'wholeloop/build-finish@1', {
@@ -157,7 +163,9 @@ async function finish(args: string[], io: Io): Promise<number> {
       attempts: run.attempts,
       limit: run.limit,
       lastCheck: last,
-      diffStat: diff,
+      diffStat: changes.stat,
+      files: changes.files,
+      otherCommits: others,
     })
     return passed ? EXIT.ok : EXIT.negative
   }
@@ -166,11 +174,17 @@ async function finish(args: string[], io: Io): Promise<number> {
       ? `Last check (attempt ${last.attempt} of ${run.limit}): ${last.checks
           .map((check) => `${check.passed ? '✓' : '✗'} ${check.name}`)
           .join('  ')}`
-      : 'No checks recorded yet. Run wl check --for ' + run.slug + '.',
+      : `No checks recorded yet. Run wl check --for ${run.slug}.`,
     ...(changedSince
       ? [`Files changed after the last check. Run wl check --for ${run.slug} again.`]
       : []),
-    diff || 'No changes against the base.',
+    changes.stat || 'No changes to commit.',
+    ...(others.length
+      ? [
+          'Also on this branch, not made by wl:',
+          ...others.map((other) => `  ${other.sha.slice(0, 7)} ${other.subject}`),
+        ]
+      : []),
     passed
       ? `Ready to commit once the person approves: wl build commit ${run.slug} --message "<subject>"`
       : 'Not ready to commit.',
@@ -235,7 +249,11 @@ function recordCommit(
   json: boolean | undefined,
   recovered: boolean,
 ): number {
-  appendEvent(store, run.id, root, { type: 'build.committed', commit: sha })
+  appendEvent(store, run.id, root, {
+    type: 'build.committed',
+    commit: sha,
+    tree: git(root, ['rev-parse', `${sha}^{tree}`]),
+  })
   if (json)
     printJson(io, 'wholeloop/build-commit@1', {
       run: run.id,
