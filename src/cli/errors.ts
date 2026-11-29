@@ -32,3 +32,17 @@ export function usageError(problem: string, usage: string): CliError {
 export function formatError(error: CliError): string {
   return `${error.message}\nNext: ${error.next}`
 }
+
+/**
+ * A failure of a command wl ran, such as git, as a refusal with that command's last line, so the
+ * person sees what went wrong and what to do instead of an unexpected failure (#68).
+ */
+export function asRefusal(error: unknown, next: string): CliError {
+  if (error instanceof CliError) return error
+  const stderr = String((error as { stderr?: unknown }).stderr ?? '').trim()
+  const lines = stderr.split('\n').map((line) => line.trim())
+  // git ends with hints after the cause, so the cause is its last fatal or error line.
+  const last = lines.filter((line) => /^(fatal|error):/.test(line)).at(-1) ?? lines.at(-1)
+  const message = last || (error instanceof Error ? error.message.split('\n')[0] : String(error))
+  return new CliError(`A command wl ran failed: ${message}`, EXIT.refused, next)
+}
