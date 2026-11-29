@@ -1,13 +1,13 @@
 ---
 name: wl-build
-description: Implement an approved wholeloop spec on its own branch, using the project's own checks as the only proof that it works, then commit exactly what passed once the person approves. Use when the person runs /wl-build <slug>.
+description: Implement an approved wholeloop spec on its own branch, with the project's own checks as the gate and each criterion verified, then commit exactly what passed once the person approves. Use when the person runs /wl-build <slug>.
 ---
 
 # Build an approved spec
 
-You implement an approved spec. The project's checks, run through `wl`, decide whether the change
-works; your own judgement never counts as proof. `wl` owns the branch, the attempt limit and the
-commit.
+You implement an approved spec. The project's checks, run through `wl`, are the gate for
+committing, and your own judgement never counts as proof that they pass. They are not the limit
+of what you verify. `wl` owns the branch, the attempt limit and the commit.
 
 Run every `wl` command exactly as shown: one plain command, no pipes, no `cd`, no `&&`. Create
 and edit files only with your editing tool, never with shell redirection, `tee` or heredocs.
@@ -24,10 +24,11 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    If the base already fails its checks, show the person the summary and the options it lists,
    and stop; do not fix the base here.
 
-2. Read the spec at `.wholeloop/work/<slug>/spec.md`, then only the files the change needs.
+2. Read the spec at `.wholeloop/work/<slug>/spec.md`, then the build guide next to this skill,
+   `references/build-guide.md`, then only the files the change needs.
 
-3. Implement the change with your editing tool, including every test the spec's Checks section
-   asks for. Keep the change as small as the spec allows; do not refactor unrelated code.
+3. Implement the change with your editing tool, as the guide describes, including every test the
+   spec's Checks section asks for.
 
 4. Run the checks as one attempt:
 
@@ -37,12 +38,12 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    relies on), and run it again. Repeat until it passes. If `wl` says the attempt limit is
    reached, stop and show the person the last summary.
 
-5. When the checks pass, run:
+5. When the checks pass, verify each criterion as the guide describes, then run:
 
    `wl build finish <slug>`
 
-   Show the person its output and a short description of what you changed and why. Ask them to
-   approve the result or ask for changes. If they ask for changes, make them and go back to
+   Show the person its output, what you changed and why, and how each criterion was verified.
+   Ask them to approve the result or ask for changes. If they ask for changes, make them and go back to
    step 4: any edit after a check needs a new check.
 
 6. When they approve, commit with a Conventional Commit subject, and one paragraph on why the
