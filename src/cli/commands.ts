@@ -1,5 +1,6 @@
 // The registry of wl commands. Each command lives with its feature and is listed here once;
 // help is generated from this table.
+import { checkCommand } from '../check/command.js'
 import { statusCommand } from '../state/status.js'
 import type { Io } from './io.js'
 
@@ -10,5 +11,6 @@ export interface Command {
 }
 
 export const COMMANDS: Record<string, Command> = {
+  check: checkCommand,
   status: statusCommand,
 }
