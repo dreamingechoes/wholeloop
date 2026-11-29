@@ -1,7 +1,7 @@
 // Turns a run's events into its current state. Pure, so phases are easy to test and every reader
 // (terminal, skills, a future app) gets the same answer from the same log.
 import type { WorkType } from '../plan/naming.js'
-import type { BaselineCheck, CheckResult, RunEvent } from './events.js'
+import type { BaselineCheck, CheckResult, CriterionResult, RunEvent } from './events.js'
 
 export type Phase = 'planning' | 'approved' | 'building' | 'blocked' | 'committed' | 'in review'
 
@@ -18,7 +18,14 @@ export interface RunState {
   setupCommits: string[]
   attempts: number
   limit: number | null
-  lastCheck: { attempt: number; passed: boolean; tree: string; checks: CheckResult[] } | null
+  lastCheck: {
+    attempt: number
+    passed: boolean
+    tree: string
+    checks: CheckResult[]
+    /** Absent for attempts recorded before #38. */
+    criteria: CriterionResult[] | null
+  } | null
   /** Every attempt, oldest first, with the checks that failed in it. */
   history: { attempt: number; passed: boolean; failing: string[] }[]
   baseline: {
@@ -83,11 +90,17 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           passed: event.passed,
           tree: event.tree,
           checks: event.checks,
+          criteria: event.criteria ?? null,
         }
         state.history.push({
           attempt: event.attempt,
           passed: event.passed,
-          failing: event.checks.filter((check) => !check.passed).map((check) => check.name),
+          failing: [
+            ...event.checks.filter((check) => !check.passed).map((check) => check.name),
+            ...(event.criteria ?? []).flatMap((criterion, index) =>
+              criterion.status === 'failed' ? [`criterion ${index + 1}`] : [],
+            ),
+          ],
         })
         break
       case 'check.baseline':

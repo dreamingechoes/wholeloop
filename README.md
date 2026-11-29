@@ -40,7 +40,10 @@ checked:
 ```
 
 `wl plan approve` refuses a criterion without one of these forms, two criteria on one line, and a
-spec that only the person can check. `/wl-plan` follows the guide in
+spec that only the person can check. During the build, `wl check --for` verifies each criterion
+after the checks: the named test must have passed in their output, and `wl` runs each command
+itself. An attempt with a failed criterion is a failed attempt, and the pull request ticks what
+`wl` verified, with its evidence, leaving the rest to the reviewer. `/wl-plan` follows the guide in
 `skills/wl-plan/references/spec-guide.md`.
 
 When the work has an issue, `wl plan start --issue <n>` reads it with `gh` and the spec starts

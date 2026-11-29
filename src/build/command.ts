@@ -23,6 +23,7 @@ import { appendEvent, readRunFile } from '../state/store.js'
 import { checkBase, describeBaseline } from './baseline.js'
 import { otherCommits, treeChanges } from './changes.js'
 import { loadRun, type RunContext, requireApprovedSpec } from './context.js'
+import { formatCriteria } from './criteria.js'
 import { type HookName, runCommitHooks } from './hooks.js'
 import { commitMessage, plain, subjectProblem } from './message.js'
 import { commitTree, workingTree } from './tree.js'
@@ -176,6 +177,7 @@ async function finish(args: string[], io: Io): Promise<number> {
       attempts: run.attempts,
       limit: run.limit,
       lastCheck: last,
+      criteria: last?.criteria ?? [],
       diffStat: changes.stat,
       files: changes.files,
       otherCommits: others,
@@ -188,6 +190,7 @@ async function finish(args: string[], io: Io): Promise<number> {
           .map((check) => `${check.passed ? '✓' : '✗'} ${check.name}`)
           .join('  ')}`
       : `No checks recorded yet. Run wl check --for ${run.slug}.`,
+    ...formatCriteria(last?.criteria ?? []),
     ...(changedSince
       ? [`Files changed after the last check. Run wl check --for ${run.slug} again.`]
       : []),
@@ -233,12 +236,16 @@ async function commit(args: string[], io: Io): Promise<number> {
       `wl build start ${run.slug}`,
     )
   const last = run.lastCheck
-  if (!last?.passed)
+  if (!last?.passed) {
+    const failed = (last?.criteria ?? []).filter((criterion) => criterion.status === 'failed')
     throw new CliError(
-      `The last recorded check for ${run.slug} did not pass.`,
+      failed.length && last?.checks.every((check) => check.passed)
+        ? `The checks for ${run.slug} passed, but a criterion did not: ${failed.map((criterion) => criterion.text).join('; ')}.`
+        : `The last recorded check for ${run.slug} did not pass.`,
       EXIT.refused,
-      `wl check --for ${run.slug}`,
+      `fix the cause, then run wl check --for ${run.slug}`,
     )
+  }
   const tree = workingTree(root)
   if (tree !== last.tree)
     throw new CliError(

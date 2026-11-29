@@ -41,9 +41,12 @@ export type RunEvent = Base &
     | {
         type: 'check.recorded'
         attempt: number
+        // The checks passed and no criterion failed.
         passed: boolean
         tree: string
         checks: CheckResult[]
+        // Each acceptance criterion's result, in the spec's order (#38).
+        criteria?: CriterionResult[]
       }
     | {
         type: 'check.baseline'
@@ -75,3 +78,13 @@ export type EventType = RunEvent['type']
 /** The fields a caller supplies; the store fills in schema, time, run and repository. */
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 export type NewEvent = DistributiveOmit<RunEvent, 'schema' | 'at' | 'run' | 'repo'>
+
+/** How an acceptance criterion came out in an attempt (#38). */
+export type CriterionStatus = 'passed' | 'failed' | 'not run' | 'unverified' | 'person'
+
+export interface CriterionResult {
+  text: string
+  status: CriterionStatus
+  /** What wl saw: the test and the check it ran in, the command's exit, or why it could not tell. */
+  evidence: string
+}
