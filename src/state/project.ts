@@ -19,6 +19,8 @@ export interface RunState {
   attempts: number
   limit: number | null
   lastCheck: { attempt: number; passed: boolean; tree: string; checks: CheckResult[] } | null
+  /** Every attempt, oldest first, with the checks that failed in it. */
+  history: { attempt: number; passed: boolean; failing: string[] }[]
   baseline: {
     at: string
     commit: string
@@ -28,6 +30,7 @@ export interface RunState {
   } | null
   commit: string | null
   committedTree: string | null
+  why: string | null
   pr: { url: string; number: number } | null
   updatedAt: string
 }
@@ -49,9 +52,11 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     attempts: 0,
     limit: null,
     lastCheck: null,
+    history: [],
     baseline: null,
     commit: null,
     committedTree: null,
+    why: null,
     pr: null,
     updatedAt: first.at,
   }
@@ -79,10 +84,15 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           tree: event.tree,
           checks: event.checks,
         }
+        state.history.push({
+          attempt: event.attempt,
+          passed: event.passed,
+          failing: event.checks.filter((check) => !check.passed).map((check) => check.name),
+        })
         break
       case 'check.baseline':
         state.baseline = {
-          at: event.at,
+          at: event.checkedAt ?? event.at,
           commit: event.commit,
           tree: event.tree,
           passed: event.passed,
@@ -92,6 +102,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       case 'build.committed':
         state.commit = event.commit
         state.committedTree = event.tree ?? null
+        state.why = event.why ?? state.why
         // A reworded commit keeps the build in review if a pull request is already open.
         if (!event.reworded) state.phase = 'committed'
         break

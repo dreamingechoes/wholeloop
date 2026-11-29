@@ -76,7 +76,7 @@ process.exit(2)
   return { bin, log }
 }
 
-export async function committedBuild(options: { issue?: number } = {}) {
+export async function committedBuild(options: { issue?: number; why?: string } = {}) {
   const repo = tempRepo({
     'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
     'titles.js': 'module.exports = (value) => value.trim()\n',
@@ -106,7 +106,14 @@ export async function committedBuild(options: { issue?: number } = {}) {
   )
   await run(['check', '--for', SLUG], io())
   const committed = await run(
-    ['build', 'commit', SLUG, '--message', 'fix(titles): collapse repeated spaces'],
+    [
+      'build',
+      'commit',
+      SLUG,
+      '--message',
+      'fix(titles): collapse repeated spaces',
+      ...(options.why ? ['--why', options.why] : []),
+    ],
     io(),
   )
   if (committed !== 0) throw new Error('fixture build did not commit')

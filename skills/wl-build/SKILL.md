@@ -41,9 +41,10 @@ Run every `wl` command exactly as shown: one plain command, no pipes, no `cd`, n
    approve the result or ask for changes. If they ask for changes, make them and go back to
    step 4: any edit after a check needs a new check.
 
-6. When they approve, commit with a Conventional Commit subject that describes the change:
+6. When they approve, commit with a Conventional Commit subject, and one paragraph on why the
+   change was made and what you rejected along the way, without repeating the diff:
 
-   `wl build commit <slug> --message "<type>(<scope>): <description>"`
+   `wl build commit <slug> --message "<type>(<scope>): <description>" --why "<paragraph>"`
 
    Then tell the person they can open a pull request with `wl pr <slug>`.
 

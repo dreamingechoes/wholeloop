@@ -47,6 +47,8 @@ export type RunEvent = Base &
       }
     | {
         type: 'check.baseline'
+        // Set when an earlier result for the same tree was reused: when it was actually checked.
+        checkedAt?: string
         commit: string
         tree: string
         passed: boolean
@@ -58,6 +60,8 @@ export type RunEvent = Base &
         // The committed tree identifies the build; a reworded commit keeps it (#31).
         tree?: string
         reworded?: boolean
+        // Why the change was made, as given at commit time; the pull request reuses it (#32).
+        why?: string
       }
     | { type: 'pr.opened'; url: string; number: number }
   )

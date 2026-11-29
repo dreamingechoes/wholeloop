@@ -23,11 +23,11 @@ import { appendEvent, readRunFile } from '../state/store.js'
 import { checkBase, describeBaseline } from './baseline.js'
 import { otherCommits, treeChanges } from './changes.js'
 import { loadRun, type RunContext, requireApprovedSpec } from './context.js'
-import { commitMessage, subjectProblem } from './message.js'
+import { commitMessage, plain, subjectProblem } from './message.js'
 import { commitTree, workingTree } from './tree.js'
 
 const USAGE =
-  'wl build start <slug> [--limit <n>] [--recheck-base] | wl build finish <slug> | wl build commit <slug> --message "<subject>"'
+  'wl build start <slug> [--limit <n>] [--recheck-base] | wl build finish <slug> | wl build commit <slug> --message "<subject>" [--why "<paragraph>"]'
 const DEFAULT_LIMIT = 3
 
 async function start(args: string[], io: Io): Promise<number> {
@@ -151,7 +151,7 @@ async function finish(args: string[], io: Io): Promise<number> {
   const changedSince = last ? current !== last.tree : false
   // Exactly what wl build commit would commit, new files included, whatever the branch went
   // through since the build started.
-  const changes = treeChanges(root, current)
+  const changes = treeChanges(root, 'HEAD', current)
   const others = otherCommits(root, run)
   const passed = Boolean(last?.passed) && !changedSince
   if (values.json) {
@@ -196,13 +196,14 @@ async function finish(args: string[], io: Io): Promise<number> {
 async function commit(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,
-    { message: { type: 'string' }, json: { type: 'boolean' } },
+    { message: { type: 'string' }, why: { type: 'string' }, json: { type: 'boolean' } },
     USAGE,
     true,
   )
   const context = loadRun(io, positionals[0], USAGE)
   const { root, store, run } = context
   const subject = values.message?.trim() ?? ''
+  const why = plain(values.why ?? '') || null
   const problem = subjectProblem(subject)
   if (problem) throw new CliError(problem, EXIT.refused)
   if (run.phase === 'committed' || run.phase === 'in review')
@@ -229,23 +230,26 @@ async function commit(args: string[], io: Io): Promise<number> {
         `Nothing to commit: the build of ${run.slug} has no changes.`,
         EXIT.refused,
       )
-    return recordCommit(io, context, git(root, ['rev-parse', 'HEAD']), values.json, true)
+    return recordCommit(io, context, git(root, ['rev-parse', 'HEAD']), why, values.json, true)
   }
   const spec = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '')
-  const message = commitMessage(
+  const message = commitMessage({
     subject,
-    spec.sections.get('Goal') ?? '',
-    last.checks.map((check) => check.name).join(', '),
-    `${last.attempt} of ${run.limit}`,
-    run.issue,
-  )
-  return recordCommit(io, context, commitTree(root, tree, message), values.json, false)
+    why: why ?? spec.sections.get('Goal') ?? '',
+    checks: last.checks.map((check) => check.name),
+    attempt: last.attempt,
+    limit: run.limit ?? last.attempt,
+    basePassed: run.baseline?.passed ?? null,
+    issue: run.issue,
+  })
+  return recordCommit(io, context, commitTree(root, tree, message), why, values.json, false)
 }
 
 function recordCommit(
   io: Io,
   { root, store, run }: RunContext,
   sha: string,
+  why: string | null,
   json: boolean | undefined,
   recovered: boolean,
 ): number {
@@ -253,6 +257,7 @@ function recordCommit(
     type: 'build.committed',
     commit: sha,
     tree: git(root, ['rev-parse', `${sha}^{tree}`]),
+    ...(why ? { why } : {}),
   })
   if (json)
     printJson(io, 'wholeloop/build-commit@1', {
