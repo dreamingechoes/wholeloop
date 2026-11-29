@@ -5,7 +5,7 @@ import { ADAPTERS } from '../../adapters/index.js'
 import { describeBaseline } from '../build/baseline.js'
 import { workingTree } from '../build/tree.js'
 import { NO_CHECKS, requireRoot } from '../check/command.js'
-import { branchPattern, readConfig } from '../check/config.js'
+import { approvalsLevel, branchPattern, readConfig } from '../check/config.js'
 import { detectChecks } from '../check/detect.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
@@ -78,9 +78,12 @@ async function start(args: string[], io: Io): Promise<number> {
 
   let checks: { name: string; command: string }[] = []
   let pattern = DEFAULT_BRANCH_PATTERN
+  let approvals = approvalsLevel(null)
   try {
     checks = detectChecks(root).checks
-    pattern = branchPattern(readConfig(root)) ?? pattern
+    const config = readConfig(root)
+    pattern = branchPattern(config) ?? pattern
+    approvals = approvalsLevel(config)
   } catch {
     // A broken config is reported by wl check; planning can still go ahead.
   }
@@ -106,6 +109,7 @@ async function start(args: string[], io: Io): Promise<number> {
       checks,
       guidance,
       baseline,
+      approvals,
       issueFile,
       issueProblem: read && 'problem' in read ? read.problem : null,
     })
@@ -128,7 +132,10 @@ async function start(args: string[], io: Io): Promise<number> {
             `Issue: #${issue} could not be read: ${read.problem}. Ask the person for its criteria, or plan from the idea.`,
           ]
         : []),
-      `Next: write the spec at that path, ask the person to approve it, then run wl plan approve ${slug}`,
+      `Approvals: ${approvals}`,
+      approvals === 'none'
+        ? `Next: write the spec at that path, then run wl plan approve ${slug} yourself`
+        : `Next: write the spec at that path, ask the person to approve it, then run wl plan approve ${slug}`,
     ].join('\n'),
   )
   return EXIT.ok

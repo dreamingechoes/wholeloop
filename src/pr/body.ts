@@ -110,6 +110,14 @@ function attempts(run: RunState): string {
     .join(' ')
 }
 
+// Which approvals took place, as the repository's setting decided them (#56). wl cannot tell who
+// ran a command, so this states the setting the build ran under, not a claim about a person.
+const APPROVALS: Record<string, string> = {
+  'spec-and-result': 'The person approved the spec, and the result before the commit.',
+  spec: "The person approved the spec. The result was committed without a separate approval, as this repository's approvals setting (spec) allows, once the checks and every automatic criterion passed.",
+  none: "Planned, built and opened without a person's approval, as this repository's approvals setting (none) allows. It stays a draft until a person reviews it.",
+}
+
 /** The spec's own section, as the agent wrote it when the work changed the issue's terms (#53). */
 export const DIFFERENCES = 'Differences from the issue'
 
@@ -165,6 +173,8 @@ export function pullRequestBody({
           '',
         ]
       : []),
+    `**Approvals:** ${APPROVALS[run.approvals ?? 'spec-and-result'] ?? APPROVALS['spec-and-result']}`,
+    '',
     '<details><summary>Full spec</summary>',
     '',
     specText.trim(),

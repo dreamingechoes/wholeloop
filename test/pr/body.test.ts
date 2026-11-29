@@ -34,6 +34,7 @@ const run: RunState = {
   setupCommits: [],
   attempts: 1,
   limit: 3,
+  approvals: null,
   lastCheck: {
     attempt: 1,
     passed: true,
@@ -70,7 +71,11 @@ const request = (changes: Partial<PullRequest> = {}, state: Partial<RunState> = 
     ...changes,
   })
 
-const details = `<details><summary>Full spec</summary>
+const approvals = '**Approvals:** The person approved the spec, and the result before the commit.'
+
+const details = `${approvals}
+
+<details><summary>Full spec</summary>
 
 ${specText.trim()}
 
@@ -122,7 +127,7 @@ ${details}`)
     expect(body).toMatch(/^Repeated spaces .+\n\nCloses #42\n\n## Changes\n/)
     expect(body).toContain('Passed on attempt 2 of 3. Attempt 1 failed: test. The base passed')
     expect(body).toContain(
-      '## Also on this branch\nThese commits are not part of the approved spec:\n- 2bbf359 fix: set the status\n\n<details>',
+      `## Also on this branch\nThese commits are not part of the approved spec:\n- 2bbf359 fix: set the status\n\n${approvals}\n\n<details>`,
     )
   })
 
@@ -147,7 +152,7 @@ ${details}`)
       ].join('\n'),
     )
     expect(body).toContain(
-      '## Set up by wl\n- 93d1093 chore(wholeloop): declare the checks for this project: declares the checks wl ran, committed apart so it never mixes with the change.\n\n<details>',
+      `## Set up by wl\n- 93d1093 chore(wholeloop): declare the checks for this project: declares the checks wl ran, committed apart so it never mixes with the change.\n\n${approvals}\n\n<details>`,
     )
   })
 

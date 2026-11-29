@@ -31,8 +31,7 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    one was printed: the spec starts from it. Then read only what you need: the guidance file if
    listed, and at most three source files the idea is about.
 
-3. Ask questions only when an answer would change the spec: at most three, in one message. If the
-   idea is clear, ask none.
+3. Ask questions only when an answer would change the spec: at most three, in one message.
 
 4. Create the spec at the printed path in one write, with exactly these sections, plus
    `## Differences from the issue` when the guide calls for it:
@@ -66,15 +65,16 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    Write three to seven criteria, each ending with one of those `checked by` forms. Leave Open
    questions empty: ask the person instead. No `<placeholder>` may remain outside code spans.
 
-5. Show the person the spec and ask them to approve it or ask for changes. Apply their changes and
-   show it again.
+5. Show the person the spec and ask them to approve it or ask for changes, then apply their
+   changes and show it again. If `wl plan start` printed `Approvals: none`, skip this step.
 
-6. When they approve, run `wl plan approve <slug>`. If it lists problems, fix them, show the
-   person what changed, and run it again. When it succeeds, tell the person the next step it
-   printed (`/wl-build <slug>`).
+6. When they approve, or at once with `Approvals: none`, run `wl plan approve <slug>`. If it lists
+   problems, fix them, show the person what changed, and run it again. When it succeeds, tell the
+   person the next step it printed (`/wl-build <slug>`); with `Approvals: none`, build it now as
+   the wl-build skill describes.
 
 ## Do not
 
 - Do not write or change any file other than the spec.
 - Do not run the project's tests or builds; planning only reads.
-- Do not approve on the person's behalf: run `wl plan approve` only after they say so.
+- Do not approve on the person's behalf unless the approvals setting is `none`.

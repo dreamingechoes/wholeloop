@@ -218,6 +218,7 @@ describe('wl status', () => {
     // A removed or renamed field breaks every consumer, so the set of keys is pinned here.
     expect(Object.keys(payload.runs[0]).sort()).toEqual(
       [
+        'approvals',
         'attempts',
         'base',
         'baseline',

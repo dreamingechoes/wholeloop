@@ -89,6 +89,28 @@ wl check --list
 Commit the file, or leave it as the only change: `wl build start` then commits it on its own,
 before the build, so it never mixes with the change being reviewed.
 
+## Settings
+
+Every preference has a default, and a repository changes only what it needs, with `wl config set`.
+`wl config show` lists each setting and where its value comes from.
+
+| Setting | Default | What it decides |
+| --- | --- | --- |
+| `approvals` | `spec-and-result` | How often the loop stops for the person |
+| `branch` | `{type}/{issue}-{slug}` | The branch name for each build |
+| `limit` | `3` | Attempts per build, unless `wl build start --limit` says otherwise |
+
+The approvals levels:
+
+- `spec-and-result`: the person approves the spec, and the result before the commit.
+- `spec`: once the spec is approved, the build commits and opens the pull request on its own,
+  provided the checks and every automatic criterion passed.
+- `none`: plan, build and pull request in one go. The pull request always opens as a draft, so a
+  person still reviews before anything merges.
+
+Guarantees are not settings: the commit holds exactly the tree that passed, the base is checked
+first, the repository's commit hooks run, and every step is recorded.
+
 ## Commit hooks
 
 Every commit `wl` makes goes through the repository's `pre-commit` and `commit-msg` hooks, found

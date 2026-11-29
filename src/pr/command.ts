@@ -78,6 +78,13 @@ export const prCommand: Command = {
         EXIT.refused,
         `ask the person to finish the build with /wl-build ${run.slug}.`,
       )
+    // Without any approval, a person still reviews before anything merges (#55).
+    if (run.approvals === 'none' && values.ready)
+      throw new CliError(
+        "This repository's approvals setting is none, so the pull request stays a draft until a person reviews it.",
+        EXIT.refused,
+        'ask the person to review the draft pull request and mark it ready themselves.',
+      )
     // Read from the run's events, never recomputed, so a changed branch pattern cannot break it.
     const branch = run.branch
     // The build is identified by its tree, not its SHA: rewording the commit message keeps the

@@ -1,0 +1,184 @@
+// Preferences are settings with defaults, changed with wl config set (#55, #56).
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { delimiter, join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { withSetting } from '../../src/check/config.js'
+import { run } from '../../src/cli/run.js'
+import { specPath } from '../../src/plan/workspace.js'
+import { findRun } from '../../src/state/runs.js'
+import { fakeGh, SLUG, SPEC, titleTests } from '../helpers/flow.js'
+import { memoryIo } from '../helpers/io.js'
+import { run as sh, tempDir, tempRepo } from '../helpers/temp.js'
+
+describe('withSetting', () => {
+  it.each([
+    ['approvals', 'spec', { approvals: 'spec' }],
+    ['approvals', 'none', { approvals: 'none' }],
+    ['approvals', 'spec-and-result', { approvals: 'spec-and-result' }],
+    ['branch', '{issue}-{slug}', { branch: '{issue}-{slug}' }],
+    ['limit', '5', { limit: 5 }],
+  ])('sets %s to %s', (key, value, expected) => {
+    expect(withSetting({ checks: [] }, key, value)).toEqual({ config: { checks: [], ...expected } })
+  })
+
+  it.each([
+    ['approvals', 'always', 'approvals must be one of spec-and-result, spec, none.'],
+    ['branch', '{type}/work', 'branch must contain {slug}, such as {type}/{issue}-{slug}.'],
+    ['limit', '0', 'limit must be a whole number of attempts, 1 or more.'],
+    ['limit', '2.5', 'limit must be a whole number of attempts, 1 or more.'],
+    ['colour', 'blue', 'Unknown setting colour. The settings are approvals, branch, limit.'],
+  ])('refuses %s %s', (key, value, problem) => {
+    expect(withSetting(null, key, value)).toEqual({ problem })
+  })
+})
+
+describe('wl config set and show', () => {
+  const repo = () => {
+    const dir = tempRepo({ 'package.json': JSON.stringify({ scripts: { test: 'node --test' } }) })
+    return { dir, io: () => memoryIo(dir, {}) }
+  }
+
+  it('shows defaults, then what the file sets', async () => {
+    const { dir, io } = repo()
+    const before = io()
+    expect(await run(['config', 'show'], before)).toBe(0)
+    expect(before.stdout.join('\n')).toBe(
+      [
+        'Settings (.wholeloop/config.json):',
+        '  approvals  spec-and-result  (default)',
+        '  branch     {type}/{issue}-{slug}  (default)',
+        '  limit      3  (default)',
+        'Checks: detected from the project; declare them with wl config add-check.',
+      ].join('\n'),
+    )
+    const set = io()
+    expect(await run(['config', 'set', 'approvals', 'spec'], set)).toBe(0)
+    expect(set.stdout.join('\n')).toContain('  approvals  spec\n')
+    const json = io()
+    expect(await run(['config', 'show', '--json'], json)).toBe(0)
+    expect(JSON.parse(json.stdout.join('')).settings).toEqual([
+      { key: 'approvals', value: 'spec', source: 'file' },
+      { key: 'branch', value: '{type}/{issue}-{slug}', source: 'default' },
+      { key: 'limit', value: 3, source: 'default' },
+    ])
+    expect(JSON.parse(readFileSync(join(dir, '.wholeloop', 'config.json'), 'utf8'))).toEqual({
+      approvals: 'spec',
+    })
+  })
+
+  it('refuses an invalid value with every valid one in the next step', async () => {
+    const out = repo().io()
+    expect(await run(['config', 'set', 'approvals', 'always'], out)).toBe(3)
+    const [problem, next] = out.stderr.join('').split('\n')
+    expect(problem).toBe('approvals must be one of spec-and-result, spec, none.')
+    expect(next).toBe(
+      'Next: run it as wl config set <approvals|branch|limit> <value> [--json], where approvals is one of spec-and-result, spec, none; branch is a pattern with {slug}, and optionally {type} and {issue}; limit is a whole number of attempts, 1 or more',
+    )
+  })
+
+  it('refuses a branch pattern git would reject', async () => {
+    const out = repo().io()
+    expect(await run(['config', 'set', 'branch', '{type}..{slug}'], out)).toBe(3)
+    expect(out.stderr.join('')).toContain('which git does not accept as a branch name')
+  })
+})
+
+/** A repository whose settings are committed, with an approved spec ready to build. */
+async function approved(settings: Record<string, unknown>) {
+  const repo = tempRepo({
+    'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
+    'titles.js': 'module.exports = (value) => value.trim()\n',
+    'titles.test.js': titleTests(),
+  })
+  mkdirSync(join(repo, '.wholeloop'))
+  writeFileSync(join(repo, '.wholeloop', 'config.json'), JSON.stringify(settings))
+  sh(repo, 'git', ['add', '-A'])
+  sh(repo, 'git', ['commit', '-qm', 'settings'])
+  const remote = join(tempDir('wl-remote-'), 'origin.git')
+  mkdirSync(remote)
+  sh(remote, 'git', ['init', '--quiet', '--bare'])
+  sh(repo, 'git', ['remote', 'add', 'origin', remote])
+  const store = tempDir()
+  const gh = fakeGh()
+  const io = (extra: NodeJS.ProcessEnv = {}) =>
+    memoryIo(repo, {
+      ...process.env,
+      WHOLELOOP_HOME: store,
+      PATH: `${gh.bin}${delimiter}${process.env.PATH}`,
+      ...extra,
+    })
+  await run(['plan', 'start', SLUG, '--type', 'fix', 'Collapse spaces in titles'], io())
+  writeFileSync(specPath(repo, SLUG), SPEC)
+  expect(await run(['plan', 'approve', SLUG], io())).toBe(0)
+  return { repo, gh, io, state: () => findRun(store, repo, SLUG) }
+}
+
+const commitBuild = async ({ repo, io }: Awaited<ReturnType<typeof approved>>) => {
+  writeFileSync(
+    join(repo, 'titles.test.js'),
+    titleTests("test('collapses spaces', () => assert.equal(title('a  b'), 'a b'))"),
+  )
+  writeFileSync(
+    join(repo, 'titles.js'),
+    "module.exports = (value) => value.trim().replace(/ +/g, ' ')\n",
+  )
+  expect(await run(['check', '--for', SLUG], io())).toBe(0)
+  expect(
+    await run(['build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces'], io()),
+  ).toBe(0)
+}
+
+describe('the settings in a build', () => {
+  it('takes the attempt limit from the file, unless --limit says otherwise', async () => {
+    const context = await approved({ limit: 5 })
+    const out = context.io()
+    expect(await run(['build', 'start', SLUG], out)).toBe(0)
+    expect(out.stdout.join('\n')).toContain('Attempts: 0 of 5 used.')
+    expect(await run(['build', 'start', SLUG, '--limit', '2'], context.io())).toBe(0)
+    expect(context.state()?.limit).toBe(2)
+  })
+
+  it('records the approvals level, shows it in status and states it in the pull request', async () => {
+    const context = await approved({ approvals: 'spec' })
+    const start = context.io()
+    expect(await run(['build', 'start', SLUG], start)).toBe(0)
+    expect(start.stdout.join('\n')).toContain('Approvals: spec')
+    expect(context.state()?.approvals).toBe('spec')
+    await commitBuild(context)
+    const status = context.io()
+    await run(['status'], status)
+    expect(status.stdout.join('\n')).toContain('(approvals: spec)')
+    expect(await run(['pr', SLUG], context.io())).toBe(0)
+    expect(readFileSync(join(context.gh.bin, 'body.md'), 'utf8')).toContain(
+      "**Approvals:** The person approved the spec. The result was committed without a separate approval, as this repository's approvals setting (spec) allows, once the checks and every automatic criterion passed.",
+    )
+  })
+
+  it('keeps the pull request a draft under none, and refuses --ready', async () => {
+    const context = await approved({ approvals: 'none' })
+    expect(await run(['build', 'start', SLUG], context.io())).toBe(0)
+    await commitBuild(context)
+    const ready = context.io()
+    expect(await run(['pr', SLUG, '--ready'], ready)).toBe(3)
+    expect(ready.stderr.join('')).toBe(
+      "This repository's approvals setting is none, so the pull request stays a draft until a person reviews it.\nNext: ask the person to review the draft pull request and mark it ready themselves.",
+    )
+    const draft = context.io()
+    expect(await run(['pr', SLUG], draft)).toBe(0)
+    expect(draft.stdout.join('')).toBe(
+      'Opened a draft pull request: https://github.com/example/fixture/pull/7',
+    )
+  })
+
+  it('tells the agent to approve its own spec under none', async () => {
+    const repo = tempRepo({ 'package.json': JSON.stringify({ scripts: { test: 'node --test' } }) })
+    mkdirSync(join(repo, '.wholeloop'))
+    writeFileSync(join(repo, '.wholeloop', 'config.json'), JSON.stringify({ approvals: 'none' }))
+    const out = memoryIo(repo, { WHOLELOOP_HOME: tempDir() })
+    expect(await run(['plan', 'start', 'tidy-titles', 'Tidy titles'], out)).toBe(0)
+    expect(out.stdout.slice(-1)[0]?.split('\n').slice(-2)).toEqual([
+      'Approvals: none',
+      'Next: write the spec at that path, then run wl plan approve tidy-titles yourself',
+    ])
+  })
+})

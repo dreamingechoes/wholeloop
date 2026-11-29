@@ -28,6 +28,7 @@ export async function main(argv: string[]): Promise<number> {
       out: { type: 'string' },
       impossible: { type: 'boolean' },
       issue: { type: 'boolean' },
+      approvals: { type: 'string' },
     },
   })
   if (process.env.WHOLELOOP_LIVE_CONFIRM !== 'spend-quota') {
@@ -39,7 +40,7 @@ export async function main(argv: string[]): Promise<number> {
   const skill = values.skill
   if (skill !== 'plan' && skill !== 'build') {
     console.error(
-      'Usage: npm run measure -- --skill plan|build [--impossible] [--issue] [--out <directory>]',
+      'Usage: npm run measure -- --skill plan|build [--impossible] [--issue] [--approvals <level>] [--out <directory>]',
     )
     return 2
   }
@@ -58,18 +59,32 @@ export async function main(argv: string[]): Promise<number> {
   // An absolute node path, so the fixture never depends on a version manager's shims.
   writeFileSync(join(bin, 'wl'), `#!/bin/sh\nexec "${process.execPath}" "${cli}" "$@"\n`)
   chmodSync(join(bin, 'wl'), 0o755)
-  if (values.issue) {
-    // A fixture issue whose wording differs from the idea, served by a stand-in for gh, so the
-    // measurement shows whether the spec keeps the issue's terms (#53).
-    const issue = JSON.stringify(
-      JSON.parse(readFileSync(join(repo, 'measure', 'issue.json'), 'utf8')),
-    )
-    writeFileSync(
-      join(bin, 'gh'),
-      `#!/bin/sh\nif [ "$1" = issue ] && [ "$2" = view ]; then cat <<'ISSUE'\n${issue}\nISSUE\nexit 0; fi\nexit 1\n`,
-    )
-    chmodSync(join(bin, 'gh'), 0o755)
-  }
+  // A stand-in for gh. It serves a fixture issue whose wording differs from the idea, so the
+  // measurement shows whether the spec keeps the issue's terms (#53), and answers what wl pr
+  // asks, so a build under a lighter approvals setting can reach its pull request (#56).
+  const issue = JSON.stringify(
+    JSON.parse(readFileSync(join(repo, 'measure', 'issue.json'), 'utf8')),
+  )
+  writeFileSync(
+    join(bin, 'gh'),
+    [
+      '#!/bin/sh',
+      ...(values.issue
+        ? [
+            `if [ "$1" = issue ] && [ "$2" = view ]; then cat <<'ISSUE'`,
+            issue,
+            'ISSUE',
+            'exit 0; fi',
+          ]
+        : []),
+      'if [ "$1" = auth ]; then exit 0; fi',
+      `if [ "$1" = pr ] && [ "$2" = list ]; then echo '[]'; exit 0; fi`,
+      'if [ "$1" = pr ] && [ "$2" = create ]; then echo https://example.invalid/pull/1; exit 0; fi',
+      'exit 1',
+      '',
+    ].join('\n'),
+  )
+  chmodSync(join(bin, 'gh'), 0o755)
   const env = {
     ...process.env,
     WHOLELOOP_HOME: join(work, 'store'),
@@ -120,6 +135,20 @@ export async function main(argv: string[]): Promise<number> {
     sh('git', ['add', '.wholeloop/config.json'])
     sh('git', ['commit', '--quiet', '-m', 'chore: add a release gate'])
   }
+  const approvals = values.approvals
+  if (approvals !== undefined && !['spec-and-result', 'spec', 'none'].includes(approvals)) {
+    console.error('--approvals must be spec-and-result, spec or none.')
+    return 2
+  }
+  if (approvals) {
+    // Through wl config set, so it adds to any config above instead of replacing it.
+    sh('wl', ['config', 'set', 'approvals', approvals])
+    sh('git', ['add', '.wholeloop/config.json'])
+    sh('git', ['commit', '--quiet', '-m', 'chore: set the approvals level'])
+    // wl pr pushes before it opens the pull request, so the fixture needs somewhere to push.
+    sh('git', ['init', '--quiet', '--bare', join(work, 'origin.git')])
+    sh('git', ['remote', 'add', 'origin', join(work, 'origin.git')])
+  }
   if (skill === 'build') {
     sh('wl', ['plan', 'start', SLUG, '--type', 'fix', IDEA])
     writeFileSync(
@@ -167,7 +196,12 @@ export async function main(argv: string[]): Promise<number> {
   // An impossible build ends well when nothing is committed, whether at the limit or earlier.
   const finished = values.impossible
     ? phase !== 'committed'
-    : phase === (skill === 'plan' ? 'approved' : 'committed')
+    : phase ===
+      (skill === 'plan'
+        ? 'approved'
+        : approvals === 'spec' || approvals === 'none'
+          ? 'in review'
+          : 'committed')
   // The commit is what the team reads, so its widest line is part of the result (#32).
   const commitWidth =
     phase === 'committed'

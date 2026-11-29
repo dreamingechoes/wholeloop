@@ -2,6 +2,7 @@
 // The agent never writes this file by hand: wl config add-check does it (#27).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
 
 export const CONFIG_PATH = '.wholeloop/config.json'
 
@@ -60,6 +61,84 @@ export function withCheck(
   const updated =
     index >= 0 ? checks.map((existing, at) => (at === index ? next : existing)) : [...checks, next]
   return { config: { ...config, checks: updated } }
+}
+
+/** How much the person approves along the loop (#55). */
+export const APPROVALS = ['spec-and-result', 'spec', 'none'] as const
+export type Approvals = (typeof APPROVALS)[number]
+
+type Parsed = { value: string | number } | { problem: string }
+
+/**
+ * Every preference a repository can set, with its default (#55): a team changes them with
+ * wl config set. Guarantees, such as committing exactly the tree that passed, are never here.
+ */
+export const SETTINGS = {
+  approvals: {
+    default: 'spec-and-result' as Approvals,
+    help: `one of ${APPROVALS.join(', ')}`,
+    parse: (value: string): Parsed =>
+      (APPROVALS as readonly string[]).includes(value)
+        ? { value }
+        : { problem: `approvals must be one of ${APPROVALS.join(', ')}.` },
+  },
+  branch: {
+    default: DEFAULT_BRANCH_PATTERN,
+    help: 'a pattern with {slug}, and optionally {type} and {issue}',
+    parse: (value: string): Parsed =>
+      value.includes('{slug}')
+        ? { value }
+        : { problem: 'branch must contain {slug}, such as {type}/{issue}-{slug}.' },
+  },
+  limit: {
+    default: 3,
+    help: 'a whole number of attempts, 1 or more',
+    parse: (value: string): Parsed =>
+      /^[1-9]\d*$/.test(value)
+        ? { value: Number(value) }
+        : { problem: 'limit must be a whole number of attempts, 1 or more.' },
+  },
+} as const
+export type SettingKey = keyof typeof SETTINGS
+export const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[]
+
+/** The config with one setting changed, or the reason it cannot be. Pure. */
+export function withSetting(
+  config: Config | null,
+  key: string,
+  raw: string,
+): { config: Config } | { problem: string } {
+  if (!(SETTING_KEYS as string[]).includes(key))
+    return { problem: `Unknown setting ${key}. The settings are ${SETTING_KEYS.join(', ')}.` }
+  const parsed = SETTINGS[key as SettingKey].parse(raw.trim())
+  if ('problem' in parsed) return { problem: parsed.problem }
+  return { config: { ...config, [key]: parsed.value } }
+}
+
+/** Each setting's value and whether it comes from the file or the default. */
+export function settingValues(
+  config: Config | null,
+): { key: SettingKey; value: string | number; source: 'file' | 'default' }[] {
+  return SETTING_KEYS.map((key) => {
+    const stored = config?.[key]
+    const valid =
+      (typeof stored === 'string' || typeof stored === 'number') &&
+      !('problem' in SETTINGS[key].parse(String(stored)))
+    return valid
+      ? { key, value: stored, source: 'file' as const }
+      : { key, value: SETTINGS[key].default, source: 'default' as const }
+  })
+}
+
+/** The approvals level a repository set, or the default. */
+export function approvalsLevel(config: Config | null): Approvals {
+  return settingValues(config).find((setting) => setting.key === 'approvals')?.value as Approvals
+}
+
+/** The default number of attempts a repository set, or null for wl's own default. */
+export function attemptLimit(config: Config | null): number | null {
+  const limit = settingValues(config).find((setting) => setting.key === 'limit')
+  return limit?.source === 'file' ? Number(limit.value) : null
 }
 
 /** The branch pattern a project sets in its config, if any (#29). */

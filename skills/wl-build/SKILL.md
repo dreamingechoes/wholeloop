@@ -43,16 +43,18 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    `wl build finish <slug>`
 
    Show the person its output, what you changed and why, and how each criterion was verified.
-   Ask them to approve the result or ask for changes. If they ask for changes, make them and go back to
-   step 4: any edit after a check needs a new check.
+   Ask them to approve the result or ask for changes. If they ask for changes, make them and go
+   back to step 4: any edit after a check needs a new check. If `wl build start` printed
+   `Approvals: spec` or `Approvals: none`, do not wait for an approval: go on to step 6.
 
 6. When they approve, commit with a Conventional Commit subject, and one paragraph on why the
    change was made and what you rejected along the way, without repeating the diff:
 
    `wl build commit <slug> --message "<type>(<scope>): <description>" --why "<paragraph>"`
 
-   Then tell the person they can open a draft pull request with `wl pr <slug>`. Add `--ready`
-   when they want it ready for review; on a draft that is already open, it marks it ready.
+   With `Approvals: spec` or `none`, then open the pull request with `wl pr <slug>` and report
+   it. Otherwise tell the person they can open a draft pull request with `wl pr <slug>`, adding
+   `--ready` when they want it ready for review; on an open draft, it marks it ready.
 
 ## Do not
 

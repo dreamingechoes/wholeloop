@@ -37,6 +37,8 @@ export type RunEvent = Base &
         limit: number
         // The commit that declared the checks on the build branch, when wl made one (#27).
         setupCommit?: string
+        // The repository's approvals setting when the build started (#56).
+        approvals?: string
       }
     | {
         type: 'check.recorded'

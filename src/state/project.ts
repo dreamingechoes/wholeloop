@@ -18,6 +18,8 @@ export interface RunState {
   setupCommits: string[]
   attempts: number
   limit: number | null
+  /** The approvals setting the build started under (#56); null before a build. */
+  approvals: string | null
   lastCheck: {
     attempt: number
     passed: boolean
@@ -58,6 +60,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     setupCommits: [],
     attempts: 0,
     limit: null,
+    approvals: null,
     lastCheck: null,
     history: [],
     baseline: null,
@@ -80,6 +83,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.branch = event.branch
         state.base = event.base
         state.limit = event.limit
+        state.approvals = event.approvals ?? state.approvals
         if (event.setupCommit) state.setupCommits.push(event.setupCommit)
         state.phase = 'building'
         break
