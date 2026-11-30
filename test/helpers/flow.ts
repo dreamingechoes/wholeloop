@@ -91,7 +91,9 @@ process.exit(2)
   return { bin, log }
 }
 
-export async function committedBuild(options: { issue?: number; why?: string } = {}) {
+export async function committedBuild(
+  options: { issue?: number; why?: string; spec?: string } = {},
+) {
   const repo = tempRepo({
     'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
     'titles.js': 'module.exports = (value) => value.trim()\n',
@@ -111,7 +113,7 @@ export async function committedBuild(options: { issue?: number; why?: string } =
   const io = (extra: NodeJS.ProcessEnv = {}) => memoryIo(repo, { ...env, ...extra })
   const issue = options.issue ? ['--issue', String(options.issue)] : []
   await run(['plan', 'start', SLUG, '--type', 'fix', ...issue, 'Collapse spaces in titles'], io())
-  writeFileSync(specPath(repo, SLUG), SPEC)
+  writeFileSync(specPath(repo, SLUG), options.spec ?? SPEC)
   await run(['plan', 'approve', SLUG], io())
   await run(['build', 'start', SLUG], io())
   writeFileSync(join(repo, 'titles.test.js'), titleTests(COLLAPSE_TEST))

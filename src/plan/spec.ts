@@ -14,6 +14,9 @@ export const SECTIONS = [
   'Open questions',
 ] as const
 
+/** Optional: how to tell, after release, whether the change did what it was meant to (#90). */
+export const SUCCESS = 'Success'
+
 export interface Spec {
   frontMatter: Record<string, string>
   title: string
@@ -123,6 +126,18 @@ export function approvalProblems(spec: Spec, hasChecks = true): string[] {
     problems.push(
       'Every criterion is checked by the person. Check at least one with a test or a command, such as — checked by command "npm test".',
     )
+  // Success is checked after release by wl learn, so its lines take the same forms (#90).
+  const success = spec.sections.get(SUCCESS)
+  if (success !== undefined && !isEmpty(success)) {
+    const lines = criterionLines(success)
+    if (!lines.length) problems.push('Success must be a checklist (- [ ] ...).')
+    lines.forEach((line, index) => {
+      if (!parseCriterion(line) && !isPlaceholder(line))
+        problems.push(
+          `Success check ${index + 1} does not end with a recognised check. End it with ${CHECKED_BY_FORMS}.`,
+        )
+    })
+  }
   if (!hasChecks)
     problems.push(
       'wl has no check to run in this repository. Ask the person which command proves a change works, then declare it with wl config add-check <name> "<command>".',

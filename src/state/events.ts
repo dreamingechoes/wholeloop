@@ -82,6 +82,13 @@ export type RunEvent = Base &
     | { type: 'pr.updated'; url: string; number: number; commit: string }
     // The build's pull request was merged, as gh reported it to wl release (#89).
     | { type: 'pr.merged'; url: string; number: number; commit: string; mergedAt: string }
+    // What the person decided after release, with the success checks behind it (#90).
+    | {
+        type: 'learn.recorded'
+        decision: 'keep' | 'iterate' | 'remove'
+        note?: string
+        success: CriterionResult[]
+      }
   )
 
 export type EventType = RunEvent['type']

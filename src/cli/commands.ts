@@ -4,6 +4,7 @@ import { buildCommand } from '../build/command.js'
 import { checkCommand } from '../check/command.js'
 import { configCommand } from '../check/config-command.js'
 import { doctorCommand, installCommand, uninstallCommand } from '../install/command.js'
+import { learnCommand } from '../learn/command.js'
 import { planCommand } from '../plan/command.js'
 import { prCommand } from '../pr/command.js'
 import { releaseCommand } from '../release/command.js'
@@ -24,6 +25,7 @@ export const COMMANDS: Record<string, Command> = {
   config: configCommand,
   doctor: doctorCommand,
   install: installCommand,
+  learn: learnCommand,
   plan: planCommand,
   pr: prCommand,
   release: releaseCommand,

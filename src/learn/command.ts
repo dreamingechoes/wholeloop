@@ -1,0 +1,71 @@
+// wl learn <slug>: after release, check what the spec's Success section names and record what the
+// person decided: keep the change, iterate on it, or remove it (#90). The decision is theirs; wl
+// records it with the evidence it had.
+
+import { loadRun } from '../build/context.js'
+import { formatCriteria } from '../build/criteria.js'
+import { parse } from '../cli/args.js'
+import type { Command } from '../cli/commands.js'
+import { CliError, EXIT, usageError } from '../cli/errors.js'
+import { printJson } from '../cli/output.js'
+import { appendEvent, readRunFile } from '../state/store.js'
+import { checkSuccess } from './success.js'
+
+const USAGE = 'wl learn <slug> [--decision keep|iterate|remove] [--note "<why>"] [--json]'
+const DECISIONS = ['keep', 'iterate', 'remove'] as const
+const TIMEOUT_MS = 10 * 60 * 1000
+
+export const learnCommand: Command = {
+  summary: 'Check whether a released change succeeded, and record what the person decided',
+  usage: [USAGE],
+  async run(args, io) {
+    const { values, positionals } = parse(
+      args,
+      { decision: { type: 'string' }, note: { type: 'string' }, json: { type: 'boolean' } },
+      USAGE,
+      true,
+    )
+    const decision = values.decision
+    if (decision !== undefined && !(DECISIONS as readonly string[]).includes(decision))
+      throw usageError(`The decision must be one of ${DECISIONS.join(', ')}.`, USAGE)
+    const { root, store, run } = loadRun(io, positionals[0], USAGE)
+    if (run.phase !== 'released' && run.phase !== 'learned')
+      throw new CliError(
+        `${run.slug} is not released yet.`,
+        EXIT.refused,
+        run.pr ? `wl release ${run.slug}, once the pull request is merged.` : `wl pr ${run.slug}`,
+      )
+    const success = await checkSuccess(readRunFile(store, run.id, 'spec.md') ?? '', {
+      cwd: root,
+      env: io.env,
+      timeoutMs: TIMEOUT_MS,
+    })
+    if (decision)
+      appendEvent(store, run.id, root, {
+        type: 'learn.recorded',
+        decision: decision as (typeof DECISIONS)[number],
+        ...(values.note ? { note: values.note } : {}),
+        success,
+      })
+    if (values.json) {
+      printJson(io, 'wholeloop/learn@1', {
+        run: run.id,
+        slug: run.slug,
+        success,
+        decision: decision ?? null,
+        note: values.note ?? null,
+      })
+      return EXIT.ok
+    }
+    const lines = [
+      ...(success.length
+        ? formatCriteria(success).map((line) => line.replace(/^Criteria:$/, 'Success:'))
+        : ['The spec says nothing about how to tell whether the change succeeded.']),
+      decision
+        ? `Recorded: ${decision}${values.note ? `, because ${values.note}` : ''}.`
+        : `Next: ask the person whether to keep the change, iterate on it or remove it, then run wl learn ${run.slug} --decision <keep|iterate|remove> --note "<why>"`,
+    ]
+    io.out(lines.join('\n'))
+    return EXIT.ok
+  },
+}

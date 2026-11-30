@@ -34,7 +34,7 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 3. Ask questions only when an answer would change the spec: at most three, in one message.
 
 4. Create the spec at the printed path in one write, with exactly these sections, plus
-   `## Differences from the issue` when the guide calls for it:
+   `## Differences from the issue` and `## Success` when the guide calls for them:
 
    ```markdown
    ---

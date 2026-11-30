@@ -26,7 +26,9 @@ Early development; not published yet. Plans, decisions and progress live in the
    it opens it ready for review, or marks the build's open draft ready.
 5. After the person merges the pull request, `wl release <slug>` records the merge and writes
    release notes from what `wl` recorded. It never merges, tags or deploys anything itself.
-6. `wl status` shows where every piece of work is.
+6. Once the change has had time to show its effect, `/wl-learn <slug>` checks what the spec's
+   `## Success` section names and records the person's decision: keep, iterate or remove.
+7. `wl status` shows where every piece of work is.
 
 `wl <command> --help` shows how each command is used.
 

@@ -59,7 +59,7 @@ export async function verifyCriteria(
       if (earlier) {
         parts.push({
           status: earlier.status,
-          evidence: `command "${command}": same result as criterion ${earlier.at}`,
+          evidence: `command ${quoted(command)}: same result as criterion ${earlier.at}`,
         })
         continue
       }
@@ -116,7 +116,7 @@ async function verifyCommand(
   if (check)
     return {
       status: 'passed',
-      evidence: `command "${command}" is the check ${check.name}, which passed in this attempt`,
+      evidence: `command ${quoted(command)} is the check ${check.name}, which passed in this attempt`,
     }
   const result = await runCommand(command, {
     cwd: options.cwd,
@@ -127,16 +127,20 @@ async function verifyCommand(
   if (result.timedOut)
     return {
       status: 'failed',
-      evidence: `command "${command}" timed out after ${Math.round(options.timeoutMs / 1000)}s`,
+      evidence: `command ${quoted(command)} timed out after ${Math.round(options.timeoutMs / 1000)}s`,
     }
   if (result.exitCode === 0)
-    return { status: 'passed', evidence: `command "${command}" exited 0 in ${seconds}` }
+    return { status: 'passed', evidence: `command ${quoted(command)} exited 0 in ${seconds}` }
   const last = result.output.trim().split('\n').at(-1)?.trim()
   return {
     status: 'failed',
-    evidence: `command "${command}" exited ${result.exitCode}${last ? `: ${last.slice(0, 160)}` : ''}`,
+    evidence: `command ${quoted(command)} exited ${result.exitCode}${last ? `: ${last.slice(0, 160)}` : ''}`,
   }
 }
+
+/** A command as evidence names it: in backticks when it holds double quotes, so it reads whole. */
+export const quoted = (command: string) =>
+  command.includes('"') ? `\`${command}\`` : `"${command}"`
 
 const MARK: Record<CriterionStatus, string> = {
   passed: '✓',

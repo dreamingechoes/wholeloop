@@ -47,6 +47,8 @@ export function describe(run: StatusRun): string {
       return `${run.pr?.url ?? 'pull request open'}${approvalsNote(run)}`
     case 'released':
       return `merged as ${run.merge?.commit.slice(0, 7)} on ${run.merge?.at.slice(0, 10)}`
+    case 'learned':
+      return `${run.learned?.decision}${run.learned?.note ? `: ${run.learned.note}` : ''}`
     case 'missing':
       return 'repository not found'
   }

@@ -83,6 +83,14 @@ Add a criterion only when the change touches the area. Give a number when there 
 - **Compatibility:** supported platforms, browsers or versions, and old data still readable.
 - **Migration:** what happens to existing data, and whether it can be undone.
 
+## Success, when the change is meant to move something
+
+Some changes are meant to move something after release: readers opening more posts, a page
+loading faster, fewer support questions. For those, add a `## Success` section before Out of
+scope: one to three lines, in the same `checked by` forms, saying how to tell after release
+whether it worked. `wl learn` runs them once the change is released, and the person decides
+whether to keep it. A pure fix or a refactor usually needs none.
+
 ## Out of scope
 
 List what the change deliberately does not do, each with a short reason when it is not obvious.

@@ -231,6 +231,7 @@ describe('wl status', () => {
         'id',
         'issue',
         'lastCheck',
+        'learned',
         'limit',
         'merge',
         'phase',
