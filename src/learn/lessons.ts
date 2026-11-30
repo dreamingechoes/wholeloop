@@ -1,0 +1,96 @@
+// Recurring patterns in the work itself, read from the runs the store already holds (#91). A
+// lesson is a suggestion with its evidence; nothing here changes or records anything, because a
+// lesson is kept only if the person finds it helps (#88).
+import type { RunState } from '../state/project.js'
+
+export interface Lesson {
+  pattern: 'first-attempt' | 'unverified-tests' | 'out-of-attempts' | 'failing-base'
+  finding: string
+  /** The builds that show it, by slug. */
+  runs: string[]
+  suggestion: string
+}
+
+/** A pattern is a lesson only when it recurs in at least this many builds. */
+const RECUR = 2
+
+export function findLessons(runs: readonly RunState[]): Lesson[] {
+  const builds = runs.filter((run) => run.branch !== null)
+  const total = builds.length
+  const share = (shown: RunState[]) => `${shown.length} of ${total} builds`
+  const slugs = (shown: RunState[]) => shown.map((run) => run.slug)
+  const lessons: Lesson[] = []
+
+  // A check that fails on the build's own first attempt, follow-ups apart, spends attempts the
+  // agent could have saved by running it while implementing.
+  const firstFailures = new Map<string, RunState[]>()
+  for (const run of builds) {
+    const first = run.history.find((entry) => entry.followUp === 0 && entry.attempt === 1)
+    for (const name of first?.passed === false ? first.failing : [])
+      if (!name.startsWith('criterion '))
+        firstFailures.set(name, [...(firstFailures.get(name) ?? []), run])
+  }
+  for (const [name, shown] of [...firstFailures].sort(([a], [b]) => a.localeCompare(b)))
+    if (shown.length >= RECUR)
+      lessons.push({
+        pattern: 'first-attempt',
+        finding: `The check ${name} failed on the first attempt in ${share(shown)}.`,
+        runs: slugs(shown),
+        suggestion: `Run ${name} while implementing, before wl check --for, so no attempt is spent on it. If it is slow, a quicker check for the same rule would help.`,
+      })
+
+  const unverified = builds.filter((run) =>
+    (run.lastCheck?.criteria ?? []).some(
+      (criterion) => criterion.status === 'unverified' && criterion.evidence.includes('by name'),
+    ),
+  )
+  if (unverified.length >= RECUR)
+    lessons.push({
+      pattern: 'unverified-tests',
+      finding: `Test criteria could not be verified in ${share(unverified)}, because the checks do not print test names.`,
+      runs: slugs(unverified),
+      suggestion:
+        'Declare a check whose runner prints each test, such as one with a verbose reporter: wl config add-check test "<command>" --replace.',
+    })
+
+  const strained = builds.filter((run) => run.phase === 'blocked' || run.followUp > 0)
+  if (strained.length >= RECUR)
+    lessons.push({
+      pattern: 'out-of-attempts',
+      finding: `${share(strained)} ran out of attempts or needed a follow-up.`,
+      runs: slugs(strained),
+      suggestion:
+        'Look at what their specs left unsaid: edge cases, or criteria a review or the person had to add later. The spec guide may need a line for it.',
+    })
+
+  const failingBase = builds.filter((run) => run.baseline?.passed === false)
+  if (failingBase.length >= RECUR) {
+    const checks = [
+      ...new Set(
+        failingBase.flatMap((run) =>
+          (run.baseline?.checks ?? []).filter((check) => !check.passed).map((check) => check.name),
+        ),
+      ),
+    ].sort()
+    lessons.push({
+      pattern: 'failing-base',
+      finding: `The base already failed ${checks.join(', ')} before ${share(failingBase)}.`,
+      runs: slugs(failingBase),
+      suggestion: 'Fix the base first, in a change of its own, so builds start from green.',
+    })
+  }
+  return lessons
+}
+
+export function formatLessons(lessons: readonly Lesson[], builds: number, scope: string): string {
+  if (!lessons.length)
+    return `No pattern recurs in at least ${RECUR} of the ${builds} builds ${scope} yet.`
+  return [
+    `Lessons from ${builds} builds ${scope}:`,
+    ...lessons.flatMap((lesson) => [
+      `- ${lesson.finding} (${lesson.runs.join(', ')})`,
+      `  Suggestion: ${lesson.suggestion}`,
+    ]),
+    'Nothing was changed: act on a lesson only if it helps.',
+  ].join('\n')
+}
