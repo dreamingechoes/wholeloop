@@ -3,7 +3,14 @@
 import type { WorkType } from '../plan/naming.js'
 import type { BaselineCheck, CheckResult, CriterionResult, RunEvent } from './events.js'
 
-export type Phase = 'planning' | 'approved' | 'building' | 'blocked' | 'committed' | 'in review'
+export type Phase =
+  | 'planning'
+  | 'approved'
+  | 'building'
+  | 'blocked'
+  | 'committed'
+  | 'in review'
+  | 'released'
 
 export interface RunState {
   id: string
@@ -47,6 +54,8 @@ export interface RunState {
   committedTree: string | null
   why: string | null
   pr: { url: string; number: number } | null
+  /** The merge of the build's pull request, once wl release recorded it (#89). */
+  merge: { commit: string; at: string } | null
   updatedAt: string
 }
 
@@ -77,6 +86,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     committedTree: null,
     why: null,
     pr: null,
+    merge: null,
     updatedAt: first.at,
   }
   for (const event of events) {
@@ -149,6 +159,10 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         break
       case 'pr.updated':
         state.phase = 'in review'
+        break
+      case 'pr.merged':
+        state.merge = { commit: event.commit, at: event.mergedAt }
+        state.phase = 'released'
         break
       case 'pr.opened':
         state.pr = { url: event.url, number: event.number }

@@ -24,7 +24,9 @@ Early development; not published yet. Plans, decisions and progress live in the
 3. You review the result; `wl build commit` commits exactly what passed.
 4. `wl pr <slug>` opens a draft pull request with the spec and the check results. With `--ready`
    it opens it ready for review, or marks the build's open draft ready.
-5. `wl status` shows where every piece of work is.
+5. After the person merges the pull request, `wl release <slug>` records the merge and writes
+   release notes from what `wl` recorded. It never merges, tags or deploys anything itself.
+6. `wl status` shows where every piece of work is.
 
 `wl <command> --help` shows how each command is used.
 

@@ -74,6 +74,10 @@ if (args[0] === 'issue' && args[1] === 'view') {
   console.log(process.env.FAKE_GH_ISSUE || JSON.stringify({ number: Number(args[2]), title: 'Fixture issue', body: '', labels: [] }))
   process.exit(0)
 }
+if (args[0] === 'pr' && args[1] === 'view') {
+  console.log(process.env.FAKE_GH_VIEW || JSON.stringify({ state: 'OPEN', title: 'x', url: 'https://github.com/example/fixture/pull/7', mergedAt: null, mergeCommit: null }))
+  process.exit(0)
+}
 if (args[0] === 'pr' && args[1] === 'edit') {
   if (process.env.FAKE_GH_EDIT === 'fail') { console.error('HTTP 502: Bad Gateway'); process.exit(1) }
   fs.copyFileSync(args[args.indexOf('--body-file') + 1], ${JSON.stringify(join(bin, 'edited.md'))})
