@@ -1,6 +1,5 @@
 // wl pr <slug>: push the build branch and open a draft pull request, only when the person asks
 // (#11). gh and git run through execFile with explicit arguments; the body goes through a file.
-import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -12,36 +11,13 @@ import { asRefusal, CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { parseSpec } from '../plan/spec.js'
+import { gh, requireGh } from '../shared/gh.js'
 import { defaultBranch, git, isClean, remoteUrl } from '../shared/git.js'
 import type { RunState } from '../state/project.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { pullRequestBody } from './body.js'
 
 const USAGE = 'wl pr <slug> [--ready] [--json]'
-
-function gh(cwd: string, env: NodeJS.ProcessEnv, args: string[]): string {
-  return execFileSync('gh', args, {
-    cwd,
-    env,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  }).trim()
-}
-
-function requireGh(cwd: string, env: NodeJS.ProcessEnv): void {
-  try {
-    gh(cwd, env, ['auth', 'status'])
-  } catch (error) {
-    const missing = (error as NodeJS.ErrnoException).code === 'ENOENT'
-    throw new CliError(
-      missing ? 'The GitHub CLI (gh) is not installed.' : 'gh is not signed in.',
-      EXIT.refused,
-      missing
-        ? 'ask the person to install gh from https://cli.github.com and run gh auth login.'
-        : 'ask the person to run gh auth login.',
-    )
-  }
-}
 
 function resolve(root: string, revision: string): string | null {
   try {

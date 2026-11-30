@@ -80,6 +80,8 @@ export type RunEvent = Base &
     | { type: 'build.reopened'; limit?: number }
     // A follow-up commit pushed to the build's open pull request (#76).
     | { type: 'pr.updated'; url: string; number: number; commit: string }
+    // The build's pull request was merged, as gh reported it to wl release (#89).
+    | { type: 'pr.merged'; url: string; number: number; commit: string; mergedAt: string }
   )
 
 export type EventType = RunEvent['type']

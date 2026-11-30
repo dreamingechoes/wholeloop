@@ -58,6 +58,9 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    it, adding that the person can run `/wl-review <slug>` on it in a new session. Otherwise tell the person they can open a draft pull request with `wl pr <slug>`, adding
    `--ready` when they want it ready for review; on an open draft, it marks it ready.
 
+Once the person merges the pull request, `wl release <slug>` records the merge and prints the
+release notes.
+
 To follow up a committed build, such as after a review, run `wl build start <slug>` again: it
 reopens the build on its branch. Then go through steps 3 to 6, and `wl pr <slug>` pushes the
 follow-up to the open pull request.

@@ -45,6 +45,8 @@ export function describe(run: StatusRun): string {
         : `commit ${run.commit?.slice(0, 7)}, ready for a pull request: wl pr ${run.slug}${approvalsNote(run)}`
     case 'in review':
       return `${run.pr?.url ?? 'pull request open'}${approvalsNote(run)}`
+    case 'released':
+      return `merged as ${run.merge?.commit.slice(0, 7)} on ${run.merge?.at.slice(0, 10)}`
     case 'missing':
       return 'repository not found'
   }
