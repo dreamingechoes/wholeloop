@@ -1,6 +1,6 @@
 ---
 name: wl-learn
-description: After a wholeloop change is released, check whether it did what its spec said, help the person decide whether to keep it, iterate on it or remove it, and record that decision. Use when the person runs /wl-learn <slug>.
+description: After a wholeloop change is released, check whether it did what its spec said and record the person's decision; without a slug, show the lessons recurring across recorded runs. Use when the person runs /wl-learn or /wl-learn <slug>.
 ---
 
 # Learn from a released change
@@ -44,6 +44,16 @@ or ask.
 
    With `iterate` or `remove`, tell them the next step is a new plan, `/wl-plan <idea>`, naming
    what to change or take out.
+
+## Without a slug: lessons from the work
+
+When the person runs `/wl-learn` without a slug, read the patterns across their recorded runs:
+
+`wl lessons`
+
+Show each lesson with its evidence and its suggestion, and ask which, if any, they want to act
+on. For each one they choose, say the command or the change it needs, such as a setting, a
+check to declare or a line for a spec, and let them decide. Apply nothing yourself.
 
 ## Do not
 

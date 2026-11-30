@@ -28,7 +28,10 @@ Early development; not published yet. Plans, decisions and progress live in the
    release notes from what `wl` recorded. It never merges, tags or deploys anything itself.
 6. Once the change has had time to show its effect, `/wl-learn <slug>` checks what the spec's
    `## Success` section names and records the person's decision: keep, iterate or remove.
-7. `wl status` shows where every piece of work is.
+7. `wl lessons` (or `/wl-learn` without a slug) reports patterns that recur across recorded
+   runs, such as a check that keeps failing first, each with its evidence and a suggestion. It
+   changes nothing.
+8. `wl status` shows where every piece of work is.
 
 `wl <command> --help` shows how each command is used.
 
