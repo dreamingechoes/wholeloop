@@ -58,6 +58,7 @@ const run: RunState = {
   why: 'Repeated spaces made titles hard to scan, so they collapse to one.',
   pr: null,
   merge: null,
+  learned: null,
   updatedAt: '2026-12-01T10:05:00.000Z',
 }
 

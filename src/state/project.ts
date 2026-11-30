@@ -11,6 +11,7 @@ export type Phase =
   | 'committed'
   | 'in review'
   | 'released'
+  | 'learned'
 
 export interface RunState {
   id: string
@@ -56,6 +57,8 @@ export interface RunState {
   pr: { url: string; number: number } | null
   /** The merge of the build's pull request, once wl release recorded it (#89). */
   merge: { commit: string; at: string } | null
+  /** The person's decision after release, once wl learn recorded it (#90). */
+  learned: { decision: string; note: string | null } | null
   updatedAt: string
 }
 
@@ -87,6 +90,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     why: null,
     pr: null,
     merge: null,
+    learned: null,
     updatedAt: first.at,
   }
   for (const event of events) {
@@ -163,6 +167,10 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       case 'pr.merged':
         state.merge = { commit: event.commit, at: event.mergedAt }
         state.phase = 'released'
+        break
+      case 'learn.recorded':
+        state.learned = { decision: event.decision, note: event.note ?? null }
+        state.phase = 'learned'
         break
       case 'pr.opened':
         state.pr = { url: event.url, number: event.number }

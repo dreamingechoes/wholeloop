@@ -188,7 +188,7 @@ describe('verifying each criterion', () => {
     expect(state()?.lastCheck?.criteria?.[2]).toEqual({
       text: 'The page shows it',
       status: 'passed',
-      evidence: `command "${count}": same result as criterion 2`,
+      evidence: `command \`${count}\`: same result as criterion 2`,
     })
   })
 

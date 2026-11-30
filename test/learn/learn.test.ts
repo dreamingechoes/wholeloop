@@ -1,0 +1,100 @@
+// After release, wl learn checks what the spec's Success section names and records the person's
+// decision (#90).
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { run } from '../../src/cli/run.js'
+import { approvalProblems, parseSpec } from '../../src/plan/spec.js'
+import { findRun } from '../../src/state/runs.js'
+import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
+
+const MERGED = JSON.stringify({
+  state: 'MERGED',
+  title: 'fix(titles): collapse repeated spaces',
+  url: 'https://github.com/example/fixture/pull/7',
+  mergedAt: '2026-12-01T09:30:00Z',
+  mergeCommit: { oid: 'abcdef1234567890' },
+})
+const WITH_SUCCESS = SPEC.replace(
+  '## Checks',
+  `## Success
+- [ ] Titles in the export have no repeated spaces — checked by command \`node -e "process.exit(0)"\`
+- [ ] Readers stop reporting messy titles — checked by the person, in the feedback after two weeks
+
+## Checks`,
+)
+
+async function released(spec = WITH_SUCCESS) {
+  const context = await committedBuild({ spec })
+  expect(await run(['pr', SLUG], context.io())).toBe(0)
+  expect(await run(['release', SLUG], context.io({ FAKE_GH_VIEW: MERGED }))).toBe(0)
+  return { ...context, state: () => findRun(context.store, context.repo, SLUG) }
+}
+
+describe('the Success section', () => {
+  it('is optional, and validated like the criteria when present', () => {
+    expect(approvalProblems(parseSpec(SPEC))).toEqual([])
+    expect(approvalProblems(parseSpec(WITH_SUCCESS))).toEqual([])
+    const vague = SPEC.replace(
+      '## Checks',
+      '## Success\n- [ ] More readers — checked by analytics\n\n## Checks',
+    )
+    expect(approvalProblems(parseSpec(vague))).toEqual([
+      'Success check 1 does not end with a recognised check. End it with — checked by test "<name>", — checked by command "<command>" or — checked by the person.',
+    ])
+  })
+})
+
+describe('wl learn', () => {
+  it('runs the success commands, lists the person checks, and records a decision', async () => {
+    const { store, io, state } = await released()
+    const look = io()
+    expect(await run(['learn', SLUG], look)).toBe(0)
+    expect(look.stdout.join('\n')).toBe(
+      [
+        'Success:',
+        '  ✓ Titles in the export have no repeated spaces: command `node -e "process.exit(0)"` exited 0',
+        '  ◦ Readers stop reporting messy titles: for the person, in the feedback after two weeks',
+        `Next: ask the person whether to keep the change, iterate on it or remove it, then run wl learn ${SLUG} --decision <keep|iterate|remove> --note "<why>"`,
+      ].join('\n'),
+    )
+    expect(state()?.phase).toBe('released')
+
+    const decide = io()
+    expect(
+      await run(
+        ['learn', SLUG, '--decision', 'keep', '--note', 'no reports since release'],
+        decide,
+      ),
+    ).toBe(0)
+    expect(decide.stdout.join('\n')).toContain('Recorded: keep, because no reports since release.')
+    expect(state()).toMatchObject({
+      phase: 'learned',
+      learned: { decision: 'keep', note: 'no reports since release' },
+    })
+    const events = readFileSync(join(store, 'runs', state()?.id ?? '', 'events.jsonl'), 'utf8')
+    expect(events).toContain('"type":"learn.recorded"')
+    const status = io()
+    await run(['status'], status)
+    expect(status.stdout.join('\n')).toContain('keep: no reports since release')
+  })
+
+  it('says when the spec has no Success section, and still records a decision', async () => {
+    const { io } = await released(SPEC)
+    const out = io()
+    expect(await run(['learn', SLUG, '--decision', 'iterate'], out)).toBe(0)
+    expect(out.stdout.join('\n')).toBe(
+      'The spec says nothing about how to tell whether the change succeeded.\nRecorded: iterate.',
+    )
+  })
+
+  it('refuses a run that is not released, and an unknown decision', async () => {
+    const { io } = await committedBuild()
+    const early = io()
+    expect(await run(['learn', SLUG], early)).toBe(3)
+    expect(early.stderr.join('')).toBe(`${SLUG} is not released yet.\nNext: wl pr ${SLUG}`)
+    const bad = io()
+    expect(await run(['learn', SLUG, '--decision', 'maybe'], bad)).toBe(2)
+    expect(bad.stderr.join('')).toContain('The decision must be one of keep, iterate, remove.')
+  })
+})
