@@ -6,26 +6,25 @@ this before writing the spec.
 
 ## The repository comes first
 
-Before applying anything here, read the repository's own guidance: the file `wl plan start`
-listed, such as `AGENTS.md` or `CONTRIBUTING.md`, and the linter and formatter settings if
-the change touches style. Where they disagree with this guide, the repository wins.
+First read the repository's own guidance, the file `wl plan start` listed, and the linter and
+formatter settings if the change touches style. Where they disagree, the repository wins.
 
 ## Goal
 
-One or two sentences on the outcome, not the implementation. "Readers see how long each post
-takes before opening it", not "add readingTime to getAllFilesFrontMatter".
+One or two sentences on the outcome, not the implementation: "Readers see how long each post
+takes", not "add readingTime to getAllFilesFrontMatter".
 
 ## Context
 
-What exists today and why the change is needed, naming the files and functions involved. Write
-down what you found by reading, so the build does not have to rediscover it.
+What exists today and why the change is needed, naming the files and functions involved, so the
+build does not have to rediscover what you found by reading.
 
 ## Acceptance criteria
 
 Three to seven criteria. More than seven usually means two pieces of work: split them.
 
-Each criterion is **one observable behaviour**. A reader must be able to tell pass from fail
-without asking you what you meant.
+Each criterion is **one observable behaviour**. A reader must tell pass from fail without
+asking you what you meant.
 
 | Weak | Strong |
 | --- | --- |
@@ -34,8 +33,7 @@ without asking you what you meant.
 | Errors are handled | An unreadable data file prints its path and exits with 1 |
 | The UI looks good | The reading time sits on the date's line below 1280px wide |
 
-Describe behaviour, not code. Name a class, a function or a file only when that is the
-requirement itself, such as a public API or a file that must stay unchanged.
+Describe behaviour, not code. Name a class, function or file only when it is the requirement.
 
 ## When the work has an issue
 
@@ -46,8 +44,6 @@ requirement itself, such as a public API or a file that must stay unchanged.
 - Anything you change, add beyond it or drop goes under a `## Differences from the issue`
   section, one line each with the reason, placed before Out of scope. The person approves those
   differences with the spec, and the pull request repeats them.
-
-When the issue already meets this guide, the spec is the issue with its `checked by` forms.
 
 ## How each criterion is checked
 
@@ -62,6 +58,11 @@ Every criterion ends with one of these forms, joined by "and" when it needs more
 Nothing may follow a test or command form on the line, or `wl plan approve` refuses it; put
 notes in Checks or Context. `— checked by command "npm test" (slow)` is refused, while
 `— checked by command "npm test"` passes.
+
+A test or command proves everything its line states, in criteria and in Success alike. "Both
+links show — checked by command `grep -q Previous page.html`" proves half. "The previous link
+shows — checked by command `grep -q Previous page.html`", with a second line for the next link,
+proves each claim: split a line until one check covers it.
 
 Prefer them in that order. Anything a program can compute is checked by a test or a command, not
 by the person: comparing two outputs, counting results, checking that a file is ignored or stays
