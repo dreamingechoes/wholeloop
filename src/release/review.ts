@@ -51,7 +51,8 @@ export function readableEvidence(evidence: string): string {
 
 /**
  * Verified criteria, with those that shared one command's run listed together under its
- * evidence, instead of pointing at each other by number.
+ * evidence, instead of pointing at each other by number. A group lists one criterion per line:
+ * joined into one line, a criterion with a semicolon of its own could not be told apart (#120).
  */
 export function verifiedLines(criteria: CriterionResult[]): string[] {
   const groups: { texts: string[]; evidence: string; index: number }[] = []
@@ -62,5 +63,13 @@ export function verifiedLines(criteria: CriterionResult[]): string[] {
     if (earlier) earlier.texts.push(criterion.text)
     else groups.push({ texts: [criterion.text], evidence: criterion.evidence, index })
   })
-  return groups.map((group) => `- ${group.texts.join('; ')} — ${readableEvidence(group.evidence)}`)
+  return groups.flatMap((group) => {
+    const evidence = readableEvidence(group.evidence)
+    if (group.texts.length === 1) return [`- ${group.texts[0]} — ${evidence}`]
+    const ran = /^(.*?) (exited .*)$/.exec(evidence)
+    return [
+      ran ? `- Verified by ${ran[1]}, which ${ran[2]}:` : `- Verified together, ${evidence}:`,
+      ...group.texts.map((text) => `  - ${text}`),
+    ]
+  })
 }

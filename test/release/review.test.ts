@@ -83,7 +83,11 @@ describe('evidence a teammate can read', () => {
     const shared = 'command "node .wholeloop/work/x/check.mjs"'
     expect(
       verifiedLines([
-        { text: 'Every row is exported', status: 'passed', evidence: `${shared} exited 0 in 0.1s` },
+        {
+          text: 'Every row is exported; headers too',
+          status: 'passed',
+          evidence: `${shared} exited 0 in 0.1s`,
+        },
         {
           text: 'Each total matches the ledger',
           status: 'passed',
@@ -102,7 +106,10 @@ describe('evidence a teammate can read', () => {
         },
       ]),
     ).toEqual([
-      '- Every row is exported; Each total matches the ledger; Empty files export a header — a check script kept with the spec exited 0 in 0.1s',
+      '- Verified by a check script kept with the spec, which exited 0 in 0.1s:',
+      '  - Every row is exported; headers too',
+      '  - Each total matches the ledger',
+      '  - Empty files export a header',
       '- The build succeeds — command "npm run build" exited 0',
     ])
   })
