@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { parseSpec } from '../../src/plan/spec.js'
-import { forReviewer, type PullRequest, pullRequestBody } from '../../src/pr/body.js'
+import {
+  forReviewer,
+  type PullRequest,
+  pullRequestBody,
+  withoutTaskBoxes,
+} from '../../src/pr/body.js'
 import type { RunState } from '../../src/state/project.js'
 
 const specText = `---
@@ -83,7 +88,7 @@ const details = `${approvals}
 
 <details><summary>Full spec</summary>
 
-${specText.trim()}
+${specText.trim().replaceAll('- [ ] ', '- ')}
 
 </details>
 `
@@ -203,5 +208,20 @@ describe('criteria checked by the person', () => {
     ['is ignored — checked by git check-ignore data', true],
   ])('%j', (criterion, expected) => {
     expect(forReviewer(criterion)).toBe(expected)
+  })
+})
+
+describe('the spec copy', () => {
+  it('keeps task boxes only for the reviewer, leaving code examples as written', () => {
+    const text = [
+      '- [ ] One — checked by the person',
+      '  - [x] Two',
+      '```',
+      '- [ ] Example',
+      '```',
+    ].join('\n')
+    expect(withoutTaskBoxes(text)).toBe(
+      ['- One — checked by the person', '  - Two', '```', '- [ ] Example', '```'].join('\n'),
+    )
   })
 })

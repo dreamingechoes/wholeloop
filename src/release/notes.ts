@@ -1,8 +1,10 @@
 // Release notes built only from what wl recorded (#89): the why, the goal, what was verified and
-// what was left to the person, never a summary written from memory. Pure, so the text is tested.
+// what the reviewer confirmed in the pull request (#98), never a summary written from memory.
+// Pure, so the text is tested.
 import type { Commit } from '../build/changes.js'
 import type { Spec } from '../plan/spec.js'
 import type { RunState } from '../state/project.js'
+import { type Confirmation, readableEvidence, verifiedLines } from './review.js'
 
 export interface ReleaseInput {
   title: string
@@ -13,6 +15,8 @@ export interface ReleaseInput {
   followUps: Commit[]
   /** The released change this one iterates on or removes (#97), as its own notes named it. */
   earlier?: { title: string; commit: string | null; decision: 'iterate' | 'remove' } | null
+  /** The reviewer's boxes for the criteria wl did not verify; without them none is confirmed. */
+  reviewed?: Confirmation[]
 }
 
 export function releaseNotes({
@@ -23,11 +27,18 @@ export function releaseNotes({
   merge,
   followUps,
   earlier,
+  reviewed = [],
 }: ReleaseInput): string {
   const criteria = run.lastCheck?.criteria ?? []
-  const verified = criteria.filter((criterion) => criterion.status === 'passed')
+  const verified = verifiedLines(criteria)
   const open = criteria.filter((criterion) => criterion.status !== 'passed')
-  const list = (items: typeof criteria) => items.map((item) => `- ${item.text} — ${item.evidence}`)
+  const confirmed = (text: string) => reviewed.find((item) => item.text === text)
+  const yes = open.filter((criterion) => confirmed(criterion.text)?.confirmed)
+  const no = open.filter((criterion) => !confirmed(criterion.text)?.confirmed)
+  const reason = (text: string) => {
+    const why = confirmed(text)?.reason
+    return why ? ` (${why})` : ''
+  }
   return [
     `# ${title}`,
     '',
@@ -44,8 +55,19 @@ export function releaseNotes({
     '## What changes',
     spec.sections.get('Goal') ?? '',
     '',
-    ...(verified.length ? ['## Verified by wl', ...list(verified), ''] : []),
-    ...(open.length ? ['## Left to the person', ...list(open), ''] : []),
+    ...(verified.length ? ['## Verified by wl', ...verified, ''] : []),
+    ...(yes.length
+      ? ['## Confirmed by the reviewer', ...yes.map((item) => `- ${item.text}`), '']
+      : []),
+    ...(no.length
+      ? [
+          '## Not confirmed',
+          ...no.map(
+            (item) => `- ${item.text} — ${readableEvidence(item.evidence)}${reason(item.text)}`,
+          ),
+          '',
+        ]
+      : []),
     ...(followUps.length
       ? [
           '## Follow-ups',

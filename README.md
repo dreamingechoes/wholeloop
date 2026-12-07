@@ -25,7 +25,10 @@ Early development; not published yet. Plans, decisions and progress live in the
 4. `wl pr <slug>` opens a draft pull request with the spec and the check results. With `--ready`
    it opens it ready for review, or marks the build's open draft ready.
 5. After the person merges the pull request, `wl release <slug>` records the merge and writes
-   release notes from what `wl` recorded. It never merges, tags or deploys anything itself.
+   release notes from what `wl` recorded. Criteria `wl` could not verify appear as confirmed
+   when the reviewer ticked their box in the pull request, and as not confirmed, with a
+   warning, when nobody did. Scripts kept with the spec are named by what they are, since the
+   work folder is not committed. It never merges, tags or deploys anything itself.
 6. Once the change has had time to show its effect, `/wl-learn <slug>` checks what the spec's
    `## Success` section names and records the person's decision: keep, iterate or remove. A
    plan that follows an iterate or remove starts with `wl plan start <slug> --after

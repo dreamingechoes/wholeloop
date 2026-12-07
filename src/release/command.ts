@@ -13,6 +13,7 @@ import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile, writeRunFile } from '../state/store.js'
 import { releaseNotes } from './notes.js'
+import { confirmations } from './review.js'
 
 const USAGE = 'wl release <slug> [--json]'
 
@@ -22,6 +23,8 @@ interface PullRequestView {
   url: string
   mergedAt: string | null
   mergeCommit: { oid: string } | null
+  // Absent from older gh output or a fake; the reviewer's boxes are then unknown (#98).
+  body?: string | null
 }
 
 /**
@@ -56,7 +59,7 @@ export const releaseCommand: Command = {
           'view',
           String(run.pr.number),
           '--json',
-          'state,title,url,mergedAt,mergeCommit',
+          'state,title,url,mergedAt,mergeCommit,body',
         ]),
       ) as PullRequestView
     } catch (error) {
@@ -95,6 +98,9 @@ export const releaseCommand: Command = {
         return '(commit not available locally)'
       }
     }
+    const open = (run.lastCheck?.criteria ?? []).filter((item) => item.status !== 'passed')
+    const reviewed = confirmations(open, typeof view.body === 'string' ? view.body : null)
+    const unconfirmed = reviewed.filter((item) => !item.confirmed)
     const notes = releaseNotes({
       title: view.title,
       spec: parseSpec(specText),
@@ -103,6 +109,7 @@ export const releaseCommand: Command = {
       merge,
       followUps: run.buildCommits.slice(1).map((sha) => ({ sha, subject: subject(sha) })),
       earlier: earlierRelease(store, run),
+      reviewed,
     })
     writeRunFile(store, run.id, 'release.md', notes)
     if (values.json)
@@ -111,11 +118,23 @@ export const releaseCommand: Command = {
         slug: run.slug,
         url: view.url,
         merge,
+        confirmed: reviewed.filter((item) => item.confirmed).map((item) => item.text),
+        unconfirmed: unconfirmed.map(({ text, reason }) => ({ text, reason: reason ?? null })),
         notes,
       })
     else
       io.out(
-        `${notes.trimEnd()}\n\nNext: once the change has had time to show its effect, /wl-learn ${run.slug}`,
+        [
+          notes.trimEnd(),
+          '',
+          // Merging with a box unticked is the person's call, but it should never pass unnoticed.
+          ...(unconfirmed.length
+            ? [
+                `Warning: ${unconfirmed.length === 1 ? '1 criterion was' : `${unconfirmed.length} criteria were`} not confirmed by the reviewer: ${unconfirmed.map((item) => item.text).join('; ')}`,
+              ]
+            : []),
+          `Next: once the change has had time to show its effect, /wl-learn ${run.slug}`,
+        ].join('\n'),
       )
     return EXIT.ok
   },

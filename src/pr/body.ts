@@ -136,6 +136,22 @@ const VERIFIED: Record<string, string> = {
     'thorough: the agent also looked at visual changes in a browser where a criterion needed it.',
 }
 
+/**
+ * The spec's criteria as plain bullets (#98). GitHub counts every task box in a body, so the copy
+ * of the spec would otherwise leave a fully reviewed pull request with open tasks; the only boxes
+ * are the reviewer's. Lines inside code fences are examples and stay as written.
+ */
+export function withoutTaskBoxes(text: string): string {
+  let fenced = false
+  return text
+    .split('\n')
+    .map((line) => {
+      if (/^\s*```/.test(line)) fenced = !fenced
+      return fenced ? line : line.replace(/^(\s*)- \[[ xX]\] /, '$1- ')
+    })
+    .join('\n')
+}
+
 /** The spec's own section, as the agent wrote it when the work changed the issue's terms (#53). */
 export const DIFFERENCES = 'Differences from the issue'
 
@@ -205,7 +221,7 @@ export function pullRequestBody({
     ...(run.verify && VERIFIED[run.verify] ? [`**Verify:** ${VERIFIED[run.verify]}`, ''] : []),
     '<details><summary>Full spec</summary>',
     '',
-    specText.trim(),
+    withoutTaskBoxes(specText.trim()),
     '',
     '</details>',
     '',

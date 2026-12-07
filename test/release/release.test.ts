@@ -116,7 +116,7 @@ describe('release notes', () => {
         '## Verified by wl',
         `- 'a  b' becomes 'a b' — test "collapses spaces" passed in test`,
         '',
-        '## Left to the person',
+        '## Not confirmed',
         '- It reads well — for the person',
         '',
         '## Follow-ups',
