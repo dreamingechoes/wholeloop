@@ -12,10 +12,11 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import { findLessons, startLines } from '../learn/lessons.js'
 import { remoteUrl } from '../shared/git.js'
 import type { AfterRun } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
-import { findRun, latestBaseline } from '../state/runs.js'
+import { findRun, latestBaseline, listRuns } from '../state/runs.js'
 import { appendEvent, newRunId, registerRepo, writeRunFile } from '../state/store.js'
 import { readIssue } from './issue.js'
 import {
@@ -113,6 +114,7 @@ async function start(args: string[], io: Io): Promise<number> {
   const baseline = latestBaseline(store, root)
     ? latestBaseline(store, root, workingTree(root))
     : null
+  const lessons = findLessons(listRuns(store, { repo: root }))
   if (values.json) {
     printJson(io, 'wholeloop/plan-start@1', {
       run,
@@ -129,6 +131,7 @@ async function start(args: string[], io: Io): Promise<number> {
       issueProblem: read && 'problem' in read ? read.problem : null,
       after: earlier ? { ...earlier.after, note: earlier.note } : null,
       proposeSuccess: workType === 'feat',
+      lessons,
     })
     return EXIT.ok
   }
@@ -158,6 +161,7 @@ async function start(args: string[], io: Io): Promise<number> {
           ]
         : []),
       `Approvals: ${approvals}`,
+      ...startLines(lessons),
       approvals === 'none'
         ? `Next: write the spec at that path, then run wl plan approve ${slug} yourself`
         : `Next: write the spec at that path, ask the person to approve it, then run wl plan approve ${slug}`,

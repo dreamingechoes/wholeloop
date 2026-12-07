@@ -44,7 +44,10 @@ Early development; not published yet. Plans, decisions and progress live in the
    runs, each with its evidence and a suggestion: checks or criteria that keep failing on the
    first attempt, criteria `wl` cannot verify, builds that run out of attempts or need
    follow-ups, a base that already fails, and changes the person sent back after release, with
-   their reasons. When nothing recurs, it says what it looked for. It changes nothing.
+   their reasons. When nothing recurs, it says what it looked for. It changes nothing. The same
+   lessons, for the current repository only, end the output of `wl plan start` and
+   `wl build start`, so the next spec and build can avoid them. When criteria kept failing
+   first, the lesson shows what each build's failing command printed.
 8. `wl status` shows where every piece of work is.
 
 `wl <command> --help` shows how each command is used.

@@ -1,6 +1,7 @@
 // Recurring patterns in the work itself, read from the runs the store already holds (#91). A
 // lesson is a suggestion with its evidence; nothing here changes or records anything, because a
 // lesson is kept only if the person finds it helps (#88).
+import { readableEvidence } from '../release/review.js'
 import type { RunState } from '../state/project.js'
 
 export type Pattern =
@@ -66,8 +67,10 @@ export function findLessons(runs: readonly RunState[]): Lesson[] {
   // criteria often fail as a consequence, so those attempts are left to the pattern above. The
   // failing command is not named: each spec keeps its scripts in its own folder, so commands
   // from different builds never match even when they fail for the same reason.
+  const firstAttempt = (run: RunState) =>
+    run.history.find((entry) => entry.followUp === 0 && entry.attempt === 1)
   const criteriaFirst = builds.filter((run) => {
-    const first = run.history.find((entry) => entry.followUp === 0 && entry.attempt === 1)
+    const first = firstAttempt(run)
     return (
       first?.passed === false &&
       first.failing.length > 0 &&
@@ -79,6 +82,11 @@ export function findLessons(runs: readonly RunState[]): Lesson[] {
       pattern: 'first-attempt-criteria',
       finding: `A criterion failed on the first attempt while the checks passed, in ${share(criteriaFirst)}.`,
       runs: slugs(criteriaFirst),
+      // The generic finding does not stop a repeat; what actually failed in each build does (#107).
+      details: criteriaFirst.flatMap((run) => {
+        const failed = whatFailed(firstAttempt(run)?.failedEvidence ?? [])
+        return failed ? [`${run.slug}: ${failed}`] : []
+      }),
       suggestion:
         'Run each criterion command while implementing, before wl check --for, so a mistake in the change or in the command itself costs no attempt.',
     })
@@ -144,6 +152,34 @@ export function findLessons(runs: readonly RunState[]): Lesson[] {
   return lessons
 }
 
+/**
+ * The first thing a build's failed criteria reported, without the command that a teammate cannot
+ * run: what the command printed when there is something, otherwise the evidence itself.
+ */
+function whatFailed(evidence: string[]): string | null {
+  const first = evidence.find((item) => !/: same result as criterion \d+$/.test(item))
+  if (!first) return null
+  const printed = /^command .* exited -?\d+: (.+)$/.exec(first)
+  return printed?.[1] ?? readableEvidence(first)
+}
+
+/** The lessons as lines: each finding, its details and its suggestion. */
+export function lessonLines(lessons: readonly Lesson[]): string[] {
+  return lessons.flatMap((lesson) => [
+    `- ${lesson.finding} (${lesson.runs.join(', ')})`,
+    ...(lesson.details ?? []).map((detail) => `  ${detail}`),
+    `  Suggestion: ${lesson.suggestion}`,
+  ])
+}
+
+/**
+ * The lessons a plan or a build starts with (#107): this repository's only, since what one
+ * project teaches rarely applies to another. Nothing when there are none.
+ */
+export function startLines(lessons: readonly Lesson[]): string[] {
+  return lessons.length ? ['Lessons from earlier builds here:', ...lessonLines(lessons)] : []
+}
+
 /** How many builds and decisions after release the lessons were read from. */
 export function lessonCounts(runs: readonly RunState[]): { builds: number; decisions: number } {
   return {
@@ -165,11 +201,7 @@ export function formatLessons(
     ].join('\n')
   return [
     `Lessons from ${builds} builds ${scope}:`,
-    ...lessons.flatMap((lesson) => [
-      `- ${lesson.finding} (${lesson.runs.join(', ')})`,
-      ...(lesson.details ?? []).map((detail) => `  ${detail}`),
-      `  Suggestion: ${lesson.suggestion}`,
-    ]),
+    ...lessonLines(lessons),
     'Nothing was changed: act on a lesson only if it helps.',
   ].join('\n')
 }

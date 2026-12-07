@@ -130,7 +130,7 @@ describe('findLessons', () => {
 
   it("shows the person's reasons for changes sent back, on exact text", () => {
     const runs = [
-      decided('a', 'iterate', 'The reading time runs up against the title.'),
+      decided('a', 'iterate', 'The export drops the last row.'),
       decided('b', 'remove'),
       decided('c', 'keep'),
     ]
@@ -140,7 +140,7 @@ describe('findLessons', () => {
       [
         'Lessons from 3 builds in this repository:',
         '- 2 of 3 changes were sent back after release. (a, b)',
-        '  a, iterate: The reading time runs up against the title.',
+        '  a, iterate: The export drops the last row.',
         '  b, remove: no reason recorded',
         '  Suggestion: Read what the person noticed after release. A criterion checked by the person, or a line in the spec guide, could catch it before the merge.',
         'Nothing was changed: act on a lesson only if it helps.',
