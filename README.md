@@ -34,7 +34,8 @@ Early development; not published yet. Plans, decisions and progress live in the
    release notes from what `wl` recorded. Criteria `wl` could not verify appear as confirmed
    when the reviewer ticked their box in the pull request, and as not confirmed, with a
    warning, when nobody did. Scripts kept with the spec are named by what they are, since the
-   work folder is not committed. It also says what the repository needs before the next change,
+   work folder is not committed, and criteria verified by one run of the same command are listed
+   one per line under it. It also says what the repository needs before the next change,
    with the exact commands: leaving the merged branch, pulling the default branch, and removing
    the merged branch from origin. A squash merge leaves the local branch's commits outside the
    default branch, so `git branch -d` refuses it; when the branch holds nothing beyond what the
