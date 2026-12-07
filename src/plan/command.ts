@@ -128,6 +128,7 @@ async function start(args: string[], io: Io): Promise<number> {
       issueFile,
       issueProblem: read && 'problem' in read ? read.problem : null,
       after: earlier ? { ...earlier.after, note: earlier.note } : null,
+      proposeSuccess: workType === 'feat',
     })
     return EXIT.ok
   }
@@ -147,6 +148,13 @@ async function start(args: string[], io: Io): Promise<number> {
       ...(read && 'problem' in read
         ? [
             `Issue: #${issue} could not be read: ${read.problem}. Ask the person for its criteria, or plan from the idea.`,
+          ]
+        : []),
+      // A feature is what users notice, and the section was easy to forget there (#100). Other
+      // types may still have one; the guide says when.
+      ...(workType === 'feat'
+        ? [
+            'Success: a feature is a change users notice, so propose a ## Success section saying how to tell after release whether it worked.',
           ]
         : []),
       `Approvals: ${approvals}`,

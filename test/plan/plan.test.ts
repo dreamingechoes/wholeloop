@@ -111,6 +111,7 @@ describe('wl plan start', () => {
       'Branch: feat/collapse-spaces-in-titles',
       'Checks: test (npm run test)',
       'Guidance: AGENTS.md',
+      'Success: a feature is a change users notice, so propose a ## Success section saying how to tell after release whether it worked.',
       'Approvals: spec-and-result',
       'Next: write the spec at that path, ask the person to approve it, then run wl plan approve collapse-spaces-in-titles',
     ])
@@ -352,3 +353,23 @@ function readdirRuns(store: string): string[] {
     .split('\n')
     .filter(Boolean)
 }
+
+describe('the Success reminder', () => {
+  it.each([
+    ['feat', true],
+    ['fix', false],
+    ['refactor', false],
+  ])('is printed for %s: %s', async (type, shown) => {
+    const { io } = setup()
+    const out = io()
+    expect(await run(['plan', 'start', 'trim-titles', '--type', type, 'Trim titles'], out)).toBe(0)
+    expect(out.stdout.join('\n').includes('Success: a feature is a change users notice')).toBe(
+      shown,
+    )
+    const json = io()
+    expect(
+      await run(['plan', 'start', 'trim-titles-again', '--type', type, 'Trim', '--json'], json),
+    ).toBe(0)
+    expect(JSON.parse(json.stdout.join('')).proposeSuccess).toBe(shown)
+  })
+})

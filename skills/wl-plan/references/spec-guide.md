@@ -37,7 +37,6 @@ without asking you what you meant.
 Describe behaviour, not code. Name a class, a function or a file only when that is the
 requirement itself, such as a public API or a file that must stay unchanged.
 
-
 ## When the work has an issue
 
 `wl plan start` saves the issue next to the spec as `issue.md`. The issue is the starting point:
@@ -59,6 +58,10 @@ Every criterion ends with one of these forms, joined by "and" when it needs more
   Use backticks instead of quotes when the command contains quotes.
 - `— checked by the person`, optionally followed by what to look at: "at 375px and 1280px
   widths", "in light and dark mode".
+
+Nothing may follow a test or command form on the line, or `wl plan approve` refuses it; put
+notes in Checks or Context. `— checked by command "npm test" (slow)` is refused, while
+`— checked by command "npm test"` passes.
 
 Prefer them in that order. Anything a program can compute is checked by a test or a command, not
 by the person: comparing two outputs, counting results, checking that a file is ignored or stays
@@ -83,13 +86,15 @@ Add a criterion only when the change touches the area. Give a number when there 
 - **Compatibility:** supported platforms, browsers or versions, and old data still readable.
 - **Migration:** what happens to existing data, and whether it can be undone.
 
-## Success, when the change is meant to move something
+## Success, when users will notice the change
 
-Some changes are meant to move something after release: readers opening more posts, a page
-loading faster, fewer support questions. For those, add a `## Success` section before Out of
-scope: one to three lines, in the same `checked by` forms, saying how to tell after release
-whether it worked. `wl learn` runs them once the change is released, and the person decides
-whether to keep it. A pure fix or a refactor usually needs none.
+Propose a `## Success` section for any change a user, reader or customer will notice: a new
+feature, a visible fix, a page that should load faster. Put it before Out of scope: one to three
+lines, in the same `checked by` forms, saying how to tell after release whether it worked, such
+as a command against the live site or what the person should look at there. `wl learn` runs them
+once the change is released, and the person decides whether to keep it; they may also drop the
+section. Refactors, internal fixes and tooling need none. When you leave it out of a visible
+change, say why in one line under Out of scope.
 
 ## Out of scope
 
