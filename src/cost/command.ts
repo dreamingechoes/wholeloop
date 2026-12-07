@@ -89,12 +89,32 @@ export interface StepCost {
   reason: string | null
 }
 
-export function costSteps(steps: readonly Step[], located: readonly Located[]): StepCost[] {
+/** What the sessions hold between two steps that belongs to neither, such as a clean-up turn. */
+export interface Between {
+  turns: number
+  outputTokens: number
+}
+
+export function costSteps(
+  steps: readonly Step[],
+  located: readonly Located[],
+): { costs: StepCost[]; between: Between } {
   const windows = stepWindows(
     steps,
     located.map((item) => item.entries),
   )
-  return steps.map((step, index) => {
+  // Only a gap read from one session is counted: between two sessions there is nothing to read.
+  const between: Between = { turns: 0, outputTokens: 0 }
+  windows.forEach((window, index) => {
+    const next = windows[index + 1]
+    const entries = located[index]?.entries
+    const same = located[index]?.sessions[0]?.id === located[index + 1]?.sessions[0]?.id
+    if (!window || !next || !entries || !same || next.from <= window.to) return
+    const gap = measure(entries, { from: window.to, to: next.from })
+    between.turns += gap.messages
+    between.outputTokens += gap.tokens.output
+  })
+  const costs = steps.map((step, index) => {
     const found = located[index] as Located
     const window = windows[index]
     const measured: Measure | null = found.entries && window ? measure(found.entries, window) : null
@@ -112,6 +132,7 @@ export function costSteps(steps: readonly Step[], located: readonly Located[]): 
       reason: found.reason,
     }
   })
+  return { costs, between }
 }
 
 export function costTotal(costs: readonly StepCost[]) {
@@ -152,7 +173,11 @@ function listed(names: readonly string[]): string {
     : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 }
 
-export function formatCost(slug: string, costs: readonly StepCost[]): string {
+export function formatCost(
+  slug: string,
+  costs: readonly StepCost[],
+  between: Between = { turns: 0, outputTokens: 0 },
+): string {
   const header = [
     'Step',
     'Time',
@@ -180,7 +205,8 @@ export function formatCost(slug: string, costs: readonly StepCost[]): string {
   const rows = [
     header,
     ...costs.map((cost) => row(cost.step, cost)),
-    row('Total', costTotal(costs)),
+    // Named for what it adds up, so it is not read as the cost of the whole session (#142).
+    row('Steps', costTotal(costs)),
   ]
   const widths = header.map((_, column) =>
     Math.max(...rows.map((cells) => (cells[column] ?? '').length)),
@@ -203,7 +229,7 @@ export function formatCost(slug: string, costs: readonly StepCost[]): string {
   const notes = [
     ...[...found].map(
       ([id, names]) =>
-        `${listed(names)}: no session was recorded with ${names.length === 1 ? 'it' : 'them'}; read from session ${id}, found by time in this repository.`,
+        `${listed(names)}: read from session ${id}, found by repository and time because no session was recorded with ${names.length === 1 ? 'it' : 'them'}. Each step's span comes from its recorded events either way.`,
     ),
     ...costs.flatMap((cost) =>
       cost.reason
@@ -215,8 +241,13 @@ export function formatCost(slug: string, costs: readonly StepCost[]): string {
     `Cost of ${slug}, from the client's session files:`,
     '',
     ...lines,
+    ...(between.turns || between.outputTokens
+      ? [
+          `Between steps, in no row: ${between.turns === 1 ? '1 turn' : `${between.turns} turns`}, ${count(between.outputTokens)} output tokens.`,
+        ]
+      : []),
     ...(notes.length ? ['', ...notes] : []),
-    ...(costs.some((cost) => cost.reason) ? ['The total leaves out what is unknown.'] : []),
+    ...(costs.some((cost) => cost.reason) ? ['The Steps row leaves out what is unknown.'] : []),
   ].join('\n')
 }
 
@@ -228,7 +259,7 @@ export const costCommand: Command = {
     const { root, store, run } = loadRun(io, positionals[0], USAGE)
     const context: AdapterContext = { home: io.env.HOME || homedir(), env: io.env, root }
     const steps = runSteps(readRun(store, run.id))
-    const costs = costSteps(
+    const { costs, between } = costSteps(
       steps,
       steps.map((step) => locate(step, run.repo, context)),
     )
@@ -238,8 +269,9 @@ export const costCommand: Command = {
         slug: run.slug,
         steps: costs,
         total: costTotal(costs),
+        between,
       })
-    else io.out(formatCost(run.slug, costs))
+    else io.out(formatCost(run.slug, costs, between))
     return EXIT.ok
   },
 }
