@@ -57,8 +57,11 @@ on. For each one they choose, say the command or the change it needs, such as a 
 check to declare, and let them decide. Apply nothing yourself.
 
 When a lesson is about something the repository always does, the fix is a line in its guidance:
-the guidance file `wl plan start` reports, or `AGENTS.md` when there is none. Propose the exact
-line and the file. If the person agrees, the next step is a plan that adopts the lesson, named by
+the guidance file `wl plan start` reports, or `AGENTS.md` when there is none. The line states
+what the repository does that the work did not expect, such as "prices are stored in cents", not
+the lesson's suggestion, which the process already follows. If the lesson's evidence and the
+builds' notes do not say it, ask the person in one question before proposing anything. Propose
+the exact line and the file. If the person agrees, the next step is a plan that adopts the lesson, named by
 the id in brackets after its builds: `/wl-plan` with `--lesson <id>`, which records the lesson
 and its evidence, and makes the change reviewable and reversible like any other.
 

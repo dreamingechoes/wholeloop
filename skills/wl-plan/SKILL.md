@@ -22,8 +22,8 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
    `wl plan start <slug> --type <type> "<the idea>"`
 
-   It prints the spec path, branch, checks, guidance file, issue, earlier decision or adopted
-   lesson, and lessons from earlier builds here. With no checks, ask what proves the work:
+   Show the person, as printed, its lines on an issue, an earlier decision, an adopted lesson or
+   lessons from earlier builds: do not summarise them. With no checks, ask what proves the work:
 
    `wl config add-check <name> "<command>"`
 
