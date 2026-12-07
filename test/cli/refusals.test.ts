@@ -24,7 +24,7 @@ describe('refusals', () => {
     [['build', 'start', 'tidy-titles'], 3, 'No work named tidy-titles here.'],
     [['build', 'finish'], 2, 'Name the work by its slug.'],
     [['build', 'commit', 'tidy-titles', '--message', 'tidy'], 3, 'No work named tidy-titles here.'],
-    [['build', 'rebase'], 2, 'Choose start, finish or commit.'],
+    [['build', 'rebase'], 2, 'Choose start, finish, commit or note.'],
     [['pr', 'tidy-titles'], 3, 'No work named tidy-titles here.'],
     [['config', 'add-check', 'Unit Tests', 'npm test'], 3, 'Name the check with lowercase'],
     [['config', 'remove-check'], 2, 'Choose add-check, set or show.'],

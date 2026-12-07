@@ -59,6 +59,8 @@ export interface RunState {
     checks: BaselineCheck[]
   } | null
   commit: string | null
+  /** Why the build had to fix its own check, one line each, oldest first (#116). */
+  notes: string[]
   /** Every commit the build made, oldest first; more than one after a follow-up (#76). */
   buildCommits: string[]
   committedTree: string | null
@@ -95,6 +97,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     followUp: 0,
     baseline: null,
     commit: null,
+    notes: [],
     buildCommits: [],
     committedTree: null,
     why: null,
@@ -184,6 +187,9 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       case 'learn.recorded':
         state.learned = { decision: event.decision, note: event.note ?? null }
         state.phase = 'learned'
+        break
+      case 'build.noted':
+        state.notes.push(event.note)
         break
       case 'pr.opened':
         state.pr = { url: event.url, number: event.number }

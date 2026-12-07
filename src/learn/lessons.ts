@@ -7,6 +7,7 @@ import type { RunState } from '../state/project.js'
 export type Pattern =
   | 'first-attempt'
   | 'first-attempt-criteria'
+  | 'own-check'
   | 'unverified-tests'
   | 'out-of-attempts'
   | 'failing-base'
@@ -29,6 +30,7 @@ export interface Lesson {
 export const LOOKED_FOR: Record<Pattern, string> = {
   'first-attempt': 'checks failing first',
   'first-attempt-criteria': 'criteria failing first',
+  'own-check': 'builds fixing their own check',
   'unverified-tests': 'criteria wl could not verify',
   'out-of-attempts': 'builds out of attempts or followed up',
   'failing-base': 'a failing base',
@@ -83,12 +85,26 @@ export function findLessons(runs: readonly RunState[]): Lesson[] {
       finding: `A criterion failed on the first attempt while the checks passed, in ${share(criteriaFirst)}.`,
       runs: slugs(criteriaFirst),
       // The generic finding does not stop a repeat; what actually failed in each build does (#107).
+      // A build's own note says why; the evidence line only says what (#116).
       details: criteriaFirst.flatMap((run) => {
-        const failed = whatFailed(firstAttempt(run)?.failedEvidence ?? [])
+        const failed = run.notes[0] ?? whatFailed(firstAttempt(run)?.failedEvidence ?? [])
         return failed ? [`${run.slug}: ${failed}`] : []
       }),
       suggestion:
         'Run each criterion command while implementing, before wl check --for, so a mistake in the change or in the command itself costs no attempt.',
+    })
+
+  // A build that fixed its own check may have passed every attempt, so this reads the notes the
+  // agent recorded rather than the attempts (#116).
+  const ownCheck = builds.filter((run) => run.notes.length > 0)
+  if (ownCheck.length >= RECUR)
+    lessons.push({
+      pattern: 'own-check',
+      finding: `A build had to fix its own check, in ${share(ownCheck)}.`,
+      runs: slugs(ownCheck),
+      details: ownCheck.flatMap((run) => run.notes.map((text) => `${run.slug}: ${text}`)),
+      suggestion:
+        'Add what these notes say about the repository to its guidance, so the next spec and build start from it.',
     })
 
   const unverified = builds.filter((run) =>

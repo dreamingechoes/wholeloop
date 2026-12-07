@@ -58,6 +58,7 @@ const run: RunState = {
     checks: [{ name: 'test', command: 'npm test', passed: true }],
   },
   commit: 'commit',
+  notes: [],
   buildCommits: ['commit'],
   followUp: 0,
   committedTree: 'tree',

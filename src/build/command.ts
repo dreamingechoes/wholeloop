@@ -47,8 +47,10 @@ import { commitMessage, plain, subjectProblem } from './message.js'
 import { commitTree, workingTree } from './tree.js'
 
 const START_USAGE = 'wl build start <slug> [--limit <n>] [--recheck-base]'
-const USAGE =
-  'wl build start <slug> [--limit <n>] [--recheck-base] | wl build finish <slug> | wl build commit <slug> --message "<subject>" [--why "<paragraph>"]'
+const NOTE_USAGE = 'wl build note <slug> "<cause>"'
+const USAGE = `wl build start <slug> [--limit <n>] [--recheck-base] | wl build finish <slug> | wl build commit <slug> --message "<subject>" [--why "<paragraph>"] | ${NOTE_USAGE}`
+/** A note is one line a lesson can quote, not a report. */
+const NOTE_LIMIT = 200
 const DEFAULT_LIMIT = 3
 
 /**
@@ -458,6 +460,34 @@ function recordCommit(
   return EXIT.ok
 }
 
+/**
+ * Records why the build had to fix its own check (#116). wl cannot tell a failure caused by the
+ * change from one caused by the command checking it; the agent can, at the moment it fixes the
+ * command, and the next build in the repository can only avoid the cause if it was written down.
+ */
+async function note(args: string[], io: Io): Promise<number> {
+  const { values, positionals } = parse(args, { json: { type: 'boolean' } }, NOTE_USAGE, true)
+  const text = positionals[1]?.trim() ?? ''
+  if (!text || positionals.length > 2)
+    throw usageError('Give the cause as one quoted line after the slug.', NOTE_USAGE)
+  if (text.includes('\n') || text.length > NOTE_LIMIT)
+    throw usageError(`A note is one line of at most ${NOTE_LIMIT} characters.`, NOTE_USAGE)
+  const { root, store, run } = loadRun(io, positionals[0], NOTE_USAGE)
+  if (run.phase !== 'building' && run.phase !== 'blocked')
+    throw new CliError(
+      `${run.slug} is ${run.phase}: a note is recorded while building, before its commit.`,
+      EXIT.refused,
+      run.branch
+        ? 'record a note during a build, before wl build commit.'
+        : `wl build start ${run.slug}`,
+    )
+  appendEvent(store, run.id, root, { type: 'build.noted', note: text })
+  if (values.json)
+    printJson(io, 'wholeloop/build-note@1', { run: run.id, slug: run.slug, note: text })
+  else io.out(`Noted for ${run.slug}: ${text}`)
+  return EXIT.ok
+}
+
 export const buildCommand: Command = {
   summary: 'Start, finish or commit the build of an approved spec',
   usage: USAGE.split(' | '),
@@ -466,6 +496,7 @@ export const buildCommand: Command = {
     if (sub === 'start') return start(rest, io)
     if (sub === 'finish') return finish(rest, io)
     if (sub === 'commit') return commit(rest, io)
-    throw usageError('Choose start, finish or commit.', USAGE)
+    if (sub === 'note') return note(rest, io)
+    throw usageError('Choose start, finish, commit or note.', USAGE)
   },
 }
