@@ -7,7 +7,8 @@ recording results, committing exactly what passed), so the agent needs few tool 
 "done" is always backed by evidence.
 
 It starts with Claude Code, and is built so other coding agents can be added without changing the
-core or the skills.
+core or the skills: [adapters/README.md](adapters/README.md) describes what a client adapter
+provides and how to add one.
 
 ## Status
 

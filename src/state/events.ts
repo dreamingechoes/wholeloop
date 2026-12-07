@@ -17,6 +17,14 @@ interface Base {
   at: string
   run: string
   repo: string
+  /** The client session the command ran in, when an adapter recognised it (#129). */
+  session?: ClientSession
+}
+
+/** A coding client's session, so what a step cost can be read from its own files (#130). */
+export interface ClientSession {
+  client: string
+  id: string
 }
 
 export type RunEvent = Base &

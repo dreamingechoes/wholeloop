@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
-import type { NewEvent, RunEvent } from './events.js'
+import type { ClientSession, NewEvent, RunEvent } from './events.js'
 
 export interface RepoEntry {
   path: string
@@ -29,6 +29,17 @@ export function newRunId(slug: string): string {
   return `${slug}-${randomBytes(3).toString('hex')}`
 }
 
+/**
+ * The client session of the command being run, stamped on every event it records (#129). It is set
+ * once per command by the CLI: threading the environment through every writer would touch each
+ * command for a value none of them uses.
+ */
+let currentSession: ClientSession | null = null
+
+export function setEventSession(session: ClientSession | null): void {
+  currentSession = session
+}
+
 export function appendEvent(
   store: string,
   run: string,
@@ -41,6 +52,7 @@ export function appendEvent(
     at: now.toISOString(),
     run,
     repo,
+    ...(currentSession ? { session: currentSession } : {}),
     ...event,
   } as RunEvent
   mkdirSync(runDir(store, run), { recursive: true })
