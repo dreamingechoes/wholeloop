@@ -6,6 +6,7 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
+import { sliceOf, sliceRuns } from '../plan/initiative.js'
 import { repoRoot } from '../shared/git.js'
 import { storeRoot } from './location.js'
 import type { Phase, RunState } from './project.js'
@@ -26,21 +27,51 @@ const approvalsNote = (run: StatusRun) =>
 
 // A plan that continues a released change says so while it is being planned and built (#97).
 // So does one that adopts a lesson into the repository's guidance (#117).
-const afterNote = (run: StatusRun) =>
+const afterNote = (run: StatusRun, runs: readonly RunState[]) => {
+  // A slice names its initiative and its place in it (#138).
+  const slice = sliceOf(run as RunState, runs)
+  return slice
+    ? ` (slice ${slice.position} of ${slice.of} of ${slice.initiative})`
+    : changeNote(run)
+}
+
+const changeNote = (run: StatusRun) =>
   run.after
     ? ` (${run.after.decision === 'iterate' ? 'iterates on' : 'removes'} ${run.after.slug})`
     : run.lesson
       ? ` (adopts lesson ${run.lesson.id})`
       : ''
 
-export function describe(run: StatusRun): string {
+/** An initiative's progress: how many slices are merged, and the next one to plan or finish. */
+function describeInitiative(run: StatusRun, runs: readonly RunState[]): string {
+  if (run.phase === 'missing') return 'repository not found'
+  if (!run.slices) return 'initiative in progress'
+  const slices = sliceRuns(run as RunState, runs)
+  const merged = slices.filter((item) => item.run?.merge).length
+  const next = slices.find((item) => !item.run?.merge)
+  const count = `${merged} of ${slices.length} slices merged`
+  if (!next) return `initiative, ${count}`
+  return `initiative, ${count}; next ${next.slice.slug}${next.run ? ` (${next.run.phase})` : ''}`
+}
+
+export function describe(run: StatusRun, runs: readonly RunState[] = []): string {
+  if (run.kind === 'initiative') return describeInitiative(run, runs)
+  const text = describeChange(run, runs)
+  const slice = sliceOf(run as RunState, runs)
+  // Planning and approved lines already name the slice through afterNote.
+  return slice && run.phase !== 'planning' && run.phase !== 'approved'
+    ? `${text} (slice ${slice.position} of ${slice.of} of ${slice.initiative})`
+    : text
+}
+
+function describeChange(run: StatusRun, runs: readonly RunState[]): string {
   const failing = run.lastCheck?.checks.filter((check) => !check.passed).map((check) => check.name)
   const attempt = `attempt ${run.attempts} of ${run.limit ?? '?'}`
   switch (run.phase) {
     case 'planning':
-      return `spec in progress${afterNote(run)}`
+      return `spec in progress${afterNote(run, runs)}`
     case 'approved':
-      return `ready to build: /wl-build ${run.slug}${afterNote(run)}`
+      return `ready to build: /wl-build ${run.slug}${afterNote(run, runs)}`
     case 'building':
       if (!run.lastCheck) return `implementing, no checks run yet${approvalsNote(run)}`
       return run.lastCheck.passed
@@ -64,10 +95,11 @@ export function describe(run: StatusRun): string {
 }
 
 export function formatRuns(runs: StatusRun[], grouped: boolean): string {
+  const states = runs as RunState[]
   const width = Math.max(4, ...runs.map((run) => run.slug.length))
   const phaseWidth = Math.max(...runs.map((run) => run.phase.length))
   const line = (run: StatusRun) =>
-    `${run.slug.padEnd(width)}  ${run.phase.padEnd(phaseWidth)}  ${describe(run)}`
+    `${run.slug.padEnd(width)}  ${run.phase.padEnd(phaseWidth)}  ${describe(run, states)}`
   if (!grouped) return runs.map(line).join('\n')
   const home = homedir()
   const byRepo = new Map<string, StatusRun[]>()

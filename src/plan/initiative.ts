@@ -1,0 +1,122 @@
+// An initiative: work larger than one change, planned as ordered slices that are each built as a
+// change of their own (#138). Pure, so plan, status and release agree on what a slice is.
+import type { Slice } from '../state/events.js'
+import type { RunState } from '../state/project.js'
+import { isWorkType, slugProblem, typeProblem } from './naming.js'
+import type { Spec } from './spec.js'
+
+export const MIN_SLICES = 2
+export const MAX_SLICES = 7
+
+const SLICE_LINE = /^-\s*\[[ xX]\]\s+(\S+)\s+\(([^)]*)\):\s*(.*)$/
+
+const withoutCode = (text: string) => text.replace(/(`+)[^`]*?\1/g, '')
+const isPlaceholder = (text: string) => /<[^>\n]+>/.test(withoutCode(text))
+const isEmpty = (text: string | undefined) =>
+  !text?.trim() || /^(none|n\/a|-)\.?$/i.test(text.trim())
+
+/** The slices listed under ## Slices, and every line that is not one. */
+export function parseSlices(section: string): { slices: Slice[]; problems: string[] } {
+  const slices: Slice[] = []
+  const problems: string[] = []
+  const lines = section
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('-'))
+  lines.forEach((line, index) => {
+    const match = SLICE_LINE.exec(line)
+    const [, slug = '', type = '', delivers = ''] = match ?? []
+    if (!match || !delivers.trim()) {
+      problems.push(
+        `Slice ${index + 1} must read - [ ] <slug> (<type>): <what it delivers>, such as - [ ] signup-form (feat): Readers can subscribe from any post.`,
+      )
+      return
+    }
+    const bad = slugProblem(slug) ?? (isWorkType(type) ? null : typeProblem(type))
+    if (bad) problems.push(`Slice ${index + 1}: ${bad}`)
+    else slices.push({ slug, type: type as Slice['type'], delivers: delivers.trim() })
+  })
+  return { slices, problems }
+}
+
+/**
+ * Every reason the initiative cannot be approved yet; empty when it can. `taken` holds the slugs
+ * already used by other work in this repository, so a slice never collides with a run.
+ */
+export function initiativeProblems(
+  spec: Spec,
+  taken: ReadonlySet<string>,
+): { slices: Slice[]; problems: string[] } {
+  const problems: string[] = []
+  if (!spec.title || isPlaceholder(spec.title))
+    problems.push('The initiative needs a title (# Title).')
+  for (const name of ['Goal', 'Slices']) {
+    const content = spec.sections.get(name)
+    if (isEmpty(content)) problems.push(`${name} is empty.`)
+    else if (isPlaceholder(content ?? '')) problems.push(`${name} still contains a <placeholder>.`)
+  }
+  const parsed = parseSlices(spec.sections.get('Slices') ?? '')
+  const listed = parsed.slices.length + parsed.problems.length
+  if (!isPlaceholder(spec.sections.get('Slices') ?? '')) problems.push(...parsed.problems)
+  if (listed && (listed < MIN_SLICES || listed > MAX_SLICES))
+    problems.push(
+      `There are ${listed} slices. An initiative has ${MIN_SLICES} to ${MAX_SLICES}: with one, plan it as a change; with more, split the initiative.`,
+    )
+  const seen = new Set<string>()
+  for (const slice of parsed.slices) {
+    if (seen.has(slice.slug)) problems.push(`The slug ${slice.slug} is listed twice.`)
+    else if (taken.has(slice.slug))
+      problems.push(`The slug ${slice.slug} is already used by other work here; choose another.`)
+    seen.add(slice.slug)
+  }
+  if (
+    !isEmpty(spec.sections.get('Open questions')) &&
+    !isPlaceholder(spec.sections.get('Open questions') ?? '')
+  )
+    problems.push('Open questions must be resolved and emptied before approval.')
+  return { slices: parsed.slices, problems }
+}
+
+export interface SliceOf {
+  initiative: string
+  position: number
+  of: number
+  delivers: string
+}
+
+/** Where a change sits in its initiative, from the initiative's approved slices. */
+export function sliceOf(run: RunState, runs: readonly RunState[]): SliceOf | null {
+  if (!run.partOf) return null
+  const initiative = runs.find((candidate) => candidate.id === run.partOf?.run)
+  const slices = initiative?.slices ?? []
+  const index = slices.findIndex((slice) => slice.slug === run.slug)
+  if (index < 0) return null
+  return {
+    initiative: run.partOf.slug,
+    position: index + 1,
+    of: slices.length,
+    delivers: slices[index]?.delivers ?? '',
+  }
+}
+
+/** A sentence naming the slice, ending with one full stop however the slice was written. */
+export const sliceLine = (slice: SliceOf) =>
+  `Slice ${slice.position} of ${slice.of} of ${slice.initiative}: ${slice.delivers.replace(/[.!?]*$/, '')}.`
+
+/** Each slice of an initiative with the run that took it, if any, in order. */
+export function sliceRuns(
+  initiative: RunState,
+  runs: readonly RunState[],
+): { slice: Slice; run: RunState | null }[] {
+  return (initiative.slices ?? []).map((slice) => ({
+    slice,
+    run:
+      runs.find(
+        (candidate) => candidate.partOf?.run === initiative.id && candidate.slug === slice.slug,
+      ) ?? null,
+  }))
+}
+
+/** The command that plans a slice, as the skill runs it. */
+export const sliceCommand = (initiative: string, slice: Slice) =>
+  `wl plan start ${slice.slug} --type ${slice.type} --in ${initiative} "${slice.delivers.replace(/"/g, "'")}"`

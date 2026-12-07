@@ -31,6 +31,13 @@ export function loadRun(io: Io, slug: string | undefined, usage: string): RunCon
 
 /** Refuses unless the spec is approved and unchanged since its approval. */
 export function requireApprovedSpec({ root, run }: RunContext): void {
+  // An initiative only plans; each of its slices is built as a change of its own (#138).
+  if (run.kind === 'initiative')
+    throw new CliError(
+      `${run.slug} is an initiative, so its slices are built, not the initiative itself.`,
+      EXIT.refused,
+      'wl status shows its slices and the next one to plan.',
+    )
   const file = specPath(root, run.slug)
   if (!run.specHash)
     throw new CliError(

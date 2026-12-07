@@ -15,3 +15,7 @@ export function workDir(root: string): string {
 }
 
 export const specPath = (root: string, slug: string) => join(root, WORK_DIR, slug, 'spec.md')
+
+/** An initiative's plan sits where a change's spec would, under its own name (#138). */
+export const initiativePath = (root: string, slug: string) =>
+  join(root, WORK_DIR, slug, 'initiative.md')

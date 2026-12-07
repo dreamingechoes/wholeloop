@@ -8,6 +8,7 @@ import type {
   CheckResult,
   CriterionResult,
   RunEvent,
+  Slice,
 } from './events.js'
 
 export type Phase =
@@ -30,6 +31,12 @@ export interface RunState {
   after: AfterRun | null
   /** The lesson the run adopts into the repository's guidance (#117). */
   lesson: AdoptedLesson | null
+  /** A change, or an initiative that plans slices and is never built itself (#138). */
+  kind: 'change' | 'initiative'
+  /** An initiative's slices, in order, once approved (#138). */
+  slices: Slice[] | null
+  /** The initiative this change is a slice of (#138). */
+  partOf: { run: string; slug: string } | null
   phase: Phase
   specHash: string | null
   branch: string | null
@@ -95,6 +102,9 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     issue: first.issue ?? null,
     after: first.after ?? null,
     lesson: first.lesson ?? null,
+    kind: first.kind ?? 'change',
+    slices: null,
+    partOf: first.partOf ?? null,
     phase: 'planning',
     specHash: null,
     branch: null,
@@ -126,6 +136,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.specHash = event.hash
         state.workType = event.workType ?? state.workType
         state.issue = event.issue === undefined ? state.issue : event.issue
+        state.slices = event.slices ?? state.slices
         state.phase = 'approved'
         break
       case 'build.started':
