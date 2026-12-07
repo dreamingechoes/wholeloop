@@ -1,9 +1,11 @@
 // Dispatches argv to a command and turns failures into the documented exit codes.
+import { setEventSession } from '../state/store.js'
 import { VERSION } from '../version.js'
 import { COMMANDS, type Command } from './commands.js'
 import { CliError, EXIT, formatError } from './errors.js'
 import type { Io } from './io.js'
 import { printJson } from './output.js'
+import { detectSession } from './session.js'
 
 export function helpText(): string {
   const names = Object.keys(COMMANDS).sort()
@@ -54,6 +56,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
     return EXIT.ok
   }
   try {
+    setEventSession(detectSession(io.env))
     return await command.run(rest, io)
   } catch (error) {
     if (error instanceof CliError) {

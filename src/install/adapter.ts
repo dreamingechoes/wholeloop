@@ -21,4 +21,9 @@ export interface ClientAdapter {
   guidanceFiles: string[]
   /** Whether the settings file text already allows wl. */
   hasRule(settingsText: string): boolean
+  /**
+   * The id of the client session wl is running in, read from the environment the client gives
+   * the commands it runs, or null outside one (#129).
+   */
+  session(env: NodeJS.ProcessEnv): string | null
 }

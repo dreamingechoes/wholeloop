@@ -21,6 +21,8 @@ export const claude: ClientAdapter = {
   rule: 'Bash(wl:*)',
   ruleSnippet: '{ "permissions": { "allow": ["Bash(wl:*)"] } }',
   guidanceFiles: ['CLAUDE.md'],
+  // Claude Code sets this for every command it runs; its session file is named after it.
+  session: (env) => env.CLAUDE_CODE_SESSION_ID || null,
   hasRule(settingsText) {
     try {
       const allow = JSON.parse(settingsText)?.permissions?.allow
