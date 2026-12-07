@@ -1,6 +1,8 @@
-// Claude Code: where it loads skills from, and the permission rule that lets them call wl.
+// Claude Code: where it loads skills from, the permission rule that lets them call wl, and where
+// its sessions are recorded.
 import { join } from 'node:path'
 import type { AdapterContext, ClientAdapter, Scope } from '../../src/install/adapter.js'
+import { findSessions, readSession } from './sessions.js'
 
 const configDir = ({ env, home }: AdapterContext) => env.CLAUDE_CONFIG_DIR || join(home, '.claude')
 const projectDir = ({ root }: AdapterContext) => {
@@ -23,6 +25,9 @@ export const claude: ClientAdapter = {
   guidanceFiles: ['CLAUDE.md'],
   // Claude Code sets this for every command it runs; its session file is named after it.
   session: (env) => env.CLAUDE_CODE_SESSION_ID || null,
+  readSession: (id, context) => readSession(join(configDir(context), 'projects'), id),
+  findSessions: (root, from, to, context) =>
+    findSessions(join(configDir(context), 'projects'), root, from, to),
   hasRule(settingsText) {
     try {
       const allow = JSON.parse(settingsText)?.permissions?.allow

@@ -1,0 +1,230 @@
+// wl cost reads what each step of a run cost from the client's session files (#130).
+import { mkdirSync, utimesSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { parseLine, projectFolder } from '../../adapters/claude/sessions.js'
+import { run } from '../../src/cli/run.js'
+import { runSteps, stepWindows } from '../../src/cost/steps.js'
+import { repoRoot } from '../../src/shared/git.js'
+import type { NewEvent, RunEvent } from '../../src/state/events.js'
+import { appendEvent, newRunId, setEventSession } from '../../src/state/store.js'
+import { memoryIo } from '../helpers/io.js'
+import { tempDir, tempRepo } from '../helpers/temp.js'
+
+const T0 = Date.parse('2026-12-08T10:00:00Z')
+const at = (seconds: number) => new Date(T0 + seconds * 1000).toISOString()
+const SESSION = 'feed0001-session'
+
+const usage = (output: number) => ({
+  input_tokens: 2,
+  output_tokens: output,
+  cache_creation_input_tokens: 1000,
+  cache_read_input_tokens: 20000,
+})
+const person = (seconds: number, content: unknown) => ({
+  type: 'user',
+  timestamp: at(seconds),
+  message: { role: 'user', content },
+})
+const agent = (seconds: number, id: string, output: number, tools = 0) => ({
+  type: 'assistant',
+  timestamp: at(seconds),
+  message: {
+    id,
+    role: 'assistant',
+    content: tools
+      ? Array.from({ length: tools }, (_, n) => ({ type: 'tool_use', id: `${id}-${n}` }))
+      : [{ type: 'text', text: 'Done.' }],
+    usage: usage(output),
+  },
+})
+
+/** A plan and a build in one session, a response split over two entries, and one subagent. */
+const MAIN = [
+  person(0, '<command-message>wl-plan</command-message>\n<command-name>/wl-plan</command-name>'),
+  agent(2, 'm1', 100),
+  agent(3, 'm1', 150, 1),
+  person(4, [{ type: 'tool_result', tool_use_id: 'm1-0', content: 'ok' }]),
+  agent(10, 'm2', 50),
+  person(20, 'approve'),
+  agent(29, 'm3', 20, 1),
+  agent(32, 'm4', 30),
+  person(50, '<command-message>wl-build</command-message>\n<command-name>/wl-build</command-name>'),
+  { ...person(51, [{ type: 'text', text: 'Base directory for this skill' }]), isMeta: true },
+  agent(55, 'm5', 200, 2),
+  agent(101, 'm6', 80),
+  person(200, '<bash-input> git switch main</bash-input>'),
+  person(201, '<bash-stdout>Switched</bash-stdout>'),
+]
+const SUBAGENT = [person(60, 'Read the layout'), agent(61, 'm7', 40, 1)]
+
+const EVENTS: [number, NewEvent][] = [
+  [5, { type: 'plan.started', slug: 'trim-names' }],
+  [30, { type: 'plan.approved', hash: 'h' }],
+  [60, { type: 'build.started', branch: 'feat/trim-names', base: 'main', limit: 3 }],
+  [90, { type: 'check.recorded', attempt: 1, passed: true, tree: 't', checks: [] }],
+  [95, { type: 'build.committed', commit: 'c0ffee' }],
+  [100, { type: 'pr.opened', url: 'https://example.com/pr/7', number: 7 }],
+]
+
+const lines = (entries: unknown[]) => `${entries.map((e) => JSON.stringify(e)).join('\n')}\n`
+
+/** A repository, a store with the run, and a client configuration holding its session. */
+function setup(options: { recorded: boolean; folder?: 'repo' | 'other'; file?: boolean }) {
+  const repo = tempRepo()
+  const root = repoRoot(repo) ?? repo
+  const store = tempDir()
+  const config = tempDir()
+  const id = newRunId('trim-names')
+  setEventSession(options.recorded ? { client: 'claude', id: SESSION } : null)
+  for (const [seconds, event] of EVENTS)
+    appendEvent(store, id, root, event, new Date(T0 + seconds * 1000))
+  setEventSession(null)
+  if (options.file !== false) {
+    const folder = join(
+      config,
+      'projects',
+      options.folder === 'other' ? '-elsewhere' : projectFolder(root),
+    )
+    mkdirSync(join(folder, SESSION, 'subagents'), { recursive: true })
+    writeFileSync(join(folder, `${SESSION}.jsonl`), lines(MAIN))
+    writeFileSync(join(folder, SESSION, 'subagents', 'agent-a1.jsonl'), lines(SUBAGENT))
+    // As written by the client at the session's last entry, not when the test ran.
+    const written = new Date(T0 + 201_000)
+    utimesSync(join(folder, `${SESSION}.jsonl`), written, written)
+  }
+  const env = {
+    PATH: process.env.PATH,
+    HOME: process.env.HOME,
+    WHOLELOOP_HOME: store,
+    CLAUDE_CONFIG_DIR: config,
+  }
+  return { repo, env }
+}
+
+async function cost(options: Parameters<typeof setup>[0], json = false) {
+  const { repo, env } = setup(options)
+  const io = memoryIo(repo, env)
+  expect(await run(['cost', 'trim-names', ...(json ? ['--json'] : [])], io)).toBe(0)
+  return io.stdout.join('\n')
+}
+
+const TABLE = [
+  "Cost of trim-names, from the client's session files:",
+  '',
+  'Step     Time  Messages  Tools  Output  Input  Cache write  Cache read',
+  'plan      32s         2      2     250      8         4.0k       80.0k',
+  'build     51s         1      3     320      6         3.0k       60.0k',
+  'Total  1m 23s         3      5     570     14         7.0k      140.0k',
+]
+
+describe('wl cost', () => {
+  it('reports each step from the session its events name, counting a split response once', async () => {
+    expect(await cost({ recorded: true })).toBe(TABLE.join('\n'))
+  })
+
+  it('finds the session by repository and time for steps recorded without one', async () => {
+    expect(await cost({ recorded: false })).toBe(
+      [
+        ...TABLE,
+        '',
+        `plan and build: no session was recorded with them; read from session ${SESSION}, found by time in this repository.`,
+      ].join('\n'),
+    )
+  })
+
+  it('shows a step it cannot read as unknown, with the reason, and its time from the record', async () => {
+    const reason =
+      'unknown, no session was recorded with it, and no client session in this repository covers it. Its time is from its first to its last event.'
+    expect(await cost({ recorded: false, folder: 'other' })).toBe(
+      [
+        "Cost of trim-names, from the client's session files:",
+        '',
+        'Step    Time  Messages  Tools  Output  Input  Cache write  Cache read',
+        'plan     25s         ?      ?       ?      ?            ?           ?',
+        'build    40s         ?      ?       ?      ?            ?           ?',
+        'Total  1m 5s         ?      ?       ?      ?            ?           ?',
+        '',
+        `plan: ${reason}`,
+        `build: ${reason}`,
+        'The total leaves out what is unknown.',
+      ].join('\n'),
+    )
+  })
+
+  it('prints wholeloop/cost@1 with --json, naming a recorded session with no file', async () => {
+    const report = JSON.parse(await cost({ recorded: true, file: false }, true))
+    expect(report.schema).toBe('wholeloop/cost@1')
+    expect(report.steps.map((step: { step: string }) => step.step)).toEqual(['plan', 'build'])
+    expect(report.steps[0]).toMatchObject({
+      source: 'recorded',
+      sessions: [{ client: 'claude', id: SESSION }],
+      seconds: 25,
+      tokens: null,
+      reason: `the session it was recorded in, ${SESSION}, has no readable file`,
+    })
+  })
+})
+
+describe('step windows', () => {
+  const event = (seconds: number, fields: NewEvent) =>
+    ({ schema: 'wholeloop/event@1', at: at(seconds), run: 'r', repo: '/w', ...fields }) as RunEvent
+
+  it('splits two steps sharing a turn at the earlier one’s last event', () => {
+    const steps = runSteps([
+      event(5, { type: 'plan.started', slug: 'trim-names' }),
+      event(30, { type: 'plan.approved', hash: 'h' }),
+      event(31, { type: 'build.started', branch: 'b', base: 'main', limit: 3 }),
+      event(40, { type: 'pr.opened', url: 'u', number: 1 }),
+    ])
+    const entries = [
+      parseLine(JSON.stringify(person(0, 'plan and build it'))),
+      parseLine(JSON.stringify(agent(29, 'a', 1, 1))),
+      parseLine(JSON.stringify(agent(35, 'b', 1, 1))),
+    ].flatMap((entry) => (entry ? [entry] : []))
+    const [plan, build] = stepWindows(steps, [entries, entries])
+    expect(plan).toEqual({ from: T0, to: T0 + 30_000 })
+    // No entry follows the last event, so the build ends with it.
+    expect(build).toEqual({ from: T0 + 30_000, to: T0 + 40_001 })
+  })
+
+  it('names follow-ups in order', () => {
+    const steps = runSteps([
+      event(1, { type: 'build.started', branch: 'b', base: 'main', limit: 3 }),
+      event(2, { type: 'build.reopened' }),
+      event(3, { type: 'pr.updated', url: 'u', number: 1, commit: 'c' }),
+      event(4, { type: 'build.reopened' }),
+      event(5, { type: 'pr.merged', url: 'u', number: 1, commit: 'c', mergedAt: at(5) }),
+      event(6, { type: 'learn.recorded', decision: 'keep', success: [] }),
+    ])
+    expect(steps.map((step) => step.name)).toEqual([
+      'build',
+      'follow-up 1',
+      'follow-up 2',
+      'release',
+      'learn',
+    ])
+  })
+})
+
+describe('reading Claude Code sessions', () => {
+  it.each([
+    ['a typed message', person(0, 'keep it'), { role: 'person' }],
+    [
+      'a skill',
+      person(0, '<command-name>/wl-learn</command-name>'),
+      { role: 'person', skill: 'wl-learn' },
+    ],
+    ['command output', person(0, '<bash-stdout>ok</bash-stdout>'), { role: 'other' }],
+    ['an interruption', person(0, '[Request interrupted by user]'), { role: 'other' }],
+    ['a tool result', person(0, [{ type: 'tool_result' }]), { role: 'other' }],
+    ['a response', agent(0, 'm', 9, 2), { role: 'agent', message: 'm', toolCalls: 2 }],
+  ])('classifies %s', (_, line, expected) => {
+    expect(parseLine(JSON.stringify(line))).toMatchObject(expected)
+  })
+
+  it('skips lines it does not recognise', () => {
+    expect(parseLine('not json')).toBeNull()
+    expect(parseLine(JSON.stringify({ type: 'summary', timestamp: at(0) }))).toBeNull()
+  })
+})

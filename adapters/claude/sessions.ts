@@ -1,0 +1,120 @@
+// Reads Claude Code's session files for wl cost (#130). The format is the client's own and not
+// documented, so everything that depends on it stays in this file, and a line it does not
+// recognise is skipped rather than failing the report.
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import type { SessionEntry, TokenUsage } from '../../src/install/adapter.js'
+
+/** Output wrapped by the client around what a command printed: not something the person wrote. */
+const CLIENT_TEXT = /^<(bash-stdout|bash-stderr|local-command-stdout|local-command-caveat)>/
+const SKILL = /<command-name>\/?([^<\s]+)<\/command-name>/
+
+type Line = Record<string, unknown> & {
+  type?: string
+  timestamp?: string
+  isMeta?: boolean
+  isSidechain?: boolean
+  isCompactSummary?: boolean
+  message?: { id?: string; content?: unknown; usage?: Record<string, number> }
+}
+
+/** One line of a session file as an entry; subagent files hold no person's messages. */
+export function parseLine(text: string, subagent = false): SessionEntry | null {
+  let line: Line
+  try {
+    line = JSON.parse(text) as Line
+  } catch {
+    return null
+  }
+  const at = line.timestamp
+  if (typeof at !== 'string' || !line.message) return null
+  if (line.type === 'assistant') {
+    const content = Array.isArray(line.message.content) ? line.message.content : []
+    const usage = line.message.usage ?? {}
+    return {
+      at,
+      role: 'agent',
+      message: line.message.id ?? at,
+      toolCalls: content.filter((block) => (block as { type?: string })?.type === 'tool_use')
+        .length,
+      usage: {
+        output: usage.output_tokens ?? 0,
+        input: usage.input_tokens ?? 0,
+        cacheWrite: usage.cache_creation_input_tokens ?? 0,
+        cacheRead: usage.cache_read_input_tokens ?? 0,
+      } satisfies TokenUsage,
+    }
+  }
+  if (line.type !== 'user') return null
+  if (subagent || line.isMeta || line.isSidechain || line.isCompactSummary)
+    return { at, role: 'other' }
+  const content = line.message.content
+  if (typeof content === 'string') {
+    if (CLIENT_TEXT.test(content) || content.startsWith('[Request interrupted'))
+      return { at, role: 'other' }
+    const skill = SKILL.exec(content)?.[1]
+    return skill ? { at, role: 'person', skill } : { at, role: 'person' }
+  }
+  const blocks = Array.isArray(content) ? (content as { type?: string }[]) : []
+  if (blocks.some((block) => block?.type === 'tool_result')) return { at, role: 'other' }
+  return blocks.some((block) => block?.type === 'text' || block?.type === 'image')
+    ? { at, role: 'person' }
+    : { at, role: 'other' }
+}
+
+function parseFile(file: string, subagent: boolean): SessionEntry[] {
+  const entries: SessionEntry[] = []
+  for (const text of readFileSync(file, 'utf8').split('\n')) {
+    if (!text) continue
+    const entry = parseLine(text, subagent)
+    if (entry) entries.push(entry)
+  }
+  return entries
+}
+
+/** A session's file and its subagents' files, which sit in a folder named after the session. */
+function readFiles(file: string): SessionEntry[] {
+  const entries = parseFile(file, false)
+  const subagents = join(file.slice(0, -'.jsonl'.length), 'subagents')
+  if (existsSync(subagents))
+    for (const name of readdirSync(subagents).sort())
+      if (name.endsWith('.jsonl')) entries.push(...parseFile(join(subagents, name), true))
+  return entries.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+}
+
+/** Every project folder may hold the session: looking in all of them avoids guessing its name. */
+export function readSession(projects: string, id: string): SessionEntry[] | null {
+  if (!existsSync(projects)) return null
+  for (const folder of readdirSync(projects)) {
+    const file = join(projects, folder, `${id}.jsonl`)
+    if (existsSync(file)) return readFiles(file)
+  }
+  return null
+}
+
+/** The client names a repository's folder after its path, with every other character a dash. */
+export const projectFolder = (root: string) => root.replace(/[^a-zA-Z0-9]/g, '-')
+
+/** Slack around the step, so the entry that ran the command before its event still counts. */
+const SLACK = 60_000
+
+export function findSessions(projects: string, root: string, from: Date, to: Date): string[] {
+  const folder = join(projects, projectFolder(root))
+  if (!existsSync(folder)) return []
+  const start = from.getTime() - SLACK
+  const end = to.getTime() + SLACK
+  const found: { id: string; distance: number }[] = []
+  for (const name of readdirSync(folder)) {
+    if (!name.endsWith('.jsonl')) continue
+    const file = join(folder, name)
+    // A file last written before the step cannot cover it, so it is not read.
+    if (statSync(file).mtimeMs < start) continue
+    let distance = Number.POSITIVE_INFINITY
+    for (const entry of parseFile(file, false)) {
+      const at = Date.parse(entry.at)
+      if (at >= start && at <= end) distance = Math.min(distance, Math.abs(at - from.getTime()))
+    }
+    if (Number.isFinite(distance)) found.push({ id: name.slice(0, -'.jsonl'.length), distance })
+  }
+  return found.sort((a, b) => a.distance - b.distance).map((item) => item.id)
+}

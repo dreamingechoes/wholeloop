@@ -1,5 +1,6 @@
-// What the install logic needs to know about a client. Everything client-specific lives in
-// adapters/<client>/, so a new client is a new folder, not a change here (#4).
+// What wl needs to know about a client: where to install, which session it runs in, and how to
+// read what that session cost. Everything client-specific lives in adapters/<client>/, so a new
+// client is a new folder, not a change here (#4).
 export type Scope = 'user' | 'project'
 
 export interface AdapterContext {
@@ -26,4 +27,45 @@ export interface ClientAdapter {
    * the commands it runs, or null outside one (#129).
    */
   session(env: NodeJS.ProcessEnv): string | null
+  /**
+   * The entries of one of the client's sessions, subagents included, in time order, or null when
+   * its files are not found (#130). Optional: a client that keeps no local record leaves it out,
+   * and wl cost then reports its steps as unknown.
+   */
+  readSession?(id: string, context: AdapterContext): SessionEntry[] | null
+  /**
+   * The client's sessions in a repository with an entry between two times, nearest to the first
+   * time first, for steps recorded before events named their session (#130).
+   */
+  findSessions?(root: string, from: Date, to: Date, context: AdapterContext): string[]
+}
+
+/** Tokens one model response used, as the client recorded them. */
+export interface TokenUsage {
+  output: number
+  input: number
+  cacheWrite: number
+  cacheRead: number
+}
+
+/**
+ * One entry of a client's session, reduced to what wl cost measures, so the core never parses a
+ * client's own format.
+ */
+export interface SessionEntry {
+  /** ISO time the client recorded. */
+  at: string
+  /**
+   * person: a message the person wrote or a command they ran. agent: a model response, or part of
+   * one. other: anything else, such as tool results, text the client injects or subagent prompts.
+   */
+  role: 'person' | 'agent' | 'other'
+  /** For a person's message that invoked a skill, its name, such as wl-build. */
+  skill?: string
+  /** For agent entries, the response's id: a response split over several entries counts once. */
+  message?: string
+  /** For agent entries, the tool calls the entry makes. */
+  toolCalls?: number
+  /** For agent entries, the response's token usage. */
+  usage?: TokenUsage
 }
