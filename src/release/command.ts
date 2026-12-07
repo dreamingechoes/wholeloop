@@ -8,11 +8,19 @@ import { CliError, EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { parseSpec } from '../plan/spec.js'
 import { gh, requireGh } from '../shared/gh.js'
-import { git } from '../shared/git.js'
+import {
+  commitsBehind,
+  currentBranch,
+  defaultBranch,
+  fetchBranch,
+  git,
+  remoteHasBranch,
+} from '../shared/git.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile, writeRunFile } from '../state/store.js'
 import { releaseNotes } from './notes.js'
+import { type RepositoryState, repositoryLines } from './repository.js'
 import { confirmations } from './review.js'
 
 const USAGE = 'wl release <slug> [--json]'
@@ -39,6 +47,22 @@ function earlierRelease(store: string, run: RunState) {
     title: heading.startsWith('# ') ? heading.slice(2) : run.after.slug,
     commit: earlier?.merge?.commit ?? null,
     decision: run.after.decision,
+  }
+}
+
+/**
+ * Where the repository stands after the merge (#99). The default branch is fetched first, so
+ * "behind" is current; without a network the last fetch is all there is.
+ */
+function repositoryState(root: string, branch: string): RepositoryState {
+  const base = defaultBranch(root)
+  fetchBranch(root, base)
+  return {
+    current: currentBranch(root),
+    branch,
+    base,
+    behind: commitsBehind(root, base),
+    remoteBranch: branch ? remoteHasBranch(root, branch) : null,
   }
 }
 
@@ -112,6 +136,7 @@ export const releaseCommand: Command = {
       reviewed,
     })
     writeRunFile(store, run.id, 'release.md', notes)
+    const repository = repositoryState(root, run.branch ?? '')
     if (values.json)
       printJson(io, 'wholeloop/release@1', {
         run: run.id,
@@ -120,6 +145,11 @@ export const releaseCommand: Command = {
         merge,
         confirmed: reviewed.filter((item) => item.confirmed).map((item) => item.text),
         unconfirmed: unconfirmed.map(({ text, reason }) => ({ text, reason: reason ?? null })),
+        repository: {
+          onMergedBranch: repository.current === repository.branch,
+          behind: repository.behind,
+          remoteBranch: repository.remoteBranch,
+        },
         notes,
       })
     else
@@ -133,6 +163,7 @@ export const releaseCommand: Command = {
                 `Warning: ${unconfirmed.length === 1 ? '1 criterion was' : `${unconfirmed.length} criteria were`} not confirmed by the reviewer: ${unconfirmed.map((item) => item.text).join('; ')}`,
               ]
             : []),
+          ...repositoryLines(repository, merge.commit),
           `Next: once the change has had time to show its effect, /wl-learn ${run.slug}`,
         ].join('\n'),
       )
