@@ -97,6 +97,18 @@ ${specText.trim().replaceAll('- [ ] ', '- ')}
 `
 
 describe('the pull request body', () => {
+  it('shows a why wrapped like a commit body as prose (#127)', () => {
+    const body = request(
+      {},
+      { why: 'Repeated spaces made titles\nhard to scan.\n\nRejected: a setting.' },
+    )
+    expect(body.split('\n').slice(0, 3)).toEqual([
+      'Repeated spaces made titles hard to scan.',
+      '',
+      'Rejected: a setting.',
+    ])
+  })
+
   it('passing on the first attempt', () => {
     expect(request()).toBe(`Repeated spaces made titles hard to scan, so they collapse to one.
 

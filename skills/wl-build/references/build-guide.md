@@ -99,4 +99,5 @@ When the checks pass, describe in a few lines:
 - anything you noticed but left alone because the spec did not ask for it.
 
 The `--why` paragraph at commit says why the change was made and what you rejected, not what the
-diff already shows.
+diff already shows. Pass it as plain paragraphs without line breaks: `wl` wraps the commit itself,
+and the pull request shows it as written.

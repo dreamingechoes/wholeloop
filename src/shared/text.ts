@@ -18,6 +18,28 @@ export function wrap(text: string, width = 72): string {
     .join('\n\n')
 }
 
+/**
+ * The reverse of wrap, for text read in a browser rather than a terminal (#127): the lines of each
+ * paragraph are joined, while paragraph breaks and list items stay. An agent used to commit bodies
+ * may pass a paragraph already wrapped, and hard breaks render as a narrow column on GitHub.
+ */
+export function unwrap(text: string): string {
+  return text
+    .trim()
+    .split(/\n\s*\n/)
+    .map((paragraph) => {
+      const lines = paragraph.split('\n').map((line) => line.trim())
+      if (lines.every((line) => /^[-*] /.test(line))) return lines.join('\n')
+      // A list item starts a new line; anything else continues the line before it.
+      return lines.reduce(
+        (joined, line, index) =>
+          index === 0 ? line : /^[-*] /.test(line) ? `${joined}\n${line}` : `${joined} ${line}`,
+        '',
+      )
+    })
+    .join('\n\n')
+}
+
 function fill(text: string, width: number, first: string, rest: string): string {
   const lines: string[] = []
   let line = first

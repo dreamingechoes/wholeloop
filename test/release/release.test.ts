@@ -73,6 +73,22 @@ describe('wl release', () => {
 })
 
 describe('release notes', () => {
+  it('show a why wrapped like a commit body as prose (#127)', () => {
+    const notes = releaseNotes({
+      title: 'fix(titles): collapse repeated spaces',
+      spec: parseSpec(SPEC),
+      url: URL,
+      merge: { commit: 'abcdef1234567890', at: '2026-12-01T09:30:00Z' },
+      followUps: [],
+      run: {
+        why: 'Repeated spaces made titles\nhard to scan.',
+        issue: null,
+        lastCheck: null,
+      } as never,
+    })
+    expect(notes.split('\n')[2]).toBe('Repeated spaces made titles hard to scan.')
+  })
+
   it('are built from recorded state only', () => {
     const spec = parseSpec(SPEC)
     const notes = releaseNotes({

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { commitMessage } from '../../src/build/message.js'
-import { wrap } from '../../src/shared/text.js'
+import { unwrap, wrap } from '../../src/shared/text.js'
 
 describe('wrap', () => {
   it.each([
@@ -82,5 +82,23 @@ describe('commitMessage', () => {
         '',
       ].join('\n'),
     )
+  })
+})
+
+describe('unwrap (#127)', () => {
+  it.each([
+    [
+      'a paragraph wrapped at 72 columns',
+      'Prices were compared as decimals,\nso two builds failed.\n\nVerified with npm test.',
+      'Prices were compared as decimals, so two builds failed.\n\nVerified with npm test.',
+    ],
+    [
+      'a list, kept',
+      'Rejected:\n- a new setting\n- a flag',
+      'Rejected:\n- a new setting\n- a flag',
+    ],
+    ['one line, unchanged', 'Totals are in cents.', 'Totals are in cents.'],
+  ])('%s', (_name, text, prose) => {
+    expect(unwrap(text)).toBe(prose)
   })
 })
