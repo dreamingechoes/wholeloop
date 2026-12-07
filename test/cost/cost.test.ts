@@ -69,15 +69,42 @@ const EVENTS: [number, NewEvent][] = [
 
 const lines = (entries: unknown[]) => `${entries.map((e) => JSON.stringify(e)).join('\n')}\n`
 
+/** A clean-up turn after the build, then the release, as a person runs it. */
+const RELEASE_ENTRIES = [
+  agent(202, 'm8', 528),
+  person(300, '<bash-input> wl release trim-names</bash-input>'),
+  agent(306, 'm9', 12),
+]
+
 /** A repository, a store with the run, and a client configuration holding its session. */
-function setup(options: { recorded: boolean; folder?: 'repo' | 'other'; file?: boolean }) {
+function setup(options: {
+  recorded: boolean
+  folder?: 'repo' | 'other'
+  file?: boolean
+  release?: boolean
+}) {
   const repo = tempRepo()
   const root = repoRoot(repo) ?? repo
   const store = tempDir()
   const config = tempDir()
   const id = newRunId('trim-names')
   setEventSession(options.recorded ? { client: 'claude', id: SESSION } : null)
-  for (const [seconds, event] of EVENTS)
+  const events: [number, NewEvent][] = options.release
+    ? [
+        ...EVENTS,
+        [
+          305,
+          {
+            type: 'pr.merged',
+            url: 'https://example.com/pr/7',
+            number: 7,
+            commit: 'c0ffee',
+            mergedAt: at(304),
+          },
+        ],
+      ]
+    : EVENTS
+  for (const [seconds, event] of events)
     appendEvent(store, id, root, event, new Date(T0 + seconds * 1000))
   setEventSession(null)
   if (options.file !== false) {
@@ -87,10 +114,13 @@ function setup(options: { recorded: boolean; folder?: 'repo' | 'other'; file?: b
       options.folder === 'other' ? '-elsewhere' : projectFolder(root),
     )
     mkdirSync(join(folder, SESSION, 'subagents'), { recursive: true })
-    writeFileSync(join(folder, `${SESSION}.jsonl`), lines(MAIN))
+    const main = options.release
+      ? [...MAIN, ...RELEASE_ENTRIES].sort((a, b) => a.timestamp.localeCompare(b.timestamp))
+      : MAIN
+    writeFileSync(join(folder, `${SESSION}.jsonl`), lines(main))
     writeFileSync(join(folder, SESSION, 'subagents', 'agent-a1.jsonl'), lines(SUBAGENT))
     // As written by the client at the session's last entry, not when the test ran.
-    const written = new Date(T0 + 201_000)
+    const written = new Date(T0 + 306_000)
     utimesSync(join(folder, `${SESSION}.jsonl`), written, written)
   }
   const env = {
@@ -115,7 +145,7 @@ const TABLE = [
   'Step     Time  Messages  Tools  Output  Input  Cache write  Cache read',
   'plan      32s         2      2     250      8         4.0k       80.0k',
   'build     51s         1      3     320      6         3.0k       60.0k',
-  'Total  1m 23s         3      5     570     14         7.0k      140.0k',
+  'Steps  1m 23s         3      5     570     14         7.0k      140.0k',
 ]
 
 describe('wl cost', () => {
@@ -128,7 +158,7 @@ describe('wl cost', () => {
       [
         ...TABLE,
         '',
-        `plan and build: no session was recorded with them; read from session ${SESSION}, found by time in this repository.`,
+        `plan and build: read from session ${SESSION}, found by repository and time because no session was recorded with them. Each step's span comes from its recorded events either way.`,
       ].join('\n'),
     )
   })
@@ -143,13 +173,25 @@ describe('wl cost', () => {
         'Step    Time  Messages  Tools  Output  Input  Cache write  Cache read',
         'plan     25s         ?      ?       ?      ?            ?           ?',
         'build    40s         ?      ?       ?      ?            ?           ?',
-        'Total  1m 5s         ?      ?       ?      ?            ?           ?',
+        'Steps  1m 5s         ?      ?       ?      ?            ?           ?',
         '',
         `plan: ${reason}`,
         `build: ${reason}`,
-        'The total leaves out what is unknown.',
+        'The Steps row leaves out what is unknown.',
       ].join('\n'),
     )
+  })
+
+  it('counts what falls between steps in no row', async () => {
+    const text = await cost({ recorded: true, release: true })
+    expect(text).toContain(
+      [
+        'release      6s         1      0      12      2         1.0k       20.0k',
+        'Steps    1m 29s         4      5     582     16         8.0k      160.0k',
+        'Between steps, in no row: 1 turn, 528 output tokens.',
+      ].join('\n'),
+    )
+    expect(await cost({ recorded: true })).not.toContain('Between steps')
   })
 
   it('prints wholeloop/cost@1 with --json, naming a recorded session with no file', async () => {
