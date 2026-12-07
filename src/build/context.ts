@@ -36,7 +36,7 @@ export function requireApprovedSpec({ root, run }: RunContext): void {
     throw new CliError(
       `${run.slug} is an initiative, so its slices are built, not the initiative itself.`,
       EXIT.refused,
-      'wl status shows its slices and the next one to plan.',
+      'wl next shows the slice to plan or finish next.',
     )
   const file = specPath(root, run.slug)
   if (!run.specHash)

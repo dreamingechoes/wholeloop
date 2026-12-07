@@ -253,7 +253,7 @@ function sliceToStart(
       `${waiting.slice.slug} is not merged yet, and the slices of ${name} are built in order.`,
       EXIT.refused,
       waiting.run
-        ? `finish ${waiting.slice.slug} first; wl status shows where it is.`
+        ? `finish ${waiting.slice.slug} first; wl next shows its next step.`
         : sliceCommand(name, waiting.slice),
     )
   return {

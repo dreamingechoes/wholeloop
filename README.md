@@ -30,7 +30,7 @@ Early development; not published yet. Plans, decisions and progress live in the
    released as a change of its own, started with `--in <initiative>`. `wl` refuses to start a
    slice until every earlier one is merged, so each lands on the ones before it. `wl status`
    shows the initiative's progress and each slice's place, and a slice's release notes name it.
-   An initiative is never built itself.
+   An initiative is never built itself; the release of a slice ends with `Next: wl next`.
 2. `/wl-build <slug>`: `wl` first checks that the base passes, so an existing failure never costs
    an attempt, and refuses a base that is behind origin, so the change never builds on code that
    is already out of date. Without a network it says so and builds on the local base. The agent then implements the spec on its own branch and runs `wl check` until the
@@ -75,7 +75,13 @@ Early development; not published yet. Plans, decisions and progress live in the
    too early to tell; when two repeat it, the guidance has not helped yet, and the person can
    revise it or remove it. An adopted lesson is not reported as current, nor printed when a plan
    or a build starts, unless it recurs after the merge.
-8. `wl status` shows where every piece of work is, and `wl cost <slug>` what each step of a run
+8. `wl next` says what to do next in this repository, with its command: work in progress first
+   (a spec to approve, a build, a commit without its pull request), then a pull request to record
+   once merged, then a release waiting for its decision, then the next slice of an initiative once
+   the earlier ones are merged, and otherwise an idea to plan. The oldest comes first, and the
+   rest at the same level are counted.
+
+   `wl status` shows where every piece of work is, and `wl cost <slug>` what each step of a run
    cost: plan, build, each follow-up, release and learn, with the time, the person's messages,
    the tool calls and the tokens, read from the client's own session files. Each event `wl`
    records names the client session it ran in; for runs recorded before that, the session is

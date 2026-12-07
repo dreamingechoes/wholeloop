@@ -1,0 +1,175 @@
+// wl next reads every run's phase and every initiative's slices to say what to do next (#139).
+import { describe, expect, it } from 'vitest'
+import { run } from '../../src/cli/run.js'
+import { nextLine } from '../../src/release/command.js'
+import { formatNext, nextAction } from '../../src/state/next.js'
+import type { RunState } from '../../src/state/project.js'
+import { memoryIo } from '../helpers/io.js'
+import { tempDir, tempRepo } from '../helpers/temp.js'
+
+let clock = 0
+const state = (slug: string, phase: RunState['phase'], extra: Partial<RunState> = {}): RunState =>
+  ({
+    id: `${slug}-id`,
+    repo: '/work/blog',
+    slug,
+    kind: 'change',
+    slices: null,
+    partOf: null,
+    phase,
+    pr: null,
+    merge: null,
+    updatedAt: new Date(Date.UTC(2026, 11, 8, 10, clock++)).toISOString(),
+    ...extra,
+  }) as RunState
+
+const PR = { url: 'https://example.com/pull/7', number: 7 }
+const MERGE = { commit: 'abcdef1234567890', at: '2026-12-08T10:00:00Z' }
+const withSuccess = new Set(['reading-time-id'])
+const next = (runs: RunState[]) =>
+  formatNext(nextAction(runs, (candidate) => withSuccess.has(candidate.id)))
+
+const newsletter = (extra: Partial<RunState> = {}) =>
+  state('launch-newsletter', 'approved', {
+    kind: 'initiative',
+    slices: [
+      { slug: 'signup-form', type: 'feat', delivers: 'Readers can subscribe from any post.' },
+      { slug: 'confirm-email', type: 'feat', delivers: 'New subscribers confirm their address.' },
+    ],
+    ...extra,
+  })
+const slice = (slug: string, phase: RunState['phase'], extra: Partial<RunState> = {}) =>
+  state(slug, phase, {
+    partOf: { run: 'launch-newsletter-id', slug: 'launch-newsletter' },
+    ...extra,
+  })
+
+describe('wl next', () => {
+  it.each([
+    [
+      'a spec being planned',
+      [state('trim-names', 'planning')],
+      [
+        'trim-names is being planned: finish its spec and ask the person to approve it.',
+        '  wl plan approve trim-names',
+      ],
+    ],
+    [
+      'an approved spec',
+      [state('trim-names', 'approved')],
+      ['trim-names is approved and ready to build.', '  /wl-build trim-names'],
+    ],
+    [
+      'a build',
+      [state('trim-names', 'building')],
+      ['trim-names is being built.', '  /wl-build trim-names'],
+    ],
+    [
+      'a blocked build',
+      [state('trim-names', 'blocked')],
+      [
+        'trim-names reached its attempt limit: the person decides how to go on.',
+        '  /wl-build trim-names',
+      ],
+    ],
+    [
+      'a commit',
+      [state('trim-names', 'committed')],
+      ['trim-names is committed and needs its pull request.', '  wl pr trim-names'],
+    ],
+    [
+      'a pull request in review',
+      [state('trim-names', 'in review', { pr: PR })],
+      [
+        'trim-names is in review at https://example.com/pull/7: once the person merges it, record the merge.',
+        '  wl release trim-names',
+      ],
+    ],
+    [
+      'a release waiting for a decision',
+      [state('reading-time', 'released', { merge: MERGE })],
+      [
+        "reading-time is released, and its Success checks are waiting for the person's decision.",
+        '  /wl-learn reading-time',
+      ],
+    ],
+    [
+      'a release with no Success',
+      [state('trim-names', 'released', { merge: MERGE })],
+      ['Nothing is in progress here.', '  /wl-plan <idea>'],
+    ],
+    [
+      'the first slice',
+      [newsletter()],
+      [
+        'Slice 1 of 2 of launch-newsletter is next: Readers can subscribe from any post.',
+        '  /wl-plan --in launch-newsletter signup-form (feat): Readers can subscribe from any post.',
+      ],
+    ],
+    ['nothing', [], ['Nothing is in progress here.', '  /wl-plan <idea>']],
+  ])('names %s', (_, runs, lines) => {
+    expect(next(runs as RunState[])).toBe(lines.join('\n'))
+  })
+
+  it('finishes work in progress before review, the oldest first, and counts the rest', () => {
+    const runs = [
+      state('older-review', 'in review', { pr: PR }),
+      state('first-build', 'building'),
+      state('second-build', 'approved'),
+      state('third-build', 'committed'),
+    ]
+    expect(next(runs)).toBe(
+      [
+        'first-build is being built.',
+        '  /wl-build first-build',
+        '2 more in progress: wl status lists them.',
+      ].join('\n'),
+    )
+  })
+
+  it('waits for a slice to be merged before naming the next one', () => {
+    const inReview = [newsletter(), slice('signup-form', 'in review', { pr: PR })]
+    expect(next(inReview)).toContain('  wl release signup-form')
+    const merged = [newsletter(), slice('signup-form', 'learned', { merge: MERGE })]
+    expect(next(merged)).toBe(
+      [
+        'Slice 2 of 2 of launch-newsletter is next: New subscribers confirm their address.',
+        '  /wl-plan --in launch-newsletter confirm-email (feat): New subscribers confirm their address.',
+      ].join('\n'),
+    )
+    const done = [
+      newsletter(),
+      slice('signup-form', 'learned', { merge: MERGE }),
+      slice('confirm-email', 'released', { merge: MERGE }),
+    ]
+    expect(next(done)).toBe(['Nothing is in progress here.', '  /wl-plan <idea>'].join('\n'))
+  })
+
+  it('prints wholeloop/next@1 with --json', async () => {
+    const io = memoryIo(tempRepo(), { WHOLELOOP_HOME: tempDir() })
+    expect(await run(['next', '--json'], io)).toBe(0)
+    expect(JSON.parse(io.stdout.join('\n'))).toEqual({
+      schema: 'wholeloop/next@1',
+      kind: 'idea',
+      slug: null,
+      text: 'Nothing is in progress here.',
+      command: '/wl-plan <idea>',
+      more: 0,
+    })
+  })
+})
+
+describe('the release of a slice', () => {
+  it('ends with wl next, while other runs keep their step', () => {
+    expect(
+      nextLine({
+        slug: 'signup-form',
+        lesson: null,
+        partOf: { run: 'r', slug: 'launch-newsletter' },
+      }),
+    ).toBe('Next: wl next')
+    expect(nextLine({ slug: 'trim-names', lesson: null, partOf: null })).toBe(
+      'Next: once the change has had time to show its effect, /wl-learn trim-names',
+    )
+  })
+})
