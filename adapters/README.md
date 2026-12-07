@@ -20,6 +20,8 @@ its id in `adapters/index.ts`. Claude Code's, in `adapters/claude/adapter.ts`, i
 | `guidanceFiles` | Repository guidance files this client reads besides `AGENTS.md`. `wl plan start` lists the first one present, and lessons can be adopted into it. | `CLAUDE.md` |
 | `hasRule(settingsText)` | Whether a settings file's text already allows `wl`, so `wl install` and `wl doctor` stay quiet when it does. It must not throw on malformed text. | Parses the JSON and looks for a `Bash(wl ...)` allow entry. |
 | `session(env)` | The id of the client session `wl` is running in, read from the environment the client gives the commands it runs, or `null` outside one. Every event `wl` records carries it as `session: { client, id }`, so what a step cost can later be read from the client's own files. | `CLAUDE_CODE_SESSION_ID` |
+| `readSession(id, context)` | Optional. The entries of one session, subagents included, in time order, reduced to `SessionEntry`: who wrote each one (`person`, `agent` or `other`), the skill a person's message invoked, a response's id so a response split over entries counts once, its tool calls and token usage. `wl cost` measures every step from these. Leave it out if the client keeps no local record; its steps are then reported as unknown. | Reads `projects/*/<id>.jsonl` under its configuration directory and the session's `subagents/` folder (`adapters/claude/sessions.ts`). A line it does not recognise is skipped. |
+| `findSessions(root, from, to, context)` | Optional. The client's sessions in a repository with an entry between two times, nearest first, for runs recorded before events named their session. | Looks in the project folder named after the repository's path, skipping files last written before the step. |
 
 `context` carries the home directory, the environment and the repository root. Read paths from
 it, never from `process.env` or a hard-coded home, so tests can point an adapter anywhere.
@@ -27,14 +29,16 @@ it, never from `process.env` or a hard-coded home, so tests can point an adapter
 ## Adding a client
 
 1. **Find out what the client does.** Where it loads skills from and in which format, how it
-   allows a command to run without asking, which guidance files it reads, and which environment
-   variable tells a command which session it runs in. Write each answer down with where you
-   checked it, such as the client's documentation or a version you ran.
+   allows a command to run without asking, which guidance files it reads, which environment
+   variable tells a command which session it runs in, and where and in which format it records
+   each session. Write each answer down with where you checked it, such as the client's
+   documentation or a version you ran.
 2. **Write the adapter** in `adapters/<id>/adapter.ts`, starting from Claude Code's, and register
    it in `adapters/index.ts`. Keep any parsing of the client's own files in that folder too.
 3. **Copy the tests.** `test/install/install.test.ts` installs, checks and removes skills for a
    client in temporary directories; run the same cases for the new one. `test/cli/session.test.ts`
-   shows how to test `session(env)`.
+   shows how to test `session(env)`, and `test/cost/cost.test.ts` how to test reading sessions
+   from fixture files.
 4. **Run the gate**, `npm run check`, which also fails if a client's name reaches `src/` or
    `skills/`.
 5. **Try it for real.** Install the skills into the client with `wl install <id>`, run `/wl-plan`

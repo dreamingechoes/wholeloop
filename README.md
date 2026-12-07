@@ -66,7 +66,13 @@ Early development; not published yet. Plans, decisions and progress live in the
    too early to tell; when two repeat it, the guidance has not helped yet, and the person can
    revise it or remove it. An adopted lesson is not reported as current, nor printed when a plan
    or a build starts, unless it recurs after the merge.
-8. `wl status` shows where every piece of work is.
+8. `wl status` shows where every piece of work is, and `wl cost <slug>` what each step of a run
+   cost: plan, build, each follow-up, release and learn, with the time, the person's messages,
+   the tool calls and the tokens, read from the client's own session files. Each event `wl`
+   records names the client session it ran in; for runs recorded before that, the session is
+   found by repository and time, and the report says so. A step whose session cannot be read
+   shows its time from the record and the rest as unknown, with the reason. Money is left out:
+   prices change and depend on the plan.
 
 `wl <command> --help` shows how each command is used.
 
