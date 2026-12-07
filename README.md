@@ -53,6 +53,8 @@ Early development; not published yet. Plans, decisions and progress live in the
    default branch, so `git branch -d` refuses it; when the branch holds nothing beyond what the
    build recorded, `wl release` gives `git branch -D`, and otherwise it lists the extra commits
    to look at first. It never merges, tags, deploys, switches, pulls or deletes anything itself.
+   When the pull request was closed without being merged, it records that instead and exits with
+   1, so `wl next` and `wl status` stop waiting for it; a later merge is still recorded.
 6. Once the change has had time to show its effect, `/wl-learn <slug>` checks what the spec's
    `## Success` section names and records the person's decision: keep, iterate or remove. A
    plan that follows an iterate or remove starts with `wl plan start <slug> --after

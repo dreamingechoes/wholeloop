@@ -92,7 +92,14 @@ export function nextAction(
   runs: readonly RunState[],
   hasSuccess: (run: RunState) => boolean,
 ): Next {
-  const sorted = [...runs].sort(oldest)
+  // A slug planned again leaves its earlier runs behind; like every command that takes a slug,
+  // only the most recent one counts (#149).
+  const latest = new Map<string, RunState>()
+  for (const run of runs) {
+    const known = latest.get(run.slug)
+    if (!known || known.updatedAt < run.updatedAt) latest.set(run.slug, run)
+  }
+  const sorted = [...latest.values()].sort(oldest)
   const levels: { label: string; actions: NextAction[] }[] = [
     { label: 'in progress', actions: sorted.flatMap((run) => unfinished(run) ?? []) },
     {
