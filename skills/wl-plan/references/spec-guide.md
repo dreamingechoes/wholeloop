@@ -88,13 +88,12 @@ Add a criterion only when the change touches the area. Give a number when there 
 
 ## Success, when users will notice the change
 
-Propose a `## Success` section for any change a user, reader or customer will notice: a new
-feature, a visible fix, a page that should load faster. Put it before Out of scope: one to three
-lines, in the same `checked by` forms, saying how to tell after release whether it worked, such
-as a command against the live site or what the person should look at there. `wl learn` runs them
-once the change is released, and the person decides whether to keep it; they may also drop the
-section. Refactors, internal fixes and tooling need none. When you leave it out of a visible
-change, say why in one line under Out of scope.
+Propose a `## Success` checklist for any change a user, reader or customer will notice, before
+Out of scope: one to three `- [ ]` lines in the same `checked by` forms, saying how to tell after
+release whether it worked. `wl learn` runs them once released, and the person decides whether to
+keep the change, or drops the section. Refactors, internal fixes and tooling need none; when a
+visible change has none, say why under Out of scope. A command that fetches a live page follows
+redirects and fails on HTTP errors, as in `curl -fsSL <url>`, and matches text only the change adds.
 
 ## Out of scope
 

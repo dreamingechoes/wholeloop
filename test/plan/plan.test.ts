@@ -282,6 +282,12 @@ describe('wl plan approve', () => {
       'The issue must be a positive number',
     ],
     [
+      'a Success section in prose, showing a checklist line',
+      (s: string) =>
+        s.replace('## Out of scope', '## Success\nReaders find the new page.\n\n## Out of scope'),
+      'Success must be a checklist, one line per check, such as: - [ ] The new page answers — checked by command "curl -fsSL https://example.com/new-page".',
+    ],
+    [
       'criteria that are not a checklist',
       (s: string) => s.replace(/- \[ \] /g, '* '),
       'must be a checklist',

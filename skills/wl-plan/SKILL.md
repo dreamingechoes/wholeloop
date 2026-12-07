@@ -15,28 +15,25 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
 ## Steps
 
-1. Name the work: a slug of 2 to 5 English words in kebab-case that says what changes, and its
-   type (feat, fix, refactor, perf, docs, test, build, ci or chore). Add `--issue <n>` only if
-   the person named an issue, and `--after <earlier-slug>` when the idea iterates on or removes
-   a released change after its `/wl-learn` decision. Start the plan with the person's words:
+1. Name the work: a 2 to 5 word English kebab-case slug saying what changes, and its type (feat,
+   fix, refactor, perf, docs, test, build, ci or chore). Add `--issue <n>` only if the person named
+   one, and `--after <earlier-slug>` when the idea follows a `/wl-learn` iterate or remove:
 
    `wl plan start <slug> --type <type> "<the idea>"`
 
-   It prints the spec path, the branch, the checks, any guidance file, the issue, the earlier
-   decision with `--after`, and lessons from earlier builds here. If there are no checks, ask
-   which command proves the work:
+   It prints the spec path, branch, checks, guidance file, issue, the earlier decision with
+   `--after`, and lessons from earlier builds here. With no checks, ask what proves the work:
 
    `wl config add-check <name> "<command>"`
 
-2. Read the spec guide next to this skill, `references/spec-guide.md`, and the issue file if
-   printed: the spec starts from it. Write criteria, check scripts and success checks that avoid
-   what any printed lesson says failed before. Then read only what you need: the guidance file if
-   listed, and at most three source files the idea is about.
+2. Read `references/spec-guide.md` next to this skill, and the issue file if printed: the spec
+   starts from it. Write criteria and checks that avoid what any printed lesson says failed. Then
+   read only what you need: the guidance file if listed, and at most three source files.
 
 3. Ask questions only when an answer would change the spec: at most three, in one message.
 
-4. Create the spec at the printed path in one write, with exactly these sections, plus
-   `## Differences from the issue` and `## Success` when the guide calls for them:
+4. Create the spec at the printed path in one write, with these sections, plus `## Differences
+   from the issue` when the guide calls for it. Drop `## Success` only where the guide allows:
 
    ```markdown
    ---
@@ -54,6 +51,9 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
    ## Acceptance criteria
    - [ ] <Observable result> — checked by test "<name>", command "<command>" or the person
+
+   ## Success
+   - [ ] <How to tell after release that it worked> — checked by command "<command>" or the person
 
    ## Out of scope
    - <What this change deliberately does not do.>

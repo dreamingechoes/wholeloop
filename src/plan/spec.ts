@@ -130,7 +130,11 @@ export function approvalProblems(spec: Spec, hasChecks = true): string[] {
   const success = spec.sections.get(SUCCESS)
   if (success !== undefined && !isEmpty(success)) {
     const lines = criterionLines(success)
-    if (!lines.length) problems.push('Success must be a checklist (- [ ] ...).')
+    // Prose under Success was refused with only the bare form, and the agent guessed at it (#109).
+    if (!lines.length)
+      problems.push(
+        'Success must be a checklist, one line per check, such as: - [ ] The new page answers — checked by command "curl -fsSL https://example.com/new-page".',
+      )
     lines.forEach((line, index) => {
       if (!parseCriterion(line) && !isPlaceholder(line))
         problems.push(
