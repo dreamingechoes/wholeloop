@@ -55,9 +55,8 @@ Every criterion ends with one of these forms, joined by "and" when it needs more
 - `— checked by the person`, optionally followed by what to look at: "at 375px and 1280px
   widths", "in light and dark mode".
 
-Nothing may follow a test or command form on the line, or `wl plan approve` refuses it; put
-notes in Checks or Context. `— checked by command "npm test" (slow)` is refused, while
-`— checked by command "npm test"` passes.
+Nothing may follow a test or command form on the line, or `wl plan approve` refuses it, as in
+`— checked by command "npm test" (slow)`: put notes in Checks or Context.
 
 A test or command proves everything its line states, in criteria and in Success alike. "Both
 links show — checked by command `grep -q Previous page.html`" proves half. "The previous link
@@ -67,7 +66,9 @@ proves each claim: split a line until one check covers it.
 Prefer them in that order. Anything a program can compute is checked by a test or a command, not
 by the person: comparing two outputs, counting results, checking that a file is ignored or stays
 unchanged. A short script in the spec's folder, `.wholeloop/work/<slug>/`, is a good command:
-that folder is never committed.
+that folder is never committed. When `wl plan start` lists checks kept by earlier work and this
+change touches files one of them changed, run that script as a regression criterion, checked by
+command, rather than a narrower new check.
 
 Keep `the person` for what needs eyes or judgement: layout, wording, how something feels to use.
 A spec where every criterion is checked by the person is refused.
@@ -115,7 +116,6 @@ questions must be empty when the spec is approved.
 ## Before you show it
 
 - Every criterion is one line, starting with `- [ ]`, ending with a `checked by` form.
-- No `<placeholder>` remains outside code spans.
 - Someone who did not see the conversation could build it and judge it.
 
 ## Example

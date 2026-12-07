@@ -11,6 +11,20 @@ export function git(cwd: string, args: string[]): string {
 }
 
 /** The repository root containing cwd, or null outside a git working tree. */
+/**
+ * The files a commit changed against its first parent, or null when the commit is not here. For a
+ * merge commit that is what the merge brought in (#141).
+ */
+export function changedFiles(root: string, commit: string): string[] | null {
+  try {
+    return git(root, ['diff', '--name-only', `${commit}^`, commit])
+      .split('\n')
+      .filter(Boolean)
+  } catch {
+    return null
+  }
+}
+
 export function repoRoot(cwd: string): string | null {
   try {
     return git(cwd, ['rev-parse', '--show-toplevel'])
