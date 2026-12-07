@@ -33,7 +33,7 @@ describe('withSetting', () => {
     [
       'colour',
       'blue',
-      'Unknown setting colour. The settings are approvals, branch, verify, limit.',
+      'Unknown setting colour. The settings are approvals, branch, verify, limit, chain.',
     ],
   ])('refuses %s %s', (key, value, problem) => {
     expect(withSetting(null, key, value)).toEqual({ problem })
@@ -57,6 +57,7 @@ describe('wl config set and show', () => {
         '  branch     {type}/{issue}-{slug}  (default)',
         '  verify     standard  (default)',
         '  limit      3  (default)',
+        '  chain      on  (default)',
         'Checks: detected from the project; declare them with wl config add-check.',
       ].join('\n'),
     )
@@ -70,6 +71,7 @@ describe('wl config set and show', () => {
       { key: 'branch', value: '{type}/{issue}-{slug}', source: 'default' },
       { key: 'verify', value: 'standard', source: 'default' },
       { key: 'limit', value: 3, source: 'default' },
+      { key: 'chain', value: 'on', source: 'default' },
     ])
     expect(JSON.parse(readFileSync(join(dir, '.wholeloop', 'config.json'), 'utf8'))).toEqual({
       approvals: 'spec',
@@ -82,7 +84,7 @@ describe('wl config set and show', () => {
     const [problem, next] = out.stderr.join('').split('\n')
     expect(problem).toBe('approvals must be one of spec-and-result, spec, none.')
     expect(next).toBe(
-      'Next: run it as wl config set <approvals|branch|verify|limit> <value> [--json], where approvals is one of spec-and-result, spec, none; branch is a pattern with {slug}, and optionally {type} and {issue}; verify is one of criteria, standard, thorough; limit is a whole number of attempts, 1 or more',
+      'Next: run it as wl config set <approvals|branch|verify|limit|chain> <value> [--json], where approvals is one of spec-and-result, spec, none; branch is a pattern with {slug}, and optionally {type} and {issue}; verify is one of criteria, standard, thorough; limit is a whole number of attempts, 1 or more; chain is one of on, off',
     )
   })
 

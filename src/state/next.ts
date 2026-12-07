@@ -14,6 +14,13 @@ import { readRunFile } from './store.js'
 
 const USAGE = 'wl next [--json]'
 
+/**
+ * What follows a slice's release or decision: wl next knows whether its learn step or the next
+ * slice is due, and with chain on the agent follows it in the same turn (#140).
+ */
+export const followNext = (chain: boolean) =>
+  chain ? 'Next: wl next, and follow it now.' : 'Next: wl next'
+
 export type NextKind = 'plan' | 'build' | 'pr' | 'release' | 'learn' | 'slice' | 'idea'
 
 export interface NextAction {

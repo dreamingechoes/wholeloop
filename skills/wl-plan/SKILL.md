@@ -70,8 +70,9 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 5. Show the person the spec; apply what they ask and show it again (skip with `Approvals: none`).
 
 6. When they approve, or at once with `Approvals: none`, run `wl plan approve <slug>`. If it lists
-   problems, fix them, show the person what changed, and run it again. Then tell the person the
-   next step it printed (`/wl-build <slug>`), or with `Approvals: none` build it now (wl-build).
+   problems, fix them, show the person what changed, and run it again. When its `Next:` line says
+   now, or with `Approvals: none`, go on in this turn: build with wl-build, or plan the first slice
+   here. Otherwise tell the person the next step it printed.
 
 ## Do not
 

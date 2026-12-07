@@ -5,7 +5,7 @@ import { ADAPTERS } from '../../adapters/index.js'
 import { describeBaseline } from '../build/baseline.js'
 import { workingTree } from '../build/tree.js'
 import { NO_CHECKS, requireRoot } from '../check/command.js'
-import { approvalsLevel, branchPattern, readConfig } from '../check/config.js'
+import { approvalsLevel, branchPattern, chainOn, readConfig } from '../check/config.js'
 import { detectChecks } from '../check/detect.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
@@ -363,7 +363,8 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
     )
   const hash = bodyHash(spec)
   const first = slices[0] as Slice
-  const next = `Next: plan its first slice: ${sliceCommand(run.slug, first)}`
+  // With chain on, the first slice is planned in the same turn, up to its own approval (#140).
+  const next = `Next: plan its first slice${chainOn(root) ? ' now' : ''}: ${sliceCommand(run.slug, first)}`
   if (run.specHash === hash) {
     if (json)
       printJson(io, 'wholeloop/plan-approve@1', {
@@ -495,10 +496,14 @@ async function approve(args: string[], io: Io): Promise<number> {
   const workType = isWorkType(declaredType) ? declaredType : run.workType
   const declaredIssue = spec.frontMatter.issue
   const issue = declaredIssue === undefined ? run.issue : parseIssue(declaredIssue)
+  // Nothing needs the person between approval and the draft pull request, so with chain on the
+  // build starts in the same turn (#140); the approvals setting still decides where it stops.
+  const chain = chainOn(root)
+  const next = chain ? `Next: build it now with /wl-build ${slug}.` : `Next: /wl-build ${slug}`
   if (run.specHash === hash && workType === run.workType && issue === run.issue) {
     if (values.json)
-      printJson(io, 'wholeloop/plan-approve@1', { run: run.id, slug, hash, changed: false })
-    else io.out(`${slug} is already approved. Next: /wl-build ${slug}`)
+      printJson(io, 'wholeloop/plan-approve@1', { run: run.id, slug, hash, changed: false, chain })
+    else io.out(`${slug} is already approved. ${next}`)
     return EXIT.ok
   }
   const approvedText = withFrontMatter(text, {
@@ -509,8 +514,8 @@ async function approve(args: string[], io: Io): Promise<number> {
   appendEvent(store, run.id, root, { type: 'plan.approved', hash, workType, issue })
   writeRunFile(store, run.id, 'spec.md', approvedText)
   if (values.json)
-    printJson(io, 'wholeloop/plan-approve@1', { run: run.id, slug, hash, changed: true })
-  else io.out(`Approved ${slug}. Next: /wl-build ${slug}`)
+    printJson(io, 'wholeloop/plan-approve@1', { run: run.id, slug, hash, changed: true, chain })
+  else io.out(`Approved ${slug}. ${next}`)
   return EXIT.ok
 }
 

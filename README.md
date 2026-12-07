@@ -181,6 +181,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `branch` | `{type}/{issue}-{slug}` | The branch name for each build |
 | `verify` | `standard` | How far the agent checks the person's criteria before handing over: `criteria` (not at all), `standard` (builds or runs the project, no browser) or `thorough` (also a browser for visual changes) |
 | `limit` | `3` | Attempts per build, unless `wl build start --limit` says otherwise |
+| `chain` | `on` | Whether the loop goes on by itself between decision points: after the spec is approved the build starts in the same turn, after an initiative is approved its first slice is planned, and after a slice is released or decided `wl next` is followed. `off` waits for the person at every step |
 
 The approvals levels:
 
@@ -189,6 +190,9 @@ The approvals levels:
   provided the checks and every automatic criterion passed.
 - `none`: plan, build and pull request in one go. The pull request always opens as a draft, so a
   person still reviews before anything merges.
+
+`chain` never moves a decision point: approving a spec or an initiative, merging, and deciding
+after release stay with the person, and the approvals level still decides where a build stops.
 
 Guarantees are not settings: the commit holds exactly the tree that passed, the base is checked
 first, the repository's commit hooks run, and every step is recorded.

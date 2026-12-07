@@ -2,6 +2,7 @@
 // what wl recorded (#89). It reads the merge; it never merges, tags or deploys anything (#88).
 
 import { loadRun } from '../build/context.js'
+import { chainOn } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT } from '../cli/errors.js'
@@ -18,6 +19,7 @@ import {
   git,
   remoteHasBranch,
 } from '../shared/git.js'
+import { followNext } from '../state/next.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile, writeRunFile } from '../state/store.js'
@@ -73,9 +75,8 @@ function repositoryState(root: string, branch: string, last: string | null): Rep
  * What follows a release. A run that adopts a lesson is judged by whether later builds repeat
  * it, which wl lessons follows (#118), not by a success check of its own (#132).
  */
-export function nextLine(run: Pick<RunState, 'slug' | 'lesson' | 'partOf'>): string {
-  // A slice continues its initiative: wl next knows whether its learn step or the next slice is due.
-  if (run.partOf) return 'Next: wl next'
+export function nextLine(run: Pick<RunState, 'slug' | 'lesson' | 'partOf'>, chain = false): string {
+  if (run.partOf) return followNext(chain)
   return run.lesson
     ? 'Next: wl lessons follows whether builds after this merge repeat the lesson.'
     : `Next: once the change has had time to show its effect, /wl-learn ${run.slug}`
@@ -185,7 +186,7 @@ export const releaseCommand: Command = {
               ]
             : []),
           ...repositoryLines(repository, merge.commit),
-          nextLine(run),
+          nextLine(run, chainOn(root)),
         ].join('\n'),
       )
     return EXIT.ok
