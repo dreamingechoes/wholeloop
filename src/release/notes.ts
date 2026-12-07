@@ -3,6 +3,7 @@
 // Pure, so the text is tested.
 import type { Commit } from '../build/changes.js'
 import type { Spec } from '../plan/spec.js'
+import { unwrap } from '../shared/text.js'
 import type { RunState } from '../state/project.js'
 import { type Confirmation, readableEvidence, verifiedLines } from './review.js'
 
@@ -52,7 +53,7 @@ export function releaseNotes({
     ...(run.lesson
       ? [`Adopts the lesson: ${run.lesson.finding} Seen in ${run.lesson.runs.join(', ')}.`, '']
       : []),
-    run.why ?? spec.sections.get('Goal') ?? '',
+    run.why ? unwrap(run.why) : (spec.sections.get('Goal') ?? ''),
     '',
     `Merged as ${merge.commit.slice(0, 7)} on ${merge.at.slice(0, 10)}: ${url}${run.issue ? `. Closes #${run.issue}.` : ''}`,
     '',

@@ -5,6 +5,7 @@ import type { Attention } from '../build/attention.js'
 import type { Commit, FileChange } from '../build/changes.js'
 import { checkedByPerson, criterionLines, parseCriterion } from '../plan/criteria.js'
 import type { Spec } from '../plan/spec.js'
+import { unwrap } from '../shared/text.js'
 import type { RunState } from '../state/project.js'
 
 export interface PullRequest {
@@ -168,7 +169,7 @@ export function pullRequestBody({
   const checks = run.lastCheck?.checks ?? []
   const differences = spec.sections.get(DIFFERENCES)?.trim()
   return [
-    run.why ?? spec.sections.get('Goal') ?? '',
+    run.why ? unwrap(run.why) : (spec.sections.get('Goal') ?? ''),
     '',
     ...(run.issue ? [`Closes #${run.issue}`, ''] : []),
     // Right after the issue link, so a reviewer who knows the issue sees first where it differs.
