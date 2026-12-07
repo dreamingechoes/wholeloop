@@ -24,8 +24,10 @@ import { parseSpec } from '../plan/spec.js'
 import { specPath } from '../plan/workspace.js'
 import {
   branchExists,
+  commitsBehind,
   currentBranch,
   defaultBranch,
+  fetchBranch,
   git,
   remoteBranchExists,
   uncommittedPaths,
@@ -47,6 +49,26 @@ const START_USAGE = 'wl build start <slug> [--limit <n>] [--recheck-base]'
 const USAGE =
   'wl build start <slug> [--limit <n>] [--recheck-base] | wl build finish <slug> | wl build commit <slug> --message "<subject>" [--why "<paragraph>"]'
 const DEFAULT_LIMIT = 3
+
+/**
+ * A base behind origin would build on code that is already out of date: the pull request would
+ * conflict with, or quietly undo, work merged since (#99). Without a network the local base is
+ * all there is, so a failed fetch is reported and the build goes on.
+ */
+function refuseStaleBase(root: string, base: string, slug: string, io: Io): void {
+  const fetched = fetchBranch(root, base)
+  if (!fetched.ok && !fetched.missing)
+    io.err(
+      `Could not reach origin to compare ${base} (${fetched.detail}); building on the local ${base}.`,
+    )
+  const behind = commitsBehind(root, base)
+  if (behind)
+    throw new CliError(
+      `${base} is ${behind === 1 ? '1 commit' : `${behind} commits`} behind origin/${base}.`,
+      EXIT.refused,
+      `ask the person to run git pull --ff-only on ${base}, then wl build start ${slug}.`,
+    )
+}
 
 async function start(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
@@ -93,6 +115,7 @@ async function start(args: string[], io: Io): Promise<number> {
       EXIT.refused,
       'ask the person to commit or stash them before the build starts.',
     )
+  if (!run.branch && here === base) refuseStaleBase(root, base, run.slug, io)
   const checks = detectOrRefuse(root).checks
   // A resumed build already checked its base when it started.
   const baseCheck = run.branch

@@ -65,6 +65,64 @@ export function remoteBranchExists(root: string, branch: string): boolean {
   }
 }
 
+/**
+ * Fetches one branch from origin so a comparison is current (#99). It never prompts for
+ * credentials and gives up after a while, because a build or a release should not hang on the
+ * network; the caller decides what a failure means. A branch origin does not have is not an error
+ * worth reporting, so it is told apart.
+ */
+export function fetchBranch(
+  root: string,
+  branch: string,
+): { ok: true } | { ok: false; missing: boolean; detail: string } {
+  if (!remoteUrl(root)) return { ok: false, missing: true, detail: 'there is no origin' }
+  try {
+    execFileSync('git', ['fetch', '--quiet', 'origin', branch], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+      timeout: 20_000,
+    })
+    return { ok: true }
+  } catch (error) {
+    const detail = String((error as { stderr?: unknown }).stderr ?? '').trim()
+    return {
+      ok: false,
+      missing: /couldn't find remote ref/i.test(detail),
+      detail: detail.split('\n').at(-1) || 'git fetch failed',
+    }
+  }
+}
+
+/** How many commits origin's copy of the branch has that the local one lacks, or null if unknown. */
+export function commitsBehind(root: string, branch: string): number | null {
+  try {
+    return Number(
+      git(root, ['rev-list', '--count', `refs/heads/${branch}..refs/remotes/origin/${branch}`]),
+    )
+  } catch {
+    return null
+  }
+}
+
+/** Whether origin has the branch right now, asking it rather than the last fetch; null if unknown. */
+export function remoteHasBranch(root: string, branch: string): boolean | null {
+  if (!remoteUrl(root)) return null
+  try {
+    execFileSync('git', ['ls-remote', '--exit-code', '--heads', 'origin', branch], {
+      cwd: root,
+      stdio: 'ignore',
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+      timeout: 20_000,
+    })
+    return true
+  } catch (error) {
+    // ls-remote exits 2 when it reached origin and found no such branch.
+    return (error as { status?: number }).status === 2 ? false : null
+  }
+}
+
 export function branchExists(root: string, branch: string): boolean {
   try {
     git(root, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`])

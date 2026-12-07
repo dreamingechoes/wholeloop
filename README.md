@@ -19,7 +19,8 @@ Early development; not published yet. Plans, decisions and progress live in the
 1. `/wl-plan <idea>`: the agent names the work (a short English slug and its type, such as
    `feat finance-tracker-cli`), drafts a short spec with acceptance criteria, and you approve it.
 2. `/wl-build <slug>`: `wl` first checks that the base passes, so an existing failure never costs
-   an attempt. The agent then implements the spec on its own branch and runs `wl check` until the
+   an attempt, and refuses a base that is behind origin, so the change never builds on code that
+   is already out of date. Without a network it says so and builds on the local base. The agent then implements the spec on its own branch and runs `wl check` until the
    project's checks pass, up to a limit.
 3. You review the result; `wl build commit` commits exactly what passed.
 4. `wl pr <slug>` opens a draft pull request with the spec and the check results. With `--ready`
@@ -28,7 +29,10 @@ Early development; not published yet. Plans, decisions and progress live in the
    release notes from what `wl` recorded. Criteria `wl` could not verify appear as confirmed
    when the reviewer ticked their box in the pull request, and as not confirmed, with a
    warning, when nobody did. Scripts kept with the spec are named by what they are, since the
-   work folder is not committed. It never merges, tags or deploys anything itself.
+   work folder is not committed. It also says what the repository needs before the next change,
+   with the exact commands: leaving the merged branch, pulling the default branch, and removing
+   the merged branch from origin. It never merges, tags, deploys, switches, pulls or deletes
+   anything itself.
 6. Once the change has had time to show its effect, `/wl-learn <slug>` checks what the spec's
    `## Success` section names and records the person's decision: keep, iterate or remove. A
    plan that follows an iterate or remove starts with `wl plan start <slug> --after
