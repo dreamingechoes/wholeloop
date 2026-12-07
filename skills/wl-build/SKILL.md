@@ -22,7 +22,8 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    `wl build start <slug>`
 
    If the base already fails its checks, show the person the summary and the options it lists,
-   and stop; do not fix the base here.
+   and stop; do not fix the base here. If it prints lessons from earlier builds, apply them: when
+   one says criteria failed first, run each criterion command yourself before `wl check --for`.
 
 2. Read the spec at `.wholeloop/work/<slug>/spec.md`, then the build guide next to this skill,
    `references/build-guide.md`, then only the files the change needs.

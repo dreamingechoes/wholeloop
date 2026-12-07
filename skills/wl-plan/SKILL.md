@@ -5,8 +5,7 @@ description: Turn an idea into a short, approved spec with acceptance criteria b
 
 # Plan an idea into an approved spec
 
-You help the person turn an idea into a short spec they approve. You do not write code and you do
-not start the build.
+You help the person turn an idea into a short spec they approve; you write no code, start no build.
 
 Run every `wl` command exactly as shown: one plain command, no pipes, no `cd`, no `&&`. Create
 and edit files only with your editing tool, never with shell redirection, `tee` or heredocs.
@@ -23,14 +22,16 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
    `wl plan start <slug> --type <type> "<the idea>"`
 
-   It prints the spec path, the branch, the checks, any guidance file, the issue, and with
-   `--after` the earlier decision. If there are no checks, ask which command proves the work:
+   It prints the spec path, the branch, the checks, any guidance file, the issue, the earlier
+   decision with `--after`, and lessons from earlier builds here. If there are no checks, ask
+   which command proves the work:
 
    `wl config add-check <name> "<command>"`
 
 2. Read the spec guide next to this skill, `references/spec-guide.md`, and the issue file if
-   printed: the spec starts from it. Then read only what you need: the guidance file if listed,
-   and at most three source files the idea is about.
+   printed: the spec starts from it. Write criteria, check scripts and success checks that avoid
+   what any printed lesson says failed before. Then read only what you need: the guidance file if
+   listed, and at most three source files the idea is about.
 
 3. Ask questions only when an answer would change the spec: at most three, in one message.
 
@@ -75,6 +76,5 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
 ## Do not
 
-- Do not write or change any file other than the spec, and do not run the project's tests or
-  builds: planning only reads.
+- Do not change any file but the spec, nor run the project's tests or builds: planning only reads.
 - Do not approve on the person's behalf unless the approvals setting is `none`.

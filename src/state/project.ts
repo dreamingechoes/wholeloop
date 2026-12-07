@@ -41,7 +41,14 @@ export interface RunState {
     criteria: CriterionResult[] | null
   } | null
   /** Every attempt, oldest first, with the checks that failed in it. */
-  history: { attempt: number; passed: boolean; failing: string[]; followUp: number }[]
+  history: {
+    attempt: number
+    passed: boolean
+    failing: string[]
+    followUp: number
+    /** What each failed criterion's check reported, so a lesson can say what went wrong (#107). */
+    failedEvidence?: string[]
+  }[]
   /** 0 for the build itself, then 1, 2… for each follow-up, whose attempts count afresh (#83). */
   followUp: number
   baseline: {
@@ -133,6 +140,9 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
               criterion.status === 'failed' ? [`criterion ${index + 1}`] : [],
             ),
           ],
+          failedEvidence: (event.criteria ?? [])
+            .filter((criterion) => criterion.status === 'failed')
+            .map((criterion) => criterion.evidence),
         })
         break
       case 'check.baseline':
