@@ -11,9 +11,19 @@ export interface ReleaseInput {
   url: string
   merge: { commit: string; at: string }
   followUps: Commit[]
+  /** The released change this one iterates on or removes (#97), as its own notes named it. */
+  earlier?: { title: string; commit: string | null; decision: 'iterate' | 'remove' } | null
 }
 
-export function releaseNotes({ title, spec, run, url, merge, followUps }: ReleaseInput): string {
+export function releaseNotes({
+  title,
+  spec,
+  run,
+  url,
+  merge,
+  followUps,
+  earlier,
+}: ReleaseInput): string {
   const criteria = run.lastCheck?.criteria ?? []
   const verified = criteria.filter((criterion) => criterion.status === 'passed')
   const open = criteria.filter((criterion) => criterion.status !== 'passed')
@@ -21,6 +31,12 @@ export function releaseNotes({ title, spec, run, url, merge, followUps }: Releas
   return [
     `# ${title}`,
     '',
+    ...(earlier
+      ? [
+          `${earlier.decision === 'iterate' ? 'Iterates on' : 'Removes'} ${earlier.title}${earlier.commit ? `, merged as ${earlier.commit.slice(0, 7)}` : ''}.`,
+          '',
+        ]
+      : []),
     run.why ?? spec.sections.get('Goal') ?? '',
     '',
     `Merged as ${merge.commit.slice(0, 7)} on ${merge.at.slice(0, 10)}: ${url}${run.issue ? `. Closes #${run.issue}.` : ''}`,

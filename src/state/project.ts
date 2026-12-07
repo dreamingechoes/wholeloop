@@ -1,7 +1,7 @@
 // Turns a run's events into its current state. Pure, so phases are easy to test and every reader
 // (terminal, skills, a future app) gets the same answer from the same log.
 import type { WorkType } from '../plan/naming.js'
-import type { BaselineCheck, CheckResult, CriterionResult, RunEvent } from './events.js'
+import type { AfterRun, BaselineCheck, CheckResult, CriterionResult, RunEvent } from './events.js'
 
 export type Phase =
   | 'planning'
@@ -19,6 +19,8 @@ export interface RunState {
   slug: string
   workType: WorkType
   issue: number | null
+  /** The released run this one iterates on or removes (#97); null for new work. */
+  after: AfterRun | null
   phase: Phase
   specHash: string | null
   branch: string | null
@@ -71,6 +73,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     slug: first.slug,
     workType: first.workType ?? 'feat',
     issue: first.issue ?? null,
+    after: first.after ?? null,
     phase: 'planning',
     specHash: null,
     branch: null,

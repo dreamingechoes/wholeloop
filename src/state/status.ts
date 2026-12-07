@@ -24,14 +24,20 @@ export function statusRuns(runs: RunState[], exists: (path: string) => boolean):
 const approvalsNote = (run: StatusRun) =>
   run.approvals && run.approvals !== 'spec-and-result' ? ` (approvals: ${run.approvals})` : ''
 
+// A plan that continues a released change says so while it is being planned and built (#97).
+const afterNote = (run: StatusRun) =>
+  run.after
+    ? ` (${run.after.decision === 'iterate' ? 'iterates on' : 'removes'} ${run.after.slug})`
+    : ''
+
 export function describe(run: StatusRun): string {
   const failing = run.lastCheck?.checks.filter((check) => !check.passed).map((check) => check.name)
   const attempt = `attempt ${run.attempts} of ${run.limit ?? '?'}`
   switch (run.phase) {
     case 'planning':
-      return 'spec in progress'
+      return `spec in progress${afterNote(run)}`
     case 'approved':
-      return `ready to build: /wl-build ${run.slug}`
+      return `ready to build: /wl-build ${run.slug}${afterNote(run)}`
     case 'building':
       if (!run.lastCheck) return `implementing, no checks run yet${approvalsNote(run)}`
       return run.lastCheck.passed

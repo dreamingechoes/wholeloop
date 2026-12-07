@@ -28,6 +28,8 @@ export type RunEvent = Base &
         idea?: string
         workType?: WorkType
         issue?: number | null
+        // The released run this plan iterates on or removes, after its learn decision (#97).
+        after?: AfterRun
       }
     | { type: 'plan.approved'; hash: string; workType?: WorkType; issue?: number | null }
     | {
@@ -92,6 +94,13 @@ export type RunEvent = Base &
   )
 
 export type EventType = RunEvent['type']
+
+/** A released run that a later plan continues, and the decision that sent it back (#97). */
+export interface AfterRun {
+  run: string
+  slug: string
+  decision: 'iterate' | 'remove'
+}
 
 /** The fields a caller supplies; the store fills in schema, time, run and repository. */
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never

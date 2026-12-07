@@ -43,7 +43,8 @@ or ask.
    where `<decision>` is `keep`, `iterate` or `remove`.
 
    With `iterate` or `remove`, tell them the next step is a new plan, `/wl-plan <idea>`, naming
-   what to change or take out.
+   what to change or take out, and that it continues `<slug>`: the plan starts with
+   `--after <slug>`, so its record and release notes link back to this change.
 
 ## Without a slug: lessons from the work
 
