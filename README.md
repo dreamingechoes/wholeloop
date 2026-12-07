@@ -24,7 +24,9 @@ Early development; not published yet. Plans, decisions and progress live in the
 2. `/wl-build <slug>`: `wl` first checks that the base passes, so an existing failure never costs
    an attempt, and refuses a base that is behind origin, so the change never builds on code that
    is already out of date. Without a network it says so and builds on the local base. The agent then implements the spec on its own branch and runs `wl check` until the
-   project's checks pass, up to a limit.
+   project's checks pass, up to a limit. When a check the agent wrote fails because of the check
+   itself, it records why in one line with `wl build note <slug> "<cause>"`, and `wl lessons`
+   shows those causes once two builds have needed one.
 3. You review the result; `wl build commit` commits exactly what passed.
 4. `wl pr <slug>` opens a draft pull request with the spec and the check results. With `--ready`
    it opens it ready for review, or marks the build's open draft ready.

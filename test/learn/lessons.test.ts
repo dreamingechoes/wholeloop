@@ -1,7 +1,7 @@
 // Recurring patterns across recorded runs become lessons with their evidence (#91).
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
-import { findLessons, formatLessons } from '../../src/learn/lessons.js'
+import { findLessons, formatLessons, lessonCounts } from '../../src/learn/lessons.js'
 import type { RunState } from '../../src/state/project.js'
 import { appendEvent, newRunId } from '../../src/state/store.js'
 import { memoryIo } from '../helpers/io.js'
@@ -16,6 +16,7 @@ const build = (slug: string, extra: Partial<RunState> = {}): RunState =>
     baseline: { passed: true, checks: [] },
     lastCheck: null,
     followUp: 0,
+    notes: [],
     ...extra,
   }) as RunState
 
@@ -152,7 +153,7 @@ describe('findLessons', () => {
     expect(formatLessons([], { builds: 6, decisions: 1 }, 'across every repository')).toBe(
       [
         'No pattern recurs in at least 2 of the 6 builds across every repository yet.',
-        'Looked for, in 6 builds and 1 decision after release: checks failing first, criteria failing first, criteria wl could not verify, builds out of attempts or followed up, a failing base, changes sent back after release.',
+        'Looked for, in 6 builds and 1 decision after release: checks failing first, criteria failing first, builds fixing their own check, criteria wl could not verify, builds out of attempts or followed up, a failing base, changes sent back after release.',
       ].join('\n'),
     )
   })
@@ -208,6 +209,7 @@ describe('wl lessons', () => {
       lookedFor: [
         'first-attempt',
         'first-attempt-criteria',
+        'own-check',
         'unverified-tests',
         'out-of-attempts',
         'failing-base',
@@ -220,5 +222,54 @@ describe('wl lessons', () => {
         lesson.runs.length,
       ]),
     ).toEqual([['first-attempt', 3]])
+  })
+})
+
+describe('builds that fixed their own check (#116)', () => {
+  it('lists each build note, from two builds with notes, on exact text', () => {
+    const runs = [
+      build('export-csv', { notes: ['Prices are stored in cents, so compare them as integers.'] }),
+      build('import-contacts', { notes: ['Fixture dates are UTC, so compare them unconverted.'] }),
+      build('trim-names'),
+    ]
+    expect(formatLessons(findLessons(runs), lessonCounts(runs), 'in this repository')).toBe(
+      [
+        'Lessons from 3 builds in this repository:',
+        '- A build had to fix its own check, in 2 of 3 builds. (export-csv, import-contacts)',
+        '  export-csv: Prices are stored in cents, so compare them as integers.',
+        '  import-contacts: Fixture dates are UTC, so compare them unconverted.',
+        '  Suggestion: Add what these notes say about the repository to its guidance, so the next spec and build start from it.',
+        'Nothing was changed: act on a lesson only if it helps.',
+      ].join('\n'),
+    )
+  })
+
+  it('is no lesson from one build with a note', () => {
+    expect(findLessons([build('a', { notes: ['x'] }), build('b')])).toEqual([])
+  })
+
+  it("shows a build's note instead of its evidence line in the criteria lesson", () => {
+    const failed = (slug: string, notes: string[]) =>
+      build(slug, {
+        notes,
+        history: [
+          {
+            followUp: 0,
+            attempt: 1,
+            passed: false,
+            failing: ['criterion 1'],
+            failedEvidence: ['command "node check.mjs" exited 1: 3 rows differ.'],
+          },
+          { followUp: 0, attempt: 2, passed: true, failing: [] },
+        ],
+      })
+    const [criteria] = findLessons([
+      failed('a', ['Totals include tax, so the check adds it.']),
+      failed('b', []),
+    ])
+    expect(criteria?.details).toEqual([
+      'a: Totals include tax, so the check adds it.',
+      'b: 3 rows differ.',
+    ])
   })
 })

@@ -74,6 +74,8 @@ export type RunEvent = Base &
         // The repository's commit hooks that ran and passed before the commit (#51).
         hooks?: string[]
       }
+    // Why the build had to fix its own check, in the agent's words, so a lesson can say it (#116).
+    | { type: 'build.noted'; note: string }
     | { type: 'pr.opened'; url: string; number: number }
     // A draft marked ready for review by wl pr --ready (#54).
     | { type: 'pr.ready'; url: string; number: number }
