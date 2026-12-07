@@ -34,8 +34,10 @@ Early development; not published yet. Plans, decisions and progress live in the
    warning, when nobody did. Scripts kept with the spec are named by what they are, since the
    work folder is not committed. It also says what the repository needs before the next change,
    with the exact commands: leaving the merged branch, pulling the default branch, and removing
-   the merged branch from origin. It never merges, tags, deploys, switches, pulls or deletes
-   anything itself.
+   the merged branch from origin. A squash merge leaves the local branch's commits outside the
+   default branch, so `git branch -d` refuses it; when the branch holds nothing beyond what the
+   build recorded, `wl release` gives `git branch -D`, and otherwise it lists the extra commits
+   to look at first. It never merges, tags, deploys, switches, pulls or deletes anything itself.
 6. Once the change has had time to show its effect, `/wl-learn <slug>` checks what the spec's
    `## Success` section names and records the person's decision: keep, iterate or remove. A
    plan that follows an iterate or remove starts with `wl plan start <slug> --after

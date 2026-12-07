@@ -67,7 +67,9 @@ describe('wl learn', () => {
         decide,
       ),
     ).toBe(0)
-    expect(decide.stdout.join('\n')).toContain('Recorded: keep, because no reports since release.')
+    expect(decide.stdout.at(-1)?.split('\n').at(-1)).toBe(
+      'Recorded: keep. Reason: no reports since release',
+    )
     expect(state()).toMatchObject({
       phase: 'learned',
       learned: { decision: 'keep', note: 'no reports since release' },
@@ -77,6 +79,16 @@ describe('wl learn', () => {
     const status = io()
     await run(['status'], status)
     expect(status.stdout.join('\n')).toContain('keep: no reports since release')
+  })
+
+  it.each([
+    ['It works in production.', 'Recorded: keep. Reason: It works in production.'],
+    ['Readers asked for it!', 'Recorded: keep. Reason: Readers asked for it!'],
+  ])('quotes the note %j as given', async (note, line) => {
+    const { io } = await released(SPEC)
+    const out = io()
+    expect(await run(['learn', SLUG, '--decision', 'keep', '--note', note], out)).toBe(0)
+    expect(out.stdout.join('\n').split('\n').at(-1)).toBe(line)
   })
 
   it('says when the spec has no Success section, and still records a decision', async () => {

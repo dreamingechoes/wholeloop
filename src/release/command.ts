@@ -10,6 +10,7 @@ import { parseSpec } from '../plan/spec.js'
 import { gh, requireGh } from '../shared/gh.js'
 import {
   commitsBehind,
+  commitsBeyond,
   currentBranch,
   defaultBranch,
   fetchBranch,
@@ -20,7 +21,7 @@ import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile, writeRunFile } from '../state/store.js'
 import { releaseNotes } from './notes.js'
-import { type RepositoryState, repositoryLines } from './repository.js'
+import { localBranch, type RepositoryState, repositoryLines } from './repository.js'
 import { confirmations } from './review.js'
 
 const USAGE = 'wl release <slug> [--json]'
@@ -54,7 +55,7 @@ function earlierRelease(store: string, run: RunState) {
  * Where the repository stands after the merge (#99). The default branch is fetched first, so
  * "behind" is current; without a network the last fetch is all there is.
  */
-function repositoryState(root: string, branch: string): RepositoryState {
+function repositoryState(root: string, branch: string, last: string | null): RepositoryState {
   const base = defaultBranch(root)
   fetchBranch(root, base)
   return {
@@ -63,6 +64,7 @@ function repositoryState(root: string, branch: string): RepositoryState {
     base,
     behind: commitsBehind(root, base),
     remoteBranch: branch ? remoteHasBranch(root, branch) : null,
+    localBeyond: branch && last ? commitsBeyond(root, branch, last) : null,
   }
 }
 
@@ -136,7 +138,11 @@ export const releaseCommand: Command = {
       reviewed,
     })
     writeRunFile(store, run.id, 'release.md', notes)
-    const repository = repositoryState(root, run.branch ?? '')
+    const repository = repositoryState(
+      root,
+      run.branch ?? '',
+      run.buildCommits.at(-1) ?? run.commit,
+    )
     if (values.json)
       printJson(io, 'wholeloop/release@1', {
         run: run.id,
@@ -149,6 +155,7 @@ export const releaseCommand: Command = {
           onMergedBranch: repository.current === repository.branch,
           behind: repository.behind,
           remoteBranch: repository.remoteBranch,
+          localBranch: localBranch(repository),
         },
         notes,
       })

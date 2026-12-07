@@ -12,11 +12,22 @@ export interface RepositoryState {
   behind: number | null
   /** Whether the merged branch is still on origin, or null when origin could not be asked. */
   remoteBranch: boolean | null
+  /**
+   * The commits the local merged branch has beyond the build's last one, or null when the branch
+   * is gone (#110). Empty means it holds nothing the pull request did not merge.
+   */
+  localBeyond: string[] | null
+}
+
+/** What the local merged branch holds: only the merge, more than it, or no branch at all. */
+export function localBranch(state: RepositoryState): 'merged' | 'ahead' | null {
+  if (state.localBeyond === null) return null
+  return state.localBeyond.length ? 'ahead' : 'merged'
 }
 
 /** The lines wl release prints before its next step, each command on its own line. */
 export function repositoryLines(state: RepositoryState, merged: string): string[] {
-  const { current, branch, base, behind, remoteBranch } = state
+  const { current, branch, base, behind, remoteBranch, localBeyond } = state
   const switching = current !== base
   const pulling = (behind ?? 0) > 0
   const lines: string[] = []
@@ -31,6 +42,18 @@ export function repositoryLines(state: RepositoryState, merged: string): string[
       `To start the next change from ${base}:`,
       ...(switching ? [`  git switch ${base}`] : []),
       ...(pulling || current === branch ? ['  git pull --ff-only'] : []),
+    )
+  // A squash merge leaves the build's commits outside the default branch, so git branch -d refuses
+  // the branch. -D is offered only when wl can see the branch holds nothing beyond what it recorded.
+  if (localBranch(state) === 'merged')
+    lines.push(
+      'The merged branch is still here. It holds nothing beyond the merge, so it is safe to remove:',
+      `  git branch -D ${branch}`,
+    )
+  else if (localBeyond?.length)
+    lines.push(
+      `The merged branch is still here, with ${localBeyond.length === 1 ? '1 commit' : `${localBeyond.length} commits`} the build did not record. Look at them before removing it:`,
+      ...localBeyond.map((line) => `  ${line}`),
     )
   if (remoteBranch)
     lines.push(
