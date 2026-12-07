@@ -50,18 +50,37 @@ describe('wl release', () => {
     expect(events()).toBe(before)
   })
 
-  it.each([
-    ['OPEN', `${URL} is still open.`, `ask the person to merge it, then run wl release ${SLUG}.`],
-    [
-      'CLOSED',
-      `${URL} was closed without being merged.`,
-      'ask the person whether the work should be reopened or dropped.',
-    ],
-  ])('refuses a pull request that is %s', async (state, message, next) => {
+  it('refuses a pull request that is still open', async () => {
     const { io } = await inReview()
-    const out = io({ FAKE_GH_VIEW: view(state) })
+    const out = io({ FAKE_GH_VIEW: view('OPEN') })
     expect(await run(['release', SLUG], out)).toBe(3)
-    expect(out.stderr.join('')).toBe(`${message}\nNext: ${next}`)
+    expect(out.stderr.join('')).toBe(
+      `${URL} is still open.\nNext: ask the person to merge it, then run wl release ${SLUG}.`,
+    )
+  })
+
+  it('records a pull request closed without merging once, and a later merge (#149)', async () => {
+    const { io, store, state } = await inReview()
+    const events = () =>
+      readFileSync(join(store, 'runs', state()?.id ?? '', 'events.jsonl'), 'utf8')
+    const out = io({ FAKE_GH_VIEW: view('CLOSED') })
+    expect(await run(['release', SLUG], out)).toBe(1)
+    expect(out.stdout.join('\n')).toBe(
+      `${URL} was closed without being merged. Recorded, so wl next and wl status no longer wait for it.`,
+    )
+    expect(state()?.phase).toBe('closed')
+    const before = events()
+    expect(await run(['release', SLUG], io({ FAKE_GH_VIEW: view('CLOSED') }))).toBe(1)
+    expect(events()).toBe(before)
+    const status = io()
+    await run(['status'], status)
+    expect(status.stdout.join('\n')).toContain(`closed without merging: ${URL}`)
+    const next = io()
+    await run(['next'], next)
+    expect(next.stdout.join('\n')).toBe('Nothing is in progress here.\n  /wl-plan <idea>')
+    // Reopened and merged later, the merge still counts.
+    expect(await run(['release', SLUG], io({ FAKE_GH_VIEW: view('MERGED') }))).toBe(0)
+    expect(state()?.phase).toBe('released')
   })
 
   it('refuses a build without a pull request', async () => {

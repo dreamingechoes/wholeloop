@@ -110,15 +110,33 @@ export const releaseCommand: Command = {
         `wl release ${run.slug}, once the cause is fixed.`,
       )
     }
+    // Closing a pull request is the person's decision; recording it keeps wl next and wl status
+    // from waiting for a merge that will not come (#149).
+    if (view.state === 'CLOSED' && !view.mergedAt) {
+      if (run.phase !== 'closed')
+        appendEvent(store, run.id, root, {
+          type: 'pr.closed',
+          url: view.url,
+          number: run.pr.number,
+        })
+      if (values.json)
+        printJson(io, 'wholeloop/release@1', {
+          run: run.id,
+          slug: run.slug,
+          url: view.url,
+          closed: true,
+        })
+      else
+        io.out(
+          `${view.url} was closed without being merged. Recorded, so wl next and wl status no longer wait for it.`,
+        )
+      return EXIT.negative
+    }
     if (view.state !== 'MERGED' || !view.mergeCommit || !view.mergedAt)
       throw new CliError(
-        view.state === 'OPEN'
-          ? `${view.url} is still open.`
-          : `${view.url} was closed without being merged.`,
+        `${view.url} is still open.`,
         EXIT.refused,
-        view.state === 'OPEN'
-          ? `ask the person to merge it, then run wl release ${run.slug}.`
-          : `ask the person whether the work should be reopened or dropped.`,
+        `ask the person to merge it, then run wl release ${run.slug}.`,
       )
     const merge = { commit: view.mergeCommit.oid, at: view.mergedAt }
     // Recorded once; running it again prints the same notes.

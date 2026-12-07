@@ -87,6 +87,8 @@ function describeChange(run: StatusRun, runs: readonly RunState[]): string {
       return `${run.pr?.url ?? 'pull request open'}${approvalsNote(run)}`
     case 'released':
       return `merged as ${run.merge?.commit.slice(0, 7)} on ${run.merge?.at.slice(0, 10)}`
+    case 'closed':
+      return `closed without merging: ${run.pr?.url ?? 'its pull request'}`
     case 'learned':
       return `${run.learned?.decision}${run.learned?.note ? `: ${run.learned.note}` : ''}`
     case 'missing':

@@ -145,6 +145,15 @@ describe('wl next', () => {
     expect(next(done)).toBe(['Nothing is in progress here.', '  /wl-plan <idea>'].join('\n'))
   })
 
+  it('looks only at the most recent run of each slug (#149)', () => {
+    const runs = [
+      state('trim-names', 'in review', { id: 'old', pr: PR }),
+      state('trim-names', 'learned', { id: 'new', merge: MERGE }),
+    ]
+    expect(next(runs)).toBe(['Nothing is in progress here.', '  /wl-plan <idea>'].join('\n'))
+    expect(next([state('trim-names', 'closed', { pr: PR })])).toContain('Nothing is in progress')
+  })
+
   it('prints wholeloop/next@1 with --json', async () => {
     const io = memoryIo(tempRepo(), { WHOLELOOP_HOME: tempDir() })
     expect(await run(['next', '--json'], io)).toBe(0)

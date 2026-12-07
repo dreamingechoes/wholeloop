@@ -105,6 +105,8 @@ export type RunEvent = Base &
     | { type: 'build.reopened'; limit?: number }
     // A follow-up commit pushed to the build's open pull request (#76).
     | { type: 'pr.updated'; url: string; number: number; commit: string }
+    // The build's pull request was closed without being merged, as gh reported it (#149).
+    | { type: 'pr.closed'; url: string; number: number }
     // The build's pull request was merged, as gh reported it to wl release (#89).
     | { type: 'pr.merged'; url: string; number: number; commit: string; mergedAt: string }
     // What the person decided after release, with the success checks behind it (#90).

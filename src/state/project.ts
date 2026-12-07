@@ -20,6 +20,8 @@ export type Phase =
   | 'in review'
   | 'released'
   | 'learned'
+  // The pull request was closed without merging; a later merge still counts (#149).
+  | 'closed'
 
 export interface RunState {
   id: string
@@ -204,6 +206,9 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         break
       case 'pr.updated':
         state.phase = 'in review'
+        break
+      case 'pr.closed':
+        state.phase = 'closed'
         break
       case 'pr.merged':
         state.merge = { commit: event.commit, at: event.mergedAt }
