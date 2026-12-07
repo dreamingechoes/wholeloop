@@ -2,6 +2,7 @@
 // what the reviewer confirmed in the pull request (#98), never a summary written from memory.
 // Pure, so the text is tested.
 import type { Commit } from '../build/changes.js'
+import { type SliceOf, sliceLine } from '../plan/initiative.js'
 import type { Spec } from '../plan/spec.js'
 import { unwrap } from '../shared/text.js'
 import type { RunState } from '../state/project.js'
@@ -18,6 +19,8 @@ export interface ReleaseInput {
   earlier?: { title: string; commit: string | null; decision: 'iterate' | 'remove' } | null
   /** The reviewer's boxes for the criteria wl did not verify; without them none is confirmed. */
   reviewed?: Confirmation[]
+  /** The initiative this change is a slice of, and its place in it (#138). */
+  slice?: SliceOf | null
 }
 
 export function releaseNotes({
@@ -29,6 +32,7 @@ export function releaseNotes({
   followUps,
   earlier,
   reviewed = [],
+  slice = null,
 }: ReleaseInput): string {
   const criteria = run.lastCheck?.criteria ?? []
   const verified = verifiedLines(criteria)
@@ -43,6 +47,7 @@ export function releaseNotes({
   return [
     `# ${title}`,
     '',
+    ...(slice ? [sliceLine(slice), ''] : []),
     ...(earlier
       ? [
           `${earlier.decision === 'iterate' ? 'Iterates on' : 'Removes'} ${earlier.title}${earlier.commit ? `, merged as ${earlier.commit.slice(0, 7)}` : ''}.`,

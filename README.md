@@ -22,6 +22,15 @@ Early development; not published yet. Plans, decisions and progress live in the
    For a feature, `wl plan start` reminds it to propose a `## Success` section, since a change
    users notice is worth checking after release. Success is a checklist in the same `checked by`
    forms, and when it is not, `wl plan approve` shows a line to copy.
+
+   An idea larger than one change becomes an initiative: `wl plan start <slug> --type initiative
+   "<goal>"` starts `initiative.md`, which lists two to seven slices in order, each as
+   `- [ ] <slug> (<type>): <what it delivers>`. `wl plan approve` checks and records them, and
+   prints the command for the first slice. Each slice is then planned, built, reviewed and
+   released as a change of its own, started with `--in <initiative>`. `wl` refuses to start a
+   slice until every earlier one is merged, so each lands on the ones before it. `wl status`
+   shows the initiative's progress and each slice's place, and a slice's release notes name it.
+   An initiative is never built itself.
 2. `/wl-build <slug>`: `wl` first checks that the base passes, so an existing failure never costs
    an attempt, and refuses a base that is behind origin, so the change never builds on code that
    is already out of date. Without a network it says so and builds on the local base. The agent then implements the spec on its own branch and runs `wl check` until the

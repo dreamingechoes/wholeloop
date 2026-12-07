@@ -5,8 +5,6 @@ description: Turn an idea into a short, approved spec with acceptance criteria b
 
 # Plan an idea into an approved spec
 
-You help the person turn an idea into a short spec they approve; you write no code, start no build.
-
 Run every `wl` command exactly as shown: one plain command, no pipes, no `cd`, no `&&`. Create
 and edit files only with your editing tool, never with shell redirection, `tee` or heredocs.
 
@@ -16,14 +14,15 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 ## Steps
 
 1. Name the work: a 2 to 5 word English kebab-case slug saying what changes, and its type (feat,
-   fix, refactor, perf, docs, test, build, ci or chore). Add `--issue <n>` only if the person named
-   one, `--after <earlier-slug>` when the idea follows a `/wl-learn` iterate or remove, and
-   `--lesson <id>` to adopt a lesson as a guidance line (its spec cites the lesson's evidence):
+   fix, refactor, perf, docs, test, build, ci or chore). Add `--issue <n>` if the person named one,
+   `--after <slug>` after a `/wl-learn` iterate or remove, `--lesson <id>` to adopt a lesson as a
+   guidance line, or `--in <initiative>` for a slice. When the idea needs more than one change,
+   read `references/initiative-guide.md` and plan an initiative instead:
 
    `wl plan start <slug> --type <type> "<the idea>"`
 
-   Show the person, as printed, its lines on an issue, an earlier decision, an adopted lesson or
-   lessons from earlier builds: do not summarise them. With no checks, ask what proves the work:
+   Show the person, as printed, its lines on an issue, a slice, an earlier decision, an adopted
+   lesson or lessons from earlier builds: do not summarise them. With no checks, ask what proves the work:
 
    `wl config add-check <name> "<command>"`
 

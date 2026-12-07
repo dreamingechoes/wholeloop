@@ -6,6 +6,7 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
+import { sliceOf } from '../plan/initiative.js'
 import { parseSpec } from '../plan/spec.js'
 import { gh, requireGh } from '../shared/gh.js'
 import {
@@ -146,6 +147,7 @@ export const releaseCommand: Command = {
       followUps: run.buildCommits.slice(1).map((sha) => ({ sha, subject: subject(sha) })),
       earlier: earlierRelease(store, run),
       reviewed,
+      slice: sliceOf(run, listRuns(store, { repo: root })),
     })
     writeRunFile(store, run.id, 'release.md', notes)
     const repository = repositoryState(

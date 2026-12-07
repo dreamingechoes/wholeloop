@@ -40,8 +40,19 @@ export type RunEvent = Base &
         after?: AfterRun
         // The lesson this plan adopts into the repository's guidance (#117).
         lesson?: AdoptedLesson
+        // An initiative plans slices rather than one change (#138).
+        kind?: 'initiative'
+        // The initiative this change is a slice of (#138).
+        partOf?: { run: string; slug: string }
       }
-    | { type: 'plan.approved'; hash: string; workType?: WorkType; issue?: number | null }
+    | {
+        type: 'plan.approved'
+        hash: string
+        workType?: WorkType
+        issue?: number | null
+        // An initiative's slices, in order, as approved (#138).
+        slices?: Slice[]
+      }
     | {
         type: 'build.started'
         branch: string
@@ -112,6 +123,14 @@ export interface AfterRun {
   run: string
   slug: string
   decision: 'iterate' | 'remove'
+}
+
+/** One slice of an initiative: a change of its own, planned and built in order (#138). */
+export interface Slice {
+  slug: string
+  type: WorkType
+  /** What the slice delivers, in one line. */
+  delivers: string
 }
 
 /** A lesson a plan adopts, as wl lessons reported it when the plan started (#117). */

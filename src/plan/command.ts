@@ -15,10 +15,19 @@ import { printJson } from '../cli/output.js'
 import { followLessons } from '../learn/adopted.js'
 import { type Lesson, startLines } from '../learn/lessons.js'
 import { remoteUrl } from '../shared/git.js'
-import type { AdoptedLesson, AfterRun } from '../state/events.js'
+import type { AdoptedLesson, AfterRun, Slice } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
+import type { RunState } from '../state/project.js'
 import { findRun, latestBaseline, listRuns } from '../state/runs.js'
 import { appendEvent, newRunId, registerRepo, writeRunFile } from '../state/store.js'
+import {
+  initiativeProblems,
+  type SliceOf,
+  sliceCommand,
+  sliceLine,
+  sliceOf,
+  sliceRuns,
+} from './initiative.js'
 import { readIssue } from './issue.js'
 import {
   branchName,
@@ -29,10 +38,10 @@ import {
   typeProblem,
 } from './naming.js'
 import { approvalProblems, bodyHash, parseSpec, withFrontMatter } from './spec.js'
-import { specPath, workDir } from './workspace.js'
+import { initiativePath, specPath, workDir } from './workspace.js'
 
 const START_USAGE =
-  'wl plan start <slug> [--type <type>] [--issue <n>] [--after <slug>] [--lesson <id>] "<idea>" [--json]'
+  'wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--after <slug>] [--lesson <id>] [--in <initiative>] "<idea>" [--json]'
 const USAGE = `${START_USAGE} | wl plan approve <slug> [--json]`
 
 async function start(args: string[], io: Io): Promise<number> {
@@ -43,18 +52,34 @@ async function start(args: string[], io: Io): Promise<number> {
       issue: { type: 'string' },
       after: { type: 'string' },
       lesson: { type: 'string' },
+      in: { type: 'string' },
       json: { type: 'boolean' },
     },
     START_USAGE,
     true,
   )
+  if (values.type === 'initiative') return startInitiative(values, positionals, io)
   const [slug = '', ...words] = positionals
   const idea = words.join(' ').trim()
   const badSlug = slugProblem(slug)
   if (badSlug) throw usageError(badSlug, START_USAGE)
   if (!idea) throw usageError('Describe the idea in quotes after the slug.', START_USAGE)
+  if (values.in !== undefined && (values.lesson !== undefined || values.after !== undefined))
+    throw usageError(
+      'A slice is planned from its initiative: drop --lesson and --after, or plan it as its own change without --in.',
+      START_USAGE,
+    )
+  const root = requireRoot(io.cwd)
+  const store = storeRoot(io.env)
+  const slice = values.in === undefined ? null : sliceToStart(store, root, values.in, slug)
+  if (slice && values.type !== undefined && values.type !== slice.slice.type)
+    throw usageError(
+      `${values.in} lists ${slug} as ${slice.slice.type}: drop --type or use --type ${slice.slice.type}.`,
+      START_USAGE,
+    )
   // A lesson becomes a line of the repository's guidance, which is documentation (#117).
-  const workType = values.type ?? (values.lesson === undefined ? 'feat' : 'docs')
+  const workType =
+    values.type ?? slice?.slice.type ?? (values.lesson === undefined ? 'feat' : 'docs')
   if (!isWorkType(workType)) throw usageError(typeProblem(workType) ?? '', START_USAGE)
   if (values.lesson !== undefined && workType !== 'docs')
     throw usageError(
@@ -64,7 +89,6 @@ async function start(args: string[], io: Io): Promise<number> {
   const issue = values.issue === undefined ? null : parseIssue(values.issue)
   if (values.issue !== undefined && issue === null)
     throw usageError('The issue must be a positive number, such as --issue 42.', START_USAGE)
-  const root = requireRoot(io.cwd)
   const file = specPath(root, slug)
   // A silent suffix would hide the clash, so an existing name is the person's call.
   const folder = relative(io.cwd, dirname(file)) || dirname(file)
@@ -74,7 +98,6 @@ async function start(args: string[], io: Io): Promise<number> {
       EXIT.refused,
       `choose another slug, or ask the person whether ${folder} can be removed because its work is finished.`,
     )
-  const store = storeRoot(io.env)
   const earlier = values.after === undefined ? null : earlierRun(store, root, values.after)
   const lessons = followLessons(listRuns(store, { repo: root })).current
   const adopted = values.lesson === undefined ? null : currentLesson(lessons, values.lesson)
@@ -93,6 +116,7 @@ async function start(args: string[], io: Io): Promise<number> {
     issue,
     ...(earlier ? { after: earlier.after } : {}),
     ...(adopted ? { lesson: adopted } : {}),
+    ...(slice ? { partOf: { run: slice.initiative.id, slug: slice.initiative.slug } } : {}),
   })
   // Copied next to the spec so the agent reads it like any file of the work, and into the store
   // so the record keeps what the plan started from.
@@ -115,11 +139,7 @@ async function start(args: string[], io: Io): Promise<number> {
     // A broken config is reported by wl check; planning can still go ahead.
   }
   const branch = branchName(pattern, { slug, type: workType, issue })
-  const names = [
-    'AGENTS.md',
-    ...Object.values(ADAPTERS).flatMap((adapter) => adapter.guidanceFiles),
-  ]
-  const guidance = names.find((name) => existsSync(join(root, name))) ?? null
+  const guidance = guidanceFile(root)
   // Planning runs no checks, but a base check already recorded for this exact tree is worth
   // knowing. The tree is only computed when the repository has a recorded base check at all.
   const baseline = latestBaseline(store, root)
@@ -129,7 +149,9 @@ async function start(args: string[], io: Io): Promise<number> {
     printJson(io, 'wholeloop/plan-start@1', {
       run,
       slug,
+      kind: 'change',
       type: workType,
+      slice: slice?.position ?? null,
       issue,
       branch,
       spec: file,
@@ -149,6 +171,7 @@ async function start(args: string[], io: Io): Promise<number> {
   io.out(
     [
       `Spec: ${relative(io.cwd, file) || file}`,
+      ...(slice ? [sliceLine(slice.position)] : []),
       `Branch: ${branch}`,
       checks.length
         ? `Checks: ${checks.map((check) => `${check.name} (${check.command})`).join(', ')}`
@@ -179,6 +202,196 @@ async function start(args: string[], io: Io): Promise<number> {
         : `Next: write the spec at that path, ask the person to approve it, then run wl plan approve ${slug}`,
     ].join('\n'),
   )
+  return EXIT.ok
+}
+
+/** The first guidance file the repository has, AGENTS.md or one a client reads. */
+function guidanceFile(root: string): string | null {
+  const names = [
+    'AGENTS.md',
+    ...Object.values(ADAPTERS).flatMap((adapter) => adapter.guidanceFiles),
+  ]
+  return names.find((name) => existsSync(join(root, name))) ?? null
+}
+
+/**
+ * The slice a plan starts (#138). Slices land in order, so each earlier one must be merged: a later
+ * slice built on unmerged work would review and release changes that are not there yet.
+ */
+function sliceToStart(
+  store: string,
+  root: string,
+  name: string,
+  slug: string,
+): { initiative: RunState; slice: Slice; position: SliceOf } {
+  const initiative = findRun(store, root, name)
+  if (!initiative || initiative.kind !== 'initiative')
+    throw new CliError(
+      `No initiative named ${name} here.`,
+      EXIT.refused,
+      'check the name with wl status, or plan without --in.',
+    )
+  if (!initiative.slices)
+    throw new CliError(
+      `${name} is not approved yet.`,
+      EXIT.refused,
+      `ask the person to approve the initiative, then run wl plan approve ${name}.`,
+    )
+  const runs = listRuns(store, { repo: root })
+  const slices = sliceRuns(initiative, runs)
+  const index = slices.findIndex((item) => item.slice.slug === slug)
+  const slice = slices[index]?.slice
+  if (!slice)
+    throw new CliError(
+      `${slug} is not a slice of ${name}. Its slices are ${slices.map((item) => item.slice.slug).join(', ')}.`,
+      EXIT.refused,
+      'plan one of those slices, or change the initiative and approve it again.',
+    )
+  const waiting = slices.slice(0, index).find((item) => !item.run?.merge)
+  if (waiting)
+    throw new CliError(
+      `${waiting.slice.slug} is not merged yet, and the slices of ${name} are built in order.`,
+      EXIT.refused,
+      waiting.run
+        ? `finish ${waiting.slice.slug} first; wl status shows where it is.`
+        : sliceCommand(name, waiting.slice),
+    )
+  return {
+    initiative,
+    slice,
+    position: {
+      initiative: name,
+      position: index + 1,
+      of: slices.length,
+      delivers: slice.delivers,
+    },
+  }
+}
+
+/** wl plan start <slug> --type initiative: an initiative's plan, with no branch and no checks. */
+function startInitiative(
+  values: { issue?: string; after?: string; lesson?: string; in?: string; json?: boolean },
+  positionals: string[],
+  io: Io,
+): number {
+  const [slug = '', ...words] = positionals
+  const goal = words.join(' ').trim()
+  const badSlug = slugProblem(slug)
+  if (badSlug) throw usageError(badSlug, START_USAGE)
+  if (!goal) throw usageError('Describe the goal in quotes after the slug.', START_USAGE)
+  if (values.lesson !== undefined || values.after !== undefined || values.in !== undefined)
+    throw usageError(
+      'An initiative is planned on its own: drop --lesson, --after and --in.',
+      START_USAGE,
+    )
+  const issue = values.issue === undefined ? null : parseIssue(values.issue)
+  if (values.issue !== undefined && issue === null)
+    throw usageError('The issue must be a positive number, such as --issue 42.', START_USAGE)
+  const root = requireRoot(io.cwd)
+  const store = storeRoot(io.env)
+  const file = initiativePath(root, slug)
+  const folder = relative(io.cwd, dirname(file)) || dirname(file)
+  if (existsSync(dirname(file)))
+    throw new CliError(
+      `Work named ${slug} already exists at ${folder}.`,
+      EXIT.refused,
+      `choose another slug, or ask the person whether ${folder} can be removed because its work is finished.`,
+    )
+  workDir(root)
+  mkdirSync(dirname(file), { recursive: true })
+  const run = newRunId(slug)
+  registerRepo(store, root, remoteUrl(root))
+  appendEvent(store, run, root, {
+    type: 'plan.started',
+    slug,
+    idea: goal,
+    issue,
+    kind: 'initiative',
+  })
+  let approvals = approvalsLevel(null)
+  try {
+    approvals = approvalsLevel(readConfig(root))
+  } catch {
+    // A broken config is reported by wl check; planning can still go ahead.
+  }
+  const guidance = guidanceFile(root)
+  if (values.json) {
+    printJson(io, 'wholeloop/plan-start@1', {
+      run,
+      slug,
+      kind: 'initiative',
+      issue,
+      initiative: file,
+      guidance,
+      approvals,
+    })
+    return EXIT.ok
+  }
+  io.out(
+    [
+      `Initiative: ${relative(io.cwd, file) || file}`,
+      ...(guidance ? [`Guidance: ${guidance}`] : []),
+      `Approvals: ${approvals}`,
+      `Next: write the initiative at that path as the initiative guide says, ${approvals === 'none' ? `then run wl plan approve ${slug} yourself` : `ask the person to approve it, then run wl plan approve ${slug}`}`,
+    ].join('\n'),
+  )
+  return EXIT.ok
+}
+
+/** wl plan approve for an initiative: its slices are checked, then recorded in order (#138). */
+function approveInitiative(store: string, root: string, run: RunState, io: Io, json: boolean) {
+  const file = initiativePath(root, run.slug)
+  if (!existsSync(file))
+    throw new CliError(
+      `The initiative at ${file} is not written yet.`,
+      EXIT.refused,
+      `write it there, then run wl plan approve ${run.slug}.`,
+    )
+  const text = readFileSync(file, 'utf8')
+  const spec = parseSpec(text)
+  const runs = listRuns(store, { repo: root })
+  // Its own slices may already exist when an approved initiative is changed and approved again.
+  const taken = new Set(
+    runs.filter((other) => other.partOf?.run !== run.id).map((other) => other.slug),
+  )
+  const { slices, problems } = initiativeProblems(spec, taken)
+  if (problems.length)
+    throw new CliError(
+      `The initiative cannot be approved yet:\n${problems.map((problem) => `- ${problem}`).join('\n')}`,
+      EXIT.refused,
+      `fix each problem in the initiative, show the person what changed, then run wl plan approve ${run.slug}.`,
+    )
+  const hash = bodyHash(spec)
+  const first = slices[0] as Slice
+  const next = `Next: plan its first slice: ${sliceCommand(run.slug, first)}`
+  if (run.specHash === hash) {
+    if (json)
+      printJson(io, 'wholeloop/plan-approve@1', {
+        run: run.id,
+        slug: run.slug,
+        hash,
+        changed: false,
+        slices,
+      })
+    else io.out(`${run.slug} is already approved. ${next}`)
+    return EXIT.ok
+  }
+  const approvedText = withFrontMatter(text, {
+    status: 'approved',
+    approved: new Date().toISOString().slice(0, 10),
+  })
+  writeFileSync(file, approvedText)
+  appendEvent(store, run.id, root, { type: 'plan.approved', hash, issue: run.issue, slices })
+  writeRunFile(store, run.id, 'initiative.md', approvedText)
+  if (json)
+    printJson(io, 'wholeloop/plan-approve@1', {
+      run: run.id,
+      slug: run.slug,
+      hash,
+      changed: true,
+      slices,
+    })
+  else io.out(`Approved ${run.slug} with ${slices.length} slices. ${next}`)
   return EXIT.ok
 }
 
@@ -259,6 +472,8 @@ async function approve(args: string[], io: Io): Promise<number> {
       EXIT.refused,
       `wl plan start ${slug} "<idea>"`,
     )
+  if (run.kind === 'initiative')
+    return approveInitiative(store, root, run, io, values.json === true)
   if (!existsSync(file))
     throw new CliError(
       `The spec at ${file} is not written yet.`,
