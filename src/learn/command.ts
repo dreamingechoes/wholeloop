@@ -62,7 +62,8 @@ export const learnCommand: Command = {
         ? formatCriteria(success).map((line) => line.replace(/^Criteria:$/, 'Success:'))
         : ['The spec says nothing about how to tell whether the change succeeded.']),
       decision
-        ? `Recorded: ${decision}${values.note ? `, because ${values.note}` : ''}.`
+        ? // The note is the person's own words, so it is quoted as given rather than spliced into a sentence.
+          `Recorded: ${decision}.${values.note ? ` Reason: ${values.note}` : ''}`
         : `Next: ask the person whether to keep the change, iterate on it or remove it, then run wl learn ${run.slug} --decision <keep|iterate|remove> --note "<why>"`,
     ]
     io.out(lines.join('\n'))
