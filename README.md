@@ -19,7 +19,8 @@ Early development; not published yet. Plans, decisions and progress live in the
 1. `/wl-plan <idea>`: the agent names the work (a short English slug and its type, such as
    `feat finance-tracker-cli`), drafts a short spec with acceptance criteria, and you approve it.
    For a feature, `wl plan start` reminds it to propose a `## Success` section, since a change
-   users notice is worth checking after release.
+   users notice is worth checking after release. Success is a checklist in the same `checked by`
+   forms, and when it is not, `wl plan approve` shows a line to copy.
 2. `/wl-build <slug>`: `wl` first checks that the base passes, so an existing failure never costs
    an attempt, and refuses a base that is behind origin, so the change never builds on code that
    is already out of date. Without a network it says so and builds on the local base. The agent then implements the spec on its own branch and runs `wl check` until the
