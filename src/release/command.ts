@@ -9,6 +9,8 @@ import { printJson } from '../cli/output.js'
 import { parseSpec } from '../plan/spec.js'
 import { gh, requireGh } from '../shared/gh.js'
 import { git } from '../shared/git.js'
+import type { RunState } from '../state/project.js'
+import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile, writeRunFile } from '../state/store.js'
 import { releaseNotes } from './notes.js'
 
@@ -20,6 +22,21 @@ interface PullRequestView {
   url: string
   mergedAt: string | null
   mergeCommit: { oid: string } | null
+}
+
+/**
+ * The change this run continues (#97), named by the title its own release notes carry, so the
+ * two sets of notes read as one story. The slug stands in when those notes were never written.
+ */
+function earlierRelease(store: string, run: RunState) {
+  if (!run.after) return null
+  const earlier = listRuns(store).find((candidate) => candidate.id === run.after?.run)
+  const heading = readRunFile(store, run.after.run, 'release.md')?.split('\n')[0] ?? ''
+  return {
+    title: heading.startsWith('# ') ? heading.slice(2) : run.after.slug,
+    commit: earlier?.merge?.commit ?? null,
+    decision: run.after.decision,
+  }
 }
 
 export const releaseCommand: Command = {
@@ -85,6 +102,7 @@ export const releaseCommand: Command = {
       url: view.url,
       merge,
       followUps: run.buildCommits.slice(1).map((sha) => ({ sha, subject: subject(sha) })),
+      earlier: earlierRelease(store, run),
     })
     writeRunFile(store, run.id, 'release.md', notes)
     if (values.json)

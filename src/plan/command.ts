@@ -13,6 +13,7 @@ import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { remoteUrl } from '../shared/git.js'
+import type { AfterRun } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import { findRun, latestBaseline } from '../state/runs.js'
 import { appendEvent, newRunId, registerRepo, writeRunFile } from '../state/store.js'
@@ -28,13 +29,19 @@ import {
 import { approvalProblems, bodyHash, parseSpec, withFrontMatter } from './spec.js'
 import { specPath, workDir } from './workspace.js'
 
-const START_USAGE = 'wl plan start <slug> [--type <type>] [--issue <n>] "<idea>" [--json]'
+const START_USAGE =
+  'wl plan start <slug> [--type <type>] [--issue <n>] [--after <slug>] "<idea>" [--json]'
 const USAGE = `${START_USAGE} | wl plan approve <slug> [--json]`
 
 async function start(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,
-    { type: { type: 'string' }, issue: { type: 'string' }, json: { type: 'boolean' } },
+    {
+      type: { type: 'string' },
+      issue: { type: 'string' },
+      after: { type: 'string' },
+      json: { type: 'boolean' },
+    },
     START_USAGE,
     true,
   )
@@ -58,15 +65,23 @@ async function start(args: string[], io: Io): Promise<number> {
       EXIT.refused,
       `choose another slug, or ask the person whether ${folder} can be removed because its work is finished.`,
     )
+  const store = storeRoot(io.env)
+  const earlier = values.after === undefined ? null : earlierRun(store, root, values.after)
   workDir(root)
   // Only the folder is reserved: the agent writes the spec in one go from the template in the
   // skill, because a client must read an existing file before replacing it, which costs a call.
   mkdirSync(join(file, '..'), { recursive: true })
 
-  const store = storeRoot(io.env)
   const run = newRunId(slug)
   registerRepo(store, root, remoteUrl(root))
-  appendEvent(store, run, root, { type: 'plan.started', slug, idea, workType, issue })
+  appendEvent(store, run, root, {
+    type: 'plan.started',
+    slug,
+    idea,
+    workType,
+    issue,
+    ...(earlier ? { after: earlier.after } : {}),
+  })
   // Copied next to the spec so the agent reads it like any file of the work, and into the store
   // so the record keeps what the plan started from.
   const read = issue === null ? null : readIssue(root, io.env, issue)
@@ -112,6 +127,7 @@ async function start(args: string[], io: Io): Promise<number> {
       approvals,
       issueFile,
       issueProblem: read && 'problem' in read ? read.problem : null,
+      after: earlier ? { ...earlier.after, note: earlier.note } : null,
     })
     return EXIT.ok
   }
@@ -127,6 +143,7 @@ async function start(args: string[], io: Io): Promise<number> {
       ...(read && 'text' in read && issueFile
         ? [`Issue: ${relative(io.cwd, issueFile) || issueFile} (#${issue}, ${read.title})`]
         : []),
+      ...(earlier ? [describeAfter(earlier.after, earlier.note)] : []),
       ...(read && 'problem' in read
         ? [
             `Issue: #${issue} could not be read: ${read.problem}. Ask the person for its criteria, or plan from the idea.`,
@@ -139,6 +156,44 @@ async function start(args: string[], io: Io): Promise<number> {
     ].join('\n'),
   )
   return EXIT.ok
+}
+
+/**
+ * The released run a plan continues (#97). Only a change the person sent back can be continued:
+ * linking to one they kept would claim a reason the record does not hold.
+ */
+function earlierRun(
+  store: string,
+  root: string,
+  slug: string,
+): { after: AfterRun; note: string | null } {
+  const earlier = findRun(store, root, slug)
+  if (!earlier)
+    throw new CliError(
+      `No run named ${slug} here to continue.`,
+      EXIT.refused,
+      'check the slug with wl status, or plan without --after.',
+    )
+  const decision = earlier.learned?.decision
+  if (decision !== 'iterate' && decision !== 'remove')
+    throw new CliError(
+      decision
+        ? `${slug} was kept, so there is nothing to iterate on or remove.`
+        : `${slug} has no decision recorded after release.`,
+      EXIT.refused,
+      decision
+        ? 'plan the idea as new work, without --after.'
+        : `run /wl-learn ${slug} first, or plan without --after.`,
+    )
+  return {
+    after: { run: earlier.id, slug, decision },
+    note: earlier.learned?.note ?? null,
+  }
+}
+
+function describeAfter(after: AfterRun, note: string | null): string {
+  const verb = after.decision === 'iterate' ? 'Iterates on' : 'Removes'
+  return `${verb}: ${after.slug}, sent back with ${after.decision}${note ? `: ${note}` : ''}`
 }
 
 /** Whether wl has a check to run here. A broken config counts as none: wl check explains it. */

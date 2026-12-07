@@ -27,6 +27,7 @@ const run: RunState = {
   slug: 'collapse-spaces',
   workType: 'fix',
   issue: null,
+  after: null,
   phase: 'committed',
   specHash: 'hash',
   branch: 'fix/collapse-spaces',

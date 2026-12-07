@@ -18,18 +18,19 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
 1. Name the work: a slug of 2 to 5 English words in kebab-case that says what changes, and its
    type (feat, fix, refactor, perf, docs, test, build, ci or chore). Add `--issue <n>` only if
-   the person named an issue. Then start the plan with the idea in the person's words:
+   the person named an issue, and `--after <earlier-slug>` when the idea iterates on or removes
+   a released change after its `/wl-learn` decision. Start the plan with the person's words:
 
    `wl plan start <slug> --type <type> "<the idea>"`
 
-   It prints the spec path, the branch, the project's checks, any guidance file, and the issue.
-   If it finds no checks, ask the person which command proves the work, then declare it:
+   It prints the spec path, the branch, the checks, any guidance file, the issue, and with
+   `--after` the earlier decision. If there are no checks, ask which command proves the work:
 
    `wl config add-check <name> "<command>"`
 
 2. Read the spec guide next to this skill, `references/spec-guide.md`, and the issue file if
-   one was printed: the spec starts from it. Then read only what you need: the guidance file if
-   listed, and at most three source files the idea is about.
+   printed: the spec starts from it. Then read only what you need: the guidance file if listed,
+   and at most three source files the idea is about.
 
 3. Ask questions only when an answer would change the spec: at most three, in one message.
 
@@ -69,12 +70,11 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    changes and show it again. If `wl plan start` printed `Approvals: none`, skip this step.
 
 6. When they approve, or at once with `Approvals: none`, run `wl plan approve <slug>`. If it lists
-   problems, fix them, show the person what changed, and run it again. When it succeeds, tell the
-   person the next step it printed (`/wl-build <slug>`); with `Approvals: none`, build it now as
-   the wl-build skill describes.
+   problems, fix them, show the person what changed, and run it again. Then tell the person the
+   next step it printed (`/wl-build <slug>`), or with `Approvals: none` build it now (wl-build).
 
 ## Do not
 
-- Do not write or change any file other than the spec.
-- Do not run the project's tests or builds; planning only reads.
+- Do not write or change any file other than the spec, and do not run the project's tests or
+  builds: planning only reads.
 - Do not approve on the person's behalf unless the approvals setting is `none`.
