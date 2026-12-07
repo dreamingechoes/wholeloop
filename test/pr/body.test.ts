@@ -33,6 +33,7 @@ const run: RunState = {
   workType: 'fix',
   issue: null,
   after: null,
+  lesson: null,
   phase: 'committed',
   specHash: 'hash',
   branch: 'fix/collapse-spaces',

@@ -45,7 +45,7 @@ const LESSON_LINES = 5
 function expectLesson(lines: string[]) {
   expect(lines[0]).toBe('Lessons from earlier builds here:')
   expect(lines[1]).toMatch(
-    /^- A criterion failed on the first attempt while the checks passed, in 2 of \d+ builds\. \((export-csv, import-contacts|import-contacts, export-csv)\)$/,
+    /^- A criterion failed on the first attempt while the checks passed, in 2 of \d+ builds\. \((export-csv, import-contacts|import-contacts, export-csv)\) \[first-attempt-criteria\]$/,
   )
   expect(lines.slice(2, 4).sort()).toEqual([
     "  export-csv: SyntaxError: Named export 'parse' not found",

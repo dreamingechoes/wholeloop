@@ -25,10 +25,13 @@ const approvalsNote = (run: StatusRun) =>
   run.approvals && run.approvals !== 'spec-and-result' ? ` (approvals: ${run.approvals})` : ''
 
 // A plan that continues a released change says so while it is being planned and built (#97).
+// So does one that adopts a lesson into the repository's guidance (#117).
 const afterNote = (run: StatusRun) =>
   run.after
     ? ` (${run.after.decision === 'iterate' ? 'iterates on' : 'removes'} ${run.after.slug})`
-    : ''
+    : run.lesson
+      ? ` (adopts lesson ${run.lesson.id})`
+      : ''
 
 export function describe(run: StatusRun): string {
   const failing = run.lastCheck?.checks.filter((check) => !check.passed).map((check) => check.name)

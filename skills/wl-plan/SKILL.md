@@ -17,12 +17,13 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
 1. Name the work: a 2 to 5 word English kebab-case slug saying what changes, and its type (feat,
    fix, refactor, perf, docs, test, build, ci or chore). Add `--issue <n>` only if the person named
-   one, and `--after <earlier-slug>` when the idea follows a `/wl-learn` iterate or remove:
+   one, `--after <earlier-slug>` when the idea follows a `/wl-learn` iterate or remove, and
+   `--lesson <id>` to adopt a lesson as a guidance line (its spec cites the lesson's evidence):
 
    `wl plan start <slug> --type <type> "<the idea>"`
 
-   It prints the spec path, branch, checks, guidance file, issue, the earlier decision with
-   `--after`, and lessons from earlier builds here. With no checks, ask what proves the work:
+   It prints the spec path, branch, checks, guidance file, issue, earlier decision or adopted
+   lesson, and lessons from earlier builds here. With no checks, ask what proves the work:
 
    `wl config add-check <name> "<command>"`
 
@@ -67,8 +68,7 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    Write three to seven criteria, each ending with one of those `checked by` forms. Leave Open
    questions empty: ask the person instead. No `<placeholder>` may remain outside code spans.
 
-5. Show the person the spec and ask them to approve it or ask for changes, then apply their
-   changes and show it again. If `wl plan start` printed `Approvals: none`, skip this step.
+5. Show the person the spec; apply what they ask and show it again (skip with `Approvals: none`).
 
 6. When they approve, or at once with `Approvals: none`, run `wl plan approve <slug>`. If it lists
    problems, fix them, show the person what changed, and run it again. Then tell the person the
