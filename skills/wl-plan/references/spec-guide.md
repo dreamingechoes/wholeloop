@@ -1,8 +1,7 @@
 # Writing a spec that holds
 
 A spec is the contract for the build, the checks and the review. A good one is short, says what
-changes for the user or the code, and lets anyone tell pass from fail for each criterion. Read
-this before writing the spec.
+changes for the user or the code, and lets anyone tell pass from fail for each criterion.
 
 ## The repository comes first
 
@@ -21,7 +20,9 @@ build does not have to rediscover what you found by reading.
 
 ## Acceptance criteria
 
-Three to seven criteria. More than seven usually means two pieces of work: split them.
+Three to seven criteria. More than seven usually means two pieces of work: split them. A guidance
+line adopted from a lesson needs only one per file it changes, checked by a plain search for the
+line, and the person reading it in place: the project's own checks cover the rest.
 
 Each criterion is **one observable behaviour**. A reader must tell pass from fail without
 asking you what you meant.
@@ -29,7 +30,6 @@ asking you what you meant.
 | Weak | Strong |
 | --- | --- |
 | Titles are handled correctly | `'a  b'` becomes `'a b'` |
-| It is fast | Listing 10,000 entries takes under 200 ms |
 | Errors are handled | An unreadable data file prints its path and exits with 1 |
 | The UI looks good | The reading time sits on the date's line below 1280px wide |
 

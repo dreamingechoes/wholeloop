@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { parseSpec } from '../../src/plan/spec.js'
+import { nextLine } from '../../src/release/command.js'
 import { releaseNotes } from '../../src/release/notes.js'
 import { findRun } from '../../src/state/runs.js'
 import { appendEvent, newRunId } from '../../src/state/store.js'
@@ -85,6 +86,18 @@ describe('wl plan start --lesson', () => {
     expect(
       await run(['plan', 'start', NEXT, '--type', 'feat', '--lesson', 'own-check', 'G'], io()),
     ).toBe(2)
+  })
+})
+
+describe('release of a lesson run', () => {
+  it('points to wl lessons, while other runs keep /wl-learn', () => {
+    const lesson = { id: 'own-check', finding: FINDING, runs: ['export-csv'] }
+    expect(nextLine({ slug: 'cents-guidance', lesson })).toBe(
+      'Next: wl lessons follows whether builds after this merge repeat the lesson.',
+    )
+    expect(nextLine({ slug: 'export-csv', lesson: null })).toBe(
+      'Next: once the change has had time to show its effect, /wl-learn export-csv',
+    )
   })
 })
 

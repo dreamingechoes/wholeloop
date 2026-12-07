@@ -68,6 +68,16 @@ function repositoryState(root: string, branch: string, last: string | null): Rep
   }
 }
 
+/**
+ * What follows a release. A run that adopts a lesson is judged by whether later builds repeat
+ * it, which wl lessons follows (#118), not by a success check of its own (#132).
+ */
+export function nextLine(run: Pick<RunState, 'slug' | 'lesson'>): string {
+  return run.lesson
+    ? 'Next: wl lessons follows whether builds after this merge repeat the lesson.'
+    : `Next: once the change has had time to show its effect, /wl-learn ${run.slug}`
+}
+
 export const releaseCommand: Command = {
   summary: 'Record that a build was merged, and write its release notes',
   usage: [USAGE],
@@ -171,7 +181,7 @@ export const releaseCommand: Command = {
               ]
             : []),
           ...repositoryLines(repository, merge.commit),
-          `Next: once the change has had time to show its effect, /wl-learn ${run.slug}`,
+          nextLine(run),
         ].join('\n'),
       )
     return EXIT.ok
