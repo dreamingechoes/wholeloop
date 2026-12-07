@@ -3,12 +3,35 @@
 // lesson is kept only if the person finds it helps (#88).
 import type { RunState } from '../state/project.js'
 
+export type Pattern =
+  | 'first-attempt'
+  | 'first-attempt-criteria'
+  | 'unverified-tests'
+  | 'out-of-attempts'
+  | 'failing-base'
+  | 'sent-back'
+
 export interface Lesson {
-  pattern: 'first-attempt' | 'unverified-tests' | 'out-of-attempts' | 'failing-base'
+  pattern: Pattern
   finding: string
   /** The builds that show it, by slug. */
   runs: string[]
+  /** Evidence worth reading in full, such as the person's own words after release. */
+  details?: string[]
   suggestion: string
+}
+
+/**
+ * What findLessons looks for, in its order, so an empty result can say what was checked (#96):
+ * "nothing recurs" means little unless the person knows what was looked for.
+ */
+export const LOOKED_FOR: Record<Pattern, string> = {
+  'first-attempt': 'checks failing first',
+  'first-attempt-criteria': 'criteria failing first',
+  'unverified-tests': 'criteria wl could not verify',
+  'out-of-attempts': 'builds out of attempts or followed up',
+  'failing-base': 'a failing base',
+  'sent-back': 'changes sent back after release',
 }
 
 /** A pattern is a lesson only when it recurs in at least this many builds. */
@@ -38,6 +61,27 @@ export function findLessons(runs: readonly RunState[]): Lesson[] {
         runs: slugs(shown),
         suggestion: `Run ${name} while implementing, before wl check --for, so no attempt is spent on it. If it is slow, a quicker check for the same rule would help.`,
       })
+
+  // A first attempt that passed the checks but failed a criterion. With a failing check the
+  // criteria often fail as a consequence, so those attempts are left to the pattern above. The
+  // failing command is not named: each spec keeps its scripts in its own folder, so commands
+  // from different builds never match even when they fail for the same reason.
+  const criteriaFirst = builds.filter((run) => {
+    const first = run.history.find((entry) => entry.followUp === 0 && entry.attempt === 1)
+    return (
+      first?.passed === false &&
+      first.failing.length > 0 &&
+      first.failing.every((name) => name.startsWith('criterion '))
+    )
+  })
+  if (criteriaFirst.length >= RECUR)
+    lessons.push({
+      pattern: 'first-attempt-criteria',
+      finding: `A criterion failed on the first attempt while the checks passed, in ${share(criteriaFirst)}.`,
+      runs: slugs(criteriaFirst),
+      suggestion:
+        'Run each criterion command while implementing, before wl check --for, so a mistake in the change or in the command itself costs no attempt.',
+    })
 
   const unverified = builds.filter((run) =>
     (run.lastCheck?.criteria ?? []).some(
@@ -79,16 +123,51 @@ export function findLessons(runs: readonly RunState[]): Lesson[] {
       suggestion: 'Fix the base first, in a change of its own, so builds start from green.',
     })
   }
+  // The person's decision after release is the most direct evidence there is: a change sent back
+  // shows what neither the spec nor the checks caught before the merge.
+  const sentBack = runs.filter(
+    (run) => run.learned?.decision === 'iterate' || run.learned?.decision === 'remove',
+  )
+  const decided = runs.filter((run) => run.learned !== null).length
+  if (sentBack.length >= RECUR)
+    lessons.push({
+      pattern: 'sent-back',
+      finding: `${sentBack.length} of ${decided} changes were sent back after release.`,
+      runs: slugs(sentBack),
+      details: sentBack.map(
+        (run) =>
+          `${run.slug}, ${run.learned?.decision}: ${run.learned?.note ?? 'no reason recorded'}`,
+      ),
+      suggestion:
+        'Read what the person noticed after release. A criterion checked by the person, or a line in the spec guide, could catch it before the merge.',
+    })
   return lessons
 }
 
-export function formatLessons(lessons: readonly Lesson[], builds: number, scope: string): string {
+/** How many builds and decisions after release the lessons were read from. */
+export function lessonCounts(runs: readonly RunState[]): { builds: number; decisions: number } {
+  return {
+    builds: runs.filter((run) => run.branch !== null).length,
+    decisions: runs.filter((run) => run.learned !== null).length,
+  }
+}
+
+export function formatLessons(
+  lessons: readonly Lesson[],
+  counts: { builds: number; decisions: number },
+  scope: string,
+): string {
+  const { builds, decisions } = counts
   if (!lessons.length)
-    return `No pattern recurs in at least ${RECUR} of the ${builds} builds ${scope} yet.`
+    return [
+      `No pattern recurs in at least ${RECUR} of the ${builds} builds ${scope} yet.`,
+      `Looked for, in ${builds} builds and ${decisions} ${decisions === 1 ? 'decision' : 'decisions'} after release: ${Object.values(LOOKED_FOR).join(', ')}.`,
+    ].join('\n')
   return [
     `Lessons from ${builds} builds ${scope}:`,
     ...lessons.flatMap((lesson) => [
       `- ${lesson.finding} (${lesson.runs.join(', ')})`,
+      ...(lesson.details ?? []).map((detail) => `  ${detail}`),
       `  Suggestion: ${lesson.suggestion}`,
     ]),
     'Nothing was changed: act on a lesson only if it helps.',

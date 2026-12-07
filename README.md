@@ -29,8 +29,10 @@ Early development; not published yet. Plans, decisions and progress live in the
 6. Once the change has had time to show its effect, `/wl-learn <slug>` checks what the spec's
    `## Success` section names and records the person's decision: keep, iterate or remove.
 7. `wl lessons` (or `/wl-learn` without a slug) reports patterns that recur across recorded
-   runs, such as a check that keeps failing first, each with its evidence and a suggestion. It
-   changes nothing.
+   runs, each with its evidence and a suggestion: checks or criteria that keep failing on the
+   first attempt, criteria `wl` cannot verify, builds that run out of attempts or need
+   follow-ups, a base that already fails, and changes the person sent back after release, with
+   their reasons. When nothing recurs, it says what it looked for. It changes nothing.
 8. `wl status` shows where every piece of work is.
 
 `wl <command> --help` shows how each command is used.
