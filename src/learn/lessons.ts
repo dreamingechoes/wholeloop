@@ -40,9 +40,13 @@ export const LOOKED_FOR: Record<Pattern, string> = {
 }
 
 /** A pattern is a lesson only when it recurs in at least this many builds. */
-const RECUR = 2
+export const RECUR = 2
 
-export function findLessons(runs: readonly RunState[]): Lesson[] {
+/**
+ * The lessons the runs show. recur is how many builds make a pattern a lesson; following an adopted
+ * lesson (#118) asks for 1, to name every build that repeated it.
+ */
+export function findLessons(runs: readonly RunState[], recur = RECUR): Lesson[] {
   const builds = runs.filter((run) => run.branch !== null)
   const total = builds.length
   const share = (shown: RunState[]) => `${shown.length} of ${total} builds`
@@ -59,7 +63,7 @@ export function findLessons(runs: readonly RunState[]): Lesson[] {
         firstFailures.set(name, [...(firstFailures.get(name) ?? []), run])
   }
   for (const [name, shown] of [...firstFailures].sort(([a], [b]) => a.localeCompare(b)))
-    if (shown.length >= RECUR)
+    if (shown.length >= recur)
       lessons.push({
         id: `first-attempt:${name}`,
         pattern: 'first-attempt',
@@ -82,7 +86,7 @@ export function findLessons(runs: readonly RunState[]): Lesson[] {
       first.failing.every((name) => name.startsWith('criterion '))
     )
   })
-  if (criteriaFirst.length >= RECUR)
+  if (criteriaFirst.length >= recur)
     lessons.push({
       id: 'first-attempt-criteria',
       pattern: 'first-attempt-criteria',
@@ -101,7 +105,7 @@ export function findLessons(runs: readonly RunState[]): Lesson[] {
   // A build that fixed its own check may have passed every attempt, so this reads the notes the
   // agent recorded rather than the attempts (#116).
   const ownCheck = builds.filter((run) => run.notes.length > 0)
-  if (ownCheck.length >= RECUR)
+  if (ownCheck.length >= recur)
     lessons.push({
       id: 'own-check',
       pattern: 'own-check',
@@ -117,7 +121,7 @@ export function findLessons(runs: readonly RunState[]): Lesson[] {
       (criterion) => criterion.status === 'unverified' && criterion.evidence.includes('by name'),
     ),
   )
-  if (unverified.length >= RECUR)
+  if (unverified.length >= recur)
     lessons.push({
       id: 'unverified-tests',
       pattern: 'unverified-tests',
@@ -128,7 +132,7 @@ export function findLessons(runs: readonly RunState[]): Lesson[] {
     })
 
   const strained = builds.filter((run) => run.phase === 'blocked' || run.followUp > 0)
-  if (strained.length >= RECUR)
+  if (strained.length >= recur)
     lessons.push({
       id: 'out-of-attempts',
       pattern: 'out-of-attempts',
@@ -139,7 +143,7 @@ export function findLessons(runs: readonly RunState[]): Lesson[] {
     })
 
   const failingBase = builds.filter((run) => run.baseline?.passed === false)
-  if (failingBase.length >= RECUR) {
+  if (failingBase.length >= recur) {
     const checks = [
       ...new Set(
         failingBase.flatMap((run) =>
@@ -161,7 +165,7 @@ export function findLessons(runs: readonly RunState[]): Lesson[] {
     (run) => run.learned?.decision === 'iterate' || run.learned?.decision === 'remove',
   )
   const decided = runs.filter((run) => run.learned !== null).length
-  if (sentBack.length >= RECUR)
+  if (sentBack.length >= recur)
     lessons.push({
       id: 'sent-back',
       pattern: 'sent-back',
@@ -213,20 +217,24 @@ export function lessonCounts(runs: readonly RunState[]): { builds: number; decis
   }
 }
 
+/** The report: current lessons, or what was looked for, then the adopted ones (#118). */
 export function formatLessons(
   lessons: readonly Lesson[],
   counts: { builds: number; decisions: number },
   scope: string,
+  adopted: readonly string[] = [],
 ): string {
   const { builds, decisions } = counts
   if (!lessons.length)
     return [
       `No pattern recurs in at least ${RECUR} of the ${builds} builds ${scope} yet.`,
       `Looked for, in ${builds} builds and ${decisions} ${decisions === 1 ? 'decision' : 'decisions'} after release: ${Object.values(LOOKED_FOR).join(', ')}.`,
+      ...adopted,
     ].join('\n')
   return [
     `Lessons from ${builds} builds ${scope}:`,
     ...lessonLines(lessons),
+    ...adopted,
     'Nothing was changed: act on a lesson only if it helps.',
   ].join('\n')
 }

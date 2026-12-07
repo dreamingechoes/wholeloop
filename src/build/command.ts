@@ -19,7 +19,8 @@ import type { Command } from '../cli/commands.js'
 import { asRefusal, CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
-import { findLessons, startLines } from '../learn/lessons.js'
+import { followLessons } from '../learn/adopted.js'
+import { startLines } from '../learn/lessons.js'
 import { branchName, DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
 import { parseSpec } from '../plan/spec.js'
 import { specPath } from '../plan/workspace.js'
@@ -168,7 +169,7 @@ async function start(args: string[], io: Io): Promise<number> {
     approvals,
     verify,
     baseline: baseCheck?.baseline ?? null,
-    lessons: findLessons(listRuns(store, { repo: root })),
+    lessons: followLessons(listRuns(store, { repo: root })).current,
   }
   if (values.json) printJson(io, 'wholeloop/build-start@1', payload)
   else

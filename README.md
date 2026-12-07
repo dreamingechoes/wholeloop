@@ -59,6 +59,11 @@ Early development; not published yet. Plans, decisions and progress live in the
    starts a docs change that adopts it: the spec, the build, the review and the merge are the
    usual ones, so the guidance line is approved and can be undone like any other change. The
    run records the lesson and its builds, `wl status` shows it, and the release notes name it.
+   Once merged, `wl lessons` follows it under `Adopted:`, counting the builds in the repository
+   that started after the merge and those that repeated the pattern. With fewer than three it is
+   too early to tell; when two repeat it, the guidance has not helped yet, and the person can
+   revise it or remove it. An adopted lesson is not reported as current, nor printed when a plan
+   or a build starts, unless it recurs after the merge.
 8. `wl status` shows where every piece of work is.
 
 `wl <command> --help` shows how each command is used.

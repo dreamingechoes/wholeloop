@@ -60,6 +60,7 @@ const run: RunState = {
   },
   commit: 'commit',
   notes: [],
+  buildStartedAt: null,
   buildCommits: ['commit'],
   followUp: 0,
   committedTree: 'tree',
