@@ -67,6 +67,9 @@ export function withCheck(
 export const APPROVALS = ['spec-and-result', 'spec', 'none'] as const
 export type Approvals = (typeof APPROVALS)[number]
 
+/** Whether the loop goes on by itself between decision points (#140). */
+export const CHAIN = ['on', 'off'] as const
+
 /** How far the agent verifies beyond what wl records (#72). */
 export const VERIFY = ['criteria', 'standard', 'thorough'] as const
 export type Verify = (typeof VERIFY)[number]
@@ -110,6 +113,14 @@ export const SETTINGS = {
         ? { value: Number(value) }
         : { problem: 'limit must be a whole number of attempts, 1 or more.' },
   },
+  chain: {
+    default: 'on',
+    help: `one of ${CHAIN.join(', ')}`,
+    parse: (value: string): Parsed =>
+      (CHAIN as readonly string[]).includes(value)
+        ? { value }
+        : { problem: `chain must be one of ${CHAIN.join(', ')}.` },
+  },
 } as const
 export type SettingKey = keyof typeof SETTINGS
 export const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[]
@@ -150,6 +161,20 @@ export function approvalsLevel(config: Config | null): Approvals {
 /** How far the agent verifies beyond wl, as the repository set it, or the default. */
 export function verifyLevel(config: Config | null): Verify {
   return settingValues(config).find((setting) => setting.key === 'verify')?.value as Verify
+}
+
+/**
+ * Whether steps chain up to the next decision point (#140). A broken config reads as the default:
+ * wl check reports it, and the decision points themselves never move.
+ */
+export function chainOn(root: string): boolean {
+  try {
+    return (
+      settingValues(readConfig(root)).find((setting) => setting.key === 'chain')?.value === 'on'
+    )
+  } catch {
+    return SETTINGS.chain.default === 'on'
+  }
 }
 
 /** The default number of attempts a repository set, or null for wl's own default. */

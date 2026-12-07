@@ -301,7 +301,7 @@ describe('wl plan approve', () => {
     writeFileSync(file, ready(slug))
     const out = io()
     expect(await run(['plan', 'approve', slug], out)).toBe(0)
-    expect(out.stdout).toEqual([`Approved ${slug}. Next: /wl-build ${slug}`])
+    expect(out.stdout).toEqual([`Approved ${slug}. Next: build it now with /wl-build ${slug}.`])
     const text = readFileSync(file, 'utf8')
     expect(text).toMatch(
       /^---\nslug: collapse-spaces-in-titles\nstatus: approved\napproved: \d{4}-\d{2}-\d{2}\n---\n/,
@@ -312,7 +312,18 @@ describe('wl plan approve', () => {
     expect(readRunFile(store, runId, 'spec.md')).toBe(text)
     const again = io()
     expect(await run(['plan', 'approve', slug], again)).toBe(0)
-    expect(again.stdout).toEqual([`${slug} is already approved. Next: /wl-build ${slug}`])
+    expect(again.stdout).toEqual([
+      `${slug} is already approved. Next: build it now with /wl-build ${slug}.`,
+    ])
+  })
+
+  it('leaves the build to the person with chain off', async () => {
+    const { io, slug, file } = await started()
+    expect(await run(['config', 'set', 'chain', 'off'], io())).toBe(0)
+    writeFileSync(file, ready(slug))
+    const out = io()
+    expect(await run(['plan', 'approve', slug], out)).toBe(0)
+    expect(out.stdout).toEqual([`Approved ${slug}. Next: /wl-build ${slug}`])
   })
 
   it('gives a different hash when the body changes, but not when only the front matter does', () => {

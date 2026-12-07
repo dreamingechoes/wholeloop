@@ -4,10 +4,12 @@
 
 import { loadRun } from '../build/context.js'
 import { formatCriteria } from '../build/criteria.js'
+import { chainOn } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
+import { followNext } from '../state/next.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { checkSuccess } from './success.js'
 
@@ -63,7 +65,11 @@ export const learnCommand: Command = {
         : ['The spec says nothing about how to tell whether the change succeeded.']),
       decision
         ? // The note is the person's own words, so it is quoted as given rather than spliced into a sentence.
-          `Recorded: ${decision}.${values.note ? ` Reason: ${values.note}` : ''}`
+          [
+            `Recorded: ${decision}.${values.note ? ` Reason: ${values.note}` : ''}`,
+            // A slice's decision leads to the next slice of its initiative (#140).
+            ...(run.partOf ? [followNext(chainOn(root))] : []),
+          ].join('\n')
         : `Next: ask the person whether to keep the change, iterate on it or remove it, then run wl learn ${run.slug} --decision <keep|iterate|remove> --note "<why>"`,
     ]
     io.out(lines.join('\n'))

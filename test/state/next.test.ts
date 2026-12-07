@@ -168,6 +168,11 @@ describe('the release of a slice', () => {
         partOf: { run: 'r', slug: 'launch-newsletter' },
       }),
     ).toBe('Next: wl next')
+    // With chain on, the agent follows it in the same turn (#140).
+    const partOf = { run: 'r', slug: 'launch-newsletter' }
+    expect(nextLine({ slug: 'signup-form', lesson: null, partOf }, true)).toBe(
+      'Next: wl next, and follow it now.',
+    )
     expect(nextLine({ slug: 'trim-names', lesson: null, partOf: null })).toBe(
       'Next: once the change has had time to show its effect, /wl-learn trim-names',
     )
