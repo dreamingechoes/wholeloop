@@ -39,6 +39,8 @@ commands.
    - **The repository's conventions.** Naming, structure, error handling or tests that do not
      match the code around them.
    - **Tests that would not catch a regression.**
+   - **Checks that prove less than their line.** A criterion or Success line whose test or
+     command checks only part of what the line states; name the part left unchecked.
 
 4. Report each problem you can point to, most serious first, in exactly this form:
 
