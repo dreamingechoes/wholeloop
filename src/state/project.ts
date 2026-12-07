@@ -79,6 +79,8 @@ export interface RunState {
   merge: { commit: string; at: string } | null
   /** The person's decision after release, once wl learn recorded it (#90). */
   learned: { decision: string; note: string | null } | null
+  /** When the build started, so builds can be placed before or after a merge (#118). */
+  buildStartedAt: string | null
   updatedAt: string
 }
 
@@ -108,6 +110,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     baseline: null,
     commit: null,
     notes: [],
+    buildStartedAt: null,
     buildCommits: [],
     committedTree: null,
     why: null,
@@ -126,6 +129,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.phase = 'approved'
         break
       case 'build.started':
+        state.buildStartedAt = event.at
         state.branch = event.branch
         state.base = event.base
         state.limit = event.limit

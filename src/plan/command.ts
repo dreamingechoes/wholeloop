@@ -12,7 +12,8 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
-import { findLessons, type Lesson, startLines } from '../learn/lessons.js'
+import { followLessons } from '../learn/adopted.js'
+import { type Lesson, startLines } from '../learn/lessons.js'
 import { remoteUrl } from '../shared/git.js'
 import type { AdoptedLesson, AfterRun } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
@@ -75,7 +76,7 @@ async function start(args: string[], io: Io): Promise<number> {
     )
   const store = storeRoot(io.env)
   const earlier = values.after === undefined ? null : earlierRun(store, root, values.after)
-  const lessons = findLessons(listRuns(store, { repo: root }))
+  const lessons = followLessons(listRuns(store, { repo: root })).current
   const adopted = values.lesson === undefined ? null : currentLesson(lessons, values.lesson)
   workDir(root)
   // Only the folder is reserved: the agent writes the spec in one go from the template in the

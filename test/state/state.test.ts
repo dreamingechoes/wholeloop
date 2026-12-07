@@ -225,6 +225,7 @@ describe('wl status', () => {
         'baseline',
         'branch',
         'buildCommits',
+        'buildStartedAt',
         'commit',
         'committedTree',
         'followUp',
