@@ -48,6 +48,10 @@ export function releaseNotes({
           '',
         ]
       : []),
+    // A guidance change says which lesson it adopts, so the line's origin stays visible (#117).
+    ...(run.lesson
+      ? [`Adopts the lesson: ${run.lesson.finding} Seen in ${run.lesson.runs.join(', ')}.`, '']
+      : []),
     run.why ?? spec.sections.get('Goal') ?? '',
     '',
     `Merged as ${merge.commit.slice(0, 7)} on ${merge.at.slice(0, 10)}: ${url}${run.issue ? `. Closes #${run.issue}.` : ''}`,

@@ -12,9 +12,9 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
-import { findLessons, startLines } from '../learn/lessons.js'
+import { findLessons, type Lesson, startLines } from '../learn/lessons.js'
 import { remoteUrl } from '../shared/git.js'
-import type { AfterRun } from '../state/events.js'
+import type { AdoptedLesson, AfterRun } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import { findRun, latestBaseline, listRuns } from '../state/runs.js'
 import { appendEvent, newRunId, registerRepo, writeRunFile } from '../state/store.js'
@@ -31,7 +31,7 @@ import { approvalProblems, bodyHash, parseSpec, withFrontMatter } from './spec.j
 import { specPath, workDir } from './workspace.js'
 
 const START_USAGE =
-  'wl plan start <slug> [--type <type>] [--issue <n>] [--after <slug>] "<idea>" [--json]'
+  'wl plan start <slug> [--type <type>] [--issue <n>] [--after <slug>] [--lesson <id>] "<idea>" [--json]'
 const USAGE = `${START_USAGE} | wl plan approve <slug> [--json]`
 
 async function start(args: string[], io: Io): Promise<number> {
@@ -41,6 +41,7 @@ async function start(args: string[], io: Io): Promise<number> {
       type: { type: 'string' },
       issue: { type: 'string' },
       after: { type: 'string' },
+      lesson: { type: 'string' },
       json: { type: 'boolean' },
     },
     START_USAGE,
@@ -51,8 +52,14 @@ async function start(args: string[], io: Io): Promise<number> {
   const badSlug = slugProblem(slug)
   if (badSlug) throw usageError(badSlug, START_USAGE)
   if (!idea) throw usageError('Describe the idea in quotes after the slug.', START_USAGE)
-  const workType = values.type ?? 'feat'
+  // A lesson becomes a line of the repository's guidance, which is documentation (#117).
+  const workType = values.type ?? (values.lesson === undefined ? 'feat' : 'docs')
   if (!isWorkType(workType)) throw usageError(typeProblem(workType) ?? '', START_USAGE)
+  if (values.lesson !== undefined && workType !== 'docs')
+    throw usageError(
+      'A lesson run changes the repository guidance, so its type is docs: drop --type or use --type docs.',
+      START_USAGE,
+    )
   const issue = values.issue === undefined ? null : parseIssue(values.issue)
   if (values.issue !== undefined && issue === null)
     throw usageError('The issue must be a positive number, such as --issue 42.', START_USAGE)
@@ -68,6 +75,8 @@ async function start(args: string[], io: Io): Promise<number> {
     )
   const store = storeRoot(io.env)
   const earlier = values.after === undefined ? null : earlierRun(store, root, values.after)
+  const lessons = findLessons(listRuns(store, { repo: root }))
+  const adopted = values.lesson === undefined ? null : currentLesson(lessons, values.lesson)
   workDir(root)
   // Only the folder is reserved: the agent writes the spec in one go from the template in the
   // skill, because a client must read an existing file before replacing it, which costs a call.
@@ -82,6 +91,7 @@ async function start(args: string[], io: Io): Promise<number> {
     workType,
     issue,
     ...(earlier ? { after: earlier.after } : {}),
+    ...(adopted ? { lesson: adopted } : {}),
   })
   // Copied next to the spec so the agent reads it like any file of the work, and into the store
   // so the record keeps what the plan started from.
@@ -114,7 +124,6 @@ async function start(args: string[], io: Io): Promise<number> {
   const baseline = latestBaseline(store, root)
     ? latestBaseline(store, root, workingTree(root))
     : null
-  const lessons = findLessons(listRuns(store, { repo: root }))
   if (values.json) {
     printJson(io, 'wholeloop/plan-start@1', {
       run,
@@ -130,6 +139,7 @@ async function start(args: string[], io: Io): Promise<number> {
       issueFile,
       issueProblem: read && 'problem' in read ? read.problem : null,
       after: earlier ? { ...earlier.after, note: earlier.note } : null,
+      lesson: adopted,
       proposeSuccess: workType === 'feat',
       lessons,
     })
@@ -148,6 +158,7 @@ async function start(args: string[], io: Io): Promise<number> {
         ? [`Issue: ${relative(io.cwd, issueFile) || issueFile} (#${issue}, ${read.title})`]
         : []),
       ...(earlier ? [describeAfter(earlier.after, earlier.note)] : []),
+      ...(adopted ? [`Adopts lesson: ${adopted.finding} (${adopted.runs.join(', ')})`] : []),
       ...(read && 'problem' in read
         ? [
             `Issue: #${issue} could not be read: ${read.problem}. Ask the person for its criteria, or plan from the idea.`,
@@ -168,6 +179,21 @@ async function start(args: string[], io: Io): Promise<number> {
     ].join('\n'),
   )
   return EXIT.ok
+}
+
+/**
+ * The lesson a plan adopts (#117). Only a lesson wl reports now can be adopted, so the record holds
+ * the evidence the person saw, never a pattern that stopped recurring or was mistyped.
+ */
+function currentLesson(lessons: readonly Lesson[], id: string): AdoptedLesson {
+  const lesson = lessons.find((candidate) => candidate.id === id)
+  if (!lesson)
+    throw new CliError(
+      `${id} is not a current lesson for this repository.`,
+      EXIT.refused,
+      'run wl lessons to see the current ones and their ids, or plan without --lesson.',
+    )
+  return { id: lesson.id, finding: lesson.finding, runs: lesson.runs }
 }
 
 /**

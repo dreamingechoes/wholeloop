@@ -30,6 +30,8 @@ export type RunEvent = Base &
         issue?: number | null
         // The released run this plan iterates on or removes, after its learn decision (#97).
         after?: AfterRun
+        // The lesson this plan adopts into the repository's guidance (#117).
+        lesson?: AdoptedLesson
       }
     | { type: 'plan.approved'; hash: string; workType?: WorkType; issue?: number | null }
     | {
@@ -102,6 +104,14 @@ export interface AfterRun {
   run: string
   slug: string
   decision: 'iterate' | 'remove'
+}
+
+/** A lesson a plan adopts, as wl lessons reported it when the plan started (#117). */
+export interface AdoptedLesson {
+  /** The lesson's id: its pattern, and for a check failing first, the check's name too. */
+  id: string
+  finding: string
+  runs: string[]
 }
 
 /** The fields a caller supplies; the store fills in schema, time, run and repository. */

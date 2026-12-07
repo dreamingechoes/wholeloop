@@ -14,6 +14,8 @@ export type Pattern =
   | 'sent-back'
 
 export interface Lesson {
+  /** What --lesson names: the pattern, plus the check's name for a check failing first (#117). */
+  id: string
   pattern: Pattern
   finding: string
   /** The builds that show it, by slug. */
@@ -59,6 +61,7 @@ export function findLessons(runs: readonly RunState[]): Lesson[] {
   for (const [name, shown] of [...firstFailures].sort(([a], [b]) => a.localeCompare(b)))
     if (shown.length >= RECUR)
       lessons.push({
+        id: `first-attempt:${name}`,
         pattern: 'first-attempt',
         finding: `The check ${name} failed on the first attempt in ${share(shown)}.`,
         runs: slugs(shown),
@@ -81,6 +84,7 @@ export function findLessons(runs: readonly RunState[]): Lesson[] {
   })
   if (criteriaFirst.length >= RECUR)
     lessons.push({
+      id: 'first-attempt-criteria',
       pattern: 'first-attempt-criteria',
       finding: `A criterion failed on the first attempt while the checks passed, in ${share(criteriaFirst)}.`,
       runs: slugs(criteriaFirst),
@@ -99,6 +103,7 @@ export function findLessons(runs: readonly RunState[]): Lesson[] {
   const ownCheck = builds.filter((run) => run.notes.length > 0)
   if (ownCheck.length >= RECUR)
     lessons.push({
+      id: 'own-check',
       pattern: 'own-check',
       finding: `A build had to fix its own check, in ${share(ownCheck)}.`,
       runs: slugs(ownCheck),
@@ -114,6 +119,7 @@ export function findLessons(runs: readonly RunState[]): Lesson[] {
   )
   if (unverified.length >= RECUR)
     lessons.push({
+      id: 'unverified-tests',
       pattern: 'unverified-tests',
       finding: `Test criteria could not be verified in ${share(unverified)}, because the checks do not print test names.`,
       runs: slugs(unverified),
@@ -124,6 +130,7 @@ export function findLessons(runs: readonly RunState[]): Lesson[] {
   const strained = builds.filter((run) => run.phase === 'blocked' || run.followUp > 0)
   if (strained.length >= RECUR)
     lessons.push({
+      id: 'out-of-attempts',
       pattern: 'out-of-attempts',
       finding: `${share(strained)} ran out of attempts or needed a follow-up.`,
       runs: slugs(strained),
@@ -141,6 +148,7 @@ export function findLessons(runs: readonly RunState[]): Lesson[] {
       ),
     ].sort()
     lessons.push({
+      id: 'failing-base',
       pattern: 'failing-base',
       finding: `The base already failed ${checks.join(', ')} before ${share(failingBase)}.`,
       runs: slugs(failingBase),
@@ -155,6 +163,7 @@ export function findLessons(runs: readonly RunState[]): Lesson[] {
   const decided = runs.filter((run) => run.learned !== null).length
   if (sentBack.length >= RECUR)
     lessons.push({
+      id: 'sent-back',
       pattern: 'sent-back',
       finding: `${sentBack.length} of ${decided} changes were sent back after release.`,
       runs: slugs(sentBack),
@@ -182,7 +191,7 @@ function whatFailed(evidence: string[]): string | null {
 /** The lessons as lines: each finding, its details and its suggestion. */
 export function lessonLines(lessons: readonly Lesson[]): string[] {
   return lessons.flatMap((lesson) => [
-    `- ${lesson.finding} (${lesson.runs.join(', ')})`,
+    `- ${lesson.finding} (${lesson.runs.join(', ')}) [${lesson.id}]`,
     ...(lesson.details ?? []).map((detail) => `  ${detail}`),
     `  Suggestion: ${lesson.suggestion}`,
   ])

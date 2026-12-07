@@ -52,7 +52,13 @@ Early development; not published yet. Plans, decisions and progress live in the
    their reasons. When nothing recurs, it says what it looked for. It changes nothing. The same
    lessons, for the current repository only, end the output of `wl plan start` and
    `wl build start`, so the next spec and build can avoid them. When criteria kept failing
-   first, the lesson shows what each build's failing command printed.
+   first, the lesson shows what each build's failing command printed, or the build's own note.
+
+   A lesson about something the repository always does belongs in its guidance. Each lesson
+   ends with its id in brackets, such as `[own-check]`, and `wl plan start <slug> --lesson <id>`
+   starts a docs change that adopts it: the spec, the build, the review and the merge are the
+   usual ones, so the guidance line is approved and can be undone like any other change. The
+   run records the lesson and its builds, `wl status` shows it, and the release notes name it.
 8. `wl status` shows where every piece of work is.
 
 `wl <command> --help` shows how each command is used.

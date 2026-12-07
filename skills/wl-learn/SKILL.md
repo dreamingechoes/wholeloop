@@ -53,8 +53,14 @@ When the person runs `/wl-learn` without a slug, read the patterns across their 
 `wl lessons`
 
 Show each lesson with its evidence and its suggestion, and ask which, if any, they want to act
-on. For each one they choose, say the command or the change it needs, such as a setting, a
-check to declare or a line for a spec, and let them decide. Apply nothing yourself.
+on. For each one they choose, say the command or the change it needs, such as a setting or a
+check to declare, and let them decide. Apply nothing yourself.
+
+When a lesson is about something the repository always does, the fix is a line in its guidance:
+the guidance file `wl plan start` reports, or `AGENTS.md` when there is none. Propose the exact
+line and the file. If the person agrees, the next step is a plan that adopts the lesson, named by
+the id in brackets after its builds: `/wl-plan` with `--lesson <id>`, which records the lesson
+and its evidence, and makes the change reviewable and reversible like any other.
 
 ## Do not
 

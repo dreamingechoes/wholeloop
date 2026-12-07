@@ -122,7 +122,7 @@ describe('findLessons', () => {
     expect(formatLessons(lessons, { builds: 3, decisions: 0 }, 'in this repository')).toBe(
       [
         'Lessons from 3 builds in this repository:',
-        '- The check lint failed on the first attempt in 2 of 3 builds. (a, b)',
+        '- The check lint failed on the first attempt in 2 of 3 builds. (a, b) [first-attempt:lint]',
         '  Suggestion: Run lint while implementing, before wl check --for, so no attempt is spent on it. If it is slow, a quicker check for the same rule would help.',
         'Nothing was changed: act on a lesson only if it helps.',
       ].join('\n'),
@@ -140,7 +140,7 @@ describe('findLessons', () => {
     ).toBe(
       [
         'Lessons from 3 builds in this repository:',
-        '- 2 of 3 changes were sent back after release. (a, b)',
+        '- 2 of 3 changes were sent back after release. (a, b) [sent-back]',
         '  a, iterate: The export drops the last row.',
         '  b, remove: no reason recorded',
         '  Suggestion: Read what the person noticed after release. A criterion checked by the person, or a line in the spec guide, could catch it before the merge.',
@@ -235,7 +235,7 @@ describe('builds that fixed their own check (#116)', () => {
     expect(formatLessons(findLessons(runs), lessonCounts(runs), 'in this repository')).toBe(
       [
         'Lessons from 3 builds in this repository:',
-        '- A build had to fix its own check, in 2 of 3 builds. (export-csv, import-contacts)',
+        '- A build had to fix its own check, in 2 of 3 builds. (export-csv, import-contacts) [own-check]',
         '  export-csv: Prices are stored in cents, so compare them as integers.',
         '  import-contacts: Fixture dates are UTC, so compare them unconverted.',
         '  Suggestion: Add what these notes say about the repository to its guidance, so the next spec and build start from it.',
