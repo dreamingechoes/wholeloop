@@ -4,6 +4,7 @@
 import { quoted } from '../build/criteria.js'
 import { criterionLines, parseCriterion } from '../plan/criteria.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
+import { evidenceLine } from '../shared/evidence.js'
 import { runCommand } from '../shared/process.js'
 import type { CriterionResult } from '../state/events.js'
 
@@ -40,7 +41,7 @@ export async function checkSuccess(
           env: { ...options.env, CI: '1', NO_COLOR: '1', FORCE_COLOR: '0' },
           timeoutMs: options.timeoutMs,
         })
-        const last = result.output.trim().split('\n').at(-1)?.trim()
+        const last = evidenceLine(result.output)
         parts.push(
           result.exitCode === 0
             ? { status: 'passed', evidence: `command ${quoted(check.command)} exited 0` }

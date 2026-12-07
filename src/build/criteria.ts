@@ -5,6 +5,7 @@ import type { CheckReport } from '../check/run.js'
 import { findTest, testResults } from '../check/tests.js'
 import { type CriterionCheck, criterionLines, parseCriterion } from '../plan/criteria.js'
 import { parseSpec } from '../plan/spec.js'
+import { evidenceLine } from '../shared/evidence.js'
 import { runCommand } from '../shared/process.js'
 import type { CriterionResult, CriterionStatus } from '../state/events.js'
 
@@ -131,7 +132,7 @@ async function verifyCommand(
     }
   if (result.exitCode === 0)
     return { status: 'passed', evidence: `command ${quoted(command)} exited 0 in ${seconds}` }
-  const last = result.output.trim().split('\n').at(-1)?.trim()
+  const last = evidenceLine(result.output)
   return {
     status: 'failed',
     evidence: `command ${quoted(command)} exited ${result.exitCode}${last ? `: ${last.slice(0, 160)}` : ''}`,
