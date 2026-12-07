@@ -1,0 +1,174 @@
+// wl next: the one thing to do next in this repository, and the command for it (#139). Every run's
+// phase and every approved initiative's slices are recorded, so the answer is read, not guessed.
+import { requireRoot } from '../check/command.js'
+import { parse } from '../cli/args.js'
+import type { Command } from '../cli/commands.js'
+import { EXIT } from '../cli/errors.js'
+import { printJson } from '../cli/output.js'
+import { sliceRuns } from '../plan/initiative.js'
+import { parseSpec, SUCCESS } from '../plan/spec.js'
+import { storeRoot } from './location.js'
+import type { RunState } from './project.js'
+import { listRuns } from './runs.js'
+import { readRunFile } from './store.js'
+
+const USAGE = 'wl next [--json]'
+
+export type NextKind = 'plan' | 'build' | 'pr' | 'release' | 'learn' | 'slice' | 'idea'
+
+export interface NextAction {
+  kind: NextKind
+  /** The run or slice the action is about; null when there is nothing in progress. */
+  slug: string | null
+  text: string
+  command: string
+}
+
+export interface Next {
+  action: NextAction
+  /** Other actions at the same level, which wl status lists. */
+  more: number
+  /** What those other actions are, for the line that counts them. */
+  label: string
+}
+
+/** Work not yet in review: finishing it comes before anything else. */
+function unfinished(run: RunState): NextAction | null {
+  const slug = run.slug
+  switch (run.phase) {
+    case 'planning':
+      return {
+        kind: 'plan',
+        slug,
+        text: `${slug} is being planned: finish its ${run.kind === 'initiative' ? 'initiative' : 'spec'} and ask the person to approve it.`,
+        command: `wl plan approve ${slug}`,
+      }
+    case 'approved':
+      return run.kind === 'initiative'
+        ? null
+        : {
+            kind: 'build',
+            slug,
+            text: `${slug} is approved and ready to build.`,
+            command: `/wl-build ${slug}`,
+          }
+    case 'building':
+      return { kind: 'build', slug, text: `${slug} is being built.`, command: `/wl-build ${slug}` }
+    case 'blocked':
+      return {
+        kind: 'build',
+        slug,
+        text: `${slug} reached its attempt limit: the person decides how to go on.`,
+        command: `/wl-build ${slug}`,
+      }
+    case 'committed':
+      return {
+        kind: 'pr',
+        slug,
+        text: run.pr
+          ? `${slug} has a follow-up commit for its pull request.`
+          : `${slug} is committed and needs its pull request.`,
+        command: `wl pr ${slug}`,
+      }
+    default:
+      return null
+  }
+}
+
+const oldest = (a: RunState, b: RunState) => a.updatedAt.localeCompare(b.updatedAt)
+
+/**
+ * The next action, from the runs of one repository. `hasSuccess` says whether a run's approved
+ * spec has a Success section, which only the stored spec can tell.
+ */
+export function nextAction(
+  runs: readonly RunState[],
+  hasSuccess: (run: RunState) => boolean,
+): Next {
+  const sorted = [...runs].sort(oldest)
+  const levels: { label: string; actions: NextAction[] }[] = [
+    { label: 'in progress', actions: sorted.flatMap((run) => unfinished(run) ?? []) },
+    {
+      label: 'in review',
+      actions: sorted
+        .filter((run) => run.phase === 'in review')
+        .map((run) => ({
+          kind: 'release' as const,
+          slug: run.slug,
+          text: `${run.slug} is in review at ${run.pr?.url ?? 'its pull request'}: once the person merges it, record the merge.`,
+          command: `wl release ${run.slug}`,
+        })),
+    },
+    {
+      label: 'waiting for a decision',
+      actions: sorted
+        .filter((run) => run.phase === 'released' && hasSuccess(run))
+        .map((run) => ({
+          kind: 'learn' as const,
+          slug: run.slug,
+          text: `${run.slug} is released, and its Success checks are waiting for the person's decision.`,
+          command: `/wl-learn ${run.slug}`,
+        })),
+    },
+    {
+      label: 'slices ready',
+      actions: sorted.flatMap((run) => {
+        if (run.kind !== 'initiative' || !run.slices) return []
+        const slices = sliceRuns(run, runs)
+        const index = slices.findIndex((item) => !item.run)
+        const item = slices[index]
+        // Slices land in order: the next one waits until every earlier one is merged.
+        if (!item || slices.slice(0, index).some((earlier) => !earlier.run?.merge)) return []
+        const { slug, type, delivers } = item.slice
+        return [
+          {
+            kind: 'slice' as const,
+            slug,
+            text: `Slice ${index + 1} of ${slices.length} of ${run.slug} is next: ${delivers.replace(/[.!?]*$/, '')}.`,
+            command: `/wl-plan --in ${run.slug} ${slug} (${type}): ${delivers}`,
+          },
+        ]
+      }),
+    },
+  ]
+  for (const level of levels) {
+    const [action, ...rest] = level.actions
+    if (action) return { action, more: rest.length, label: level.label }
+  }
+  return {
+    action: {
+      kind: 'idea',
+      slug: null,
+      text: 'Nothing is in progress here.',
+      command: '/wl-plan <idea>',
+    },
+    more: 0,
+    label: '',
+  }
+}
+
+export function formatNext(next: Next): string {
+  return [
+    next.action.text,
+    `  ${next.action.command}`,
+    ...(next.more ? [`${next.more} more ${next.label}: wl status lists them.`] : []),
+  ].join('\n')
+}
+
+export const nextCommand: Command = {
+  summary: 'Say what to do next in this repository, and the command for it',
+  usage: [USAGE],
+  async run(args, io) {
+    const { values } = parse(args, { json: { type: 'boolean' } }, USAGE)
+    const root = requireRoot(io.cwd)
+    const store = storeRoot(io.env)
+    const hasSuccess = (run: RunState) => {
+      const success = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '').sections.get(SUCCESS)
+      return Boolean(success?.trim())
+    }
+    const next = nextAction(listRuns(store, { repo: root }), hasSuccess)
+    if (values.json) printJson(io, 'wholeloop/next@1', { ...next.action, more: next.more })
+    else io.out(formatNext(next))
+    return EXIT.ok
+  },
+}

@@ -92,10 +92,10 @@ describe('wl plan start --lesson', () => {
 describe('release of a lesson run', () => {
   it('points to wl lessons, while other runs keep /wl-learn', () => {
     const lesson = { id: 'own-check', finding: FINDING, runs: ['export-csv'] }
-    expect(nextLine({ slug: 'cents-guidance', lesson })).toBe(
+    expect(nextLine({ slug: 'cents-guidance', lesson, partOf: null })).toBe(
       'Next: wl lessons follows whether builds after this merge repeat the lesson.',
     )
-    expect(nextLine({ slug: 'export-csv', lesson: null })).toBe(
+    expect(nextLine({ slug: 'export-csv', lesson: null, partOf: null })).toBe(
       'Next: once the change has had time to show its effect, /wl-learn export-csv',
     )
   })

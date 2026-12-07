@@ -10,6 +10,7 @@ import { lessonsCommand } from '../learn/lessons-command.js'
 import { planCommand } from '../plan/command.js'
 import { prCommand } from '../pr/command.js'
 import { releaseCommand } from '../release/command.js'
+import { nextCommand } from '../state/next.js'
 import { statusCommand } from '../state/status.js'
 import type { Io } from './io.js'
 
@@ -30,6 +31,7 @@ export const COMMANDS: Record<string, Command> = {
   install: installCommand,
   learn: learnCommand,
   lessons: lessonsCommand,
+  next: nextCommand,
   plan: planCommand,
   pr: prCommand,
   release: releaseCommand,

@@ -73,7 +73,9 @@ function repositoryState(root: string, branch: string, last: string | null): Rep
  * What follows a release. A run that adopts a lesson is judged by whether later builds repeat
  * it, which wl lessons follows (#118), not by a success check of its own (#132).
  */
-export function nextLine(run: Pick<RunState, 'slug' | 'lesson'>): string {
+export function nextLine(run: Pick<RunState, 'slug' | 'lesson' | 'partOf'>): string {
+  // A slice continues its initiative: wl next knows whether its learn step or the next slice is due.
+  if (run.partOf) return 'Next: wl next'
   return run.lesson
     ? 'Next: wl lessons follows whether builds after this merge repeat the lesson.'
     : `Next: once the change has had time to show its effect, /wl-learn ${run.slug}`
