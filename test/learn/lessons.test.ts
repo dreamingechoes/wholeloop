@@ -27,6 +27,9 @@ const failedFirst = (slug: string, failing: string[]) =>
     ],
   })
 
+const decided = (slug: string, decision: string, note: string | null = null) =>
+  build(slug, { phase: 'learned', learned: { decision, note } })
+
 const unverified = (slug: string) =>
   build(slug, {
     lastCheck: {
@@ -80,6 +83,31 @@ describe('findLessons', () => {
       [build('a', { branch: null }), failedFirst('b', ['lint'])],
       [],
     ],
+    [
+      'criteria failing first in two builds while the checks passed',
+      [failedFirst('a', ['criterion 1', 'criterion 2']), failedFirst('b', ['criterion 3'])],
+      ['first-attempt-criteria'],
+    ],
+    [
+      'criteria failing first in one build only',
+      [failedFirst('a', ['criterion 1']), build('b')],
+      [],
+    ],
+    [
+      'criteria failing first next to a failing check, left to the check',
+      [failedFirst('a', ['lint', 'criterion 1']), failedFirst('b', ['criterion 1'])],
+      [],
+    ],
+    [
+      'two changes sent back after release',
+      [decided('a', 'iterate', 'too close'), decided('b', 'remove')],
+      ['sent-back'],
+    ],
+    [
+      'one change sent back and one kept',
+      [decided('a', 'iterate', 'too close'), decided('b', 'keep')],
+      [],
+    ],
   ])('%s', (_name, runs, patterns) => {
     expect(findLessons(runs).map((lesson) => lesson.pattern)).toEqual(patterns)
   })
@@ -90,7 +118,7 @@ describe('findLessons', () => {
       failedFirst('b', ['lint']),
       build('c'),
     ])
-    expect(formatLessons(lessons, 3, 'in this repository')).toBe(
+    expect(formatLessons(lessons, { builds: 3, decisions: 0 }, 'in this repository')).toBe(
       [
         'Lessons from 3 builds in this repository:',
         '- The check lint failed on the first attempt in 2 of 3 builds. (a, b)',
@@ -98,8 +126,34 @@ describe('findLessons', () => {
         'Nothing was changed: act on a lesson only if it helps.',
       ].join('\n'),
     )
-    expect(formatLessons([], 1, 'in this repository')).toBe(
-      'No pattern recurs in at least 2 of the 1 builds in this repository yet.',
+  })
+
+  it("shows the person's reasons for changes sent back, on exact text", () => {
+    const runs = [
+      decided('a', 'iterate', 'The reading time runs up against the title.'),
+      decided('b', 'remove'),
+      decided('c', 'keep'),
+    ]
+    expect(
+      formatLessons(findLessons(runs), { builds: 3, decisions: 3 }, 'in this repository'),
+    ).toBe(
+      [
+        'Lessons from 3 builds in this repository:',
+        '- 2 of 3 changes were sent back after release. (a, b)',
+        '  a, iterate: The reading time runs up against the title.',
+        '  b, remove: no reason recorded',
+        '  Suggestion: Read what the person noticed after release. A criterion checked by the person, or a line in the spec guide, could catch it before the merge.',
+        'Nothing was changed: act on a lesson only if it helps.',
+      ].join('\n'),
+    )
+  })
+
+  it('says what it looked for when nothing recurs, on exact text', () => {
+    expect(formatLessons([], { builds: 6, decisions: 1 }, 'across every repository')).toBe(
+      [
+        'No pattern recurs in at least 2 of the 6 builds across every repository yet.',
+        'Looked for, in 6 builds and 1 decision after release: checks failing first, criteria failing first, criteria wl could not verify, builds out of attempts or followed up, a failing base, changes sent back after release.',
+      ].join('\n'),
     )
   })
 })
@@ -140,13 +194,26 @@ describe('wl lessons', () => {
     const io = () => memoryIo(here, { WHOLELOOP_HOME: store })
     const local = io()
     expect(await run(['lessons'], local)).toBe(0)
-    expect(local.stdout.join('\n')).toBe(
-      'No pattern recurs in at least 2 of the 1 builds in this repository yet.',
+    expect(local.stdout.join('\n')).toContain(
+      'No pattern recurs in at least 2 of the 1 builds in this repository yet.\nLooked for, in 1 builds and 0 decisions after release:',
     )
     const all = io()
     expect(await run(['lessons', '--all', '--json'], all)).toBe(0)
     const payload = JSON.parse(all.stdout.join(''))
-    expect(payload).toMatchObject({ schema: 'wholeloop/lessons@1', scope: 'all', builds: 3 })
+    expect(payload).toMatchObject({
+      schema: 'wholeloop/lessons@1',
+      scope: 'all',
+      builds: 3,
+      decisions: 0,
+      lookedFor: [
+        'first-attempt',
+        'first-attempt-criteria',
+        'unverified-tests',
+        'out-of-attempts',
+        'failing-base',
+        'sent-back',
+      ],
+    })
     expect(
       payload.lessons.map((lesson: { pattern: string; runs: string[] }) => [
         lesson.pattern,

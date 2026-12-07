@@ -7,7 +7,7 @@ import { printJson } from '../cli/output.js'
 import { repoRoot } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { listRuns } from '../state/runs.js'
-import { findLessons, formatLessons } from './lessons.js'
+import { findLessons, formatLessons, LOOKED_FOR, lessonCounts } from './lessons.js'
 
 const USAGE = 'wl lessons [--all] [--json]'
 
@@ -21,11 +21,16 @@ export const lessonsCommand: Command = {
     const all = values.all === true || root === null
     const runs = listRuns(storeRoot(io.env), all || !root ? {} : { repo: root })
     const lessons = findLessons(runs)
-    const builds = runs.filter((run) => run.branch !== null).length
+    const counts = lessonCounts(runs)
     if (values.json)
-      printJson(io, 'wholeloop/lessons@1', { scope: all ? 'all' : 'repository', builds, lessons })
+      printJson(io, 'wholeloop/lessons@1', {
+        scope: all ? 'all' : 'repository',
+        ...counts,
+        lookedFor: Object.keys(LOOKED_FOR),
+        lessons,
+      })
     else
-      io.out(formatLessons(lessons, builds, all ? 'across every repository' : 'in this repository'))
+      io.out(formatLessons(lessons, counts, all ? 'across every repository' : 'in this repository'))
     return EXIT.ok
   },
 }
