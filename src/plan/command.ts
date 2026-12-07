@@ -1,5 +1,5 @@
 // wl plan start | approve: create a spec for an idea and record the person's approval (#9).
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import { describeBaseline } from '../build/baseline.js'
@@ -14,12 +14,12 @@ import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { followLessons } from '../learn/adopted.js'
 import { type Lesson, startLines } from '../learn/lessons.js'
-import { remoteUrl } from '../shared/git.js'
+import { changedFiles, remoteUrl } from '../shared/git.js'
 import type { AdoptedLesson, AfterRun, Slice } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { findRun, latestBaseline, listRuns } from '../state/runs.js'
-import { appendEvent, newRunId, registerRepo, writeRunFile } from '../state/store.js'
+import { appendEvent, newRunId, readRunFile, registerRepo, writeRunFile } from '../state/store.js'
 import {
   initiativeProblems,
   type SliceOf,
@@ -29,6 +29,7 @@ import {
   sliceRuns,
 } from './initiative.js'
 import { readIssue } from './issue.js'
+import { type KeptCheck, keptCandidates, keptLines } from './kept.js'
 import {
   branchName,
   DEFAULT_BRANCH_PATTERN,
@@ -38,7 +39,7 @@ import {
   typeProblem,
 } from './naming.js'
 import { approvalProblems, bodyHash, parseSpec, withFrontMatter } from './spec.js'
-import { initiativePath, specPath, workDir } from './workspace.js'
+import { initiativePath, specPath, WORK_DIR, workDir } from './workspace.js'
 
 const START_USAGE =
   'wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--after <slug>] [--lesson <id>] [--in <initiative>] "<idea>" [--json]'
@@ -99,7 +100,9 @@ async function start(args: string[], io: Io): Promise<number> {
       `choose another slug, or ask the person whether ${folder} can be removed because its work is finished.`,
     )
   const earlier = values.after === undefined ? null : earlierRun(store, root, values.after)
-  const lessons = followLessons(listRuns(store, { repo: root })).current
+  const here = listRuns(store, { repo: root })
+  const lessons = followLessons(here).current
+  const kept = keptChecks(store, root, here)
   const adopted = values.lesson === undefined ? null : currentLesson(lessons, values.lesson)
   workDir(root)
   // Only the folder is reserved: the agent writes the spec in one go from the template in the
@@ -165,6 +168,7 @@ async function start(args: string[], io: Io): Promise<number> {
       lesson: adopted,
       proposeSuccess: workType === 'feat',
       lessons,
+      keptChecks: kept,
     })
     return EXIT.ok
   }
@@ -197,12 +201,30 @@ async function start(args: string[], io: Io): Promise<number> {
         : []),
       `Approvals: ${approvals}`,
       ...startLines(lessons),
+      ...keptLines(kept),
       approvals === 'none'
         ? `Next: write the spec at that path, then run wl plan approve ${slug} yourself`
         : `Next: write the spec at that path, ask the person to approve it, then run wl plan approve ${slug}`,
     ].join('\n'),
   )
   return EXIT.ok
+}
+
+/** The checks earlier released work kept in its folder, with what it delivered and changed. */
+function keptChecks(store: string, root: string, runs: readonly RunState[]): KeptCheck[] {
+  const files = (slug: string) => {
+    const dir = join(root, WORK_DIR, slug)
+    if (!existsSync(dir)) return []
+    return readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => entry.name)
+  }
+  return keptCandidates(runs, files).map(({ run, kept }) => ({
+    slug: run.slug,
+    title: parseSpec(readRunFile(store, run.id, 'spec.md') ?? '').title || run.slug,
+    changed: run.merge ? changedFiles(root, run.merge.commit) : null,
+    kept,
+  }))
 }
 
 /** The first guidance file the repository has, AGENTS.md or one a client reads. */

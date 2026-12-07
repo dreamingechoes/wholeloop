@@ -21,7 +21,9 @@ Early development; not published yet. Plans, decisions and progress live in the
    `feat finance-tracker-cli`), drafts a short spec with acceptance criteria, and you approve it.
    For a feature, `wl plan start` reminds it to propose a `## Success` section, since a change
    users notice is worth checking after release. Success is a checklist in the same `checked by`
-   forms, and when it is not, `wl plan approve` shows a line to copy.
+   forms, and when it is not, `wl plan approve` shows a line to copy. When earlier released work
+   here kept check scripts next to its spec, `wl plan start` lists the five most recent with the
+   files each merge changed, so a change to the same files reuses them as regression checks.
 
    An idea larger than one change becomes an initiative: `wl plan start <slug> --type initiative
    "<goal>"` starts `initiative.md`, which lists two to seven slices in order, each as
