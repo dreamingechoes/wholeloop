@@ -92,7 +92,9 @@ Early development; not published yet. Plans, decisions and progress live in the
    found by repository and time, and the report says so. A step whose session cannot be read
    shows its time from the record and the rest as unknown, with the reason. The `Steps` row adds
    up the steps, and a line counts the turns that fall between steps in no row, such as cleaning
-   up branches after a release. Money is left out: prices change and depend on the plan.
+   up branches after a release. When one turn holds work of several runs, as chained steps often
+   do, each step stops at the other run's events, so no entry counts in two runs' rows. Money is
+   left out: prices change and depend on the plan.
 
 `wl <command> --help` shows how each command is used.
 

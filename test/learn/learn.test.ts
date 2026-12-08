@@ -59,6 +59,10 @@ describe('wl learn', () => {
       ].join('\n'),
     )
     expect(state()?.phase).toBe('released')
+    // The check is recorded, so wl cost counts it in the learn step (#153).
+    expect(readFileSync(join(store, 'runs', state()?.id ?? '', 'events.jsonl'), 'utf8')).toContain(
+      '"type":"learn.checked"',
+    )
 
     const decide = io()
     expect(

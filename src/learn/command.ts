@@ -42,7 +42,9 @@ export const learnCommand: Command = {
       env: io.env,
       timeoutMs: TIMEOUT_MS,
     })
-    if (decision)
+    // Recorded so the checks count in the learn step when the decision comes in a later turn (#153).
+    if (!decision) appendEvent(store, run.id, root, { type: 'learn.checked' })
+    else
       appendEvent(store, run.id, root, {
         type: 'learn.recorded',
         decision: decision as (typeof DECISIONS)[number],
