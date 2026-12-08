@@ -6,6 +6,7 @@ import type {
   AfterRun,
   BaselineCheck,
   CheckResult,
+  ClientSession,
   CriterionResult,
   RunEvent,
   Slice,
@@ -92,6 +93,8 @@ export interface RunState {
   learned: { decision: string; note: string | null } | null
   /** When the build started, so builds can be placed before or after a merge (#118). */
   buildStartedAt: string | null
+  /** The client session of the latest event, when one was recognised (#168). */
+  lastSession: ClientSession | null
   updatedAt: string
 }
 
@@ -132,10 +135,12 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     pr: null,
     merge: null,
     learned: null,
+    lastSession: null,
     updatedAt: first.at,
   }
   for (const event of events) {
     state.updatedAt = event.at
+    state.lastSession = event.session ?? null
     switch (event.type) {
       case 'plan.approved':
         state.specHash = event.hash

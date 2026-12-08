@@ -45,7 +45,8 @@ or ask.
    When it prints `Next: wl next, and follow it now.`, run `wl next`. Whenever `wl next` prints
    `Follow it now.`, do what its first command names in this turn, such as planning the next slice
    with wl-plan up to its approval, without asking first. When it lists more slices, each can run
-   in its own session: tell the person their commands rather than starting them too.
+   in its own session: tell the person their commands rather than starting them too. When it
+   says the work is in another session, leave it there and tell the person.
 
    With `iterate` or `remove`, tell them the next step is a new plan, `/wl-plan <idea>`, naming
    what to change or take out, and that it continues `<slug>`: the plan starts with

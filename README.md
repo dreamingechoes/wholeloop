@@ -97,7 +97,9 @@ Early development; not published yet. Plans, decisions and progress live in the
    the earlier ones are merged, and otherwise an idea to plan. The oldest comes first, and the
    rest at the same level are counted. With `chain` on, an action that needs nothing from the
    person until its own decision point (building, opening the pull request, planning a slice up
-   to its approval) ends with `Follow it now.`, and the agent goes on without asking. An
+   to its approval) ends with `Follow it now.`, and the agent goes on without asking. Work whose
+   latest step ran in another session of the client says so and is never followed by itself, so
+   two sessions never work on one build; its command still lets the person continue it. An
    initiative whose slices are all merged shows as `done` in `wl status`.
 
    `wl status` shows where every piece of work is, and `wl cost <slug>` what each step of a run

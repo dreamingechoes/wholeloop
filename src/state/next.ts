@@ -6,8 +6,10 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
+import { detectSession } from '../cli/session.js'
 import { needs, sliceRuns } from '../plan/initiative.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
+import type { ClientSession } from './events.js'
 import { storeRoot } from './location.js'
 import type { RunState } from './project.js'
 import { listRuns } from './runs.js'
@@ -37,6 +39,8 @@ export interface NextAction {
   ready: boolean
   /** The initiative a slice belongs to, so its ready siblings are listed with it (#159). */
   initiative?: string
+  /** Set when the run's latest step ran in another recognised session (#168). */
+  otherSession?: true
 }
 
 export interface Next {
@@ -52,8 +56,36 @@ export interface Next {
   label: string
 }
 
-/** Work not yet in review: finishing it comes before anything else. */
-function unfinished(run: RunState): NextAction | null {
+/**
+ * Whether the run's latest step ran in a recognised session other than this one. Only both known
+ * sessions can tell: from a terminal, a stale build and one still running look the same.
+ */
+const elsewhere = (run: RunState, current: ClientSession | null) =>
+  current !== null &&
+  run.lastSession !== null &&
+  (run.lastSession.client !== current.client || run.lastSession.id !== current.id)
+
+/** What a run in progress says when another session is working on it: the person decides. */
+const IN_ANOTHER: Partial<Record<RunState['phase'], (slug: string) => string>> = {
+  planning: (slug) => `${slug} is being planned in another session.`,
+  approved: (slug) => `${slug} was approved in another session and is ready to build.`,
+  building: (slug) => `${slug} is being built in another session.`,
+  committed: (slug) => `${slug} was committed in another session and needs its pull request.`,
+}
+
+/**
+ * Work not yet in review: finishing it comes before anything else. Work another session holds
+ * keeps its command, so the person can still continue it here, but is never followed by itself:
+ * two agents would edit one worktree and record attempts on one run (#168).
+ */
+function unfinished(run: RunState, current: ClientSession | null): NextAction | null {
+  const action = ownUnfinished(run)
+  const other = IN_ANOTHER[run.phase]
+  if (!action || !other || !elsewhere(run, current)) return action
+  return { ...action, text: other(run.slug), ready: false, otherSession: true }
+}
+
+function ownUnfinished(run: RunState): NextAction | null {
   const slug = run.slug
   switch (run.phase) {
     case 'planning':
@@ -114,6 +146,7 @@ const oldest = (a: RunState, b: RunState) => a.updatedAt.localeCompare(b.updated
 export function nextAction(
   runs: readonly RunState[],
   hasSuccess: (run: RunState) => boolean,
+  current: ClientSession | null = null,
 ): Next {
   // A slug planned again leaves its earlier runs behind; like every command that takes a slug,
   // only the most recent one counts (#149).
@@ -124,7 +157,7 @@ export function nextAction(
   }
   const sorted = [...latest.values()].sort(oldest)
   const levels: { label: string; actions: NextAction[] }[] = [
-    { label: 'in progress', actions: sorted.flatMap((run) => unfinished(run) ?? []) },
+    { label: 'in progress', actions: sorted.flatMap((run) => unfinished(run, current) ?? []) },
     {
       label: 'in review',
       actions: sorted
@@ -243,7 +276,7 @@ export const nextCommand: Command = {
       const success = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '').sections.get(SUCCESS)
       return Boolean(success?.trim())
     }
-    const next = nextAction(listRuns(store, { repo: root }), hasSuccess)
+    const next = nextAction(listRuns(store, { repo: root }), hasSuccess, detectSession(io.env))
     const chain = chainOn(root)
     if (values.json) printJson(io, 'wholeloop/next@1', nextPayload(next, chain))
     else io.out(formatNext(next, chain))

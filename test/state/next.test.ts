@@ -2,8 +2,9 @@
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { nextLine } from '../../src/release/command.js'
+import type { RunEvent } from '../../src/state/events.js'
 import { formatNext, nextAction, nextPayload } from '../../src/state/next.js'
-import type { RunState } from '../../src/state/project.js'
+import { projectRun, type RunState } from '../../src/state/project.js'
 import { formatRuns, statusRuns } from '../../src/state/status.js'
 import { memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
@@ -20,6 +21,7 @@ const state = (slug: string, phase: RunState['phase'], extra: Partial<RunState> 
     phase,
     pr: null,
     merge: null,
+    lastSession: null,
     updatedAt: new Date(Date.UTC(2026, 11, 8, 10, clock++)).toISOString(),
     ...extra,
   }) as RunState
@@ -283,6 +285,81 @@ describe('ready slices beside other work (#167)', () => {
   it('adds nothing when no slice is ready', () => {
     const result = nextAction([state('trim-names', 'building')], () => false)
     expect(nextPayload(result, true)).not.toHaveProperty('also')
+  })
+})
+
+describe('work held by another session (#168)', () => {
+  const HERE = { client: 'claude', id: 'session-here' }
+  const THERE = { client: 'claude', id: 'session-there' }
+  const result = (
+    phase: RunState['phase'],
+    lastSession: typeof HERE | null,
+    current: typeof HERE | null = HERE,
+  ) => nextAction([state('trim-names', phase, { lastSession })], () => false, current)
+
+  it.each([
+    ['building', THERE, HERE, 'trim-names is being built in another session.', false],
+    ['building', HERE, HERE, 'trim-names is being built.', true],
+    ['building', null, HERE, 'trim-names is being built.', true],
+    ['building', THERE, null, 'trim-names is being built.', true],
+    [
+      'approved',
+      THERE,
+      HERE,
+      'trim-names was approved in another session and is ready to build.',
+      false,
+    ],
+    [
+      'committed',
+      THERE,
+      HERE,
+      'trim-names was committed in another session and needs its pull request.',
+      false,
+    ],
+    ['planning', THERE, HERE, 'trim-names is being planned in another session.', false],
+  ] as const)('a run %s from %o, seen from %o', (phase, last, current, text, follow) => {
+    const next = result(phase, last, current)
+    expect(next.action.text).toBe(text)
+    expect(formatNext(next, true).endsWith('Follow it now.')).toBe(follow)
+    // The command stays, so the person can still continue the work here.
+    expect(next.action.command).toBe(
+      phase === 'committed'
+        ? 'wl pr trim-names'
+        : phase === 'planning'
+          ? 'wl plan approve trim-names'
+          : '/wl-build trim-names',
+    )
+  })
+
+  it('says so in --json', () => {
+    expect(nextPayload(result('building', THERE), true)).toMatchObject({
+      otherSession: true,
+      followNow: false,
+    })
+    expect(nextPayload(result('building', HERE), true)).not.toHaveProperty('otherSession')
+  })
+
+  it('takes the session from the latest event', () => {
+    expect(
+      projectRun([
+        {
+          type: 'plan.started',
+          run: 'r',
+          repo: '/work/blog',
+          slug: 'trim-names',
+          at: '2026-12-08T10:00:00Z',
+          session: THERE,
+        },
+        {
+          type: 'plan.approved',
+          run: 'r',
+          repo: '/work/blog',
+          at: '2026-12-08T10:01:00Z',
+          hash: 'h',
+          session: HERE,
+        },
+      ] as RunEvent[])?.lastSession,
+    ).toEqual(HERE)
   })
 })
 
