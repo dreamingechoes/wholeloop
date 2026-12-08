@@ -41,6 +41,7 @@ const run: RunState = {
   specHash: 'hash',
   branch: 'fix/collapse-spaces',
   base: 'base',
+  worktree: null,
   setupCommits: [],
   attempts: 1,
   limit: 3,

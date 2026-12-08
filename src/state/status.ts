@@ -7,7 +7,7 @@ import type { Command } from '../cli/commands.js'
 import { EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { sliceOf, sliceRuns } from '../plan/initiative.js'
-import { repoRoot } from '../shared/git.js'
+import { mainRoot } from '../shared/git.js'
 import { storeRoot } from './location.js'
 import type { Phase, RunState } from './project.js'
 import { listRuns } from './runs.js'
@@ -81,11 +81,14 @@ function describeChange(run: StatusRun, runs: readonly RunState[]): string {
       return `spec in progress${afterNote(run, runs)}`
     case 'approved':
       return `ready to build: /wl-build ${run.slug}${afterNote(run, runs)}`
-    case 'building':
-      if (!run.lastCheck) return `implementing, no checks run yet${approvalsNote(run)}`
+    case 'building': {
+      // A build in its own worktree says where its files are (#157).
+      const where = run.worktree ? ` in ${run.worktree}` : ''
+      if (!run.lastCheck) return `implementing${where}, no checks run yet${approvalsNote(run)}`
       return run.lastCheck.passed
-        ? `${attempt}, checks passing${approvalsNote(run)}`
-        : `${attempt}, ${failing?.join(', ') || 'checks'} failing${approvalsNote(run)}`
+        ? `${attempt}, checks passing${where}${approvalsNote(run)}`
+        : `${attempt}, ${failing?.join(', ') || 'checks'} failing${where}${approvalsNote(run)}`
+    }
     case 'blocked':
       return `attempt limit reached, ${failing?.join(', ') || 'checks'} failing`
     case 'committed':
@@ -131,7 +134,7 @@ export const statusCommand: Command = {
   async run(args, io) {
     const { values } = parse(args, { all: { type: 'boolean' }, json: { type: 'boolean' } }, USAGE)
     const store = storeRoot(io.env)
-    const root = values.all ? null : repoRoot(io.cwd)
+    const root = values.all ? null : mainRoot(io.cwd)
     const all = values.all === true || root === null
     const runs = statusRuns(listRuns(store, all ? {} : { repo: root ?? '' }), existsSync)
     if (values.json) {

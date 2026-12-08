@@ -1,6 +1,7 @@
 // Git queries and commands, always through execFile with explicit arguments so paths and messages
 // are never interpreted by a shell.
 import { execFileSync } from 'node:child_process'
+import { basename, dirname } from 'node:path'
 
 export function git(cwd: string, args: string[]): string {
   return execFileSync('git', args, {
@@ -10,7 +11,6 @@ export function git(cwd: string, args: string[]): string {
   }).trim()
 }
 
-/** The repository root containing cwd, or null outside a git working tree. */
 /**
  * The files a commit changed against its first parent, or null when the commit is not here. For a
  * merge commit that is what the merge brought in (#141).
@@ -25,11 +25,27 @@ export function changedFiles(root: string, commit: string): string[] | null {
   }
 }
 
+/** The root of the checkout containing cwd, or null outside a git working tree. */
 export function repoRoot(cwd: string): string | null {
   try {
     return git(cwd, ['rev-parse', '--show-toplevel'])
   } catch {
     return null
+  }
+}
+
+/**
+ * The repository's main checkout, also from inside a linked worktree such as a build's (#157):
+ * work is recorded against the repository, whichever of its checkouts a command runs in.
+ */
+export function mainRoot(cwd: string): string | null {
+  const top = repoRoot(cwd)
+  if (!top) return null
+  try {
+    const common = git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir'])
+    return basename(common) === '.git' && dirname(common) !== top ? dirname(common) : top
+  } catch {
+    return top
   }
 }
 
@@ -167,7 +183,13 @@ export function validBranchName(root: string, name: string): string | null {
 
 /** Paths with uncommitted changes, including every untracked file that is not ignored. */
 export function uncommittedPaths(root: string): string[] {
-  const entries = git(root, ['status', '--porcelain', '-z', '--untracked-files=all']).split('\0')
+  // Not through git(): trimming would eat the leading space of " M <path>", a modified tracked
+  // file, and shift its path by one character.
+  const entries = execFileSync('git', ['status', '--porcelain', '-z', '--untracked-files=all'], {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).split('\0')
   const paths: string[] = []
   for (let index = 0; index < entries.length; index++) {
     const entry = entries[index] ?? ''

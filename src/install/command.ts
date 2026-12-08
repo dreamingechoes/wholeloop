@@ -17,7 +17,7 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
-import { repoRoot } from '../shared/git.js'
+import { mainRoot } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { VERSION } from '../version.js'
 import type { AdapterContext, ClientAdapter, Scope } from './adapter.js'
@@ -37,7 +37,7 @@ export const englishList = (items: string[]) =>
   items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : (items[0] ?? '')
 
 function context(io: Io): AdapterContext {
-  return { home: io.env.HOME || homedir(), env: io.env, root: repoRoot(io.cwd) }
+  return { home: io.env.HOME || homedir(), env: io.env, root: mainRoot(io.cwd) }
 }
 
 function adapterFor(id: string | undefined, usage: string): ClientAdapter {

@@ -1,0 +1,64 @@
+// A build's own checkout (#156, #157): a git worktree inside the repository, so the person's
+// checkout keeps its branch and its uncommitted changes while the build runs, and two builds can
+// run at once. wl creates it; removing it is the person's, through a command wl release prints.
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { join, resolve } from 'node:path'
+import { git } from '../shared/git.js'
+
+export const WORKTREES_DIR = join('.wholeloop', 'worktrees')
+const WORK_LINK = join('.wholeloop', 'work')
+
+/** Where a build's worktree lives, relative to the repository root. */
+export const worktreePath = (slug: string) => join(WORKTREES_DIR, slug)
+
+/**
+ * The worktree for a build, created when missing: on a new branch from `base`, or on the existing
+ * branch when a follow-up comes back after the worktree was removed. Returns its absolute path.
+ */
+export function openWorktree(
+  root: string,
+  slug: string,
+  branch: string,
+  base: string | null,
+): string {
+  const dir = join(root, worktreePath(slug))
+  if (existsSync(dir)) return dir
+  // Like the work folder, the worktrees folder ignores itself, so the person's git status never
+  // shows a build's checkout.
+  const parent = join(root, WORKTREES_DIR)
+  mkdirSync(parent, { recursive: true })
+  if (!existsSync(join(parent, '.gitignore'))) writeFileSync(join(parent, '.gitignore'), '*\n')
+  git(root, ['worktree', 'add', '--quiet', ...(base ? ['-b', branch, dir, base] : [dir, branch])])
+  linkWorkFolder(root, dir)
+  return dir
+}
+
+/**
+ * Criteria and kept checks name scripts as `.wholeloop/work/<slug>/...`, relative to where they
+ * run, and the work folder is never committed. The worktree gets a link to the person's work
+ * folder, kept out of every commit through the repository's own exclude file, which git reads in
+ * every worktree. Copying it would leave two folders to drift apart.
+ */
+function linkWorkFolder(root: string, dir: string): void {
+  const target = join(root, WORK_LINK)
+  mkdirSync(target, { recursive: true })
+  mkdirSync(join(dir, '.wholeloop'), { recursive: true })
+  if (!existsSync(join(dir, WORK_LINK))) symlinkSync(target, join(dir, WORK_LINK), 'dir')
+  const exclude = resolve(root, git(root, ['rev-parse', '--git-path', 'info/exclude']))
+  const line = `/${WORK_LINK.split('\\').join('/')}`
+  const current = existsSync(exclude) ? readFileSync(exclude, 'utf8') : ''
+  if (!current.split('\n').includes(line)) {
+    mkdirSync(join(exclude, '..'), { recursive: true })
+    appendFileSync(
+      exclude,
+      `${current && !current.endsWith('\n') ? '\n' : ''}# wholeloop: the work folder linked into build worktrees\n${line}\n`,
+    )
+  }
+}

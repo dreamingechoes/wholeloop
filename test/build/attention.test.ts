@@ -7,7 +7,7 @@ import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { titleTests } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
-import { tempDir, tempRepo } from '../helpers/temp.js'
+import { IN_CHECKOUT, tempDir, tempRepo } from '../helpers/temp.js'
 
 const SLUG = 'collapse-title-spaces'
 const PACKAGE = (extra: Record<string, unknown> = {}) =>
@@ -34,6 +34,7 @@ npm test
 
 async function build() {
   const repo = tempRepo({
+    ...IN_CHECKOUT,
     'package.json': PACKAGE(),
     'package-lock.json': '{ "lockfileVersion": 3 }\n',
     'titles.js': 'module.exports = (value) => value.trim()\n',

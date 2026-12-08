@@ -69,6 +69,7 @@ export type Approvals = (typeof APPROVALS)[number]
 
 /** Whether the loop goes on by itself between decision points (#140). */
 export const CHAIN = ['on', 'off'] as const
+export const WORKTREES = ['on', 'off'] as const
 
 /** How far the agent verifies beyond what wl records (#72). */
 export const VERIFY = ['criteria', 'standard', 'thorough'] as const
@@ -120,6 +121,14 @@ export const SETTINGS = {
       (CHAIN as readonly string[]).includes(value)
         ? { value }
         : { problem: `chain must be one of ${CHAIN.join(', ')}.` },
+  },
+  worktrees: {
+    default: 'on',
+    help: `one of ${WORKTREES.join(', ')}`,
+    parse: (value: string): Parsed =>
+      (WORKTREES as readonly string[]).includes(value)
+        ? { value }
+        : { problem: `worktrees must be one of ${WORKTREES.join(', ')}.` },
   },
 } as const
 export type SettingKey = keyof typeof SETTINGS
@@ -175,6 +184,14 @@ export function chainOn(root: string): boolean {
   } catch {
     return SETTINGS.chain.default === 'on'
   }
+}
+
+/**
+ * Whether a new build runs in its own worktree (#156). Off keeps the person's checkout as the
+ * build's, for repositories where a second checkout does not work.
+ */
+export function worktreesOn(config: Config | null): boolean {
+  return settingValues(config).find((setting) => setting.key === 'worktrees')?.value === 'on'
 }
 
 /** The default number of attempts a repository set, or null for wl's own default. */

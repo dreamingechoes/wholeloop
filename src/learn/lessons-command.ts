@@ -4,7 +4,7 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
-import { repoRoot } from '../shared/git.js'
+import { mainRoot } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { listRuns } from '../state/runs.js'
 import { adoptedLines, followLessons } from './adopted.js'
@@ -17,7 +17,7 @@ export const lessonsCommand: Command = {
   usage: [USAGE],
   async run(args, io) {
     const { values } = parse(args, { all: { type: 'boolean' }, json: { type: 'boolean' } }, USAGE)
-    const root = repoRoot(io.cwd)
+    const root = mainRoot(io.cwd)
     // Outside a repository there is no current one, so every repository is read, as wl status does.
     const all = values.all === true || root === null
     const runs = listRuns(storeRoot(io.env), all || !root ? {} : { repo: root })

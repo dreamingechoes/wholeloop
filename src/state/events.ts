@@ -64,6 +64,8 @@ export type RunEvent = Base &
         approvals?: string
         // How far the agent verifies beyond wl, as set when the build started (#74).
         verify?: string
+        // The build's own checkout, relative to the repository root, when it has one (#157).
+        worktree?: string
       }
     | {
         type: 'check.recorded'

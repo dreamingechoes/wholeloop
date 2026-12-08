@@ -36,7 +36,12 @@ Early development; not published yet. Plans, decisions and progress live in the
 2. `/wl-build <slug>`: `wl` first checks that the base passes, so an existing failure never costs
    an attempt, and refuses a base that is behind origin, so the change never builds on code that
    is already out of date. Without a network it says so and builds on the local base. The agent then implements the spec on its own branch and runs `wl check` until the
-   project's checks pass, up to a limit. When a check the agent wrote fails because of the check
+   project's checks pass, up to a limit. The build runs in its own worktree,
+   `.wholeloop/worktrees/<slug>/`, which git ignores: your checkout keeps its branch and any
+   uncommitted changes, and `wl` commands work from either place. A tool in your checkout that
+   reads every file without honouring `.gitignore`, such as a TypeScript project including
+   `**/*.ts`, can see a worktree's files while a build runs; for such a repository,
+   `wl config set worktrees off` builds on your checkout as before. When a check the agent wrote fails because of the check
    itself, it records why in one line with `wl build note <slug> "<cause>"`, and `wl lessons`
    shows those causes once two builds have needed one.
 3. You review the result; `wl build commit` commits exactly what passed.
@@ -49,7 +54,7 @@ Early development; not published yet. Plans, decisions and progress live in the
    work folder is not committed, and criteria verified by one run of the same command are listed
    one per line under it. It also says what the repository needs before the next change,
    with the exact commands: leaving the merged branch, pulling the default branch, and removing
-   the merged branch from origin. A squash merge leaves the local branch's commits outside the
+   the merged branch from origin, after the build's worktree when it is still there. A squash merge leaves the local branch's commits outside the
    default branch, so `git branch -d` refuses it; when the branch holds nothing beyond what the
    build recorded, `wl release` gives `git branch -D`, and otherwise it lists the extra commits
    to look at first. It never merges, tags, deploys, switches, pulls or deletes anything itself.
@@ -191,6 +196,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `branch` | `{type}/{issue}-{slug}` | The branch name for each build |
 | `verify` | `standard` | How far the agent checks the person's criteria before handing over: `criteria` (not at all), `standard` (builds or runs the project, no browser) or `thorough` (also a browser for visual changes) |
 | `limit` | `3` | Attempts per build, unless `wl build start --limit` says otherwise |
+| `worktrees` | `on` | Whether a new build runs in its own worktree under `.wholeloop/worktrees/`, leaving your checkout untouched. `off` builds on your checkout, switching it to the build's branch |
 | `chain` | `on` | Whether the loop goes on by itself between decision points: after the spec is approved the build starts in the same turn, after an initiative is approved its first slice is planned, and after a slice is released or decided `wl next` is followed. `off` waits for the person at every step |
 
 The approvals levels:

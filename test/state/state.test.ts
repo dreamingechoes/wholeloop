@@ -249,6 +249,7 @@ describe('wl status', () => {
         'specHash',
         'updatedAt',
         'verify',
+        'worktree',
         'why',
         'workType',
       ].sort(),

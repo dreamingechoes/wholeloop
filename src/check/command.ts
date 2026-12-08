@@ -4,7 +4,7 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, formatError, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
-import { repoRoot } from '../shared/git.js'
+import { mainRoot, repoRoot } from '../shared/git.js'
 import { type Detection, detectChecks } from './detect.js'
 import { type CheckReport, checkPassed, runChecks } from './run.js'
 
@@ -19,7 +19,8 @@ const FAILURE_LINE_BUDGET = 30
 const DEFAULT_TIMEOUT_SECONDS = 600
 
 export function requireRoot(cwd: string): string {
-  const root = repoRoot(cwd)
+  // Work is recorded against the repository, so from a build's worktree this is the main checkout.
+  const root = mainRoot(cwd)
   if (!root)
     throw new CliError(
       'Not inside a git repository.',
@@ -143,7 +144,8 @@ export const checkCommand: Command = {
       else io.out(detection.checks.map((check) => `${check.name}: ${check.command}`).join('\n'))
       return EXIT.ok
     }
-    const report = await runRepositoryChecks(root, values, io)
+    // Plain wl check runs where it is called: a build's worktree is checked as it stands.
+    const report = await runRepositoryChecks(repoRoot(io.cwd) ?? root, values, io)
     if (values.json) printJson(io, 'wholeloop/check@1', reportJson(report))
     else io.out(formatReport(report))
     return report.passed ? EXIT.ok : EXIT.negative

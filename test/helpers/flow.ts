@@ -4,7 +4,7 @@ import { delimiter, join } from 'node:path'
 import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { memoryIo } from './io.js'
-import { run as sh, tempDir, tempRepo } from './temp.js'
+import { IN_CHECKOUT, run as sh, tempDir, tempRepo } from './temp.js'
 
 export const SLUG = 'collapse-spaces-in-titles'
 export const SPEC = `---
@@ -95,6 +95,7 @@ export async function committedBuild(
   options: { issue?: number; why?: string; spec?: string } = {},
 ) {
   const repo = tempRepo({
+    ...IN_CHECKOUT,
     'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
     'titles.js': 'module.exports = (value) => value.trim()\n',
     'titles.test.js': titleTests(),

@@ -7,7 +7,7 @@ import { specPath } from '../../src/plan/workspace.js'
 import { appendEvent, newRunId } from '../../src/state/store.js'
 import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
-import { run as sh, tempDir, tempRepo } from '../helpers/temp.js'
+import { IN_CHECKOUT, run as sh, tempDir, tempRepo } from '../helpers/temp.js'
 
 /** Records a build whose first attempt failed only on a criterion, with what its command printed. */
 function recordCriterionFailure(store: string, repo: string, slug: string, printed: string) {
@@ -64,7 +64,7 @@ function seeded(store: string, repo: string) {
 describe('the criteria lesson', () => {
   it('lists what failed in each build, on exact text', async () => {
     const store = tempDir()
-    const repo = tempRepo()
+    const repo = tempRepo(IN_CHECKOUT)
     seeded(store, repo)
     const out = memoryIo(repo, { WHOLELOOP_HOME: store })
     expect(await run(['lessons'], out)).toBe(0)

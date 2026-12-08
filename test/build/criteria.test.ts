@@ -8,7 +8,7 @@ import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
 import { titleTests } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
-import { run as sh, tempDir, tempRepo } from '../helpers/temp.js'
+import { IN_CHECKOUT, run as sh, tempDir, tempRepo } from '../helpers/temp.js'
 
 const SLUG = 'collapse-title-spaces'
 const COLLAPSE = "test('collapses spaces', () => assert.equal(title('a  b'), 'a b'))"
@@ -35,6 +35,7 @@ npm test
 /** A build of the given criteria, with the fix and its test in place, ready for an attempt. */
 async function build(criteria: string[], files: Record<string, string> = {}) {
   const repo = tempRepo({
+    ...IN_CHECKOUT,
     'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
     'titles.js': 'module.exports = (value) => value.trim()\n',
     'titles.test.js': titleTests(),

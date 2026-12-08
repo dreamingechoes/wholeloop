@@ -1,8 +1,8 @@
 // wl build start | finish | commit: the build half of the loop (#10). The agent edits files; these
 // commands own the branch, the limits and the commit, and report only recorded results.
 
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { detectOrRefuse } from '../check/command.js'
 import {
   approvalsLevel,
@@ -11,8 +11,10 @@ import {
   type Check,
   CONFIG_PATH,
   type Config,
+  configFile,
   readConfig,
   verifyLevel,
+  worktreesOn,
 } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
@@ -46,6 +48,7 @@ import { formatCriteria } from './criteria.js'
 import { type HookName, runCommitHooks } from './hooks.js'
 import { commitMessage, plain, subjectProblem } from './message.js'
 import { commitTree, workingTree } from './tree.js'
+import { openWorktree, worktreePath } from './worktree.js'
 
 const START_USAGE = 'wl build start <slug> [--limit <n>] [--recheck-base]'
 const NOTE_USAGE = 'wl build note <slug> "<cause>"'
@@ -105,8 +108,43 @@ async function start(args: string[], io: Io): Promise<number> {
 
   const branch = run.branch ?? newBranch(root, run)
   if (!run.branch) refuseTakenBranch(context, branch)
-  const here = currentBranch(root)
   const base = defaultBranch(root)
+  // A new build runs in its own worktree unless the repository turned that off; a build already
+  // on the person's checkout stays there, and one in a worktree stays in it (#157).
+  if (run.worktree !== null || (!run.branch && worktreesOn(settings))) {
+    const started = await startInWorktree(
+      context,
+      { branch, base, recheck: values['recheck-base'] === true },
+      io,
+    )
+    const changedLimit = run.limit !== null && limit !== run.limit
+    if (reopening) appendEvent(store, run.id, root, { type: 'build.reopened', limit })
+    else if (!run.branch || changedLimit || started.configCommit || run.phase === 'approved')
+      appendEvent(store, run.id, root, {
+        type: 'build.started',
+        branch,
+        base: run.base ?? git(root, ['rev-parse', base]),
+        limit,
+        approvals,
+        verify,
+        worktree: worktreePath(run.slug),
+        ...(started.configCommit ? { setupCommit: started.configCommit } : {}),
+      })
+    return reportStart(io, values.json === true, {
+      context,
+      branch,
+      limit,
+      attemptsUsed,
+      reopening,
+      approvals,
+      verify,
+      checks: started.checks,
+      configCommit: started.configCommit,
+      baseCheck: started.baseCheck,
+      worktree: worktreePath(run.slug),
+    })
+  }
+  const here = currentBranch(root)
   if (here !== branch && here !== base)
     throw new CliError(
       `A build starts from ${base} or resumes on ${branch}, and the current branch is neither.`,
@@ -163,10 +201,93 @@ async function start(args: string[], io: Io): Promise<number> {
       `ask the person to look at the repository's state, then run wl build start ${run.slug} again.`,
     )
   }
+  return reportStart(io, values.json === true, {
+    context,
+    branch,
+    limit,
+    attemptsUsed,
+    reopening,
+    approvals,
+    verify,
+    checks,
+    configCommit,
+    baseCheck,
+    worktree: null,
+  })
+}
+
+/**
+ * The worktree half of wl build start (#157). The person's checkout is never switched and may hold
+ * uncommitted changes; only a pending config, which declares the checks, is brought into the
+ * build as a commit of its own. A refused new build removes the worktree and branch it created,
+ * so the start can be run again as if it had never happened.
+ */
+async function startInWorktree(
+  context: RunContext,
+  { branch, base, recheck }: { branch: string; base: string; recheck: boolean },
+  io: Io,
+): Promise<{
+  checks: Check[]
+  configCommit: string | null
+  baseCheck: Awaited<ReturnType<typeof checkBase>> | null
+}> {
+  const { root, run } = context
+  if (!run.branch) refuseStaleBase(root, base, run.slug, io)
+  const fresh = !branchExists(root, branch)
+  const existed = existsSync(join(root, worktreePath(run.slug)))
+  let work: string
+  try {
+    work = openWorktree(root, run.slug, branch, fresh ? base : null)
+  } catch (error) {
+    throw asRefusal(
+      error,
+      `ask the person to look at the repository's state, then run wl build start ${run.slug} again.`,
+    )
+  }
+  const inside: RunContext = { ...context, work }
+  try {
+    const declaresChecks = !run.branch && uncommittedPaths(root).includes(CONFIG_PATH)
+    if (declaresChecks) copyFileSync(configFile(root), configFile(work))
+    const checks = detectOrRefuse(work).checks
+    // A resumed build already checked its base when it started.
+    const baseCheck = run.branch ? null : await checkBase(inside, checks, io, recheck)
+    const config = declaresChecks ? prepareConfigCommit(work, checks, run.slug) : null
+    const configCommit = config ? commitTree(work, config.tree, config.message) : null
+    return { checks, configCommit, baseCheck }
+  } catch (error) {
+    if (fresh && !existed) {
+      git(root, ['worktree', 'remove', '--force', work])
+      git(root, ['branch', '-D', branch])
+    }
+    throw error
+  }
+}
+
+function reportStart(
+  io: Io,
+  json: boolean,
+  started: {
+    context: RunContext
+    branch: string
+    limit: number
+    attemptsUsed: number
+    reopening: boolean
+    approvals: string
+    verify: string
+    checks: Check[]
+    configCommit: string | null
+    baseCheck: Awaited<ReturnType<typeof checkBase>> | null
+    worktree: string | null
+  },
+): number {
+  const { context, branch, limit, attemptsUsed, reopening, approvals, verify, checks } = started
+  const { root, store, run } = context
+  const { configCommit, baseCheck, worktree } = started
   const payload = {
     run: run.id,
     slug: run.slug,
     branch,
+    worktree,
     limit,
     attempts: attemptsUsed,
     resumed: Boolean(run.branch),
@@ -177,13 +298,16 @@ async function start(args: string[], io: Io): Promise<number> {
     baseline: baseCheck?.baseline ?? null,
     lessons: followLessons(listRuns(store, { repo: root })).current,
   }
-  if (values.json) printJson(io, 'wholeloop/build-start@1', payload)
+  if (json) printJson(io, 'wholeloop/build-start@1', payload)
   else
     io.out(
       [
         reopening
           ? `Reopened ${run.slug} on ${branch} for a follow-up to ${run.commit?.slice(0, 7)}. Make the change, then check and commit as before; wl pr ${run.slug} pushes it to the pull request.`
           : `${run.branch ? 'Resumed' : 'Started'} ${run.slug} on ${branch}.`,
+        ...(worktree
+          ? [`Building in ${worktree}/: edit files there; your checkout is not touched.`]
+          : []),
         ...(configCommit
           ? [`Committed ${CONFIG_PATH} on its own as ${configCommit.slice(0, 7)}.`]
           : []),
@@ -266,39 +390,39 @@ function prepareConfigCommit(root: string, checks: Check[], slug: string) {
 const relativeChange = (slug: string) => `.wholeloop/work/${slug}/change.diff`
 
 /** Writes the change between two trees or commits next to the spec, and returns its path. */
-function writeChange(root: string, slug: string, from: string, to: string): string {
+function writeChange(root: string, work: string, slug: string, from: string, to: string): string {
   const file = `${dirname(specPath(root, slug))}/change.diff`
   mkdirSync(dirname(file), { recursive: true })
-  const diff = git(root, ['diff', '--stat', '--patch', '--no-renames', from, to])
+  const diff = git(work, ['diff', '--stat', '--patch', '--no-renames', from, to])
   writeFileSync(file, diff ? `${diff}\n` : '')
   return file
 }
 
 async function finish(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(args, { json: { type: 'boolean' } }, USAGE, true)
-  const { root, store, run } = loadRun(io, positionals[0], USAGE)
+  const { root, store, run, work } = loadRun(io, positionals[0], USAGE)
   if (!run.branch || !run.base)
     throw new CliError(`No build for ${run.slug}.`, EXIT.refused, `wl build start ${run.slug}`)
   const last = run.lastCheck
-  const current = workingTree(root)
+  const current = workingTree(work)
   const changedSince = last ? current !== last.tree : false
   // Before the commit, the change is what wl build commit would commit, new files included,
   // whatever the branch went through. After it, the change is the build commit itself, so a
   // review that comes later, as under the spec approvals level, still sees it (#69).
   const committed = run.phase === 'committed' || run.phase === 'in review' ? run.commit : null
   const [from, to] = committed ? [`${committed}^`, committed] : ['HEAD', current]
-  const changes = treeChanges(root, from, to)
-  const others = otherCommits(root, run)
-  const attention = attentionBetween(root, from, to, readRunFile(store, run.id, 'spec.md') ?? '')
+  const changes = treeChanges(work, from, to)
+  const others = otherCommits(work, run)
+  const attention = attentionBetween(work, from, to, readRunFile(store, run.id, 'spec.md') ?? '')
   // Next to the spec, so /wl-review reads it without running git (#66). The work folder is never
   // committed.
-  const diffFile = writeChange(root, run.slug, from, to)
+  const diffFile = writeChange(root, work, run.slug, from, to)
   const passed = Boolean(last?.passed) && !changedSince
   // A file that appeared after the last check, such as a temporary fixture left in the project's
   // own folders, is named, so the cause of "changed after the last check" is visible (#84).
   const added =
     last && changedSince
-      ? treeChanges(root, last.tree, current)
+      ? treeChanges(work, last.tree, current)
           .files.filter((file) => file.status === 'A')
           .map((file) => file.path)
       : []
@@ -365,7 +489,7 @@ async function commit(args: string[], io: Io): Promise<number> {
     true,
   )
   const context = loadRun(io, positionals[0], USAGE)
-  const { root, store, run } = context
+  const { store, run, work } = context
   const subject = values.message?.trim() ?? ''
   const why = plain(values.why ?? '') || null
   const problem = subjectProblem(subject)
@@ -377,7 +501,7 @@ async function commit(args: string[], io: Io): Promise<number> {
     )
   if (run.phase === 'committed' || run.phase === 'in review')
     throw new CliError(`${run.slug} is already committed.`, EXIT.refused, `wl pr ${run.slug}`)
-  if (!run.branch || currentBranch(root) !== run.branch)
+  if (!run.branch || currentBranch(work) !== run.branch)
     throw new CliError(
       `${run.slug} is built on ${run.branch ?? 'its own branch'}, not on the current branch.`,
       EXIT.refused,
@@ -394,23 +518,23 @@ async function commit(args: string[], io: Io): Promise<number> {
       `fix the cause, then run wl check --for ${run.slug}`,
     )
   }
-  const tree = workingTree(root)
+  const tree = workingTree(work)
   if (tree !== last.tree)
     throw new CliError(
       'Files changed after the last check.',
       EXIT.refused,
       `wl check --for ${run.slug}`,
     )
-  if (git(root, ['rev-parse', 'HEAD^{tree}']) === tree) {
+  if (git(work, ['rev-parse', 'HEAD^{tree}']) === tree) {
     // HEAD already holds exactly the tree that passed. With the same subject, it is the commit
     // a previous call made before it could record it, so record it instead of committing twice.
-    if (git(root, ['log', '-1', '--format=%s']) !== subject)
+    if (git(work, ['log', '-1', '--format=%s']) !== subject)
       throw new CliError(
         `Nothing to commit: the build of ${run.slug} has no changes.`,
         EXIT.refused,
         'ask the person whether the build still needs a change.',
       )
-    return recordCommit(io, context, git(root, ['rev-parse', 'HEAD']), why, values.json, true)
+    return recordCommit(io, context, git(work, ['rev-parse', 'HEAD']), why, values.json, true)
   }
   const spec = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '')
   const message = commitMessage({
@@ -423,11 +547,11 @@ async function commit(args: string[], io: Io): Promise<number> {
     issue: run.issue,
     followUp: run.commit,
   })
-  const hooked = runCommitHooks(root, tree, message, {
+  const hooked = runCommitHooks(work, tree, message, {
     retry: `wl check --for ${run.slug}`,
     message: `wl build commit ${run.slug} --message "<a subject the hook accepts>" --why "<paragraph>"`,
   })
-  const sha = commitTree(root, tree, hooked.message)
+  const sha = commitTree(work, tree, hooked.message)
   return recordCommit(io, context, sha, why, values.json, false, hooked.hooks)
 }
 

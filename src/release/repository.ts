@@ -4,6 +4,8 @@
 export interface RepositoryState {
   /** The branch checked out now, or null when HEAD is detached. */
   current: string | null
+  /** The build's worktree, relative to the root, while it is still there (#157). */
+  worktree: string | null
   /** The build's branch, which the pull request merged. */
   branch: string
   /** The default branch the next change starts from. */
@@ -27,7 +29,7 @@ export function localBranch(state: RepositoryState): 'merged' | 'ahead' | null {
 
 /** The lines wl release prints before its next step, each command on its own line. */
 export function repositoryLines(state: RepositoryState, merged: string): string[] {
-  const { current, branch, base, behind, remoteBranch, localBeyond } = state
+  const { current, branch, base, behind, remoteBranch, localBeyond, worktree } = state
   const switching = current !== base
   const pulling = (behind ?? 0) > 0
   const lines: string[] = []
@@ -42,6 +44,12 @@ export function repositoryLines(state: RepositoryState, merged: string): string[
       `To start the next change from ${base}:`,
       ...(switching ? [`  git switch ${base}`] : []),
       ...(pulling || current === branch ? ['  git pull --ff-only'] : []),
+    )
+  // Git refuses to delete a branch a worktree holds, so the worktree goes first.
+  if (worktree)
+    lines.push(
+      "The build's worktree is still here. Remove it before the branch:",
+      `  git worktree remove ${worktree}`,
     )
   // A squash merge leaves the build's commits outside the default branch, so git branch -d refuses
   // the branch. -D is offered only when wl can see the branch holds nothing beyond what it recorded.
