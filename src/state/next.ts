@@ -176,14 +176,17 @@ export function nextAction(
       }),
     },
   ]
+  const ready = levels.at(-1)?.actions ?? []
   for (const level of levels) {
     const [action, ...rest] = level.actions
     if (!action) continue
-    // Ready slices of the same initiative run in parallel; anything else waits its turn.
+    // Ready slices run in parallel, each in a session of its own, so they are listed whatever
+    // comes first (#167); a slice first lists only its own initiative's, and counts the rest.
     const also = action.initiative
       ? rest.filter((other) => other.initiative === action.initiative)
-      : []
-    return { action, also, more: rest.length - also.length, label: level.label }
+      : ready
+    const counted = action.initiative ? rest.length - also.length : rest.length
+    return { action, also, more: counted, label: level.label }
   }
   return {
     action: {
@@ -215,6 +218,20 @@ export function formatNext(next: Next, chain = false): string {
   ].join('\n')
 }
 
+/** The wholeloop/next@1 object: the first action without its internal fields. */
+export function nextPayload(next: Next, chain: boolean) {
+  const { ready: _ready, initiative: _initiative, ...action } = next.action
+  return {
+    ...action,
+    more: next.more,
+    followNow: followNow(next, chain),
+    // Added only when there are some, so the object stays as it was for everything else.
+    ...(next.also.length
+      ? { also: next.also.map((other) => ({ slug: other.slug, command: other.command })) }
+      : {}),
+  }
+}
+
 export const nextCommand: Command = {
   summary: 'Say what to do next in this repository, and the command for it',
   usage: [USAGE],
@@ -228,17 +245,7 @@ export const nextCommand: Command = {
     }
     const next = nextAction(listRuns(store, { repo: root }), hasSuccess)
     const chain = chainOn(root)
-    const { ready: _ready, initiative: _initiative, ...action } = next.action
-    if (values.json)
-      printJson(io, 'wholeloop/next@1', {
-        ...action,
-        more: next.more,
-        followNow: followNow(next, chain),
-        // Added only when there are some, so the object stays as it was for everything else.
-        ...(next.also.length
-          ? { also: next.also.map((other) => ({ slug: other.slug, command: other.command })) }
-          : {}),
-      })
+    if (values.json) printJson(io, 'wholeloop/next@1', nextPayload(next, chain))
     else io.out(formatNext(next, chain))
     return EXIT.ok
   },

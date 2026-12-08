@@ -33,7 +33,7 @@ Early development; not published yet. Plans, decisions and progress live in the
    slice until the one before it is merged, so each lands on the ones before it. A slice that
    needs none of them, or only some, says so: `(<type>, after none)` or `(<type>, after <slug>)`.
    It can then be built while the others are in progress, in a session of its own and its own
-   worktree; `wl next` lists every slice ready to start. `wl status`
+   worktree; `wl next` lists every slice ready to start, after whatever else it names first. `wl status`
    shows the initiative's progress, the slices in progress, and each slice's place, and a slice's release notes name it.
    An initiative is never built itself; the release of a slice ends with `Next: wl next`.
 2. `/wl-build <slug>`: `wl` first checks that the base passes, so an existing failure never costs
@@ -45,9 +45,10 @@ Early development; not published yet. Plans, decisions and progress live in the
    git tracks, so `wl` first links the ignored files listed in `worktree-links`, such as `.env`,
    and runs the setup command: the one in `setup`, or the one the lockfile implies (`npm ci` for
    `package-lock.json`, and likewise for pnpm, yarn, Bundler and Mix). A tool in your checkout that
-   reads every file without honouring `.gitignore`, such as a TypeScript project including
-   `**/*.ts`, can see a worktree's files while a build runs; for such a repository,
-   `wl config set worktrees off` builds on your checkout as before. When a check the agent wrote fails because of the check
+   reads every file without honouring `.gitignore`, such as Prettier 2 run on `.`, can see a
+   worktree's files while a build runs, and a formatter would rewrite them. List `.wholeloop/` in
+   that tool's own ignore file, such as `.prettierignore`; `wl config set worktrees off` builds on
+   your checkout as before. When a check the agent wrote fails because of the check
    itself, it records why in one line with `wl build note <slug> "<cause>"`, and `wl lessons`
    shows those causes once two builds have needed one.
 3. You review the result; `wl build commit` commits exactly what passed.
