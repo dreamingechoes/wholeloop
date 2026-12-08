@@ -42,8 +42,9 @@ or ask.
 
    where `<decision>` is `keep`, `iterate` or `remove`.
 
-   When it prints `Next: wl next, and follow it now.`, run `wl next` and do what it names in this
-   turn, such as planning the next slice with wl-plan up to its approval.
+   When it prints `Next: wl next, and follow it now.`, run `wl next`. Whenever `wl next` ends with
+   `Follow it now.`, do what it names in this turn, such as planning the next slice with wl-plan
+   up to its approval, without asking first.
 
    With `iterate` or `remove`, tell them the next step is a new plan, `/wl-plan <idea>`, naming
    what to change or take out, and that it continues `<slug>`: the plan starts with

@@ -1,6 +1,7 @@
 // wl next: the one thing to do next in this repository, and the command for it (#139). Every run's
 // phase and every approved initiative's slices are recorded, so the answer is read, not guessed.
 import { requireRoot } from '../check/command.js'
+import { chainOn } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { EXIT } from '../cli/errors.js'
@@ -29,6 +30,11 @@ export interface NextAction {
   slug: string | null
   text: string
   command: string
+  /**
+   * Whether it needs nothing from the person until its own decision point, so with chain on the
+   * agent follows it in the same turn (#154).
+   */
+  ready: boolean
 }
 
 export interface Next {
@@ -49,6 +55,7 @@ function unfinished(run: RunState): NextAction | null {
         slug,
         text: `${slug} is being planned: finish its ${run.kind === 'initiative' ? 'initiative' : 'spec'} and ask the person to approve it.`,
         command: `wl plan approve ${slug}`,
+        ready: false,
       }
     case 'approved':
       return run.kind === 'initiative'
@@ -58,15 +65,23 @@ function unfinished(run: RunState): NextAction | null {
             slug,
             text: `${slug} is approved and ready to build.`,
             command: `/wl-build ${slug}`,
+            ready: true,
           }
     case 'building':
-      return { kind: 'build', slug, text: `${slug} is being built.`, command: `/wl-build ${slug}` }
+      return {
+        kind: 'build',
+        slug,
+        text: `${slug} is being built.`,
+        command: `/wl-build ${slug}`,
+        ready: true,
+      }
     case 'blocked':
       return {
         kind: 'build',
         slug,
         text: `${slug} reached its attempt limit: the person decides how to go on.`,
         command: `/wl-build ${slug}`,
+        ready: false,
       }
     case 'committed':
       return {
@@ -76,6 +91,7 @@ function unfinished(run: RunState): NextAction | null {
           ? `${slug} has a follow-up commit for its pull request.`
           : `${slug} is committed and needs its pull request.`,
         command: `wl pr ${slug}`,
+        ready: true,
       }
     default:
       return null
@@ -111,6 +127,7 @@ export function nextAction(
           slug: run.slug,
           text: `${run.slug} is in review at ${run.pr?.url ?? 'its pull request'}: once the person merges it, record the merge.`,
           command: `wl release ${run.slug}`,
+          ready: false,
         })),
     },
     {
@@ -122,6 +139,7 @@ export function nextAction(
           slug: run.slug,
           text: `${run.slug} is released, and its Success checks are waiting for the person's decision.`,
           command: `/wl-learn ${run.slug}`,
+          ready: false,
         })),
     },
     {
@@ -140,6 +158,7 @@ export function nextAction(
             slug,
             text: `Slice ${index + 1} of ${slices.length} of ${run.slug} is next: ${delivers.replace(/[.!?]*$/, '')}.`,
             command: `/wl-plan --in ${run.slug} ${slug} (${type}): ${delivers}`,
+            ready: true,
           },
         ]
       }),
@@ -155,16 +174,21 @@ export function nextAction(
       slug: null,
       text: 'Nothing is in progress here.',
       command: '/wl-plan <idea>',
+      ready: false,
     },
     more: 0,
     label: '',
   }
 }
 
-export function formatNext(next: Next): string {
+/** Whether the agent follows the action in the same turn: only with chain on, and when ready. */
+export const followNow = (next: Next, chain: boolean) => chain && next.action.ready
+
+export function formatNext(next: Next, chain = false): string {
   return [
     next.action.text,
     `  ${next.action.command}`,
+    ...(followNow(next, chain) ? ['Follow it now.'] : []),
     ...(next.more ? [`${next.more} more ${next.label}: wl status lists them.`] : []),
   ].join('\n')
 }
@@ -181,8 +205,15 @@ export const nextCommand: Command = {
       return Boolean(success?.trim())
     }
     const next = nextAction(listRuns(store, { repo: root }), hasSuccess)
-    if (values.json) printJson(io, 'wholeloop/next@1', { ...next.action, more: next.more })
-    else io.out(formatNext(next))
+    const chain = chainOn(root)
+    const { ready: _ready, ...action } = next.action
+    if (values.json)
+      printJson(io, 'wholeloop/next@1', {
+        ...action,
+        more: next.more,
+        followNow: followNow(next, chain),
+      })
+    else io.out(formatNext(next, chain))
     return EXIT.ok
   },
 }

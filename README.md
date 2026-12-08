@@ -83,7 +83,10 @@ Early development; not published yet. Plans, decisions and progress live in the
    (a spec to approve, a build, a commit without its pull request), then a pull request to record
    once merged, then a release waiting for its decision, then the next slice of an initiative once
    the earlier ones are merged, and otherwise an idea to plan. The oldest comes first, and the
-   rest at the same level are counted.
+   rest at the same level are counted. With `chain` on, an action that needs nothing from the
+   person until its own decision point (building, opening the pull request, planning a slice up
+   to its approval) ends with `Follow it now.`, and the agent goes on without asking. An
+   initiative whose slices are all merged shows as `done` in `wl status`.
 
    `wl status` shows where every piece of work is, and `wl cost <slug>` what each step of a run
    cost: plan, build, each follow-up, release and learn, with the time, the person's messages,

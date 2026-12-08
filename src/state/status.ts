@@ -14,11 +14,20 @@ import { listRuns } from './runs.js'
 
 const USAGE = 'wl status [--all] [--json]'
 
-export type StatusPhase = Phase | 'missing'
+export type StatusPhase = Phase | 'missing' | 'done'
 export type StatusRun = Omit<RunState, 'phase'> & { phase: StatusPhase }
 
+/** An initiative is done once every slice is merged; its own events end at approval (#154). */
+const allMerged = (run: RunState, runs: readonly RunState[]) =>
+  run.kind === 'initiative' &&
+  run.slices !== null &&
+  sliceRuns(run, runs).every((item) => item.run?.merge)
+
 export function statusRuns(runs: RunState[], exists: (path: string) => boolean): StatusRun[] {
-  return runs.map((run) => (exists(run.repo) ? run : { ...run, phase: 'missing' }))
+  return runs.map((run) => {
+    if (!exists(run.repo)) return { ...run, phase: 'missing' }
+    return allMerged(run, runs) ? { ...run, phase: 'done' } : run
+  })
 }
 
 // The default needs no mention; a lighter level is worth seeing next to the work it applies to.
@@ -93,6 +102,8 @@ function describeChange(run: StatusRun, runs: readonly RunState[]): string {
       return `${run.learned?.decision}${run.learned?.note ? `: ${run.learned.note}` : ''}`
     case 'missing':
       return 'repository not found'
+    case 'done':
+      return 'done'
   }
 }
 
