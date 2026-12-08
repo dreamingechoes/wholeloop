@@ -25,18 +25,48 @@ export function parseSlices(section: string): { slices: Slice[]; problems: strin
     .filter((line) => line.startsWith('-'))
   lines.forEach((line, index) => {
     const match = SLICE_LINE.exec(line)
-    const [, slug = '', type = '', delivers = ''] = match ?? []
-    if (!match || !delivers.trim()) {
+    const [, slug = '', inside = '', delivers = ''] = match ?? []
+    const [type = '', ...rest] = inside.split(',').map((part) => part.trim())
+    const after = parseAfter(rest)
+    if (!match || !delivers.trim() || after === undefined) {
       problems.push(
-        `Slice ${index + 1} must read - [ ] <slug> (<type>): <what it delivers>, such as - [ ] signup-form (feat): Readers can subscribe from any post.`,
+        `Slice ${index + 1} must read - [ ] <slug> (<type>): <what it delivers>, or (<type>, after <slug>) or (<type>, after none), such as - [ ] signup-form (feat): Readers can subscribe from any post.`,
       )
       return
     }
     const bad = slugProblem(slug) ?? (isWorkType(type) ? null : typeProblem(type))
     if (bad) problems.push(`Slice ${index + 1}: ${bad}`)
-    else slices.push({ slug, type: type as Slice['type'], delivers: delivers.trim() })
+    else
+      slices.push({
+        slug,
+        type: type as Slice['type'],
+        delivers: delivers.trim(),
+        ...(after ? { after } : {}),
+      })
   })
   return { slices, problems }
+}
+
+/**
+ * The slices named after "after", from the parts that follow the type: null when there is none,
+ * an empty list for "after none", and undefined when the parts are not that form.
+ */
+function parseAfter(parts: string[]): string[] | null | undefined {
+  if (!parts.length) return null
+  const [first = '', ...others] = parts
+  const match = /^after\s+(\S.*)$/.exec(first)
+  if (!match) return undefined
+  const names = [match[1] ?? '', ...others].map((name) => name.trim())
+  if (names.length === 1 && names[0] === 'none') return []
+  return names.every((name) => /^\S+$/.test(name) && name !== 'none') ? names : undefined
+}
+
+/** The slugs a slice needs merged before it starts: what it names, or the one before it. */
+export function needs(slices: readonly Slice[], index: number): string[] {
+  const slice = slices[index]
+  if (slice?.after) return slice.after
+  const before = slices[index - 1]
+  return before ? [before.slug] : []
 }
 
 /**
@@ -67,6 +97,10 @@ export function initiativeProblems(
     if (seen.has(slice.slug)) problems.push(`The slug ${slice.slug} is listed twice.`)
     else if (taken.has(slice.slug))
       problems.push(`The slug ${slice.slug} is already used by other work here; choose another.`)
+    // A slice can only wait for slices listed before it, so the order stays the reading order.
+    for (const name of slice.after ?? [])
+      if (!seen.has(name))
+        problems.push(`${slice.slug} comes after ${name}, which is not a slice listed before it.`)
     seen.add(slice.slug)
   }
   if (

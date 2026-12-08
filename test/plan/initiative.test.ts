@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
-import { parseSlices } from '../../src/plan/initiative.js'
+import { initiativeProblems, parseSlices } from '../../src/plan/initiative.js'
 import { parseSpec } from '../../src/plan/spec.js'
 import { releaseNotes } from '../../src/release/notes.js'
 import { findRun } from '../../src/state/runs.js'
@@ -119,7 +119,7 @@ describe('an initiative', () => {
     expect(err).toContain(
       [
         'The initiative cannot be approved yet:',
-        '- Slice 2 must read - [ ] <slug> (<type>): <what it delivers>, such as - [ ] signup-form (feat): Readers can subscribe from any post.',
+        '- Slice 2 must read - [ ] <slug> (<type>): <what it delivers>, or (<type>, after <slug>) or (<type>, after none), such as - [ ] signup-form (feat): Readers can subscribe from any post.',
         '- The slug weekly-digest is already used by other work here; choose another.',
         '- The slug signup-form is listed twice.',
         '- Open questions must be resolved and emptied before approval.',
@@ -175,13 +175,11 @@ describe('a slice', () => {
     expect(unknown.err).toContain('No initiative named no-such-plan here.')
   })
 
-  it('waits for every earlier slice to be merged, then names its place', async () => {
+  it('waits for the slice before it to be merged, then names its place', async () => {
     const { wl, merged } = await approved()
     const early = await wl('plan', 'start', 'confirm-email', '--in', NAME, 'Confirm')
     expect(early.code).toBe(3)
-    expect(early.err).toContain(
-      `signup-form is not merged yet, and the slices of ${NAME} are built in order.`,
-    )
+    expect(early.err).toContain('signup-form is not merged yet, and confirm-email comes after it.')
     const first = await wl(
       'plan',
       'start',
@@ -265,5 +263,74 @@ describe('slice lines', () => {
   ])('reads %s', (_, line, slices, problems) => {
     const parsed = parseSlices(line)
     expect([parsed.slices.length, parsed.problems.length]).toEqual([slices, problems])
+  })
+
+  it.each([
+    ['no after', '- [ ] weekly-digest (feat): Digest.', undefined],
+    ['after none', '- [ ] weekly-digest (feat, after none): Digest.', []],
+    ['after one slice', '- [ ] weekly-digest (feat, after signup-form): Digest.', ['signup-form']],
+    [
+      'after two',
+      '- [ ] weekly-digest (feat, after signup-form, confirm-email): Digest.',
+      ['signup-form', 'confirm-email'],
+    ],
+    ['a word that is not after', '- [ ] weekly-digest (feat, before signup-form): Digest.', null],
+    ['after with nothing', '- [ ] weekly-digest (feat, after): Digest.', null],
+  ])('reads the slices it needs with %s (#159)', (_, line, after) => {
+    const parsed = parseSlices(line)
+    if (after === null) expect(parsed.problems).toHaveLength(1)
+    else expect(parsed.slices[0]?.after).toEqual(after)
+  })
+
+  it('refuses after a slice that is not listed before it (#159)', () => {
+    const spec = parseSpec(
+      initiative([
+        '- [ ] signup-form (feat, after weekly-digest): Subscribe.',
+        '- [ ] weekly-digest (feat): Digest.',
+        '- [ ] confirm-email (feat, after nothing-here): Confirm.',
+      ]),
+    )
+    expect(initiativeProblems(spec, new Set()).problems).toEqual([
+      'signup-form comes after weekly-digest, which is not a slice listed before it.',
+      'confirm-email comes after nothing-here, which is not a slice listed before it.',
+    ])
+  })
+})
+
+describe('independent slices (#159)', () => {
+  const PARALLEL = [
+    SLICES[0] ?? '',
+    '- [ ] confirm-email (feat, after none): New subscribers confirm their address.',
+    SLICES[2] ?? '',
+  ]
+
+  it('start while the slice before them is still in progress', async () => {
+    const { wl, write } = project()
+    await wl('plan', 'start', NAME, '--type', 'initiative', 'Readers can follow new posts by email')
+    write(initiative(PARALLEL))
+    expect((await wl('plan', 'approve', NAME)).code).toBe(0)
+    const next = await wl('next')
+    expect(next.out).toBe(
+      [
+        `Slice 1 of 3 of ${NAME} is next: Readers can subscribe from any post.`,
+        `  /wl-plan --in ${NAME} signup-form (feat): Readers can subscribe from any post.`,
+        `Slice 2 of 3 of ${NAME} is next: New subscribers confirm their address.`,
+        `  /wl-plan --in ${NAME} confirm-email (feat): New subscribers confirm their address.`,
+        'Each can run in its own session.',
+        'Follow it now.',
+      ].join('\n'),
+    )
+    expect((await wl('plan', 'start', 'signup-form', '--in', NAME, 'Subscribe')).code).toBe(0)
+    expect((await wl('plan', 'start', 'confirm-email', '--in', NAME, 'Confirm')).code).toBe(0)
+    // Without after, the third still waits for the one before it.
+    const third = await wl('plan', 'start', 'weekly-digest', '--in', NAME, 'Digest')
+    expect(third.code).toBe(3)
+    expect(third.err).toContain(
+      'confirm-email is not merged yet, and weekly-digest comes after it.',
+    )
+    const status = await wl('status')
+    expect(status.out).toContain(
+      `initiative, 0 of 3 slices merged; next signup-form (planning), confirm-email (planning)`,
+    )
   })
 })

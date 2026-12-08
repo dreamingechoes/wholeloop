@@ -6,7 +6,7 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
-import { sliceOf, sliceRuns } from '../plan/initiative.js'
+import { needs, sliceOf, sliceRuns } from '../plan/initiative.js'
 import { mainRoot } from '../shared/git.js'
 import { storeRoot } from './location.js'
 import type { Phase, RunState } from './project.js'
@@ -56,11 +56,24 @@ function describeInitiative(run: StatusRun, runs: readonly RunState[]): string {
   if (run.phase === 'missing') return 'repository not found'
   if (!run.slices) return 'initiative in progress'
   const slices = sliceRuns(run as RunState, runs)
-  const merged = slices.filter((item) => item.run?.merge).length
-  const next = slices.find((item) => !item.run?.merge)
-  const count = `${merged} of ${slices.length} slices merged`
-  if (!next) return `initiative, ${count}`
-  return `initiative, ${count}; next ${next.slice.slug}${next.run ? ` (${next.run.phase})` : ''}`
+  const done = new Set(slices.filter((item) => item.run?.merge).map((item) => item.slice.slug))
+  const count = `${done.size} of ${slices.length} slices merged`
+  const open = slices.filter((item) => !item.run?.merge)
+  if (!open.length) return `initiative, ${count}`
+  // Every slice in progress or ready to start, since independent ones run at once (#159).
+  const all = run.slices ?? []
+  const current = open.filter(
+    (item) =>
+      item.run ||
+      needs(
+        all,
+        all.findIndex((slice) => slice.slug === item.slice.slug),
+      ).every((name) => done.has(name)),
+  )
+  const shown = (current.length ? current : open.slice(0, 1)).map(
+    (item) => `${item.slice.slug}${item.run ? ` (${item.run.phase})` : ''}`,
+  )
+  return `initiative, ${count}; next ${shown.join(', ')}`
 }
 
 export function describe(run: StatusRun, runs: readonly RunState[] = []): string {

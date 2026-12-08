@@ -140,6 +140,11 @@ export interface Slice {
   type: WorkType
   /** What the slice delivers, in one line. */
   delivers: string
+  /**
+   * The slices it needs merged before it starts (#159): absent means the one before it, as
+   * slices were first built; empty means none, so it can run in parallel with them.
+   */
+  after?: string[]
 }
 
 /** A lesson a plan adopts, as wl lessons reported it when the plan started (#117). */
