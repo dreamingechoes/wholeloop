@@ -84,8 +84,12 @@ async function start(args: string[], io: Io): Promise<number> {
   const context = loadRun(io, positionals[0], USAGE)
   const { root, store, run } = context
   // A committed build opens again for a follow-up on its own branch, such as after a review of
-  // its pull request (#76). It keeps its attempts, its limit and its commits.
-  const reopening = run.phase === 'committed' || run.phase === 'in review'
+  // its pull request (#76). It keeps its attempts, its limit and its commits. A spec approved
+  // again after the commit, because the follow-up changed a criterion, is a follow-up too (#151).
+  const reopening =
+    run.phase === 'committed' ||
+    run.phase === 'in review' ||
+    (run.phase === 'approved' && run.commit !== null)
   requireApprovedSpec(context)
   const settings = configOrNull(root)
   // A follow-up is new work, so its attempts and its limit start afresh (#83).
@@ -141,7 +145,9 @@ async function start(args: string[], io: Io): Promise<number> {
     configCommit = config ? commitTree(root, config.tree, config.message) : null
     const changedLimit = run.limit !== null && limit !== run.limit
     if (reopening) appendEvent(store, run.id, root, { type: 'build.reopened', limit })
-    else if (!run.branch || changedLimit || configCommit)
+    // A spec approved again during the build sets the run back to approved; resuming records the
+    // start again, or the run would stay approved and no check could run (#151).
+    else if (!run.branch || changedLimit || configCommit || run.phase === 'approved')
       appendEvent(store, run.id, root, {
         type: 'build.started',
         branch,

@@ -4,6 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
+import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
 import { committedBuild, SLUG, titleTests } from '../helpers/flow.js'
 import { run as sh } from '../helpers/temp.js'
@@ -32,7 +33,78 @@ async function reopened() {
   return { ...context, first, state: () => findRun(store, repo, SLUG) }
 }
 
+/** The person changes a criterion of the approved spec and approves it again. */
+async function reapprove(
+  repo: string,
+  io: () => ReturnType<Awaited<ReturnType<typeof committedBuild>>['io']>,
+) {
+  const file = specPath(repo, SLUG)
+  writeFileSync(
+    file,
+    readFileSync(file, 'utf8').replace('## Out of scope', 'Reviewed again.\n\n## Out of scope'),
+  )
+  expect(await run(['plan', 'approve', SLUG], io())).toBe(0)
+}
+
 describe('a follow-up on a committed build', () => {
+  it('reopens when its spec was approved again, and reaches the open pull request (#151)', async () => {
+    const { repo, gh, io, first, state } = await reopened()
+    await reapprove(repo, io)
+    expect(state()?.phase).toBe('approved')
+    const start = io()
+    expect(await run(['build', 'start', SLUG], start)).toBe(0)
+    expect(start.stdout.join('\n')).toContain(
+      `Reopened ${SLUG} on fix/${SLUG} for a follow-up to ${first.slice(0, 7)}.`,
+    )
+    expect(state()?.phase).toBe('building')
+    writeFileSync(
+      join(repo, 'titles.test.js'),
+      titleTests(
+        "test('collapses spaces', () => assert.equal(title('a  b'), 'a b'))",
+        "test('collapses long runs', () => assert.equal(title('a     b'), 'a b'))",
+      ),
+    )
+    expect(await run(['check', '--for', SLUG], io())).toBe(0)
+    expect(await run(['build', 'finish', SLUG], io())).toBe(0)
+    expect(
+      await run(['build', 'commit', SLUG, '--message', 'test(titles): cover long runs'], io()),
+    ).toBe(0)
+    expect(await run(['pr', SLUG], io({ FAKE_GH_EXISTING: OPEN }))).toBe(0)
+    expect(createCalls(gh.log)).toHaveLength(1)
+    expect(state()?.phase).toBe('in review')
+  })
+
+  it('resumes when its spec was approved again before the commit (#151)', async () => {
+    const { repo, store, io } = await committedBuild()
+    // A second change from the default branch, stopped during its build.
+    sh(repo, 'git', ['switch', '--quiet', 'main'])
+    const slug = 'trim-more'
+    await run(['plan', 'start', slug, '--type', 'fix', 'Trim more'], io())
+    const file = specPath(repo, slug)
+    writeFileSync(
+      file,
+      readFileSync(specPath(repo, SLUG), 'utf8').replace(`slug: ${SLUG}`, `slug: ${slug}`),
+    )
+    expect(await run(['plan', 'approve', slug], io())).toBe(0)
+    expect(await run(['build', 'start', slug], io())).toBe(0)
+    writeFileSync(
+      file,
+      readFileSync(file, 'utf8').replace('## Out of scope', 'Reviewed again.\n\n## Out of scope'),
+    )
+    expect(await run(['plan', 'approve', slug], io())).toBe(0)
+    expect(await run(['build', 'start', slug], io())).toBe(0)
+    expect(findRun(store, repo, slug)?.phase).toBe('building')
+    writeFileSync(
+      join(repo, 'titles.test.js'),
+      titleTests("test('collapses spaces', () => assert.equal(title('a  b'), 'a b'))"),
+    )
+    writeFileSync(
+      join(repo, 'titles.js'),
+      "module.exports = (value) => value.trim().replace(/ +/g, ' ')\n",
+    )
+    expect(await run(['check', '--for', slug], io())).toBe(0)
+  })
+
   it('passes a new attempt, commits on the same branch and reaches the open pull request', async () => {
     const { repo, remote, gh, io, first, state } = await reopened()
     expect(state()?.phase).toBe('building')
