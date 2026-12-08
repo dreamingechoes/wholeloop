@@ -26,7 +26,8 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    one says criteria failed first, run each criterion command yourself before `wl check --for`.
 
 2. Read the spec at `.wholeloop/work/<slug>/spec.md`, then the build guide next to this skill,
-   `references/build-guide.md`, then only the files the change needs.
+   `references/build-guide.md`, then only the files the change needs. Before changing anything
+   people see, read the component and the design guidance the spec's Context names.
 
 3. Implement the change with your editing tool, as the guide describes, including every test the
    spec's Checks section asks for. When a criterion command or a script you wrote fails because of
