@@ -4,6 +4,7 @@ import { run } from '../../src/cli/run.js'
 import { nextLine } from '../../src/release/command.js'
 import { formatNext, nextAction } from '../../src/state/next.js'
 import type { RunState } from '../../src/state/project.js'
+import { formatRuns, statusRuns } from '../../src/state/status.js'
 import { memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 
@@ -145,6 +146,37 @@ describe('wl next', () => {
     expect(next(done)).toBe(['Nothing is in progress here.', '  /wl-plan <idea>'].join('\n'))
   })
 
+  it('says Follow it now only for actions that need nothing from the person, with chain on (#154)', () => {
+    const cases: [RunState[], boolean][] = [
+      [[state('trim-names', 'approved')], true],
+      [[state('trim-names', 'building')], true],
+      [[state('trim-names', 'committed')], true],
+      [[newsletter()], true],
+      [[state('trim-names', 'planning')], false],
+      [[state('trim-names', 'blocked')], false],
+      [[state('trim-names', 'in review', { pr: PR })], false],
+      [[state('reading-time', 'released', { merge: MERGE })], false],
+      [[], false],
+    ]
+    for (const [runs, ready] of cases) {
+      const action = nextAction(runs, (candidate) => withSuccess.has(candidate.id))
+      expect(formatNext(action, true).endsWith('\nFollow it now.')).toBe(ready)
+      expect(formatNext(action, false)).not.toContain('Follow it now.')
+    }
+    expect(
+      formatNext(
+        nextAction([newsletter()], () => false),
+        true,
+      ),
+    ).toBe(
+      [
+        'Slice 1 of 2 of launch-newsletter is next: Readers can subscribe from any post.',
+        '  /wl-plan --in launch-newsletter signup-form (feat): Readers can subscribe from any post.',
+        'Follow it now.',
+      ].join('\n'),
+    )
+  })
+
   it('looks only at the most recent run of each slug (#149)', () => {
     const runs = [
       state('trim-names', 'in review', { id: 'old', pr: PR }),
@@ -164,7 +196,30 @@ describe('wl next', () => {
       text: 'Nothing is in progress here.',
       command: '/wl-plan <idea>',
       more: 0,
+      followNow: false,
     })
+  })
+
+  it('shows an initiative as done once every slice is merged (#154)', () => {
+    const initiative = newsletter()
+    const slice = (slug: string, merged: boolean) =>
+      state(slug, merged ? 'learned' : 'in review', {
+        partOf: { run: initiative.id, slug: initiative.slug },
+        ...(merged ? { merge: MERGE } : { pr: PR }),
+      })
+    const phase = (runs: RunState[]) =>
+      statusRuns(runs, () => true).find((run) => run.id === initiative.id)?.phase
+    expect(phase([initiative, slice('signup-form', true), slice('confirm-email', false)])).toBe(
+      'approved',
+    )
+    const done = [initiative, slice('signup-form', true), slice('confirm-email', true)]
+    expect(phase(done)).toBe('done')
+    expect(
+      formatRuns(
+        statusRuns(done, () => true),
+        false,
+      ).split('\n')[0],
+    ).toBe('launch-newsletter  done     initiative, 2 of 2 slices merged')
   })
 })
 
