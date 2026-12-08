@@ -109,6 +109,9 @@ export type RunEvent = Base &
     | { type: 'pr.closed'; url: string; number: number }
     // The build's pull request was merged, as gh reported it to wl release (#89).
     | { type: 'pr.merged'; url: string; number: number; commit: string; mergedAt: string }
+    // wl learn checked the Success section before the person decided, so its checks count in the
+    // learn step rather than the step before it (#153).
+    | { type: 'learn.checked' }
     // What the person decided after release, with the success checks behind it (#90).
     | {
         type: 'learn.recorded'

@@ -10,6 +10,7 @@ import { EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import type { AdapterContext, SessionEntry, TokenUsage } from '../install/adapter.js'
 import type { ClientSession } from '../state/events.js'
+import { listRuns } from '../state/runs.js'
 import { readRun } from '../state/store.js'
 import {
   addTokens,
@@ -95,13 +96,33 @@ export interface Between {
   outputTokens: number
 }
 
+/** An event of another run in the same repository, with the session it was recorded in. */
+export interface OtherEvent {
+  at: number
+  session: string | null
+}
+
+/**
+ * The times of other runs' events that share a step's session, which bound its window (#153). A
+ * session found by time can only be matched by events that recorded none.
+ */
+function othersFor(found: Located, others: readonly OtherEvent[]): number[] {
+  const ids = new Set(found.sessions.map((session) => session.id))
+  return others
+    .filter((event) => (event.session === null ? found.source === 'found' : ids.has(event.session)))
+    .map((event) => event.at)
+    .sort((a, b) => a - b)
+}
+
 export function costSteps(
   steps: readonly Step[],
   located: readonly Located[],
+  others: readonly OtherEvent[] = [],
 ): { costs: StepCost[]; between: Between } {
   const windows = stepWindows(
     steps,
     located.map((item) => item.entries),
+    located.map((item) => othersFor(item, others)),
   )
   // Only a gap read from one session is counted: between two sessions there is nothing to read.
   const between: Between = { turns: 0, outputTokens: 0 }
@@ -259,9 +280,18 @@ export const costCommand: Command = {
     const { root, store, run } = loadRun(io, positionals[0], USAGE)
     const context: AdapterContext = { home: io.env.HOME || homedir(), env: io.env, root }
     const steps = runSteps(readRun(store, run.id))
+    const others = listRuns(store, { repo: run.repo })
+      .filter((other) => other.id !== run.id)
+      .flatMap((other) =>
+        readRun(store, other.id).map((event) => ({
+          at: Date.parse(event.at),
+          session: event.session?.id ?? null,
+        })),
+      )
     const { costs, between } = costSteps(
       steps,
       steps.map((step) => locate(step, run.repo, context)),
+      others,
     )
     if (values.json)
       printJson(io, 'wholeloop/cost@1', {

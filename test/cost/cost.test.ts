@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseLine, projectFolder } from '../../adapters/claude/sessions.js'
 import { run } from '../../src/cli/run.js'
-import { runSteps, stepWindows } from '../../src/cost/steps.js'
+import { measure, runSteps, stepWindows } from '../../src/cost/steps.js'
 import { repoRoot } from '../../src/shared/git.js'
 import type { NewEvent, RunEvent } from '../../src/state/events.js'
 import { appendEvent, newRunId, setEventSession } from '../../src/state/store.js'
@@ -228,6 +228,47 @@ describe('step windows', () => {
     expect(plan).toEqual({ from: T0, to: T0 + 30_000 })
     // No entry follows the last event, so the build ends with it.
     expect(build).toEqual({ from: T0 + 30_000, to: T0 + 40_001 })
+  })
+
+  it('stops at another run’s events in the same turn, so no entry counts twice (#153)', () => {
+    // One /wl-plan message plans an initiative, then a slice of it, then, turns later, the next
+    // slice: each plan starts after the other run's last event and ends before its next one.
+    const slice = runSteps([
+      event(100, { type: 'plan.started', slug: 'second' }),
+      event(130, { type: 'plan.approved', hash: 'h' }),
+    ])
+    const entries = [
+      person(
+        0,
+        '<command-message>wl-plan</command-message>\n<command-name>/wl-plan</command-name>',
+      ),
+      agent(10, 'a', 500, 1),
+      agent(60, 'b', 700, 1),
+      person(90, 'yes'),
+      agent(110, 'c', 300, 1),
+      agent(140, 'd', 20),
+      agent(150, 'e', 900, 1),
+    ]
+      .map((entry) => parseLine(JSON.stringify(entry)))
+      .flatMap((entry) => (entry ? [entry] : []))
+    // The other run's events: its approval at 70s, and its build starting at 145s.
+    const [plan] = stepWindows(slice, [entries], [[T0 + 20_000, T0 + 70_000, T0 + 145_000]])
+    expect(plan).toEqual({ from: T0 + 90_000, to: T0 + 145_000 })
+    expect(measure(entries, plan as { from: number; to: number }).tokens.output).toBe(320)
+    // Without the other run's events, the plan reached back to the /wl-plan message.
+    expect(stepWindows(slice, [entries])[0]?.from).toBe(T0)
+  })
+
+  it('counts the checks wl learn ran before the decision in the learn step (#153)', async () => {
+    const steps = runSteps([
+      event(1, { type: 'pr.merged', url: 'u', number: 1, commit: 'c', mergedAt: at(1) }),
+      event(2, { type: 'learn.checked' }),
+      event(9, { type: 'learn.recorded', decision: 'keep', success: [] }),
+    ])
+    expect(steps.map((step) => [step.name, step.first])).toEqual([
+      ['release', at(1)],
+      ['learn', at(2)],
+    ])
   })
 
   it('names follow-ups in order', () => {

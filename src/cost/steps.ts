@@ -25,6 +25,7 @@ function kindOf(event: RunEvent, current: StepKind | undefined): StepKind {
       return 'follow-up'
     case 'pr.merged':
       return 'release'
+    case 'learn.checked':
     case 'learn.recorded':
       return 'learn'
     default:
@@ -82,6 +83,7 @@ function naturalWindow(
   step: Step,
   entries: readonly SessionEntry[],
   previousLast: number,
+  others: readonly number[],
 ): Window | null {
   if (!entries.length) return null
   const first = Date.parse(step.first)
@@ -97,22 +99,38 @@ function naturalWindow(
     (entry) => time(entry) >= last && (!next || time(entry) < time(next)),
   )
   const end = inTurn.length ? time(inTurn.at(-1) as SessionEntry) : last
-  return { from, to: end + 1 }
+  // With steps chained, one turn can hold work of several runs (#153): the step starts no earlier
+  // than another run's last event before it, at the person's next message if there is one, and
+  // ends no later than another run's next event.
+  const earlier = others.filter((at) => at < first).at(-1)
+  const after = others.find((at) => at > last)
+  const reply = before.find((entry) => earlier !== undefined && time(entry) > earlier)
+  return {
+    from: earlier !== undefined && earlier > from ? (reply ? time(reply) : earlier) : from,
+    to: after !== undefined && after < end + 1 ? after : end + 1,
+  }
 }
 
 /**
  * Each step's window. Two steps can share a turn, as a plan approved and built in one reply; the
- * earlier one then ends at its own last event and the later one starts there.
+ * earlier one then ends at its own last event and the later one starts there. `others` holds, for
+ * each step, the times of other runs' events recorded in the same session, in order.
  */
 export function stepWindows(
   steps: readonly Step[],
   entries: readonly (readonly SessionEntry[] | null)[],
+  others: readonly (readonly number[])[] = [],
 ): (Window | null)[] {
   const windows = steps.map((step, index) => {
     const list = entries[index]
     const previous = steps[index - 1]
     return list
-      ? naturalWindow(step, list, previous ? Date.parse(previous.last) : Number.NEGATIVE_INFINITY)
+      ? naturalWindow(
+          step,
+          list,
+          previous ? Date.parse(previous.last) : Number.NEGATIVE_INFINITY,
+          others[index] ?? [],
+        )
       : null
   })
   for (let index = 1; index < windows.length; index += 1) {
