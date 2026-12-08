@@ -33,12 +33,13 @@ export function describeBaseline(baseline: Baseline, reused: boolean): string {
  * person needs the current failure, not an old one. Refuses when the base fails.
  */
 export async function checkBase(
-  { root, store, run }: RunContext,
+  { root, store, run, work }: RunContext,
   checks: Check[],
   io: Io,
   recheck: boolean,
 ): Promise<{ baseline: Baseline; reused: boolean }> {
-  const tree = workingTree(root)
+  // The base is checked where the build will run: its worktree, or the person's checkout.
+  const tree = workingTree(work)
   const known = recheck ? null : latestBaseline(store, root, tree)
   if (known?.passed && sameChecks(known, checks)) {
     // Recorded in this run too, so its commit and pull request can say the base passed.
@@ -47,9 +48,9 @@ export async function checkBase(
     return { baseline: known, reused: true }
   }
 
-  const report = await runRepositoryChecks(root, {}, io)
+  const report = await runRepositoryChecks(work, {}, io)
   const observed = {
-    commit: git(root, ['rev-parse', 'HEAD']),
+    commit: git(work, ['rev-parse', 'HEAD']),
     tree,
     passed: report.passed,
     checks: report.checks.map((check) => ({

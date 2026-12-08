@@ -17,6 +17,7 @@ const state = (extra: Partial<RepositoryState>): RepositoryState => ({
   behind: 0,
   remoteBranch: false,
   localBeyond: null,
+  worktree: null,
   ...extra,
 })
 

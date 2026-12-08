@@ -43,6 +43,8 @@ export interface RunState {
   specHash: string | null
   branch: string | null
   base: string | null
+  /** The build's own checkout, relative to the repository root, or null when it uses the person's (#157). */
+  worktree: string | null
   setupCommits: string[]
   attempts: number
   limit: number | null
@@ -110,6 +112,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     phase: 'planning',
     specHash: null,
     branch: null,
+    worktree: null,
     base: null,
     setupCommits: [],
     attempts: 0,
@@ -145,6 +148,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.buildStartedAt = event.at
         state.branch = event.branch
         state.base = event.base
+        state.worktree = event.worktree ?? state.worktree
         state.limit = event.limit
         state.approvals = event.approvals ?? state.approvals
         state.verify = event.verify ?? state.verify

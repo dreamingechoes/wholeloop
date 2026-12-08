@@ -103,7 +103,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       USAGE,
       true,
     )
-    const { root, store, run } = loadRun(io, positionals[0], USAGE)
+    const { root, store, run, work } = loadRun(io, positionals[0], USAGE)
     if (!run.commit || !run.branch)
       throw new CliError(
         `${run.slug} has no committed build.`,
@@ -129,7 +129,8 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
         EXIT.refused,
         `ask the person whether to move ${branch} back to ${run.commit.slice(0, 7)}, or to open the pull request by hand.`,
       )
-    if (!isClean(root))
+    // The build's own checkout: with a worktree, the person's may hold changes of its own (#157).
+    if (!isClean(work))
       throw new CliError(
         'There are uncommitted changes.',
         EXIT.refused,

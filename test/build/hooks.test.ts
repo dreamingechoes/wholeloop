@@ -8,7 +8,7 @@ import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
 import { SLUG, SPEC, titleTests } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
-import { run as sh, tempDir, tempRepo } from '../helpers/temp.js'
+import { IN_CHECKOUT, run as sh, tempDir, tempRepo } from '../helpers/temp.js'
 
 const MESSAGE = 'fix(titles): collapse repeated spaces'
 const COLLAPSE_TEST = "test('collapses spaces', () => assert.equal(title('a  b'), 'a b'))"
@@ -43,6 +43,7 @@ async function approved(
   beforeApprove: (io: () => ReturnType<typeof memoryIo>) => Promise<unknown> = async () => {},
 ) {
   const repo = tempRepo({
+    ...IN_CHECKOUT,
     'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
     'titles.js': 'module.exports = (value) => value.trim()\n',
     'titles.test.js': titleTests(),
@@ -134,7 +135,10 @@ describe('pre-commit', () => {
   })
 
   it('is found under core.hooksPath', async () => {
-    const repo = tempRepo({ 'README.md': '# fixture\n' })
+    const repo = tempRepo({
+      ...IN_CHECKOUT,
+      'README.md': '# fixture\n',
+    })
     hook(join(repo, '.githooks'), 'pre-commit', 'process.exit(1)')
     sh(repo, 'git', ['config', 'core.hooksPath', '.githooks'])
     const { findHook } = await import('../../src/build/hooks.js')

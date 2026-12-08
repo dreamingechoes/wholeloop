@@ -21,6 +21,9 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
    `wl build start <slug>`
 
+   When it prints `Building in <path>/`, create and edit every file under that path, and run your
+   own commands with it as the working directory; `wl` commands stay exactly as shown.
+
    If the base already fails its checks, show the person the summary and the options it lists,
    and stop; do not fix the base here. If it prints lessons from earlier builds, apply them: when
    one says criteria failed first, run each criterion command yourself before `wl check --for`.

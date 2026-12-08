@@ -6,13 +6,14 @@ import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
 import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
-import { tempDir, tempRepo } from '../helpers/temp.js'
+import { IN_CHECKOUT, tempDir, tempRepo } from '../helpers/temp.js'
 
 const NOTE = 'Prices are stored in cents, so compare them as integers.'
 
 describe('wl build note', () => {
   it('records a note while building, in text and JSON', async () => {
     const repo = tempRepo({
+      ...IN_CHECKOUT,
       'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node -e ""' } }),
     })
     const store = tempDir()

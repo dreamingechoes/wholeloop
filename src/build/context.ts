@@ -1,5 +1,6 @@
 // Looks up a run by slug in the current repository; shared by build, check --for and pr.
 import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { requireRoot } from '../check/command.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
@@ -13,6 +14,11 @@ export interface RunContext {
   root: string
   store: string
   run: RunState
+  /**
+   * Where the build's files are: its worktree when it has one (#157), otherwise the person's
+   * checkout. Git and the checks run here; the store and the work folder stay with `root`.
+   */
+  work: string
 }
 
 export function loadRun(io: Io, slug: string | undefined, usage: string): RunContext {
@@ -26,7 +32,8 @@ export function loadRun(io: Io, slug: string | undefined, usage: string): RunCon
       EXIT.refused,
       `wl plan start ${slug} "<idea>"`,
     )
-  return { root, store, run }
+  const worktree = run.worktree ? join(root, run.worktree) : null
+  return { root, store, run, work: worktree && existsSync(worktree) ? worktree : root }
 }
 
 /** Refuses unless the spec is approved and unchanged since its approval. */

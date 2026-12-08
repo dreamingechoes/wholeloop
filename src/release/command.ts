@@ -1,6 +1,8 @@
 // wl release <slug>: record that the build's pull request was merged, and write release notes from
 // what wl recorded (#89). It reads the merge; it never merges, tags or deploys anything (#88).
 
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { loadRun } from '../build/context.js'
 import { chainOn } from '../check/config.js'
 import { parse } from '../cli/args.js'
@@ -58,10 +60,16 @@ function earlierRelease(store: string, run: RunState) {
  * Where the repository stands after the merge (#99). The default branch is fetched first, so
  * "behind" is current; without a network the last fetch is all there is.
  */
-function repositoryState(root: string, branch: string, last: string | null): RepositoryState {
+function repositoryState(
+  root: string,
+  branch: string,
+  last: string | null,
+  worktree: string | null,
+): RepositoryState {
   const base = defaultBranch(root)
   fetchBranch(root, base)
   return {
+    worktree: worktree && existsSync(join(root, worktree)) ? worktree : null,
     current: currentBranch(root),
     branch,
     base,
@@ -175,6 +183,7 @@ export const releaseCommand: Command = {
       root,
       run.branch ?? '',
       run.buildCommits.at(-1) ?? run.commit,
+      run.worktree,
     )
     if (values.json)
       printJson(io, 'wholeloop/release@1', {

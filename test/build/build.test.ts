@@ -7,7 +7,7 @@ import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
 import { memoryIo } from '../helpers/io.js'
-import { run as sh, tempDir, tempRepo } from '../helpers/temp.js'
+import { IN_CHECKOUT, run as sh, tempDir, tempRepo } from '../helpers/temp.js'
 
 const SLUG = 'collapse-spaces-in-titles'
 const spec = `---
@@ -51,6 +51,7 @@ const addSpecTest = (repo: string) =>
 
 async function approvedBuild(options: { approve?: boolean } = {}) {
   const repo = tempRepo({
+    ...IN_CHECKOUT,
     'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
     'titles.js': failing,
     'titles.test.js': tests(),
@@ -457,7 +458,11 @@ describe('wl check --for', () => {
 
 describe('working tree fingerprint', () => {
   it('changes on tracked edits and new files, and ignores ignored files', () => {
-    const repo = tempRepo({ 'a.txt': 'a\n', '.gitignore': 'ignored.log\n' })
+    const repo = tempRepo({
+      ...IN_CHECKOUT,
+      'a.txt': 'a\n',
+      '.gitignore': 'ignored.log\n',
+    })
     const clean = workingTree(repo)
     writeFileSync(join(repo, 'ignored.log'), 'noise')
     expect(workingTree(repo)).toBe(clean)

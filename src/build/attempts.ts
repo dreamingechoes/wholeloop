@@ -23,7 +23,7 @@ export async function checkForBuild(
   io: Io,
 ): Promise<number> {
   const context = loadRun(io, slug, 'wl check --for <slug>')
-  const { root, store, run } = context
+  const { root, store, run, work } = context
   if (run.phase === 'planning' || run.phase === 'approved' || !run.branch)
     throw new CliError(`No build in progress for ${slug}.`, EXIT.refused, `wl build start ${slug}`)
   if (run.phase === 'committed' || run.phase === 'in review')
@@ -34,20 +34,20 @@ export async function checkForBuild(
       EXIT.refused,
       `ask the person to review the failures with you; they may raise the limit with wl build start ${slug} --limit <n>.`,
     )
-  if (currentBranch(root) !== run.branch)
+  if (currentBranch(work) !== run.branch)
     throw new CliError(
       `${slug} is built on ${run.branch}, not on the current branch.`,
       EXIT.refused,
       `wl build start ${slug}`,
     )
 
-  const tree = workingTree(root)
-  const report = await runRepositoryChecks(root, flags, io)
+  const tree = workingTree(work)
+  const report = await runRepositoryChecks(work, flags, io)
   // The approved spec as wl recorded it, never the copy in the work folder the agent can edit.
   const criteria = await verifyCriteria(readRunFile(store, run.id, 'spec.md') ?? '', report, {
-    cwd: root,
+    cwd: work,
     env: io.env,
-    timeoutMs: checkTimeoutMs(detectOrRefuse(root), flags),
+    timeoutMs: checkTimeoutMs(detectOrRefuse(work), flags),
   })
   const passed = report.passed && !criteria.some((criterion) => criterion.status === 'failed')
   const attempt = run.attempts + 1
