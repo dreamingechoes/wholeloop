@@ -18,14 +18,18 @@ takes", not "add readingTime to getAllFilesFrontMatter".
 What exists today and why the change is needed, naming the files and functions involved, so the
 build does not have to rediscover what you found by reading.
 
+For a change people see, name the component or page it must look like and the repository's
+design guidance, if any; the person's criterion then says what to compare it with, as in "reads
+like the cards beside it — checked by the person, next to those cards".
+
 ## Acceptance criteria
 
 Three to seven criteria. More than seven usually means two pieces of work: split them. A guidance
 line adopted from a lesson needs only one per file it changes, checked by a plain search for the
 line, and the person reading it in place: the project's own checks cover the rest.
 
-Each criterion is **one observable behaviour**. A reader must tell pass from fail without
-asking you what you meant.
+Each criterion is **one observable behaviour**, on one line. A reader must tell pass from fail
+without asking you what you meant.
 
 | Weak | Strong |
 | --- | --- |
@@ -111,12 +115,8 @@ List the checks `wl plan start` printed, plus any new test the build adds. Do no
 
 When a choice belongs to the person, such as a format, a default or a trade-off, ask it before
 writing the spec, with your recommendation. Do not settle it silently in the text. Open
-questions must be empty when the spec is approved.
-
-## Before you show it
-
-- Every criterion is one line, starting with `- [ ]`, ending with a `checked by` form.
-- Someone who did not see the conversation could build it and judge it.
+questions must be empty when the spec is approved. Before you show it, make sure someone who did
+not see the conversation could build it and judge it.
 
 ## Example
 
