@@ -108,8 +108,8 @@ This is where the person sees the decisions you made by leaving things out.
 
 ## Checks
 
-List the checks `wl plan start` printed, plus any new test the build adds. Do not list commands
-`wl` will not run; put those in a criterion as `checked by command`.
+List the checks `wl plan start` printed and any new test or script, one line each: what they
+verify is in the criteria. Commands `wl` will not run go in a criterion as `checked by command`.
 
 ## No hidden decisions
 
