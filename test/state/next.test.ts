@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { nextLine } from '../../src/release/command.js'
-import { formatNext, nextAction } from '../../src/state/next.js'
+import { formatNext, nextAction, nextPayload } from '../../src/state/next.js'
 import type { RunState } from '../../src/state/project.js'
 import { formatRuns, statusRuns } from '../../src/state/status.js'
 import { memoryIo } from '../helpers/io.js'
@@ -220,6 +220,69 @@ describe('wl next', () => {
         false,
       ).split('\n')[0],
     ).toBe('launch-newsletter  done     initiative, 2 of 2 slices merged')
+  })
+})
+
+describe('ready slices beside other work (#167)', () => {
+  // The second slice needs none of the others, so it is ready while the first is under way.
+  const parallel = (extra: Partial<RunState> = {}) =>
+    newsletter({
+      slices: [
+        { slug: 'signup-form', type: 'feat', delivers: 'Readers can subscribe from any post.' },
+        {
+          slug: 'confirm-email',
+          type: 'feat',
+          delivers: 'New subscribers confirm their address.',
+          after: [],
+        },
+      ],
+      ...extra,
+    })
+  const CONFIRM =
+    '/wl-plan --in launch-newsletter confirm-email (feat): New subscribers confirm their address.'
+
+  it('lists a ready slice after the one being planned', () => {
+    expect(next([parallel(), slice('signup-form', 'planning')])).toBe(
+      [
+        'signup-form is being planned: finish its spec and ask the person to approve it.',
+        '  wl plan approve signup-form',
+        'Slice 2 of 2 of launch-newsletter is next: New subscribers confirm their address.',
+        `  ${CONFIRM}`,
+        'Each can run in its own session.',
+      ].join('\n'),
+    )
+  })
+
+  it.each([
+    ['a build', state('trim-names', 'building'), 'build', true],
+    ['a pull request', state('trim-names', 'committed'), 'pr', true],
+    ['a release', state('trim-names', 'in review', { pr: PR }), 'release', false],
+    ['a learn decision', state('reading-time', 'released', { merge: MERGE }), 'learn', false],
+  ])('lists every ready slice after %s, in --json too', (_, first, kind, follow) => {
+    const result = nextAction([parallel(), first], (run) => withSuccess.has(run.id))
+    expect(nextPayload(result, true)).toMatchObject({
+      kind,
+      followNow: follow,
+      more: 0,
+      also: [
+        {
+          slug: 'signup-form',
+          command:
+            '/wl-plan --in launch-newsletter signup-form (feat): Readers can subscribe from any post.',
+        },
+        { slug: 'confirm-email', command: CONFIRM },
+      ],
+    })
+    expect(formatNext(result, true).split('\n').slice(-2)).toEqual(
+      follow
+        ? ['Each can run in its own session.', 'Follow it now.']
+        : [`  ${CONFIRM}`, 'Each can run in its own session.'],
+    )
+  })
+
+  it('adds nothing when no slice is ready', () => {
+    const result = nextAction([state('trim-names', 'building')], () => false)
+    expect(nextPayload(result, true)).not.toHaveProperty('also')
   })
 })
 
