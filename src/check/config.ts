@@ -1,7 +1,7 @@
 // The one place that reads and writes .wholeloop/config.json, so its format is defined once.
 // The agent never writes this file by hand: wl config add-check does it (#27).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
 import { DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
 
 export const CONFIG_PATH = '.wholeloop/config.json'
@@ -130,6 +130,27 @@ export const SETTINGS = {
         ? { value }
         : { problem: `worktrees must be one of ${WORKTREES.join(', ')}.` },
   },
+  setup: {
+    default: 'detect',
+    help: 'detect, none, or the command that installs what the checks need in a new worktree',
+    parse: (value: string): Parsed =>
+      value ? { value } : { problem: 'setup needs a command, detect or none.' },
+  },
+  'worktree-links': {
+    default: 'none',
+    help: 'none, or the ignored paths to link into a new worktree, separated by spaces',
+    parse: (value: string): Parsed => {
+      if (value === 'none') return { value }
+      const paths = value.split(/\s+/).filter(Boolean)
+      // Only paths inside the repository: a link must never reach out of it.
+      const bad = paths.find((path) => isAbsolute(path) || path.split(/[\\/]/).includes('..'))
+      if (!paths.length || bad)
+        return {
+          problem: `worktree-links takes none or paths inside the repository${bad ? `, not ${bad}` : ''}.`,
+        }
+      return { value: paths.join(' ') }
+    },
+  },
 } as const
 export type SettingKey = keyof typeof SETTINGS
 export const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[]
@@ -192,6 +213,44 @@ export function chainOn(root: string): boolean {
  */
 export function worktreesOn(config: Config | null): boolean {
   return settingValues(config).find((setting) => setting.key === 'worktrees')?.value === 'on'
+}
+
+/** A lockfile and the command that installs exactly what it pins (#156). */
+export const SETUP_BY_LOCKFILE: readonly [string, string][] = [
+  ['package-lock.json', 'npm ci'],
+  ['pnpm-lock.yaml', 'pnpm install --frozen-lockfile'],
+  ['yarn.lock', 'yarn install --immutable'],
+  ['Gemfile.lock', 'bundle install'],
+  ['mix.lock', 'mix deps.get'],
+]
+
+export interface Setup {
+  command: string
+  /** declared in the config, or detected from this lockfile. */
+  source: 'declared' | string
+}
+
+/**
+ * The command that prepares a new worktree for the checks (#158): the one the repository
+ * declared, or the one its lockfile implies, or none.
+ */
+export function setupCommand(
+  config: Config | null,
+  exists: (file: string) => boolean,
+): Setup | null {
+  const value = String(settingValues(config).find((setting) => setting.key === 'setup')?.value)
+  if (value === 'none') return null
+  if (value !== 'detect') return { command: value, source: 'declared' }
+  const found = SETUP_BY_LOCKFILE.find(([file]) => exists(file))
+  return found ? { command: found[1], source: found[0] } : null
+}
+
+/** The ignored paths the repository links into each new worktree, such as .env (#158). */
+export function worktreeLinks(config: Config | null): string[] {
+  const value = String(
+    settingValues(config).find((setting) => setting.key === 'worktree-links')?.value,
+  )
+  return value === 'none' ? [] : value.split(' ')
 }
 
 /** The default number of attempts a repository set, or null for wl's own default. */

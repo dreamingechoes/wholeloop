@@ -48,7 +48,7 @@ import { formatCriteria } from './criteria.js'
 import { type HookName, runCommitHooks } from './hooks.js'
 import { commitMessage, plain, subjectProblem } from './message.js'
 import { commitTree, workingTree } from './tree.js'
-import { openWorktree, worktreePath } from './worktree.js'
+import { openWorktree, type Prepared, prepareWorktree, worktreePath } from './worktree.js'
 
 const START_USAGE = 'wl build start <slug> [--limit <n>] [--recheck-base]'
 const NOTE_USAGE = 'wl build note <slug> "<cause>"'
@@ -128,6 +128,14 @@ async function start(args: string[], io: Io): Promise<number> {
         approvals,
         verify,
         worktree: worktreePath(run.slug),
+        ...(started.prepared?.setup
+          ? {
+              setup: {
+                command: started.prepared.setup.command,
+                seconds: started.prepared.setup.seconds,
+              },
+            }
+          : {}),
         ...(started.configCommit ? { setupCommit: started.configCommit } : {}),
       })
     return reportStart(io, values.json === true, {
@@ -142,6 +150,7 @@ async function start(args: string[], io: Io): Promise<number> {
       configCommit: started.configCommit,
       baseCheck: started.baseCheck,
       worktree: worktreePath(run.slug),
+      prepared: started.prepared,
     })
   }
   const here = currentBranch(root)
@@ -213,6 +222,7 @@ async function start(args: string[], io: Io): Promise<number> {
     configCommit,
     baseCheck,
     worktree: null,
+    prepared: null,
   })
 }
 
@@ -230,6 +240,7 @@ async function startInWorktree(
   checks: Check[]
   configCommit: string | null
   baseCheck: Awaited<ReturnType<typeof checkBase>> | null
+  prepared: Prepared | null
 }> {
   const { root, run } = context
   if (!run.branch) refuseStaleBase(root, base, run.slug, io)
@@ -246,6 +257,8 @@ async function startInWorktree(
   }
   const inside: RunContext = { ...context, work }
   try {
+    // A worktree made now, new or again for a follow-up, needs what git does not track (#158).
+    const prepared = existed ? null : await prepareWorktree(root, work, configOrNull(root), io.env)
     const declaresChecks = !run.branch && uncommittedPaths(root).includes(CONFIG_PATH)
     if (declaresChecks) copyFileSync(configFile(root), configFile(work))
     const checks = detectOrRefuse(work).checks
@@ -253,7 +266,7 @@ async function startInWorktree(
     const baseCheck = run.branch ? null : await checkBase(inside, checks, io, recheck)
     const config = declaresChecks ? prepareConfigCommit(work, checks, run.slug) : null
     const configCommit = config ? commitTree(work, config.tree, config.message) : null
-    return { checks, configCommit, baseCheck }
+    return { checks, configCommit, baseCheck, prepared }
   } catch (error) {
     if (fresh && !existed) {
       git(root, ['worktree', 'remove', '--force', work])
@@ -261,6 +274,17 @@ async function startInWorktree(
     }
     throw error
   }
+}
+
+/** What a new worktree was given, one line each, so a slow or missing setup is visible. */
+function preparedLines({ setup, linked, skipped }: Prepared): string[] {
+  return [
+    setup
+      ? `Setup: ${setup.command} (${setup.source === 'declared' ? 'declared' : `from ${setup.source}`}, ${setup.seconds}s)`
+      : 'Setup: none; declare one with wl config set setup "<command>" if the checks need it.',
+    ...(linked.length ? [`Linked: ${linked.join(', ')}`] : []),
+    ...(skipped.length ? [`Not linked: ${skipped.join(', ')}`] : []),
+  ]
 }
 
 function reportStart(
@@ -278,11 +302,12 @@ function reportStart(
     configCommit: string | null
     baseCheck: Awaited<ReturnType<typeof checkBase>> | null
     worktree: string | null
+    prepared: Prepared | null
   },
 ): number {
   const { context, branch, limit, attemptsUsed, reopening, approvals, verify, checks } = started
   const { root, store, run } = context
-  const { configCommit, baseCheck, worktree } = started
+  const { configCommit, baseCheck, worktree, prepared } = started
   const payload = {
     run: run.id,
     slug: run.slug,
@@ -293,6 +318,8 @@ function reportStart(
     resumed: Boolean(run.branch),
     reopened: reopening,
     configCommit,
+    setup: prepared?.setup ?? null,
+    linked: prepared?.linked ?? [],
     approvals,
     verify,
     baseline: baseCheck?.baseline ?? null,
@@ -308,6 +335,7 @@ function reportStart(
         ...(worktree
           ? [`Building in ${worktree}/: edit files there; your checkout is not touched.`]
           : []),
+        ...(prepared ? preparedLines(prepared) : []),
         ...(configCommit
           ? [`Committed ${CONFIG_PATH} on its own as ${configCommit.slice(0, 7)}.`]
           : []),

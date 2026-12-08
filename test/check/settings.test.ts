@@ -33,7 +33,7 @@ describe('withSetting', () => {
     [
       'colour',
       'blue',
-      'Unknown setting colour. The settings are approvals, branch, verify, limit, chain, worktrees.',
+      'Unknown setting colour. The settings are approvals, branch, verify, limit, chain, worktrees, setup, worktree-links.',
     ],
   ])('refuses %s %s', (key, value, problem) => {
     expect(withSetting(null, key, value)).toEqual({ problem })
@@ -53,18 +53,21 @@ describe('wl config set and show', () => {
     expect(before.stdout.join('\n')).toBe(
       [
         'Settings (.wholeloop/config.json):',
-        '  approvals  spec-and-result  (default)',
-        '  branch     {type}/{issue}-{slug}  (default)',
-        '  verify     standard  (default)',
-        '  limit      3  (default)',
-        '  chain      on  (default)',
-        '  worktrees  on  (default)',
+        '  approvals       spec-and-result  (default)',
+        '  branch          {type}/{issue}-{slug}  (default)',
+        '  verify          standard  (default)',
+        '  limit           3  (default)',
+        '  chain           on  (default)',
+        '  worktrees       on  (default)',
+        '  setup           detect  (default)',
+        '  worktree-links  none  (default)',
+        'Setup for a new worktree: none.',
         'Checks: detected from the project; declare them with wl config add-check.',
       ].join('\n'),
     )
     const set = io()
     expect(await run(['config', 'set', 'approvals', 'spec'], set)).toBe(0)
-    expect(set.stdout.join('\n')).toContain('  approvals  spec\n')
+    expect(set.stdout.join('\n')).toContain(`  ${'approvals'.padEnd(14)}  spec\n`)
     const json = io()
     expect(await run(['config', 'show', '--json'], json)).toBe(0)
     expect(JSON.parse(json.stdout.join('')).settings).toEqual([
@@ -74,6 +77,8 @@ describe('wl config set and show', () => {
       { key: 'limit', value: 3, source: 'default' },
       { key: 'chain', value: 'on', source: 'default' },
       { key: 'worktrees', value: 'on', source: 'default' },
+      { key: 'setup', value: 'detect', source: 'default' },
+      { key: 'worktree-links', value: 'none', source: 'default' },
     ])
     expect(JSON.parse(readFileSync(join(dir, '.wholeloop', 'config.json'), 'utf8'))).toEqual({
       approvals: 'spec',
@@ -86,7 +91,7 @@ describe('wl config set and show', () => {
     const [problem, next] = out.stderr.join('').split('\n')
     expect(problem).toBe('approvals must be one of spec-and-result, spec, none.')
     expect(next).toBe(
-      'Next: run it as wl config set <approvals|branch|verify|limit|chain|worktrees> <value> [--json], where approvals is one of spec-and-result, spec, none; branch is a pattern with {slug}, and optionally {type} and {issue}; verify is one of criteria, standard, thorough; limit is a whole number of attempts, 1 or more; chain is one of on, off; worktrees is one of on, off',
+      'Next: run it as wl config set <approvals|branch|verify|limit|chain|worktrees|setup|worktree-links> <value> [--json], where approvals is one of spec-and-result, spec, none; branch is a pattern with {slug}, and optionally {type} and {issue}; verify is one of criteria, standard, thorough; limit is a whole number of attempts, 1 or more; chain is one of on, off; worktrees is one of on, off; setup is detect, none, or the command that installs what the checks need in a new worktree; worktree-links is none, or the ignored paths to link into a new worktree, separated by spaces',
     )
   })
 

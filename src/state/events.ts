@@ -66,6 +66,8 @@ export type RunEvent = Base &
         verify?: string
         // The build's own checkout, relative to the repository root, when it has one (#157).
         worktree?: string
+        // The command that prepared a new worktree, and how long it took (#158).
+        setup?: { command: string; seconds: number }
       }
     | {
         type: 'check.recorded'
