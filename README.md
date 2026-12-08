@@ -38,7 +38,10 @@ Early development; not published yet. Plans, decisions and progress live in the
    is already out of date. Without a network it says so and builds on the local base. The agent then implements the spec on its own branch and runs `wl check` until the
    project's checks pass, up to a limit. The build runs in its own worktree,
    `.wholeloop/worktrees/<slug>/`, which git ignores: your checkout keeps its branch and any
-   uncommitted changes, and `wl` commands work from either place. A tool in your checkout that
+   uncommitted changes, and `wl` commands work from either place. A new worktree holds only what
+   git tracks, so `wl` first links the ignored files listed in `worktree-links`, such as `.env`,
+   and runs the setup command: the one in `setup`, or the one the lockfile implies (`npm ci` for
+   `package-lock.json`, and likewise for pnpm, yarn, Bundler and Mix). A tool in your checkout that
    reads every file without honouring `.gitignore`, such as a TypeScript project including
    `**/*.ts`, can see a worktree's files while a build runs; for such a repository,
    `wl config set worktrees off` builds on your checkout as before. When a check the agent wrote fails because of the check
@@ -197,6 +200,8 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `verify` | `standard` | How far the agent checks the person's criteria before handing over: `criteria` (not at all), `standard` (builds or runs the project, no browser) or `thorough` (also a browser for visual changes) |
 | `limit` | `3` | Attempts per build, unless `wl build start --limit` says otherwise |
 | `worktrees` | `on` | Whether a new build runs in its own worktree under `.wholeloop/worktrees/`, leaving your checkout untouched. `off` builds on your checkout, switching it to the build's branch |
+| `setup` | `detect` | The command that installs what the checks need in a new worktree. `detect` uses the lockfile's, `none` runs nothing |
+| `worktree-links` | `none` | Ignored files to link, never copy, into a new worktree, such as `.env`, separated by spaces. Only paths git ignores are linked |
 | `chain` | `on` | Whether the loop goes on by itself between decision points: after the spec is approved the build starts in the same turn, after an initiative is approved its first slice is planned, and after a slice is released or decided `wl next` is followed. `off` waits for the person at every step |
 
 The approvals levels:

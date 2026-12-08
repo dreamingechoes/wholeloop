@@ -1,5 +1,7 @@
 // wl config: declare checks and set preferences in .wholeloop/config.json without writing JSON by
 // hand (#27, #56). Every preference has a default; a repository only stores what it changes.
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
@@ -16,6 +18,7 @@ import {
   SETTING_KEYS,
   SETTINGS,
   settingValues,
+  setupCommand,
   withCheck,
   withSetting,
   writeConfig,
@@ -39,11 +42,13 @@ function current(root: string): Config | null {
   }
 }
 
-function show(io: Io, config: Config | null, json: boolean | undefined): number {
+function show(io: Io, root: string, config: Config | null, json: boolean | undefined): number {
   const settings = settingValues(config)
   const checks = configuredChecks(config) ?? []
+  // Shown next to the settings, as detected checks are: what a new worktree would run (#158).
+  const setup = setupCommand(config, (file) => existsSync(join(root, file)))
   if (json) {
-    printJson(io, 'wholeloop/config@1', { file: CONFIG_PATH, settings, checks })
+    printJson(io, 'wholeloop/config@1', { file: CONFIG_PATH, settings, checks, setup })
     return EXIT.ok
   }
   const width = Math.max(...SETTING_KEYS.map((key) => key.length))
@@ -54,6 +59,9 @@ function show(io: Io, config: Config | null, json: boolean | undefined): number 
         ({ key, value, source }) =>
           `  ${key.padEnd(width)}  ${value}${source === 'default' ? '  (default)' : ''}`,
       ),
+      setup
+        ? `Setup for a new worktree: ${setup.command}${setup.source === 'declared' ? '' : `, detected from ${setup.source}`}.`
+        : 'Setup for a new worktree: none.',
       checks.length
         ? `Checks:\n${checks.map((check) => `  ${check.name}: ${check.command}`).join('\n')}`
         : 'Checks: detected from the project; declare them with wl config add-check.',
@@ -117,7 +125,7 @@ async function set(args: string[], io: Io): Promise<number> {
         )
     }
   writeConfig(root, result.config)
-  return show(io, result.config, values.json)
+  return show(io, root, result.config, values.json)
 }
 
 export const configCommand: Command = {
@@ -129,7 +137,8 @@ export const configCommand: Command = {
     if (sub === 'set') return set(rest, io)
     if (sub === 'show') {
       const { values } = parse(rest, { json: { type: 'boolean' } }, SHOW)
-      return show(io, current(requireRoot(io.cwd)), values.json)
+      const root = requireRoot(io.cwd)
+      return show(io, root, current(root), values.json)
     }
     throw usageError('Choose add-check, set or show.', [ADD_CHECK, SET, SHOW].join(' | '))
   },

@@ -9,8 +9,11 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { type Config, setupCommand, worktreeLinks } from '../check/config.js'
+import { CliError, EXIT } from '../cli/errors.js'
 import { git } from '../shared/git.js'
+import { runCommand } from '../shared/process.js'
 
 export const WORKTREES_DIR = join('.wholeloop', 'worktrees')
 const WORK_LINK = join('.wholeloop', 'work')
@@ -60,5 +63,68 @@ function linkWorkFolder(root: string, dir: string): void {
       exclude,
       `${current && !current.endsWith('\n') ? '\n' : ''}# wholeloop: the work folder linked into build worktrees\n${line}\n`,
     )
+  }
+}
+
+export interface Prepared {
+  setup: { command: string; source: string; seconds: number } | null
+  linked: string[]
+  /** Listed paths left out, each with the reason. */
+  skipped: string[]
+}
+
+/**
+ * Gives a new worktree what the checks need but git does not track (#158): the listed ignored
+ * files, linked and never copied, so secrets stay in one file, then the setup command. A failing
+ * setup refuses the build with its output, for the person to declare the right command.
+ */
+export async function prepareWorktree(
+  root: string,
+  dir: string,
+  config: Config | null,
+  env: NodeJS.ProcessEnv,
+): Promise<Prepared> {
+  const linked: string[] = []
+  const skipped: string[] = []
+  for (const path of worktreeLinks(config)) {
+    if (!existsSync(join(root, path))) skipped.push(`${path} (not in your checkout)`)
+    // A path git does not ignore would be committed with the build.
+    else if (!ignored(root, path)) skipped.push(`${path} (git does not ignore it)`)
+    else if (existsSync(join(dir, path))) skipped.push(`${path} (already there)`)
+    else {
+      mkdirSync(dirname(join(dir, path)), { recursive: true })
+      symlinkSync(join(root, path), join(dir, path))
+      linked.push(path)
+    }
+  }
+  const setup = setupCommand(config, (file) => existsSync(join(dir, file)))
+  if (!setup) return { setup: null, linked, skipped }
+  const result = await runCommand(setup.command, { cwd: dir, env, timeoutMs: SETUP_TIMEOUT_MS })
+  if (result.exitCode !== 0 || result.timedOut)
+    throw new CliError(
+      [
+        `Setup failed in the build's worktree: ${setup.command} ${result.timedOut ? 'timed out' : `exited with ${result.exitCode}`}.`,
+        result.output.trimEnd().split('\n').slice(-20).join('\n'),
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      EXIT.refused,
+      'ask the person for the command that installs what the checks need, then run wl config set setup "<command>", or wl config set setup none.',
+    )
+  return {
+    setup: { ...setup, seconds: Math.round(result.durationMs / 1000) },
+    linked,
+    skipped,
+  }
+}
+
+const SETUP_TIMEOUT_MS = 15 * 60 * 1000
+
+function ignored(root: string, path: string): boolean {
+  try {
+    git(root, ['check-ignore', '--quiet', path])
+    return true
+  } catch {
+    return false
   }
 }

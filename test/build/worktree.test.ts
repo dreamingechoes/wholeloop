@@ -1,8 +1,9 @@
 // A build runs in its own worktree, so the person's checkout keeps its branch and its uncommitted
 // changes from the start of the build to its pull request (#157).
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { setupCommand } from '../../src/check/config.js'
 import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { repositoryLines } from '../../src/release/repository.js'
@@ -16,12 +17,13 @@ const COLLAPSE = "test('collapses spaces', () => assert.equal(title('a  b'), 'a 
 const FIXED = "module.exports = (value) => value.trim().replace(/ +/g, ' ')\n"
 
 /** A repository with an approved spec, an origin, and the person's own work in progress. */
-async function approved() {
+async function approved(extra: Record<string, string> = {}) {
   const repo = tempRepo({
     'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
     'titles.js': 'module.exports = (value) => value.trim()\n',
     'titles.test.js': titleTests(),
     'notes.md': 'notes\n',
+    ...extra,
   })
   const remote = join(tempDir('wl-remote-'), 'origin.git')
   mkdirSync(remote)
@@ -156,6 +158,73 @@ describe('a build in its own worktree', () => {
     expect(start.stderr.join('')).toContain('The base already fails its checks')
     expect(existsSync(worktree)).toBe(false)
     expect(sh(repo, 'git', ['branch', '--list', `fix/${SLUG}`])).toBe('')
+  })
+})
+
+/** A setup that installs into an ignored folder, and a base test that needs it installed. */
+const SETUP = `node -e "require('fs').mkdirSync('deps');require('fs').writeFileSync('deps/marker','')"`
+const NEEDS_SETUP = {
+  '.gitignore': 'deps/\n.env\n',
+  'setup.test.js':
+    "require('node:test')('setup ran', () => require('node:assert').ok(require('fs').existsSync('deps/marker')))\n",
+}
+const config = (settings: Record<string, string>) => ({
+  '.wholeloop/config.json': `${JSON.stringify(settings)}\n`,
+})
+
+describe('preparing a new worktree (#158)', () => {
+  it('runs the declared setup before the base check, and links the listed ignored files', async () => {
+    const { repo, io, worktree } = await approved({
+      ...NEEDS_SETUP,
+      ...config({ setup: SETUP, 'worktree-links': '.env notes.md missing.env' }),
+    })
+    writeFileSync(join(repo, '.env'), 'TOKEN=local\n')
+    const start = io()
+    expect(await run(['build', 'start', SLUG], start)).toBe(0)
+    const text = start.stdout.join('\n')
+    expect(text).toMatch(
+      new RegExp(`Setup: ${SETUP.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\(declared, \\d+s\\)`),
+    )
+    expect(text).toContain('Linked: .env')
+    expect(text).toContain(
+      'Not linked: notes.md (git does not ignore it), missing.env (not in your checkout)',
+    )
+    // The base check needed the setup, so it ran first.
+    expect(text).toContain('Base: all checks pass.')
+    expect(lstatSync(join(worktree, '.env')).isSymbolicLink()).toBe(true)
+    expect(readFileSync(join(worktree, '.env'), 'utf8')).toBe('TOKEN=local\n')
+    expect(sh(worktree, 'git', ['status', '--porcelain'])).toBe('')
+  })
+
+  it('refuses the build when the setup fails, leaving no worktree or branch', async () => {
+    const { repo, io, worktree } = await approved(config({ setup: 'node -e "process.exit(4)"' }))
+    const start = io()
+    expect(await run(['build', 'start', SLUG], start)).toBe(3)
+    expect(start.stderr.join('')).toContain(
+      'Setup failed in the build\'s worktree: node -e "process.exit(4)" exited with 4.',
+    )
+    expect(start.stderr.join('')).toContain('wl config set setup "<command>"')
+    expect(existsSync(worktree)).toBe(false)
+    expect(sh(repo, 'git', ['branch', '--list', `fix/${SLUG}`])).toBe('')
+  })
+
+  it.each([
+    ['package-lock.json', 'npm ci'],
+    ['pnpm-lock.yaml', 'pnpm install --frozen-lockfile'],
+    ['yarn.lock', 'yarn install --immutable'],
+    ['Gemfile.lock', 'bundle install'],
+    ['mix.lock', 'mix deps.get'],
+  ])('detects the setup from %s', (lockfile, command) => {
+    expect(setupCommand(null, (file) => file === lockfile)).toEqual({ command, source: lockfile })
+  })
+
+  it('runs no setup without a lockfile or with none', () => {
+    expect(setupCommand(null, () => false)).toBeNull()
+    expect(setupCommand({ setup: 'none' }, () => true)).toBeNull()
+    expect(setupCommand({ setup: 'make deps' }, () => true)).toEqual({
+      command: 'make deps',
+      source: 'declared',
+    })
   })
 })
 
