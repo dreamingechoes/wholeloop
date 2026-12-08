@@ -42,6 +42,7 @@ const run: RunState = {
   branch: 'fix/collapse-spaces',
   base: 'base',
   worktree: null,
+  lastSession: null,
   setupCommits: [],
   attempts: 1,
   limit: 3,

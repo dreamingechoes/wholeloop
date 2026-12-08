@@ -237,6 +237,7 @@ describe('wl status', () => {
         'learned',
         'lesson',
         'limit',
+        'lastSession',
         'merge',
         'notes',
         'partOf',
