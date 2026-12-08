@@ -7,7 +7,6 @@ description: Turn an idea into a short, approved spec with acceptance criteria b
 
 Run every `wl` command exactly as shown: one plain command, no pipes, no `cd`, no `&&`. Create
 and edit files only with your editing tool, never with shell redirection, `tee` or heredocs.
-
 When `wl` refuses, show the person its message and its `Next:` line, then do what that line says
 or ask. Never work around `wl` with `git`, and never edit its store or its config by hand.
 
@@ -67,7 +66,8 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    Write three to seven criteria, each ending with one of those `checked by` forms. Leave Open
    questions empty: ask the person instead. No `<placeholder>` may remain outside code spans.
 
-5. Show the person the spec; apply what they ask and show it again (skip with `Approvals: none`).
+5. Show the person its path, Goal and criteria as written, and the decisions they did not take,
+   not the whole file; apply what they ask and show what changed (skip with `Approvals: none`).
 
 6. When they approve, or at once with `Approvals: none`, run `wl plan approve <slug>`. If it lists
    problems, fix them, show the person what changed, and run it again. When its `Next:` line says
