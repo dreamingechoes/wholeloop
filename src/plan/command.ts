@@ -22,6 +22,7 @@ import { findRun, latestBaseline, listRuns } from '../state/runs.js'
 import { appendEvent, newRunId, readRunFile, registerRepo, writeRunFile } from '../state/store.js'
 import {
   initiativeProblems,
+  needs,
   type SliceOf,
   sliceCommand,
   sliceLine,
@@ -237,8 +238,9 @@ function guidanceFile(root: string): string | null {
 }
 
 /**
- * The slice a plan starts (#138). Slices land in order, so each earlier one must be merged: a later
- * slice built on unmerged work would review and release changes that are not there yet.
+ * The slice a plan starts (#138). The slices it needs must be merged first: a slice built on
+ * unmerged work would review and release changes that are not there yet. Which ones it needs is
+ * the initiative's to say (#159); by default the one before it.
  */
 function sliceToStart(
   store: string,
@@ -269,10 +271,12 @@ function sliceToStart(
       EXIT.refused,
       'plan one of those slices, or change the initiative and approve it again.',
     )
-  const waiting = slices.slice(0, index).find((item) => !item.run?.merge)
+  // Only the slices this one needs: absent "after", the one before it, as slices first were (#159).
+  const required = new Set(needs(initiative.slices, index))
+  const waiting = slices.find((item) => required.has(item.slice.slug) && !item.run?.merge)
   if (waiting)
     throw new CliError(
-      `${waiting.slice.slug} is not merged yet, and the slices of ${name} are built in order.`,
+      `${waiting.slice.slug} is not merged yet, and ${slug} comes after it.`,
       EXIT.refused,
       waiting.run
         ? `finish ${waiting.slice.slug} first; wl next shows its next step.`

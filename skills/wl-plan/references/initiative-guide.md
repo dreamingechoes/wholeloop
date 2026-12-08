@@ -3,7 +3,7 @@
 Some ideas are larger than one change: "let readers subscribe by email" is a signup form, a
 confirmation flow and a weekly digest, each worth reviewing on its own. Plan those as an
 initiative: an approved list of slices, each then planned, built and released as a change of its
-own, in order. Read this when an idea needs more than one change.
+own, in order unless a slice says it needs none of the others. Read this when an idea needs more than one change.
 
 ## When to slice
 
@@ -21,8 +21,12 @@ Otherwise plan one change: an initiative costs a plan and a review per slice.
 - **Small.** One spec of three to seven criteria, reviewable in one sitting.
 - **Working on its own.** After each slice is merged the product still works and nothing is half
   visible: a hidden or unused part is fine, a broken one is not.
-- **In order.** Each slice builds only on the ones before it. Slices are built one after another,
-  and `wl` refuses to start one until every earlier slice is merged.
+- **In order.** Each slice builds only on the ones before it, and `wl` refuses to start one until
+  the one before it is merged. List them in the order to review and merge them.
+- **Independent when they can be.** A slice that changes different files from an earlier one, and
+  is useful without it, can say so: `(feat, after none)`, or `(feat, after signup-form)` when it
+  needs only that one. It can then be planned and built in its own session while the others are
+  still in progress. Mark it only when both hold; when unsure, keep the default order.
 - **Named like any change.** A 2 to 5 word slug and a change type, such as `signup-form (feat)`.
 
 Two to seven slices. With one, plan a change; with more, split the initiative.
@@ -54,6 +58,7 @@ Two to seven slices. With one, plan a change; with more, split the initiative.
    ## Slices
    - [ ] <slice-slug> (<type>): <What this slice delivers, in one sentence.>
    - [ ] <slice-slug> (<type>): <What the next one delivers.>
+   - [ ] <slice-slug> (<type>, after none): <What an independent one delivers.>
 
    ## Out of scope
    - <What the initiative deliberately does not do.>
@@ -65,9 +70,10 @@ Two to seven slices. With one, plan a change; with more, split the initiative.
    at once with `Approvals: none`, run `wl plan approve <slug>`. If it lists problems, fix them,
    show the person what changed, and run it again.
 
-5. It prints the command that plans the first slice. Each slice is then a normal plan: start it
-   with that command, which records its initiative, and write its spec as `spec-guide.md` says.
-   The spec covers that slice only; later slices stay out of scope.
+5. It prints the command that plans the first slice; `wl next` lists every slice ready to start,
+   and the person runs each extra one in a session of its own. Each slice is then a normal plan:
+   start it with that command, which records its initiative, and write its spec as
+   `spec-guide.md` says. The spec covers that slice only; later slices stay out of scope.
 
 To change an approved initiative, edit the file, show the person, and approve it again. Slices
 already started keep their place.

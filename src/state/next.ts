@@ -6,7 +6,7 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
-import { sliceRuns } from '../plan/initiative.js'
+import { needs, sliceRuns } from '../plan/initiative.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { storeRoot } from './location.js'
 import type { RunState } from './project.js'
@@ -35,10 +35,17 @@ export interface NextAction {
    * agent follows it in the same turn (#154).
    */
   ready: boolean
+  /** The initiative a slice belongs to, so its ready siblings are listed with it (#159). */
+  initiative?: string
 }
 
 export interface Next {
   action: NextAction
+  /**
+   * Other slices ready at the same time, which can each run in a session of their own (#159).
+   * Listed with their commands, since the person starts them.
+   */
+  also: NextAction[]
   /** Other actions at the same level, which wl status lists. */
   more: number
   /** What those other actions are, for the line that counts them. */
@@ -146,27 +153,37 @@ export function nextAction(
       label: 'slices ready',
       actions: sorted.flatMap((run) => {
         if (run.kind !== 'initiative' || !run.slices) return []
+        const all = run.slices
         const slices = sliceRuns(run, runs)
-        const index = slices.findIndex((item) => !item.run)
-        const item = slices[index]
-        // Slices land in order: the next one waits until every earlier one is merged.
-        if (!item || slices.slice(0, index).some((earlier) => !earlier.run?.merge)) return []
-        const { slug, type, delivers } = item.slice
-        return [
-          {
-            kind: 'slice' as const,
-            slug,
-            text: `Slice ${index + 1} of ${slices.length} of ${run.slug} is next: ${delivers.replace(/[.!?]*$/, '')}.`,
-            command: `/wl-plan --in ${run.slug} ${slug} (${type}): ${delivers}`,
-            ready: true,
-          },
-        ]
+        const merged = new Set(
+          slices.filter((item) => item.run?.merge).map((item) => item.slice.slug),
+        )
+        // A slice is ready once every slice it needs is merged (#159): by default the one before it.
+        return slices.flatMap((item, index) => {
+          if (item.run || !needs(all, index).every((name) => merged.has(name))) return []
+          const { slug, type, delivers } = item.slice
+          return [
+            {
+              kind: 'slice' as const,
+              slug,
+              text: `Slice ${index + 1} of ${slices.length} of ${run.slug} is next: ${delivers.replace(/[.!?]*$/, '')}.`,
+              command: `/wl-plan --in ${run.slug} ${slug} (${type}): ${delivers}`,
+              ready: true,
+              initiative: run.slug,
+            },
+          ]
+        })
       }),
     },
   ]
   for (const level of levels) {
     const [action, ...rest] = level.actions
-    if (action) return { action, more: rest.length, label: level.label }
+    if (!action) continue
+    // Ready slices of the same initiative run in parallel; anything else waits its turn.
+    const also = action.initiative
+      ? rest.filter((other) => other.initiative === action.initiative)
+      : []
+    return { action, also, more: rest.length - also.length, label: level.label }
   }
   return {
     action: {
@@ -176,6 +193,7 @@ export function nextAction(
       command: '/wl-plan <idea>',
       ready: false,
     },
+    also: [],
     more: 0,
     label: '',
   }
@@ -188,6 +206,10 @@ export function formatNext(next: Next, chain = false): string {
   return [
     next.action.text,
     `  ${next.action.command}`,
+    // Every ready slice with its command; the person starts the others in sessions of their own,
+    // while "Follow it now." stays about the first, so a chained turn builds one slice only.
+    ...next.also.flatMap((other) => [other.text, `  ${other.command}`]),
+    ...(next.also.length ? ['Each can run in its own session.'] : []),
     ...(followNow(next, chain) ? ['Follow it now.'] : []),
     ...(next.more ? [`${next.more} more ${next.label}: wl status lists them.`] : []),
   ].join('\n')
@@ -206,12 +228,16 @@ export const nextCommand: Command = {
     }
     const next = nextAction(listRuns(store, { repo: root }), hasSuccess)
     const chain = chainOn(root)
-    const { ready: _ready, ...action } = next.action
+    const { ready: _ready, initiative: _initiative, ...action } = next.action
     if (values.json)
       printJson(io, 'wholeloop/next@1', {
         ...action,
         more: next.more,
         followNow: followNow(next, chain),
+        // Added only when there are some, so the object stays as it was for everything else.
+        ...(next.also.length
+          ? { also: next.also.map((other) => ({ slug: other.slug, command: other.command })) }
+          : {}),
       })
     else io.out(formatNext(next, chain))
     return EXIT.ok

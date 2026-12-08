@@ -30,8 +30,11 @@ Early development; not published yet. Plans, decisions and progress live in the
    `- [ ] <slug> (<type>): <what it delivers>`. `wl plan approve` checks and records them, and
    prints the command for the first slice. Each slice is then planned, built, reviewed and
    released as a change of its own, started with `--in <initiative>`. `wl` refuses to start a
-   slice until every earlier one is merged, so each lands on the ones before it. `wl status`
-   shows the initiative's progress and each slice's place, and a slice's release notes name it.
+   slice until the one before it is merged, so each lands on the ones before it. A slice that
+   needs none of them, or only some, says so: `(<type>, after none)` or `(<type>, after <slug>)`.
+   It can then be built while the others are in progress, in a session of its own and its own
+   worktree; `wl next` lists every slice ready to start. `wl status`
+   shows the initiative's progress, the slices in progress, and each slice's place, and a slice's release notes name it.
    An initiative is never built itself; the release of a slice ends with `Next: wl next`.
 2. `/wl-build <slug>`: `wl` first checks that the base passes, so an existing failure never costs
    an attempt, and refuses a base that is behind origin, so the change never builds on code that
