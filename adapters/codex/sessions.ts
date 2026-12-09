@@ -89,6 +89,13 @@ function delta(current: TokenUsage, previous: TokenUsage): TokenUsage {
 }
 
 const mention = (input: string) => /(?:^|\s)\$(wl-[\w-]+)(?=\s|$)/.exec(input)?.[1]
+// User-role messages injected by Codex CLI 0.175.0, in rollouts without user_message events.
+const CLIENT_TEXT = [
+  '# AGENTS.md instructions',
+  '<skill>',
+  '<environment_context>',
+  '<user_instructions>',
+]
 const messageText = (content: unknown) =>
   Array.isArray(content)
     ? content.map((item) => text(object(item)?.text)).join('\n')
@@ -127,17 +134,24 @@ export function parseRollout(content: string, id: string, subagent = false): Ses
       if (call) calls.add(call)
     } else if (
       (type === 'event_msg' && item === 'user_message') ||
-      (!explicit && type === 'response_item' && item === 'message' && payload.role === 'user')
+      (type === 'response_item' && item === 'message' && payload.role === 'user')
     ) {
       const input = text(payload.message) || messageText(payload.content)
-      const skill = mention(input)
-      if (subagent || /^\s*<environment_context>/.test(input)) entries.push({ at, role: 'other' })
-      else entries.push({ at, role: 'person', ...(skill ? { skill } : {}) })
+      if (
+        subagent ||
+        (type === 'response_item' &&
+          CLIENT_TEXT.some((start) => input.trimStart().startsWith(start)))
+      )
+        entries.push({ at, role: 'other' })
+      else if (!explicit || type === 'event_msg') {
+        const skill = mention(input)
+        entries.push({ at, role: 'person', ...(skill ? { skill } : {}) })
+      }
     } else if (type === 'response_item' && item === 'message' && payload.role === 'assistant') {
       entries.push({ at, role: 'agent' })
     }
   }
-  return entries
+  return subagent ? entries.map((entry) => ({ ...entry, subagent: true, subagentId: id })) : entries
 }
 
 function read(session: Metadata): SessionEntry[] {

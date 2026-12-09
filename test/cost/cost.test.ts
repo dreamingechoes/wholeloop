@@ -146,6 +146,7 @@ const TABLE = [
   'plan      32s         2      2     250      8         4.0k       80.0k',
   'build     51s         1      3     320      6         3.0k       60.0k',
   'Steps  1m 23s         3      5     570     14         7.0k      140.0k',
+  'Subagents: 1 thread, 40 output and 2 input tokens of the totals above.',
 ]
 
 describe('wl cost', () => {
@@ -188,6 +189,7 @@ describe('wl cost', () => {
       [
         'release      6s         1      0      12      2         1.0k       20.0k',
         'Steps    1m 29s         4      5     582     16         8.0k      160.0k',
+        'Subagents: 1 thread, 40 output and 2 input tokens of the totals above.',
         'Between steps, in no row: 1 turn, 528 output tokens.',
       ].join('\n'),
     )
@@ -204,6 +206,30 @@ describe('wl cost', () => {
       seconds: 25,
       tokens: null,
       reason: `the session it was recorded in, ${SESSION}, has no readable file`,
+    })
+  })
+
+  it('counts one subagent thread once when it contributes to two steps', async () => {
+    const { repo, env } = setup({ recorded: true })
+    const file = join(
+      env.CLAUDE_CONFIG_DIR,
+      'projects',
+      projectFolder(repo),
+      SESSION,
+      'subagents',
+      'agent-a1.jsonl',
+    )
+    writeFileSync(file, lines([agent(24, 'm8', 5), ...SUBAGENT]))
+    const io = memoryIo(repo, env)
+    expect(await run(['cost', 'trim-names', '--json'], io)).toBe(0)
+    const report = JSON.parse(io.stdout.join(''))
+    expect(report.steps.map((step: { subagents: unknown }) => step.subagents)).toMatchObject([
+      { threads: 1, tokens: { output: 5 } },
+      { threads: 1, tokens: { output: 40 } },
+    ])
+    expect(report.total.subagents).toEqual({
+      threads: 1,
+      tokens: { output: 45, input: 4, cacheWrite: 2000, cacheRead: 40000 },
     })
   })
 })
