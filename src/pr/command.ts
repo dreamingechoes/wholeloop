@@ -11,6 +11,7 @@ import type { Command } from '../cli/commands.js'
 import { asRefusal, CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import { skillInvoker } from '../cli/skill.js'
 import { parseSpec } from '../plan/spec.js'
 import { gh, requireGh } from '../shared/gh.js'
 import { defaultBranch, git, isClean, remoteUrl } from '../shared/git.js'
@@ -119,7 +120,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       throw new CliError(
         `${run.slug} has no committed build.`,
         EXIT.refused,
-        `ask the person to finish the build with /wl-build ${run.slug}.`,
+        `ask the person to finish the build with ${skillInvoker(io.env, root)('wl-build', run.slug).command}.`,
       )
     // Without any approval, a person still reviews before anything merges (#55).
     if (run.approvals === 'none' && values.ready)

@@ -1,6 +1,6 @@
 ---
 name: wl-build
-description: Implement an approved wholeloop spec on its own branch, with the project's own checks as the gate and each criterion verified, then commit exactly what passed once the person approves. Use when the person runs /wl-build <slug>.
+description: Implement an approved wholeloop spec on its own branch, with the project's own checks as the gate and each criterion verified, then commit exactly what passed once the person approves. Use when the person invokes wl-build for a slug.
 ---
 
 # Build an approved spec
@@ -52,7 +52,7 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
    Show the person its output, what you changed and why, and how each criterion was verified.
    Ask them to approve the result or ask for changes, and mention that they can first ask for an
-   independent review with `/wl-review <slug>` in a new session. If they ask for changes, make
+   independent review with the `wl-review` skill for this slug in a new session. If they ask for changes, make
    them and go back to step 4: any edit after a check needs a new check. If `wl build start` printed
    `Approvals: spec` or `Approvals: none`, do not wait for an approval: go on to step 6.
 
@@ -62,7 +62,7 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    `wl build commit <slug> --message "<type>(<scope>): <description>" --why "<paragraph>"`
 
    With `Approvals: spec` or `none`, then open the pull request with `wl pr <slug>` and report
-   it, adding that the person can run `/wl-review <slug>` on it in a new session. Otherwise tell the person they can open a draft pull request with `wl pr <slug>`, adding
+   it, adding that the person can use the `wl-review` skill in a new session. Otherwise tell the person they can open a draft pull request with `wl pr <slug>`, adding
    `--ready` when they want it ready for review; on an open draft, it marks it ready.
    When `wl pr` points to `wl next`, run it and follow a command only if it says `Follow it now.` Name other sessions' work only from its output.
 

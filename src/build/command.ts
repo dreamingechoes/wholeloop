@@ -21,6 +21,7 @@ import type { Command } from '../cli/commands.js'
 import { asRefusal, CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import { skillInvoker } from '../cli/skill.js'
 import { followLessons } from '../learn/adopted.js'
 import { startLines } from '../learn/lessons.js'
 import { branchName, DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
@@ -442,10 +443,11 @@ async function finish(args: string[], io: Io): Promise<number> {
   const changes = treeChanges(work, from, to)
   const others = otherCommits(work, run)
   const attention = attentionBetween(work, from, to, readRunFile(store, run.id, 'spec.md') ?? '')
-  // Next to the spec, so /wl-review reads it without running git (#66). The work folder is never
+  // Next to the spec, so the review skill reads it without running git (#66). The work folder is never
   // committed.
   const diffFile = writeChange(root, work, run.slug, from, to)
   const passed = Boolean(last?.passed) && !changedSince
+  const review = skillInvoker(io.env, root)('wl-review', run.slug)
   // A file that appeared after the last check, such as a temporary fixture left in the project's
   // own folders, is named, so the cause of "changed after the last check" is visible (#84).
   const added =
@@ -471,6 +473,7 @@ async function finish(args: string[], io: Io): Promise<number> {
       files: changes.files,
       attention,
       otherCommits: others,
+      ...(committed || passed ? { skill: review.skill, args: review.args } : {}),
     })
     return passed ? EXIT.ok : EXIT.negative
   }
@@ -500,9 +503,9 @@ async function finish(args: string[], io: Io): Promise<number> {
         ]
       : []),
     committed
-      ? `Committed as ${committed.slice(0, 7)}. The committed change is in ${relativeChange(run.slug)}, for /wl-review ${run.slug} in a new session.`
+      ? `Committed as ${committed.slice(0, 7)}. The committed change is in ${relativeChange(run.slug)}, for ${review.command} in a new session.`
       : passed
-        ? `Ready to commit once the person approves: wl build commit ${run.slug} --message "<subject>"\nFor an independent review first, the person can run /wl-review ${run.slug} in a new session; it reads ${relativeChange(run.slug)}.`
+        ? `Ready to commit once the person approves: wl build commit ${run.slug} --message "<subject>"\nFor an independent review first, the person can run ${review.command} in a new session; it reads ${relativeChange(run.slug)}.`
         : 'Not ready to commit.',
   ]
   io.out(lines.join('\n'))

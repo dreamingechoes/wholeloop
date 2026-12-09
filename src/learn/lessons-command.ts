@@ -4,6 +4,7 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
+import { skillInvoker } from '../cli/skill.js'
 import { mainRoot } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { listRuns } from '../state/runs.js'
@@ -39,7 +40,7 @@ export const lessonsCommand: Command = {
           lessons,
           counts,
           all ? 'across every repository' : 'in this repository',
-          adoptedLines(adopted),
+          adoptedLines(adopted, skillInvoker(io.env, root)),
         ),
       )
     return EXIT.ok

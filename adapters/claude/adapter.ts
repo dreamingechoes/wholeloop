@@ -13,6 +13,7 @@ const projectDir = ({ root }: AdapterContext) => {
 export const claude: ClientAdapter = {
   id: 'claude',
   label: 'Claude Code',
+  invoke: (skill, args) => `/${skill}${args ? ` ${args}` : ''}`,
   skillsDir: (scope: Scope, context) =>
     join(scope === 'user' ? configDir(context) : projectDir(context), 'skills'),
   settingsFile: (scope: Scope, context) =>

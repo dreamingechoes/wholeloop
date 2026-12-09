@@ -14,6 +14,7 @@ import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { detectSession } from '../cli/session.js'
+import { type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { followLessons } from '../learn/adopted.js'
 import { type Lesson, startLines } from '../learn/lessons.js'
 import { changedFiles, remoteUrl } from '../shared/git.js'
@@ -103,7 +104,10 @@ async function start(args: string[], io: Io): Promise<number> {
       EXIT.refused,
       `choose another slug, or ask the person whether ${folder} can be removed because its work is finished.`,
     )
-  const earlier = values.after === undefined ? null : earlierRun(store, root, values.after)
+  const earlier =
+    values.after === undefined
+      ? null
+      : earlierRun(store, root, values.after, skillInvoker(io.env, root))
   const here = listRuns(store, { repo: root })
   const lessons = followLessons(here).current
   const { kept, replaced } = keptChecks(store, root, here)
@@ -485,6 +489,7 @@ function earlierRun(
   store: string,
   root: string,
   slug: string,
+  invoke: SkillInvoker,
 ): { after: AfterRun; note: string | null } {
   const earlier = findRun(store, root, slug)
   if (!earlier)
@@ -502,7 +507,7 @@ function earlierRun(
       EXIT.refused,
       decision
         ? 'plan the idea as new work, without --after.'
-        : `run /wl-learn ${slug} first, or plan without --after.`,
+        : `run ${invoke('wl-learn', slug).command} first, or plan without --after.`,
     )
   return {
     after: { run: earlier.id, slug, decision },
@@ -566,10 +571,19 @@ async function approve(args: string[], io: Io): Promise<number> {
   // Nothing needs the person between approval and the draft pull request, so with chain on the
   // build starts in the same turn (#140); the approvals setting still decides where it stops.
   const chain = chainOn(root)
-  const next = chain ? `Next: build it now with /wl-build ${slug}.` : `Next: /wl-build ${slug}`
+  const { skill, args: skillArgs, command } = skillInvoker(io.env, root)('wl-build', slug)
+  const next = chain ? `Next: build it now with ${command}.` : `Next: ${command}`
   if (run.specHash === hash && workType === run.workType && issue === run.issue) {
     if (values.json)
-      printJson(io, 'wholeloop/plan-approve@1', { run: run.id, slug, hash, changed: false, chain })
+      printJson(io, 'wholeloop/plan-approve@1', {
+        run: run.id,
+        slug,
+        hash,
+        changed: false,
+        chain,
+        skill,
+        args: skillArgs,
+      })
     else io.out(`${slug} is already approved. ${next}`)
     return EXIT.ok
   }
@@ -588,7 +602,7 @@ async function approve(args: string[], io: Io): Promise<number> {
       hash,
       changed: true,
       chain,
-      ...(duringBuild ? { duringBuild } : {}),
+      ...(duringBuild ? { duringBuild } : { skill, args: skillArgs }),
     })
   else if (duringBuild)
     io.out(

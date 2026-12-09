@@ -6,7 +6,7 @@ import { NO_CHECKS } from '../../src/check/command.js'
 import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
-import { memoryIo } from '../helpers/io.js'
+import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 import { IN_CHECKOUT, run as sh, tempDir, tempRepo } from '../helpers/temp.js'
 
 const SLUG = 'collapse-spaces-in-titles'
@@ -58,7 +58,7 @@ async function approvedBuild(options: { approve?: boolean } = {}) {
     '.gitignore': 'ignored.log\n',
   })
   const store = tempDir()
-  const io = () => memoryIo(repo, { ...process.env, WHOLELOOP_HOME: store })
+  const io = () => memoryIo(repo, { ...isolatedClientEnv(), WHOLELOOP_HOME: store })
   await run(['plan', 'start', SLUG, 'Collapse spaces in titles'], io())
   writeFileSync(specPath(repo, SLUG), spec)
   if (options.approve !== false) expect(await run(['plan', 'approve', SLUG], io())).toBe(0)

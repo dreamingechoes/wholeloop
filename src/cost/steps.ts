@@ -96,7 +96,7 @@ const time = (entry: SessionEntry) => Date.parse(entry.at)
 /**
  * The span of a step in its session: from the person's message that started it to the end of the
  * agent's turn holding its last event. The message is the one that invoked the step's skill when
- * there is one since the step before, since `/wl-learn` may run a turn before the decision is
+ * there is one since the step before, since the learn skill may run a turn before the decision is
  * recorded; otherwise the last message before the first event.
  */
 function naturalWindow(

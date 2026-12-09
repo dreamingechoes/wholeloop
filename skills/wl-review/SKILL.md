@@ -1,6 +1,6 @@
 ---
 name: wl-review
-description: Review a wholeloop build against its approved spec with a fresh eye, before or after its commit, and report only problems you can point to. Use when the person runs /wl-review <slug>.
+description: Review a wholeloop build against its approved spec with a fresh eye, before or after its commit, and report only problems you can point to. Use when the person invokes wl-review for a slug.
 ---
 
 # Review a build against its spec
@@ -49,7 +49,7 @@ commands.
    ```
 
    Then end with one line: `Findings: <n>`. The person decides what to change: before the commit
-   through the build itself, after it with a follow-up (`/wl-build <slug>` again).
+   through the build itself, after it with a follow-up using the `wl-build` skill for this slug.
 
 ## Do not
 
