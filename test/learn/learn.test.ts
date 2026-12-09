@@ -6,7 +6,10 @@ import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { approvalProblems, parseSpec } from '../../src/plan/spec.js'
 import { findRun } from '../../src/state/runs.js'
+import { appendEvent } from '../../src/state/store.js'
 import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
+import { memoryIo } from '../helpers/io.js'
+import { tempDir, tempRepo } from '../helpers/temp.js'
 
 const MERGED = JSON.stringify({
   state: 'MERGED',
@@ -46,6 +49,47 @@ describe('the Success section', () => {
 })
 
 describe('wl learn', () => {
+  it('names the slice and the recorded merge count of its initiative', async () => {
+    const repo = tempRepo()
+    const store = tempDir()
+    const initiative = 'improve-titles'
+    const partOf = { run: 'initiative', slug: initiative }
+    appendEvent(store, partOf.run, repo, {
+      type: 'plan.started',
+      slug: initiative,
+      kind: 'initiative',
+    })
+    appendEvent(store, partOf.run, repo, {
+      type: 'plan.approved',
+      hash: 'spec',
+      slices: [
+        { slug: 'trim-titles', type: 'fix', delivers: 'Titles have no outer spaces.' },
+        { slug: SLUG, type: 'fix', delivers: 'Titles have no repeated spaces.' },
+        { slug: 'export-titles', type: 'feat', delivers: 'Titles can be exported.' },
+      ],
+    })
+    for (const slug of ['trim-titles', SLUG]) {
+      appendEvent(store, slug, repo, { type: 'plan.started', slug, partOf })
+      appendEvent(store, slug, repo, {
+        type: 'pr.merged',
+        url: 'https://example.invalid/pr/1',
+        number: 1,
+        commit: 'abc',
+        mergedAt: '2026-12-01T09:30:00Z',
+      })
+    }
+    const out = memoryIo(repo, { WHOLELOOP_HOME: store })
+    expect(await run(['learn', SLUG], out)).toBe(0)
+    expect(out.stdout.join('\n')).toBe(
+      [
+        'Slice 2 of 3 of improve-titles: Titles have no repeated spaces.',
+        '2 of 3 slices merged.',
+        'The spec says nothing about how to tell whether the change succeeded.',
+        `Next: ask the person whether to keep the change, iterate on it or remove it, then run wl learn ${SLUG} --decision <keep|iterate|remove> --note "<why>"`,
+      ].join('\n'),
+    )
+  })
+
   it('runs the success commands, lists the person checks, and records a decision', async () => {
     const { store, io, state } = await released()
     const look = io()

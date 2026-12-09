@@ -71,7 +71,8 @@ Early development; not published yet. Plans, decisions and progress live in the
    `## Success` section names and records the person's decision: keep, iterate or remove. A
    plan that follows an iterate or remove starts with `wl plan start <slug> --after
    <earlier-slug>`: it prints the earlier decision and its note, `wl status` shows the link, and
-   the release notes open with the change it iterates on or removes.
+   the release notes open with the change it iterates on or removes. For a slice, `wl learn`
+   gives its place in the initiative and the number of slices merged.
 7. `wl lessons` (or `/wl-learn` without a slug) reports patterns that recur across recorded
    runs, each with its evidence and a suggestion: checks or criteria that keep failing on the
    first attempt, criteria `wl` cannot verify, builds that run out of attempts or need
@@ -97,9 +98,11 @@ Early development; not published yet. Plans, decisions and progress live in the
    the earlier ones are merged, and otherwise an idea to plan. The oldest comes first, and the
    rest at the same level are counted. With `chain` on, an action that needs nothing from the
    person until its own decision point (building, opening the pull request, planning a slice up
-   to its approval) ends with `Follow it now.`, and the agent goes on without asking. Work whose
-   latest step ran in another session of the client says so and is never followed by itself, so
-   two sessions never work on one build; its command still lets the person continue it. An
+   to its approval) adds `Follow it now.`, and the agent goes on without asking. `wl next` looks
+   through those levels first for work this session can do. Work whose latest step ran in another
+   recognised session appears with its command under `In other sessions:`, including pending
+   decisions. If every action is held elsewhere, it leads with the first of those actions. The
+   person can still choose its command; `Follow it now.` only applies to this session's work. An
    initiative whose slices are all merged shows as `done` in `wl status`.
 
    `wl status` shows where every piece of work is, and `wl cost <slug>` what each step of a run

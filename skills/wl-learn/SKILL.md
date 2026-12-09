@@ -22,7 +22,8 @@ or ask.
    `wl learn <slug>`
 
    It runs each success check that is a command, lists those that are the person's, and says so
-   when the spec has no Success section.
+   when the spec has no Success section. For a slice, report its initiative's progress from the
+   slice and merged count `wl learn` prints.
 
 2. Show the person the results. For each check that is theirs, say what to look at, in the
    words the spec used. If they want help gathering evidence, such as reading a report they
@@ -46,7 +47,7 @@ or ask.
    `Follow it now.`, do what its first command names in this turn, such as planning the next slice
    with wl-plan up to its approval, without asking first. When it lists more slices, each can run
    in its own session: tell the person their commands rather than starting them too. When it
-   says the work is in another session, leave it there and tell the person.
+   lists work in other sessions, leave it there and tell the person.
 
    With `iterate` or `remove`, tell them the next step is a new plan, `/wl-plan <idea>`, naming
    what to change or take out, and that it continues `<slug>`: the plan starts with
