@@ -38,11 +38,12 @@ function fixture(events: NewEvent[] = []) {
   const store = tempDir()
   const gh = fakeGh()
   addRun(repo, store, SLUG, events)
+  const isolated = isolatedClientEnv()
   const io = (env: NodeJS.ProcessEnv = {}) =>
     memoryIo(repo, {
-      ...isolatedClientEnv(),
+      ...isolated,
       WHOLELOOP_HOME: store,
-      PATH: `${gh.bin}${delimiter}${process.env.PATH}`,
+      PATH: `${gh.bin}${delimiter}${isolated.PATH}`,
       ...env,
     })
   return { repo, store, io, state: () => findRun(store, repo, SLUG) }

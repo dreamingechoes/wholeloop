@@ -31,6 +31,8 @@ export interface ClientAdapter {
    * the commands it runs, or null outside one (#129).
    */
   session(env: NodeJS.ProcessEnv): string | null
+  /** Process names that identify the client among the command's ancestors (#202). */
+  processNames: readonly string[]
   /**
    * The entries of one of the client's sessions, subagents included, in time order, or null when
    * its files are not found (#130). Optional: a client that keeps no local record leaves it out,

@@ -106,11 +106,9 @@ export async function committedBuild(
   sh(repo, 'git', ['remote', 'add', 'origin', remote])
   const store = tempDir()
   const gh = fakeGh()
-  const env = {
-    ...isolatedClientEnv(),
-    WHOLELOOP_HOME: store,
-    PATH: `${gh.bin}${delimiter}${process.env.PATH}`,
-  }
+  const env = isolatedClientEnv()
+  env.WHOLELOOP_HOME = store
+  env.PATH = `${gh.bin}${delimiter}${env.PATH}`
   const io = (extra: NodeJS.ProcessEnv = {}) => memoryIo(repo, { ...env, ...extra })
   const issue = options.issue ? ['--issue', String(options.issue)] : []
   await run(['plan', 'start', SLUG, '--type', 'fix', ...issue, 'Collapse spaces in titles'], io())

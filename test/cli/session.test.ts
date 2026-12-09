@@ -1,6 +1,6 @@
 // Every event wl records says which client session it ran in, when an adapter recognises one (#129).
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { detectSession } from '../../src/cli/session.js'
@@ -52,7 +52,7 @@ describe('the client session on events', () => {
       CODEX_THREAD_ID: 'thread-1',
     })
     await run(['doctor'], io)
-    expect(io.stdout.join('\n')).toContain('Detected client: Codex.')
+    expect(io.stdout.join('\n').split('\n')).toContain('Session: codex thread-1 (session variable)')
   })
 
   it('offers the active client’s guidance override before the shared file', async () => {
@@ -63,5 +63,61 @@ describe('the client session on events', () => {
     const out = memoryIo(repo, { WHOLELOOP_HOME: tempDir(), CODEX_THREAD_ID: 'thread-1' })
     expect(await run(['plan', 'start', 'trim-names', 'Trim names'], out)).toBe(0)
     expect(out.stdout.join('\n')).toContain('Guidance: AGENTS.override.md')
+  })
+})
+
+function nestedClients(nearest: string, outer: string): NodeJS.ProcessEnv {
+  const bin = tempDir('wl-processes-')
+  writeFileSync(
+    join(bin, 'ps'),
+    `#!/bin/sh
+case "$6" in
+  ${process.ppid}) printf '49001 /bin/sh\\n' ;;
+  49001) printf '49002 ${nearest}\\n' ;;
+  49002) printf '1 ${outer}\\n' ;;
+  *) exit 1 ;;
+esac
+`,
+    { mode: 0o755 },
+  )
+  return {
+    PATH: `${bin}${delimiter}${process.env.PATH}`,
+    CLAUDE_CODE_SESSION_ID: 'outer-claude',
+    CODEX_THREAD_ID: 'inner-codex',
+  }
+}
+
+describe('nested client sessions', () => {
+  it.each([
+    ['/path/to/codex', 'claude', { client: 'codex', id: 'inner-codex' }],
+    ['claude', '/path/to/codex', { client: 'claude', id: 'outer-claude' }],
+    ['node', 'terminal', null],
+  ])('records the nearest recognised ancestor in %s, then %s', async (nearest, outer, session) => {
+    const [started] = await events(nestedClients(nearest, outer))
+    if (session) expect(started.session).toEqual(session)
+    else expect(started).not.toHaveProperty('session')
+  })
+
+  it('explains which session variable won and which was ignored', async () => {
+    const repo = tempRepo()
+    const env = {
+      ...nestedClients('codex', 'claude'),
+      HOME: tempDir(),
+      WHOLELOOP_HOME: tempDir(),
+    }
+    const human = memoryIo(repo, env)
+    await run(['doctor'], human)
+    expect(human.stdout.join('\n').split('\n').slice(-3, -1)).toEqual([
+      'Session: codex inner-codex (nearest client process)',
+      'Ignored: claude outer-claude (session variable)',
+    ])
+    const json = memoryIo(repo, env)
+    await run(['doctor', '--json'], json)
+    expect(JSON.parse(json.stdout.join('\n')).session).toEqual({
+      client: 'codex',
+      id: 'inner-codex',
+      reason: 'nearest client process',
+      ignored: [{ client: 'claude', id: 'outer-claude' }],
+    })
   })
 })
