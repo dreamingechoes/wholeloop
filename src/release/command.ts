@@ -158,6 +158,9 @@ export const releaseCommand: Command = {
         `ask the person to merge it, then run wl release ${run.slug}.`,
       )
     const merge = { commit: view.mergeCommit.oid, at: view.mergedAt }
+    const open = (run.lastCheck?.criteria ?? []).filter((item) => item.status !== 'passed')
+    const reviewed = confirmations(open, typeof view.body === 'string' ? view.body : null)
+    const confirmed = reviewed.filter((item) => item.confirmed).map((item) => item.text)
     // Recorded once; running it again prints the same notes.
     if (!run.merge)
       appendEvent(store, run.id, root, {
@@ -166,6 +169,7 @@ export const releaseCommand: Command = {
         number: run.pr.number,
         commit: merge.commit,
         mergedAt: merge.at,
+        confirmed,
       })
     const specText = readRunFile(store, run.id, 'spec.md') ?? ''
     const subject = (sha: string) => {
@@ -175,8 +179,6 @@ export const releaseCommand: Command = {
         return '(commit not available locally)'
       }
     }
-    const open = (run.lastCheck?.criteria ?? []).filter((item) => item.status !== 'passed')
-    const reviewed = confirmations(open, typeof view.body === 'string' ? view.body : null)
     const unconfirmed = reviewed.filter((item) => !item.confirmed)
     const notes = releaseNotes({
       title: view.title,
@@ -203,7 +205,7 @@ export const releaseCommand: Command = {
         slug: run.slug,
         url: view.url,
         merge,
-        confirmed: reviewed.filter((item) => item.confirmed).map((item) => item.text),
+        confirmed,
         unconfirmed: unconfirmed.map(({ text, reason }) => ({ text, reason: reason ?? null })),
         repository: {
           onMergedBranch: repository.current === repository.branch,

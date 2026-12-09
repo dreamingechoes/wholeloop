@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { findRun } from '../../src/state/runs.js'
+import { appendEvent } from '../../src/state/store.js'
 import { committedBuild, SLUG } from '../helpers/flow.js'
 import { run as sh } from '../helpers/temp.js'
 
@@ -15,6 +16,16 @@ const calls = (log: string) =>
     : []
 
 describe('wl pr', () => {
+  it('ends with the recorded next step when there is other work (#190)', async () => {
+    const { io, repo, store } = await committedBuild()
+    appendEvent(store, 'other', repo, { type: 'plan.started', slug: 'export-csv' })
+    const out = io()
+    expect(await run(['pr', SLUG], out)).toBe(0)
+    expect(out.stdout).toEqual([
+      'Opened a draft pull request: https://github.com/example/fixture/pull/7\nNext: wl next, and follow it now.',
+    ])
+  })
+
   it('pushes the branch and opens a draft with the spec and the checks', async () => {
     const { repo, remote, store, gh, io } = await committedBuild()
     const out = io()

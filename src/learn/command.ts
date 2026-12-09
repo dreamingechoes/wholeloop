@@ -60,6 +60,7 @@ export const learnCommand: Command = {
         success,
         decision: decision ?? null,
         note: values.note ?? null,
+        ...(run.merge?.confirmed === undefined ? {} : { confirmed: run.merge.confirmed }),
       })
       return EXIT.ok
     }
@@ -71,6 +72,12 @@ export const learnCommand: Command = {
       : 0
     const lines = [
       ...(slice ? [sliceLine(slice), `${merged} of ${slice.of} slices merged.`] : []),
+      ...(run.merge?.confirmed?.length
+        ? [
+            'Confirmed by the reviewer before the merge:',
+            ...run.merge.confirmed.map((text) => `- ${text}`),
+          ]
+        : []),
       ...(success.length
         ? formatCriteria(success).map((line) => line.replace(/^Criteria:$/, 'Success:'))
         : ['The spec says nothing about how to tell whether the change succeeded.']),

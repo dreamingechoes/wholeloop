@@ -64,6 +64,7 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    With `Approvals: spec` or `none`, then open the pull request with `wl pr <slug>` and report
    it, adding that the person can run `/wl-review <slug>` on it in a new session. Otherwise tell the person they can open a draft pull request with `wl pr <slug>`, adding
    `--ready` when they want it ready for review; on an open draft, it marks it ready.
+   When `wl pr` points to `wl next`, run it and follow a command only if it says `Follow it now.` Name other sessions' work only from its output.
 
 Once the person merges the pull request, `wl release <slug>` records the merge and prints the
 release notes.

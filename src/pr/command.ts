@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { attentionBetween, otherCommits, treeChanges } from '../build/changes.js'
 import { loadRun } from '../build/context.js'
+import { chainOn } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { asRefusal, CliError, EXIT } from '../cli/errors.js'
@@ -13,11 +14,21 @@ import { printJson } from '../cli/output.js'
 import { parseSpec } from '../plan/spec.js'
 import { gh, requireGh } from '../shared/gh.js'
 import { defaultBranch, git, isClean, remoteUrl } from '../shared/git.js'
+import { followNext, nextForRepository } from '../state/next.js'
 import type { RunState } from '../state/project.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { pullRequestBody } from './body.js'
 
 const USAGE = 'wl pr <slug> [--ready] [--json]'
+
+function nextAfterPullRequest(store: string, root: string, slug: string, io: Io) {
+  const next = nextForRepository(store, root, io.env)
+  // The PR just opened is waiting for review. Point to wl next when it can report other work.
+  const other = [next.action, ...next.also, ...next.elsewhere].some(
+    (action) => action.slug && action.slug !== slug,
+  )
+  return other || next.more ? followNext(chainOn(root)) : ''
+}
 
 function resolve(root: string, revision: string): string | null {
   try {
@@ -208,11 +219,16 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
         })
       else
         io.out(
-          followUp
-            ? `Pushed the follow-up ${head.slice(0, 7)} to the open pull request: ${open.url}`
-            : marked
-              ? `Marked the pull request ready for review: ${open.url}`
-              : `A pull request is already open${draft === false ? ' and ready for review' : draft ? ' as a draft' : ''}: ${open.url}${draft ? `\nTo mark it ready, run wl pr ${run.slug} --ready.` : ''}`,
+          [
+            followUp
+              ? `Pushed the follow-up ${head.slice(0, 7)} to the open pull request: ${open.url}`
+              : marked
+                ? `Marked the pull request ready for review: ${open.url}`
+                : `A pull request is already open${draft === false ? ' and ready for review' : draft ? ' as a draft' : ''}: ${open.url}${draft ? `\nTo mark it ready, run wl pr ${run.slug} --ready.` : ''}`,
+            nextAfterPullRequest(store, root, run.slug, io),
+          ]
+            .filter(Boolean)
+            .join('\n'),
         )
       return EXIT.ok
     }
@@ -253,7 +269,15 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       appendEvent(store, run.id, root, { type: 'pr.opened', url, number })
       if (values.json)
         printJson(io, 'wholeloop/pr@1', { url, number, draft: !values.ready, existing: false })
-      else io.out(`Opened ${values.ready ? 'a' : 'a draft'} pull request: ${url}`)
+      else
+        io.out(
+          [
+            `Opened ${values.ready ? 'a' : 'a draft'} pull request: ${url}`,
+            nextAfterPullRequest(store, root, run.slug, io),
+          ]
+            .filter(Boolean)
+            .join('\n'),
+        )
       return EXIT.ok
     } finally {
       rmSync(dir, { recursive: true, force: true })

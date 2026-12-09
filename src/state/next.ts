@@ -291,6 +291,14 @@ export function nextPayload(next: Next, chain: boolean) {
   }
 }
 
+export function nextForRepository(store: string, root: string, env: NodeJS.ProcessEnv): Next {
+  const hasSuccess = (run: RunState) => {
+    const success = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '').sections.get(SUCCESS)
+    return Boolean(success?.trim())
+  }
+  return nextAction(listRuns(store, { repo: root }), hasSuccess, detectSession(env))
+}
+
 export const nextCommand: Command = {
   summary: 'Say what to do next in this repository, and the command for it',
   usage: [USAGE],
@@ -298,11 +306,7 @@ export const nextCommand: Command = {
     const { values } = parse(args, { json: { type: 'boolean' } }, USAGE)
     const root = requireRoot(io.cwd)
     const store = storeRoot(io.env)
-    const hasSuccess = (run: RunState) => {
-      const success = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '').sections.get(SUCCESS)
-      return Boolean(success?.trim())
-    }
-    const next = nextAction(listRuns(store, { repo: root }), hasSuccess, detectSession(io.env))
+    const next = nextForRepository(store, root, io.env)
     const chain = chainOn(root)
     if (values.json) printJson(io, 'wholeloop/next@1', nextPayload(next, chain))
     else io.out(formatNext(next, chain))
