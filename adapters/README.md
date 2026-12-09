@@ -28,6 +28,8 @@ the second client.
 
 `context` carries the home directory, the environment and the repository root. Read paths from
 it, never from `process.env` or a hard-coded home, so tests can point an adapter anywhere.
+For a subagent's entries, set `subagent: true` and a stable `subagentId` for the thread. This
+lets the cost report add up its tokens without counting the thread twice when it spans steps.
 
 ## Adding a client
 

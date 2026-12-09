@@ -132,7 +132,9 @@ for the current session, or for the only client installed when you run them from
    records names the client session it ran in; for runs recorded before that, the session is
    found by repository and time, and the report says so. A step whose session cannot be read
    shows its time from the record and the rest as unknown, with the reason. The `Steps` row adds
-   up the steps, and a line counts the turns that fall between steps in no row, such as cleaning
+   up the steps. When subagents contribute, a line shows their thread count and share of the
+   totals, and JSON includes the breakdown per step and in the total. Another line counts
+   the turns that fall between steps in no row, such as cleaning
    up branches after a release. Shared turns split at recorded events, and intervening turns
    that belong to another run stay with that run. Dropped runs report their cost and the reason.
    `wl cost` without a slug totals the runs in the current repository, including drops. Money is

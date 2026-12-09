@@ -67,7 +67,7 @@ function parseFile(file: string, subagent: boolean): SessionEntry[] {
   for (const text of readFileSync(file, 'utf8').split('\n')) {
     if (!text) continue
     const entry = parseLine(text, subagent)
-    if (entry) entries.push(entry)
+    if (entry) entries.push(subagent ? { ...entry, subagent: true, subagentId: file } : entry)
   }
   return entries
 }

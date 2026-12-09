@@ -22,6 +22,7 @@ import {
   noTokens,
   runSteps,
   type Step,
+  type Subagents,
   stepWindows,
   turnSpan,
   type Window,
@@ -93,6 +94,7 @@ export interface StepCost {
   messages: number | null
   toolCalls: number | null
   tokens: TokenUsage | null
+  subagents?: Subagents
   reason: string | null
 }
 
@@ -215,6 +217,7 @@ export function costSteps(
       messages: measured?.messages ?? null,
       toolCalls: measured?.toolCalls ?? null,
       tokens: measured?.tokens ?? null,
+      ...(measured?.subagents ? { subagents: measured.subagents } : {}),
       reason: found.reason,
     }
   })
@@ -223,10 +226,15 @@ export function costSteps(
 
 export function costTotal(costs: readonly StepCost[]) {
   const tokens = noTokens()
+  const subagents: Subagents = { threads: new Set(), tokens: noTokens() }
   let messages = 0
   let toolCalls = 0
   for (const cost of costs) {
     if (cost.tokens) addTokens(tokens, cost.tokens)
+    if (cost.subagents) {
+      for (const thread of cost.subagents.threads) subagents.threads.add(thread)
+      addTokens(subagents.tokens, cost.subagents.tokens)
+    }
     messages += cost.messages ?? 0
     toolCalls += cost.toolCalls ?? 0
   }
@@ -237,6 +245,7 @@ export function costTotal(costs: readonly StepCost[]) {
     messages: known ? messages : null,
     toolCalls: known ? toolCalls : null,
     tokens: known ? tokens : null,
+    ...(subagents.threads.size ? { subagents } : {}),
   }
 }
 
@@ -289,11 +298,12 @@ export function formatCost(
         )
       : ['?', '?', '?', '?']),
   ]
+  const total = costTotal(costs)
   const rows = [
     header,
     ...costs.map((cost) => row(stepName(cost), cost)),
     // Named for what it adds up, so it is not read as the cost of the whole session (#142).
-    row('Steps', costTotal(costs)),
+    row('Steps', total),
   ]
   const widths = header.map((_, column) =>
     Math.max(...rows.map((cells) => (cells[column] ?? '').length)),
@@ -326,10 +336,16 @@ export function formatCost(
         : [],
     ),
   ]
+  const subagents = total.subagents
   return [
     `Cost of ${slug}, from the client's session files:`,
     '',
     ...lines,
+    ...(subagents
+      ? [
+          `Subagents: ${subagents.threads.size} ${subagents.threads.size === 1 ? 'thread' : 'threads'}, ${count(subagents.tokens.output)} output and ${count(subagents.tokens.input)} input tokens of the totals above.`,
+        ]
+      : []),
     ...(dropped ? [`Dropped: ${dropped.reason}`] : []),
     ...(between.turns || between.outputTokens
       ? [
@@ -371,6 +387,19 @@ function costReport(run: RunState, context: AdapterContext, all: Map<string, Ste
   }
 }
 
+function costPayload<T extends { subagents?: Subagents }>({ subagents, ...cost }: T) {
+  return {
+    ...cost,
+    ...(subagents
+      ? { subagents: { threads: subagents.threads.size, tokens: subagents.tokens } }
+      : {}),
+  }
+}
+
+function reportPayload(report: ReturnType<typeof costReport>) {
+  return { ...report, steps: report.steps.map(costPayload), total: costPayload(report.total) }
+}
+
 export const costCommand: Command = {
   summary: 'Report what each step of a run cost, from the client session files',
   usage: [USAGE],
@@ -387,12 +416,16 @@ export const costCommand: Command = {
     const steps = new Map(runs.map((run) => [run.id, runSteps(readRun(store, run.id))]))
     if (selected) {
       const report = costReport(selected, context, steps)
-      if (values.json) printJson(io, 'wholeloop/cost@1', report)
+      if (values.json) printJson(io, 'wholeloop/cost@1', reportPayload(report))
       else io.out(formatCost(report.slug, report.steps, report.between, report.dropped))
     } else {
       const reports = runs.map((run) => costReport(run, context, steps))
       const total = costTotal(reports.flatMap((report) => report.steps))
-      if (values.json) printJson(io, 'wholeloop/cost@1', { runs: reports, total })
+      if (values.json)
+        printJson(io, 'wholeloop/cost@1', {
+          runs: reports.map(reportPayload),
+          total: costPayload(total),
+        })
       else
         io.out(
           [

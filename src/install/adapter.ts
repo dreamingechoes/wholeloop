@@ -74,4 +74,7 @@ export interface SessionEntry {
   toolCalls?: number
   /** For agent entries, the response's token usage. */
   usage?: TokenUsage
+  /** Subagent entries carry a stable thread id so one thread spanning steps counts once (#205). */
+  subagent?: true
+  subagentId?: string
 }

@@ -170,6 +170,12 @@ export interface Measure {
   messages: number
   toolCalls: number
   tokens: TokenUsage
+  subagents?: Subagents
+}
+
+export interface Subagents {
+  threads: Set<string>
+  tokens: TokenUsage
 }
 
 export const noTokens = (): TokenUsage => ({ output: 0, input: 0, cacheWrite: 0, cacheRead: 0 })
@@ -200,16 +206,27 @@ export function measure(
       !excluded.some((skip) => at >= skip.from && at < skip.to)
     )
   })
-  const responses = new Map<string, TokenUsage>()
+  const responses = new Map<string, { usage: TokenUsage; subagent: boolean }>()
+  const threads = new Set<string>()
   let toolCalls = 0
   for (const entry of inside) {
     if (entry.role !== 'agent') continue
     toolCalls += entry.toolCalls ?? 0
     // Every part of a split response repeats the usage; the last part holds the final count.
-    if (entry.usage) responses.set(entry.message ?? entry.at, entry.usage)
+    const subagent = entry.subagent === true
+    const thread = entry.subagentId ?? 'unknown'
+    if (subagent) threads.add(thread)
+    if (entry.usage) {
+      const message = entry.message ?? entry.at
+      responses.set(subagent ? `${thread}\0${message}` : message, { usage: entry.usage, subagent })
+    }
   }
   const tokens = noTokens()
-  for (const usage of responses.values()) addTokens(tokens, usage)
+  const subagentTokens = noTokens()
+  for (const { usage, subagent } of responses.values()) {
+    addTokens(tokens, usage)
+    if (subagent) addTokens(subagentTokens, usage)
+  }
   const lastAt = inside.length ? time(inside.at(-1) as SessionEntry) : window.from
   let end = window.from
   let skipped = 0
@@ -223,6 +240,7 @@ export function measure(
     messages: inside.filter((entry) => entry.role === 'person').length,
     toolCalls,
     tokens,
+    ...(threads.size ? { subagents: { threads, tokens: subagentTokens } } : {}),
   }
 }
 
