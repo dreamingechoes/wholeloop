@@ -36,6 +36,10 @@ Early development; not published yet. Plans, decisions and progress live in the
    worktree; `wl next` lists every slice ready to start, after whatever else it names first. `wl status`
    shows the initiative's progress, the slices in progress, and each slice's place, and a slice's release notes name it.
    An initiative is never built itself; the release of a slice ends with `Next: wl next`.
+   To change an approved initiative, edit its plan and approve it again. Add slices or remove and
+   reorder unstarted ones. Keep started slices in order with their approved dependencies, or drop
+   an abandoned slice before removing it. Update any dependencies on a dropped slice. Approval
+   lists what was added, removed or moved, and `wl next` uses the revised plan.
 2. `/wl-build <slug>`: `wl` first checks that the base passes, so an existing failure never costs
    an attempt, and refuses a base that is behind origin, so the change never builds on code that
    is already out of date. Without a network it says so and builds on the local base. The agent then implements the spec on its own branch and runs `wl check` until the

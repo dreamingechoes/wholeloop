@@ -7,7 +7,7 @@ import { initiativeProblems, parseSlices } from '../../src/plan/initiative.js'
 import { parseSpec } from '../../src/plan/spec.js'
 import { releaseNotes } from '../../src/release/notes.js'
 import { findRun } from '../../src/state/runs.js'
-import { appendEvent } from '../../src/state/store.js'
+import { appendEvent, readRun, readRunFile } from '../../src/state/store.js'
 import { SPEC } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
@@ -17,9 +17,9 @@ const SLICES = [
   '- [ ] signup-form (feat): Readers can subscribe from any post.',
   '- [ ] confirm-email (feat): New subscribers confirm their address.',
   '- [ ] weekly-digest (feat): Subscribers get a weekly digest.',
-]
+] as const
 
-const initiative = (slices: string[] = SLICES, extra = '') => `---
+const initiative = (slices: readonly string[] = SLICES, extra = '') => `---
 slug: ${NAME}
 type: initiative
 status: draft
@@ -68,7 +68,7 @@ function project() {
   return { store, repo, wl, write, merged }
 }
 
-async function approved() {
+async function approved(slices: readonly string[] = SLICES) {
   const project_ = project()
   await project_.wl(
     'plan',
@@ -78,7 +78,7 @@ async function approved() {
     'initiative',
     'Readers can follow new posts by email',
   )
-  project_.write(initiative())
+  project_.write(initiative(slices))
   expect((await project_.wl('plan', 'approve', NAME)).code).toBe(0)
   return project_
 }
@@ -154,6 +154,149 @@ describe('an initiative', () => {
     expect(err).toContain(
       `${NAME} is an initiative, so its slices are built, not the initiative itself.`,
     )
+  })
+})
+
+describe('changing an approved initiative (#178)', () => {
+  const [signup, confirm, weekly] = SLICES
+  const exportList = '- [ ] export-list (feat): Subscribers can export their subscriptions.'
+  const independentWeekly = weekly.replace('(feat)', '(feat, after none)')
+  const independentSignup = signup.replace('(feat)', '(feat, after none)')
+  const independentConfirm = confirm.replace('(feat)', '(feat, after none)')
+
+  it.each([
+    [
+      'adding',
+      [signup, confirm, weekly, exportList],
+      { added: ['export-list'], removed: [], moved: [] },
+    ],
+    ['removing', [signup, weekly], { added: [], removed: ['confirm-email'], moved: [] }],
+    [
+      'moving',
+      [signup, weekly, confirm],
+      { added: [], removed: [], moved: ['weekly-digest', 'confirm-email'] },
+    ],
+    [
+      'changing a dependency',
+      [signup, confirm, independentWeekly],
+      { added: [], removed: [], moved: [] },
+    ],
+  ] as const)(
+    'accepts %s unstarted work and shows the changes as JSON',
+    async (_label, edited, changes) => {
+      const { wl, write, store, repo } = await approved()
+      expect((await wl('plan', 'start', 'signup-form', '--in', NAME, 'Subscribe')).code).toBe(0)
+      write(initiative(edited))
+      const result = await wl('plan', 'approve', NAME, '--json')
+      expect(result.code, result.err).toBe(0)
+      expect(JSON.parse(result.out)).toMatchObject({
+        schema: 'wholeloop/plan-approve@1',
+        changed: true,
+        changes,
+      })
+      expect(findRun(store, repo, 'signup-form')).toMatchObject({
+        phase: 'planning',
+        partOf: { slug: NAME },
+      })
+    },
+  )
+
+  it.each([
+    [
+      'removing a started slice',
+      [confirm, weekly],
+      false,
+      'signup-form has already started; drop it with wl drop signup-form first, or keep it.',
+    ],
+    [
+      'moving a started slice',
+      [independentConfirm, independentSignup, weekly],
+      false,
+      'signup-form has already started; keep it in the same order as the other slices still listed.',
+    ],
+    [
+      'a later dependency',
+      [signup.replace('(feat)', '(feat, after confirm-email)'), confirm, weekly],
+      false,
+      'signup-form comes after confirm-email, which is not a slice listed before it.',
+    ],
+    [
+      'an implicit dependency on dropped work',
+      SLICES,
+      true,
+      'confirm-email waits for signup-form, which was dropped; change its after line or keep it independent with after none.',
+    ],
+    [
+      'an explicit dependency on dropped work',
+      [signup, confirm.replace('(feat)', '(feat, after signup-form)'), weekly],
+      true,
+      'confirm-email waits for signup-form, which was dropped; change its after line or keep it independent with after none.',
+    ],
+  ] as const)('refuses %s before recording anything', async (_label, edited, drop, reason) => {
+    const { wl, write, store, repo } = await approved()
+    expect((await wl('plan', 'start', 'signup-form', '--in', NAME, 'Subscribe')).code).toBe(0)
+    if (drop) expect((await wl('drop', 'signup-form', 'A form is no longer needed.')).code).toBe(0)
+    const id = findRun(store, repo, NAME)?.id ?? ''
+    const events = readRun(store, id)
+    const saved = readRunFile(store, id, 'initiative.md')
+    write(initiative(edited))
+    const result = await wl('plan', 'approve', NAME)
+    expect(result.code).toBe(3)
+    expect(result.err).toContain(reason)
+    expect(readRun(store, id)).toEqual(events)
+    expect(readRunFile(store, id, 'initiative.md')).toBe(saved)
+  })
+
+  it('keeps the approved dependencies of a slice that has already started', async () => {
+    const { wl, write, merged } = await approved()
+    expect((await wl('plan', 'start', 'signup-form', '--in', NAME, 'Subscribe')).code).toBe(0)
+    merged('signup-form')
+    expect((await wl('plan', 'start', 'confirm-email', '--in', NAME, 'Confirm')).code).toBe(0)
+    write(initiative([signup, independentConfirm, weekly]))
+    const result = await wl('plan', 'approve', NAME)
+    expect(result.code).toBe(3)
+    expect(result.err).toContain(
+      'confirm-email has already started; keep the slices it waits for as approved.',
+    )
+  })
+
+  it('keeps other started slices and finishes once the dropped slice is removed', async () => {
+    const { wl, write, merged } = await approved([signup, independentConfirm, independentWeekly])
+    for (const slug of ['signup-form', 'confirm-email', 'weekly-digest'])
+      expect((await wl('plan', 'start', slug, '--in', NAME, 'Newsletter')).code).toBe(0)
+    expect((await wl('drop', 'confirm-email', 'Confirmation happens at signup.')).code).toBe(0)
+    write(initiative([signup, independentWeekly]))
+    const approval = await wl('plan', 'approve', NAME)
+    expect(approval.code, approval.err).toBe(0)
+    expect(approval.out).toBe(
+      [
+        `Approved ${NAME} again with 2 slices.`,
+        'Removed slice confirm-email.',
+        'Next: wl next',
+      ].join('\n'),
+    )
+    merged('signup-form')
+    merged('weekly-digest')
+    const status = await wl('status')
+    expect(status.out).toMatch(/launch-newsletter +done +initiative, 2 of 2 slices merged/)
+    expect(status.out).toMatch(/confirm-email +dropped +Confirmation happens at signup\./)
+  })
+
+  it('quotes the slice line with a placeholder and accepts literal angle brackets in backticks', async () => {
+    const { wl, write } = await approved()
+    const line = '- [ ] weekly-digest (feat): Subscribers see <year> on the digest.'
+    write(initiative([signup, confirm, line]))
+    const result = await wl('plan', 'approve', NAME)
+    expect(result.code).toBe(3)
+    expect(result.err).toBe(
+      [
+        'The initiative cannot be approved yet:',
+        '- Slices still contains a <placeholder>: "- [ ] weekly-digest (feat): Subscribers see <year> on the digest.". Text meant literally goes in backticks.',
+        `Next: fix each problem in the initiative, show the person what changed, then run wl plan approve ${NAME}.`,
+      ].join('\n'),
+    )
+    write(initiative([signup, confirm, line.replace('<year>', '`<year>`')]))
+    expect((await wl('plan', 'approve', NAME)).code).toBe(0)
   })
 })
 

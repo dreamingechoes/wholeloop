@@ -131,6 +131,8 @@ describe('approval of criteria', () => {
   it('still reports a real placeholder outside code spans', () => {
     expect(
       approvalProblems(spec(`${test}\n- [ ] Shows <date> first — checked by the person`)),
-    ).toEqual(['Acceptance criteria still contains a <placeholder>.'])
+    ).toEqual([
+      'Acceptance criteria still contains a <placeholder>: "- [ ] Shows <date> first — checked by the person". Text meant literally goes in backticks.',
+    ])
   })
 })
