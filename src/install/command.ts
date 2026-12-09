@@ -17,7 +17,7 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
-import { detectSession } from '../cli/session.js'
+import { resolveSession } from '../cli/session.js'
 import { skillInvoker } from '../cli/skill.js'
 import { mainRoot } from '../shared/git.js'
 import { leftoverLine, leftoverWorktrees } from '../state/leftover-worktrees.js'
@@ -295,7 +295,7 @@ export const doctorCommand: Command = {
       detail: writable ? store : `cannot write ${store}`,
     })
     const ok = findings.every((finding) => finding.ok)
-    const session = detectSession(io.env)
+    const session = resolveSession(io.env)
     let leftovers: ReturnType<typeof leftoverWorktrees> = []
     if (ctx.root) {
       try {
@@ -321,7 +321,12 @@ export const doctorCommand: Command = {
           ),
           ...leftovers.map(leftoverLine),
           ...(session
-            ? [`Detected client: ${ADAPTERS[session.client]?.label ?? session.client}.`]
+            ? [
+                `Session: ${session.client ? `${session.client} ${session.id}` : 'unknown'} (${session.reason})`,
+                ...session.ignored.map(
+                  ({ client, id }) => `Ignored: ${client} ${id} (session variable)`,
+                ),
+              ]
             : []),
           ok ? 'Everything is in place.' : 'Fix the items marked ✗, then run wl doctor again.',
         ].join('\n'),

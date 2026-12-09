@@ -28,6 +28,7 @@ export const codex: ClientAdapter = {
   guidanceFiles: ['AGENTS.override.md'],
   guidanceOverrides: ['AGENTS.override.md'],
   session: (env) => env.CODEX_THREAD_ID || null,
+  processNames: ['codex'],
   readSession: (id, context) => readSession(configDir(context), id),
   findSessions: (root, from, to, context) => findSessions(configDir(context), root, from, to),
   hasRule(settingsText) {

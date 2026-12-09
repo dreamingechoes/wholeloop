@@ -287,7 +287,9 @@ wl --version
 
 Install the shared skills with `wl install claude` or `wl install codex`. Use `--scope project` to
 install for one repository. The command shows where to add the client rule. `wl doctor` reports
-the current client when it can identify the session.
+the current session and how it identified it. When one client starts another, the nearest
+recognised client process wins and doctor lists the other session variables it ignored. If
+neither process can be identified, events carry no session and `wl cost` falls back to time.
 
 ## Development
 

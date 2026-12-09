@@ -26,6 +26,7 @@ export const claude: ClientAdapter = {
   guidanceFiles: ['CLAUDE.md'],
   // Claude Code sets this for every command it runs; its session file is named after it.
   session: (env) => env.CLAUDE_CODE_SESSION_ID || null,
+  processNames: ['claude'],
   readSession: (id, context) => readSession(join(configDir(context), 'projects'), id),
   findSessions: (root, from, to, context) =>
     findSessions(join(configDir(context), 'projects'), root, from, to),
