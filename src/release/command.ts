@@ -20,6 +20,7 @@ import {
   fetchBranch,
   git,
   remoteHasBranch,
+  uncommittedPaths,
 } from '../shared/git.js'
 import { followNext } from '../state/next.js'
 import type { RunState } from '../state/project.js'
@@ -65,11 +66,21 @@ function repositoryState(
   branch: string,
   last: string | null,
   worktree: string | null,
+  cwd: string,
 ): RepositoryState {
   const base = defaultBranch(root)
   fetchBranch(root, base)
   return {
-    worktree: worktree && existsSync(join(root, worktree)) ? worktree : null,
+    worktree:
+      worktree && existsSync(join(root, worktree))
+        ? cwd === root
+          ? worktree
+          : join(root, worktree)
+        : null,
+    worktreeUncommitted:
+      worktree && existsSync(join(root, worktree))
+        ? [...new Set(uncommittedPaths(join(root, worktree)))]
+        : [],
     current: currentBranch(root),
     branch,
     base,
@@ -184,6 +195,7 @@ export const releaseCommand: Command = {
       run.branch ?? '',
       run.buildCommits.at(-1) ?? run.commit,
       run.worktree,
+      io.cwd,
     )
     if (values.json)
       printJson(io, 'wholeloop/release@1', {

@@ -434,6 +434,10 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
         `Approved ${run.slug} again with ${slices.length} slices.`,
         ...changes.added.map((slug) => `Added slice ${slug}.`),
         ...changes.removed.map((slug) => `Removed slice ${slug}.`),
+        ...changes.dependencies.map(
+          ({ slug, before, after }) =>
+            `${slug} now waits for ${after.join(', ') || 'none'} (was ${before.join(', ') || 'none'}).`,
+        ),
         ...changes.moved.map((slug) => `Moved slice ${slug}.`),
         next,
       ].join('\n'),

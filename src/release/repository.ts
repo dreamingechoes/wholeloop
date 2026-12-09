@@ -1,11 +1,13 @@
 // What the repository needs after a merge before the next change can start (#99). wl release
 // only reports it: switching, pulling and deleting branches stay the person's to do.
+import { worktreeDiscardNotice, worktreeRemoval } from '../shared/worktree-removal.js'
 
 export interface RepositoryState {
   /** The branch checked out now, or null when HEAD is detached. */
   current: string | null
   /** The build's worktree, relative to the root, while it is still there (#157). */
   worktree: string | null
+  worktreeUncommitted?: string[]
   /** The build's branch, which the pull request merged. */
   branch: string
   /** The default branch the next change starts from. */
@@ -48,8 +50,9 @@ export function repositoryLines(state: RepositoryState, merged: string): string[
   // Git refuses to delete a branch a worktree holds, so the worktree goes first.
   if (worktree)
     lines.push(
+      ...worktreeDiscardNotice(state.worktreeUncommitted ?? []),
       "The build's worktree is still here. Remove it before the branch:",
-      `  git worktree remove ${worktree}`,
+      `  ${worktreeRemoval(worktree, state.worktreeUncommitted ?? [])}`,
     )
   // A squash merge leaves the build's commits outside the default branch, so git branch -d refuses
   // the branch. -D is offered only when wl can see the branch holds nothing beyond what it recorded.

@@ -63,6 +63,11 @@ export function sliceChanges(before: Slice[], revised: Slice[]) {
   return {
     added: next.filter((slug) => !previous.includes(slug)),
     removed: previous.filter((slug) => !next.includes(slug)),
+    dependencies: retainedAfter.flatMap((slug) => {
+      const oldNeeds = needs(before, previous.indexOf(slug))
+      const newNeeds = needs(revised, next.indexOf(slug))
+      return sameSlugs(oldNeeds, newNeeds) ? [] : [{ slug, before: oldNeeds, after: newNeeds }]
+    }),
     moved: retainedAfter.filter((slug, index) => retainedBefore[index] !== slug),
   }
 }

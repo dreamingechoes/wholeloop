@@ -3,13 +3,14 @@
 import { existsSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { WORKTREES_DIR } from '../build/worktree.js'
-import { gitWorktrees } from '../shared/git.js'
-import { shellWord } from '../shared/shell.js'
+import { gitWorktrees, uncommittedPaths } from '../shared/git.js'
+import { worktreeDiscardNotice, worktreeRemoval } from '../shared/worktree-removal.js'
 import type { Phase, RunState } from './project.js'
 
 interface LeftoverWorktree {
   path: string
   command: string
+  uncommitted?: string[]
 }
 
 const FINISHED: ReadonlySet<Phase> = new Set(['released', 'learned', 'closed', 'dropped'])
@@ -28,9 +29,16 @@ export function leftoverWorktrees(
     // look active just because a run once recorded the same folder.
     if (active.some((run) => run.worktree === name && run.branch === branch)) return []
     const shown = cwd === root ? name : path
-    return [{ path: shown, command: `git worktree remove ${shellWord(shown)}` }]
+    const uncommitted = [...new Set(uncommittedPaths(path))]
+    return [
+      {
+        path: shown,
+        command: worktreeRemoval(shown, uncommitted),
+        ...(uncommitted.length ? { uncommitted } : {}),
+      },
+    ]
   })
 }
 
-export const leftoverLine = ({ path, command }: LeftoverWorktree) =>
-  `Leftover worktree ${path}: ${command}`
+export const leftoverLine = ({ path, command, uncommitted }: LeftoverWorktree) =>
+  [...worktreeDiscardNotice(uncommitted ?? []), `Leftover worktree ${path}: ${command}`].join('\n')
