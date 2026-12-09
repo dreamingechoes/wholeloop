@@ -131,7 +131,10 @@ describe('checks kept by earlier work', () => {
       kind: 'change',
       merge: { commit: 'c', at: `2026-12-0${n + 1}T10:00:00Z` },
     })) as RunState[]
-    const picked = keptCandidates(runs, () => ['check.mjs'])
+    const { candidates: picked } = keptCandidates(runs, () => ['check.mjs'], {
+      changed: () => null,
+      specification: () => '',
+    })
     expect(picked.map((item) => item.run.slug)).toEqual([
       'run-6',
       'run-5',
@@ -143,5 +146,68 @@ describe('checks kept by earlier work', () => {
       'Checks kept by earlier work here:',
       '- x-y: X. Kept: c.mjs',
     ])
+  })
+
+  it.each([
+    ['same files with no reference', ['page.ts'], '', false],
+    ['different files', ['other.ts'], '', true],
+    ['an unknown merge', null, '', true],
+    ['an exact reference', ['page.ts'], 'node ./.wholeloop/work/list-posts/check.mjs', true],
+    ['a longer name', ['page.ts'], 'node .wholeloop/work/list-posts/check.mjs.old', false],
+  ] as const)(
+    'keeps or reports a replaced script with %s (#189)',
+    (_case, files, reference, kept) => {
+      const runs = [
+        { slug: 'list-posts', kind: 'change', merge: { commit: 'a', at: '2026-12-01T10:00:00Z' } },
+        { slug: 'rank-posts', kind: 'change', merge: { commit: 'b', at: '2026-12-05T10:00:00Z' } },
+      ] as RunState[]
+      const { candidates, replaced } = keptCandidates(
+        runs,
+        (slug) => (slug === 'list-posts' ? ['check.mjs'] : []),
+        {
+          changed: (run) => (run.slug === 'list-posts' ? ['page.ts'] : files ? [...files] : null),
+          specification: () =>
+            reference
+              ? `## Acceptance criteria\n- [ ] The order is right — checked by command "${reference}"`
+              : '',
+        },
+      )
+      expect(candidates.map((item) => item.run.slug)).toEqual(kept ? ['list-posts'] : [])
+      expect(keptLines([], replaced)).toEqual(
+        kept ? [] : ['Not offered: checks kept by list-posts were replaced by rank-posts.'],
+      )
+    },
+  )
+
+  it('prints only the later check and reports what it replaced at plan start', async () => {
+    const store = tempDir()
+    const repo = tempRepo()
+    released(
+      store,
+      repo,
+      'list-posts',
+      'List posts',
+      { 'page.ts': 'a' },
+      ['old.mjs'],
+      '2026-12-01T10:00:00Z',
+    )
+    released(
+      store,
+      repo,
+      'rank-posts',
+      'Rank posts',
+      { 'page.ts': 'b' },
+      ['new.mjs'],
+      '2026-12-05T10:00:00Z',
+    )
+    const text = await planStart(store, repo)
+    expect(text).toContain(
+      [
+        'Checks kept by earlier work here:',
+        '- rank-posts: Rank posts. Changed page.ts. Kept: new.mjs',
+        'Not offered: checks kept by list-posts were replaced by rank-posts.',
+      ].join('\n'),
+    )
+    expect(text).not.toContain('old.mjs')
   })
 })

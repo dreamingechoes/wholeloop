@@ -105,7 +105,7 @@ async function start(args: string[], io: Io): Promise<number> {
   const earlier = values.after === undefined ? null : earlierRun(store, root, values.after)
   const here = listRuns(store, { repo: root })
   const lessons = followLessons(here).current
-  const kept = keptChecks(store, root, here)
+  const { kept, replaced } = keptChecks(store, root, here)
   const adopted = values.lesson === undefined ? null : currentLesson(lessons, values.lesson)
   workDir(root)
   // Only the folder is reserved: the agent writes the spec in one go from the template in the
@@ -204,7 +204,7 @@ async function start(args: string[], io: Io): Promise<number> {
         : []),
       `Approvals: ${approvals}`,
       ...startLines(lessons),
-      ...keptLines(kept),
+      ...keptLines(kept, replaced),
       approvals === 'none'
         ? `Next: write the spec at that path, then run wl plan approve ${slug} yourself`
         : `Next: write the spec at that path, ask the person to approve it, then run wl plan approve ${slug}`,
@@ -214,7 +214,7 @@ async function start(args: string[], io: Io): Promise<number> {
 }
 
 /** The checks earlier released work kept in its folder, with what it delivered and changed. */
-function keptChecks(store: string, root: string, runs: readonly RunState[]): KeptCheck[] {
+function keptChecks(store: string, root: string, runs: readonly RunState[]) {
   const files = (slug: string) => {
     const dir = join(root, WORK_DIR, slug)
     if (!existsSync(dir)) return []
@@ -222,12 +222,22 @@ function keptChecks(store: string, root: string, runs: readonly RunState[]): Kep
       .filter((entry) => entry.isFile())
       .map((entry) => entry.name)
   }
-  return keptCandidates(runs, files).map(({ run, kept }) => ({
+  const specification = (run: RunState) => readRunFile(store, run.id, 'spec.md') ?? ''
+  const merges = new Map<string, string[] | null>()
+  const changed = (run: RunState) => {
+    const commit = run.merge?.commit
+    if (!commit) return null
+    if (!merges.has(commit)) merges.set(commit, changedFiles(root, commit))
+    return merges.get(commit) ?? null
+  }
+  const { candidates, replaced } = keptCandidates(runs, files, { changed, specification })
+  const kept: KeptCheck[] = candidates.map(({ run, kept }) => ({
     slug: run.slug,
-    title: parseSpec(readRunFile(store, run.id, 'spec.md') ?? '').title || run.slug,
-    changed: run.merge ? changedFiles(root, run.merge.commit) : null,
+    title: parseSpec(specification(run)).title || run.slug,
+    changed: changed(run),
     kept,
   }))
+  return { kept, replaced }
 }
 
 /** The first guidance file the repository has, AGENTS.md or one a client reads. */
