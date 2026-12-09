@@ -5,6 +5,16 @@ import { describe, expect, it } from 'vitest'
 
 const names = existsSync('skills') ? readdirSync('skills') : []
 
+it('keeps client names out of the core', () => {
+  const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((file) =>
+    file.endsWith('.ts'),
+  )
+  for (const file of files)
+    expect(readFileSync(join('src', file), 'utf8'), file).not.toMatch(
+      /\b(claude|codex|cursor|copilot|gemini|opencode)\b/i,
+    )
+})
+
 describe.each(names)('skill %s', (name) => {
   const text = readFileSync(join('skills', name, 'SKILL.md'), 'utf8')
 

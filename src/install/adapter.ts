@@ -20,6 +20,8 @@ export interface ClientAdapter {
   ruleSnippet: string
   /** Repository guidance files this client reads, besides the open AGENTS.md. */
   guidanceFiles: string[]
+  /** Names that take precedence over the shared file in a recognised session. */
+  guidanceOverrides?: string[]
   /** Whether the settings file text already allows wl. */
   hasRule(settingsText: string): boolean
   /**

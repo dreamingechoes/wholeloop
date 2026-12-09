@@ -17,6 +17,7 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import { detectSession } from '../cli/session.js'
 import { mainRoot } from '../shared/git.js'
 import { leftoverLine, leftoverWorktrees } from '../state/leftover-worktrees.js'
 import { storeRoot } from '../state/location.js'
@@ -287,6 +288,7 @@ export const doctorCommand: Command = {
       detail: writable ? store : `cannot write ${store}`,
     })
     const ok = findings.every((finding) => finding.ok)
+    const session = detectSession(io.env)
     let leftovers: ReturnType<typeof leftoverWorktrees> = []
     if (ctx.root) {
       try {
@@ -299,6 +301,7 @@ export const doctorCommand: Command = {
       printJson(io, 'wholeloop/doctor@1', {
         ok,
         findings,
+        ...(session ? { session } : {}),
         ...(leftovers.length ? { leftoverWorktrees: leftovers } : {}),
       })
     else {
@@ -310,6 +313,9 @@ export const doctorCommand: Command = {
               `${finding.ok ? '✓' : '✗'} ${finding.name.padEnd(width)}  ${finding.detail}`,
           ),
           ...leftovers.map(leftoverLine),
+          ...(session
+            ? [`Detected client: ${ADAPTERS[session.client]?.label ?? session.client}.`]
+            : []),
           ok ? 'Everything is in place.' : 'Fix the items marked ✗, then run wl doctor again.',
         ].join('\n'),
       )

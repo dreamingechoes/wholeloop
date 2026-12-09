@@ -1,0 +1,190 @@
+// Codex rollouts are append-only JSONL. Keep the client's events, usage counters and paths here
+// so cost can read them through SessionEntry without depending on the rollout format (#192).
+import { closeSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
+import type { SessionEntry, TokenUsage } from '../../src/install/adapter.js'
+
+type Fields = Record<string, unknown>
+type Rollout = { at: string; type: string; payload: Fields }
+type Metadata = { file: string; id: string; cwd: string; parent: string | null }
+
+const object = (value: unknown): Fields | undefined =>
+  value && typeof value === 'object' && !Array.isArray(value) ? (value as Fields) : undefined
+const text = (value: unknown): string => (typeof value === 'string' ? value : '')
+const number = (value: unknown): number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0
+
+function record(line: string): Rollout | null {
+  try {
+    const parsed = object(JSON.parse(line))
+    const payload = object(parsed?.payload)
+    const at = text(parsed?.timestamp)
+    return payload && Number.isFinite(Date.parse(at))
+      ? { at, type: text(parsed?.type), payload }
+      : null
+  } catch {
+    return null
+  }
+}
+
+function metadata(file: string): Metadata | null {
+  // The first line holds the session id and cwd. There is no need to read every file's transcript.
+  let descriptor: number | undefined
+  try {
+    descriptor = openSync(file, 'r')
+    const buffer = Buffer.alloc(256 * 1024)
+    const bytes = readSync(descriptor, buffer, 0, buffer.length, 0)
+    const head = record(buffer.toString('utf8', 0, bytes).split('\n', 1)[0] ?? '')
+    if (head?.type !== 'session_meta') return null
+    const { id, cwd, source, parent_thread_id } = head.payload
+    const spawn = object(object(object(source)?.subagent)?.thread_spawn)
+    return typeof id === 'string' && typeof cwd === 'string'
+      ? { file, id, cwd, parent: text(parent_thread_id) || text(spawn?.parent_thread_id) || null }
+      : null
+  } catch {
+    return null
+  } finally {
+    if (descriptor !== undefined) closeSync(descriptor)
+  }
+}
+
+function records(home: string): Metadata[] {
+  return ['sessions', 'archived_sessions'].flatMap((folder) => {
+    const root = join(home, folder)
+    let names: string[]
+    try {
+      names = readdirSync(root, { recursive: true, encoding: 'utf8' })
+    } catch {
+      return []
+    }
+    return names
+      .filter((name) => /(?:^|\/)rollout-[^/]+\.jsonl$/.test(name))
+      .flatMap((name) => metadata(join(root, name)) ?? [])
+  })
+}
+
+function usage(fields: Fields | undefined): TokenUsage | null {
+  if (
+    !fields ||
+    typeof fields.input_tokens !== 'number' ||
+    typeof fields.output_tokens !== 'number'
+  )
+    return null
+  const cacheRead = number(fields.cached_input_tokens)
+  return {
+    input: Math.max(0, number(fields.input_tokens) - cacheRead),
+    output: number(fields.output_tokens),
+    cacheRead,
+    cacheWrite: number(fields.cache_write_input_tokens),
+  }
+}
+
+function delta(current: TokenUsage, previous: TokenUsage): TokenUsage {
+  return {
+    input: current.input - previous.input,
+    output: current.output - previous.output,
+    cacheRead: current.cacheRead - previous.cacheRead,
+    cacheWrite: current.cacheWrite - previous.cacheWrite,
+  }
+}
+
+const mention = (input: string) => /(?:^|\s)\$(wl-[\w-]+)(?=\s|$)/.exec(input)?.[1]
+const messageText = (content: unknown) =>
+  Array.isArray(content)
+    ? content.map((item) => text(object(item)?.text)).join('\n')
+    : text(content)
+
+/** Some rollouts record the prompt twice. Prefer the explicit person event when it exists. */
+export function parseRollout(content: string, id: string, subagent = false): SessionEntry[] {
+  const lines = content.split('\n').flatMap((line) => record(line) ?? [])
+  const explicit = lines.some(
+    ({ type, payload }) => type === 'event_msg' && payload.type === 'user_message',
+  )
+  const calls = new Set<string>()
+  let previous: TokenUsage | null = null
+  const entries: SessionEntry[] = []
+  for (const { at, type, payload } of lines) {
+    const item = text(payload.type)
+    if (type === 'event_msg' && item === 'token_count') {
+      const info = object(payload.info)
+      const total = usage(object(info?.total_token_usage))
+      const last = usage(object(info?.last_token_usage))
+      const increment = total && previous ? delta(total, previous) : null
+      if (total) previous = total
+      const more =
+        increment && Object.values(increment).every((count) => count >= 0)
+          ? increment
+          : (last ?? total)
+      // Repeated snapshots carry the previous response's usage again.
+      if (more && (!increment || Object.values(increment).some(Boolean)))
+        entries.push({ at, role: 'agent', message: `${id}:${entries.length}`, usage: more })
+    } else if (
+      type === 'response_item' &&
+      ['function_call', 'custom_tool_call', 'web_search_call', 'local_shell_call'].includes(item)
+    ) {
+      const call = text(payload.call_id) || text(payload.id)
+      if (!call || !calls.has(call)) entries.push({ at, role: 'agent', toolCalls: 1 })
+      if (call) calls.add(call)
+    } else if (
+      (type === 'event_msg' && item === 'user_message') ||
+      (!explicit && type === 'response_item' && item === 'message' && payload.role === 'user')
+    ) {
+      const input = text(payload.message) || messageText(payload.content)
+      const skill = mention(input)
+      if (subagent || /^\s*<environment_context>/.test(input)) entries.push({ at, role: 'other' })
+      else entries.push({ at, role: 'person', ...(skill ? { skill } : {}) })
+    } else if (type === 'response_item' && item === 'message' && payload.role === 'assistant') {
+      entries.push({ at, role: 'agent' })
+    }
+  }
+  return entries
+}
+
+function read(session: Metadata): SessionEntry[] {
+  try {
+    return parseRollout(readFileSync(session.file, 'utf8'), session.id, Boolean(session.parent))
+  } catch {
+    return []
+  }
+}
+
+export function readSession(home: string, id: string): SessionEntry[] | null {
+  const rollouts = records(home)
+  const main = rollouts.find((session) => session.id === id)
+  if (!main) return null
+  const tree = new Set([id])
+  for (let size = 0; size !== tree.size; ) {
+    size = tree.size
+    for (const session of rollouts)
+      if (session.parent && tree.has(session.parent)) tree.add(session.id)
+  }
+  const found = new Map(
+    rollouts
+      .filter((session) => tree.has(session.id))
+      .reverse()
+      .map((session) => [session.id, session]),
+  )
+  const entries = [...found.values()]
+    .flatMap(read)
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  return entries.some((entry) => entry.usage) ? entries : null
+}
+
+export function findSessions(home: string, root: string, from: Date, to: Date): string[] {
+  const earliest = from.getTime() - 60_000
+  const latest = to.getTime() + 60_000
+  return records(home)
+    .flatMap((session) => {
+      const path = relative(root, session.cwd)
+      if (session.parent || path === '..' || path.startsWith(`..${sep}`)) return []
+      const entries = read(session)
+      if (!entries.some((entry) => entry.usage)) return []
+      const times = entries
+        .map((entry) => Date.parse(entry.at))
+        .filter((at) => at >= earliest && at <= latest)
+      const distance = Math.min(...times.map((at) => Math.abs(at - from.getTime())))
+      return Number.isFinite(distance) ? [{ id: session.id, distance }] : []
+    })
+    .sort((a, b) => a.distance - b.distance)
+    .map((session) => session.id)
+}
