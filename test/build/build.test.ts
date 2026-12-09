@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { workingTree } from '../../src/build/tree.js'
 import { NO_CHECKS } from '../../src/check/command.js'
+import type { Approvals } from '../../src/check/config.js'
 import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
@@ -49,9 +50,17 @@ const collapseTest = "test('collapses spaces', () => assert.equal(title('a  b'),
 const addSpecTest = (repo: string) =>
   writeFileSync(join(repo, 'titles.test.js'), tests(collapseTest))
 
-async function approvedBuild(options: { approve?: boolean } = {}) {
+async function approvedBuild(options: { approve?: boolean; approvals?: Approvals } = {}) {
   const repo = tempRepo({
     ...IN_CHECKOUT,
+    ...(options.approvals
+      ? {
+          '.wholeloop/config.json': JSON.stringify({
+            worktrees: 'off',
+            approvals: options.approvals,
+          }),
+        }
+      : {}),
     'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
     'titles.js': failing,
     'titles.test.js': tests(),
@@ -476,8 +485,8 @@ describe('working tree fingerprint', () => {
 })
 
 describe('wl build finish and commit', () => {
-  const passing = async () => {
-    const context = await approvedBuild()
+  const passing = async (approvals?: Approvals) => {
+    const context = await approvedBuild({ approvals })
     await run(['build', 'start', SLUG], context.io())
     addSpecTest(context.repo)
     writeFileSync(join(context.repo, 'titles.js'), fixed)
@@ -485,12 +494,41 @@ describe('wl build finish and commit', () => {
     return context
   }
 
+  it.each([
+    ['spec', 'commit'],
+    ['none', 'commit'],
+    ['spec-and-result', 'approve'],
+  ] as const)('reports what to do next under approvals %s', async (approvals, next) => {
+    const { io } = await passing(approvals)
+    const finish = io()
+    expect(await run(['build', 'finish', SLUG], finish)).toBe(0)
+    const review = `For an independent review first, the person can run /wl-review ${SLUG} in a new session; it reads .wholeloop/work/${SLUG}/change.diff.`
+    const commit = `wl build commit ${SLUG} --message "<subject>"`
+    expect(finish.stdout.join('\n').split('\n').slice(-2)).toEqual(
+      next === 'commit'
+        ? [
+            review,
+            `Next: commit now with ${commit} --why "<paragraph>", then open the pull request with wl pr ${SLUG}.`,
+          ]
+        : [`Ready to commit once the person approves: ${commit}`, review],
+    )
+    const json = io()
+    expect(await run(['build', 'finish', SLUG, '--json'], json)).toBe(0)
+    expect(JSON.parse(json.stdout.join(''))).toMatchObject({
+      schema: 'wholeloop/build-finish@1',
+      next,
+    })
+  })
+
   it('finish reports only recorded results', async () => {
     const { repo, io } = await approvedBuild()
     await run(['build', 'start', SLUG], io())
     const none = io()
     expect(await run(['build', 'finish', SLUG], none)).toBe(1)
     expect(none.stdout.join('')).toContain('No checks recorded yet.')
+    const json = io()
+    expect(await run(['build', 'finish', SLUG, '--json'], json)).toBe(1)
+    expect(JSON.parse(json.stdout.join('')).next).toBeNull()
     addSpecTest(repo)
     writeFileSync(join(repo, 'titles.js'), fixed)
     expect(await run(['check', '--for', SLUG], io())).toBe(0)
