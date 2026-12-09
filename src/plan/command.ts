@@ -13,6 +13,7 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import { detectSession } from '../cli/session.js'
 import { followLessons } from '../learn/adopted.js'
 import { type Lesson, startLines } from '../learn/lessons.js'
 import { changedFiles, remoteUrl } from '../shared/git.js'
@@ -145,7 +146,7 @@ async function start(args: string[], io: Io): Promise<number> {
     // A broken config is reported by wl check; planning can still go ahead.
   }
   const branch = branchName(pattern, { slug, type: workType, issue })
-  const guidance = guidanceFile(root)
+  const guidance = guidanceFile(root, io.env)
   // Planning runs no checks, but a base check already recorded for this exact tree is worth
   // knowing. The tree is only computed when the repository has a recorded base check at all.
   const baseline = latestBaseline(store, root)
@@ -241,10 +242,15 @@ function keptChecks(store: string, root: string, runs: readonly RunState[]) {
 }
 
 /** The first guidance file the repository has, AGENTS.md or one a client reads. */
-function guidanceFile(root: string): string | null {
+function guidanceFile(root: string, env: NodeJS.ProcessEnv): string | null {
+  const session = detectSession(env)
+  const active = session ? ADAPTERS[session.client] : undefined
   const names = [
+    ...(active?.guidanceOverrides ?? []),
     'AGENTS.md',
-    ...Object.values(ADAPTERS).flatMap((adapter) => adapter.guidanceFiles),
+    ...(active
+      ? active.guidanceFiles
+      : Object.values(ADAPTERS).flatMap((adapter) => adapter.guidanceFiles)),
   ]
   return names.find((name) => existsSync(join(root, name))) ?? null
 }
@@ -355,7 +361,7 @@ function startInitiative(
   } catch {
     // A broken config is reported by wl check; planning can still go ahead.
   }
-  const guidance = guidanceFile(root)
+  const guidance = guidanceFile(root, io.env)
   if (values.json) {
     printJson(io, 'wholeloop/plan-start@1', {
       run,

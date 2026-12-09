@@ -36,5 +36,32 @@ describe('the client session on events', () => {
   it('is detected by asking each adapter', () => {
     expect(detectSession({ CLAUDE_CODE_SESSION_ID: 'x' })).toEqual({ client: 'claude', id: 'x' })
     expect(detectSession({ CLAUDE_CODE_SESSION_ID: '' })).toBeNull()
+    expect(detectSession({ CODEX_THREAD_ID: 'thread-1' })).toEqual({
+      client: 'codex',
+      id: 'thread-1',
+    })
+    expect(detectSession({ CODEX_THREAD_ID: '', CLAUDE_CODE_SESSION_ID: '' })).toBeNull()
+  })
+
+  it('records a Codex thread and lets doctor name the detected client', async () => {
+    const [started] = await events({ CODEX_THREAD_ID: 'thread-1' })
+    expect(started.session).toEqual({ client: 'codex', id: 'thread-1' })
+    const io = memoryIo(tempRepo(), {
+      HOME: tempDir(),
+      WHOLELOOP_HOME: tempDir(),
+      CODEX_THREAD_ID: 'thread-1',
+    })
+    await run(['doctor'], io)
+    expect(io.stdout.join('\n')).toContain('Detected client: Codex.')
+  })
+
+  it('offers the active client’s guidance override before the shared file', async () => {
+    const repo = tempRepo({
+      'AGENTS.md': 'Shared guidance.',
+      'AGENTS.override.md': 'Client override.',
+    })
+    const out = memoryIo(repo, { WHOLELOOP_HOME: tempDir(), CODEX_THREAD_ID: 'thread-1' })
+    expect(await run(['plan', 'start', 'trim-names', 'Trim names'], out)).toBe(0)
+    expect(out.stdout.join('\n')).toContain('Guidance: AGENTS.override.md')
   })
 })

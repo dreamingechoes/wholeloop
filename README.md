@@ -6,8 +6,8 @@ checks, and open a pull request. The `wl` command does the deterministic work (r
 recording results, committing exactly what passed), so the agent needs few tool calls and its
 "done" is always backed by evidence.
 
-It starts with Claude Code, and is built so other coding agents can be added without changing the
-core or the skills: [adapters/README.md](adapters/README.md) describes what a client adapter
+It starts with Claude Code. The Codex adapter is available for the M14 trial. Support is proven
+once that trial passes. [adapters/README.md](adapters/README.md) describes what a client adapter
 provides and how to add one.
 
 ## Status
@@ -280,6 +280,10 @@ npm run build
 npm link        # puts wl on your PATH
 wl --version
 ```
+
+Install the shared skills with `wl install claude` or `wl install codex`. Use `--scope project` to
+install for one repository. The command shows where to add the client rule. `wl doctor` reports
+the current client when it can identify the session.
 
 ## Development
 

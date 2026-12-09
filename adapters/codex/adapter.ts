@@ -1,0 +1,39 @@
+// Codex discovers skills separately from its configuration and rollout files (#191, #192).
+import { join } from 'node:path'
+import type { AdapterContext, ClientAdapter } from '../../src/install/adapter.js'
+import { findSessions, readSession } from './sessions.js'
+
+const configDir = ({ env, home }: AdapterContext) => env.CODEX_HOME || join(home, '.codex')
+const projectRoot = ({ root }: AdapterContext) => {
+  if (!root) throw new Error('Project scope needs a git repository.')
+  return root
+}
+
+const RULE = 'prefix_rule(pattern = ["wl"], decision = "allow")'
+
+export const codex: ClientAdapter = {
+  id: 'codex',
+  label: 'Codex',
+  skillsDir: (scope, context) =>
+    join(scope === 'user' ? context.home : projectRoot(context), '.agents', 'skills'),
+  settingsFile: (scope, context) =>
+    join(
+      scope === 'user' ? configDir(context) : join(projectRoot(context), '.codex'),
+      'rules',
+      'default.rules',
+    ),
+  rule: RULE,
+  ruleSnippet: RULE,
+  guidanceFiles: ['AGENTS.override.md'],
+  guidanceOverrides: ['AGENTS.override.md'],
+  session: (env) => env.CODEX_THREAD_ID || null,
+  readSession: (id, context) => readSession(configDir(context), id),
+  findSessions: (root, from, to, context) => findSessions(configDir(context), root, from, to),
+  hasRule(settingsText) {
+    // Match the exact allowed prefix. An allow rule for one subcommand leaves other steps asking.
+    const text = settingsText.replace(/^[ \t]*#.*$/gm, '')
+    return /(?:^|\n)[ \t]*prefix_rule\s*\(\s*(?:pattern\s*=\s*\[\s*["']wl["']\s*,?\s*\]\s*,\s*decision\s*=\s*["']allow["']|decision\s*=\s*["']allow["']\s*,\s*pattern\s*=\s*\[\s*["']wl["']\s*,?\s*\])\s*(?:,|\))/.test(
+      text,
+    )
+  },
+}

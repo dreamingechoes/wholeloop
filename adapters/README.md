@@ -5,23 +5,24 @@ differently lives here, in `adapters/<client>/`, and adding a client means addin
 change to `src/` or `skills/`. A test enforces it: no file in either may name a client.
 
 Each adapter is one object implementing `ClientAdapter` (`src/install/adapter.ts`), registered by
-its id in `adapters/index.ts`. Claude Code's, in `adapters/claude/adapter.ts`, is the reference.
+its id in `adapters/index.ts`. See [the Codex contract](codex/README.md) for what was checked on
+the second client.
 
 ## The interface, field by field
 
-| Field | What it is for | Claude Code |
-| --- | --- | --- |
-| `id` | The name used on the command line, as in `wl install <id>`, and recorded with each session. Short, lowercase, stable. | `claude` |
-| `label` | The client's name as people know it, used in messages. | `Claude Code` |
-| `skillsDir(scope, context)` | Where the client loads skills from, for the user (`scope: 'user'`) or for one repository (`'project'`). `wl install` copies each `skills/<name>/` folder there. | The `skills` folder of its configuration directory, which `CLAUDE_CONFIG_DIR` moves, or `.claude/skills` in the repository. |
-| `settingsFile(scope, context)` | The file holding the client's permission rules, where `wl install` checks for the rule below. | `settings.json` for the user, `.claude/settings.local.json` for a repository. |
-| `rule` | The one permission rule that lets skills run `wl` without asking each time. Skills always call plain `wl ...`, one command per call, so one rule covers them. | `Bash(wl:*)` |
-| `ruleSnippet` | The rule as the person would paste it into the settings file, printed when it is missing. `wl install` never edits the client's settings itself. | `{ "permissions": { "allow": ["Bash(wl:*)"] } }` |
-| `guidanceFiles` | Repository guidance files this client reads besides `AGENTS.md`. `wl plan start` lists the first one present, and lessons can be adopted into it. | `CLAUDE.md` |
-| `hasRule(settingsText)` | Whether a settings file's text already allows `wl`, so `wl install` and `wl doctor` stay quiet when it does. It must not throw on malformed text. | Parses the JSON and looks for a `Bash(wl ...)` allow entry. |
-| `session(env)` | The id of the client session `wl` is running in, read from the environment the client gives the commands it runs, or `null` outside one. Every event `wl` records carries it as `session: { client, id }`, so what a step cost can later be read from the client's own files. | `CLAUDE_CODE_SESSION_ID` |
-| `readSession(id, context)` | Optional. The entries of one session, subagents included, in time order, reduced to `SessionEntry`: who wrote each one (`person`, `agent` or `other`), the skill a person's message invoked, a response's id so a response split over entries counts once, its tool calls and token usage. `wl cost` measures every step from these. Leave it out if the client keeps no local record; its steps are then reported as unknown. | Reads `projects/*/<id>.jsonl` under its configuration directory and the session's `subagents/` folder (`adapters/claude/sessions.ts`). A line it does not recognise is skipped. |
-| `findSessions(root, from, to, context)` | Optional. The client's sessions in a repository with an entry between two times, nearest first, for runs recorded before events named their session. | Looks in the project folder named after the repository's path, skipping files last written before the step. |
+| Field | What it is for | Claude Code | Codex |
+| --- | --- | --- | --- |
+| `id` | The name used on the command line, as in `wl install <id>`, and recorded with each session. Short, lowercase, stable. | `claude` | `codex` |
+| `label` | The client's name as people know it, used in messages. | `Claude Code` | `Codex` |
+| `skillsDir(scope, context)` | Where the client loads skills from, for the user (`scope: 'user'`) or for one repository (`'project'`). `wl install` copies each `skills/<name>/` folder there. | The `skills` folder of its configuration directory, which `CLAUDE_CONFIG_DIR` moves, or `.claude/skills` in the repository. | `$HOME/.agents/skills` for the user and `.agents/skills` at the repository root. |
+| `settingsFile(scope, context)` | The file holding the client's permission rules, where `wl install` checks for the rule below. | `settings.json` for the user, `.claude/settings.local.json` for a repository. | `$CODEX_HOME/rules/default.rules` (`~/.codex` by default), or `.codex/rules/default.rules` in a trusted repository. |
+| `rule` | The one permission rule that lets skills run `wl` without asking each time. Skills always call plain `wl ...`, one command per call, so one rule covers them. | `Bash(wl:*)` | `prefix_rule(pattern = ["wl"], decision = "allow")` |
+| `ruleSnippet` | The rule as the person would paste it into the settings file, printed when it is missing. `wl install` never edits the client's settings itself. | `{ "permissions": { "allow": ["Bash(wl:*)"] } }` | The same Starlark rule, ready to paste. |
+| `guidanceFiles` | Repository guidance files this client reads besides `AGENTS.md`. `wl plan start` lists the first one present, and lessons can be adopted into it. | `CLAUDE.md` | `AGENTS.override.md`, which takes precedence over `AGENTS.md` in an active session. |
+| `hasRule(settingsText)` | Whether a settings file's text already allows `wl`, so `wl install` and `wl doctor` stay quiet when it does. It must not throw on malformed text. | Parses the JSON and looks for a `Bash(wl ...)` allow entry. | Recognises the allowed `wl` prefix in the rules file. |
+| `session(env)` | The id of the client session `wl` is running in, read from the environment the client gives the commands it runs, or `null` outside one. Every event `wl` records carries it as `session: { client, id }`, so what a step cost can later be read from the client's own files. | `CLAUDE_CODE_SESSION_ID` | `CODEX_THREAD_ID` |
+| `readSession(id, context)` | Optional. The entries of one session, subagents included, in time order, reduced to `SessionEntry`: who wrote each one (`person`, `agent` or `other`), the skill a person's message invoked, a response's id so a response split over entries counts once, its tool calls and token usage. `wl cost` measures every step from these. Leave it out if the client keeps no local record; its steps are then reported as unknown. | Reads `projects/*/<id>.jsonl` under its configuration directory and the session's `subagents/` folder (`adapters/claude/sessions.ts`). A line it does not recognise is skipped. | Reads local rollout JSONL under the configuration directory. Repeated cumulative usage is counted once. |
+| `findSessions(root, from, to, context)` | Optional. The client's sessions in a repository with an entry between two times, nearest first, for runs recorded before events named their session. | Looks in the project folder named after the repository's path, skipping files last written before the step. | Matches the recorded working directory and time window. |
 
 `context` carries the home directory, the environment and the repository root. Read paths from
 it, never from `process.env` or a hard-coded home, so tests can point an adapter anywhere.
