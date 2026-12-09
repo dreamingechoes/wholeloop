@@ -18,7 +18,9 @@ import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { mainRoot } from '../shared/git.js'
+import { leftoverLine, leftoverWorktrees } from '../state/leftover-worktrees.js'
 import { storeRoot } from '../state/location.js'
+import { listRuns } from '../state/runs.js'
 import { VERSION } from '../version.js'
 import type { AdapterContext, ClientAdapter, Scope } from './adapter.js'
 import { installFiles, readRecord, sha256, uninstallFiles } from './files.js'
@@ -285,7 +287,20 @@ export const doctorCommand: Command = {
       detail: writable ? store : `cannot write ${store}`,
     })
     const ok = findings.every((finding) => finding.ok)
-    if (values.json) printJson(io, 'wholeloop/doctor@1', { ok, findings })
+    let leftovers: ReturnType<typeof leftoverWorktrees> = []
+    if (ctx.root) {
+      try {
+        leftovers = leftoverWorktrees(ctx.root, listRuns(store, { repo: ctx.root }), io.cwd)
+      } catch {
+        // Without the store, a checkout in use could look unowned. The store finding is above.
+      }
+    }
+    if (values.json)
+      printJson(io, 'wholeloop/doctor@1', {
+        ok,
+        findings,
+        ...(leftovers.length ? { leftoverWorktrees: leftovers } : {}),
+      })
     else {
       const width = Math.max(...findings.map((finding) => finding.name.length))
       io.out(
@@ -294,6 +309,7 @@ export const doctorCommand: Command = {
             (finding) =>
               `${finding.ok ? '✓' : '✗'} ${finding.name.padEnd(width)}  ${finding.detail}`,
           ),
+          ...leftovers.map(leftoverLine),
           ok ? 'Everything is in place.' : 'Fix the items marked ✗, then run wl doctor again.',
         ].join('\n'),
       )

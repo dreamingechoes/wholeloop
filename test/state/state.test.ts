@@ -221,6 +221,61 @@ describe('wl status', () => {
     expect(text.indexOf('old-work')).toBeGreaterThan(text.indexOf('dark-mode'))
   })
 
+  it.each([0, 1, 2])('keeps %i earlier runs in --all and JSON', async (count) => {
+    const { alpha, beta, store, env } = setup()
+    for (let index = 0; index < count; index += 1) {
+      const id = `csv-export-earlier-${index}`
+      appendEvent(store, id, alpha, { type: 'plan.started', slug: 'csv-export' }, at(1 + index * 2))
+      appendEvent(
+        store,
+        id,
+        alpha,
+        {
+          type: 'pr.opened',
+          url: `https://example.invalid/pr/${index + 1}`,
+          number: index + 1,
+        },
+        at(2 + index * 2),
+      )
+    }
+    appendEvent(
+      store,
+      'csv-export-in-beta',
+      beta,
+      { type: 'plan.started', slug: 'csv-export' },
+      at(24),
+    )
+    const current = memoryIo(alpha, env)
+    expect(await runCli(['status'], current)).toBe(0)
+    expect(current.stdout.join('\n').match(/^csv-export.*$/gm)).toEqual([
+      'csv-export   approved  ready to build: /wl-build csv-export',
+    ])
+    const summary = `${count} earlier runs replaced by later ones: wl status --all lists them.`
+    if (count) expect(current.stdout.at(-1)).toBe(summary)
+    else expect(current.stdout.join('\n')).not.toContain('earlier runs')
+
+    const history = memoryIo(alpha, env)
+    expect(await runCli(['status', '--all'], history)).toBe(0)
+    expect(history.stdout.join('\n').match(/^ {2}csv-export.*$/gm)).toHaveLength(count + 2)
+    expect(history.stdout.join('\n')).not.toContain('earlier runs')
+
+    for (const flags of [[], ['--all']]) {
+      const json = memoryIo(alpha, env)
+      expect(await runCli(['status', '--json', ...flags], json)).toBe(0)
+      const { runs } = JSON.parse(json.stdout.join('')) as {
+        runs: { id: string; slug: string; replaced?: boolean }[]
+      }
+      const exported = runs.filter((run) => run.slug === 'csv-export')
+      expect(exported).toHaveLength(count + 1 + flags.length)
+      expect(
+        exported
+          .filter((run) => run.replaced)
+          .map((run) => run.id)
+          .sort(),
+      ).toEqual(Array.from({ length: count }, (_unused, index) => `csv-export-earlier-${index}`))
+    }
+  })
+
   it('prints wholeloop/status@1 with every field skills and apps rely on', async () => {
     const { alpha, env } = setup()
     const io = memoryIo(alpha, env)
