@@ -201,7 +201,7 @@ export function nextAction(
     {
       label: 'slices ready',
       actions: sorted.flatMap((run) => {
-        if (run.kind !== 'initiative' || !run.slices) return []
+        if (run.kind !== 'initiative' || run.phase === 'dropped' || !run.slices) return []
         const all = run.slices
         const slices = sliceRuns(run, runs)
         const merged = new Set(

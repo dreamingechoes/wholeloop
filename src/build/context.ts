@@ -21,7 +21,12 @@ export interface RunContext {
   work: string
 }
 
-export function loadRun(io: Io, slug: string | undefined, usage: string): RunContext {
+export function loadRun(
+  io: Io,
+  slug: string | undefined,
+  usage: string,
+  { allowDropped = false } = {},
+): RunContext {
   if (!slug) throw usageError('Name the work by its slug.', usage)
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
@@ -32,8 +37,14 @@ export function loadRun(io: Io, slug: string | undefined, usage: string): RunCon
       EXIT.refused,
       `wl plan start ${slug} "<idea>"`,
     )
+  if (!allowDropped) requireActiveRun(run)
   const worktree = run.worktree ? join(root, run.worktree) : null
   return { root, store, run, work: worktree && existsSync(worktree) ? worktree : root }
+}
+
+export function requireActiveRun(run: RunState): void {
+  if (run.phase === 'dropped')
+    throw new CliError(`${run.slug} was dropped.`, EXIT.refused, 'wl next shows what to do next.')
 }
 
 /** Refuses unless the spec is approved and unchanged since its approval. */
