@@ -131,7 +131,10 @@ export function findLessons(runs: readonly RunState[], recur = RECUR): Lesson[] 
         'Declare a check whose runner prints each test, such as one with a verbose reporter: wl config add-check test "<command>" --replace.',
     })
 
-  const strained = builds.filter((run) => run.phase === 'blocked' || run.followUp > 0)
+  // Dropping is a decision to stop. The attempts and notes before it remain evidence (#177).
+  const strained = builds.filter(
+    (run) => run.phase !== 'dropped' && (run.phase === 'blocked' || run.followUp > 0),
+  )
   if (strained.length >= recur)
     lessons.push({
       id: 'out-of-attempts',

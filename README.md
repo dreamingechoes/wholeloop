@@ -118,6 +118,18 @@ Early development; not published yet. Plans, decisions and progress live in the
 
 `wl <command> --help` shows how each command is used.
 
+## Dropping work
+
+When you decide to stop a piece of work before it merges, run `wl drop <slug> "<reason>"`. The
+run stays in the record as `dropped`, with its reason in `wl status`, and `wl next` skips it.
+Its recorded checks remain evidence for `wl lessons`. Dropping it does not count as a check failure.
+
+`wl drop` prints the commands for the worktree, local branch, draft pull request and remote
+branch it finds. Review what the worktree and branches hold before running the commands from the
+repository root. Run `wl drop` again to see what remains. With `--json`, the commands are under
+`cleanup`. If the change has already merged, use `/wl-learn` to record a remove decision and start
+a new plan with `--after`.
+
 ## Specs
 
 A spec has three to seven acceptance criteria, each one observable and ending with how it is

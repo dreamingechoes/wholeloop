@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join, relative } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import { describeBaseline } from '../build/baseline.js'
+import { requireActiveRun } from '../build/context.js'
 import { workingTree } from '../build/tree.js'
 import { NO_CHECKS, requireRoot } from '../check/command.js'
 import { approvalsLevel, branchPattern, chainOn, readConfig } from '../check/config.js'
@@ -255,6 +256,7 @@ function sliceToStart(
       EXIT.refused,
       'check the name with wl status, or plan without --in.',
     )
+  requireActiveRun(initiative)
   if (!initiative.slices)
     throw new CliError(
       `${name} is not approved yet.`,
@@ -499,6 +501,7 @@ async function approve(args: string[], io: Io): Promise<number> {
       EXIT.refused,
       `wl plan start ${slug} "<idea>"`,
     )
+  requireActiveRun(run)
   if (run.kind === 'initiative')
     return approveInitiative(store, root, run, io, values.json === true)
   if (!existsSync(file))

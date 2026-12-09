@@ -23,6 +23,7 @@ export type Phase =
   | 'learned'
   // The pull request was closed without merging; a later merge still counts (#149).
   | 'closed'
+  | 'dropped'
 
 export interface RunState {
   id: string
@@ -91,6 +92,8 @@ export interface RunState {
   merge: { commit: string; at: string } | null
   /** The person's decision after release, once wl learn recorded it (#90). */
   learned: { decision: string; note: string | null } | null
+  /** Why the person stopped this run before its merge (#177). */
+  dropReason?: string
   /** When the build started, so builds can be placed before or after a merge (#118). */
   buildStartedAt: string | null
   /** The client session of the latest event, when one was recognised (#168). */
@@ -226,6 +229,11 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         break
       case 'pr.closed':
         state.phase = 'closed'
+        break
+      case 'run.dropped':
+        // A build already in flight can finish a command after the drop. The drop is final;
+        // the events stay in the log, but they cannot put that run back in progress (#177).
+        if (!state.merge) return { ...state, phase: 'dropped', dropReason: event.reason }
         break
       case 'pr.merged':
         state.merge = { commit: event.commit, at: event.mergedAt }

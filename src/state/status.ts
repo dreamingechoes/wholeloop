@@ -26,7 +26,7 @@ const allMerged = (run: RunState, runs: readonly RunState[]) =>
 export function statusRuns(runs: RunState[], exists: (path: string) => boolean): StatusRun[] {
   return runs.map((run) => {
     if (!exists(run.repo)) return { ...run, phase: 'missing' }
-    return allMerged(run, runs) ? { ...run, phase: 'done' } : run
+    return run.phase !== 'dropped' && allMerged(run, runs) ? { ...run, phase: 'done' } : run
   })
 }
 
@@ -77,7 +77,7 @@ function describeInitiative(run: StatusRun, runs: readonly RunState[]): string {
 }
 
 export function describe(run: StatusRun, runs: readonly RunState[] = []): string {
-  if (run.kind === 'initiative') return describeInitiative(run, runs)
+  if (run.kind === 'initiative' && run.phase !== 'dropped') return describeInitiative(run, runs)
   const text = describeChange(run, runs)
   const slice = sliceOf(run as RunState, runs)
   // Planning and approved lines already name the slice through afterNote.
@@ -114,6 +114,8 @@ function describeChange(run: StatusRun, runs: readonly RunState[]): string {
       return `merged as ${run.merge?.commit.slice(0, 7)} on ${run.merge?.at.slice(0, 10)}`
     case 'closed':
       return `closed without merging: ${run.pr?.url ?? 'its pull request'}`
+    case 'dropped':
+      return run.dropReason ?? 'work dropped'
     case 'learned':
       return `${run.learned?.decision}${run.learned?.note ? `: ${run.learned.note}` : ''}`
     case 'missing':

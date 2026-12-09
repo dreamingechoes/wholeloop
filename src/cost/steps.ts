@@ -3,11 +3,11 @@
 import type { SessionEntry, TokenUsage } from '../install/adapter.js'
 import type { ClientSession, RunEvent } from '../state/events.js'
 
-export type StepKind = 'plan' | 'build' | 'follow-up' | 'release' | 'learn'
+export type StepKind = 'plan' | 'build' | 'follow-up' | 'release' | 'learn' | 'drop'
 
 export interface Step {
   kind: StepKind
-  /** plan, build, follow-up 1, release or learn. */
+  /** plan, build, follow-up 1, release, learn or drop. */
   name: string
   /** The times of its first and last events. */
   first: string
@@ -28,6 +28,8 @@ function kindOf(event: RunEvent, current: StepKind | undefined): StepKind {
     case 'learn.checked':
     case 'learn.recorded':
       return 'learn'
+    case 'run.dropped':
+      return 'drop'
     default:
       // Checks, notes, commits and pull request updates belong to the build they happen in.
       return current === 'follow-up' ? 'follow-up' : 'build'
@@ -39,6 +41,8 @@ export function runSteps(events: readonly RunEvent[]): Step[] {
   let followUps = 0
   for (const event of events) {
     let step = steps.at(-1)
+    // A command already in flight can finish after the run was dropped (#177).
+    if (step?.kind === 'drop') break
     const kind = kindOf(event, step?.kind)
     if (!step || step.kind !== kind || event.type === 'build.reopened') {
       if (kind === 'follow-up') followUps += 1
