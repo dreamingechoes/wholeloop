@@ -50,6 +50,8 @@ export interface Next {
    * Listed with their commands, since the person starts them.
    */
   also: NextAction[]
+  /** Actions whose latest step ran in another recognised session, in the same order (#175). */
+  elsewhere: NextAction[]
   /** Other actions at the same level, which wl status lists. */
   more: number
   /** What those other actions are, for the line that counts them. */
@@ -60,32 +62,36 @@ export interface Next {
  * Whether the run's latest step ran in a recognised session other than this one. Only both known
  * sessions can tell: from a terminal, a stale build and one still running look the same.
  */
-const elsewhere = (run: RunState, current: ClientSession | null) =>
+const heldElsewhere = (run: RunState, current: ClientSession | null) =>
   current !== null &&
   run.lastSession !== null &&
   (run.lastSession.client !== current.client || run.lastSession.id !== current.id)
 
 /** What a run in progress says when another session is working on it: the person decides. */
-const IN_ANOTHER: Partial<Record<RunState['phase'], (slug: string) => string>> = {
-  planning: (slug) => `${slug} is being planned in another session.`,
-  approved: (slug) => `${slug} was approved in another session and is ready to build.`,
-  building: (slug) => `${slug} is being built in another session.`,
-  committed: (slug) => `${slug} was committed in another session and needs its pull request.`,
+const IN_ANOTHER: Partial<Record<RunState['phase'], (run: RunState) => string>> = {
+  planning: ({ slug }) => `${slug} is being planned in another session.`,
+  approved: ({ slug }) => `${slug} was approved in another session and is ready to build.`,
+  building: ({ slug }) => `${slug} is being built in another session.`,
+  blocked: ({ slug }) =>
+    `${slug} reached its attempt limit in another session: the person decides how to go on.`,
+  committed: ({ slug }) => `${slug} was committed in another session and needs its pull request.`,
+  'in review': ({ slug, pr }) =>
+    `${slug} is in review in another session at ${pr?.url ?? 'its pull request'}: once the person merges it, record the merge.`,
+  released: ({ slug }) => `${slug} is waiting for its decision in another session.`,
 }
 
 /**
- * Work not yet in review: finishing it comes before anything else. Work another session holds
- * keeps its command, so the person can still continue it here, but is never followed by itself:
+ * Work another session holds keeps its command, so the person can still continue it here, but
+ * is never followed by itself:
  * two agents would edit one worktree and record attempts on one run (#168).
  */
-function unfinished(run: RunState, current: ClientSession | null): NextAction | null {
-  const action = ownUnfinished(run)
+function forSession(run: RunState, current: ClientSession | null, action: NextAction): NextAction {
   const other = IN_ANOTHER[run.phase]
-  if (!action || !other || !elsewhere(run, current)) return action
-  return { ...action, text: other(run.slug), ready: false, otherSession: true }
+  if (!other || !heldElsewhere(run, current)) return action
+  return { ...action, text: other(run), ready: false, otherSession: true }
 }
 
-function ownUnfinished(run: RunState): NextAction | null {
+function unfinished(run: RunState): NextAction | null {
   const slug = run.slug
   switch (run.phase) {
     case 'planning':
@@ -157,30 +163,40 @@ export function nextAction(
   }
   const sorted = [...latest.values()].sort(oldest)
   const levels: { label: string; actions: NextAction[] }[] = [
-    { label: 'in progress', actions: sorted.flatMap((run) => unfinished(run, current) ?? []) },
+    {
+      label: 'in progress',
+      actions: sorted.flatMap((run) => {
+        const action = unfinished(run)
+        return action ? [forSession(run, current, action)] : []
+      }),
+    },
     {
       label: 'in review',
       actions: sorted
         .filter((run) => run.phase === 'in review')
-        .map((run) => ({
-          kind: 'release' as const,
-          slug: run.slug,
-          text: `${run.slug} is in review at ${run.pr?.url ?? 'its pull request'}: once the person merges it, record the merge.`,
-          command: `wl release ${run.slug}`,
-          ready: false,
-        })),
+        .map((run) =>
+          forSession(run, current, {
+            kind: 'release',
+            slug: run.slug,
+            text: `${run.slug} is in review at ${run.pr?.url ?? 'its pull request'}: once the person merges it, record the merge.`,
+            command: `wl release ${run.slug}`,
+            ready: false,
+          }),
+        ),
     },
     {
       label: 'waiting for a decision',
       actions: sorted
         .filter((run) => run.phase === 'released' && hasSuccess(run))
-        .map((run) => ({
-          kind: 'learn' as const,
-          slug: run.slug,
-          text: `${run.slug} is released, and its Success checks are waiting for the person's decision.`,
-          command: `/wl-learn ${run.slug}`,
-          ready: false,
-        })),
+        .map((run) =>
+          forSession(run, current, {
+            kind: 'learn',
+            slug: run.slug,
+            text: `${run.slug} is released, and its Success checks are waiting for the person's decision.`,
+            command: `/wl-learn ${run.slug}`,
+            ready: false,
+          }),
+        ),
     },
     {
       label: 'slices ready',
@@ -210,8 +226,9 @@ export function nextAction(
     },
   ]
   const ready = levels.at(-1)?.actions ?? []
+  const elsewhere = levels.flatMap((level) => level.actions.filter((action) => action.otherSession))
   for (const level of levels) {
-    const [action, ...rest] = level.actions
+    const [action, ...rest] = level.actions.filter((candidate) => !candidate.otherSession)
     if (!action) continue
     // Ready slices run in parallel, each in a session of its own, so they are listed whatever
     // comes first (#167); a slice first lists only its own initiative's, and counts the rest.
@@ -219,10 +236,11 @@ export function nextAction(
       ? rest.filter((other) => other.initiative === action.initiative)
       : ready
     const counted = action.initiative ? rest.length - also.length : rest.length
-    return { action, also, more: counted, label: level.label }
+    return { action, also, elsewhere, more: counted, label: level.label }
   }
+  const [held] = elsewhere
   return {
-    action: {
+    action: held ?? {
       kind: 'idea',
       slug: null,
       text: 'Nothing is in progress here.',
@@ -230,6 +248,7 @@ export function nextAction(
       ready: false,
     },
     also: [],
+    elsewhere,
     more: 0,
     label: '',
   }
@@ -239,6 +258,7 @@ export function nextAction(
 export const followNow = (next: Next, chain: boolean) => chain && next.action.ready
 
 export function formatNext(next: Next, chain = false): string {
+  const listed = next.elsewhere.filter((action) => action !== next.action)
   return [
     next.action.text,
     `  ${next.action.command}`,
@@ -248,6 +268,9 @@ export function formatNext(next: Next, chain = false): string {
     ...(next.also.length ? ['Each can run in its own session.'] : []),
     ...(followNow(next, chain) ? ['Follow it now.'] : []),
     ...(next.more ? [`${next.more} more ${next.label}: wl status lists them.`] : []),
+    ...(listed.length
+      ? ['In other sessions:', ...listed.flatMap((other) => [other.text, `  ${other.command}`])]
+      : []),
   ].join('\n')
 }
 
@@ -261,6 +284,9 @@ export function nextPayload(next: Next, chain: boolean) {
     // Added only when there are some, so the object stays as it was for everything else.
     ...(next.also.length
       ? { also: next.also.map((other) => ({ slug: other.slug, command: other.command })) }
+      : {}),
+    ...(next.elsewhere.length
+      ? { elsewhere: next.elsewhere.map((other) => ({ slug: other.slug, command: other.command })) }
       : {}),
   }
 }

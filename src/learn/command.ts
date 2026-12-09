@@ -9,7 +9,9 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
+import { sliceLine, sliceOf, sliceRuns } from '../plan/initiative.js'
 import { followNext } from '../state/next.js'
+import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { checkSuccess } from './success.js'
 
@@ -61,7 +63,14 @@ export const learnCommand: Command = {
       })
       return EXIT.ok
     }
+    const runs = run.partOf ? listRuns(store, { repo: root }) : []
+    const slice = sliceOf(run, runs)
+    const initiative = runs.find((candidate) => candidate.id === run.partOf?.run)
+    const merged = initiative
+      ? sliceRuns(initiative, runs).filter((item) => item.run?.merge).length
+      : 0
     const lines = [
+      ...(slice ? [sliceLine(slice), `${merged} of ${slice.of} slices merged.`] : []),
       ...(success.length
         ? formatCriteria(success).map((line) => line.replace(/^Criteria:$/, 'Success:'))
         : ['The spec says nothing about how to tell whether the change succeeded.']),

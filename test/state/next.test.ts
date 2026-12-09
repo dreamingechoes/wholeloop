@@ -303,6 +303,13 @@ describe('work held by another session (#168)', () => {
     ['building', null, HERE, 'trim-names is being built.', true],
     ['building', THERE, null, 'trim-names is being built.', true],
     [
+      'blocked',
+      THERE,
+      HERE,
+      'trim-names reached its attempt limit in another session: the person decides how to go on.',
+      false,
+    ],
+    [
       'approved',
       THERE,
       HERE,
@@ -337,6 +344,86 @@ describe('work held by another session (#168)', () => {
       followNow: false,
     })
     expect(nextPayload(result('building', HERE), true)).not.toHaveProperty('otherSession')
+  })
+
+  it.each([
+    [HERE, 'reading-time'],
+    [null, 'reading-time'],
+    [THERE, 'trim-names'],
+  ] as const)(
+    'leads with work this session can do when the decision is from %o',
+    (session, slug) => {
+      const next = nextAction(
+        [
+          state('trim-names', 'building', { lastSession: THERE }),
+          state('reading-time', 'released', { lastSession: session }),
+        ],
+        () => true,
+        HERE,
+      )
+      expect(next.action.slug).toBe(slug)
+      expect(formatNext(next, true).split('\n')).toEqual(
+        session === THERE
+          ? [
+              'trim-names is being built in another session.',
+              '  /wl-build trim-names',
+              'In other sessions:',
+              'reading-time is waiting for its decision in another session.',
+              '  /wl-learn reading-time',
+            ]
+          : [
+              "reading-time is released, and its Success checks are waiting for the person's decision.",
+              '  /wl-learn reading-time',
+              'In other sessions:',
+              'trim-names is being built in another session.',
+              '  /wl-build trim-names',
+            ],
+      )
+      expect(nextPayload(next, true)).toMatchObject({
+        followNow: false,
+        elsewhere: [
+          { slug: 'trim-names', command: '/wl-build trim-names' },
+          ...(session === THERE
+            ? [{ slug: 'reading-time', command: '/wl-learn reading-time' }]
+            : []),
+        ],
+      })
+    },
+  )
+
+  it('keeps the learn command when another session holds the decision', () => {
+    const next = nextAction(
+      [state('reading-time', 'released', { lastSession: THERE })],
+      () => true,
+      HERE,
+    )
+    expect(formatNext(next, true)).toBe(
+      'reading-time is waiting for its decision in another session.\n  /wl-learn reading-time',
+    )
+    expect(nextPayload(next, true)).toMatchObject({ otherSession: true, followNow: false })
+    expect(nextPayload(result('building', HERE), true)).toEqual({
+      kind: 'build',
+      slug: 'trim-names',
+      text: 'trim-names is being built.',
+      command: '/wl-build trim-names',
+      more: 0,
+      followNow: true,
+    })
+  })
+
+  it('offers a ready slice ahead of a pull request held elsewhere', () => {
+    const next = nextAction(
+      [newsletter(), state('trim-names', 'in review', { pr: PR, lastSession: THERE })],
+      () => false,
+      HERE,
+    )
+    expect(next.action.slug).toBe('signup-form')
+    expect(formatNext(next, true).split('\n').slice(-4)).toEqual([
+      'Follow it now.',
+      'In other sessions:',
+      `trim-names is in review in another session at ${PR.url}: once the person merges it, record the merge.`,
+      '  wl release trim-names',
+    ])
   })
 
   it('takes the session from the latest event', () => {
