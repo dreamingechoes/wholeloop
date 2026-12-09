@@ -26,8 +26,8 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    `wl config add-check <name> "<command>"`
 
 2. Read `references/spec-guide.md` next to this skill, and the issue file if printed: the spec
-   starts from it. Write criteria and checks that avoid what any printed lesson says failed. Then
-   read only what you need: the guidance file if listed, and at most three source files.
+   starts from it. Avoid what any printed lesson says failed. Read the guidance if listed and at
+   most three source files, except to trace a value a criterion depends on through every function from where it is read to where it is shown. Mark untraced claims as assumptions for the build to check first.
 
 3. Ask questions only when an answer would change the spec: at most three, in one message.
 
