@@ -177,6 +177,7 @@ async function start(args: string[], io: Io): Promise<number> {
       proposeSuccess: workType === 'feat',
       lessons,
       keptChecks: kept,
+      ...(replaced.length ? { replacedChecks: replaced } : {}),
     })
     return EXIT.ok
   }

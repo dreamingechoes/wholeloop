@@ -19,6 +19,7 @@ function released(
   files: Record<string, string>,
   folder: string[],
   mergedAt: string,
+  sections = '',
 ) {
   // As wl plan start leaves it: the work folder ignores itself.
   workDir(repo)
@@ -31,7 +32,7 @@ function released(
   const commit = sh(repo, 'git', ['rev-parse', 'HEAD'])
   const id = newRunId(slug)
   appendEvent(store, id, repo, { type: 'plan.started', slug, idea: title, workType: 'feat' })
-  writeRunFile(store, id, 'spec.md', `---\nslug: ${slug}\n---\n# ${title}\n`)
+  writeRunFile(store, id, 'spec.md', `---\nslug: ${slug}\n---\n# ${title}\n${sections}`)
   appendEvent(store, id, repo, { type: 'pr.merged', url: 'u', number: 1, commit, mergedAt })
   const dir = join(repo, '.wholeloop', 'work', slug)
   mkdirSync(dir, { recursive: true })
@@ -107,6 +108,18 @@ describe('checks kept by earlier work', () => {
     expect(await planStart(tempDir(), tempRepo())).not.toContain('Checks kept')
   })
 
+  it('leaves a Success-only script out even when no later change touched its files', () => {
+    const runs = [
+      { slug: 'list-posts', kind: 'change', merge: { commit: 'a', at: '2026-12-01T10:00:00Z' } },
+    ] as RunState[]
+    const result = keptCandidates(runs, () => ['live.mjs'], {
+      changed: () => ['page.ts'],
+      specification: () =>
+        '## Success\n- [ ] Posts are reachable — checked by command "node .wholeloop/work/list-posts/live.mjs"',
+    })
+    expect(result).toEqual({ candidates: [], replaced: [] })
+  })
+
   it('are in the JSON', async () => {
     const store = tempDir()
     const repo = tempRepo()
@@ -174,40 +187,66 @@ describe('checks kept by earlier work', () => {
       )
       expect(candidates.map((item) => item.run.slug)).toEqual(kept ? ['list-posts'] : [])
       expect(keptLines([], replaced)).toEqual(
-        kept ? [] : ['Not offered: checks kept by list-posts were replaced by rank-posts.'],
+        kept ? [] : ['Not offered: check.mjs kept by list-posts, replaced by rank-posts.'],
       )
     },
   )
 
-  it('prints only the later check and reports what it replaced at plan start', async () => {
-    const store = tempDir()
-    const repo = tempRepo()
-    released(
-      store,
-      repo,
-      'list-posts',
-      'List posts',
-      { 'page.ts': 'a' },
-      ['old.mjs'],
-      '2026-12-01T10:00:00Z',
-    )
-    released(
-      store,
-      repo,
-      'rank-posts',
-      'Rank posts',
-      { 'page.ts': 'b' },
-      ['new.mjs'],
-      '2026-12-05T10:00:00Z',
-    )
-    const text = await planStart(store, repo)
-    expect(text).toContain(
-      [
-        'Checks kept by earlier work here:',
-        '- rank-posts: Rank posts. Changed page.ts. Kept: new.mjs',
-        'Not offered: checks kept by list-posts were replaced by rank-posts.',
-      ].join('\n'),
-    )
-    expect(text).not.toContain('old.mjs')
-  })
+  it.each(['text', 'JSON'])(
+    'reports replaced scripts and leaves out production checks in %s',
+    async (format) => {
+      const store = tempDir()
+      const repo = tempRepo()
+      released(
+        store,
+        repo,
+        'list-posts',
+        'List posts',
+        { 'page.ts': 'a' },
+        ['old.mjs', 'live.mjs', 'check.mjs'],
+        '2026-12-01T10:00:00Z',
+        `
+## Acceptance criteria
+- [ ] Posts are listed — checked by command "node .wholeloop/work/list-posts/check.mjs"
+
+## Success
+- [ ] Posts are reachable — checked by command "node .wholeloop/work/list-posts/live.mjs"
+- [ ] Posts are listed — checked by command "node .wholeloop/work/list-posts/check.mjs"
+`,
+      )
+      released(
+        store,
+        repo,
+        'rank-posts',
+        'Rank posts',
+        { 'page.ts': 'b' },
+        ['new.mjs'],
+        '2026-12-05T10:00:00Z',
+        `
+## Acceptance criteria
+- [ ] Posts are ranked — checked by command "node .wholeloop/work/list-posts/check.mjs"
+`,
+      )
+      const output = await planStart(store, repo, format === 'JSON')
+      if (format === 'JSON') {
+        expect(JSON.parse(output)).toMatchObject({
+          keptChecks: [
+            { slug: 'rank-posts', kept: ['new.mjs'] },
+            { slug: 'list-posts', kept: ['check.mjs'] },
+          ],
+          replacedChecks: [{ slug: 'list-posts', script: 'old.mjs', by: 'rank-posts' }],
+        })
+      } else {
+        expect(output).toContain(
+          [
+            'Checks kept by earlier work here:',
+            '- rank-posts: Rank posts. Changed page.ts. Kept: new.mjs',
+            '- list-posts: List posts. Changed page.ts. Kept: check.mjs',
+            'Not offered: old.mjs kept by list-posts, replaced by rank-posts.',
+          ].join('\n'),
+        )
+      }
+      expect(output).not.toContain('live.mjs')
+    },
+  )
 })
