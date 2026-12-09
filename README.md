@@ -61,7 +61,9 @@ for the current session, or for the only client installed when you run them from
    your checkout as before. When a check the agent wrote fails because of the check
    itself, it records why in one line with `wl build note <slug> "<cause>"`, and `wl lessons`
    shows those causes once two builds have needed one.
-3. You review the result; `wl build commit` commits exactly what passed.
+3. `wl build finish` says whether to ask you to review the result or commit and open the pull
+   request now, according to the build's approval level. `wl build commit` commits exactly what
+   passed.
 4. `wl pr <slug>` opens a draft pull request with the spec and the check results. With `--ready`
    it opens it ready for review, or marks the build's open draft ready. When there is other
    work to report, it points to `wl next`.

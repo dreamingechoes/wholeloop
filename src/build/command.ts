@@ -447,6 +447,8 @@ async function finish(args: string[], io: Io): Promise<number> {
   // committed.
   const diffFile = writeChange(root, work, run.slug, from, to)
   const passed = Boolean(last?.passed) && !changedSince
+  const approvals = run.approvals ?? approvalsLevel(configOrNull(root))
+  const next = !passed || committed ? null : approvals === 'spec-and-result' ? 'approve' : 'commit'
   const review = skillInvoker(io.env, root)('wl-review', run.slug)
   // A file that appeared after the last check, such as a temporary fixture left in the project's
   // own folders, is named, so the cause of "changed after the last check" is visible (#84).
@@ -461,6 +463,7 @@ async function finish(args: string[], io: Io): Promise<number> {
       run: run.id,
       slug: run.slug,
       passed,
+      next,
       changedSinceCheck: changedSince,
       addedSinceCheck: added,
       attempts: run.attempts,
@@ -477,6 +480,8 @@ async function finish(args: string[], io: Io): Promise<number> {
     })
     return passed ? EXIT.ok : EXIT.negative
   }
+  const commitCommand = `wl build commit ${run.slug} --message "<subject>"`
+  const reviewLine = `For an independent review first, the person can run ${review.command} in a new session; it reads ${relativeChange(run.slug)}.`
   const lines = [
     last
       ? `Last check (attempt ${last.attempt} of ${run.limit}): ${last.checks
@@ -504,9 +509,11 @@ async function finish(args: string[], io: Io): Promise<number> {
       : []),
     committed
       ? `Committed as ${committed.slice(0, 7)}. The committed change is in ${relativeChange(run.slug)}, for ${review.command} in a new session.`
-      : passed
-        ? `Ready to commit once the person approves: wl build commit ${run.slug} --message "<subject>"\nFor an independent review first, the person can run ${review.command} in a new session; it reads ${relativeChange(run.slug)}.`
-        : 'Not ready to commit.',
+      : next === 'approve'
+        ? `Ready to commit once the person approves: ${commitCommand}\n${reviewLine}`
+        : next === 'commit'
+          ? `${reviewLine}\nNext: commit now with ${commitCommand} --why "<paragraph>", then open the pull request with wl pr ${run.slug}.`
+          : 'Not ready to commit.',
   ]
   io.out(lines.join('\n'))
   return passed ? EXIT.ok : EXIT.negative

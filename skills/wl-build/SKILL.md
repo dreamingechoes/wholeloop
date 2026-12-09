@@ -1,6 +1,6 @@
 ---
 name: wl-build
-description: Implement an approved wholeloop spec on its own branch, with the project's own checks as the gate and each criterion verified, then commit exactly what passed once the person approves. Use when the person invokes wl-build for a slug.
+description: Implement an approved wholeloop spec on its own branch, verify it with the project's checks, then commit exactly what passed at the recorded approval level. Use when the person invokes wl-build for a slug.
 ---
 
 # Build an approved spec
@@ -50,13 +50,12 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
    `wl build finish <slug>`
 
-   Show the person its output, what you changed and why, and how each criterion was verified.
-   Ask them to approve the result or ask for changes, and mention that they can first ask for an
-   independent review with the `wl-review` skill for this slug in a new session. If they ask for changes, make
-   them and go back to step 4: any edit after a check needs a new check. If `wl build start` printed
-   `Approvals: spec` or `Approvals: none`, do not wait for an approval: go on to step 6.
+   If it says `Next: commit now`, go straight to step 6. Otherwise show its output, what changed
+   and why, and how each criterion was verified. Ask for approval or changes, and mention the
+   independent `wl-review` skill for this slug in a new session. If changes are requested, go back
+   to step 4: any edit after a check needs a new check.
 
-6. When they approve, commit with a Conventional Commit subject, and one paragraph on why the
+6. When finish says to commit now or the person approves, use a Conventional Commit subject and one paragraph on why the
    change was made and what you rejected along the way, without repeating the diff:
 
    `wl build commit <slug> --message "<type>(<scope>): <description>" --why "<paragraph>"`
@@ -67,7 +66,7 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    When `wl pr` points to `wl next`, run it and follow a command only if it says `Follow it now.` Name other sessions' work only from its output.
 
 Once the person merges the pull request, `wl release <slug>` records the merge and prints the
-release notes.
+release notes. Pass on every cleanup command it printed and its `Next:` line. Leave Success checks to learn.
 
 To follow up a committed build, such as after a review, run `wl build start <slug>` again: it
 reopens the build on its branch. Then go through steps 3 to 6, and `wl pr <slug>` pushes the
