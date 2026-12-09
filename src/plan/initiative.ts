@@ -3,15 +3,13 @@
 import type { Slice } from '../state/events.js'
 import type { RunState } from '../state/project.js'
 import { isWorkType, slugProblem, typeProblem } from './naming.js'
-import type { Spec } from './spec.js'
+import { placeholderLine, placeholderProblem, type Spec } from './spec.js'
 
 export const MIN_SLICES = 2
 export const MAX_SLICES = 7
 
 const SLICE_LINE = /^-\s*\[[ xX]\]\s+(\S+)\s+\(([^)]*)\):\s*(.*)$/
 
-const withoutCode = (text: string) => text.replace(/(`+)[^`]*?\1/g, '')
-const isPlaceholder = (text: string) => /<[^>\n]+>/.test(withoutCode(text))
 const isEmpty = (text: string | undefined) =>
   !text?.trim() || /^(none|n\/a|-)\.?$/i.test(text.trim())
 
@@ -78,16 +76,19 @@ export function initiativeProblems(
   taken: ReadonlySet<string>,
 ): { slices: Slice[]; problems: string[] } {
   const problems: string[] = []
-  if (!spec.title || isPlaceholder(spec.title))
-    problems.push('The initiative needs a title (# Title).')
+  if (!spec.title) problems.push('The initiative needs a title (# Title).')
+  else if (placeholderLine(spec.title))
+    problems.push(placeholderProblem('Title', `# ${spec.title}`))
+  const sliceText = spec.sections.get('Slices') ?? ''
   for (const name of ['Goal', 'Slices']) {
     const content = spec.sections.get(name)
+    const line = placeholderLine(content ?? '')
     if (isEmpty(content)) problems.push(`${name} is empty.`)
-    else if (isPlaceholder(content ?? '')) problems.push(`${name} still contains a <placeholder>.`)
+    else if (line) problems.push(placeholderProblem(name, line))
   }
-  const parsed = parseSlices(spec.sections.get('Slices') ?? '')
+  const parsed = parseSlices(sliceText)
   const listed = parsed.slices.length + parsed.problems.length
-  if (!isPlaceholder(spec.sections.get('Slices') ?? '')) problems.push(...parsed.problems)
+  if (!placeholderLine(sliceText)) problems.push(...parsed.problems)
   if (listed && (listed < MIN_SLICES || listed > MAX_SLICES))
     problems.push(
       `There are ${listed} slices. An initiative has ${MIN_SLICES} to ${MAX_SLICES}: with one, plan it as a change; with more, split the initiative.`,
@@ -105,7 +106,7 @@ export function initiativeProblems(
   }
   if (
     !isEmpty(spec.sections.get('Open questions')) &&
-    !isPlaceholder(spec.sections.get('Open questions') ?? '')
+    !placeholderLine(spec.sections.get('Open questions') ?? '')
   )
     problems.push('Open questions must be resolved and emptied before approval.')
   return { slices: parsed.slices, problems }

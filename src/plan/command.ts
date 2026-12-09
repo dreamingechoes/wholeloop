@@ -40,6 +40,7 @@ import {
   slugProblem,
   typeProblem,
 } from './naming.js'
+import { revisionProblems, sliceChanges } from './revise-initiative.js'
 import { approvalProblems, bodyHash, parseSpec, withFrontMatter } from './spec.js'
 import { initiativePath, specPath, WORK_DIR, workDir } from './workspace.js'
 
@@ -280,9 +281,11 @@ function sliceToStart(
     throw new CliError(
       `${waiting.slice.slug} is not merged yet, and ${slug} comes after it.`,
       EXIT.refused,
-      waiting.run
-        ? `finish ${waiting.slice.slug} first; wl next shows its next step.`
-        : sliceCommand(name, waiting.slice),
+      waiting.run?.phase === 'dropped'
+        ? `change the dependency on the dropped slice, then run wl plan approve ${name}.`
+        : waiting.run
+          ? `finish ${waiting.slice.slug} first; wl next shows its next step.`
+          : sliceCommand(name, waiting.slice),
     )
   return {
     initiative,
@@ -383,6 +386,7 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
     runs.filter((other) => other.partOf?.run !== run.id).map((other) => other.slug),
   )
   const { slices, problems } = initiativeProblems(spec, taken)
+  if (!problems.length && run.slices) problems.push(...revisionProblems(run, slices, runs))
   if (problems.length)
     throw new CliError(
       `The initiative cannot be approved yet:\n${problems.map((problem) => `- ${problem}`).join('\n')}`,
@@ -391,8 +395,10 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
     )
   const hash = bodyHash(spec)
   const first = slices[0] as Slice
-  // With chain on, the first slice is planned in the same turn, up to its own approval (#140).
-  const next = `Next: plan its first slice${chainOn(root) ? ' now' : ''}: ${sliceCommand(run.slug, first)}`
+  // Chain the first approval as before (#140). A revised initiative can already be in progress.
+  const next = run.slices
+    ? 'Next: wl next'
+    : `Next: plan its first slice${chainOn(root) ? ' now' : ''}: ${sliceCommand(run.slug, first)}`
   if (run.specHash === hash) {
     if (json)
       printJson(io, 'wholeloop/plan-approve@1', {
@@ -412,6 +418,7 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
   writeFileSync(file, approvedText)
   appendEvent(store, run.id, root, { type: 'plan.approved', hash, issue: run.issue, slices })
   writeRunFile(store, run.id, 'initiative.md', approvedText)
+  const changes = run.slices ? sliceChanges(run.slices, slices) : null
   if (json)
     printJson(io, 'wholeloop/plan-approve@1', {
       run: run.id,
@@ -419,7 +426,18 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
       hash,
       changed: true,
       slices,
+      ...(changes ? { changes } : {}),
     })
+  else if (changes)
+    io.out(
+      [
+        `Approved ${run.slug} again with ${slices.length} slices.`,
+        ...changes.added.map((slug) => `Added slice ${slug}.`),
+        ...changes.removed.map((slug) => `Removed slice ${slug}.`),
+        ...changes.moved.map((slug) => `Moved slice ${slug}.`),
+        next,
+      ].join('\n'),
+    )
   else io.out(`Approved ${run.slug} with ${slices.length} slices. ${next}`)
   return EXIT.ok
 }

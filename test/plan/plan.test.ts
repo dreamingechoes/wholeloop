@@ -247,9 +247,9 @@ describe('wl plan approve', () => {
     expect(out.stderr.join('\n')).toBe(
       [
         'The spec cannot be approved yet:',
-        '- Goal still contains a <placeholder>.',
-        '- Acceptance criteria still contains a <placeholder>.',
-        '- Checks still contains a <placeholder>.',
+        '- Goal still contains a <placeholder>: "<One or two sentences: what changes for the user or the code.>". Text meant literally goes in backticks.',
+        '- Acceptance criteria still contains a <placeholder>: "- [ ] <Observable result> — checked by <a test name, a command, or the person>". Text meant literally goes in backticks.',
+        '- Checks still contains a <placeholder>: "<The commands that prove it, normally those wl check runs, plus any new test to add.>". Text meant literally goes in backticks.',
         `Next: fix each problem in the spec, show the person what changed, then run wl plan approve ${slug}.`,
       ].join('\n'),
     )

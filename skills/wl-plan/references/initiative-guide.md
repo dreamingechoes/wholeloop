@@ -75,5 +75,16 @@ Two to seven slices. With one, plan a change; with more, split the initiative.
    start it with that command, which records its initiative, and write its spec as
    `spec-guide.md` says. The spec covers that slice only; later slices stay out of scope.
 
-To change an approved initiative, edit the file, show the person, and approve it again. Slices
-already started keep their place.
+## Changing an approved initiative
+
+Edit `initiative.md`, show the person what changes, and run `wl plan approve <slug>` when they
+agree. Add slices or remove and reorder ones that have never started. A started slice keeps its
+order relative to the other slices still listed and keeps the dependencies it started with.
+
+Keep a smaller slice when it still delivers something useful on its own. If the person decides
+to abandon a started slice, run `wl drop <slice> "<reason>"` first, then remove it from the plan.
+Change any `after` line that waits for it, including the default dependency on the previous
+slice. Put literal text such as `<year>` in backticks in a slice's description.
+
+Approval lists the added, removed and moved slices. Run `wl next` to see what the revised plan
+makes ready. The initiative is done when every slice still listed is merged.

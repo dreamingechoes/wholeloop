@@ -83,8 +83,18 @@ export function parseSpec(text: string): Spec {
 }
 
 // Code spans are literal text: `<time>` names an HTML element, not a gap to fill in (#36).
-const withoutCode = (text: string) => text.replace(/(`+)[^`]*?\1/g, '')
-const isPlaceholder = (text: string) => /<[^>\n]+>/.test(withoutCode(text))
+const withoutCode = (text: string) =>
+  text.replace(/(`+)[^`]*?\1/g, (span) => span.replace(/[^\n]/g, ' '))
+const PLACEHOLDER = /<[^>\n]+>/
+const isPlaceholder = (text: string) => PLACEHOLDER.test(withoutCode(text))
+export function placeholderLine(text: string): string | undefined {
+  const index = withoutCode(text)
+    .split('\n')
+    .findIndex((line) => PLACEHOLDER.test(line))
+  return text.split('\n')[index]
+}
+export const placeholderProblem = (name: string, line: string) =>
+  `${name} still contains a <placeholder>: ${JSON.stringify(line.trim())}. Text meant literally goes in backticks.`
 const MAX_CRITERIA = 7
 const isEmpty = (text: string | undefined) =>
   !text?.trim() || /^(none|n\/a|-)\.?$/i.test(text.trim())
@@ -95,11 +105,13 @@ const isEmpty = (text: string | undefined) =>
  */
 export function approvalProblems(spec: Spec, hasChecks = true): string[] {
   const problems: string[] = []
-  if (!spec.title || isPlaceholder(spec.title)) problems.push('The spec needs a title (# Title).')
+  if (!spec.title) problems.push('The spec needs a title (# Title).')
+  else if (isPlaceholder(spec.title)) problems.push(placeholderProblem('Title', `# ${spec.title}`))
   for (const name of REQUIRED_SECTIONS) {
     const content = spec.sections.get(name)
+    const line = placeholderLine(content ?? '')
     if (isEmpty(content)) problems.push(`${name} is empty.`)
-    else if (isPlaceholder(content ?? '')) problems.push(`${name} still contains a <placeholder>.`)
+    else if (line) problems.push(placeholderProblem(name, line))
   }
   const lines = criterionLines(spec.sections.get('Acceptance criteria') ?? '')
   if (!lines.length && !isEmpty(spec.sections.get('Acceptance criteria')))
@@ -130,6 +142,8 @@ export function approvalProblems(spec: Spec, hasChecks = true): string[] {
   const success = spec.sections.get(SUCCESS)
   if (success !== undefined && !isEmpty(success)) {
     const lines = criterionLines(success)
+    const line = placeholderLine(success)
+    if (line) problems.push(placeholderProblem(SUCCESS, line))
     // Prose under Success was refused with only the bare form, and the agent guessed at it (#109).
     if (!lines.length)
       problems.push(
