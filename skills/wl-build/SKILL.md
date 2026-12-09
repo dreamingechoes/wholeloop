@@ -76,4 +76,4 @@ follow-up to the open pull request.
 
 - Do not say the change works, passes or is done unless `wl build finish` says so.
 - Do not commit, push or switch branches yourself; `wl` does that.
-- Do not edit the spec. If it is wrong or incomplete, stop and tell the person.
+- Do not edit the spec. If it is wrong or incomplete, stop and show the person what has to change. Once they agree, correct it, run `wl plan approve <slug>` and carry on with the build.

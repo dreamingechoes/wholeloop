@@ -98,6 +98,10 @@ export interface RunState {
   updatedAt: string
 }
 
+export function isUncommittedBuild(run: RunState): boolean {
+  return (run.phase === 'building' || run.phase === 'blocked') && run.commit === null
+}
+
 export function projectRun(events: readonly RunEvent[]): RunState | null {
   const first = events[0]
   if (first?.type !== 'plan.started') return null
@@ -143,11 +147,15 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     state.lastSession = event.session ?? null
     switch (event.type) {
       case 'plan.approved':
+        // A new spec needs fresh proof, but the same build keeps its attempts. Keep a failure
+        // so reaching the limit still blocks the run (#174).
+        if (isUncommittedBuild(state)) {
+          if (state.specHash !== event.hash && state.lastCheck?.passed) state.lastCheck = null
+        } else state.phase = 'approved'
         state.specHash = event.hash
         state.workType = event.workType ?? state.workType
         state.issue = event.issue === undefined ? state.issue : event.issue
         state.slices = event.slices ?? state.slices
-        state.phase = 'approved'
         break
       case 'build.started':
         state.buildStartedAt = event.at

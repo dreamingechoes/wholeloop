@@ -157,6 +157,19 @@ describe('projectRun', () => {
     expect(projectRun(events(approved))).toBeNull()
   })
 
+  it.each([
+    ['before a commit', [], 'building'],
+    ['after a commit', [{ type: 'build.committed', commit: 'c' }], 'approved'],
+  ] as const)('projects a spec approved again %s', (_when, tail, phase) => {
+    const state = projectRun(
+      events(started, approved, building, check(1, true), ...tail, {
+        type: 'plan.approved',
+        hash: 'new',
+      }),
+    )
+    expect(state).toMatchObject({ phase, specHash: 'new', attempts: 1, limit: 2 })
+  })
+
   it('keeps attempts, the last check and the latest time', () => {
     const state = projectRun(events(started, approved, building, check(1, false), check(2, true)))
     expect(state).toMatchObject({

@@ -113,6 +113,53 @@ describe('a build in its own worktree', () => {
     )
   })
 
+  it('carries on in its worktree when the spec is approved again before the commit (#174)', async () => {
+    const { io, worktree, state, untouched } = await approved()
+    expect(await run(['build', 'start', SLUG], io())).toBe(0)
+    const inside = () => io({}, worktree)
+    implement(worktree)
+    expect(await run(['check', '--for', SLUG], inside())).toBe(0)
+    const spec = specPath(worktree, SLUG)
+    const original = readFileSync(spec, 'utf8')
+    writeFileSync(spec, original.replace('collapses spaces', 'collapses runs'))
+    const approval = inside()
+    expect(await run(['plan', 'approve', SLUG], approval)).toBe(0)
+    const note = inside()
+    expect(
+      await run(['build', 'note', SLUG, 'Check the title with three spaces.'], note),
+      note.stderr.join('\n'),
+    ).toBe(0)
+    expect(approval.stdout).toEqual([
+      `Approved ${SLUG} again during its build. Next: carry on with the build; wl check --for ${SLUG} checks the new criteria.`,
+    ])
+    expect(await run(['build', 'finish', SLUG], inside())).toBe(1)
+    expect(
+      await run(['build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces'], inside()),
+    ).toBe(3)
+
+    const failed = inside()
+    expect(await run(['check', '--for', SLUG, '--json'], failed)).toBe(1)
+    expect(JSON.parse(failed.stdout.join(''))).toMatchObject({
+      attempt: 2,
+      criteria: [{ status: 'failed' }],
+    })
+    writeFileSync(spec, readFileSync(spec, 'utf8').replace("'a  b'", "'a   b'"))
+    const json = inside()
+    expect(await run(['plan', 'approve', SLUG, '--json'], json)).toBe(0)
+    expect(JSON.parse(json.stdout.join(''))).toMatchObject({
+      schema: 'wholeloop/plan-approve@1',
+      changed: true,
+      duringBuild: true,
+    })
+    writeFileSync(
+      join(worktree, 'titles.test.js'),
+      titleTests(COLLAPSE.replace('collapses spaces', 'collapses runs').replace('a  b', 'a   b')),
+    )
+    expect(await run(['check', '--for', SLUG], inside())).toBe(0)
+    expect(state()).toMatchObject({ phase: 'building', worktree: WORKTREE, attempts: 3, limit: 3 })
+    untouched()
+  })
+
   it('takes a follow-up in a worktree made again after it was removed', async () => {
     const { repo, io, worktree, state, untouched } = await approved()
     expect(await run(['build', 'start', SLUG], io())).toBe(0)
