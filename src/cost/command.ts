@@ -4,12 +4,15 @@
 import { homedir } from 'node:os'
 import { ADAPTERS } from '../../adapters/index.js'
 import { loadRun } from '../build/context.js'
+import { requireRoot } from '../check/command.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
-import { EXIT } from '../cli/errors.js'
+import { EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import type { AdapterContext, SessionEntry, TokenUsage } from '../install/adapter.js'
 import type { ClientSession } from '../state/events.js'
+import { storeRoot } from '../state/location.js'
+import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { readRun } from '../state/store.js'
 import {
@@ -20,9 +23,11 @@ import {
   runSteps,
   type Step,
   stepWindows,
+  turnSpan,
+  type Window,
 } from './steps.js'
 
-const USAGE = 'wl cost <slug> [--json]'
+const USAGE = 'wl cost [<slug>] [--json]'
 
 /** Where a step's session came from: recorded on its events, found by time, or not at all. */
 type Source = 'recorded' | 'found' | 'none'
@@ -78,6 +83,7 @@ function locate(step: Step, root: string, context: AdapterContext): Located {
 
 export interface StepCost {
   step: string
+  number?: number
   from: string
   to: string
   source: Source
@@ -100,18 +106,67 @@ export interface Between {
 export interface OtherEvent {
   at: number
   session: string | null
+  step?: string
 }
 
 /**
  * The times of other runs' events that share a step's session, which bound its window (#153). A
  * session found by time can only be matched by events that recorded none.
  */
-function othersFor(found: Located, others: readonly OtherEvent[]): number[] {
+function othersFor(found: Located, others: readonly OtherEvent[]): OtherEvent[] {
   const ids = new Set(found.sessions.map((session) => session.id))
   return others
     .filter((event) => (event.session === null ? found.source === 'found' : ids.has(event.session)))
-    .map((event) => event.at)
-    .sort((a, b) => a - b)
+    .sort((a, b) => a.at - b.at)
+}
+
+function otherSpans(entries: readonly SessionEntry[], events: readonly OtherEvent[]) {
+  const groups = new Map<string, number[]>()
+  for (const event of events) {
+    if (event.step === undefined) continue
+    const key = `${event.session ?? ''}:${event.step}`
+    groups.set(key, [...(groups.get(key) ?? []), event.at])
+  }
+  return [...groups.values()].map((times) => ({
+    ...turnSpan(entries, times[0] ?? 0, times.at(-1) ?? 0),
+    times,
+  }))
+}
+
+/** Leave intervening turns to their owner. A shared turn splits at the events within it. */
+function excludedTurns(
+  entries: readonly SessionEntry[],
+  step: Step,
+  others: ReturnType<typeof otherSpans>,
+  window: Window,
+): Window[] {
+  const own = step.events.map((event) => Date.parse(event.at))
+  const opener = Date.parse(step.first)
+  const person = entries
+    .filter((entry) => entry.role === 'person')
+    .map((entry) => Date.parse(entry.at))
+  const from = person.filter((at) => at <= window.from).at(-1) ?? window.from
+  const edges = [from, ...person.filter((at) => at > from && at < window.to), window.to]
+  return edges.slice(0, -1).flatMap((start, index) => {
+    const to = edges[index + 1] ?? window.to
+    const within = (at: number) => at >= start && at < to
+    const possible = others.filter((span) => span.from < to && span.to > start)
+    if (!possible.length) return []
+    const foreign = possible.flatMap((span) => span.times.filter(within))
+    const current = own.filter(within)
+    if (!current.length)
+      return foreign.length || possible.some((span) => (span.times[0] ?? 0) > opener)
+        ? [{ from: start, to }]
+        : []
+    if (!foreign.length) return []
+    const anchors = [
+      ...foreign.map((at) => ({ at, other: true })),
+      ...current.map((at) => ({ at, other: false })),
+    ].sort((a, b) => a.at - b.at)
+    return anchors.flatMap((anchor, i) =>
+      anchor.other ? [{ from: i ? anchor.at : start, to: anchors[i + 1]?.at ?? to }] : [],
+    )
+  })
 }
 
 export function costSteps(
@@ -119,11 +174,13 @@ export function costSteps(
   located: readonly Located[],
   others: readonly OtherEvent[] = [],
 ): { costs: StepCost[]; between: Between } {
+  const shared = located.map((item) => othersFor(item, others))
   const windows = stepWindows(
     steps,
     located.map((item) => item.entries),
-    located.map((item) => othersFor(item, others)),
+    shared.map((events) => events.map((event) => event.at)),
   )
+  const occupied = located.map((item, index) => otherSpans(item.entries ?? [], shared[index] ?? []))
   // Only a gap read from one session is counted: between two sessions there is nothing to read.
   const between: Between = { turns: 0, outputTokens: 0 }
   windows.forEach((window, index) => {
@@ -131,16 +188,24 @@ export function costSteps(
     const entries = located[index]?.entries
     const same = located[index]?.sessions[0]?.id === located[index + 1]?.sessions[0]?.id
     if (!window || !next || !entries || !same || next.from <= window.to) return
-    const gap = measure(entries, { from: window.to, to: next.from })
+    const gap = measure(entries, { from: window.to, to: next.from }, occupied[index])
     between.turns += gap.messages
     between.outputTokens += gap.tokens.output
   })
   const costs = steps.map((step, index) => {
     const found = located[index] as Located
     const window = windows[index]
-    const measured: Measure | null = found.entries && window ? measure(found.entries, window) : null
+    const measured: Measure | null =
+      found.entries && window
+        ? measure(
+            found.entries,
+            window,
+            excludedTurns(found.entries, step, occupied[index] ?? [], window),
+          )
+        : null
     return {
-      step: step.name,
+      step: step.number === undefined ? step.name : step.kind,
+      ...(step.number === undefined ? {} : { number: step.number }),
       from: window ? new Date(window.from).toISOString() : step.first,
       to: step.last,
       source: found.source,
@@ -198,6 +263,7 @@ export function formatCost(
   slug: string,
   costs: readonly StepCost[],
   between: Between = { turns: 0, outputTokens: 0 },
+  dropped?: { reason: string },
 ): string {
   const header = [
     'Step',
@@ -225,7 +291,7 @@ export function formatCost(
   ]
   const rows = [
     header,
-    ...costs.map((cost) => row(cost.step, cost)),
+    ...costs.map((cost) => row(stepName(cost), cost)),
     // Named for what it adds up, so it is not read as the cost of the whole session (#142).
     row('Steps', costTotal(costs)),
   ]
@@ -245,7 +311,7 @@ export function formatCost(
   for (const cost of costs)
     if (cost.source === 'found' && !cost.reason) {
       const id = cost.sessions[0]?.id ?? ''
-      found.set(id, [...(found.get(id) ?? []), cost.step])
+      found.set(id, [...(found.get(id) ?? []), stepName(cost)])
     }
   const notes = [
     ...[...found].map(
@@ -254,7 +320,9 @@ export function formatCost(
     ),
     ...costs.flatMap((cost) =>
       cost.reason
-        ? [`${cost.step}: unknown, ${cost.reason}. Its time is from its first to its last event.`]
+        ? [
+            `${stepName(cost)}: unknown, ${cost.reason}. Its time is from its first to its last event.`,
+          ]
         : [],
     ),
   ]
@@ -262,6 +330,7 @@ export function formatCost(
     `Cost of ${slug}, from the client's session files:`,
     '',
     ...lines,
+    ...(dropped ? [`Dropped: ${dropped.reason}`] : []),
     ...(between.turns || between.outputTokens
       ? [
           `Between steps, in no row: ${between.turns === 1 ? '1 turn' : `${between.turns} turns`}, ${count(between.outputTokens)} output tokens.`,
@@ -272,36 +341,69 @@ export function formatCost(
   ].join('\n')
 }
 
+const stepName = ({ step, number }: StepCost) => (number === undefined ? step : `${step} ${number}`)
+
+function costReport(run: RunState, context: AdapterContext, all: Map<string, Step[]>) {
+  const steps = all.get(run.id) ?? []
+  const others = [...all].flatMap(([id, found]) =>
+    id === run.id
+      ? []
+      : found.flatMap((step, index) =>
+          step.events.map((event) => ({
+            at: Date.parse(event.at),
+            session: event.session?.id ?? null,
+            step: `${id}:${index}`,
+          })),
+        ),
+  )
+  const { costs, between } = costSteps(
+    steps,
+    steps.map((step) => locate(step, run.repo, context)),
+    others,
+  )
+  return {
+    run: run.id,
+    slug: run.slug,
+    steps: costs,
+    total: costTotal(costs),
+    between,
+    ...(run.dropReason === undefined ? {} : { dropped: { reason: run.dropReason } }),
+  }
+}
+
 export const costCommand: Command = {
   summary: 'Report what each step of a run cost, from the client session files',
   usage: [USAGE],
   async run(args, io) {
     const { values, positionals } = parse(args, { json: { type: 'boolean' } }, USAGE, true)
-    const { root, store, run } = loadRun(io, positionals[0], USAGE)
+    if (positionals.length > 1) throw usageError('Name at most one run.', USAGE)
+    const root = requireRoot(io.cwd)
+    const store = storeRoot(io.env)
+    const selected = positionals[0]
+      ? loadRun(io, positionals[0], USAGE, { allowDropped: true }).run
+      : null
     const context: AdapterContext = { home: io.env.HOME || homedir(), env: io.env, root }
-    const steps = runSteps(readRun(store, run.id))
-    const others = listRuns(store, { repo: run.repo })
-      .filter((other) => other.id !== run.id)
-      .flatMap((other) =>
-        readRun(store, other.id).map((event) => ({
-          at: Date.parse(event.at),
-          session: event.session?.id ?? null,
-        })),
-      )
-    const { costs, between } = costSteps(
-      steps,
-      steps.map((step) => locate(step, run.repo, context)),
-      others,
-    )
-    if (values.json)
-      printJson(io, 'wholeloop/cost@1', {
-        run: run.id,
-        slug: run.slug,
-        steps: costs,
-        total: costTotal(costs),
-        between,
-      })
-    else io.out(formatCost(run.slug, costs, between))
+    const runs = listRuns(store, { repo: root })
+    const steps = new Map(runs.map((run) => [run.id, runSteps(readRun(store, run.id))]))
+    if (selected) {
+      const report = costReport(selected, context, steps)
+      if (values.json) printJson(io, 'wholeloop/cost@1', report)
+      else io.out(formatCost(report.slug, report.steps, report.between, report.dropped))
+    } else {
+      const reports = runs.map((run) => costReport(run, context, steps))
+      const total = costTotal(reports.flatMap((report) => report.steps))
+      if (values.json) printJson(io, 'wholeloop/cost@1', { runs: reports, total })
+      else
+        io.out(
+          [
+            ...reports.map(
+              ({ slug, total, dropped }) =>
+                `${slug}${dropped ? ' (dropped)' : ''}: ${total.tokens ? count(total.tokens.output) : '?'} output tokens`,
+            ),
+            `Total: ${total.tokens ? count(total.tokens.output) : '?'} output tokens`,
+          ].join('\n'),
+        )
+    }
     return EXIT.ok
   },
 }

@@ -115,15 +115,16 @@ Early development; not published yet. Plans, decisions and progress live in the
    name leftover worktrees under `.wholeloop/worktrees/`, with a `git worktree remove` command
    for each. Review the worktree before running its command.
 
-   `wl cost <slug>` shows what each step of a run cost: plan, build, each follow-up, release,
-   learn and drop, with the time, the person's messages,
+   `wl cost <slug>` shows what each step of a run cost: plan, each approved revision, build,
+   each follow-up, release, learn and drop, with the time, the person's messages,
    the tool calls and the tokens, read from the client's own session files. Each event `wl`
    records names the client session it ran in; for runs recorded before that, the session is
    found by repository and time, and the report says so. A step whose session cannot be read
    shows its time from the record and the rest as unknown, with the reason. The `Steps` row adds
    up the steps, and a line counts the turns that fall between steps in no row, such as cleaning
-   up branches after a release. When one turn holds work of several runs, as chained steps often
-   do, each step stops at the other run's events, so no entry counts in two runs' rows. Money is
+   up branches after a release. Shared turns split at recorded events, and intervening turns
+   that belong to another run stay with that run. Dropped runs report their cost and the reason.
+   `wl cost` without a slug totals the runs in the current repository, including drops. Money is
    left out: prices change and depend on the plan.
 
 `wl <command> --help` shows how each command is used.
