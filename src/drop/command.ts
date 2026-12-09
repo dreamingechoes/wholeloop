@@ -8,8 +8,15 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { gh, requireGh } from '../shared/gh.js'
-import { branchExists, currentBranch, defaultBranch, remoteHasBranch } from '../shared/git.js'
+import {
+  branchExists,
+  currentBranch,
+  defaultBranch,
+  remoteHasBranch,
+  uncommittedPaths,
+} from '../shared/git.js'
 import { shellWord } from '../shared/shell.js'
+import { worktreeDiscardNotice, worktreeRemoval } from '../shared/worktree-removal.js'
 import type { RunState } from '../state/project.js'
 import { appendEvent } from '../state/store.js'
 
@@ -47,15 +54,15 @@ function draftToClose(root: string, env: NodeJS.ProcessEnv, run: RunState): stri
 
 function cleanupCommands(root: string, run: RunState, closeDraft: string | null) {
   const branch = run.branch
-  const worktree = run.worktree
+  const worktree = run.worktree && existsSync(join(root, run.worktree)) ? run.worktree : null
+  const uncommitted = worktree ? [...new Set(uncommittedPaths(join(root, worktree)))] : []
   const local = branch && branchExists(root, branch)
   const remote = branch && remoteHasBranch(root, branch)
   // Git refuses to remove a checked-out branch. A draft can be closed before its remote branch
   // is removed; dropping work itself never touches any of these.
   return {
-    ...(worktree && existsSync(join(root, worktree))
-      ? { removeWorktree: `git worktree remove ${shellWord(worktree)}` }
-      : {}),
+    uncommitted,
+    ...(worktree ? { removeWorktree: worktreeRemoval(worktree, uncommitted) } : {}),
     ...(local && currentBranch(root) === branch
       ? { switchBranch: `git switch ${shellWord(defaultBranch(root))}` }
       : {}),
@@ -83,10 +90,12 @@ export const dropCommand: Command = {
     if (values.json)
       printJson(io, 'wholeloop/drop@1', { run: run.id, slug, reason: recorded, cleanup })
     else {
-      const commands = Object.values(cleanup)
+      const { uncommitted, ...remaining } = cleanup
+      const commands = Object.values(remaining)
       io.out(
         [
           `Dropped ${slug}. Reason: ${recorded}`,
+          ...worktreeDiscardNotice(uncommitted),
           ...(commands.length
             ? [
                 'To clean up from the repository root:',

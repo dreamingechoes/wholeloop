@@ -1,6 +1,6 @@
 // Dropping keeps the run for status, lessons and cost. The cleanup is a set of commands for the
 // person, so a dirty worktree or an unmerged commit can still be kept (#177).
-import { existsSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
@@ -116,9 +116,67 @@ describe('wl drop', () => {
       run: SLUG,
       slug: SLUG,
       reason: REASON,
-      cleanup: { deleteRemoteBranch: `git push origin --delete ${BRANCH}` },
+      cleanup: { uncommitted: [], deleteRemoteBranch: `git push origin --delete ${BRANCH}` },
     })
     expect(readRun(store, SLUG).filter((event) => event.type === 'run.dropped')).toHaveLength(1)
+  })
+
+  it.each([
+    ['drop', false],
+    ['drop', true],
+    ['release', false],
+    ['release', true],
+    ['status', false],
+    ['status', true],
+  ] as const)('prints a removal that works for %s (dirty: %s)', async (command, dirty) => {
+    const { io, repo, store } = fixture([{ ...build, worktree: WORKTREE }])
+    sh(repo, 'git', ['worktree', 'add', '--quiet', '-b', BRANCH, WORKTREE])
+    const dir = join(repo, WORKTREE)
+    if (dirty) {
+      writeFileSync(join(dir, 'README.md'), 'unfinished\n')
+      writeFileSync(join(dir, 'draft.txt'), 'notes\n')
+    }
+    if (command === 'release') {
+      appendEvent(store, SLUG, repo, { ...commit, commit: sh(dir, 'git', ['rev-parse', 'HEAD']) })
+      appendEvent(store, SLUG, repo, opened)
+    }
+    if (command === 'status')
+      appendEvent(store, SLUG, repo, { type: 'run.dropped', reason: REASON })
+    const args =
+      command === 'drop'
+        ? ['drop', SLUG, REASON]
+        : command === 'release'
+          ? ['release', SLUG]
+          : ['status']
+    const env = {
+      FAKE_GH_VIEW: JSON.stringify({
+        state: 'MERGED',
+        title: 'Trim names',
+        ...PR,
+        mergeCommit: { oid: 'abc' },
+        mergedAt: '2026-12-01T10:00:00Z',
+      }),
+    }
+    const out = io(env)
+    expect(await run(args, out), out.stderr.join('\n')).toBe(0)
+    const output = out.stdout.join('\n')
+    const removal = `git worktree remove${dirty ? ' --force' : ''} ${WORKTREE}`
+    expect(output).toContain(removal)
+    expect(
+      output.includes(
+        'The worktree holds 2 uncommitted files, which removing it discards: README.md, draft.txt.',
+      ),
+    ).toBe(dirty)
+    if (command === 'drop') {
+      const json = io(env)
+      expect(await run([...args, '--json'], json)).toBe(0)
+      expect(JSON.parse(json.stdout.join('')).cleanup).toMatchObject({
+        uncommitted: dirty ? ['README.md', 'draft.txt'] : [],
+      })
+    }
+    expect(existsSync(dir)).toBe(true)
+    sh(repo, 'sh', ['-c', removal])
+    expect(existsSync(dir)).toBe(false)
   })
 
   it('names the switch before deleting an in-checkout build branch', async () => {

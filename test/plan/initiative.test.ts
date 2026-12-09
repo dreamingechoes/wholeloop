@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { initiativeProblems, parseSlices } from '../../src/plan/initiative.js'
+import { sliceChanges } from '../../src/plan/revise-initiative.js'
 import { parseSpec } from '../../src/plan/spec.js'
 import { releaseNotes } from '../../src/release/notes.js'
 import { findRun } from '../../src/state/runs.js'
@@ -166,6 +167,45 @@ describe('changing an approved initiative (#178)', () => {
 
   it.each([
     [
+      [signup, confirm, weekly],
+      [signup, independentWeekly, exportList],
+      [{ slug: 'weekly-digest', before: ['confirm-email'], after: [] }],
+    ],
+    [
+      [signup, confirm, weekly],
+      [signup, weekly],
+      [{ slug: 'weekly-digest', before: ['confirm-email'], after: ['signup-form'] }],
+    ],
+    [[signup, confirm], [signup, confirm.replace('(feat)', '(feat, after signup-form)')], []],
+  ] as const)('reports only effective dependency changes (#187)', (before, next, expected) => {
+    expect(
+      sliceChanges(parseSlices(before.join('\n')).slices, parseSlices(next.join('\n')).slices)
+        .dependencies,
+    ).toEqual(expected)
+  })
+
+  it('prints dependency changes between removed and moved slices', async () => {
+    const { wl, write } = await approved([signup, confirm, weekly, exportList])
+    const notices = '- [ ] send-notices (feat): Subscribers receive notices.'
+    write(initiative([signup, independentWeekly, notices, confirm]))
+    const result = await wl('plan', 'approve', NAME)
+    expect(result.code, result.err).toBe(0)
+    expect(result.out).toBe(
+      [
+        `Approved ${NAME} again with 4 slices.`,
+        'Added slice send-notices.',
+        'Removed slice export-list.',
+        'weekly-digest now waits for none (was confirm-email).',
+        'confirm-email now waits for send-notices (was signup-form).',
+        'Moved slice weekly-digest.',
+        'Moved slice confirm-email.',
+        'Next: wl next',
+      ].join('\n'),
+    )
+  })
+
+  it.each([
+    [
       'adding',
       [signup, confirm, weekly, exportList],
       { added: ['export-list'], removed: [], moved: [] },
@@ -194,6 +234,10 @@ describe('changing an approved initiative (#178)', () => {
         changed: true,
         changes,
       })
+      expect(JSON.parse(result.out).changes.dependencies).toEqual(
+        sliceChanges(parseSlices(SLICES.join('\n')).slices, parseSlices(edited.join('\n')).slices)
+          .dependencies,
+      )
       expect(findRun(store, repo, 'signup-form')).toMatchObject({
         phase: 'planning',
         partOf: { slug: NAME },

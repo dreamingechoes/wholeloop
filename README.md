@@ -39,7 +39,7 @@ Early development; not published yet. Plans, decisions and progress live in the
    To change an approved initiative, edit its plan and approve it again. Add slices or remove and
    reorder unstarted ones. Keep started slices in order with their approved dependencies, or drop
    an abandoned slice before removing it. Update any dependencies on a dropped slice. Approval
-   lists what was added, removed or moved, and `wl next` uses the revised plan.
+   lists what was added, removed or moved and which dependencies changed. `wl next` uses the revised plan.
 2. `/wl-build <slug>`: `wl` first checks that the base passes, so an existing failure never costs
    an attempt, and refuses a base that is behind origin, so the change never builds on code that
    is already out of date. Without a network it says so and builds on the local base. The agent then implements the spec on its own branch and runs `wl check` until the
@@ -135,7 +135,9 @@ run stays in the record as `dropped`, with its reason in `wl status`, and `wl ne
 Its recorded checks remain evidence for `wl lessons`. Dropping it does not count as a check failure.
 
 `wl drop` prints the commands for the worktree, local branch, draft pull request and remote
-branch it finds. Review what the worktree and branches hold before running the commands from the
+branch it finds. If the worktree has uncommitted or untracked files, it names up to five and
+prints `git worktree remove --force`. Release and status use the same warning and command.
+Review what the worktree and branches hold before running the commands from the
 repository root. Run `wl drop` again to see what remains. With `--json`, the commands are under
 `cleanup`. If the change has already merged, use `/wl-learn` to record a remove decision and start
 a new plan with `--after`.
