@@ -114,7 +114,15 @@ export type RunEvent = Base &
     // The person stopped the run before its merge; the reason stays in its record (#177).
     | { type: 'run.dropped'; reason: string }
     // The build's pull request was merged, as gh reported it to wl release (#89).
-    | { type: 'pr.merged'; url: string; number: number; commit: string; mergedAt: string }
+    | {
+        type: 'pr.merged'
+        url: string
+        number: number
+        commit: string
+        mergedAt: string
+        // The reviewer's ticked criteria when release read the pull request (#190).
+        confirmed?: string[]
+      }
     // wl learn checked the Success section before the person decided, so its checks count in the
     // learn step rather than the step before it (#153).
     | { type: 'learn.checked' }

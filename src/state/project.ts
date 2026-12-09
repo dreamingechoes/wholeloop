@@ -89,7 +89,7 @@ export interface RunState {
   why: string | null
   pr: { url: string; number: number } | null
   /** The merge of the build's pull request, once wl release recorded it (#89). */
-  merge: { commit: string; at: string } | null
+  merge: { commit: string; at: string; confirmed?: string[] } | null
   /** The person's decision after release, once wl learn recorded it (#90). */
   learned: { decision: string; note: string | null } | null
   /** Why the person stopped this run before its merge (#177). */
@@ -236,7 +236,11 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         if (!state.merge) return { ...state, phase: 'dropped', dropReason: event.reason }
         break
       case 'pr.merged':
-        state.merge = { commit: event.commit, at: event.mergedAt }
+        state.merge = {
+          commit: event.commit,
+          at: event.mergedAt,
+          ...(event.confirmed === undefined ? {} : { confirmed: event.confirmed }),
+        }
         state.phase = 'released'
         break
       case 'learn.recorded':

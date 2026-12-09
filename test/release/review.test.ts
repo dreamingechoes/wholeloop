@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { confirmations, readableEvidence, verifiedLines } from '../../src/release/review.js'
 import type { CriterionResult } from '../../src/state/events.js'
+import { findRun } from '../../src/state/runs.js'
+import { readRun } from '../../src/state/store.js'
 import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
 
 const person = (text: string): CriterionResult => ({
@@ -134,13 +136,25 @@ describe('wl release', () => {
     })
 
   it('shows a ticked box as confirmed, with no warning', async () => {
-    const { io } = await committedBuild({ spec })
+    const { io, store, repo } = await committedBuild({ spec })
     expect(await run(['pr', SLUG], io())).toBe(0)
     const out = io({ FAKE_GH_VIEW: view('x') })
     expect(await run(['release', SLUG], out)).toBe(0)
     const text = out.stdout.join('\n')
     expect(text).toContain(`## Confirmed by the reviewer\n- ${PERSON}`)
     expect(text).not.toContain('Warning:')
+    const recorded = readRun(store, findRun(store, repo, SLUG)?.id ?? '').at(-1)
+    expect(recorded).toMatchObject({ type: 'pr.merged', confirmed: [PERSON] })
+    const learn = io({ FAKE_GH_VIEW: view(' ') })
+    expect(await run(['learn', SLUG], learn)).toBe(0)
+    expect(learn.stdout.join('\n').split('\n').slice(0, 3)).toEqual([
+      'Confirmed by the reviewer before the merge:',
+      `- ${PERSON}`,
+      'The spec says nothing about how to tell whether the change succeeded.',
+    ])
+    const json = io({ FAKE_GH_VIEW: view(' ') })
+    expect(await run(['learn', SLUG, '--json'], json)).toBe(0)
+    expect(JSON.parse(json.stdout.join('')).confirmed).toEqual([PERSON])
   })
 
   it.each([

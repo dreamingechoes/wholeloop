@@ -59,7 +59,8 @@ Early development; not published yet. Plans, decisions and progress live in the
    shows those causes once two builds have needed one.
 3. You review the result; `wl build commit` commits exactly what passed.
 4. `wl pr <slug>` opens a draft pull request with the spec and the check results. With `--ready`
-   it opens it ready for review, or marks the build's open draft ready.
+   it opens it ready for review, or marks the build's open draft ready. When there is other
+   work to report, it points to `wl next`.
 5. After the person merges the pull request, `wl release <slug>` records the merge and writes
    release notes from what `wl` recorded. Criteria `wl` could not verify appear as confirmed
    when the reviewer ticked their box in the pull request, and as not confirmed, with a
@@ -74,7 +75,8 @@ Early development; not published yet. Plans, decisions and progress live in the
    When the pull request was closed without being merged, it records that instead and exits with
    1, so `wl next` and `wl status` stop waiting for it; a later merge is still recorded.
 6. Once the change has had time to show its effect, `/wl-learn <slug>` checks what the spec's
-   `## Success` section names and records the person's decision: keep, iterate or remove. A
+   `## Success` section names and records the person's decision: keep, iterate or remove.
+   It also shows criteria the reviewer confirmed when `wl release` recorded the merge. A
    plan that follows an iterate or remove starts with `wl plan start <slug> --after
    <earlier-slug>`: it prints the earlier decision and its note, `wl status` shows the link, and
    the release notes open with the change it iterates on or removes. For a slice, `wl learn`
