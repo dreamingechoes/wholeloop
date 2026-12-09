@@ -132,6 +132,10 @@ after the checks: the named test must have passed in their output, and `wl` runs
 itself. An attempt with a failed criterion is a failed attempt, and the pull request ticks what
 `wl` verified, with its evidence, leaving the rest to the reviewer.
 
+If the spec needs correcting before the build's first commit, the person approves the change
+and `wl plan approve <slug>` records it without stopping the build or resetting its attempts.
+Run `wl check --for <slug>` again to check the new criteria before committing.
+
 Before the person approves, `wl build finish` also lists what is worth a closer look because it
 goes beyond the spec: deleted files, changed dependencies and lockfiles, CI or tooling
 configuration, and files the spec never mentions. The pull request repeats the list. `/wl-plan` follows the guide in

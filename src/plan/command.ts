@@ -17,7 +17,7 @@ import { type Lesson, startLines } from '../learn/lessons.js'
 import { changedFiles, remoteUrl } from '../shared/git.js'
 import type { AdoptedLesson, AfterRun, Slice } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
-import type { RunState } from '../state/project.js'
+import { isUncommittedBuild, type RunState } from '../state/project.js'
 import { findRun, latestBaseline, listRuns } from '../state/runs.js'
 import { appendEvent, newRunId, readRunFile, registerRepo, writeRunFile } from '../state/store.js'
 import {
@@ -539,8 +539,20 @@ async function approve(args: string[], io: Io): Promise<number> {
   writeFileSync(file, approvedText)
   appendEvent(store, run.id, root, { type: 'plan.approved', hash, workType, issue })
   writeRunFile(store, run.id, 'spec.md', approvedText)
+  const duringBuild = isUncommittedBuild(run)
   if (values.json)
-    printJson(io, 'wholeloop/plan-approve@1', { run: run.id, slug, hash, changed: true, chain })
+    printJson(io, 'wholeloop/plan-approve@1', {
+      run: run.id,
+      slug,
+      hash,
+      changed: true,
+      chain,
+      ...(duringBuild ? { duringBuild } : {}),
+    })
+  else if (duringBuild)
+    io.out(
+      `Approved ${slug} again during its build. Next: carry on with the build; wl check --for ${slug} checks the new criteria.`,
+    )
   else io.out(`Approved ${slug}. ${next}`)
   return EXIT.ok
 }
