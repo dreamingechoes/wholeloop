@@ -7,6 +7,7 @@ import type { Command } from '../cli/commands.js'
 import { EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { detectSession } from '../cli/session.js'
+import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { needs, sliceRuns } from '../plan/initiative.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import type { ClientSession } from './events.js'
@@ -32,6 +33,8 @@ export interface NextAction {
   slug: string | null
   text: string
   command: string
+  skill?: string
+  args?: string
   /**
    * Whether it needs nothing from the person until its own decision point, so with chain on the
    * agent follows it in the same turn (#154).
@@ -91,7 +94,7 @@ function forSession(run: RunState, current: ClientSession | null, action: NextAc
   return { ...action, text: other(run), ready: false, otherSession: true }
 }
 
-function unfinished(run: RunState): NextAction | null {
+function unfinished(run: RunState, invoke: SkillInvoker): NextAction | null {
   const slug = run.slug
   switch (run.phase) {
     case 'planning':
@@ -109,7 +112,7 @@ function unfinished(run: RunState): NextAction | null {
             kind: 'build',
             slug,
             text: `${slug} is approved and ready to build.`,
-            command: `/wl-build ${slug}`,
+            ...invoke('wl-build', slug),
             ready: true,
           }
     case 'building':
@@ -117,7 +120,7 @@ function unfinished(run: RunState): NextAction | null {
         kind: 'build',
         slug,
         text: `${slug} is being built.`,
-        command: `/wl-build ${slug}`,
+        ...invoke('wl-build', slug),
         ready: true,
       }
     case 'blocked':
@@ -125,7 +128,7 @@ function unfinished(run: RunState): NextAction | null {
         kind: 'build',
         slug,
         text: `${slug} reached its attempt limit: the person decides how to go on.`,
-        command: `/wl-build ${slug}`,
+        ...invoke('wl-build', slug),
         ready: false,
       }
     case 'committed':
@@ -153,6 +156,7 @@ export function nextAction(
   runs: readonly RunState[],
   hasSuccess: (run: RunState) => boolean,
   current: ClientSession | null = null,
+  invoke: SkillInvoker = defaultSkillInvoker,
 ): Next {
   // A slug planned again leaves its earlier runs behind; like every command that takes a slug,
   // only the most recent one counts (#149).
@@ -166,7 +170,7 @@ export function nextAction(
     {
       label: 'in progress',
       actions: sorted.flatMap((run) => {
-        const action = unfinished(run)
+        const action = unfinished(run, invoke)
         return action ? [forSession(run, current, action)] : []
       }),
     },
@@ -193,7 +197,7 @@ export function nextAction(
             kind: 'learn',
             slug: run.slug,
             text: `${run.slug} is released, and its Success checks are waiting for the person's decision.`,
-            command: `/wl-learn ${run.slug}`,
+            ...invoke('wl-learn', run.slug),
             ready: false,
           }),
         ),
@@ -216,7 +220,7 @@ export function nextAction(
               kind: 'slice' as const,
               slug,
               text: `Slice ${index + 1} of ${slices.length} of ${run.slug} is next: ${delivers.replace(/[.!?]*$/, '')}.`,
-              command: `/wl-plan --in ${run.slug} ${slug} (${type}): ${delivers}`,
+              ...invoke('wl-plan', `--in ${run.slug} ${slug} (${type}): ${delivers}`),
               ready: true,
               initiative: run.slug,
             },
@@ -244,7 +248,7 @@ export function nextAction(
       kind: 'idea',
       slug: null,
       text: 'Nothing is in progress here.',
-      command: '/wl-plan <idea>',
+      ...invoke('wl-plan', '<idea>'),
       ready: false,
     },
     also: [],
@@ -277,17 +281,18 @@ export function formatNext(next: Next, chain = false): string {
 /** The wholeloop/next@1 object: the first action without its internal fields. */
 export function nextPayload(next: Next, chain: boolean) {
   const { ready: _ready, initiative: _initiative, ...action } = next.action
+  const listed = ({ slug, command, skill, args }: NextAction) => ({
+    slug,
+    command,
+    ...(skill ? { skill, args } : {}),
+  })
   return {
     ...action,
     more: next.more,
     followNow: followNow(next, chain),
     // Added only when there are some, so the object stays as it was for everything else.
-    ...(next.also.length
-      ? { also: next.also.map((other) => ({ slug: other.slug, command: other.command })) }
-      : {}),
-    ...(next.elsewhere.length
-      ? { elsewhere: next.elsewhere.map((other) => ({ slug: other.slug, command: other.command })) }
-      : {}),
+    ...(next.also.length ? { also: next.also.map(listed) } : {}),
+    ...(next.elsewhere.length ? { elsewhere: next.elsewhere.map(listed) } : {}),
   }
 }
 
@@ -296,7 +301,12 @@ export function nextForRepository(store: string, root: string, env: NodeJS.Proce
     const success = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '').sections.get(SUCCESS)
     return Boolean(success?.trim())
   }
-  return nextAction(listRuns(store, { repo: root }), hasSuccess, detectSession(env))
+  return nextAction(
+    listRuns(store, { repo: root }),
+    hasSuccess,
+    detectSession(env),
+    skillInvoker(env, root),
+  )
 }
 
 export const nextCommand: Command = {

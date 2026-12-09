@@ -1,6 +1,6 @@
 ---
 name: wl-learn
-description: After a wholeloop change is released, check whether it did what its spec said and record the person's decision; without a slug, show the lessons recurring across recorded runs. Use when the person runs /wl-learn or /wl-learn <slug>.
+description: After a wholeloop change is released, check whether it did what its spec said and record the person's decision; without a slug, show the lessons recurring across recorded runs. Use when the person invokes wl-learn.
 ---
 
 # Learn from a released change
@@ -49,13 +49,13 @@ or ask.
    in its own session: tell the person their commands rather than starting them too. When it
    lists other sessions' work, leave it there and name it only as `wl next` printed it.
 
-   With `iterate` or `remove`, tell them the next step is a new plan, `/wl-plan <idea>`, naming
+   With `iterate` or `remove`, tell them the next step is the `wl-plan` skill, naming
    what to change or take out, and that it continues `<slug>`: the plan starts with
    `--after <slug>`, so its record and release notes link back to this change.
 
 ## Without a slug: lessons from the work
 
-When the person runs `/wl-learn` without a slug, read the patterns across their recorded runs:
+When the person invokes `wl-learn` without a slug, read the patterns across their recorded runs:
 
 `wl lessons`
 
@@ -69,7 +69,7 @@ what the repository does that the work did not expect, such as "prices are store
 the lesson's suggestion, which the process already follows. If the lesson's evidence and the
 builds' notes do not say it, ask the person in one question before proposing anything. Propose
 the exact line and the file. If the person agrees, the next step is a plan that adopts the lesson, named by
-the id in brackets after its builds: `/wl-plan` with `--lesson <id>`, which records the lesson
+the id in brackets after its builds: use the `wl-plan` skill with `--lesson <id>`, which records the lesson
 and its evidence, and makes the change reviewable and reversible like any other.
 
 ## Do not

@@ -1,6 +1,6 @@
 ---
 name: wl-plan
-description: Turn an idea into a short, approved spec with acceptance criteria before any code is written. Use when the person runs /wl-plan or asks to plan a change with wholeloop.
+description: Turn an idea into a short, approved spec with acceptance criteria before any code is written. Use when the person invokes wl-plan or asks to plan a change with wholeloop.
 ---
 
 # Plan an idea into an approved spec
@@ -14,7 +14,7 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
 1. Name the work: a 2 to 5 word English kebab-case slug saying what changes, and its type (feat,
    fix, refactor, perf, docs, test, build, ci or chore). Add `--issue <n>` if the person named one,
-   `--after <slug>` after a `/wl-learn` iterate or remove, `--lesson <id>` to adopt a lesson as a
+   `--after <slug>` after a `wl-learn` iterate or remove, `--lesson <id>` to adopt a lesson as a
    guidance line, or `--in <initiative>` for a slice. When the idea needs more than one change,
    read `references/initiative-guide.md` and plan an initiative instead:
 

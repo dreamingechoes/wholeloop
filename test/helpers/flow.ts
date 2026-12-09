@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
-import { memoryIo } from './io.js'
+import { isolatedClientEnv, memoryIo } from './io.js'
 import { IN_CHECKOUT, run as sh, tempDir, tempRepo } from './temp.js'
 
 export const SLUG = 'collapse-spaces-in-titles'
@@ -107,7 +107,7 @@ export async function committedBuild(
   const store = tempDir()
   const gh = fakeGh()
   const env = {
-    ...process.env,
+    ...isolatedClientEnv(),
     WHOLELOOP_HOME: store,
     PATH: `${gh.bin}${delimiter}${process.env.PATH}`,
   }

@@ -11,7 +11,7 @@ import type { NewEvent } from '../../src/state/events.js'
 import { findRun } from '../../src/state/runs.js'
 import { appendEvent, readRun } from '../../src/state/store.js'
 import { fakeGh } from '../helpers/flow.js'
-import { memoryIo } from '../helpers/io.js'
+import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 import { run as sh, tempDir, tempRepo } from '../helpers/temp.js'
 
 const SLUG = 'trim-names'
@@ -40,7 +40,7 @@ function fixture(events: NewEvent[] = []) {
   addRun(repo, store, SLUG, events)
   const io = (env: NodeJS.ProcessEnv = {}) =>
     memoryIo(repo, {
-      ...process.env,
+      ...isolatedClientEnv(),
       WHOLELOOP_HOME: store,
       PATH: `${gh.bin}${delimiter}${process.env.PATH}`,
       ...env,

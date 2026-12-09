@@ -13,6 +13,8 @@ export interface AdapterContext {
 export interface ClientAdapter {
   id: string
   label: string
+  /** The prompt a person types to invoke a shared skill, with its argument text (#193). */
+  invoke(skill: string, args: string): string
   skillsDir(scope: Scope, context: AdapterContext): string
   settingsFile(scope: Scope, context: AdapterContext): string
   /** The one rule that lets skills run wl without asking each time. */

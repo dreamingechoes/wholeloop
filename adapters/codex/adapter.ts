@@ -14,6 +14,7 @@ const RULE = 'prefix_rule(pattern = ["wl"], decision = "allow")'
 export const codex: ClientAdapter = {
   id: 'codex',
   label: 'Codex',
+  invoke: (skill, args) => `$${skill}${args ? ` ${args}` : ''}`,
   skillsDir: (scope, context) =>
     join(scope === 'user' ? context.home : projectRoot(context), '.agents', 'skills'),
   settingsFile: (scope, context) =>

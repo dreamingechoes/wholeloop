@@ -6,6 +6,7 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
+import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { needs, sliceOf, sliceRuns } from '../plan/initiative.js'
 import { mainRoot } from '../shared/git.js'
 import { leftoverLine, leftoverWorktrees } from './leftover-worktrees.js'
@@ -88,9 +89,13 @@ function describeInitiative(run: StatusRun, runs: readonly RunState[]): string {
   return `initiative, ${count}; next ${shown.join(', ')}`
 }
 
-export function describe(run: StatusRun, runs: readonly RunState[] = []): string {
+export function describe(
+  run: StatusRun,
+  runs: readonly RunState[] = [],
+  invoke: SkillInvoker = defaultSkillInvoker,
+): string {
   if (run.kind === 'initiative' && run.phase !== 'dropped') return describeInitiative(run, runs)
-  const text = describeChange(run, runs)
+  const text = describeChange(run, runs, invoke)
   const slice = sliceOf(run as RunState, runs)
   // Planning and approved lines already name the slice through afterNote.
   return slice && run.phase !== 'planning' && run.phase !== 'approved'
@@ -98,14 +103,14 @@ export function describe(run: StatusRun, runs: readonly RunState[] = []): string
     : text
 }
 
-function describeChange(run: StatusRun, runs: readonly RunState[]): string {
+function describeChange(run: StatusRun, runs: readonly RunState[], invoke: SkillInvoker): string {
   const failing = run.lastCheck?.checks.filter((check) => !check.passed).map((check) => check.name)
   const attempt = `attempt ${run.attempts} of ${run.limit ?? '?'}`
   switch (run.phase) {
     case 'planning':
       return `spec in progress${afterNote(run, runs)}`
     case 'approved':
-      return `ready to build: /wl-build ${run.slug}${afterNote(run, runs)}`
+      return `ready to build: ${invoke('wl-build', run.slug).command}${afterNote(run, runs)}`
     case 'building': {
       // A build in its own worktree says where its files are (#157).
       const where = run.worktree ? ` in ${run.worktree}` : ''
@@ -137,12 +142,16 @@ function describeChange(run: StatusRun, runs: readonly RunState[]): string {
   }
 }
 
-export function formatRuns(runs: StatusRun[], grouped: boolean): string {
+export function formatRuns(
+  runs: StatusRun[],
+  grouped: boolean,
+  invoke: SkillInvoker = defaultSkillInvoker,
+): string {
   const states = runs as RunState[]
   const width = Math.max(4, ...runs.map((run) => run.slug.length))
   const phaseWidth = Math.max(...runs.map((run) => run.phase.length))
   const line = (run: StatusRun) =>
-    `${run.slug.padEnd(width)}  ${run.phase.padEnd(phaseWidth)}  ${describe(run, states)}`
+    `${run.slug.padEnd(width)}  ${run.phase.padEnd(phaseWidth)}  ${describe(run, states, invoke)}`
   if (!grouped) return runs.map(line).join('\n')
   const home = homedir()
   const byRepo = new Map<string, StatusRun[]>()
@@ -176,11 +185,13 @@ export const statusCommand: Command = {
       })
       return EXIT.ok
     }
+    const invoke = skillInvoker(io.env, root)
     if (!runs.length) {
+      const plan = invoke('wl-plan', '<idea>').command
       io.out(
         all
-          ? 'No work recorded yet. Start with /wl-plan <idea>.'
-          : 'No work in this repository yet. Start with /wl-plan <idea>.',
+          ? `No work recorded yet. Start with ${plan}.`
+          : `No work in this repository yet. Start with ${plan}.`,
       )
     }
     // Open work first: anything not yet in a pull request, most recent first.
@@ -190,7 +201,7 @@ export const statusCommand: Command = {
     if (shown.length) {
       shown.sort((a, b) => order(a) - order(b) || b.updatedAt.localeCompare(a.updatedAt))
       if (!values.all && root === null) io.out('Not inside a git repository; showing all work.\n')
-      io.out(formatRuns(shown, all))
+      io.out(formatRuns(shown, all, invoke))
     }
     for (const item of leftovers) io.out(leftoverLine(item))
     if (replaced)

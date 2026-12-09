@@ -197,6 +197,8 @@ describe('wl next', () => {
       slug: null,
       text: 'Nothing is in progress here.',
       command: '/wl-plan <idea>',
+      skill: 'wl-plan',
+      args: '<idea>',
       more: 0,
       followNow: false,
     })
@@ -406,6 +408,8 @@ describe('work held by another session (#168)', () => {
       slug: 'trim-names',
       text: 'trim-names is being built.',
       command: '/wl-build trim-names',
+      skill: 'wl-build',
+      args: 'trim-names',
       more: 0,
       followNow: true,
     })

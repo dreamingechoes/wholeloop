@@ -18,6 +18,7 @@ import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { detectSession } from '../cli/session.js'
+import { skillInvoker } from '../cli/skill.js'
 import { mainRoot } from '../shared/git.js'
 import { leftoverLine, leftoverWorktrees } from '../state/leftover-worktrees.js'
 import { storeRoot } from '../state/location.js'
@@ -100,6 +101,11 @@ export const installCommand: Command = {
     const dir = adapter.skillsDir(scope, ctx)
     const result = installFiles(dir, adapter.id, VERSION, skillFiles())
     const settings = adapter.settingsFile(scope, ctx)
+    const {
+      skill,
+      args: skillArgs,
+      command,
+    } = skillInvoker(io.env, ctx.root, adapter)('wl-plan', '<idea>')
     if (values.json) {
       printJson(io, 'wholeloop/install@1', {
         client: adapter.id,
@@ -108,6 +114,7 @@ export const installCommand: Command = {
         ...result,
         settings,
         rule: adapter.rule,
+        ...(result.status === 'refused' ? {} : { skill, args: skillArgs }),
       })
       return result.status === 'refused' ? EXIT.refused : EXIT.ok
     }
@@ -134,7 +141,7 @@ export const installCommand: Command = {
             `To let them run wl without asking each time, add this rule to ${settings}:`,
             `  ${adapter.ruleSnippet}`,
           ]),
-      `Restart ${adapter.label}, then try: /wl-plan <idea>`,
+      `Restart ${adapter.label}, then try: ${command}`,
       // Uncommitted skills would block wl build start and could end up inside a feature commit.
       ...(scope === 'project' && ctx.root
         ? [

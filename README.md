@@ -17,6 +17,10 @@ Early development; not published yet. Plans, decisions and progress live in the
 
 ## The loop
 
+These examples use Claude Code's skill syntax. In Codex, invoke the same skills with a dollar
+sign, such as `$wl-plan Filter empty rows`. The commands that suggest a skill print the form
+for the current session, or for the only client installed when you run them from a terminal.
+
 1. `/wl-plan <idea>`: the agent names the work (a short English slug and its type, such as
    `feat finance-tracker-cli`), drafts a short spec with acceptance criteria, and you approve it.
    For a feature, `wl plan start` reminds it to propose a `## Success` section, since a change

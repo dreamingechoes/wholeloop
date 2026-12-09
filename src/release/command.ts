@@ -9,6 +9,7 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
+import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { sliceOf } from '../plan/initiative.js'
 import { parseSpec } from '../plan/spec.js'
 import { gh, requireGh } from '../shared/gh.js'
@@ -94,11 +95,15 @@ function repositoryState(
  * What follows a release. A run that adopts a lesson is judged by whether later builds repeat
  * it, which wl lessons follows (#118), not by a success check of its own (#132).
  */
-export function nextLine(run: Pick<RunState, 'slug' | 'lesson' | 'partOf'>, chain = false): string {
+export function nextLine(
+  run: Pick<RunState, 'slug' | 'lesson' | 'partOf'>,
+  chain = false,
+  invoke: SkillInvoker = defaultSkillInvoker,
+): string {
   if (run.partOf) return followNext(chain)
   return run.lesson
     ? 'Next: wl lessons follows whether builds after this merge repeat the lesson.'
-    : `Next: once the change has had time to show its effect, /wl-learn ${run.slug}`
+    : `Next: once the change has had time to show its effect, ${invoke('wl-learn', run.slug).command}`
 }
 
 export const releaseCommand: Command = {
@@ -199,6 +204,8 @@ export const releaseCommand: Command = {
       run.worktree,
       io.cwd,
     )
+    const invoke = skillInvoker(io.env, root)
+    const { skill, args: skillArgs } = invoke('wl-learn', run.slug)
     if (values.json)
       printJson(io, 'wholeloop/release@1', {
         run: run.id,
@@ -214,6 +221,7 @@ export const releaseCommand: Command = {
           localBranch: localBranch(repository),
         },
         notes,
+        ...(!run.partOf && !run.lesson ? { skill, args: skillArgs } : {}),
       })
     else
       io.out(
@@ -227,7 +235,7 @@ export const releaseCommand: Command = {
               ]
             : []),
           ...repositoryLines(repository, merge.commit),
-          nextLine(run, chainOn(root)),
+          nextLine(run, chainOn(root), invoke),
         ].join('\n'),
       )
     return EXIT.ok

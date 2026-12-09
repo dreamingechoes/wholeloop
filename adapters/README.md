@@ -14,6 +14,7 @@ the second client.
 | --- | --- | --- | --- |
 | `id` | The name used on the command line, as in `wl install <id>`, and recorded with each session. Short, lowercase, stable. | `claude` | `codex` |
 | `label` | The client's name as people know it, used in messages. | `Claude Code` | `Codex` |
+| `invoke(skill, args)` | The prompt the person types. The core asks the active client, the only installed client outside a session, or the default. | `/wl-build trim-names` | `$wl-build trim-names` |
 | `skillsDir(scope, context)` | Where the client loads skills from, for the user (`scope: 'user'`) or for one repository (`'project'`). `wl install` copies each `skills/<name>/` folder there. | The `skills` folder of its configuration directory, which `CLAUDE_CONFIG_DIR` moves, or `.claude/skills` in the repository. | `$HOME/.agents/skills` for the user and `.agents/skills` at the repository root. |
 | `settingsFile(scope, context)` | The file holding the client's permission rules, where `wl install` checks for the rule below. | `settings.json` for the user, `.claude/settings.local.json` for a repository. | `$CODEX_HOME/rules/default.rules` (`~/.codex` by default), or `.codex/rules/default.rules` in a trusted repository. |
 | `rule` | The one permission rule that lets skills run `wl` without asking each time. Skills always call plain `wl ...`, one command per call, so one rule covers them. | `Bash(wl:*)` | `prefix_rule(pattern = ["wl"], decision = "allow")` |

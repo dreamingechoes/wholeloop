@@ -1,6 +1,7 @@
 // Whether a lesson adopted into the repository's guidance helped (#118). The brief keeps a lesson
 // only if the following runs show it helped, so each adoption is followed by the builds after its
 // merge. Pure: it reads the runs it is given and changes nothing.
+import { defaultSkillInvoker, type SkillInvoker } from '../cli/skill.js'
 import type { RunState } from '../state/project.js'
 import { findLessons, type Lesson, RECUR } from './lessons.js'
 
@@ -81,21 +82,24 @@ export function followLessons(runs: readonly RunState[]): {
 }
 
 /** Each adopted lesson as lines: where it was merged, the builds since, and what they show. */
-export function adoptedLines(adopted: readonly Adopted[]): string[] {
+export function adoptedLines(
+  adopted: readonly Adopted[],
+  invoke: SkillInvoker = defaultSkillInvoker,
+): string[] {
   if (!adopted.length) return []
   return [
     'Adopted:',
     ...adopted.flatMap((item) => [
       `- ${item.finding} Adopted in ${item.run}, merged ${item.merged.slice(0, 7)} on ${item.mergedAt.slice(0, 10)}.`,
       `  Since then: ${item.since === 1 ? '1 build' : `${item.since} builds`}, repeated in ${item.repeated.length ? `${item.repeated.length} (${item.repeated.join(', ')})` : 'none'}.`,
-      `  ${verdictLine(item)}`,
+      `  ${verdictLine(item, invoke)}`,
     ]),
   ]
 }
 
-function verdictLine(item: Adopted): string {
+function verdictLine(item: Adopted, invoke: SkillInvoker): string {
   if (item.verdict === 'not-helping')
-    return `It has not helped yet: revise the guidance, or remove it with /wl-learn ${item.run} --decision remove and a new plan after it.`
+    return `It has not helped yet: revise the guidance, or remove it with ${invoke('wl-learn', `${item.run} --decision remove`).command} and a new plan after it.`
   if (item.verdict === 'early')
     return `Too early to tell: it needs ${ENOUGH} builds since the merge.`
   return 'It is holding: no more than one build since repeated it.'
