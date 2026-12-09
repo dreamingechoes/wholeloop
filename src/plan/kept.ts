@@ -3,7 +3,7 @@
 // to the same files checks less than the earlier build already could.
 import type { RunState } from '../state/project.js'
 import { criterionLines } from './criteria.js'
-import { parseSpec } from './spec.js'
+import { parseSpec, SUCCESS } from './spec.js'
 import { WORK_DIR } from './workspace.js'
 
 /** What wl itself writes in a work folder: everything else there was kept by the build. */
@@ -29,6 +29,7 @@ interface Evidence {
 
 interface Replacement {
   slug: string
+  script: string
   by: string
 }
 
@@ -51,14 +52,16 @@ export function keptCandidates(
   const merged = runs
     .filter((run) => run.merge && run.kind === 'change')
     .sort((a, b) => (b.merge?.at ?? '').localeCompare(a.merge?.at ?? ''))
-  const criteria = new Map<RunState, string[]>()
-  const criteriaOf = (run: RunState) => {
-    const known = criteria.get(run)
+  const checks = new Map<RunState, { criteria: string[]; success: string[] }>()
+  const checksOf = (run: RunState) => {
+    const known = checks.get(run)
     if (known) return known
-    const lines = criterionLines(
-      parseSpec(evidence.specification(run)).sections.get('Acceptance criteria') ?? '',
-    )
-    criteria.set(run, lines)
+    const { sections } = parseSpec(evidence.specification(run))
+    const lines = {
+      criteria: criterionLines(sections.get('Acceptance criteria') ?? ''),
+      success: criterionLines(sections.get(SUCCESS) ?? ''),
+    }
+    checks.set(run, lines)
     return lines
   }
   const replaced: Replacement[] = []
@@ -79,9 +82,11 @@ export function keptCandidates(
       )
     const kept = scripts.filter((script) => {
       const path = `${WORK_DIR}/${run.slug}/${script}`
-      const newer = later.find((other) => !namesScript(criteriaOf(other), path))
-      if (newer && replaced.length < 3 && !replaced.some((entry) => entry.slug === run.slug))
-        replaced.push({ slug: run.slug, by: newer.slug })
+      const { criteria, success } = checksOf(run)
+      // A deployed site's check belongs to learn, unless it also proved the build (#204).
+      if (namesScript(success, path) && !namesScript(criteria, path)) return false
+      const newer = later.find((other) => !namesScript(checksOf(other).criteria, path))
+      if (newer && replaced.length < 3) replaced.push({ slug: run.slug, script, by: newer.slug })
       return !newer
     })
     return kept.length ? [{ run, kept }] : []
@@ -105,7 +110,7 @@ export function keptLines(
       return `- ${item.slug}: ${title}.${changed} Kept: ${item.kept.join(', ')}`
     }),
     ...replaced.map(
-      ({ slug, by }) => `Not offered: checks kept by ${slug} were replaced by ${by}.`,
+      ({ slug, script, by }) => `Not offered: ${script} kept by ${slug}, replaced by ${by}.`,
     ),
   ]
 }
