@@ -3,17 +3,19 @@
 import type { SessionEntry, TokenUsage } from '../install/adapter.js'
 import type { ClientSession, RunEvent } from '../state/events.js'
 
-export type StepKind = 'plan' | 'build' | 'follow-up' | 'release' | 'learn' | 'drop'
+export type StepKind = 'plan' | 'revision' | 'build' | 'follow-up' | 'release' | 'learn' | 'drop'
 
 export interface Step {
   kind: StepKind
-  /** plan, build, follow-up 1, release, learn or drop. */
+  /** The name used in the human report. */
   name: string
+  number?: number
   /** The times of its first and last events. */
   first: string
   last: string
   /** The client sessions its events were recorded in. */
   sessions: ClientSession[]
+  events: RunEvent[]
 }
 
 function kindOf(event: RunEvent, current: StepKind | undefined): StepKind {
@@ -39,18 +41,32 @@ function kindOf(event: RunEvent, current: StepKind | undefined): StepKind {
 export function runSteps(events: readonly RunEvent[]): Step[] {
   const steps: Step[] = []
   let followUps = 0
+  let approvals = 0
   for (const event of events) {
     let step = steps.at(-1)
     // A command already in flight can finish after the run was dropped (#177).
     if (step?.kind === 'drop') break
-    const kind = kindOf(event, step?.kind)
-    if (!step || step.kind !== kind || event.type === 'build.reopened') {
+    const revision = event.type === 'plan.approved' && approvals > 0
+    if (event.type === 'plan.approved') approvals += 1
+    const kind = revision ? 'revision' : kindOf(event, step?.kind)
+    if (!step || step.kind !== kind || revision || event.type === 'build.reopened') {
       if (kind === 'follow-up') followUps += 1
-      const name = kind === 'follow-up' ? `follow-up ${followUps}` : kind
-      step = { kind, name, first: event.at, last: event.at, sessions: [] }
+      const number = revision ? approvals - 1 : undefined
+      const name =
+        kind === 'follow-up' ? `follow-up ${followUps}` : revision ? `revision ${number}` : kind
+      step = {
+        kind,
+        name,
+        ...(number === undefined ? {} : { number }),
+        first: event.at,
+        last: event.at,
+        sessions: [],
+        events: [],
+      }
       steps.push(step)
     }
     step.last = event.at
+    step.events.push(event)
     const session = event.session
     if (
       session &&
@@ -95,7 +111,8 @@ function naturalWindow(
   const before = entries.filter((entry) => entry.role === 'person' && time(entry) <= first)
   const skill = SKILL[step.kind]
   const opener =
-    [...before].reverse().find((entry) => entry.skill === skill && time(entry) > previousLast) ??
+    (skill &&
+      [...before].reverse().find((entry) => entry.skill === skill && time(entry) > previousLast)) ||
     before.at(-1)
   const from = opener ? time(opener) : first
   const next = entries.find((entry) => entry.role === 'person' && time(entry) > last)
@@ -110,7 +127,7 @@ function naturalWindow(
   const after = others.find((at) => at > last)
   const reply = before.find((entry) => earlier !== undefined && time(entry) > earlier)
   return {
-    from: earlier !== undefined && earlier > from ? (reply ? time(reply) : earlier) : from,
+    from: earlier !== undefined && earlier > from ? (reply ? time(reply) : first) : from,
     to: after !== undefined && after < end + 1 ? after : end + 1,
   }
 }
@@ -158,8 +175,31 @@ export interface Measure {
 export const noTokens = (): TokenUsage => ({ output: 0, input: 0, cacheWrite: 0, cacheRead: 0 })
 
 /** What the entries in a window cost; a response split over several entries counts once. */
-export function measure(entries: readonly SessionEntry[], window: Window): Measure {
-  const inside = entries.filter((entry) => time(entry) >= window.from && time(entry) < window.to)
+/** The turn containing the first event through the turn containing the last one (#188). */
+export function turnSpan(entries: readonly SessionEntry[], first: number, last: number): Window {
+  const person = entries.filter((entry) => entry.role === 'person')
+  const opener = person.filter((entry) => time(entry) <= first).at(-1)
+  const next = person.find((entry) => time(entry) > last)
+  const final = entries.at(-1)
+  return {
+    from: opener ? time(opener) : first,
+    to: next ? time(next) : (final ? Math.max(last, time(final)) : last) + 1,
+  }
+}
+
+export function measure(
+  entries: readonly SessionEntry[],
+  window: Window,
+  excluded: readonly Window[] = [],
+): Measure {
+  const inside = entries.filter((entry) => {
+    const at = time(entry)
+    return (
+      at >= window.from &&
+      at < window.to &&
+      !excluded.some((skip) => at >= skip.from && at < skip.to)
+    )
+  })
   const responses = new Map<string, TokenUsage>()
   let toolCalls = 0
   for (const entry of inside) {
@@ -171,8 +211,15 @@ export function measure(entries: readonly SessionEntry[], window: Window): Measu
   const tokens = noTokens()
   for (const usage of responses.values()) addTokens(tokens, usage)
   const lastAt = inside.length ? time(inside.at(-1) as SessionEntry) : window.from
+  let end = window.from
+  let skipped = 0
+  for (const skip of [...excluded].sort((a, b) => a.from - b.from)) {
+    const through = Math.min(lastAt, skip.to)
+    skipped += Math.max(0, through - Math.max(end, skip.from))
+    end = Math.max(end, through)
+  }
   return {
-    seconds: Math.max(0, Math.round((lastAt - window.from) / 1000)),
+    seconds: Math.max(0, Math.round((lastAt - window.from - skipped) / 1000)),
     messages: inside.filter((entry) => entry.role === 'person').length,
     toolCalls,
     tokens,

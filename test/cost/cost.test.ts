@@ -290,6 +290,110 @@ describe('step windows', () => {
   })
 })
 
+describe('initiative and dropped work cost (#188)', () => {
+  const approval: NewEvent = { type: 'plan.approved', hash: 'approved' }
+  function fixture() {
+    const repo = tempRepo()
+    const store = tempDir()
+    const config = tempDir()
+    const folder = join(config, 'projects', projectFolder(repo))
+    mkdirSync(folder, { recursive: true })
+    const write = (session: string, entries: unknown[]) =>
+      writeFileSync(join(folder, `${session}.jsonl`), lines(entries))
+    const record = (slug: string, session: string, events: [number, NewEvent][]) => {
+      setEventSession({ client: 'claude', id: session })
+      for (const [second, event] of events)
+        appendEvent(store, slug, repo, event, new Date(at(second)))
+      setEventSession(null)
+    }
+    const read = async (...args: string[]) => {
+      const io = memoryIo(repo, { WHOLELOOP_HOME: store, CLAUDE_CONFIG_DIR: config })
+      expect(await run(['cost', ...args], io), io.stderr.join('\n')).toBe(0)
+      return io.stdout.join('\n')
+    }
+    return { write, record, read }
+  }
+
+  it('counts an initiative, its revision and interleaved slices once across two sessions', async () => {
+    const { write, record, read } = fixture()
+    const other = 'feed0002-session'
+    write(SESSION, [
+      person(0, 'Plan the initiative'),
+      agent(3, 'p1', 10),
+      person(10, 'Plan the first slice'),
+      agent(14, 's1', 30),
+      person(20, 'Approve the initiative'),
+      agent(24, 'p2', 20),
+    ])
+    write(other, [
+      person(30, 'Plan the second slice'),
+      agent(34, 's2', 40),
+      person(40, 'Change the initiative'),
+      agent(44, 'revision', 50),
+    ])
+    record('export-project', SESSION, [
+      [2, { type: 'plan.started', slug: 'export-project', kind: 'initiative' }],
+      [23, approval],
+    ])
+    record('export-first', SESSION, [
+      [12, { type: 'plan.started', slug: 'export-first' }],
+      [13, approval],
+    ])
+    record('export-second', other, [
+      [32, { type: 'plan.started', slug: 'export-second' }],
+      [33, approval],
+    ])
+    record('export-project', other, [[43, { ...approval, hash: 'revised' }]])
+    const initiative = JSON.parse(await read('export-project', '--json'))
+    expect(initiative.steps).toMatchObject([
+      { step: 'plan', tokens: { output: 30 } },
+      { step: 'revision', number: 1, tokens: { output: 50 } },
+    ])
+    expect(await read('export-project')).toContain('revision 1')
+    const first = JSON.parse(await read('export-first', '--json'))
+    const second = JSON.parse(await read('export-second', '--json'))
+    expect([first.total.tokens.output, second.total.tokens.output]).toEqual([30, 40])
+    expect(
+      initiative.total.tokens.output + first.total.tokens.output + second.total.tokens.output,
+    ).toBe(150)
+    expect(JSON.parse(await read('--json')).total.tokens.output).toBe(150)
+  })
+
+  it('reports the steps and reason of a dropped run', async () => {
+    const { write, record, read } = fixture()
+    write(SESSION, [
+      person(0, 'Plan the export'),
+      agent(4, 'p1', 10),
+      person(10, 'Build the export'),
+      agent(14, 'b1', 20),
+      person(20, 'Drop the export'),
+      agent(24, 'd1', 30),
+    ])
+    record('export-csv', SESSION, [
+      [2, { type: 'plan.started', slug: 'export-csv' }],
+      [3, approval],
+      [13, { type: 'build.started', branch: 'feat/export-csv', base: 'main', limit: 3 }],
+      [23, { type: 'run.dropped', reason: 'The existing export is enough.' }],
+    ])
+    expect((await read('export-csv')).split('\n').at(-1)).toBe(
+      'Dropped: The existing export is enough.',
+    )
+    const report = JSON.parse(await read('export-csv', '--json'))
+    expect(
+      report.steps.map((step: { step: string; tokens: { output: number } }) => [
+        step.step,
+        step.tokens.output,
+      ]),
+    ).toEqual([
+      ['plan', 10],
+      ['build', 20],
+      ['drop', 30],
+    ])
+    expect(report.dropped).toEqual({ reason: 'The existing export is enough.' })
+    expect(await read()).toBe('export-csv (dropped): 60 output tokens\nTotal: 60 output tokens')
+  })
+})
+
 describe('reading Claude Code sessions', () => {
   it.each([
     ['a typed message', person(0, 'keep it'), { role: 'person' }],
