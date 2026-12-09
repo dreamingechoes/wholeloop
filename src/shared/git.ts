@@ -49,6 +49,22 @@ export function mainRoot(cwd: string): string | null {
   }
 }
 
+/** Git's registered worktrees. NUL separators keep spaces and newlines in paths intact. */
+export function gitWorktrees(root: string): { path: string; branch: string | null }[] {
+  try {
+    return git(root, ['worktree', 'list', '--porcelain', '-z'])
+      .split('\0\0')
+      .flatMap((record) => {
+        const fields = record.split('\0')
+        const path = fields[0]?.match(/^worktree (.+)$/s)?.[1]
+        const branch = fields.find((field) => field.startsWith('branch refs/heads/'))
+        return path ? [{ path, branch: branch?.slice('branch refs/heads/'.length) ?? null }] : []
+      })
+  } catch {
+    return []
+  }
+}
+
 export function remoteUrl(root: string): string | null {
   try {
     return git(root, ['remote', 'get-url', 'origin']) || null

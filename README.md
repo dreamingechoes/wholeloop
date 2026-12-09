@@ -109,8 +109,14 @@ Early development; not published yet. Plans, decisions and progress live in the
    person can still choose its command; `Follow it now.` only applies to this session's work. An
    initiative whose slices are all merged shows as `done` in `wl status`.
 
-   `wl status` shows where every piece of work is, and `wl cost <slug>` what each step of a run
-   cost: plan, build, each follow-up, release and learn, with the time, the person's messages,
+   `wl status` shows the latest run of each slug and says how many earlier runs it left out.
+   `wl status --all` lists the full history across repositories. `--json` keeps the full history
+   in its scope and marks earlier runs with `replaced: true`. `wl status` and `wl doctor` also
+   name leftover worktrees under `.wholeloop/worktrees/`, with a `git worktree remove` command
+   for each. Review the worktree before running its command.
+
+   `wl cost <slug>` shows what each step of a run cost: plan, build, each follow-up, release,
+   learn and drop, with the time, the person's messages,
    the tool calls and the tokens, read from the client's own session files. Each event `wl`
    records names the client session it ran in; for runs recorded before that, the session is
    found by repository and time, and the report says so. A step whose session cannot be read

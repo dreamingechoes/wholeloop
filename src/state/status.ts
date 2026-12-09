@@ -8,6 +8,7 @@ import { EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { needs, sliceOf, sliceRuns } from '../plan/initiative.js'
 import { mainRoot } from '../shared/git.js'
+import { leftoverLine, leftoverWorktrees } from './leftover-worktrees.js'
 import { storeRoot } from './location.js'
 import type { Phase, RunState } from './project.js'
 import { listRuns } from './runs.js'
@@ -15,7 +16,7 @@ import { listRuns } from './runs.js'
 const USAGE = 'wl status [--all] [--json]'
 
 export type StatusPhase = Phase | 'missing' | 'done'
-export type StatusRun = Omit<RunState, 'phase'> & { phase: StatusPhase }
+export type StatusRun = Omit<RunState, 'phase'> & { phase: StatusPhase; replaced?: true }
 
 /** An initiative is done once every slice is merged; its own events end at approval (#154). */
 const allMerged = (run: RunState, runs: readonly RunState[]) =>
@@ -24,9 +25,20 @@ const allMerged = (run: RunState, runs: readonly RunState[]) =>
   sliceRuns(run, runs).every((item) => item.run?.merge)
 
 export function statusRuns(runs: RunState[], exists: (path: string) => boolean): StatusRun[] {
+  // Match slug lookup within each repository. Across repositories the same slug is separate work.
+  const key = (run: RunState) => `${run.repo}\0${run.slug}`
+  const latest = new Map<string, RunState>()
+  for (const run of runs) {
+    const current = latest.get(key(run))
+    if (!current || current.updatedAt < run.updatedAt) latest.set(key(run), run)
+  }
   return runs.map((run) => {
-    if (!exists(run.repo)) return { ...run, phase: 'missing' }
-    return run.phase !== 'dropped' && allMerged(run, runs) ? { ...run, phase: 'done' } : run
+    const phase: StatusPhase = !exists(run.repo)
+      ? 'missing'
+      : run.phase !== 'dropped' && allMerged(run, runs)
+        ? 'done'
+        : run.phase
+    return { ...run, phase, ...(latest.get(key(run)) !== run ? { replaced: true } : {}) }
   })
 }
 
@@ -149,11 +161,19 @@ export const statusCommand: Command = {
   async run(args, io) {
     const { values } = parse(args, { all: { type: 'boolean' }, json: { type: 'boolean' } }, USAGE)
     const store = storeRoot(io.env)
-    const root = values.all ? null : mainRoot(io.cwd)
+    const root = mainRoot(io.cwd)
     const all = values.all === true || root === null
-    const runs = statusRuns(listRuns(store, all ? {} : { repo: root ?? '' }), existsSync)
+    const recorded = listRuns(store, all ? {} : { repo: root ?? '' })
+    const runs = statusRuns(recorded, existsSync)
+    const roots = new Set(root ? [root] : [])
+    for (const run of recorded) roots.add(run.repo)
+    const leftovers = [...roots].flatMap((repo) => leftoverWorktrees(repo, recorded, io.cwd))
     if (values.json) {
-      printJson(io, 'wholeloop/status@1', { scope: all ? 'all' : 'repository', runs })
+      printJson(io, 'wholeloop/status@1', {
+        scope: all ? 'all' : 'repository',
+        runs,
+        ...(leftovers.length ? { leftoverWorktrees: leftovers } : {}),
+      })
       return EXIT.ok
     }
     if (!runs.length) {
@@ -162,13 +182,19 @@ export const statusCommand: Command = {
           ? 'No work recorded yet. Start with /wl-plan <idea>.'
           : 'No work in this repository yet. Start with /wl-plan <idea>.',
       )
-      return EXIT.ok
     }
     // Open work first: anything not yet in a pull request, most recent first.
     const order = (run: StatusRun) => (run.phase === 'in review' || run.phase === 'missing' ? 1 : 0)
-    runs.sort((a, b) => order(a) - order(b) || b.updatedAt.localeCompare(a.updatedAt))
-    if (!values.all && root === null) io.out('Not inside a git repository; showing all work.\n')
-    io.out(formatRuns(runs, all))
+    const shown = all ? runs : runs.filter((run) => !run.replaced)
+    const replaced = runs.length - shown.length
+    if (shown.length) {
+      shown.sort((a, b) => order(a) - order(b) || b.updatedAt.localeCompare(a.updatedAt))
+      if (!values.all && root === null) io.out('Not inside a git repository; showing all work.\n')
+      io.out(formatRuns(shown, all))
+    }
+    for (const item of leftovers) io.out(leftoverLine(item))
+    if (replaced)
+      io.out(`${replaced} earlier runs replaced by later ones: wl status --all lists them.`)
     return EXIT.ok
   },
 }
