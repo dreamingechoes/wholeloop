@@ -15,12 +15,12 @@ takes", not "add readingTime to getAllFilesFrontMatter".
 
 ## Context
 
-What exists today and why the change is needed, naming the files and functions involved, so the
-build does not have to rediscover what you found by reading.
+Name why the change is needed and the files and functions involved. If a criterion relies on a
+value reaching the place it is shown, follow it from where it is read through every function in
+between. Mark what you did not follow as an assumption for the build to check first.
 
-For a change people see, name the component or page it must look like and the repository's
-design guidance, if any; the person's criterion then says what to compare it with, as in "reads
-like the cards beside it — checked by the person, next to those cards".
+For visible changes, name the component or page to match and any design guidance. The person's
+criterion names the comparison, as in "reads like the cards beside it — checked by the person, next to those cards".
 
 ## Acceptance criteria
 
