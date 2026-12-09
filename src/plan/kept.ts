@@ -2,6 +2,9 @@
 // folder is never committed, so once its run is released nothing points to it, and a later change
 // to the same files checks less than the earlier build already could.
 import type { RunState } from '../state/project.js'
+import { criterionLines } from './criteria.js'
+import { parseSpec } from './spec.js'
+import { WORK_DIR } from './workspace.js'
 
 /** What wl itself writes in a work folder: everything else there was kept by the build. */
 export const WL_FILES = new Set(['spec.md', 'issue.md', 'initiative.md', 'change.diff'])
@@ -19,27 +22,79 @@ export interface KeptCheck {
   kept: string[]
 }
 
-/** The released runs whose folder still holds a kept file, most recently merged first. */
+interface Evidence {
+  changed(run: RunState): string[] | null
+  specification(run: RunState): string
+}
+
+interface Replacement {
+  slug: string
+  by: string
+}
+
+function namesScript(lines: readonly string[], path: string): boolean {
+  return lines.some((line) => {
+    const parts = line.split(path)
+    return parts.slice(1).some((after, index) => {
+      const before = (parts[index] ?? '').replace(/\.\/$/, '')
+      return (!before || /[\s"'\x60(=]$/.test(before)) && (!after || /^[\s"'\x60);,|&]/.test(after))
+    })
+  })
+}
+
+/** Later changes to the same files carry forward only the scripts their criteria still name. */
 export function keptCandidates(
   runs: readonly RunState[],
   files: (slug: string) => string[],
-): { run: RunState; kept: string[] }[] {
-  return runs
+  evidence: Evidence,
+) {
+  const merged = runs
     .filter((run) => run.merge && run.kind === 'change')
     .sort((a, b) => (b.merge?.at ?? '').localeCompare(a.merge?.at ?? ''))
-    .flatMap((run) => {
-      const kept = files(run.slug)
-        .filter((name) => !WL_FILES.has(name) && !name.startsWith('.'))
-        .sort()
-      return kept.length ? [{ run, kept }] : []
+  const criteria = new Map<RunState, string[]>()
+  const criteriaOf = (run: RunState) => {
+    const known = criteria.get(run)
+    if (known) return known
+    const lines = criterionLines(
+      parseSpec(evidence.specification(run)).sections.get('Acceptance criteria') ?? '',
+    )
+    criteria.set(run, lines)
+    return lines
+  }
+  const replaced: Replacement[] = []
+  const candidates = merged.flatMap((run, index) => {
+    const scripts = files(run.slug)
+      .filter((name) => !WL_FILES.has(name) && !name.startsWith('.'))
+      .sort()
+    if (!scripts.length) return []
+    const paths = evidence.changed(run) ?? []
+    const later = merged
+      .slice(0, index)
+      .reverse()
+      .filter(
+        (other) =>
+          (other.merge?.at ?? '') > (run.merge?.at ?? '') &&
+          paths.length &&
+          evidence.changed(other)?.some((path) => paths.includes(path)),
+      )
+    const kept = scripts.filter((script) => {
+      const path = `${WORK_DIR}/${run.slug}/${script}`
+      const newer = later.find((other) => !namesScript(criteriaOf(other), path))
+      if (newer && replaced.length < 3 && !replaced.some((entry) => entry.slug === run.slug))
+        replaced.push({ slug: run.slug, by: newer.slug })
+      return !newer
     })
-    .slice(0, MAX_KEPT)
+    return kept.length ? [{ run, kept }] : []
+  })
+  return { candidates: candidates.slice(0, MAX_KEPT), replaced }
 }
 
-export function keptLines(kept: readonly KeptCheck[]): string[] {
-  if (!kept.length) return []
+export function keptLines(
+  kept: readonly KeptCheck[],
+  replaced: readonly Replacement[] = [],
+): string[] {
   return [
-    'Checks kept by earlier work here:',
+    ...(kept.length ? ['Checks kept by earlier work here:'] : []),
     ...kept.map((item) => {
       const title = item.title.replace(/[.!?]*$/, '')
       const shown = item.changed?.slice(0, MAX_FILES) ?? []
@@ -49,5 +104,8 @@ export function keptLines(kept: readonly KeptCheck[]): string[] {
         : ''
       return `- ${item.slug}: ${title}.${changed} Kept: ${item.kept.join(', ')}`
     }),
+    ...replaced.map(
+      ({ slug, by }) => `Not offered: checks kept by ${slug} were replaced by ${by}.`,
+    ),
   ]
 }

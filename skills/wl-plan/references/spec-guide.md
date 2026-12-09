@@ -71,8 +71,8 @@ Prefer them in that order. Anything a program can compute is checked by a test o
 by the person: comparing two outputs, counting results, checking that a file is ignored or stays
 unchanged. A short script in the spec's folder, `.wholeloop/work/<slug>/`, is a good command:
 that folder is never committed. When `wl plan start` lists checks kept by earlier work and this
-change touches files one of them changed, run that script as a regression criterion, checked by
-command, rather than a narrower new check.
+change touches files one of them changed, use that script as a regression criterion checked by
+command. If you replace a kept check on purpose, name it in a sentence in Context and say why.
 
 Keep `the person` for what needs eyes or judgement: layout, wording, how something feels to use.
 A spec where every criterion is checked by the person is refused.
