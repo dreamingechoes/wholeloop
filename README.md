@@ -143,7 +143,9 @@ for the current session, or for the only client installed when you run them from
    totals, and JSON includes the breakdown per step and in the total. Another line counts
    the turns that fall between steps in no row, such as cleaning
    up branches after a release. Shared turns split at recorded events, and intervening turns
-   that belong to another run stay with that run. Dropped runs report their cost and the reason.
+   that belong to another run stay with that run. Time is the client's working time without
+   pauses between turns, and a shared turn is marked. JSON adds `activeSeconds` alongside the
+   original times. Dropped runs report their cost and the reason.
    `wl cost` without a slug totals the runs in the current repository, including drops. Money is
    left out: prices change and depend on the plan.
 

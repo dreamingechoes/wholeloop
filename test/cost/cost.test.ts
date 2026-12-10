@@ -143,15 +143,17 @@ const TABLE = [
   "Cost of trim-names, from the client's session files:",
   '',
   'Step     Time  Messages  Tools  Output  Input  Cache write  Cache read',
-  'plan      32s         2      2     250      8         4.0k       80.0k',
+  'plan      22s         2      2     250      8         4.0k       80.0k',
   'build     51s         1      3     320      6         3.0k       60.0k',
-  'Steps  1m 23s         3      5     570     14         7.0k      140.0k',
+  'Steps  1m 13s         3      5     570     14         7.0k      140.0k',
   'Subagents: 1 thread, 40 output and 2 input tokens of the totals above.',
 ]
+const TIME_NOTE =
+  "Time is the client's working time, excluding pauses between the person's messages."
 
 describe('wl cost', () => {
   it('reports each step from the session its events name, counting a split response once', async () => {
-    expect(await cost({ recorded: true })).toBe(TABLE.join('\n'))
+    expect(await cost({ recorded: true })).toBe([...TABLE, TIME_NOTE].join('\n'))
   })
 
   it('finds the session by repository and time for steps recorded without one', async () => {
@@ -160,6 +162,7 @@ describe('wl cost', () => {
         ...TABLE,
         '',
         `plan and build: read from session ${SESSION}, found by repository and time because no session was recorded with them. Each step's span comes from its recorded events either way.`,
+        TIME_NOTE,
       ].join('\n'),
     )
   })
@@ -179,6 +182,7 @@ describe('wl cost', () => {
         `plan: ${reason}`,
         `build: ${reason}`,
         'The Steps row leaves out what is unknown.',
+        TIME_NOTE,
       ].join('\n'),
     )
   })
@@ -188,7 +192,7 @@ describe('wl cost', () => {
     expect(text).toContain(
       [
         'release      6s         1      0      12      2         1.0k       20.0k',
-        'Steps    1m 29s         4      5     582     16         8.0k      160.0k',
+        'Steps    1m 19s         4      5     582     16         8.0k      160.0k',
         'Subagents: 1 thread, 40 output and 2 input tokens of the totals above.',
         'Between steps, in no row: 1 turn, 528 output tokens.',
       ].join('\n'),
@@ -232,6 +236,17 @@ describe('wl cost', () => {
       tokens: { output: 45, input: 4, cacheWrite: 2000, cacheRead: 40000 },
     })
   })
+
+  it('keeps the original span in JSON and adds the sum of active turns', async () => {
+    const report = JSON.parse(await cost({ recorded: true }, true))
+    const { from, to, seconds, activeSeconds } = report.steps[0]
+    expect({ from, to, seconds, activeSeconds }).toEqual({
+      from: at(0),
+      to: at(30),
+      seconds: 32,
+      activeSeconds: 22,
+    })
+  })
 })
 
 describe('step windows', () => {
@@ -251,9 +266,9 @@ describe('step windows', () => {
       parseLine(JSON.stringify(agent(35, 'b', 1, 1))),
     ].flatMap((entry) => (entry ? [entry] : []))
     const [plan, build] = stepWindows(steps, [entries, entries])
-    expect(plan).toEqual({ from: T0, to: T0 + 30_000 })
+    expect(plan).toEqual({ from: T0, to: T0 + 30_000, sharedTurn: true })
     // No entry follows the last event, so the build ends with it.
-    expect(build).toEqual({ from: T0 + 30_000, to: T0 + 40_001 })
+    expect(build).toEqual({ from: T0 + 30_000, to: T0 + 40_001, sharedTurn: true })
   })
 
   it('stops at another run’s events in the same turn, so no entry counts twice (#153)', () => {
@@ -401,7 +416,7 @@ describe('initiative and dropped work cost (#188)', () => {
       [13, { type: 'build.started', branch: 'feat/export-csv', base: 'main', limit: 3 }],
       [23, { type: 'run.dropped', reason: 'The existing export is enough.' }],
     ])
-    expect((await read('export-csv')).split('\n').at(-1)).toBe(
+    expect((await read('export-csv')).split('\n')).toContain(
       'Dropped: The existing export is enough.',
     )
     const report = JSON.parse(await read('export-csv', '--json'))
@@ -417,6 +432,33 @@ describe('initiative and dropped work cost (#188)', () => {
     ])
     expect(report.dropped).toEqual({ reason: 'The existing export is enough.' })
     expect(await read()).toBe('export-csv (dropped): 60 output tokens\nTotal: 60 output tokens')
+  })
+
+  it('splits a shared release and learn turn at the merge and leaves a long pause out', async () => {
+    const { write, record, read } = fixture()
+    write(SESSION, [
+      person(-20, 'Plan the export'),
+      agent(-18, 'plan', 0),
+      person(0, 'Release and check the change'),
+      agent(3, 'release', 25),
+      agent(4, 'release-finish', 5),
+      agent(9, 'production-check', 20),
+      person(2400, 'Keep it'),
+      agent(2403, 'learn-decision', 15),
+    ])
+    record('export-csv', SESSION, [
+      [-19, { type: 'plan.started', slug: 'export-csv' }],
+      [4, { type: 'pr.merged', commit: 'c', url: 'u', number: 1, mergedAt: at(4) }],
+      [8, { type: 'learn.checked' }],
+      [2402, { type: 'learn.recorded', decision: 'keep', success: [] }],
+    ])
+    const report = JSON.parse(await read('export-csv', '--json'))
+    expect(report.steps.slice(1)).toMatchObject([
+      { step: 'release', sharedTurn: true, tokens: { output: 30 }, activeSeconds: 4 },
+      { step: 'learn', sharedTurn: true, tokens: { output: 35 }, activeSeconds: 8 },
+    ])
+    expect(report.total.tokens.output).toBe(65)
+    expect(await read('export-csv')).toMatch(/release +4s \(shared turn\)/)
   })
 })
 

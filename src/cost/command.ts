@@ -91,6 +91,8 @@ export interface StepCost {
   sessions: ClientSession[]
   /** From the session when it was read, otherwise from the first to the last event. */
   seconds: number
+  activeSeconds: number | null
+  sharedTurn?: true
   messages: number | null
   toolCalls: number | null
   tokens: TokenUsage | null
@@ -181,6 +183,10 @@ export function costSteps(
     steps,
     located.map((item) => item.entries),
     shared.map((events) => events.map((event) => event.at)),
+    (previous, current) =>
+      located[previous]?.sessions.some((a) =>
+        located[current]?.sessions.some((b) => a.id === b.id && a.client === b.client),
+      ) ?? false,
   )
   const occupied = located.map((item, index) => otherSpans(item.entries ?? [], shared[index] ?? []))
   // Only a gap read from one session is counted: between two sessions there is nothing to read.
@@ -214,6 +220,8 @@ export function costSteps(
       sessions: found.sessions,
       seconds:
         measured?.seconds ?? Math.round((Date.parse(step.last) - Date.parse(step.first)) / 1000),
+      activeSeconds: measured?.activeSeconds ?? null,
+      ...(window?.sharedTurn ? { sharedTurn: true as const } : {}),
       messages: measured?.messages ?? null,
       toolCalls: measured?.toolCalls ?? null,
       tokens: measured?.tokens ?? null,
@@ -242,6 +250,7 @@ export function costTotal(costs: readonly StepCost[]) {
   const known = costs.some((cost) => cost.tokens)
   return {
     seconds: costs.reduce((sum, cost) => sum + cost.seconds, 0),
+    activeSeconds: known ? costs.reduce((sum, cost) => sum + (cost.activeSeconds ?? 0), 0) : null,
     messages: known ? messages : null,
     toolCalls: known ? toolCalls : null,
     tokens: known ? tokens : null,
@@ -289,7 +298,7 @@ export function formatCost(
     cost: Omit<StepCost, 'step' | 'from' | 'to' | 'source' | 'sessions' | 'reason'>,
   ) => [
     name,
-    duration(cost.seconds),
+    `${duration(cost.activeSeconds ?? cost.seconds)}${cost.sharedTurn ? ' (shared turn)' : ''}`,
     cost.messages === null ? '?' : String(cost.messages),
     cost.toolCalls === null ? '?' : String(cost.toolCalls),
     ...(cost.tokens
@@ -354,6 +363,7 @@ export function formatCost(
       : []),
     ...(notes.length ? ['', ...notes] : []),
     ...(costs.some((cost) => cost.reason) ? ['The Steps row leaves out what is unknown.'] : []),
+    "Time is the client's working time, excluding pauses between the person's messages.",
   ].join('\n')
 }
 

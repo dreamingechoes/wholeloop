@@ -89,6 +89,7 @@ export interface Window {
   /** Inclusive start and exclusive end, in milliseconds. */
   from: number
   to: number
+  sharedTurn?: true
 }
 
 const time = (entry: SessionEntry) => Date.parse(entry.at)
@@ -141,6 +142,7 @@ export function stepWindows(
   steps: readonly Step[],
   entries: readonly (readonly SessionEntry[] | null)[],
   others: readonly (readonly number[])[] = [],
+  sameSession: (previous: number, current: number) => boolean = () => true,
 ): (Window | null)[] {
   const windows = steps.map((step, index) => {
     const list = entries[index]
@@ -157,8 +159,20 @@ export function stepWindows(
   for (let index = 1; index < windows.length; index += 1) {
     const before = windows[index - 1]
     const current = windows[index]
-    if (!before || !current || current.from >= before.to) continue
-    const boundary = Math.max(Date.parse(steps[index - 1]?.last ?? ''), current.from)
+    if (!before || !current || !sameSession(index - 1, index) || current.from >= before.to) continue
+    const previous = steps[index - 1] as Step
+    const last = Date.parse(previous.last)
+    // The merge event ends release. A logged entry at that instant belongs to release too.
+    const boundary = Math.max(last + (previous.kind === 'release' ? 1 : 0), current.from)
+    const first = Date.parse(steps[index]?.first ?? '')
+    if (
+      !(entries[index] ?? []).some(
+        (entry) => entry.role === 'person' && time(entry) > last && time(entry) <= first,
+      )
+    ) {
+      before.sharedTurn = true
+      current.sharedTurn = true
+    }
     before.to = boundary
     current.from = boundary
   }
@@ -167,6 +181,7 @@ export function stepWindows(
 
 export interface Measure {
   seconds: number
+  activeSeconds: number
   messages: number
   toolCalls: number
   tokens: TokenUsage
@@ -228,20 +243,49 @@ export function measure(
     if (subagent) addTokens(subagentTokens, usage)
   }
   const lastAt = inside.length ? time(inside.at(-1) as SessionEntry) : window.from
-  let end = window.from
-  let skipped = 0
-  for (const skip of [...excluded].sort((a, b) => a.from - b.from)) {
-    const through = Math.min(lastAt, skip.to)
-    skipped += Math.max(0, through - Math.max(end, skip.from))
-    end = Math.max(end, through)
-  }
+  const skipped = [...excluded].sort((a, b) => a.from - b.from)
   return {
-    seconds: Math.max(0, Math.round((lastAt - window.from - skipped) / 1000)),
+    seconds: Math.round(elapsed(window.from, lastAt, skipped) / 1000),
+    activeSeconds: Math.round(workingTime(entries, window, skipped) / 1000),
     messages: inside.filter((entry) => entry.role === 'person').length,
     toolCalls,
     tokens,
     ...(threads.size ? { subagents: { threads, tokens: subagentTokens } } : {}),
   }
+}
+
+function elapsed(from: number, to: number, excluded: readonly Window[]): number {
+  let end = from
+  let skipped = 0
+  for (const skip of excluded) {
+    const through = Math.min(to, skip.to)
+    skipped += Math.max(0, through - Math.max(end, skip.from))
+    end = Math.max(end, through)
+  }
+  return Math.max(0, to - from - skipped)
+}
+
+/** Clip the active spans of complete turns to the step, keeping pauses between turns out. */
+function workingTime(
+  entries: readonly SessionEntry[],
+  window: Window,
+  excluded: readonly Window[],
+) {
+  let start = Math.min(window.from, entries[0] ? time(entries[0]) : window.from)
+  let last = start
+  let total = 0
+  const part = () => elapsed(Math.max(window.from, start), Math.min(window.to, last), excluded)
+  for (const entry of entries) {
+    const at = time(entry)
+    if (entry.role === 'person') {
+      total += part()
+      if (at >= window.to) return total
+      start = at
+    }
+    last = at
+    if (last >= window.to) break
+  }
+  return total + part()
 }
 
 export function addTokens(total: TokenUsage, more: TokenUsage): void {
