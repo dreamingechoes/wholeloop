@@ -20,6 +20,8 @@ export const claude: ClientAdapter = {
     scope === 'user'
       ? join(configDir(context), 'settings.json')
       : join(projectDir(context), 'settings.local.json'),
+  settingsFiles: (scope, context) =>
+    scope === 'project' ? [join(projectDir(context), 'settings.json')] : [],
   // A Bash rule matches the command as written, so skills always call plain `wl ...`.
   rule: 'Bash(wl:*)',
   ruleSnippet: '{ "permissions": { "allow": ["Bash(wl:*)"] } }',

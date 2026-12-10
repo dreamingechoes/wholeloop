@@ -6,6 +6,8 @@ export type Scope = 'user' | 'project'
 export interface AdapterContext {
   home: string
   env: NodeJS.ProcessEnv
+  /** The command's working directory, for settings paths the client resolves relative to it. */
+  cwd?: string
   /** The repository root, required for project scope. */
   root: string | null
 }
@@ -17,6 +19,8 @@ export interface ClientAdapter {
   invoke(skill: string, args: string): string
   skillsDir(scope: Scope, context: AdapterContext): string
   settingsFile(scope: Scope, context: AdapterContext): string
+  /** Other local files that can hold the rule for the same scope (#236). */
+  settingsFiles?(scope: Scope, context: AdapterContext): string[]
   /** The one rule that lets skills run wl without asking each time. */
   rule: string
   ruleSnippet: string

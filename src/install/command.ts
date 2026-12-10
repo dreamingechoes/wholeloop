@@ -7,6 +7,7 @@ import {
   mkdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import { homedir } from 'node:os'
@@ -42,7 +43,26 @@ export const englishList = (items: string[]) =>
   items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : (items[0] ?? '')
 
 function context(io: Io): AdapterContext {
-  return { home: io.env.HOME || homedir(), env: io.env, root: mainRoot(io.cwd) }
+  return { home: io.env.HOME || homedir(), env: io.env, root: mainRoot(io.cwd), cwd: io.cwd }
+}
+
+function ruleFile(
+  adapter: ClientAdapter,
+  scope: Scope,
+  ctx: AdapterContext,
+  preferred: string,
+): string | undefined {
+  const files = new Set([preferred, ...(adapter.settingsFiles?.(scope, ctx) ?? [])])
+  return [...files].filter((file) => {
+    try {
+      return (
+        statSync(file, { throwIfNoEntry: false })?.isFile() &&
+        adapter.hasRule(readFileSync(file, 'utf8'))
+      )
+    } catch {
+      return false
+    }
+  })[0]
 }
 
 function adapterFor(id: string | undefined, usage: string): ClientAdapter {
@@ -102,6 +122,8 @@ export const installCommand: Command = {
     const dir = adapter.skillsDir(scope, ctx)
     const result = installFiles(dir, adapter.id, VERSION, skillFiles())
     const settings = adapter.settingsFile(scope, ctx)
+    const matchedRule =
+      result.status === 'refused' ? undefined : ruleFile(adapter, scope, ctx, settings)
     const {
       skill,
       args: skillArgs,
@@ -115,6 +137,7 @@ export const installCommand: Command = {
         ...result,
         settings,
         rule: adapter.rule,
+        ...(matchedRule && matchedRule !== settings ? { ruleFile: matchedRule } : {}),
         ...(result.status === 'refused' ? {} : { skill, args: skillArgs }),
         ...(result.status !== 'refused' && adapter.installNotes
           ? { notes: adapter.installNotes }
@@ -137,10 +160,9 @@ export const installCommand: Command = {
         : [`Installed ${names} for ${adapter.label} (${scope} scope).`]
     for (const path of result.kept) lines.push(`Kept your edited ${join(dir, path)}.`)
     // The same test as wl doctor, so the two never disagree about whether the rule is there.
-    const ruled = existsSync(settings) && adapter.hasRule(readFileSync(settings, 'utf8'))
     lines.push(
-      ...(ruled
-        ? [`The rule that lets them run wl is already in ${settings}.`]
+      ...(matchedRule
+        ? [`The rule that lets them run wl is already in ${matchedRule}.`]
         : [
             `To let them run wl without asking each time, add this rule to ${settings}:`,
             `  ${adapter.ruleSnippet}`,
@@ -276,12 +298,12 @@ export const doctorCommand: Command = {
           ].join('; '),
         })
         const settings = adapter.settingsFile(scope, ctx)
-        const ruled = existsSync(settings) && adapter.hasRule(readFileSync(settings, 'utf8'))
+        const matchedRule = ruleFile(adapter, scope, ctx, settings)
         findings.push({
           name: `${adapter.id} ${scope} rule`,
-          ok: ruled,
-          detail: ruled
-            ? `${adapter.rule} in ${settings}`
+          ok: Boolean(matchedRule),
+          detail: matchedRule
+            ? `${adapter.rule} in ${matchedRule}`
             : `add ${adapter.ruleSnippet} to ${settings}`,
         })
       }
