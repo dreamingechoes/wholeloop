@@ -20,11 +20,12 @@ use, apply a workspace permission profile for this repository. Set
 `features.network_proxy = true` in the active configuration and
 `permissions.<name>.network.enabled = true` in the profile, then allow only the hosts the
 commands need. Use either permission profiles or the older sandbox settings for a session.
-See the [Codex rules](https://learn.chatgpt.com/docs/rules) and
+See the [Codex rules](https://learn.chatgpt.com/docs/agent-configuration/rules) and
 [permission profiles](https://learn.chatgpt.com/docs/permissions).
 
 | What needs access | Setting | Checked in |
 | --- | --- | --- |
+| Worktree setup, such as `npm ci` | Allow the package registry's exact host in `network.domains`. Use the registry the repository's package manager actually contacts. | [Permission profiles, configuration spec](https://learn.chatgpt.com/docs/permissions#configuration-spec), network domains and proxy. |
 | Checks that start a local server | Bind the check server to loopback. In its workspace profile, set `network.allow_local_binding = true` and allow only the loopback host it uses in `network.domains`. Keep this profile for checks that need a listener. | [Permission profiles, local and private networks](https://learn.chatgpt.com/docs/permissions#local-and-private-networks). In Codex CLI 0.175.0 on macOS, a loopback listener was refused with the workspace profile and with a loopback allowlist alone. It bound with `allow_local_binding` enabled. |
 | `wl learn` with a production check | Set the exact site host to `"allow"` in `network.domains`. Enable the proxy so the domain rules apply. | [Permission profiles, configuration spec](https://learn.chatgpt.com/docs/permissions#configuration-spec), network domains and proxy. |
 | `wl pr` and `wl release` | Allow the host `gh` uses for the API and the HTTPS origin's host for Git. For GitHub.com those are `api.github.com` and `github.com`. If Git uses SSH and cannot use the proxy, approve the individual Git request. | [Permission profiles, outbound network](https://learn.chatgpt.com/docs/permissions#configuration-spec) and [Codex sandboxing](https://learn.chatgpt.com/docs/sandboxing), command boundaries. |

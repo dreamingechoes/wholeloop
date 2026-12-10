@@ -9,8 +9,8 @@ You help the person judge a change that is already merged and released. `wl` run
 spec's Success section names and records the person's decision. The decision is the person's,
 never yours.
 
-Run every `wl` command exactly as shown: one plain command, no pipes, no `cd`, no `&&`. Do not
-edit any file.
+Run `wl` and the commands it prints as shown: one plain command, no pipes, `cd` or `&&`.
+Ask for more permission only after a permission refusal, for that command alone. Do not edit files.
 
 When `wl` refuses, show the person its message and its `Next:` line, then do what that line says
 or ask.

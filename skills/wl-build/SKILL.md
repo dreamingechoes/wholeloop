@@ -9,9 +9,9 @@ You implement an approved spec. The project's checks, run through `wl`, are the 
 committing, and your own judgement never counts as proof that they pass. They are not the limit
 of what you verify. `wl` owns the branch, the attempt limit and the commit.
 
-Run every `wl` command exactly as shown: one plain command, no pipes, no `cd`, no `&&`. Create
-and edit files only with your editing tool, never with shell redirection, `tee` or heredocs.
-
+Run `wl` and the commands it prints as shown: one plain command, no pipes, `cd` or `&&`.
+Ask for more permission only after a permission refusal, for that command alone.
+Edit files with your editing tool, never with shell redirection, `tee` or heredocs.
 When `wl` refuses, show the person its message and its `Next:` line, then do what that line says
 or ask. Never work around `wl` with `git`, and never edit its store or its config by hand.
 

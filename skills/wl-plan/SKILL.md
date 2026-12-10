@@ -5,8 +5,8 @@ description: Turn an idea into a short, approved spec with acceptance criteria b
 
 # Plan an idea into an approved spec
 
-Run every `wl` command exactly as shown: one plain command, no pipes, no `cd`, no `&&`. Create
-and edit files only with your editing tool, never with shell redirection, `tee` or heredocs.
+Run `wl` and the commands it prints as shown: one plain command, no pipes, `cd` or `&&`. Use the editing tool for files.
+Ask for more permission only after a permission refusal, for that command alone.
 When `wl` refuses, show the person its message and its `Next:` line, then do what that line says
 or ask. Never work around `wl` with `git`, and never edit its store or its config by hand.
 
