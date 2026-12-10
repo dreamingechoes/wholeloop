@@ -1,0 +1,10 @@
+{
+  "env": {},
+  "sessionEnv": { "FIXTURE_SESSION": "fixture-main" },
+  "sessionId": "fixture-main",
+  "paths": {
+    "user": { "skills": "<home>/skills", "settings": "<home>/rules" },
+    "project": { "skills": "<repo>/skills", "settings": "<repo>/rules" }
+  },
+  "records": { "records.sql": { "sqlite": "records.db" } }
+}

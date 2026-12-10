@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { ADAPTERS } from '../../adapters/index.js'
+import { ADAPTERS, DEFAULT_ADAPTER } from '../../adapters/index.js'
 import { run } from '../../src/cli/run.js'
 import type { ClientAdapter } from '../../src/install/adapter.js'
 import { adapterFixture } from '../helpers/adapter-fixture.js'
@@ -18,22 +18,24 @@ async function installed(adapter: ClientAdapter, inSession = true) {
   return f
 }
 
-describe.each([
-  ['claude', '/wl-plan Trim repeated spaces', 'AGENTS.md (present), CLAUDE.md (absent)', 7, '07'],
-  [
-    'codex',
-    '$wl-plan Trim repeated spaces',
-    'AGENTS.override.md (absent), AGENTS.md (present)',
-    8,
-    '08',
-  ],
-] as const)('wl doctor %s', (id, example, guidance, entries, second) => {
-  const adapter = ADAPTERS[id] as ClientAdapter
+describe.each(Object.values(ADAPTERS))('wl doctor $id', (adapter) => {
+  const { id } = adapter
 
   it('pins the targeted report in text and JSON', async () => {
     const f = await installed(adapter)
     const human = f.io()
-    const lastAt = `2026-12-01T10:00:${second}.000Z`
+    const example = adapter.invoke('wl-plan', 'Trim repeated spaces')
+    const guidance = [
+      ...new Set([...(adapter.guidanceOverrides ?? []), 'AGENTS.md', ...adapter.guidanceFiles]),
+    ].map((file) => ({
+      file,
+      present: file === 'AGENTS.md',
+    }))
+    const entries = adapter.readSession?.(f.sessionId, f.context)
+    const lastAt = entries?.at(-1)?.at
+    const records = entries
+      ? { state: 'readable', entries: entries.length, lastAt }
+      : { state: 'unsupported' }
     expect(await run(['doctor', id], human)).toBe(0)
     const lines = human.stdout
       .join('\n')
@@ -43,16 +45,20 @@ describe.each([
       expect.arrayContaining([
         `✓ ${id} project skills not installed`,
         `✓ invocation ${example}`,
-        `✓ guidance ${guidance}`,
-        '✓ session fixture-main (session variable)',
-        `✓ session records ${entries} entries, last at ${lastAt}.`,
+        `✓ guidance ${guidance.map(({ file, present }) => `${file} (${present ? 'present' : 'absent'})`).join(', ')}`,
+        `✓ session ${f.sessionId} (session variable)`,
+        entries
+          ? `✓ session records ${entries.length} entries, last at ${lastAt}.`
+          : '✓ session records The client keeps no readable local record. Cost will show these steps as unknown.',
         'Everything is in place.',
       ]),
     )
     expect(
-      lines.some((line) => line.startsWith(`✓ ${id === 'claude' ? 'codex' : 'claude'} `)),
+      Object.keys(ADAPTERS)
+        .filter((other) => other !== id)
+        .some((other) => lines.some((line) => line.startsWith(`✓ ${other} `))),
     ).toBe(false)
-    expect(lines.includes('Permissions')).toBe(id === 'codex')
+    expect(lines.includes('Permissions')).toBe(Boolean(adapter.installNotes?.length))
     const json = f.io()
     expect(await run(['doctor', id, '--json'], json)).toBe(0)
     const payload = JSON.parse(json.stdout.join(''))
@@ -60,12 +66,9 @@ describe.each([
     expect(payload.client).toMatchObject({
       id,
       invocation: example,
-      guidance: [
-        { file: id === 'claude' ? 'AGENTS.md' : 'AGENTS.override.md', present: id === 'claude' },
-        { file: id === 'claude' ? 'CLAUDE.md' : 'AGENTS.md', present: id === 'codex' },
-      ],
-      session: { id: 'fixture-main', client: id, reason: 'session variable', ignored: [] },
-      records: { state: 'readable', entries, lastAt },
+      guidance,
+      session: { id: f.sessionId, client: id, reason: 'session variable', ignored: [] },
+      records,
       installation: [
         { name: `${id} user`, ok: true },
         { name: `${id} user rule`, ok: true },
@@ -75,20 +78,22 @@ describe.each([
     })
   })
 
-  it('passes outside a session and flags an unreadable session', async () => {
+  it('passes outside a session', async () => {
     const f = await installed(adapter, false)
     const none = f.io()
     expect(await run(['doctor', id], none)).toBe(0)
     expect(none.stdout.join('\n')).toContain(
       `No ${adapter.label} session detected; the rest of the report still applies.`,
     )
-    const session = adapterFixture(adapter)
-    const active = Object.fromEntries(
-      Object.entries(session.env).filter(([, value]) => value === session.sessionId),
-    )
+  })
+
+  it.skipIf(!adapter.readSession)('flags a detected session with unreadable records', async () => {
+    const f = await installed(adapter, false)
     const missing = memoryIo(f.root, {
       ...f.env,
-      ...Object.fromEntries(Object.keys(active).map((key) => [key, 'missing-session'])),
+      ...Object.fromEntries(
+        adapter.environment.sessionVariables.map((key) => [key, 'missing-session']),
+      ),
     })
     expect(await run(['doctor', id], missing)).toBe(1)
     expect(missing.stdout.join('\n')).toMatch(/✗ session records +Cannot read this session/)
@@ -96,8 +101,8 @@ describe.each([
 })
 
 it.each(['unknown-client', 'constructor', ''])('refuses %j as an unknown client', async (id) => {
-  const f = adapterFixture(ADAPTERS.claude as ClientAdapter, false)
+  const f = adapterFixture(DEFAULT_ADAPTER, false)
   const io = f.io()
   expect(await run(['doctor', id], io)).toBe(2)
-  expect(io.stderr.join('\n')).toContain('Name a client: claude, codex.')
+  expect(io.stderr.join('\n')).toContain(`Name a client: ${Object.keys(ADAPTERS).join(', ')}.`)
 })

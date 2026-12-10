@@ -301,7 +301,16 @@ export const doctorCommand: Command = {
       ok: writable,
       detail: writable ? store : `cannot write ${store}`,
     })
-    const session = resolveSession(io.env)
+    const resolved = resolveSession(io.env)
+    const session = resolved && {
+      ...resolved,
+      ignored: resolved.ignored.map((candidate) => ({
+        ...candidate,
+        variables:
+          ADAPTERS[candidate.client]?.environment.sessionVariables.filter((name) => io.env[name]) ??
+          [],
+      })),
+    }
     const targeted = selected ? clientStatus(selected, ctx, session) : null
     if (targeted) findings.push(...targeted.findings)
     const ok = findings.every((finding) => finding.ok)
@@ -343,7 +352,8 @@ export const doctorCommand: Command = {
             ? [
                 `Session: ${session.client ? `${session.client} ${session.id}` : 'unknown'} (${session.reason})`,
                 ...session.ignored.map(
-                  ({ client, id }) => `Ignored: ${client} ${id} (session variable)`,
+                  ({ client, id, variables }) =>
+                    `Ignored: ${client} ${id} (${variables.join(', ') || 'session variable'})`,
                 ),
               ]
             : []),

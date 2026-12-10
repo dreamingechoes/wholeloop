@@ -1,6 +1,7 @@
 // Adapters declare their test paths and environment in the fixture, keeping the suite generic.
 import { mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join, relative, sep } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import type { ClientAdapter, Scope } from '../../src/install/adapter.js'
 import { memoryIo } from './io.js'
 import { tempDir, tempRepo } from './temp.js'
@@ -10,7 +11,7 @@ interface Manifest {
   sessionEnv: Record<string, string>
   sessionId: string
   paths: Record<Scope, { skills: string; settings: string }>
-  records?: Record<string, string>
+  records?: Record<string, string | { sqlite: string }>
 }
 
 export function adapterFixture(adapter: ClientAdapter, inSession = true) {
@@ -25,12 +26,8 @@ export function adapterFixture(adapter: ClientAdapter, inSession = true) {
     }
   }
   const manifest: Manifest = JSON.parse(fixture('fixture.json'))
-  if (adapter.readSession) {
-    for (const log of ['session.jsonl', 'subagent.jsonl']) {
-      fixture(log)
-      if (!manifest.records?.[log]) throw new Error(`Map ${log} in ${folder}/fixture.json.`)
-    }
-  }
+  if (adapter.readSession && !Object.keys(manifest.records ?? {}).length)
+    throw new Error(`Map the native session records in ${folder}/fixture.json.`)
   const withRule = fixture('with-rule.txt')
   const withoutRule = fixture('without-rule.txt')
   const home = tempDir('wl-adapter-home-')
@@ -42,7 +39,7 @@ export function adapterFixture(adapter: ClientAdapter, inSession = true) {
       .replaceAll('<home>', home)
       .replaceAll('<repo>', root)
       .replaceAll('<repo-key>', root.replace(/[^a-zA-Z0-9]/g, '-'))
-  const env = {
+  const env: NodeJS.ProcessEnv = {
     ...Object.fromEntries(
       Object.entries(manifest.env).map(([name, value]) => [name, substitute(value)]),
     ),
@@ -53,12 +50,21 @@ export function adapterFixture(adapter: ClientAdapter, inSession = true) {
   }
   const context = { home, root, env }
   for (const [source, target] of Object.entries(manifest.records ?? {})) {
-    const file = join(home, substitute(target))
+    const file = join(home, substitute(typeof target === 'string' ? target : target.sqlite))
     const path = relative(home, file)
     if (path === '..' || path.startsWith(`..${sep}`))
       throw new Error(`Fixture ${source} leaves the temporary home.`)
     mkdirSync(dirname(file), { recursive: true })
-    writeFileSync(file, substitute(fixture(source)))
+    const content = substitute(fixture(source))
+    if (typeof target === 'string') writeFileSync(file, content)
+    else {
+      const database = new DatabaseSync(file)
+      try {
+        database.exec(content)
+      } finally {
+        database.close()
+      }
+    }
     const written = new Date('2026-12-01T10:00:10Z')
     utimesSync(file, written, written)
   }
@@ -72,6 +78,7 @@ export function adapterFixture(adapter: ClientAdapter, inSession = true) {
     withRule,
     withoutRule,
     env,
+    sessionEnv: manifest.sessionEnv,
     root,
     sessionId: manifest.sessionId,
     io: () => memoryIo(root, env),

@@ -37,6 +37,10 @@ export const codex: ClientAdapter = {
   guidanceFiles: ['AGENTS.override.md'],
   guidanceOverrides: ['AGENTS.override.md'],
   session: (env) => env.CODEX_THREAD_ID || null,
+  environment: {
+    sessionVariables: ['CODEX_THREAD_ID'],
+    configVariables: ['CODEX_HOME'],
+  },
   processNames: ['codex'],
   readSession: (id, context) => readSession(configDir(context), id),
   findSessions: (root, from, to, context) => findSessions(configDir(context), root, from, to),

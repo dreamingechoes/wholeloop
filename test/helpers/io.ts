@@ -1,6 +1,7 @@
 // An in-memory Io for running commands in tests without the real process.
 
 import { delimiter, dirname, join } from 'node:path'
+import { ADAPTERS } from '../../adapters/index.js'
 import type { Io } from '../../src/cli/io.js'
 import { tempDir } from './temp.js'
 
@@ -10,20 +11,21 @@ export interface MemoryIo extends Io {
 }
 
 const fixtureHome = tempDir('wl-clients-')
-const fixtureClients = {
-  HOME: fixtureHome,
-  CLAUDE_CONFIG_DIR: join(fixtureHome, 'claude'),
-  CODEX_HOME: join(fixtureHome, 'codex'),
+function fixtureClients(home: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { HOME: home }
+  for (const { environment } of Object.values(ADAPTERS)) {
+    for (const name of environment.configVariables) env[name] = join(home, name.toLowerCase())
+    for (const name of environment.sessionVariables) env[name] = undefined
+  }
+  return env
 }
 
-export function isolatedClientEnv(): NodeJS.ProcessEnv {
+export function isolatedClientEnv(inherited = process.env): NodeJS.ProcessEnv {
   return {
-    ...process.env,
-    ...fixtureClients,
+    ...inherited,
+    ...fixtureClients(fixtureHome),
     // A package-manager shim can rely on the real home. Use the running Node installation.
-    PATH: [dirname(process.execPath), process.env.PATH].filter(Boolean).join(delimiter),
-    CLAUDE_CODE_SESSION_ID: undefined,
-    CODEX_THREAD_ID: undefined,
+    PATH: [dirname(process.execPath), inherited.PATH].filter(Boolean).join(delimiter),
   }
 }
 
@@ -32,7 +34,7 @@ export function memoryIo(cwd = process.cwd(), env: NodeJS.ProcessEnv = {}): Memo
   const stderr: string[] = []
   return {
     cwd,
-    env: env.HOME ? env : { ...fixtureClients, ...env },
+    env: env.HOME ? env : { ...fixtureClients(fixtureHome), ...env },
     stdout,
     stderr,
     out: (text) => {
