@@ -1,0 +1,23 @@
+{
+  "env": {
+    "CLAUDE_CONFIG_DIR": "<home>/config"
+  },
+  "sessionEnv": {
+    "CLAUDE_CODE_SESSION_ID": "fixture-main"
+  },
+  "sessionId": "fixture-main",
+  "paths": {
+    "user": {
+      "skills": "<home>/config/skills",
+      "settings": "<home>/config/settings.json"
+    },
+    "project": {
+      "skills": "<repo>/.claude/skills",
+      "settings": "<repo>/.claude/settings.local.json"
+    }
+  },
+  "records": {
+    "session.jsonl": "config/projects/<repo-key>/fixture-main.jsonl",
+    "subagent.jsonl": "config/projects/<repo-key>/fixture-main/subagents/reviewer.jsonl"
+  }
+}

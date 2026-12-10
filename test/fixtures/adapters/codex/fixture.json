@@ -1,0 +1,23 @@
+{
+  "env": {
+    "CODEX_HOME": "<home>/config"
+  },
+  "sessionEnv": {
+    "CODEX_THREAD_ID": "fixture-main"
+  },
+  "sessionId": "fixture-main",
+  "paths": {
+    "user": {
+      "skills": "<home>/.agents/skills",
+      "settings": "<home>/config/rules/default.rules"
+    },
+    "project": {
+      "skills": "<repo>/.agents/skills",
+      "settings": "<repo>/.codex/rules/default.rules"
+    }
+  },
+  "records": {
+    "session.jsonl": "config/sessions/2026/12/01/rollout-main.jsonl",
+    "subagent.jsonl": "config/sessions/2026/12/01/rollout-reviewer.jsonl"
+  }
+}
