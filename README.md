@@ -74,11 +74,10 @@ for the current session, or for the only client installed when you run them from
    warning, when nobody did. Scripts kept with the spec are named by what they are, since the
    work folder is not committed, and criteria verified by one run of the same command are listed
    one per line under it. It also says what the repository needs before the next change,
-   with the exact commands: leaving the merged branch, pulling the default branch, and removing
-   the merged branch from origin, after the build's worktree when it is still there. A squash merge leaves the local branch's commits outside the
-   default branch, so `git branch -d` refuses it; when the branch holds nothing beyond what the
-   build recorded, `wl release` gives `git branch -D`, and otherwise it lists the extra commits
-   to look at first. It never merges, tags, deploys, switches, pulls or deletes anything itself.
+   with the exact commands: leaving the merged branch, pulling the default branch, cleaning up
+   the local build with `wl clean <slug>`, and removing the branch from origin. When the local
+   branch has commits beyond the merge, release names them. Release records the merge and
+   leaves the cleanup for you to request.
    When the pull request was closed without being merged, it records that instead and exits with
    1, so `wl next` and `wl status` stop waiting for it; a later merge is still recorded.
 6. Once the change has had time to show its effect, `/wl-learn <slug>` checks what the spec's
@@ -122,9 +121,9 @@ for the current session, or for the only client installed when you run them from
 
    `wl status` shows the latest run of each slug and says how many earlier runs it left out.
    `wl status --all` lists the full history across repositories. `--json` keeps the full history
-   in its scope and marks earlier runs with `replaced: true`. `wl status` and `wl doctor` also
-   name leftover worktrees under `.wholeloop/worktrees/`, with a `git worktree remove` command
-   for each. Review the worktree before running its command.
+   in its scope and marks earlier runs with `replaced: true`. `wl status` names leftover
+   worktrees under `.wholeloop/worktrees/` and offers `wl clean` for the ones a merged or
+   dropped run owns. Review a leftover without a recorded owner before removing it.
 
    `wl cost <slug>` shows what each step of a run cost: plan, each approved revision, build,
    each follow-up, release, learn and drop, with the time, the person's messages,
@@ -148,13 +147,19 @@ When you decide to stop a piece of work before it merges, run `wl drop <slug> "<
 run stays in the record as `dropped`, with its reason in `wl status`, and `wl next` skips it.
 Its recorded checks remain evidence for `wl lessons`. Dropping it does not count as a check failure.
 
-`wl drop` prints the commands for the worktree, local branch, draft pull request and remote
-branch it finds. If the worktree has uncommitted or untracked files, it names up to five and
-prints `git worktree remove --force`. Release and status use the same warning and command.
-Review what the worktree and branches hold before running the commands from the
-repository root. Run `wl drop` again to see what remains. With `--json`, the commands are under
-`cleanup`. If the change has already merged, use `/wl-learn` to record a remove decision and start
-a new plan with `--after`.
+`wl drop` prints `wl clean` for the local build and separate commands for the draft pull
+request and remote branch it finds. Run `wl drop` again to see what remains. With `--json`, the
+commands are under `cleanup`. If the change has already merged, use `/wl-learn` to record a
+remove decision and start a new plan with `--after`.
+
+## Cleaning up a build
+
+After a merge or a drop, run `wl clean <slug>` from the main checkout. It removes the worktree
+and then the local branch. If the worktree holds uncommitted or untracked files, the command
+names up to five and stops. Review them before using `wl clean <slug> --discard`. The command
+reports what it removed and what it kept. A branch with commits beyond the merge, or checked
+out elsewhere, is kept. Your checkout and the remote branch stay in place. `--json` returns
+`removed` and `kept`; running the command again reports what remains.
 
 ## Specs
 
@@ -291,7 +296,9 @@ wl --version
 ```
 
 Install the shared skills with `wl install claude` or `wl install codex`. Use `--scope project` to
-install for one repository. The command shows where to add the client rule. `wl doctor` reports
+install for one repository. The command shows where to add the client rule, and for Codex it
+lists the [sandbox settings for the steps that need network or a local port](adapters/codex/README.md#sandbox-permissions).
+`wl doctor` reports
 the current session and how it identified it. When one client starts another, the nearest
 recognised client process wins and doctor lists the other session variables it ignored. If
 neither process can be identified, events carry no session and `wl cost` falls back to time.

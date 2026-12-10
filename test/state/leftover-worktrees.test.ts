@@ -50,10 +50,14 @@ describe('leftover worktrees', () => {
     tree('other-worktree', 'other')
     mkdirSync(join(repo, ROOT, 'loose-directory'))
 
-    const expected = [
+    const expected: { path: string; command: string; clean?: string }[] = [
       ...ended.map(([phase]) => {
         const path = `${ROOT}/${phase}-slice`
-        return { path, command: `git worktree remove ${path}` }
+        return {
+          path,
+          command: `git worktree remove ${path}`,
+          ...(phase === 'closed' ? {} : { clean: `wl clean ${phase}-slice` }),
+        }
       }),
       { path: orphan, command: `git worktree remove '${orphan}'` },
     ]
@@ -66,7 +70,14 @@ describe('leftover worktrees', () => {
           .split('\n')
           .filter((line) => line.startsWith('Leftover worktree '))
           .sort(),
-      ).toEqual(expected.map(({ path, command }) => `Leftover worktree ${path}: ${command}`).sort())
+      ).toEqual(
+        expected
+          .map(
+            ({ path, command, clean }) =>
+              `Leftover worktree ${path}: ${cmd === 'doctor' ? command : (clean ?? 'review it before removing it.')}`,
+          )
+          .sort(),
+      )
       const json = memoryIo(repo, env)
       await run([cmd, '--json'], json)
       const leftovers = JSON.parse(json.stdout.join('')).leftoverWorktrees as {
@@ -83,7 +94,7 @@ describe('leftover worktrees', () => {
     expect(await run(['status'], inside)).toBe(0)
     const path = join(repo, orphan)
     expect(inside.stdout.join('\n')).toContain(
-      `Leftover worktree ${path}: git worktree remove '${path}'`,
+      `Leftover worktree ${path}: review it before removing it.`,
     )
   })
 
@@ -93,6 +104,6 @@ describe('leftover worktrees', () => {
     sh(repo, 'git', ['worktree', 'add', '--quiet', '--detach', path])
     const io = memoryIo(repo, { WHOLELOOP_HOME: tempDir() })
     expect(await run(['status'], io)).toBe(0)
-    expect(io.stdout).toContain(`Leftover worktree ${path}: git worktree remove ${path}`)
+    expect(io.stdout).toContain(`Leftover worktree ${path}: review it before removing it.`)
   })
 })

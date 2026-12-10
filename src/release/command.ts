@@ -1,10 +1,9 @@
 // wl release <slug>: record that the build's pull request was merged, and write release notes from
 // what wl recorded (#89). It reads the merge; it never merges, tags or deploys anything (#88).
 
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import { loadRun } from '../build/context.js'
 import { chainOn } from '../check/config.js'
+import { buildWorktree, unmergedCommits } from '../clean/repository.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT } from '../cli/errors.js'
@@ -15,20 +14,23 @@ import { parseSpec } from '../plan/spec.js'
 import { gh, requireGh } from '../shared/gh.js'
 import {
   commitsBehind,
-  commitsBeyond,
   currentBranch,
   defaultBranch,
   fetchBranch,
   git,
   remoteHasBranch,
-  uncommittedPaths,
 } from '../shared/git.js'
 import { followNext } from '../state/next.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile, writeRunFile } from '../state/store.js'
 import { releaseNotes } from './notes.js'
-import { localBranch, type RepositoryState, repositoryLines } from './repository.js'
+import {
+  localBranch,
+  type RepositoryState,
+  repositoryClean,
+  repositoryLines,
+} from './repository.js'
 import { confirmations } from './review.js'
 
 const USAGE = 'wl release <slug> [--json]'
@@ -39,6 +41,7 @@ interface PullRequestView {
   url: string
   mergedAt: string | null
   mergeCommit: { oid: string } | null
+  headRefOid?: string
   // Absent from older gh output or a fake; the reviewer's boxes are then unknown (#98).
   body?: string | null
 }
@@ -64,30 +67,24 @@ function earlierRelease(store: string, run: RunState) {
  */
 function repositoryState(
   root: string,
-  branch: string,
-  last: string | null,
-  worktree: string | null,
+  run: RunState,
+  merge: NonNullable<RunState['merge']>,
   cwd: string,
 ): RepositoryState {
+  const branch = run.branch ?? ''
+  const worktree = buildWorktree(root, run)
   const base = defaultBranch(root)
   fetchBranch(root, base)
   return {
-    worktree:
-      worktree && existsSync(join(root, worktree))
-        ? cwd === root
-          ? worktree
-          : join(root, worktree)
-        : null,
-    worktreeUncommitted:
-      worktree && existsSync(join(root, worktree))
-        ? [...new Set(uncommittedPaths(join(root, worktree)))]
-        : [],
+    slug: run.slug,
+    worktree: worktree ? (cwd === root ? worktree.name : worktree.path) : null,
+    worktreeUncommitted: worktree?.uncommitted ?? [],
     current: currentBranch(root),
     branch,
     base,
     behind: commitsBehind(root, base),
     remoteBranch: branch ? remoteHasBranch(root, branch) : null,
-    localBeyond: branch && last ? commitsBeyond(root, branch, last) : null,
+    localBeyond: branch ? unmergedCommits(root, branch, merge) : null,
   }
 }
 
@@ -123,7 +120,7 @@ export const releaseCommand: Command = {
           'view',
           String(run.pr.number),
           '--json',
-          'state,title,url,mergedAt,mergeCommit,body',
+          'state,title,url,mergedAt,mergeCommit,body,headRefOid',
         ]),
       ) as PullRequestView
     } catch (error) {
@@ -163,6 +160,7 @@ export const releaseCommand: Command = {
         `ask the person to merge it, then run wl release ${run.slug}.`,
       )
     const merge = { commit: view.mergeCommit.oid, at: view.mergedAt }
+    const head = view.headRefOid || run.pr.head
     const open = (run.lastCheck?.criteria ?? []).filter((item) => item.status !== 'passed')
     const reviewed = confirmations(open, typeof view.body === 'string' ? view.body : null)
     const confirmed = reviewed.filter((item) => item.confirmed).map((item) => item.text)
@@ -174,6 +172,7 @@ export const releaseCommand: Command = {
         number: run.pr.number,
         commit: merge.commit,
         mergedAt: merge.at,
+        ...(head ? { head } : {}),
         confirmed,
       })
     const specText = readRunFile(store, run.id, 'spec.md') ?? ''
@@ -199,11 +198,11 @@ export const releaseCommand: Command = {
     writeRunFile(store, run.id, 'release.md', notes)
     const repository = repositoryState(
       root,
-      run.branch ?? '',
-      run.buildCommits.at(-1) ?? run.commit,
-      run.worktree,
+      run,
+      run.merge ?? { ...merge, ...(head ? { head } : {}) },
       io.cwd,
     )
+    const clean = repositoryClean(repository)
     const invoke = skillInvoker(io.env, root)
     const { skill, args: skillArgs } = invoke('wl-learn', run.slug)
     if (values.json)
@@ -219,6 +218,7 @@ export const releaseCommand: Command = {
           behind: repository.behind,
           remoteBranch: repository.remoteBranch,
           localBranch: localBranch(repository),
+          ...(clean ? { clean } : {}),
         },
         notes,
         ...(!run.partOf && !run.lesson ? { skill, args: skillArgs } : {}),

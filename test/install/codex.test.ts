@@ -25,7 +25,17 @@ describe.each(['user', 'project'] as const)('wl install codex --scope %s', (scop
     const installed = io()
     expect(await run(args, installed)).toBe(0)
     expect(installed.stdout.join('\n')).toContain(codex.ruleSnippet)
+    expect(installed.stdout.join('\n').split('\n').slice(-6)).toEqual([
+      'Codex sandbox: approve individual requests or use a workspace permission profile.',
+      '  Set features.network_proxy = true in config and network.enabled = true in the profile.',
+      '  Checks that start a server: use network.allow_local_binding = true and allow only the loopback host in network.domains.',
+      '  wl learn against a live site: allow only that site’s host in network.domains.',
+      '  wl pr and wl release: allow only the GitHub API and HTTPS origin hosts in network.domains.',
+      '  See adapters/codex/README.md for the settings and their scope.',
+    ])
     expect(existsSync(settings)).toBe(false)
+    expect(existsSync(join(config, 'config.toml'))).toBe(false)
+    expect(existsSync(join(repo, '.codex', 'config.toml'))).toBe(false)
     for (const [name, files] of Object.entries(SKILLS))
       for (const [file, content] of Object.entries(files))
         expect(readFileSync(join(skills, name, file), 'utf8')).toBe(content)

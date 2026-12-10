@@ -66,7 +66,8 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    When `wl pr` points to `wl next`, run it and follow a command only if it says `Follow it now.` Name other sessions' work only from its output.
 
 Once the person merges the pull request, `wl release <slug>` records the merge and prints the
-release notes. Pass on every cleanup command it printed and its `Next:` line. Leave Success checks to learn.
+notes. Pass on all cleanup commands and its `Next:` line. Leave Success checks to learn.
+Run `wl clean <slug>` only when the person asks to clean up. Ask before adding `--discard`.
 
 To follow up a committed build, such as after a review, run `wl build start <slug>` again: it
 reopens the build on its branch. Then go through steps 3 to 6, and `wl pr <slug>` pushes the

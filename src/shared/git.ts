@@ -173,9 +173,20 @@ export function remoteHasBranch(root: string, branch: string): boolean | null {
  * The commits a local branch has beyond a commit, as "sha subject" lines, newest first; null when
  * the branch does not exist here.
  */
-export function commitsBeyond(root: string, branch: string, commit: string): string[] | null {
+export function commitsBeyond(
+  root: string,
+  branch: string,
+  commits: readonly string[],
+): string[] | null {
   if (!branchExists(root, branch)) return null
-  const log = git(root, ['log', '--format=%h %s', `${commit}..refs/heads/${branch}`])
+  const log = git(root, [
+    'log',
+    '--format=%h %s',
+    `refs/heads/${branch}`,
+    '--not',
+    ...commits,
+    '--',
+  ])
   return log ? log.split('\n') : []
 }
 
