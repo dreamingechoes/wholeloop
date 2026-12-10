@@ -57,7 +57,7 @@ function show(io: Io, root: string, config: Config | null, json: boolean | undef
       `Settings (${CONFIG_PATH}):`,
       ...settings.map(
         ({ key, value, source }) =>
-          `  ${key.padEnd(width)}  ${value}${source === 'default' ? '  (default)' : ''}`,
+          `  ${key.padEnd(width)}  ${value === '' ? 'unset' : value}${source === 'default' ? '  (default)' : ''}`,
       ),
       setup
         ? `Setup for a new worktree: ${setup.command}${setup.source === 'declared' ? '' : `, detected from ${setup.source}`}.`

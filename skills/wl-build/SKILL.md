@@ -60,13 +60,13 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
    `wl build commit <slug> --message "<type>(<scope>): <description>" --why "<paragraph>"`
 
-   With `Approvals: spec` or `none`, open the pull request with `wl pr <slug>` and show it so the
-   person can open the preview. Stop there without polling checks. Otherwise offer `wl pr <slug>`, adding
-   `--ready` when they want it ready for review; on an open draft, it marks it ready.
-   If `wl pr` points to `wl next`, run it and relay its output. Offer `wl-review` in a new session.
+   With `Approvals: spec` or `none`, run `wl pr <slug>`. Otherwise offer it, with `--ready` if asked.
+   After `wl pr`, show the PR. If the spec has Success checks, run `wl learn <slug> --rehearse`.
+   Let it wait. Show failed spec lines, then after approval edit, run `wl plan approve <slug>` and rehearse again.
+   Relay any `wl next` output that `wl pr` points to, and offer `wl-review` in a new session.
 
 Once the person merges the pull request, `wl release <slug>` records the merge and prints the
-notes. Pass on all cleanup commands and its `Next:` line. Leave Success checks to learn.
+notes. Pass on all cleanup commands and its `Next:` line. Leave production checks to learn.
 Run `wl clean <slug>` only when the person asks to clean up. Ask before adding `--discard`.
 
 To follow up a committed build, such as after a review, run `wl build start <slug>` again: it
@@ -77,4 +77,4 @@ follow-up to the open pull request.
 
 - Do not say the change works, passes or is done unless `wl build finish` says so.
 - Do not commit, push or switch branches yourself; `wl` does that.
-- Do not edit the spec. If it is wrong or incomplete, stop and show the person what has to change. Once they agree, correct it, run `wl plan approve <slug>` and carry on with the build.
+- When the spec needs a change, show it to the person first. Edit and reapprove it once they agree.

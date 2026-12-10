@@ -2,7 +2,7 @@
 // before the merged code reaches production (#216).
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
-import { gh } from '../shared/gh.js'
+import { gh, pullRequestRepo } from '../shared/gh.js'
 
 type State = 'pending' | 'failed' | 'completed' | 'absent' | 'unknown'
 export interface Deployment {
@@ -33,9 +33,9 @@ export function readDeployment(
   })
   if (!pr) return result('absent')
   try {
-    const url = new URL(pr)
-    const repo = /^\/([\w.-]+\/[\w.-]+)\/pull\/\d+\/?$/.exec(url.pathname)?.[1]
-    if (!repo || !/^https?:$/.test(url.protocol)) return result('unknown')
+    const target = pullRequestRepo(pr)
+    if (!target) return result('unknown')
+    const { repo, hostname } = target
     const endpoint = `repos/${repo}/commits/${encodeURIComponent(commit)}`
     const page = <T>(path: string): T[] => {
       const remaining = deadline - Date.now()
@@ -44,7 +44,7 @@ export function readDeployment(
         gh(
           root,
           env,
-          ['api', `${endpoint}/${path}`, '--hostname', url.hostname, '--paginate', '--slurp'],
+          ['api', `${endpoint}/${path}`, '--hostname', hostname, '--paginate', '--slurp'],
           Math.min(8000, remaining),
         ),
       ) as T[]
@@ -67,6 +67,20 @@ export function readDeployment(
   } catch {
     return result('unknown')
   }
+}
+
+export async function pollDeployment<T>(
+  read: (deadline: number) => T,
+  finished: (result: T) => boolean,
+): Promise<T | null> {
+  const deadline = Date.now() + 10 * 60 * 1000
+  for (let remaining = deadline - Date.now(); remaining > 0; remaining = deadline - Date.now()) {
+    await new Promise<void>((done) => setTimeout(done, Math.min(15_000, remaining)))
+    if (Date.now() >= deadline) break
+    const result = read(deadline)
+    if (finished(result)) return result
+  }
+  return null
 }
 
 export function deploymentLine({ commit, state, contexts }: Deployment): string {
@@ -93,17 +107,16 @@ export async function awaitDeployment(
   slug: string,
   json: boolean,
 ): Promise<Deployment> {
-  let deployment = readDeployment(root, io.env, commit, pr)
+  const deployment = readDeployment(root, io.env, commit, pr)
   if (deployment.state !== 'pending') return deployment
   if (!json) io.out(`${deploymentLine(deployment)}. Waiting up to 10 minutes.`)
-  const deadline = Date.now() + 10 * 60 * 1000
-  for (let remaining = deadline - Date.now(); remaining > 0; remaining = deadline - Date.now()) {
-    await new Promise<void>((done) => setTimeout(done, Math.min(15_000, remaining)))
-    deployment = readDeployment(root, io.env, commit, pr, deadline)
-    if (deployment.state === 'completed' || deployment.state === 'failed') {
-      if (!json) io.out(`Finished waiting for deployment of ${commit.slice(0, 7)}.`)
-      return deployment
-    }
+  const finished = await pollDeployment(
+    (deadline) => readDeployment(root, io.env, commit, pr, deadline),
+    (result) => result.state === 'completed' || result.state === 'failed',
+  )
+  if (finished) {
+    if (!json) io.out(`Finished waiting for deployment of ${commit.slice(0, 7)}.`)
+    return finished
   }
   throw new CliError(
     `Timed out waiting for deployment of ${commit.slice(0, 7)}. Success checks did not run.`,

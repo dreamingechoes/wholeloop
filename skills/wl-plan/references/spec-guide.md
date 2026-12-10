@@ -100,10 +100,10 @@ Add a criterion only when the change touches the area. Give a number when there 
 
 Propose a `## Success` checklist for any change a user, reader or customer will notice, before
 Out of scope: one to three `- [ ]` lines in the same `checked by` forms, saying how to tell after
-release whether it worked. `wl learn` runs them once released, and the person decides whether to
-keep the change, or drops the section. Refactors, internal fixes and tooling need none; when a
-visible change has none, say why under Out of scope. A command that fetches a live page follows
-redirects and fails on HTTP errors, as in `curl -fsSL <url>`, and matches text only the change adds.
+release whether it worked. Use the production origin so the command can be rehearsed on the preview.
+For a visible change with no Success check, say why under Out of scope. When fetching HTML,
+remove markup comments before matching rendered text, or match an attribute or URL the change adds.
+For example, fetch the archive with `curl -fsSL <url>` and check for the new `href="/topics"`.
 
 ## Out of scope
 

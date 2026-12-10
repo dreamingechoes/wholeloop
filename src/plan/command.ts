@@ -43,7 +43,13 @@ import {
   typeProblem,
 } from './naming.js'
 import { revisionProblems, sliceChanges } from './revise-initiative.js'
-import { approvalProblems, bodyHash, parseSpec, withFrontMatter } from './spec.js'
+import {
+  approvalProblems,
+  bodyHash,
+  bodyWithoutSuccess,
+  parseSpec,
+  withFrontMatter,
+} from './spec.js'
 import { initiativePath, specPath, WORK_DIR, workDir } from './workspace.js'
 
 const START_USAGE =
@@ -583,11 +589,24 @@ async function approve(args: string[], io: Io): Promise<number> {
   const workType = isWorkType(declaredType) ? declaredType : run.workType
   const declaredIssue = spec.frontMatter.issue
   const issue = declaredIssue === undefined ? run.issue : parseIssue(declaredIssue)
+  const priorText = run.phase === 'in review' ? readRunFile(store, run.id, 'spec.md') : null
+  const prior = priorText ? parseSpec(priorText) : null
+  const successOnly =
+    prior !== null &&
+    bodyHash(prior) === run.specHash &&
+    bodyWithoutSuccess(prior) === bodyWithoutSuccess(spec) &&
+    workType === run.workType &&
+    issue === run.issue
   // Nothing needs the person between approval and the draft pull request, so with chain on the
   // build starts in the same turn (#140); the approvals setting still decides where it stops.
   const chain = chainOn(root)
   const { skill, args: skillArgs, command } = skillInvoker(io.env, root)('wl-build', slug)
-  const next = chain ? `Next: build it now with ${command}.` : `Next: ${command}`
+  const retry = `Next: wl learn ${slug} --rehearse`
+  const next = successOnly
+    ? retry
+    : chain
+      ? `Next: build it now with ${command}.`
+      : `Next: ${command}`
   if (run.specHash === hash && workType === run.workType && issue === run.issue) {
     if (values.json)
       printJson(io, 'wholeloop/plan-approve@1', {
@@ -596,8 +615,7 @@ async function approve(args: string[], io: Io): Promise<number> {
         hash,
         changed: false,
         chain,
-        skill,
-        args: skillArgs,
+        ...(successOnly ? { successOnly, next: retry } : { skill, args: skillArgs }),
       })
     else io.out(`${slug} is already approved. ${next}`)
     return EXIT.ok
@@ -607,7 +625,13 @@ async function approve(args: string[], io: Io): Promise<number> {
     approved: new Date().toISOString().slice(0, 10),
   })
   writeFileSync(file, approvedText)
-  appendEvent(store, run.id, root, { type: 'plan.approved', hash, workType, issue })
+  appendEvent(store, run.id, root, {
+    type: 'plan.approved',
+    hash,
+    workType,
+    issue,
+    ...(successOnly ? { successOnly } : {}),
+  })
   writeRunFile(store, run.id, 'spec.md', approvedText)
   const duringBuild = isUncommittedBuild(run)
   if (values.json)
@@ -617,8 +641,13 @@ async function approve(args: string[], io: Io): Promise<number> {
       hash,
       changed: true,
       chain,
-      ...(duringBuild ? { duringBuild } : { skill, args: skillArgs }),
+      ...(successOnly
+        ? { successOnly, next: retry }
+        : duringBuild
+          ? { duringBuild }
+          : { skill, args: skillArgs }),
     })
+  else if (successOnly) io.out(`Approved the updated Success checks for ${slug}. ${retry}`)
   else if (duringBuild)
     io.out(
       `Approved ${slug} again during its build. Next: carry on with the build; wl check --for ${slug} checks the new criteria.`,

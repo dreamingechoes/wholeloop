@@ -156,7 +156,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         // so reaching the limit still blocks the run (#174).
         if (isUncommittedBuild(state)) {
           if (state.specHash !== event.hash && state.lastCheck?.passed) state.lastCheck = null
-        } else state.phase = 'approved'
+        } else if (!event.successOnly) state.phase = 'approved'
         state.specHash = event.hash
         state.workType = event.workType ?? state.workType
         state.issue = event.issue === undefined ? state.issue : event.issue
