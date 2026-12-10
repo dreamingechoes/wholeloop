@@ -1,5 +1,5 @@
 // OpenCode separates skill and database paths, so the session reader follows the data directory.
-import { isAbsolute, join } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { AdapterContext, ClientAdapter } from '../../src/install/adapter.js'
 import { hasRule } from './rules.js'
 import { findSessions, readSession } from './sessions.js'
@@ -20,6 +20,27 @@ const projectRoot = ({ root }: AdapterContext) => {
 }
 
 const RULE = '{"action":"shell","resource":"wl *","effect":"allow"}'
+const settingsIn = (dir: string) => [join(dir, 'opencode.json'), join(dir, 'opencode.jsonc')]
+const customSettings = ({ env, cwd, root }: AdapterContext): string | null => {
+  const file = env.OPENCODE_CONFIG
+  if (!file) return null
+  if (isAbsolute(file)) return file
+  const from = cwd ?? root
+  return from ? resolve(from, file) : null
+}
+
+function projectSettings(context: AdapterContext): string[] {
+  const root = projectRoot(context)
+  const dirs = [root]
+  const cwd = context.cwd
+  if (cwd) {
+    const path = relative(root, cwd)
+    if (path && path !== '..' && !path.startsWith(`..${sep}`)) {
+      for (let dir = join(root, path); dir !== root; dir = dirname(dir)) dirs.push(dir)
+    }
+  }
+  return [...dirs.flatMap(settingsIn), ...dirs.flatMap((dir) => settingsIn(join(dir, '.opencode')))]
+}
 
 export const opencode: ClientAdapter = {
   id: 'opencode',
@@ -28,14 +49,12 @@ export const opencode: ClientAdapter = {
   invoke: (skill, args) => `@${skill}${args ? ` ${args}` : ''}`,
   skillsDir: (scope, context) =>
     join(scope === 'user' ? configDir(context) : join(projectRoot(context), '.opencode'), 'skills'),
-  settingsFile: (scope, context) => {
-    // A custom config file selected by absolute path replaces the user settings file.
-    if (scope === 'user' && context.env.OPENCODE_CONFIG && isAbsolute(context.env.OPENCODE_CONFIG))
-      return context.env.OPENCODE_CONFIG
-    return scope === 'user'
-      ? join(configDir(context), 'opencode.json')
-      : join(projectRoot(context), 'opencode.json')
-  },
+  settingsFile: (scope, context) =>
+    scope === 'user'
+      ? (customSettings(context) ?? join(configDir(context), 'opencode.json'))
+      : join(projectRoot(context), 'opencode.json'),
+  settingsFiles: (scope, context) =>
+    scope === 'user' ? settingsIn(configDir(context)) : projectSettings(context),
   rule: RULE,
   ruleSnippet: `{ "permissions": [${RULE}] }`,
   installNotes: [

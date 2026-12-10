@@ -1,4 +1,5 @@
 // Codex discovers skills separately from its configuration and rollout files (#191, #192).
+import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AdapterContext, ClientAdapter } from '../../src/install/adapter.js'
 import { findSessions, readSession } from './sessions.js'
@@ -10,6 +11,8 @@ const projectRoot = ({ root }: AdapterContext) => {
 }
 
 const RULE = 'prefix_rule(pattern = ["wl"], decision = "allow")'
+const rulesDir = (scope: 'user' | 'project', context: AdapterContext) =>
+  join(scope === 'user' ? configDir(context) : join(projectRoot(context), '.codex'), 'rules')
 
 export const codex: ClientAdapter = {
   id: 'codex',
@@ -17,12 +20,21 @@ export const codex: ClientAdapter = {
   invoke: (skill, args) => `$${skill}${args ? ` ${args}` : ''}`,
   skillsDir: (scope, context) =>
     join(scope === 'user' ? context.home : projectRoot(context), '.agents', 'skills'),
-  settingsFile: (scope, context) =>
-    join(
-      scope === 'user' ? configDir(context) : join(projectRoot(context), '.codex'),
-      'rules',
-      'default.rules',
-    ),
+  settingsFile: (scope, context) => join(rulesDir(scope, context), 'default.rules'),
+  settingsFiles(scope, context) {
+    const dir = rulesDir(scope, context)
+    try {
+      return readdirSync(dir, { withFileTypes: true })
+        .filter(
+          (entry) => (entry.isFile() || entry.isSymbolicLink()) && entry.name.endsWith('.rules'),
+        )
+        .map((entry) => join(dir, entry.name))
+        .sort()
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+      throw error
+    }
+  },
   rule: RULE,
   ruleSnippet: RULE,
   installNotes: [

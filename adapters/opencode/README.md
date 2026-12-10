@@ -10,7 +10,7 @@ since OpenCode 1.14.
 | --- | --- | --- |
 | Skills | User skills live in the configuration directory's skills folder. The configuration directory is `OPENCODE_CONFIG_DIR`, then `$XDG_CONFIG_HOME/opencode`, then `~/.config/opencode`. Project skills are in `.opencode/skills`, with a `SKILL.md` in each skill folder. | [Skill discovery](https://opencode.ai/docs/skills/) and `opencode debug paths` with both configuration overrides. |
 | Invocation | Use a mention such as `@wl-plan Trim names`. The mention and its arguments are prompt text. | [Skill loading](https://opencode.ai/docs/skills/) and the M16 rollout, which retained the text and recorded a skill load for `wl-plan`. |
-| Rule | The v2 `permissions` list accepts a shell rule with resource `wl *` and effect allow. The installer shows `opencode.json` at user or project scope. The reader accepts `JSONC` and recognises the legacy `permission.bash` spelling. | [Permissions](https://opencode.ai/docs/permissions/) and the [configuration schema](https://opencode.ai/config.json). |
+| Rule | The v2 `permissions` list accepts a shell rule with resource `wl *` and effect allow. Install suggests `opencode.json` or the explicit user file in `OPENCODE_CONFIG`. It also checks `opencode.jsonc` and the files under `.opencode/` at project scope. The reader recognises the legacy `permission.bash` spelling. | [Permissions](https://opencode.ai/docs/permissions/) and the [configuration schema](https://opencode.ai/config.json). OpenCode 2.3.2 `opencode debug config --standalone` listed both spellings in both project locations and the custom user file. |
 | Guidance | `CLAUDE.md` is a fallback in directories without `AGENTS.md`. | [Instructions](https://opencode.ai/docs/instructions/). |
 | Session | `OPENCODE_SESSION_ID` matches the SQLite session id. The process name is `opencode`, even if a terminal helper sits between it and the shell. | The M16 trial matched the variable to a database row and checked process ancestry. |
 | Records | The default is `~/.local/share/opencode/opencode.db`. `XDG_DATA_HOME` moves the data directory. `OPENCODE_DB` overrides the database path, with relative values resolved in the data directory. | `opencode debug paths` with a relative database override and the [M16 trial](https://github.com/dreamingechoes/wholeloop/issues/223). |
@@ -57,6 +57,9 @@ Run `wl install opencode` and add the rule it prints if needed. Inside an OpenCo
 session, `wl doctor opencode` should report the detected id, its readable entries
 and the client permission notes. From a terminal it can verify installation and
 reports whether it detected a session.
+Use the [temporary installation example](../README.md#adding-a-client) to isolate
+`OPENCODE_CONFIG_DIR`, `XDG_DATA_HOME` and `WHOLELOOP_HOME`. A relative
+`OPENCODE_CONFIG` is resolved from the working directory.
 
 ## First real change
 
