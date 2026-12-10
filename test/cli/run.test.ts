@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { COMMANDS } from '../../src/cli/commands.js'
 import { EXIT } from '../../src/cli/errors.js'
 import { commandHelp, helpText, run } from '../../src/cli/run.js'
-import { memoryIo } from '../helpers/io.js'
+import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
@@ -70,6 +70,27 @@ describe('the built binary', () => {
     const result = binary('--help')
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('Usage: wl <command> [options]')
+  })
+
+  it('lets doctor report a Node version older than SQLite support', () => {
+    const stub = "Object.defineProperty(process.versions, 'node', { value: '22.12.0' })"
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--import',
+        `data:text/javascript,${encodeURIComponent(stub)}`,
+        'dist/wl.mjs',
+        'doctor',
+        '--json',
+      ],
+      { env: { ...isolatedClientEnv(), WHOLELOOP_HOME: tempDir() }, encoding: 'utf8' },
+    )
+    expect(result.status).toBe(1)
+    expect(JSON.parse(result.stdout).findings).toContainEqual({
+      name: 'Node.js',
+      ok: false,
+      detail: '22.12.0. Install Node.js 22.13 or newer and run wl doctor again.',
+    })
   })
 
   it('exits with code 2 on an unknown command', () => {

@@ -15,6 +15,35 @@ const T0 = Date.parse('2026-12-08T10:00:00Z')
 const at = (seconds: number) => new Date(T0 + seconds * 1000).toISOString()
 const SESSION = 'feed0001-session'
 
+it('explains a recorded client without an adapter in cost and status', async () => {
+  const repo = tempRepo()
+  const store = tempDir()
+  const id = newRunId('trim-names')
+  setEventSession({ client: 'fixture-client', id: 'foreign-session' })
+  try {
+    appendEvent(store, id, repo, { type: 'plan.started', slug: 'trim-names' }, new Date(T0))
+  } finally {
+    setEventSession(null)
+  }
+  const reason = 'the session was recorded by fixture-client, which this wl has no adapter for'
+  const call = async (...args: string[]) => {
+    const io = memoryIo(repo, { WHOLELOOP_HOME: store })
+    expect(await run(args, io)).toBe(0)
+    return io.stdout.join('\n')
+  }
+  expect(await call('cost')).toContain(reason)
+  expect(await call('cost', 'trim-names')).toContain(reason)
+  expect(JSON.parse(await call('cost', 'trim-names', '--json')).steps[0]).toMatchObject({
+    source: 'recorded',
+    reason,
+    tokens: null,
+  })
+  expect(await call('status')).toContain(reason)
+  expect(JSON.parse(await call('status', '--json')).runs[0]).toMatchObject({
+    sessionReason: reason,
+  })
+})
+
 const usage = (output: number) => ({
   input_tokens: 2,
   output_tokens: output,

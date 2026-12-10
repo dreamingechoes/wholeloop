@@ -23,7 +23,7 @@ repository's own checks, commit exactly what passed, open a pull request. Read i
 
 ## Code
 
-- TypeScript strict, ESM, Node >= 22. No runtime dependencies without a reason in the commit body.
+- TypeScript strict, ESM, Node >= 22.13. No runtime dependencies without a reason in the commit body.
 - Small modules with one responsibility. Keep I/O (filesystem, processes, git, gh) at the edges, in
   `src/shared/` helpers or a command's entry point, so the logic stays pure and testable.
 - Every module starts with a one- or two-line comment saying why it exists. Comments explain

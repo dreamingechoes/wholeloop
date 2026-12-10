@@ -217,6 +217,13 @@ export const doctorCommand: Command = {
     const selected = positionals.length ? adapterFor(positionals[0], DOCTOR_USAGE) : null
     const ctx = context(io)
     const findings: Finding[] = []
+    const [major = 0, minor = 0] = process.versions.node.split('.').map(Number)
+    if (major < 22 || (major === 22 && minor < 13))
+      findings.push({
+        name: 'Node.js',
+        ok: false,
+        detail: `${process.versions.node}. Install Node.js 22.13 or newer and run wl doctor again.`,
+      })
     const wl = findOnPath('wl', io.env)
     findings.push({
       name: 'wl',

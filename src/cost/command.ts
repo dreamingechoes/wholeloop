@@ -9,6 +9,7 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
+import { missingSessionAdapter } from '../cli/session.js'
 import type { AdapterContext, SessionEntry, TokenUsage } from '../install/adapter.js'
 import type { ClientSession } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
@@ -49,6 +50,8 @@ function locate(step: Step, root: string, context: AdapterContext): Located {
     const entries: SessionEntry[] = []
     const missing: string[] = []
     for (const session of step.sessions) {
+      const reason = missingSessionAdapter(session)
+      if (reason) return { source: 'recorded', sessions: step.sessions, entries: null, reason }
       const read = ADAPTERS[session.client]?.readSession?.(session.id, context) ?? null
       if (read) entries.push(...read)
       else missing.push(session.id)
@@ -439,10 +442,13 @@ export const costCommand: Command = {
       else
         io.out(
           [
-            ...reports.map(
-              ({ slug, total, dropped }) =>
-                `${slug}${dropped ? ' (dropped)' : ''}: ${total.tokens ? count(total.tokens.output) : '?'} output tokens`,
-            ),
+            ...reports.map(({ slug, total, dropped, steps }) => {
+              const reason = steps
+                .flatMap((step) => step.sessions)
+                .map(missingSessionAdapter)
+                .find(Boolean)
+              return `${slug}${dropped ? ' (dropped)' : ''}: ${total.tokens ? count(total.tokens.output) : '?'} output tokens${reason ? ` (${reason})` : ''}`
+            }),
             `Total: ${total.tokens ? count(total.tokens.output) : '?'} output tokens`,
           ].join('\n'),
         )

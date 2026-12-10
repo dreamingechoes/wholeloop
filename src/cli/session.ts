@@ -29,3 +29,9 @@ export function detectSession(env: NodeJS.ProcessEnv): ClientSession | null {
   const found = resolveSession(env)
   return found?.client && found.id ? { client: found.client, id: found.id } : null
 }
+
+export function missingSessionAdapter(session: ClientSession | null): string | null {
+  return session && !Object.hasOwn(ADAPTERS, session.client)
+    ? `the session was recorded by ${session.client}, which this wl has no adapter for`
+    : null
+}

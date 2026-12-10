@@ -1,0 +1,22 @@
+{
+  "env": {
+    "OPENCODE_CONFIG_DIR": "<home>/config"
+  },
+  "sessionEnv": {
+    "OPENCODE_SESSION_ID": "fixture-main"
+  },
+  "sessionId": "fixture-main",
+  "paths": {
+    "user": {
+      "skills": "<home>/config/skills",
+      "settings": "<home>/config/opencode.json"
+    },
+    "project": {
+      "skills": "<repo>/.opencode/skills",
+      "settings": "<repo>/opencode.json"
+    }
+  },
+  "records": {
+    "records.sql": { "sqlite": ".local/share/opencode/opencode.db" }
+  }
+}
