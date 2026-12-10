@@ -25,6 +25,7 @@ import { storeRoot } from '../state/location.js'
 import { listRuns } from '../state/runs.js'
 import { VERSION } from '../version.js'
 import type { AdapterContext, ClientAdapter, Scope } from './adapter.js'
+import { clientStatus } from './client-status.js'
 import { installFiles, readRecord, sha256, uninstallFiles } from './files.js'
 import { SKILLS } from './skills.js'
 
@@ -45,7 +46,7 @@ function context(io: Io): AdapterContext {
 }
 
 function adapterFor(id: string | undefined, usage: string): ClientAdapter {
-  const adapter = id ? ADAPTERS[id] : undefined
+  const adapter = id && Object.hasOwn(ADAPTERS, id) ? ADAPTERS[id] : undefined
   if (!adapter) throw usageError(`Name a client: ${Object.keys(ADAPTERS).join(', ')}.`, usage)
   return adapter
 }
@@ -83,7 +84,7 @@ export function findOnPath(name: string, env: NodeJS.ProcessEnv): string | null 
 
 const INSTALL_USAGE = 'wl install <client> [--scope user|project] [--json]'
 const UNINSTALL_USAGE = 'wl uninstall <client> [--scope user|project] [--json]'
-const DOCTOR_USAGE = 'wl doctor [--json]'
+const DOCTOR_USAGE = 'wl doctor [<client>] [--json]'
 
 export const installCommand: Command = {
   summary: 'Install the skills into a coding agent',
@@ -211,7 +212,9 @@ export const doctorCommand: Command = {
   summary: 'Check that wl, the skills and the store are ready',
   usage: [DOCTOR_USAGE],
   async run(args, io) {
-    const { values } = parse(args, { json: { type: 'boolean' } }, DOCTOR_USAGE)
+    const { values, positionals } = parse(args, { json: { type: 'boolean' } }, DOCTOR_USAGE, true)
+    if (positionals.length > 1) throw usageError('Name at most one client.', DOCTOR_USAGE)
+    const selected = positionals.length ? adapterFor(positionals[0], DOCTOR_USAGE) : null
     const ctx = context(io)
     const findings: Finding[] = []
     const wl = findOnPath('wl', io.env)
@@ -223,7 +226,7 @@ export const doctorCommand: Command = {
         : 'not on PATH; run npm install -g wholeloop (or npm link in a clone)',
     })
     let installedSomewhere = false
-    for (const adapter of Object.values(ADAPTERS)) {
+    for (const adapter of selected ? [selected] : Object.values(ADAPTERS)) {
       for (const scope of ['user', 'project'] as const) {
         if (scope === 'project' && !ctx.root) continue
         const dir = adapter.skillsDir(scope, ctx)
@@ -280,7 +283,7 @@ export const doctorCommand: Command = {
       findings.push({
         name: 'skills',
         ok: false,
-        detail: `not installed anywhere; run wl install <${Object.keys(ADAPTERS).join('|')}>`,
+        detail: `not installed anywhere; run wl install ${selected?.id ?? `<${Object.keys(ADAPTERS).join('|')}>`}`,
       })
     const store = storeRoot(io.env)
     let writable = false
@@ -298,10 +301,12 @@ export const doctorCommand: Command = {
       ok: writable,
       detail: writable ? store : `cannot write ${store}`,
     })
-    const ok = findings.every((finding) => finding.ok)
     const session = resolveSession(io.env)
+    const targeted = selected ? clientStatus(selected, ctx, session) : null
+    if (targeted) findings.push(...targeted.findings)
+    const ok = findings.every((finding) => finding.ok)
     let leftovers: ReturnType<typeof leftoverWorktrees> = []
-    if (ctx.root) {
+    if (ctx.root && !selected) {
       try {
         leftovers = leftoverWorktrees(ctx.root, listRuns(store, { repo: ctx.root }), io.cwd)
       } catch {
@@ -312,7 +317,17 @@ export const doctorCommand: Command = {
       printJson(io, 'wholeloop/doctor@1', {
         ok,
         findings,
-        ...(session ? { session } : {}),
+        ...(session && !selected ? { session } : {}),
+        ...(targeted
+          ? {
+              client: {
+                ...targeted.client,
+                installation: findings.filter((finding) =>
+                  finding.name.startsWith(`${targeted.client.id} `),
+                ),
+              },
+            }
+          : {}),
         ...(leftovers.length ? { leftoverWorktrees: leftovers } : {}),
       })
     else {
@@ -324,7 +339,7 @@ export const doctorCommand: Command = {
               `${finding.ok ? '✓' : '✗'} ${finding.name.padEnd(width)}  ${finding.detail}`,
           ),
           ...leftovers.map(leftoverLine),
-          ...(session
+          ...(session && !selected
             ? [
                 `Session: ${session.client ? `${session.client} ${session.id}` : 'unknown'} (${session.reason})`,
                 ...session.ignored.map(
@@ -332,7 +347,12 @@ export const doctorCommand: Command = {
                 ),
               ]
             : []),
-          ok ? 'Everything is in place.' : 'Fix the items marked ✗, then run wl doctor again.',
+          ...(targeted?.client.permissions.length
+            ? ['Permissions', ...targeted.client.permissions]
+            : []),
+          ok
+            ? 'Everything is in place.'
+            : `Fix the items marked ✗, then run wl doctor${selected ? ` ${selected.id}` : ''} again.`,
         ].join('\n'),
       )
     }
