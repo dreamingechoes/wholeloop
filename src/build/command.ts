@@ -48,6 +48,7 @@ import { loadRun, type RunContext, requireApprovedSpec } from './context.js'
 import { formatCriteria } from './criteria.js'
 import { type HookName, runCommitHooks } from './hooks.js'
 import { commitMessage, plain, subjectProblem } from './message.js'
+import { clearPreparation } from './preparation.js'
 import { commitTree, workingTree } from './tree.js'
 import { openWorktree, type Prepared, prepareWorktree, worktreePath } from './worktree.js'
 
@@ -107,6 +108,7 @@ async function start(args: string[], io: Io): Promise<number> {
   if (!Number.isInteger(limit) || limit < 1)
     throw usageError('--limit needs a whole number of attempts, 1 or more.', START_USAGE)
 
+  const recovered = run.preparing ? clearPreparation(context, run.preparing, false) : false
   const branch = run.branch ?? newBranch(root, run)
   if (!run.branch) refuseTakenBranch(context, branch)
   const base = defaultBranch(root)
@@ -152,6 +154,7 @@ async function start(args: string[], io: Io): Promise<number> {
       baseCheck: started.baseCheck,
       worktree: worktreePath(run.slug),
       prepared: started.prepared,
+      recovered,
     })
   }
   const here = currentBranch(root)
@@ -243,13 +246,28 @@ async function startInWorktree(
   baseCheck: Awaited<ReturnType<typeof checkBase>> | null
   prepared: Prepared | null
 }> {
-  const { root, run } = context
+  const { root, store, run } = context
   if (!run.branch) refuseStaleBase(root, base, run.slug, io)
   const fresh = !branchExists(root, branch)
   const existed = existsSync(join(root, worktreePath(run.slug)))
+  if (fresh && existed)
+    throw new CliError(
+      'The build worktree path already exists.',
+      EXIT.refused,
+      `inspect it before running wl build start ${run.slug} again.`,
+    )
+  const prep = fresh
+    ? {
+        branch,
+        worktree: worktreePath(run.slug),
+        base: git(root, ['rev-parse', base]),
+        pid: process.pid,
+      }
+    : null
+  if (prep) appendEvent(store, run.id, root, { type: 'build.preparing', ...prep })
   let work: string
   try {
-    work = openWorktree(root, run.slug, branch, fresh ? base : null)
+    work = openWorktree(root, run.slug, branch, prep?.base ?? null)
   } catch (error) {
     throw asRefusal(
       error,
@@ -269,9 +287,18 @@ async function startInWorktree(
     const configCommit = config ? commitTree(work, config.tree, config.message) : null
     return { checks, configCommit, baseCheck, prepared }
   } catch (error) {
-    if (fresh && !existed) {
-      git(root, ['worktree', 'remove', '--force', work])
-      git(root, ['branch', '-D', branch])
+    if (prep) {
+      try {
+        clearPreparation(context, prep, true)
+      } catch (cleanup) {
+        const failure = asRefusal(error, `wl build start ${run.slug}`)
+        const recovery = asRefusal(cleanup, `wl clean ${run.slug} --discard`)
+        throw new CliError(
+          `${failure.message}\nCleanup: ${recovery.message}`,
+          failure.code,
+          recovery.next,
+        )
+      }
     }
     throw error
   }
@@ -304,6 +331,7 @@ function reportStart(
     baseCheck: Awaited<ReturnType<typeof checkBase>> | null
     worktree: string | null
     prepared: Prepared | null
+    recovered?: boolean
   },
 ): number {
   const { context, branch, limit, attemptsUsed, reopening, approvals, verify, checks } = started
@@ -317,6 +345,7 @@ function reportStart(
     limit,
     attempts: attemptsUsed,
     resumed: Boolean(run.branch),
+    ...(started.recovered ? { recovered: true } : {}),
     reopened: reopening,
     configCommit,
     setup: prepared?.setup ?? null,
@@ -330,6 +359,7 @@ function reportStart(
   else
     io.out(
       [
+        ...(started.recovered ? ['Removed the worktree and branch of an interrupted start.'] : []),
         reopening
           ? `Reopened ${run.slug} on ${branch} for a follow-up to ${run.commit?.slice(0, 7)}. Make the change, then check and commit as before; wl pr ${run.slug} pushes it to the pull request.`
           : `${run.branch ? 'Resumed' : 'Started'} ${run.slug} on ${branch}.`,

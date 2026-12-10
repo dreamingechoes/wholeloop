@@ -24,7 +24,7 @@ export function leftoverWorktrees(
 ): LeftoverWorktree[] {
   if (!existsSync(join(root, WORKTREES_DIR))) return []
   const here = runs.filter((run) => run.repo === root)
-  const active = here.filter((run) => run.worktree && !FINISHED.has(run.phase))
+  const active = here.filter((run) => !FINISHED.has(run.phase)).map((run) => run.preparing ?? run)
   return gitWorktrees(root).flatMap(({ path, branch }) => {
     const name = relative(root, path)
     if (!name.startsWith(`${WORKTREES_DIR}${sep}`) || !existsSync(path)) return []

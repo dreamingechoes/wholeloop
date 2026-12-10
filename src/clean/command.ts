@@ -8,7 +8,16 @@ import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { branchExists, defaultBranch, git, gitWorktrees } from '../shared/git.js'
 import { worktreeDiscardNotice } from '../shared/worktree-removal.js'
-import { buildWorktree, canClean, cleanPrompt, unmergedCommits } from './repository.js'
+import { appendEvent } from '../state/store.js'
+import {
+  buildWorktree,
+  canClean,
+  cleanPrompt,
+  deleteBranchArgs,
+  preparationRunning,
+  removeWorktreeArgs,
+  unmergedCommits,
+} from './repository.js'
 
 const USAGE = 'wl clean <slug> [--discard] [--json]'
 
@@ -33,15 +42,24 @@ export const cleanCommand: Command = {
       true,
     )
     if (positionals.length !== 1) throw usageError('Name one run to clean.', USAGE)
-    const { root, run } = loadRun(io, positionals[0], USAGE, { allowDropped: true })
-    const { slug, branch } = run
-    if (!canClean(run))
+    const { root, store, run } = loadRun(io, positionals[0], USAGE, { allowDropped: true })
+    const { slug } = run
+    const preparation = run.preparing
+    const artifacts = { ...run, ...preparation }
+    const { branch } = artifacts
+    if (preparationRunning(preparation?.pid))
+      throw new CliError(
+        `Setup for ${slug} is still running.`,
+        EXIT.refused,
+        'wait for the running build start to finish.',
+      )
+    if (!canClean(run) && !(preparation && values.discard))
       throw new CliError(
         `${slug} has not merged or been dropped.`,
         EXIT.refused,
         `finish the build or record a drop before running ${cleanPrompt(slug)}.`,
       )
-    const worktree = buildWorktree(root, run)
+    const worktree = buildWorktree(root, artifacts)
     if (worktree?.uncommitted.length && !values.discard)
       throw new CliError(
         worktreeDiscardNotice(worktree.uncommitted).join('\n'),
@@ -62,14 +80,14 @@ export const cleanCommand: Command = {
       }
     }
     if (worktree) {
-      remove(['worktree', 'remove', ...(values.discard ? ['--force'] : []), '--', worktree.path], {
+      remove(removeWorktreeArgs(worktree.path, Boolean(values.discard)), {
         kind: 'worktree',
         name: worktree.name,
       })
-    } else if (run.worktree && existsSync(join(root, run.worktree))) {
+    } else if (artifacts.worktree && existsSync(join(root, artifacts.worktree))) {
       kept.push({
         kind: 'worktree',
-        name: run.worktree,
+        name: artifacts.worktree,
         reason: 'it is no longer the build’s worktree',
       })
     }
@@ -84,8 +102,10 @@ export const cleanCommand: Command = {
       else if (!beyond) kept.push({ ...artifact, reason: 'the merge cannot be checked locally' })
       else if (beyond.length)
         kept.push({ ...artifact, reason: 'it has commits beyond the merge', commits: beyond })
-      else remove(['branch', '-D', '--', branch], artifact)
+      else remove(deleteBranchArgs(branch), artifact)
     }
+    if (preparation && !kept.length)
+      appendEvent(store, run.id, root, { type: 'build.preparation-cleared' })
 
     if (values.json) printJson(io, 'wholeloop/clean@1', { removed, kept })
     else {

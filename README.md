@@ -56,7 +56,10 @@ for the current session, or for the only client installed when you run them from
    uncommitted changes, and `wl` commands work from either place. A new worktree holds only what
    git tracks, so `wl` first links the ignored files listed in `worktree-links`, such as `.env`,
    and runs the setup command: the one in `setup`, or the one the lockfile implies (`npm ci` for
-   `package-lock.json`, and likewise for pnpm, yarn, Bundler and Mix). A tool in your checkout that
+   `package-lock.json`, and likewise for pnpm, yarn, Bundler and Mix). A failed setup cleans up
+   the worktree and branch it created. Repeat `wl build start` after an interruption. If there are
+   changes or new commits, review them before discarding them with `wl clean <slug> --discard`.
+   A tool in your checkout that
    reads every file without honouring `.gitignore`, such as Prettier 2 run on `.`, can see a
    worktree's files while a build runs, and a formatter would rewrite them. List `.wholeloop/` in
    that tool's own ignore file, such as `.prettierignore`; `wl config set worktrees off` builds on

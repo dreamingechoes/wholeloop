@@ -53,6 +53,9 @@ export type RunEvent = Base &
         // An initiative's slices, in order, as approved (#138).
         slices?: Slice[]
       }
+    // Recorded before Git creates either part of a first worktree build (#215).
+    | { type: 'build.preparing'; branch: string; worktree: string; base: string; pid?: number }
+    | { type: 'build.preparation-cleared' }
     | {
         type: 'build.started'
         branch: string

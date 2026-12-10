@@ -47,6 +47,8 @@ export interface RunState {
   base: string | null
   /** The build's own checkout, relative to the repository root, or null when it uses the person's (#157). */
   worktree: string | null
+  /** The artifacts of a start that has yet to reach build.started (#215). */
+  preparing?: { branch: string; worktree: string; base: string; pid?: number }
   setupCommits: string[]
   attempts: number
   limit: number | null
@@ -160,7 +162,19 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.issue = event.issue === undefined ? state.issue : event.issue
         state.slices = event.slices ?? state.slices
         break
+      case 'build.preparing':
+        state.preparing = {
+          branch: event.branch,
+          worktree: event.worktree,
+          base: event.base,
+          ...(event.pid === undefined ? {} : { pid: event.pid }),
+        }
+        break
+      case 'build.preparation-cleared':
+        delete state.preparing
+        break
       case 'build.started':
+        delete state.preparing
         state.buildStartedAt = event.at
         state.branch = event.branch
         state.base = event.base
