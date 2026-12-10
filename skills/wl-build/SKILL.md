@@ -60,10 +60,10 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
    `wl build commit <slug> --message "<type>(<scope>): <description>" --why "<paragraph>"`
 
-   With `Approvals: spec` or `none`, then open the pull request with `wl pr <slug>` and report
-   it, adding that the person can use the `wl-review` skill in a new session. Otherwise tell the person they can open a draft pull request with `wl pr <slug>`, adding
+   With `Approvals: spec` or `none`, open the pull request with `wl pr <slug>` and show it so the
+   person can open the preview. Stop there without polling checks. Otherwise offer `wl pr <slug>`, adding
    `--ready` when they want it ready for review; on an open draft, it marks it ready.
-   When `wl pr` points to `wl next`, run it and follow a command only if it says `Follow it now.` Name other sessions' work only from its output.
+   If `wl pr` points to `wl next`, run it and relay its output. Offer `wl-review` in a new session.
 
 Once the person merges the pull request, `wl release <slug>` records the merge and prints the
 notes. Pass on all cleanup commands and its `Next:` line. Leave Success checks to learn.

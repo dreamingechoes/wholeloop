@@ -84,8 +84,12 @@ for the current session, or for the only client installed when you run them from
    leaves the cleanup for you to request.
    When the pull request was closed without being merged, it records that instead and exits with
    1, so `wl next` and `wl status` stop waiting for it; a later merge is still recorded.
+   Release reports deployment from the merge commit's statuses and checks.
 6. Once the change has had time to show its effect, `/wl-learn <slug>` checks what the spec's
    `## Success` section names and records the person's decision: keep, iterate or remove.
+   If deployment is still running, `wl learn` checks again every 15 seconds for up to 10 minutes
+   before running the Success checks. `--no-wait` runs them immediately. A failed deployment
+   is shown alongside the results.
    It also shows criteria the reviewer confirmed when `wl release` recorded the merge. A
    plan that follows an iterate or remove starts with `wl plan start <slug> --after
    <earlier-slug>`: it prints the earlier decision and its note, `wl status` shows the link, and

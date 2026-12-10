@@ -3,10 +3,11 @@
 import { execFileSync } from 'node:child_process'
 import { CliError, EXIT } from '../cli/errors.js'
 
-export function gh(cwd: string, env: NodeJS.ProcessEnv, args: string[]): string {
+export function gh(cwd: string, env: NodeJS.ProcessEnv, args: string[], timeout?: number): string {
   return execFileSync('gh', args, {
     cwd,
     env,
+    timeout,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   }).trim()

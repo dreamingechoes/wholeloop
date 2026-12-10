@@ -10,12 +10,14 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { initiativeComplete, sliceLine, sliceOf, sliceRuns } from '../plan/initiative.js'
+import { awaitDeployment, deploymentLine } from '../release/deployment.js'
 import { followNext } from '../state/next.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { checkSuccess } from './success.js'
 
-const USAGE = 'wl learn <slug> [--decision keep|iterate|remove] [--note "<why>"] [--json]'
+const USAGE =
+  'wl learn <slug> [--no-wait] [--decision keep|iterate|remove] [--note "<why>"] [--json]'
 const DECISIONS = ['keep', 'iterate', 'remove'] as const
 const TIMEOUT_MS = 10 * 60 * 1000
 
@@ -25,7 +27,12 @@ export const learnCommand: Command = {
   async run(args, io) {
     const { values, positionals } = parse(
       args,
-      { decision: { type: 'string' }, note: { type: 'string' }, json: { type: 'boolean' } },
+      {
+        decision: { type: 'string' },
+        note: { type: 'string' },
+        json: { type: 'boolean' },
+        'no-wait': { type: 'boolean' },
+      },
       USAGE,
       true,
     )
@@ -39,6 +46,17 @@ export const learnCommand: Command = {
         EXIT.refused,
         run.pr ? `wl release ${run.slug}, once the pull request is merged.` : `wl pr ${run.slug}`,
       )
+    const deployment =
+      run.merge && !values['no-wait']
+        ? await awaitDeployment(
+            io,
+            root,
+            run.merge.commit,
+            run.pr?.url,
+            run.slug,
+            Boolean(values.json),
+          )
+        : null
     const success = await checkSuccess(readRunFile(store, run.id, 'spec.md') ?? '', {
       cwd: root,
       env: io.env,
@@ -52,6 +70,7 @@ export const learnCommand: Command = {
         decision: decision as (typeof DECISIONS)[number],
         ...(values.note ? { note: values.note } : {}),
         success,
+        ...(deployment ? { deployment } : {}),
       })
     if (values.json) {
       printJson(io, 'wholeloop/learn@1', {
@@ -80,6 +99,9 @@ export const learnCommand: Command = {
             'Confirmed by the reviewer before the merge:',
             ...run.merge.confirmed.map((text) => `- ${text}`),
           ]
+        : []),
+      ...(deployment?.state === 'failed' || deployment?.state === 'unknown'
+        ? [deploymentLine(deployment)]
         : []),
       ...(success.length
         ? formatCriteria(success).map((line) => line.replace(/^Criteria:$/, 'Success:'))
