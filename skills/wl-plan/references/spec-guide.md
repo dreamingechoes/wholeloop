@@ -19,8 +19,14 @@ Name why the change is needed and the files and functions involved. If a criteri
 value reaching the place it is shown, follow it from where it is read through every function in
 between. Mark what you did not follow as an assumption for the build to check first.
 
-For visible changes, name the component or page to match and any design guidance. The person's
-criterion names the comparison, as in "reads like the cards beside it — checked by the person, next to those cards".
+### Visible changes
+
+Read the receiving page first. In Context, name its alignment, content width, heading-to-text
+spacing, typography, classes or styles to reuse, and link colours and states. Borrow another page's style
+only when the person asks. Compare the change with the receiving page at its supported widths
+and themes. If a script inspects the built page, have it assert reuse of the existing classes.
+For example: "The new list matches the landing page's centred heading style, body width, text spacing,
+and link colours and focus states — checked by the person at 375px and 1280px in light and dark mode."
 
 ## Acceptance criteria
 
@@ -36,8 +42,6 @@ without asking you what you meant.
 | Titles are handled correctly | `'a  b'` becomes `'a b'` |
 | Errors are handled | An unreadable data file prints its path and exits with 1 |
 | The UI looks good | The reading time sits on the date's line below 1280px wide |
-
-Describe behaviour, not code. Name a class, function or file only when it is the requirement.
 
 ## When the work has an issue
 
@@ -111,12 +115,8 @@ This is where the person sees the decisions you made by leaving things out.
 List the checks `wl plan start` printed and any new test or script, one line each: what they
 verify is in the criteria. Commands `wl` will not run go in a criterion as `checked by command`.
 
-## No hidden decisions
-
-When a choice belongs to the person, such as a format, a default or a trade-off, ask it before
-writing the spec, with your recommendation. Do not settle it silently in the text. Open
-questions must be empty when the spec is approved. Before you show it, make sure someone who did
-not see the conversation could build it and judge it.
+Ask about the person's choices before writing, with your recommendation. The approved spec
+has no open questions and gives a reader enough to build and judge it without the conversation.
 
 ## Example
 

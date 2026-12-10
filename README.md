@@ -171,6 +171,9 @@ out elsewhere, is kept. Your checkout and the remote branch stay in place. `--js
 
 ## Specs
 
+For visible work, the spec starts from the receiving page's composition. Its visual criterion
+compares the result with that page at the widths and themes it supports.
+
 A spec has three to seven acceptance criteria, each one observable and ending with how it is
 checked:
 
