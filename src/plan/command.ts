@@ -406,7 +406,21 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
   const taken = new Set(
     runs.filter((other) => other.partOf?.run !== run.id).map((other) => other.slug),
   )
-  const { slices, problems } = initiativeProblems(spec, taken)
+  const own = run.slices ? sliceRuns(run, runs).flatMap(({ run }) => run ?? []) : []
+  const revision = run.slices
+    ? {
+        slug: run.slug,
+        dropped: new Set(
+          own.filter((slice) => slice.phase === 'dropped').map((slice) => slice.slug),
+        ),
+        started: new Set(
+          own
+            .filter((slice) => slice.merge || !['dropped', 'closed'].includes(slice.phase))
+            .map((slice) => slice.slug),
+        ),
+      }
+    : undefined
+  const { slices, problems } = initiativeProblems(spec, taken, revision)
   if (!problems.length && run.slices) problems.push(...revisionProblems(run, slices, runs))
   if (problems.length)
     throw new CliError(

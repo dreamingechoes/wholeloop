@@ -74,6 +74,7 @@ export function needs(slices: readonly Slice[], index: number): string[] {
 export function initiativeProblems(
   spec: Spec,
   taken: ReadonlySet<string>,
+  revision?: { slug: string; dropped: ReadonlySet<string>; started: ReadonlySet<string> },
 ): { slices: Slice[]; problems: string[] } {
   const problems: string[] = []
   if (!spec.title) problems.push('The initiative needs a title (# Title).')
@@ -87,9 +88,15 @@ export function initiativeProblems(
     else if (line) problems.push(placeholderProblem(name, line))
   }
   const parsed = parseSlices(sliceText)
-  const listed = parsed.slices.length + parsed.problems.length
+  const live = parsed.slices.filter((slice) => !revision?.dropped.has(slice.slug))
+  const listed = live.length + parsed.problems.length
   if (!placeholderLine(sliceText)) problems.push(...parsed.problems)
-  if (listed && (listed < MIN_SLICES || listed > MAX_SLICES))
+  const minimum = revision && live[0] && revision.started.has(live[0].slug) ? 1 : MIN_SLICES
+  if (listed === 0 && revision)
+    problems.push(
+      `Drop the initiative with wl drop ${revision.slug} "<reason>" if no slices remain.`,
+    )
+  else if (listed && (listed < minimum || listed > MAX_SLICES))
     problems.push(
       `There are ${listed} slices. An initiative has ${MIN_SLICES} to ${MAX_SLICES}: with one, plan it as a change; with more, split the initiative.`,
     )
@@ -151,6 +158,12 @@ export function sliceRuns(
       ) ?? null,
   }))
 }
+
+export const initiativeComplete = (initiative: RunState, runs: readonly RunState[]) =>
+  initiative.kind === 'initiative' &&
+  initiative.phase !== 'dropped' &&
+  Boolean(initiative.slices?.length) &&
+  sliceRuns(initiative, runs).every(({ run }) => run?.merge || run?.phase === 'dropped')
 
 /** The command that plans a slice, as the skill runs it. */
 export const sliceCommand = (initiative: string, slice: Slice) =>

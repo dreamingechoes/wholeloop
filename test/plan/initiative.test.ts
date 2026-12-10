@@ -85,6 +85,43 @@ async function approved(slices: readonly string[] = SLICES) {
 }
 
 describe('an initiative', () => {
+  it.each(['merged', 'in progress', 'new', 'empty'])(
+    'checks the slice minimum for %s',
+    async (kind) => {
+      const { wl, write, merged } = kind === 'new' ? project() : await approved(SLICES.slice(0, 2))
+      if (kind === 'new')
+        await wl('plan', 'start', NAME, '--type', 'initiative', 'Launch a newsletter')
+      if (kind === 'merged' || kind === 'in progress') {
+        expect((await wl('plan', 'start', 'signup-form', '--in', NAME, 'Sign up')).code).toBe(0)
+        if (kind === 'merged') merged('signup-form')
+      }
+      write(initiative(kind === 'empty' ? [] : SLICES.slice(0, 1)))
+      const result = await wl('plan', 'approve', NAME)
+      if (kind === 'empty' || kind === 'new') {
+        expect(result.code).toBe(3)
+        expect(result.err).toContain(
+          kind === 'empty' ? `wl drop ${NAME}` : 'An initiative has 2 to 7',
+        )
+      } else expect(result.code, result.err).toBe(0)
+    },
+  )
+
+  it('finishes with a merged and a dropped slice still listed', async () => {
+    const { wl, merged } = await approved(SLICES.slice(0, 2))
+    expect((await wl('plan', 'start', 'signup-form', '--in', NAME, 'Sign up')).code).toBe(0)
+    merged('signup-form')
+    expect((await wl('plan', 'start', 'confirm-email', '--in', NAME, 'Confirm')).code).toBe(0)
+    expect((await wl('drop', 'confirm-email', 'Signup already confirms.')).code).toBe(0)
+    const status = (await wl('status')).out.split('\n').find((line) => line.startsWith(NAME))
+    expect(status?.replace(/ {2,}/g, ' ')).toBe(
+      `${NAME} done initiative, 1 of 2 slices merged, 1 dropped`,
+    )
+    const json = JSON.parse((await wl('status', '--json')).out)
+    expect(json.runs).toContainEqual(expect.objectContaining({ slug: NAME, phase: 'done' }))
+    expect(JSON.parse((await wl('next', '--json')).out).kind).toBe('idea')
+    expect((await wl('learn', 'signup-form')).out).toContain(`Initiative ${NAME} is complete.`)
+  })
+
   it('starts with no branch and no checks', async () => {
     const { wl } = project()
     const { code, out } = await wl(

@@ -87,4 +87,6 @@ Change any `after` line that waits for it, including the default dependency on t
 slice. Put literal text such as `<year>` in backticks in a slice's description.
 
 Approval lists the added, removed and moved slices. Run `wl next` to see what the revised plan
-makes ready. The initiative is done when every slice still listed is merged.
+makes ready. A revision can leave one merged or in-progress slice. If none remain, use
+`wl drop <initiative> "<reason>"`. The initiative is done when every listed slice is merged
+or dropped.

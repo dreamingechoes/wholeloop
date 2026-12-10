@@ -9,7 +9,7 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
-import { sliceLine, sliceOf, sliceRuns } from '../plan/initiative.js'
+import { initiativeComplete, sliceLine, sliceOf, sliceRuns } from '../plan/initiative.js'
 import { followNext } from '../state/next.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile } from '../state/store.js'
@@ -72,6 +72,9 @@ export const learnCommand: Command = {
       : 0
     const lines = [
       ...(slice ? [sliceLine(slice), `${merged} of ${slice.of} slices merged.`] : []),
+      ...(initiative && initiativeComplete(initiative, runs)
+        ? [`Initiative ${initiative.slug} is complete.`]
+        : []),
       ...(run.merge?.confirmed?.length
         ? [
             'Confirmed by the reviewer before the merge:',

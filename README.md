@@ -46,7 +46,8 @@ for the current session, or for the only client installed when you run them from
    To change an approved initiative, edit its plan and approve it again. Add slices or remove and
    reorder unstarted ones. Keep started slices in order with their approved dependencies, or drop
    an abandoned slice before removing it. Update any dependencies on a dropped slice. Approval
-   lists what was added, removed or moved and which dependencies changed. `wl next` uses the revised plan.
+   lists what was added, removed or moved and which dependencies changed. A revision can leave
+   one merged or in-progress slice. If none remain, drop the initiative. `wl next` uses the revised plan.
 2. `/wl-build <slug>`: `wl` first checks that the base passes, so an existing failure never costs
    an attempt, and refuses a base that is behind origin, so the change never builds on code that
    is already out of date. Without a network it says so and builds on the local base. The agent then implements the spec on its own branch and runs `wl check` until the
@@ -117,7 +118,7 @@ for the current session, or for the only client installed when you run them from
    recognised session appears with its command under `In other sessions:`, including pending
    decisions. If every action is held elsewhere, it leads with the first of those actions. The
    person can still choose its command; `Follow it now.` only applies to this session's work. An
-   initiative whose slices are all merged shows as `done` in `wl status`.
+   initiative whose slices are all merged or dropped shows as `done` in `wl status`.
 
    `wl status` shows the latest run of each slug and says how many earlier runs it left out.
    `wl status --all` lists the full history across repositories. `--json` keeps the full history
