@@ -56,6 +56,13 @@ const fs = require('node:fs')
 const args = process.argv.slice(2)
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n')
 if (args[0] === 'auth') process.exit(process.env.FAKE_GH_AUTH === 'fail' ? 1 : 0)
+if (args[0] === 'api' && args[1].includes('/deployments')) {
+  const file = process.env.FAKE_GH_PREVIEW
+  const preview = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}
+  const id = args[1].endsWith('/statuses') ? args[1].split('/').at(-2) : undefined
+  console.log(JSON.stringify([id ? preview.statuses?.[id] || [] : preview.deployments || []]))
+  process.exit(0)
+}
 if (args[0] === 'api' && args[1].includes('/commits/')) {
   const file = process.env.FAKE_GH_DEPLOYMENT
   const deployment = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}

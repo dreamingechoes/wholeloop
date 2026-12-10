@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
 import { DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
+import { webUrl } from '../shared/web-url.js'
 
 export const CONFIG_PATH = '.wholeloop/config.json'
 
@@ -77,6 +78,11 @@ export type Verify = (typeof VERIFY)[number]
 
 type Parsed = { value: string | number } | { problem: string }
 
+export function siteOrigin(value: unknown): string | null {
+  const url = typeof value === 'string' ? webUrl(value) : null
+  return url && url.pathname === '/' && !url.search && !url.hash ? url.origin : null
+}
+
 /**
  * Every preference a repository can set, with its default (#55): a team changes them with
  * wl config set. Guarantees, such as committing exactly the tree that passed, are never here.
@@ -121,6 +127,16 @@ export const SETTINGS = {
       (CHAIN as readonly string[]).includes(value)
         ? { value }
         : { problem: `chain must be one of ${CHAIN.join(', ')}.` },
+  },
+  site: {
+    default: '',
+    help: 'the production HTTP or HTTPS origin for rehearsing Success checks',
+    parse: (value: string): Parsed => {
+      const origin = siteOrigin(value)
+      return origin
+        ? { value: origin }
+        : { problem: 'site needs an HTTP or HTTPS origin, such as https://example.com.' }
+    },
   },
   worktrees: {
     default: 'on',

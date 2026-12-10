@@ -28,7 +28,7 @@ for the current session, or for the only client installed when you run them from
    forms, and when it is not, `wl plan approve` shows a line to copy. When earlier released work
    here kept check scripts next to its spec, `wl plan start` lists the five most recent with the
    files each merge changed, so a change to the same files reuses them as regression checks.
-   Scripts named only in Success are left for learn. If a later merge touched the same files
+   Scripts named only in Success run at rehearsal or learn. If a later merge touched the same files
    and did not name a regression script in its approved criteria, the earlier script is
    reported as replaced by name and left out of the list.
 
@@ -72,6 +72,12 @@ for the current session, or for the only client installed when you run them from
 4. `wl pr <slug>` opens a draft pull request with the spec and the check results. With `--ready`
    it opens it ready for review, or marks the build's open draft ready. When there is other
    work to report, it points to `wl next`.
+   Set the production origin with `wl config set site <url>`, then run
+   `wl learn <slug> --rehearse` before merging. It waits for the pull request head's preview
+   deployment and substitutes its origin in the spec's Success commands. It lists commands
+   without the production origin as not rehearsable. Missing configuration or preview exits
+   with 3. A failed check exits with 1 and shows its spec line. After approval, revise that
+   line with `wl plan approve <slug>` and rehearse again. Production checks still run at learn.
 5. After the person merges the pull request, `wl release <slug>` records the merge and writes
    release notes from what `wl` recorded. Criteria `wl` could not verify appear as confirmed
    when the reviewer ticked their box in the pull request, and as not confirmed, with a
@@ -272,6 +278,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `setup` | `detect` | The command that installs what the checks need in a new worktree. `detect` uses the lockfile's, `none` runs nothing |
 | `worktree-links` | `none` | Ignored files to link, never copy, into a new worktree, such as `.env`, separated by spaces. Only paths git ignores are linked |
 | `chain` | `on` | Whether the loop goes on by itself between decision points: after the spec is approved the build starts in the same turn, after an initiative is approved its first slice is planned, and after a slice is released or decided `wl next` is followed. `off` waits for the person at every step |
+| `site` | Unset | The production HTTP or HTTPS origin to replace when rehearsing Success checks |
 
 The approvals levels:
 

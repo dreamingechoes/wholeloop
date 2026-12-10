@@ -14,16 +14,18 @@ import { awaitDeployment, deploymentLine } from '../release/deployment.js'
 import { followNext } from '../state/next.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile } from '../state/store.js'
+import { rehearseSuccess } from './rehearse.js'
 import { checkSuccess } from './success.js'
 
 const USAGE =
   'wl learn <slug> [--no-wait] [--decision keep|iterate|remove] [--note "<why>"] [--json]'
+const REHEARSAL_USAGE = 'wl learn <slug> --rehearse [--json]'
 const DECISIONS = ['keep', 'iterate', 'remove'] as const
 const TIMEOUT_MS = 10 * 60 * 1000
 
 export const learnCommand: Command = {
   summary: 'Check whether a released change succeeded, and record what the person decided',
-  usage: [USAGE],
+  usage: [USAGE, REHEARSAL_USAGE],
   async run(args, io) {
     const { values, positionals } = parse(
       args,
@@ -32,11 +34,18 @@ export const learnCommand: Command = {
         note: { type: 'string' },
         json: { type: 'boolean' },
         'no-wait': { type: 'boolean' },
+        rehearse: { type: 'boolean' },
       },
       USAGE,
       true,
     )
     const decision = values.decision
+    if (values.rehearse) {
+      if (decision !== undefined || values.note !== undefined || values['no-wait'])
+        throw usageError('Rehearsal takes no learn decision, note or --no-wait.', REHEARSAL_USAGE)
+      const { root, store, run } = loadRun(io, positionals[0], REHEARSAL_USAGE)
+      return rehearseSuccess(io, root, store, run, Boolean(values.json))
+    }
     if (decision !== undefined && !(DECISIONS as readonly string[]).includes(decision))
       throw usageError(`The decision must be one of ${DECISIONS.join(', ')}.`, USAGE)
     const { root, store, run } = loadRun(io, positionals[0], USAGE)

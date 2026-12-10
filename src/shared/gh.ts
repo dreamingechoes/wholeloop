@@ -3,6 +3,16 @@
 import { execFileSync } from 'node:child_process'
 import { CliError, EXIT } from '../cli/errors.js'
 
+export function pullRequestRepo(pr: string): { repo: string; hostname: string } | null {
+  try {
+    const url = new URL(pr)
+    const repo = /^\/([\w.-]+\/[\w.-]+)\/pull\/\d+\/?$/.exec(url.pathname)?.[1]
+    return repo && /^https?:$/.test(url.protocol) ? { repo, hostname: url.hostname } : null
+  } catch {
+    return null
+  }
+}
+
 export function gh(cwd: string, env: NodeJS.ProcessEnv, args: string[], timeout?: number): string {
   return execFileSync('gh', args, {
     cwd,

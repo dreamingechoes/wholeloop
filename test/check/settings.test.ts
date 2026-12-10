@@ -20,11 +20,18 @@ describe('withSetting', () => {
     ['verify', 'criteria', { verify: 'criteria' }],
     ['verify', 'standard', { verify: 'standard' }],
     ['verify', 'thorough', { verify: 'thorough' }],
+    ['site', 'https://example.com/', { site: 'https://example.com' }],
   ])('sets %s to %s', (key, value, expected) => {
     expect(withSetting({ checks: [] }, key, value)).toEqual({ config: { checks: [], ...expected } })
   })
 
   it.each([
+    ['site', 'file:///example', 'site needs an HTTP or HTTPS origin, such as https://example.com.'],
+    [
+      'site',
+      'https://example.com/path',
+      'site needs an HTTP or HTTPS origin, such as https://example.com.',
+    ],
     ['approvals', 'always', 'approvals must be one of spec-and-result, spec, none.'],
     ['branch', '{type}/work', 'branch must contain {slug}, such as {type}/{issue}-{slug}.'],
     ['limit', '0', 'limit must be a whole number of attempts, 1 or more.'],
@@ -33,7 +40,7 @@ describe('withSetting', () => {
     [
       'colour',
       'blue',
-      'Unknown setting colour. The settings are approvals, branch, verify, limit, chain, worktrees, setup, worktree-links.',
+      'Unknown setting colour. The settings are approvals, branch, verify, limit, chain, site, worktrees, setup, worktree-links.',
     ],
   ])('refuses %s %s', (key, value, problem) => {
     expect(withSetting(null, key, value)).toEqual({ problem })
@@ -58,6 +65,7 @@ describe('wl config set and show', () => {
         '  verify          standard  (default)',
         '  limit           3  (default)',
         '  chain           on  (default)',
+        '  site            unset  (default)',
         '  worktrees       on  (default)',
         '  setup           detect  (default)',
         '  worktree-links  none  (default)',
@@ -76,6 +84,7 @@ describe('wl config set and show', () => {
       { key: 'verify', value: 'standard', source: 'default' },
       { key: 'limit', value: 3, source: 'default' },
       { key: 'chain', value: 'on', source: 'default' },
+      { key: 'site', value: '', source: 'default' },
       { key: 'worktrees', value: 'on', source: 'default' },
       { key: 'setup', value: 'detect', source: 'default' },
       { key: 'worktree-links', value: 'none', source: 'default' },
@@ -91,7 +100,7 @@ describe('wl config set and show', () => {
     const [problem, next] = out.stderr.join('').split('\n')
     expect(problem).toBe('approvals must be one of spec-and-result, spec, none.')
     expect(next).toBe(
-      'Next: run it as wl config set <approvals|branch|verify|limit|chain|worktrees|setup|worktree-links> <value> [--json], where approvals is one of spec-and-result, spec, none; branch is a pattern with {slug}, and optionally {type} and {issue}; verify is one of criteria, standard, thorough; limit is a whole number of attempts, 1 or more; chain is one of on, off; worktrees is one of on, off; setup is detect, none, or the command that installs what the checks need in a new worktree; worktree-links is none, or the ignored paths to link into a new worktree, separated by spaces',
+      'Next: run it as wl config set <approvals|branch|verify|limit|chain|site|worktrees|setup|worktree-links> <value> [--json], where approvals is one of spec-and-result, spec, none; branch is a pattern with {slug}, and optionally {type} and {issue}; verify is one of criteria, standard, thorough; limit is a whole number of attempts, 1 or more; chain is one of on, off; site is the production HTTP or HTTPS origin for rehearsing Success checks; worktrees is one of on, off; setup is detect, none, or the command that installs what the checks need in a new worktree; worktree-links is none, or the ignored paths to link into a new worktree, separated by spaces',
     )
   })
 

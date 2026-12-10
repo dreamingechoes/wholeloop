@@ -177,6 +177,15 @@ export function bodyHash(spec: Spec): string {
   return createHash('sha256').update(spec.body).digest('hex')
 }
 
+/** Rehearsal can revise Success alone without changing what the build had to prove (#235). */
+export function bodyWithoutSuccess(spec: Spec): string {
+  return spec.body
+    .split(/(?=^##[ \t]+)/m)
+    .filter((section) => !/^##[ \t]+Success[ \t]*(?:\r?\n|$)/.test(section))
+    .map((section) => section.trimEnd())
+    .join('\n')
+}
+
 /** Rewrites the front matter with the given fields, keeping the body byte for byte. */
 export function withFrontMatter(text: string, fields: Record<string, string>): string {
   const spec = parseSpec(text)

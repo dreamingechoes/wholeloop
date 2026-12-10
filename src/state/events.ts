@@ -52,6 +52,8 @@ export type RunEvent = Base &
         issue?: number | null
         // An initiative's slices, in order, as approved (#138).
         slices?: Slice[]
+        /** A revision confined to Success preserves the in-review build and its proof (#235). */
+        successOnly?: true
       }
     // Recorded before Git creates either part of a first worktree build (#215).
     | { type: 'build.preparing'; branch: string; worktree: string; base: string; pid?: number }
@@ -131,6 +133,8 @@ export type RunEvent = Base &
     // wl learn checked the Success section before the person decided, so its checks count in the
     // learn step rather than the step before it (#153).
     | { type: 'learn.checked' }
+    // A check against a PR head's preview is evidence for review, not a learn decision (#235).
+    | { type: 'success.rehearsed'; head: string; preview: string; success: CriterionResult[] }
     // What the person decided after release, with the success checks behind it (#90).
     | {
         type: 'learn.recorded'
