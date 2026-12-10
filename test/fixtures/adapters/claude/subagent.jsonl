@@ -1,0 +1,2 @@
+{"timestamp":"2026-12-01T10:00:06.000Z","type":"user","message":{"content":"Read the fixture."}}
+{"timestamp":"2026-12-01T10:00:07.000Z","type":"assistant","message":{"content":[{"type":"text","text":"Done."}],"id":"sub","usage":{"output_tokens":4}}}

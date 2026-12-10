@@ -148,7 +148,13 @@ export function parseRollout(content: string, id: string, subagent = false): Ses
         entries.push({ at, role: 'person', ...(skill ? { skill } : {}) })
       }
     } else if (type === 'response_item' && item === 'message' && payload.role === 'assistant') {
-      entries.push({ at, role: 'agent' })
+      const message = text(payload.id)
+      entries.push({ at, role: 'agent', ...(message ? { message: `${id}:item:${message}` } : {}) })
+    } else if (
+      type === 'response_item' &&
+      ['function_call_output', 'custom_tool_call_output'].includes(item)
+    ) {
+      entries.push({ at, role: 'other' })
     }
   }
   return subagent ? entries.map((entry) => ({ ...entry, subagent: true, subagentId: id })) : entries

@@ -41,10 +41,9 @@ lets the cost report add up its tokens without counting the thread twice when it
    documentation or a version you ran.
 2. **Write the adapter** in `adapters/<id>/adapter.ts`, starting from Claude Code's, and register
    it in `adapters/index.ts`. Keep any parsing of the client's own files in that folder too.
-3. **Copy the tests.** `test/install/install.test.ts` installs, checks and removes skills for a
-   client in temporary directories; run the same cases for the new one. `test/cli/session.test.ts`
-   shows how to test `session(env)`, and `test/cost/cost.test.ts` how to test reading sessions
-   from fixture files.
+3. **Supply fixtures.** `test/adapters/conformance.test.ts` runs for every registered adapter,
+   using `test/fixtures/adapters/<id>/`. Copy the shape of the fixture files for an existing
+   adapter and supply the new client's data. Keep client-specific parsing tests alongside them.
 4. **Run the gate**, `npm run check`, which also fails if a client's name reaches `src/` or
    `skills/`.
 5. **Try it for real.** Install the skills into the client with `wl install <id>`, run `/wl-plan`

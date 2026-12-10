@@ -1,0 +1,5 @@
+{"timestamp":"2026-12-01T10:00:01.000Z","type":"user","isMeta":true,"message":{"content":"Fixture guidance"}}
+{"timestamp":"2026-12-01T10:00:02.000Z","type":"user","message":{"content":"<command-name>/wl-plan</command-name> Trim names"}}
+{"timestamp":"2026-12-01T10:00:03.000Z","type":"assistant","message":{"content":[{"type":"tool_use","id":"tool","name":"read"}],"id":"split","usage":{"output_tokens":3}}}
+{"timestamp":"2026-12-01T10:00:04.000Z","type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"tool","content":"fixture output"}]}}
+{"timestamp":"2026-12-01T10:00:05.000Z","type":"assistant","message":{"content":[{"type":"text","text":"Spec ready."}],"id":"split","usage":{"output_tokens":5}}}
