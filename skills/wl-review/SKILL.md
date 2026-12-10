@@ -10,8 +10,8 @@ change and the repository. The checks already passed and `wl` verified each crit
 so do not repeat that work: look for what those cannot see.
 
 Do not edit any file. The only command you run is the one below, exactly as shown: one plain
-command, no pipes, no `;` or `&&`. Read files with your file-reading tool, never with shell
-commands.
+command, no pipes, `;` or `&&`. Ask for more permission only after a permission refusal, for
+that command alone. Read files with your file-reading tool.
 
 ## Steps
 

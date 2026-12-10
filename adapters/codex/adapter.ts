@@ -28,6 +28,7 @@ export const codex: ClientAdapter = {
   installNotes: [
     'Codex sandbox: approve individual requests or use a workspace permission profile.',
     '  Set features.network_proxy = true in config and network.enabled = true in the profile.',
+    '  Worktree setup (for example, npm ci): allow the package registry host in network.domains.',
     '  Checks that start a server: use network.allow_local_binding = true and allow only the loopback host in network.domains.',
     '  wl learn against a live site: allow only that site’s host in network.domains.',
     '  wl pr and wl release: allow only the GitHub API and HTTPS origin hosts in network.domains.',
