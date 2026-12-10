@@ -6,8 +6,8 @@ checks, and open a pull request. The `wl` command does the deterministic work (r
 recording results, committing exactly what passed), so the agent needs few tool calls and its
 "done" is always backed by evidence.
 
-It starts with Claude Code. The Codex adapter is available for the M14 trial. Support is proven
-once that trial passes. [adapters/README.md](adapters/README.md) describes what a client adapter
+Adapters are available for Claude Code, Codex and OpenCode.
+[adapters/README.md](adapters/README.md) describes what a client adapter
 provides and how to add one.
 
 ## Status
@@ -297,7 +297,7 @@ commit still holds exactly what passed. A `commit-msg` hook may rewrite the mess
 
 ## Install from source
 
-Requires Node 22 or newer.
+Requires Node 22.13 or newer.
 
 ```sh
 git clone git@github.com:dreamingechoes/wholeloop.git
@@ -308,9 +308,17 @@ npm link        # puts wl on your PATH
 wl --version
 ```
 
-Install the shared skills with `wl install claude` or `wl install codex`. Use `--scope project` to
-install for one repository. The command shows where to add the client rule, and for Codex it
-lists the [sandbox settings for the steps that need network or a local port](adapters/codex/README.md#sandbox-permissions).
+Install the shared skills for your client, then invoke them with its prompt form.
+
+| Client | Install | Example |
+| --- | --- | --- |
+| Claude Code | `wl install claude` | `/wl-plan Trim names` |
+| Codex | `wl install codex` | `$wl-plan Trim names` |
+| OpenCode | `wl install opencode` | `@wl-plan Trim names` |
+
+Use `--scope project` to install for one repository. The command shows where to add the client
+rule. See the [Codex sandbox settings](adapters/codex/README.md#sandbox-permissions) and
+[OpenCode permissions](adapters/opencode/README.md#sandbox-permissions) for details.
 `wl doctor` reports
 the current session and how it identified it. When one client starts another, the nearest
 recognised client process wins and doctor lists the other session variables it ignored. If

@@ -6,6 +6,7 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
+import { missingSessionAdapter } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { initiativeComplete, needs, sliceOf, sliceRuns } from '../plan/initiative.js'
 import { mainRoot } from '../shared/git.js'
@@ -17,7 +18,11 @@ import { listRuns } from './runs.js'
 const USAGE = 'wl status [--all] [--json]'
 
 export type StatusPhase = Phase | 'missing' | 'done'
-export type StatusRun = Omit<RunState, 'phase'> & { phase: StatusPhase; replaced?: true }
+export type StatusRun = Omit<RunState, 'phase'> & {
+  phase: StatusPhase
+  replaced?: true
+  sessionReason?: string
+}
 
 export function statusRuns(runs: RunState[], exists: (path: string) => boolean): StatusRun[] {
   // Match slug lookup within each repository. Across repositories the same slug is separate work.
@@ -33,7 +38,13 @@ export function statusRuns(runs: RunState[], exists: (path: string) => boolean):
       : initiativeComplete(run, runs)
         ? 'done'
         : run.phase
-    return { ...run, phase, ...(latest.get(key(run)) !== run ? { replaced: true } : {}) }
+    const sessionReason = missingSessionAdapter(run.lastSession)
+    return {
+      ...run,
+      phase,
+      ...(latest.get(key(run)) !== run ? { replaced: true } : {}),
+      ...(sessionReason ? { sessionReason } : {}),
+    }
   })
 }
 
@@ -146,7 +157,7 @@ export function formatRuns(
   const width = Math.max(4, ...runs.map((run) => run.slug.length))
   const phaseWidth = Math.max(...runs.map((run) => run.phase.length))
   const line = (run: StatusRun) =>
-    `${run.slug.padEnd(width)}  ${run.phase.padEnd(phaseWidth)}  ${describe(run, states, invoke)}`
+    `${run.slug.padEnd(width)}  ${run.phase.padEnd(phaseWidth)}  ${describe(run, states, invoke)}${run.sessionReason ? ` (${run.sessionReason})` : ''}`
   if (!grouped) return runs.map(line).join('\n')
   const home = homedir()
   const byRepo = new Map<string, StatusRun[]>()

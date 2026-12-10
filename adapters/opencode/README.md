@@ -1,0 +1,66 @@
+# OpenCode
+
+## Client contract
+
+The adapter follows the [adding-a-client guide](../README.md). The contract was
+checked with OpenCode 2.3.2. The reader also supports the SQLite tables used
+since OpenCode 1.14.
+
+| Question | Answer | Checked in |
+| --- | --- | --- |
+| Skills | User skills live in the configuration directory's skills folder. The configuration directory is `OPENCODE_CONFIG_DIR`, then `$XDG_CONFIG_HOME/opencode`, then `~/.config/opencode`. Project skills are in `.opencode/skills`, with a `SKILL.md` in each skill folder. | [Skill discovery](https://opencode.ai/docs/skills/) and `opencode debug paths` with both configuration overrides. |
+| Invocation | Use a mention such as `@wl-plan Trim names`. The mention and its arguments are prompt text. | [Skill loading](https://opencode.ai/docs/skills/) and the M16 rollout, which retained the text and recorded a skill load for `wl-plan`. |
+| Rule | The v2 `permissions` list accepts a shell rule with resource `wl *` and effect allow. The installer shows `opencode.json` at user or project scope. The reader accepts `JSONC` and recognises the legacy `permission.bash` spelling. | [Permissions](https://opencode.ai/docs/permissions/) and the [configuration schema](https://opencode.ai/config.json). |
+| Guidance | `CLAUDE.md` is a fallback in directories without `AGENTS.md`. | [Instructions](https://opencode.ai/docs/instructions/). |
+| Session | `OPENCODE_SESSION_ID` matches the SQLite session id. The process name is `opencode`, even if a terminal helper sits between it and the shell. | The M16 trial matched the variable to a database row and checked process ancestry. |
+| Records | The default is `~/.local/share/opencode/opencode.db`. `XDG_DATA_HOME` moves the data directory. `OPENCODE_DB` overrides the database path, with relative values resolved in the data directory. | `opencode debug paths` with a relative database override and the [M16 trial](https://github.com/dreamingechoes/wholeloop/issues/223). |
+| Resuming and parallel sessions | Use `opencode --session <id>` or `opencode --continue` to resume work. Parallel sessions keep distinct ids and database rows. | `opencode --help` and the SQLite session records. |
+
+## Session evidence
+
+[The reader](sessions.ts) opens SQLite read-only and supports both
+`session_v2` and `session_message` or `session`, `message` and `part`. It prefers v2 when an id
+appears in both generations. The older JSON file layout is outside this contract.
+
+In the 2.3.2 records, `synthetic` and `system` messages are injected text.
+A split assistant response shares its row id and carries usage once. Tool
+results are part of the tool record and appear as other entries at completion.
+Child sessions use `parent_id`, so their entries carry the child's stable id,
+including the task prompt. In the v1 records, a compaction part is also other.
+Reasoning tokens are added to output because the client counts them separately.
+
+## Sandbox permissions
+
+The [permission rules](https://opencode.ai/docs/permissions/) apply to tool calls.
+The shell runs with the host user's filesystem, network and process permissions.
+Worktree setup, loopback checks, deployed site checks and Git operations started
+by `wl` inherit that authority. A separate shell command printed by `wl` needs its
+own rule or approval.
+
+## Adapter and fixtures
+
+[The adapter](adapter.ts) uses context for skill, configuration and database
+paths. [The registry](../index.ts) uses the id `opencode`.
+[The fixture manifest](../../test/fixtures/adapters/opencode/fixture.json) builds
+a SQLite database from [records.sql](../../test/fixtures/adapters/opencode/records.sql),
+including a split response and a child session.
+
+## Gate
+
+Run `npm run check` to exercise [the shared suite](../../test/adapters/conformance.test.ts).
+[The OpenCode cases](../../test/adapters/opencode.test.ts) cover both generations,
+database path overrides, `JSONC` and missing or malformed databases.
+
+## Installation and diagnosis
+
+Run `wl install opencode` and add the rule it prints if needed. Inside an OpenCode
+session, `wl doctor opencode` should report the detected id, its readable entries
+and the client permission notes. From a terminal it can verify installation and
+reports whether it detected a session.
+
+## First real change
+
+The [M16 trial](https://github.com/dreamingechoes/wholeloop/issues/223) used the
+adapter in a clone to take a pagination change from plan to a merged pull request
+and learn. The trial confirmed that doctor read the active session and the cost
+report could measure each step.
