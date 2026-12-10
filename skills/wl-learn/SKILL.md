@@ -21,8 +21,8 @@ or ask.
 
    `wl learn <slug>`
 
-   It runs each success check that is a command, lists those that are the person's, and says so
-   when the spec has no Success section. For a slice, report its initiative's progress from the
+   Let it wait for the merge's deployment. It runs Success commands and lists checks for the
+   person, or says that there are none. For a slice, report its initiative's progress from the
    slice and merged count `wl learn` prints.
 
 2. Show the person the results. For each check that is theirs, say what to look at, in the

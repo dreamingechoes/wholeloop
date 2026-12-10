@@ -24,6 +24,7 @@ import { followNext } from '../state/next.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile, writeRunFile } from '../state/store.js'
+import { deploymentLine, readDeployment } from './deployment.js'
 import { releaseNotes } from './notes.js'
 import {
   localBranch,
@@ -203,6 +204,7 @@ export const releaseCommand: Command = {
       io.cwd,
     )
     const clean = repositoryClean(repository)
+    const deployment = readDeployment(root, io.env, merge.commit, view.url)
     const invoke = skillInvoker(io.env, root)
     const { skill, args: skillArgs } = invoke('wl-learn', run.slug)
     if (values.json)
@@ -211,6 +213,7 @@ export const releaseCommand: Command = {
         slug: run.slug,
         url: view.url,
         merge,
+        deployment,
         confirmed,
         unconfirmed: unconfirmed.map(({ text, reason }) => ({ text, reason: reason ?? null })),
         repository: {
@@ -234,8 +237,11 @@ export const releaseCommand: Command = {
                 `Warning: ${unconfirmed.length === 1 ? '1 criterion was' : `${unconfirmed.length} criteria were`} not confirmed by the reviewer: ${unconfirmed.map((item) => item.text).join('; ')}`,
               ]
             : []),
+          deploymentLine(deployment),
           ...repositoryLines(repository, merge.commit),
-          nextLine(run, chainOn(root), invoke),
+          deployment.state === 'pending'
+            ? `Next: run wl learn ${run.slug} once deployment completes.`
+            : nextLine(run, chainOn(root), invoke),
         ].join('\n'),
       )
     return EXIT.ok

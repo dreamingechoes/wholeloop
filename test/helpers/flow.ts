@@ -56,6 +56,13 @@ const fs = require('node:fs')
 const args = process.argv.slice(2)
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n')
 if (args[0] === 'auth') process.exit(process.env.FAKE_GH_AUTH === 'fail' ? 1 : 0)
+if (args[0] === 'api' && args[1].includes('/commits/')) {
+  const file = process.env.FAKE_GH_DEPLOYMENT
+  const deployment = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}
+  const key = args[1].endsWith('/check-runs') ? 'check_runs' : 'statuses'
+  console.log(JSON.stringify([{ [key]: deployment[key] || [] }]))
+  process.exit(0)
+}
 if (args[0] === 'pr' && args[1] === 'list') { console.log(process.env.FAKE_GH_EXISTING || '[]'); process.exit(0) }
 if (args[0] === 'pr' && args[1] === 'create') {
   const failOnce = process.env.FAKE_GH_CREATE_FAIL_ONCE
