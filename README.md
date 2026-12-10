@@ -315,6 +315,9 @@ lists the [sandbox settings for the steps that need network or a local port](ada
 the current session and how it identified it. When one client starts another, the nearest
 recognised client process wins and doctor lists the other session variables it ignored. If
 neither process can be identified, events carry no session and `wl cost` falls back to time.
+Run `wl doctor <client>` to check one installation, see its skill prompt and guidance, and
+verify that the current session can be read for the cost report. It also shows the client's
+permission notes when available.
 
 ## Development
 
