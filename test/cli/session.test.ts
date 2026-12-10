@@ -109,7 +109,7 @@ describe('nested client sessions', () => {
     await run(['doctor'], human)
     expect(human.stdout.join('\n').split('\n').slice(-3, -1)).toEqual([
       'Session: codex inner-codex (nearest client process)',
-      'Ignored: claude outer-claude (session variable)',
+      'Ignored: claude outer-claude (CLAUDE_CODE_SESSION_ID)',
     ])
     const json = memoryIo(repo, env)
     await run(['doctor', '--json'], json)
@@ -117,7 +117,7 @@ describe('nested client sessions', () => {
       client: 'codex',
       id: 'inner-codex',
       reason: 'nearest client process',
-      ignored: [{ client: 'claude', id: 'outer-claude' }],
+      ignored: [{ client: 'claude', id: 'outer-claude', variables: ['CLAUDE_CODE_SESSION_ID'] }],
     })
   })
 })

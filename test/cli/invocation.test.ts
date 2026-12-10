@@ -2,34 +2,32 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { ADAPTERS } from '../../adapters/index.js'
 import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
+import { adapterFixture } from '../helpers/adapter-fixture.js'
 import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 
-describe.each([
-  ['claude', 'Claude Code', { CLAUDE_CODE_SESSION_ID: 'session' }, '/'],
-  ['codex', 'Codex', { CODEX_THREAD_ID: 'thread' }, '$'],
-] as const)('skill prompts for %s', (client, label, session, prefix) => {
+describe.each(Object.values(ADAPTERS))('skill prompts for $id', (adapter) => {
   it('uses the client form at next, approval, release and install', async () => {
     const { repo, io } = await committedBuild()
-    const home = tempDir()
+    const f = adapterFixture(adapter)
+    const { id, label } = adapter
+    const invoke = adapter.invoke.bind(adapter)
     const env = {
-      HOME: home,
-      CODEX_HOME: join(home, '.codex'),
-      CLAUDE_CONFIG_DIR: join(home, '.claude'),
-      CODEX_THREAD_ID: undefined,
-      CLAUDE_CODE_SESSION_ID: undefined,
-      ...session,
+      HOME: f.context.home,
+      ...Object.fromEntries(adapter.environment.configVariables.map((name) => [name, f.env[name]])),
+      ...f.sessionEnv,
     }
     const call = async (...args: string[]) => {
       const out = io(env)
       expect(await run(args, out), out.stderr.join('\n')).toBe(0)
       return out.stdout.join('\n')
     }
-    expect(await call('install', client)).toContain(
-      `Restart ${label}, then try: ${prefix}wl-plan <idea>`,
+    expect(await call('install', id)).toContain(
+      `Restart ${label}, then try: ${invoke('wl-plan', '<idea>')}`,
     )
     await call('pr', SLUG)
     const release = io({
@@ -44,22 +42,24 @@ describe.each([
     })
     expect(await run(['release', SLUG], release)).toBe(0)
     expect(release.stdout.join('\n').split('\n').at(-1)).toBe(
-      `Next: once the change has had time to show its effect, ${prefix}wl-learn ${SLUG}`,
+      `Next: once the change has had time to show its effect, ${invoke('wl-learn', SLUG)}`,
     )
-    expect(await call('next')).toBe(`Nothing is in progress here.\n  ${prefix}wl-plan <idea>`)
+    expect(await call('next')).toBe(
+      `Nothing is in progress here.\n  ${invoke('wl-plan', '<idea>')}`,
+    )
     const slug = 'export-titles'
     await call('plan', 'start', slug, 'Export titles')
     writeFileSync(specPath(repo, slug), SPEC.replace(SLUG, slug))
     expect(await call('plan', 'approve', slug)).toBe(
-      `Approved ${slug}. Next: build it now with ${prefix}wl-build ${slug}.`,
+      `Approved ${slug}. Next: build it now with ${invoke('wl-build', slug)}.`,
     )
     expect(await call('next')).toBe(
-      `${slug} is approved and ready to build.\n  ${prefix}wl-build ${slug}\nFollow it now.`,
+      `${slug} is approved and ready to build.\n  ${invoke('wl-build', slug)}\nFollow it now.`,
     )
     expect(JSON.parse(await call('next', '--json'))).toMatchObject({
       skill: 'wl-build',
       args: slug,
-      command: `${prefix}wl-build ${slug}`,
+      command: `${invoke('wl-build', slug)}`,
     })
     expect(JSON.parse(await call('plan', 'approve', slug, '--json'))).toMatchObject({
       skill: 'wl-build',

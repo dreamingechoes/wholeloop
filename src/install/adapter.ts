@@ -33,6 +33,11 @@ export interface ClientAdapter {
    * the commands it runs, or null outside one (#129).
    */
   session(env: NodeJS.ProcessEnv): string | null
+  /** Variables the adapter reads so diagnostics and test isolation can follow the registry. */
+  environment: {
+    sessionVariables: readonly string[]
+    configVariables: readonly string[]
+  }
   /** Process names that identify the client among the command's ancestors (#202). */
   processNames: readonly string[]
   /**

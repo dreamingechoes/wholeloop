@@ -1,16 +1,38 @@
 // Registering a new adapter makes it run the same contract with its own native fixtures (#220).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import { ADAPTERS, DEFAULT_ADAPTER } from '../../adapters/index.js'
 import { run } from '../../src/cli/run.js'
-import type { Scope } from '../../src/install/adapter.js'
+import type { ClientAdapter, Scope, SessionEntry } from '../../src/install/adapter.js'
 import { readRecord } from '../../src/install/files.js'
 import { SKILLS } from '../../src/install/skills.js'
 import { adapterFixture } from '../helpers/adapter-fixture.js'
+import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 
 const start = Date.parse('2026-12-01T10:00:00Z')
 const time = (second: number) => new Date(start + second * 1000)
+
+// Exercise the same reading cases without making a real client part of the fixture loader.
+const databaseAdapter: ClientAdapter = {
+  ...DEFAULT_ADAPTER,
+  id: 'fixture-db',
+  environment: { sessionVariables: ['FIXTURE_SESSION'], configVariables: ['FIXTURE_CONFIG'] },
+  session: (env) => env.FIXTURE_SESSION || null,
+  readSession(id, { home }) {
+    const database = new DatabaseSync(join(home, 'records.db'), { readOnly: true })
+    try {
+      return database
+        .prepare('SELECT payload FROM entries WHERE session = ? ORDER BY at')
+        .all(id)
+        .map((row): SessionEntry => JSON.parse(String(row.payload)))
+    } finally {
+      database.close()
+    }
+  },
+  findSessions: undefined,
+}
 
 describe.each(Object.values(ADAPTERS))('adapter $id', (adapter) => {
   it.each(['user', 'project'] as Scope[])(
@@ -51,15 +73,28 @@ describe.each(Object.values(ADAPTERS))('adapter $id', (adapter) => {
     expect(() => adapter.hasRule('{ broken syntax')).not.toThrow()
     expect(adapter.hasRule(adapter.ruleSnippet)).toBe(true)
     expect(adapter.session(f.env)).toBe(f.sessionId)
-    expect(adapter.session({})).toBeNull()
+    expect(Object.keys(f.sessionEnv)).toEqual(
+      expect.arrayContaining([...adapter.environment.sessionVariables]),
+    )
+    const withoutSession = { ...f.env }
+    for (const name of adapter.environment.sessionVariables) delete withoutSession[name]
+    expect(adapter.session(withoutSession)).toBeNull()
     expect(adapter.processNames.length).toBeGreaterThan(0)
     expect(adapter.invoke('wl-plan', 'Trim names')).toContain('wl-plan Trim names')
   })
 
+  it.skipIf(!adapter.findSessions)('finds sessions in the requested time window', () => {
+    const f = adapterFixture(adapter)
+    expect(adapter.findSessions?.(f.root, time(0), time(10), f.context)).toEqual([f.sessionId])
+    expect(adapter.findSessions?.(f.root, time(-300), time(-200), f.context)).toEqual([])
+  })
+})
+
+describe.each([...Object.values(ADAPTERS), databaseAdapter])('adapter $id', (adapter) => {
   it.skipIf(!adapter.readSession)('reads native session records (requires a local record)', () => {
     const f = adapterFixture(adapter)
     const entries = adapter.readSession?.(f.sessionId, f.context)
-    expect(entries, 'readSession must read session.jsonl and subagent.jsonl').toBeTruthy()
+    expect(entries, 'readSession must read the fixture session and its subagent').toBeTruthy()
     const times = entries?.map(({ at }) => at)
     expect(times).toEqual([...(times ?? [])].sort())
     expect(entries?.filter(({ role }) => role === 'person')).toMatchObject([
@@ -80,8 +115,6 @@ describe.each(Object.values(ADAPTERS))('adapter $id', (adapter) => {
       subagent: true,
       subagentId: entry(6)?.subagentId,
     })
-    expect(adapter.findSessions?.(f.root, time(0), time(10), f.context)).toEqual([f.sessionId])
-    expect(adapter.findSessions?.(f.root, time(-300), time(-200), f.context)).toEqual([])
   })
 })
 
@@ -91,4 +124,28 @@ it('names the fixture a registered adapter is missing', () => {
   expect(() => Object.values(registry).map((registered) => adapterFixture(registered))).toThrow(
     'test/fixtures/adapters/without-fixtures/fixture.json',
   )
+})
+
+it('isolates and reports variables for an added adapter', async () => {
+  const registry = ADAPTERS as Record<string, ClientAdapter>
+  const f = adapterFixture(DEFAULT_ADAPTER)
+  registry[databaseAdapter.id] = databaseAdapter
+  try {
+    const env = isolatedClientEnv({ FIXTURE_SESSION: 'inherited', FIXTURE_CONFIG: '/real-config' })
+    expect(env.FIXTURE_SESSION).toBeUndefined()
+    expect(env.FIXTURE_CONFIG).toBe(join(env.HOME ?? '', 'fixture_config'))
+    const io = memoryIo(f.root, { ...f.env, FIXTURE_SESSION: 'inherited', PATH: '' })
+    await run(['doctor', '--json'], io)
+    expect(JSON.parse(io.stdout.join('')).session).toMatchObject({
+      reason: 'no matching client process',
+      ignored: expect.arrayContaining([
+        { client: databaseAdapter.id, id: 'inherited', variables: ['FIXTURE_SESSION'] },
+      ]),
+    })
+    const unknown = f.io()
+    expect(await run(['doctor', 'unknown'], unknown)).toBe(2)
+    expect(unknown.stderr.join('')).toContain(`Name a client: ${Object.keys(ADAPTERS).join(', ')}.`)
+  } finally {
+    delete registry[databaseAdapter.id]
+  }
 })

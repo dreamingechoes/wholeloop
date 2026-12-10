@@ -2,7 +2,10 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { ADAPTERS } from '../../adapters/index.js'
 
+const clientIds = new Set([...Object.keys(ADAPTERS), 'cursor', 'copilot', 'gemini', 'opencode'])
+const clientName = new RegExp(`\\b(${[...clientIds].join('|')})\\b`, 'i')
 const names = existsSync('skills') ? readdirSync('skills') : []
 
 it('keeps client names out of the core', () => {
@@ -10,9 +13,7 @@ it('keeps client names out of the core', () => {
     file.endsWith('.ts'),
   )
   for (const file of files)
-    expect(readFileSync(join('src', file), 'utf8'), file).not.toMatch(
-      /\b(claude|codex|cursor|copilot|gemini|opencode)\b/i,
-    )
+    expect(readFileSync(join('src', file), 'utf8'), file).not.toMatch(clientName)
 })
 
 describe.each(names)('skill %s', (name) => {
@@ -29,7 +30,7 @@ describe.each(names)('skill %s', (name) => {
   })
 
   it('names no client', () => {
-    expect(text).not.toMatch(/\b(claude|codex|cursor|copilot|gemini|opencode)\b/i)
+    expect(text).not.toMatch(clientName)
   })
 
   // Guides load only at the step that needs them, so each has its own budget (#35).
@@ -41,7 +42,7 @@ describe.each(names)('skill %s', (name) => {
     (file) => {
       const guide = readFileSync(join('skills', name, 'references', file), 'utf8')
       expect(guide.trimEnd().split('\n').length).toBeLessThanOrEqual(150)
-      expect(guide).not.toMatch(/\b(claude|codex|cursor|copilot|gemini|opencode)\b/i)
+      expect(guide).not.toMatch(clientName)
       expect(text).toContain(`references/${file}`)
     },
   )
