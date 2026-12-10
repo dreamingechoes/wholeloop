@@ -8,6 +8,7 @@ import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { repositoryLines } from '../../src/release/repository.js'
 import { findRun } from '../../src/state/runs.js'
+import { appendEvent } from '../../src/state/store.js'
 import { fakeGh, SLUG, SPEC, titleTests } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
 import { run as sh, tempDir, tempRepo } from '../helpers/temp.js'
@@ -244,16 +245,62 @@ describe('preparing a new worktree (#158)', () => {
   })
 
   it('refuses the build when the setup fails, leaving no worktree or branch', async () => {
-    const { repo, io, worktree } = await approved(config({ setup: 'node -e "process.exit(4)"' }))
+    const setup = 'node -e \'console.error("registry unavailable"); process.exit(4)\''
+    const { repo, io, worktree, state } = await approved(config({ setup }))
     const start = io()
     expect(await run(['build', 'start', SLUG], start)).toBe(3)
     expect(start.stderr.join('')).toContain(
-      'Setup failed in the build\'s worktree: node -e "process.exit(4)" exited with 4.',
+      `Setup failed in the build's worktree: ${setup} exited with 4.\nregistry unavailable`,
     )
     expect(start.stderr.join('')).toContain('wl config set setup "<command>"')
     expect(existsSync(worktree)).toBe(false)
     expect(sh(repo, 'git', ['branch', '--list', `fix/${SLUG}`])).toBe('')
+    expect(state()?.preparing).toBeUndefined()
   })
+
+  it.each(['clean', 'edited', 'committed', 'foreign'])(
+    'checks ownership of a %s interrupted setup',
+    async (kind) => {
+      const { repo, store, io, state, worktree, untouched } = await approved()
+      const branch = `fix/${SLUG}`
+      const base = sh(repo, 'git', ['rev-parse', 'main'])
+      if (kind !== 'foreign')
+        appendEvent(store, state()?.id ?? '', repo, {
+          type: 'build.preparing',
+          branch,
+          base,
+          worktree: WORKTREE,
+        })
+      sh(repo, 'git', ['worktree', 'add', '--quiet', '-b', branch, WORKTREE, base])
+      writeFileSync(join(worktree, '..', '.gitignore'), '*\n')
+      writeFileSync(
+        join(worktree, 'notes.md'),
+        kind === 'clean' || kind === 'foreign' ? 'notes\n' : 'keep me\n',
+      )
+      if (kind === 'committed') {
+        sh(worktree, 'git', ['add', 'notes.md'])
+        sh(worktree, 'git', ['commit', '--quiet', '-m', 'keep the edit'])
+      }
+      const start = () => run(['build', 'start', SLUG], io())
+      const first = io()
+      expect(await run(['build', 'start', SLUG], first)).toBe(kind === 'clean' ? 0 : 3)
+      if (kind === 'clean') {
+        expect(first.stdout.join('\n')).toContain(
+          'Removed the worktree and branch of an interrupted start.',
+        )
+        expect(state()?.phase).toBe('building')
+      } else if (kind === 'foreign') {
+        expect(first.stderr.join('\n')).toContain('this build did not create it.')
+      } else {
+        expect(first.stderr.join('\n')).toContain(`wl clean ${SLUG} --discard`)
+        expect(readFileSync(join(worktree, 'notes.md'), 'utf8')).toBe('keep me\n')
+        expect(await run(['clean', SLUG, '--discard'], io())).toBe(0)
+        expect(existsSync(worktree)).toBe(false)
+        expect(await start()).toBe(0)
+      }
+      untouched()
+    },
+  )
 
   it.each([
     ['package-lock.json', 'npm ci'],

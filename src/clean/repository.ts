@@ -12,7 +12,26 @@ export const canClean = (run: RunState) => Boolean(run.merge) || run.phase === '
 export const cleanPrompt = (slug: string, uncommitted: readonly string[] = []) =>
   `wl clean ${shellWord(slug)}${uncommitted.length ? ' --discard' : ''}`
 
-export function buildWorktree(root: string, run: RunState) {
+export const removeWorktreeArgs = (path: string, discard: boolean) => [
+  'worktree',
+  'remove',
+  ...(discard ? ['--force'] : []),
+  '--',
+  path,
+]
+export const deleteBranchArgs = (branch: string) => ['branch', '-D', '--', branch]
+
+export function preparationRunning(pid: number | undefined): boolean {
+  if (!pid || pid < 1) return false
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM'
+  }
+}
+
+export function buildWorktree(root: string, run: Pick<RunState, 'slug' | 'worktree' | 'branch'>) {
   const name = run.worktree
   if (!name || name !== worktreePath(run.slug) || !run.branch) return null
   const path = join(root, name)
