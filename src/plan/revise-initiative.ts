@@ -46,6 +46,7 @@ export function revisionProblems(
       problems.push(`${slug} has already started; keep the slices it waits for as approved.`)
   })
   revised.forEach(({ slug }, index) => {
+    if (dropped.has(slug)) return
     for (const dependency of needs(revised, index))
       if (dropped.has(dependency))
         problems.push(

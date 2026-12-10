@@ -7,7 +7,7 @@ import type { Command } from '../cli/commands.js'
 import { EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
-import { needs, sliceOf, sliceRuns } from '../plan/initiative.js'
+import { initiativeComplete, needs, sliceOf, sliceRuns } from '../plan/initiative.js'
 import { mainRoot } from '../shared/git.js'
 import { leftoverWorktrees, statusLeftoverLine } from './leftover-worktrees.js'
 import { storeRoot } from './location.js'
@@ -18,12 +18,6 @@ const USAGE = 'wl status [--all] [--json]'
 
 export type StatusPhase = Phase | 'missing' | 'done'
 export type StatusRun = Omit<RunState, 'phase'> & { phase: StatusPhase; replaced?: true }
-
-/** An initiative is done once every slice is merged; its own events end at approval (#154). */
-const allMerged = (run: RunState, runs: readonly RunState[]) =>
-  run.kind === 'initiative' &&
-  run.slices !== null &&
-  sliceRuns(run, runs).every((item) => item.run?.merge)
 
 export function statusRuns(runs: RunState[], exists: (path: string) => boolean): StatusRun[] {
   // Match slug lookup within each repository. Across repositories the same slug is separate work.
@@ -36,7 +30,7 @@ export function statusRuns(runs: RunState[], exists: (path: string) => boolean):
   return runs.map((run) => {
     const phase: StatusPhase = !exists(run.repo)
       ? 'missing'
-      : run.phase !== 'dropped' && allMerged(run, runs)
+      : initiativeComplete(run, runs)
         ? 'done'
         : run.phase
     return { ...run, phase, ...(latest.get(key(run)) !== run ? { replaced: true } : {}) }
@@ -70,8 +64,9 @@ function describeInitiative(run: StatusRun, runs: readonly RunState[]): string {
   if (!run.slices) return 'initiative in progress'
   const slices = sliceRuns(run as RunState, runs)
   const done = new Set(slices.filter((item) => item.run?.merge).map((item) => item.slice.slug))
-  const count = `${done.size} of ${slices.length} slices merged`
-  const open = slices.filter((item) => !item.run?.merge)
+  const dropped = slices.filter((item) => item.run?.phase === 'dropped').length
+  const count = `${done.size} of ${slices.length} slices merged${dropped ? `, ${dropped} dropped` : ''}`
+  const open = slices.filter((item) => !item.run?.merge && item.run?.phase !== 'dropped')
   if (!open.length) return `initiative, ${count}`
   // Every slice in progress or ready to start, since independent ones run at once (#159).
   const all = run.slices ?? []
