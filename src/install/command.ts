@@ -115,6 +115,9 @@ export const installCommand: Command = {
         settings,
         rule: adapter.rule,
         ...(result.status === 'refused' ? {} : { skill, args: skillArgs }),
+        ...(result.status !== 'refused' && adapter.installNotes
+          ? { notes: adapter.installNotes }
+          : {}),
       })
       return result.status === 'refused' ? EXIT.refused : EXIT.ok
     }
@@ -153,6 +156,7 @@ export const installCommand: Command = {
       lines.push(
         'Warning: wl is not on your PATH. Run npm install -g wholeloop (or npm link in a clone).',
       )
+    if (adapter.installNotes) lines.push(...adapter.installNotes)
     io.out(lines.join('\n'))
     return EXIT.ok
   },

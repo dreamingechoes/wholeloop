@@ -1,20 +1,13 @@
 // wl drop records the person's decision before a merge. Like release, it reports what the
 // repository still holds so the person can decide what to remove (#177).
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import { loadRun } from '../build/context.js'
+import { buildWorktree, cleanPrompt } from '../clean/repository.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { gh, requireGh } from '../shared/gh.js'
-import {
-  branchExists,
-  currentBranch,
-  defaultBranch,
-  remoteHasBranch,
-  uncommittedPaths,
-} from '../shared/git.js'
+import { branchExists, currentBranch, defaultBranch, remoteHasBranch } from '../shared/git.js'
 import { shellWord } from '../shared/shell.js'
 import { worktreeDiscardNotice, worktreeRemoval } from '../shared/worktree-removal.js'
 import type { RunState } from '../state/project.js'
@@ -54,19 +47,20 @@ function draftToClose(root: string, env: NodeJS.ProcessEnv, run: RunState): stri
 
 function cleanupCommands(root: string, run: RunState, closeDraft: string | null) {
   const branch = run.branch
-  const worktree = run.worktree && existsSync(join(root, run.worktree)) ? run.worktree : null
-  const uncommitted = worktree ? [...new Set(uncommittedPaths(join(root, worktree)))] : []
+  const worktree = buildWorktree(root, run)
+  const uncommitted = worktree?.uncommitted ?? []
   const local = branch && branchExists(root, branch)
   const remote = branch && remoteHasBranch(root, branch)
   // Git refuses to remove a checked-out branch. A draft can be closed before its remote branch
   // is removed; dropping work itself never touches any of these.
   return {
     uncommitted,
-    ...(worktree ? { removeWorktree: worktreeRemoval(worktree, uncommitted) } : {}),
+    ...(worktree ? { removeWorktree: worktreeRemoval(worktree.name, uncommitted) } : {}),
     ...(local && currentBranch(root) === branch
       ? { switchBranch: `git switch ${shellWord(defaultBranch(root))}` }
       : {}),
     ...(local ? { deleteLocalBranch: `git branch -D ${shellWord(branch)}` } : {}),
+    ...(worktree || local ? { clean: cleanPrompt(run.slug, uncommitted) } : {}),
     ...(closeDraft ? { closeDraft } : {}),
     ...(remote ? { deleteRemoteBranch: `git push origin --delete ${shellWord(branch)}` } : {}),
   }
@@ -90,8 +84,8 @@ export const dropCommand: Command = {
     if (values.json)
       printJson(io, 'wholeloop/drop@1', { run: run.id, slug, reason: recorded, cleanup })
     else {
-      const { uncommitted, ...remaining } = cleanup
-      const commands = Object.values(remaining)
+      const { uncommitted, switchBranch, clean, closeDraft, deleteRemoteBranch } = cleanup
+      const commands = [switchBranch, clean, closeDraft, deleteRemoteBranch].filter(Boolean)
       io.out(
         [
           `Dropped ${slug}. Reason: ${recorded}`,

@@ -20,6 +20,8 @@ export interface ClientAdapter {
   /** The one rule that lets skills run wl without asking each time. */
   rule: string
   ruleSnippet: string
+  /** Optional permission guidance shown once at installation, without editing settings (#207). */
+  installNotes?: readonly string[]
   /** Repository guidance files this client reads, besides the open AGENTS.md. */
   guidanceFiles: string[]
   /** Names that take precedence over the shared file in a recognised session. */

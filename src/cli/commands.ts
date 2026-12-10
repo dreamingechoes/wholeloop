@@ -3,6 +3,7 @@
 import { buildCommand } from '../build/command.js'
 import { checkCommand } from '../check/command.js'
 import { configCommand } from '../check/config-command.js'
+import { cleanCommand } from '../clean/command.js'
 import { costCommand } from '../cost/command.js'
 import { dropCommand } from '../drop/command.js'
 import { doctorCommand, installCommand, uninstallCommand } from '../install/command.js'
@@ -26,6 +27,7 @@ export interface Command {
 export const COMMANDS: Record<string, Command> = {
   build: buildCommand,
   check: checkCommand,
+  clean: cleanCommand,
   config: configCommand,
   cost: costCommand,
   doctor: doctorCommand,

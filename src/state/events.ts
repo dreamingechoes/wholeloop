@@ -120,6 +120,8 @@ export type RunEvent = Base &
         number: number
         commit: string
         mergedAt: string
+        // The pull request head that actually merged, including on a squash (#207).
+        head?: string
         // The reviewer's ticked criteria when release read the pull request (#190).
         confirmed?: string[]
       }

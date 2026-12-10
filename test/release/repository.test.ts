@@ -11,6 +11,7 @@ import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
 import { run as sh, tempDir } from '../helpers/temp.js'
 
 const state = (extra: Partial<RepositoryState>): RepositoryState => ({
+  slug: 'collapse-spaces',
   current: 'main',
   branch: 'fix/collapse-spaces',
   base: 'main',
@@ -59,10 +60,7 @@ describe('repositoryLines', () => {
     [
       'the local branch holding only the merge',
       { localBeyond: [] },
-      [
-        'The merged branch is still here. It holds nothing beyond the merge, so it is safe to remove:',
-        '  git branch -D fix/collapse-spaces',
-      ],
+      ['To clean up the local build:', '  wl clean collapse-spaces'],
     ],
     [
       'the local branch with commits the build did not record',
@@ -88,73 +86,96 @@ function advanceOrigin(remote: string) {
 }
 
 describe('wl release after a merge', () => {
-  it('names the merged branch, the stale default branch and the branch left on origin', async () => {
-    const { io, repo, remote, store } = await committedBuild()
-    expect(await run(['pr', SLUG], io())).toBe(0)
-    sh(repo, 'git', ['push', '--quiet', 'origin', 'main:main'])
-    advanceOrigin(remote)
-    const branch = findRun(store, repo, SLUG)?.branch ?? ''
-    const merged = JSON.stringify({
-      state: 'MERGED',
-      title: 'fix(titles): collapse repeated spaces',
-      url: 'https://github.com/example/fixture/pull/7',
-      mergedAt: '2026-12-01T09:30:00Z',
-      mergeCommit: { oid: 'abcdef1234567890' },
-    })
-    const out = io({ FAKE_GH_VIEW: merged })
-    expect(await run(['release', SLUG], out)).toBe(0)
-    expect(out.stdout.join('\n')).toContain(
-      [
-        `The project is still on ${branch}, merged as abcdef1.`,
-        'To start the next change from main:',
-        '  git switch main',
-        '  git pull --ff-only',
-        'The merged branch is still here. It holds nothing beyond the merge, so it is safe to remove:',
-        `  git branch -D ${branch}`,
-        'The merged branch is still on origin. To remove it:',
-        `  git push origin --delete ${branch}`,
-        `Next: once the change has had time to show its effect, /wl-learn ${SLUG}`,
-      ].join('\n'),
-    )
-    const json = io({ FAKE_GH_VIEW: merged })
-    expect(await run(['release', SLUG, '--json'], json)).toBe(0)
-    expect(JSON.parse(json.stdout.join('')).repository).toEqual({
-      onMergedBranch: true,
-      behind: 1,
-      remoteBranch: true,
-      localBranch: 'merged',
-    })
-    // Reporting changes nothing: the project stays where it was.
-    expect(sh(repo, 'git', ['branch', '--show-current'])).toBe(branch)
+  it.each([false, true])(
+    'prints runnable cleanup and preserves extra commits when present: %s',
+    async (extra) => {
+      const { io, repo, remote, store } = await committedBuild()
+      expect(await run(['pr', SLUG], io())).toBe(0)
+      sh(repo, 'git', ['push', '--quiet', '--set-upstream', 'origin', 'main:main'])
+      advanceOrigin(remote)
+      const branch = findRun(store, repo, SLUG)?.branch ?? ''
+      const head = sh(repo, 'git', ['rev-parse', 'HEAD'])
+      const merged = JSON.stringify({
+        state: 'MERGED',
+        title: 'fix(titles): collapse repeated spaces',
+        url: 'https://github.com/example/fixture/pull/7',
+        mergedAt: '2026-12-01T09:30:00Z',
+        mergeCommit: { oid: 'abcdef1234567890' },
+        headRefOid: head,
+      })
+      const out = io({ FAKE_GH_VIEW: merged })
+      expect(await run(['release', SLUG], out)).toBe(0)
+      expect(out.stdout.join('\n')).toContain(
+        [
+          `The project is still on ${branch}, merged as abcdef1.`,
+          'To start the next change from main:',
+          '  git switch main',
+          '  git pull --ff-only',
+          'To clean up the local build:',
+          `  wl clean ${SLUG}`,
+          'The merged branch is still on origin. To remove it:',
+          `  git push origin --delete ${branch}`,
+          `Next: once the change has had time to show its effect, /wl-learn ${SLUG}`,
+        ].join('\n'),
+      )
+      const json = io({ FAKE_GH_VIEW: merged })
+      expect(await run(['release', SLUG, '--json'], json)).toBe(0)
+      expect(JSON.parse(json.stdout.join('')).repository).toEqual({
+        onMergedBranch: true,
+        behind: 1,
+        remoteBranch: true,
+        localBranch: 'merged',
+        clean: `wl clean ${SLUG}`,
+      })
+      expect(findRun(store, repo, SLUG)?.merge?.head).toBe(head)
+      // Reporting changes nothing: the project stays where it was.
+      expect(sh(repo, 'git', ['branch', '--show-current'])).toBe(branch)
 
-    // A commit the build never recorded makes the branch unsafe to delete without a look.
-    writeFileSync(join(repo, 'NOTES.md'), 'later\n')
-    sh(repo, 'git', ['add', 'NOTES.md'])
-    sh(repo, 'git', [
-      '-c',
-      'user.name=t',
-      '-c',
-      'user.email=t@t',
-      'commit',
-      '--quiet',
-      '-m',
-      'keep notes',
-    ])
-    const ahead = io({ FAKE_GH_VIEW: merged })
-    expect(await run(['release', SLUG], ahead)).toBe(0)
-    const text = ahead.stdout.join('\n')
-    expect(text).toMatch(
-      /The merged branch is still here, with 1 commit the build did not record\. Look at them before removing it:\n {2}[0-9a-f]{7} keep notes\n/,
-    )
-    expect(text).not.toContain('git branch -D')
+      if (!extra) {
+        for (const command of out.stdout
+          .join('\n')
+          .split('\n')
+          .filter((line) => /^ {2}(git|wl) /.test(line))) {
+          const [bin, ...args] = command.trim().split(' ')
+          if (bin === 'wl') expect(await run(args, io())).toBe(0)
+          else sh(repo, 'git', args)
+        }
+        const clean = io()
+        expect(await run(['clean', SLUG], clean)).toBe(0)
+        expect(clean.stdout).toEqual([`Nothing to clean for ${SLUG}.`])
+        expect(sh(repo, 'git', ['branch', '--show-current'])).toBe('main')
+        return
+      }
 
-    // Once the branch is gone, nothing is said about it.
-    sh(repo, 'git', ['switch', '--quiet', 'main'])
-    sh(repo, 'git', ['branch', '--quiet', '-D', branch])
-    const gone = io({ FAKE_GH_VIEW: merged })
-    expect(await run(['release', SLUG, '--json'], gone)).toBe(0)
-    expect(JSON.parse(gone.stdout.join('')).repository.localBranch).toBeNull()
-  })
+      // A commit the build never recorded makes the branch unsafe to delete without a look.
+      writeFileSync(join(repo, 'NOTES.md'), 'later\n')
+      sh(repo, 'git', ['add', 'NOTES.md'])
+      sh(repo, 'git', [
+        '-c',
+        'user.name=t',
+        '-c',
+        'user.email=t@t',
+        'commit',
+        '--quiet',
+        '-m',
+        'keep notes',
+      ])
+      const ahead = io({ FAKE_GH_VIEW: merged })
+      expect(await run(['release', SLUG], ahead)).toBe(0)
+      const text = ahead.stdout.join('\n')
+      expect(text).toMatch(
+        /The merged branch is still here, with 1 commit the build did not record\. Look at them before removing it:\n {2}[0-9a-f]{7} keep notes\n/,
+      )
+      expect(text).not.toContain(`wl clean ${SLUG}`)
+
+      // Once the branch is gone, nothing is said about it.
+      sh(repo, 'git', ['switch', '--quiet', 'main'])
+      sh(repo, 'git', ['branch', '--quiet', '-D', branch])
+      const gone = io({ FAKE_GH_VIEW: merged })
+      expect(await run(['release', SLUG, '--json'], gone)).toBe(0)
+      expect(JSON.parse(gone.stdout.join('')).repository.localBranch).toBeNull()
+    },
+  )
 })
 
 describe('wl build start on a stale base', () => {

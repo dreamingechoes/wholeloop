@@ -347,10 +347,11 @@ describe('two builds at once (#159)', () => {
 })
 
 describe('the release of a build in a worktree', () => {
-  it('names the worktree to remove before the branch', () => {
+  it('offers one command for the worktree and branch', () => {
     expect(
       repositoryLines(
         {
+          slug: SLUG,
           current: 'main',
           branch: `fix/${SLUG}`,
           base: 'main',
@@ -361,11 +362,6 @@ describe('the release of a build in a worktree', () => {
         },
         'abcdef1234567890',
       ),
-    ).toEqual([
-      "The build's worktree is still here. Remove it before the branch:",
-      `  git worktree remove ${WORKTREE}`,
-      'The merged branch is still here. It holds nothing beyond the merge, so it is safe to remove:',
-      `  git branch -D fix/${SLUG}`,
-    ])
+    ).toEqual(['To clean up the local build:', `  wl clean ${SLUG}`])
   })
 })

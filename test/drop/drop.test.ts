@@ -1,5 +1,6 @@
 // Dropping keeps the run for status, lessons and cost. The cleanup is a set of commands for the
 // person, so a dirty worktree or an unmerged commit can still be kept (#177).
+import { execFileSync } from 'node:child_process'
 import { existsSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -98,8 +99,7 @@ describe('wl drop', () => {
       [
         `Dropped ${SLUG}. Reason: ${REASON}`,
         'To clean up from the repository root:',
-        `  git worktree remove ${WORKTREE}`,
-        `  git branch -D ${BRANCH}`,
+        `  wl clean ${SLUG}`,
         `  gh pr close ${PR.url}`,
         `  git push origin --delete ${BRANCH}`,
       ].join('\n'),
@@ -108,8 +108,11 @@ describe('wl drop', () => {
     expect(branchExists(repo, BRANCH)).toBe(true)
     expect(remoteHasBranch(repo, BRANCH)).toBe(true)
 
-    sh(repo, 'git', ['worktree', 'remove', WORKTREE])
-    sh(repo, 'git', ['branch', '-D', BRANCH])
+    const cleanup = out.stdout
+      .join('\n')
+      .split('\n')
+      .filter((line) => line.startsWith('  '))
+    expect(await run(cleanup[0]?.trim().split(' ').slice(1) ?? [], io())).toBe(0)
     const ready = io({ FAKE_GH_VIEW: JSON.stringify({ state: 'OPEN', isDraft: false }) })
     expect(await run(['drop', SLUG, 'A reason is already recorded.', '--json'], ready)).toBe(0)
     expect(JSON.parse(ready.stdout.join(''))).toEqual({
@@ -120,6 +123,12 @@ describe('wl drop', () => {
       cleanup: { uncommitted: [], deleteRemoteBranch: `git push origin --delete ${BRANCH}` },
     })
     expect(readRun(store, SLUG).filter((event) => event.type === 'run.dropped')).toHaveLength(1)
+    for (const command of cleanup.slice(1)) {
+      const [bin, ...args] = command.trim().split(' ')
+      expect(bin).toBeDefined()
+      if (bin) execFileSync(bin, args, { cwd: repo, env: out.env })
+    }
+    expect(remoteHasBranch(repo, BRANCH)).toBe(false)
   })
 
   it.each([
@@ -161,23 +170,32 @@ describe('wl drop', () => {
     const out = io(env)
     expect(await run(args, out), out.stderr.join('\n')).toBe(0)
     const output = out.stdout.join('\n')
-    const removal = `git worktree remove${dirty ? ' --force' : ''} ${WORKTREE}`
+    const removal = `wl clean ${SLUG}${dirty ? ' --discard' : ''}`
     expect(output).toContain(removal)
+    expect(output).not.toMatch(/git (worktree remove|branch -D)/)
     expect(
       output.includes(
         'The worktree holds 2 uncommitted files, which removing it discards: README.md, draft.txt.',
       ),
     ).toBe(dirty)
-    if (command === 'drop') {
-      const json = io(env)
-      expect(await run([...args, '--json'], json)).toBe(0)
-      expect(JSON.parse(json.stdout.join('')).cleanup).toMatchObject({
+    const json = io(env)
+    expect(await run([...args, '--json'], json)).toBe(0)
+    const payload = JSON.parse(json.stdout.join(''))
+    const legacy = `git worktree remove${dirty ? ' --force' : ''} ${WORKTREE}`
+    if (command === 'drop')
+      expect(payload.cleanup).toMatchObject({
         uncommitted: dirty ? ['README.md', 'draft.txt'] : [],
+        removeWorktree: legacy,
+        deleteLocalBranch: `git branch -D ${BRANCH}`,
+        clean: removal,
       })
-    }
+    if (command === 'release') expect(payload.repository.clean).toBe(removal)
+    if (command === 'status')
+      expect(payload.leftoverWorktrees).toMatchObject([{ command: legacy, clean: removal }])
     expect(existsSync(dir)).toBe(true)
-    sh(repo, 'sh', ['-c', removal])
+    expect(await run(removal.split(' ').slice(1), io(env))).toBe(0)
     expect(existsSync(dir)).toBe(false)
+    expect(branchExists(repo, BRANCH)).toBe(false)
   })
 
   it('names the switch before deleting an in-checkout build branch', async () => {
@@ -187,9 +205,12 @@ describe('wl drop', () => {
     expect(await run(['drop', SLUG, REASON], out)).toBe(0)
     expect(out.stdout.join('\n').split('\n').slice(-2)).toEqual([
       '  git switch main',
-      `  git branch -D ${BRANCH}`,
+      `  wl clean ${SLUG}`,
     ])
     expect(sh(repo, 'git', ['branch', '--show-current'])).toBe(BRANCH)
+    sh(repo, 'git', ['switch', 'main'])
+    expect(await run(['clean', SLUG], io())).toBe(0)
+    expect(branchExists(repo, BRANCH)).toBe(false)
   })
 
   it('keeps abandoned work visible without offering it as the next build', async () => {

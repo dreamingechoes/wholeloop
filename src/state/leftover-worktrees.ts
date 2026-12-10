@@ -3,6 +3,7 @@
 import { existsSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { WORKTREES_DIR } from '../build/worktree.js'
+import { canClean, cleanPrompt } from '../clean/repository.js'
 import { gitWorktrees, uncommittedPaths } from '../shared/git.js'
 import { worktreeDiscardNotice, worktreeRemoval } from '../shared/worktree-removal.js'
 import type { Phase, RunState } from './project.js'
@@ -10,6 +11,7 @@ import type { Phase, RunState } from './project.js'
 interface LeftoverWorktree {
   path: string
   command: string
+  clean?: string
   uncommitted?: string[]
 }
 
@@ -21,7 +23,8 @@ export function leftoverWorktrees(
   cwd: string,
 ): LeftoverWorktree[] {
   if (!existsSync(join(root, WORKTREES_DIR))) return []
-  const active = runs.filter((run) => run.repo === root && run.worktree && !FINISHED.has(run.phase))
+  const here = runs.filter((run) => run.repo === root)
+  const active = here.filter((run) => run.worktree && !FINISHED.has(run.phase))
   return gitWorktrees(root).flatMap(({ path, branch }) => {
     const name = relative(root, path)
     if (!name.startsWith(`${WORKTREES_DIR}${sep}`) || !existsSync(path)) return []
@@ -30,10 +33,19 @@ export function leftoverWorktrees(
     if (active.some((run) => run.worktree === name && run.branch === branch)) return []
     const shown = cwd === root ? name : path
     const uncommitted = [...new Set(uncommittedPaths(path))]
+    // The command resolves the latest run for its slug. A replaced run cannot own the offer.
+    const owner = here.find(
+      (run) =>
+        run.worktree === name &&
+        run.branch === branch &&
+        canClean(run) &&
+        here.find((other) => other.slug === run.slug) === run,
+    )
     return [
       {
         path: shown,
         command: worktreeRemoval(shown, uncommitted),
+        ...(owner ? { clean: cleanPrompt(owner.slug, uncommitted) } : {}),
         ...(uncommitted.length ? { uncommitted } : {}),
       },
     ]
@@ -42,3 +54,13 @@ export function leftoverWorktrees(
 
 export const leftoverLine = ({ path, command, uncommitted }: LeftoverWorktree) =>
   [...worktreeDiscardNotice(uncommitted ?? []), `Leftover worktree ${path}: ${command}`].join('\n')
+
+export function statusLeftoverLine({ path, clean, uncommitted }: LeftoverWorktree, from?: string) {
+  const instruction = clean
+    ? `${clean}${from ? ` (run from ${from})` : ''}`
+    : 'review it before removing it.'
+  return [
+    ...worktreeDiscardNotice(uncommitted ?? []),
+    `Leftover worktree ${path}: ${instruction}`,
+  ].join('\n')
+}

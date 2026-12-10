@@ -87,9 +87,9 @@ export interface RunState {
   buildCommits: string[]
   committedTree: string | null
   why: string | null
-  pr: { url: string; number: number } | null
+  pr: { url: string; number: number; head?: string } | null
   /** The merge of the build's pull request, once wl release recorded it (#89). */
-  merge: { commit: string; at: string; confirmed?: string[] } | null
+  merge: { commit: string; at: string; confirmed?: string[]; head?: string } | null
   /** The person's decision after release, once wl learn recorded it (#90). */
   learned: { decision: string; note: string | null } | null
   /** Why the person stopped this run before its merge (#177). */
@@ -225,6 +225,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.limit = event.limit ?? state.limit
         break
       case 'pr.updated':
+        if (state.pr) state.pr.head = event.commit
         state.phase = 'in review'
         break
       case 'pr.closed':
@@ -235,14 +236,18 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         // the events stay in the log, but they cannot put that run back in progress (#177).
         if (!state.merge) return { ...state, phase: 'dropped', dropReason: event.reason }
         break
-      case 'pr.merged':
+      case 'pr.merged': {
+        // Older merges only record their result. Use the published head, not a local follow-up.
+        const head = event.head ?? state.pr?.head
         state.merge = {
           commit: event.commit,
           at: event.mergedAt,
           ...(event.confirmed === undefined ? {} : { confirmed: event.confirmed }),
+          ...(head ? { head } : {}),
         }
         state.phase = 'released'
         break
+      }
       case 'learn.recorded':
         state.learned = { decision: event.decision, note: event.note ?? null }
         state.phase = 'learned'
@@ -251,7 +256,11 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.notes.push(event.note)
         break
       case 'pr.opened':
-        state.pr = { url: event.url, number: event.number }
+        state.pr = {
+          url: event.url,
+          number: event.number,
+          ...(state.commit ? { head: state.commit } : {}),
+        }
         state.phase = 'in review'
         break
     }

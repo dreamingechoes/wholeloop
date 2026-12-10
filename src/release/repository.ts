@@ -1,8 +1,11 @@
 // What the repository needs after a merge before the next change can start (#99). wl release
 // only reports it: switching, pulling and deleting branches stay the person's to do.
-import { worktreeDiscardNotice, worktreeRemoval } from '../shared/worktree-removal.js'
+import { cleanPrompt } from '../clean/repository.js'
+import { shellWord } from '../shared/shell.js'
+import { worktreeDiscardNotice } from '../shared/worktree-removal.js'
 
 export interface RepositoryState {
+  slug: string
   /** The branch checked out now, or null when HEAD is detached. */
   current: string | null
   /** The build's worktree, relative to the root, while it is still there (#157). */
@@ -29,9 +32,14 @@ export function localBranch(state: RepositoryState): 'merged' | 'ahead' | null {
   return state.localBeyond.length ? 'ahead' : 'merged'
 }
 
+export const repositoryClean = (state: RepositoryState) =>
+  state.worktree || localBranch(state) === 'merged'
+    ? cleanPrompt(state.slug, state.worktreeUncommitted)
+    : null
+
 /** The lines wl release prints before its next step, each command on its own line. */
 export function repositoryLines(state: RepositoryState, merged: string): string[] {
-  const { current, branch, base, behind, remoteBranch, localBeyond, worktree } = state
+  const { current, branch, base, behind, remoteBranch, localBeyond } = state
   const switching = current !== base
   const pulling = (behind ?? 0) > 0
   const lines: string[] = []
@@ -44,24 +52,17 @@ export function repositoryLines(state: RepositoryState, merged: string): string[
   if (current === branch || pulling)
     lines.push(
       `To start the next change from ${base}:`,
-      ...(switching ? [`  git switch ${base}`] : []),
+      ...(switching ? [`  git switch ${shellWord(base)}`] : []),
       ...(pulling || current === branch ? ['  git pull --ff-only'] : []),
     )
-  // Git refuses to delete a branch a worktree holds, so the worktree goes first.
-  if (worktree)
+  const clean = repositoryClean(state)
+  if (clean)
     lines.push(
       ...worktreeDiscardNotice(state.worktreeUncommitted ?? []),
-      "The build's worktree is still here. Remove it before the branch:",
-      `  ${worktreeRemoval(worktree, state.worktreeUncommitted ?? [])}`,
+      'To clean up the local build:',
+      `  ${clean}`,
     )
-  // A squash merge leaves the build's commits outside the default branch, so git branch -d refuses
-  // the branch. -D is offered only when wl can see the branch holds nothing beyond what it recorded.
-  if (localBranch(state) === 'merged')
-    lines.push(
-      'The merged branch is still here. It holds nothing beyond the merge, so it is safe to remove:',
-      `  git branch -D ${branch}`,
-    )
-  else if (localBeyond?.length)
+  if (localBeyond?.length)
     lines.push(
       `The merged branch is still here, with ${localBeyond.length === 1 ? '1 commit' : `${localBeyond.length} commits`} the build did not record. Look at them before removing it:`,
       ...localBeyond.map((line) => `  ${line}`),
@@ -69,7 +70,7 @@ export function repositoryLines(state: RepositoryState, merged: string): string[
   if (remoteBranch)
     lines.push(
       'The merged branch is still on origin. To remove it:',
-      `  git push origin --delete ${branch}`,
+      `  git push origin --delete ${shellWord(branch)}`,
     )
   return lines
 }

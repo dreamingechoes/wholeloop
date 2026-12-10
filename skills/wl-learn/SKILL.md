@@ -74,7 +74,7 @@ and its evidence, and makes the change reviewable and reversible like any other.
 
 ## Do not
 
-- Run `wl drop <slug> "<reason>"` only when the person asks to drop unmerged work. Show them the
-  cleanup commands it prints for them to run.
+- Run `wl drop <slug> "<reason>"` only when asked to drop unmerged work. Relay its cleanup commands.
+- Run `wl clean <slug>` only when the person asks to clean up. Ask before adding `--discard`.
 - Do not decide for the person, and do not record a decision they did not give.
-- Do not change any file, branch or pull request.
+- Otherwise leave files, branches and pull requests alone.

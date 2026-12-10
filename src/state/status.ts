@@ -9,7 +9,7 @@ import { printJson } from '../cli/output.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { needs, sliceOf, sliceRuns } from '../plan/initiative.js'
 import { mainRoot } from '../shared/git.js'
-import { leftoverLine, leftoverWorktrees } from './leftover-worktrees.js'
+import { leftoverWorktrees, statusLeftoverLine } from './leftover-worktrees.js'
 import { storeRoot } from './location.js'
 import type { Phase, RunState } from './project.js'
 import { listRuns } from './runs.js'
@@ -176,12 +176,16 @@ export const statusCommand: Command = {
     const runs = statusRuns(recorded, existsSync)
     const roots = new Set(root ? [root] : [])
     for (const run of recorded) roots.add(run.repo)
-    const leftovers = [...roots].flatMap((repo) => leftoverWorktrees(repo, recorded, io.cwd))
+    const leftovers = [...roots].flatMap((repo) =>
+      leftoverWorktrees(repo, recorded, io.cwd).map((worktree) => ({ repo, worktree })),
+    )
     if (values.json) {
       printJson(io, 'wholeloop/status@1', {
         scope: all ? 'all' : 'repository',
         runs,
-        ...(leftovers.length ? { leftoverWorktrees: leftovers } : {}),
+        ...(leftovers.length
+          ? { leftoverWorktrees: leftovers.map(({ worktree }) => worktree) }
+          : {}),
       })
       return EXIT.ok
     }
@@ -203,7 +207,8 @@ export const statusCommand: Command = {
       if (!values.all && root === null) io.out('Not inside a git repository; showing all work.\n')
       io.out(formatRuns(shown, all, invoke))
     }
-    for (const item of leftovers) io.out(leftoverLine(item))
+    for (const { repo, worktree } of leftovers)
+      io.out(statusLeftoverLine(worktree, repo === root ? undefined : repo))
     if (replaced)
       io.out(`${replaced} earlier runs replaced by later ones: wl status --all lists them.`)
     return EXIT.ok
