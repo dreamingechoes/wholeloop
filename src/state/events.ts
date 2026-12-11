@@ -48,6 +48,8 @@ export type RunEvent = Base &
         kind?: 'initiative'
         // The initiative this change is a slice of (#138).
         partOf?: { run: string; slug: string }
+        // The framed problem, decided go, that this plan starts from (#244).
+        from?: { run: string; slug: string }
       }
     | {
         type: 'plan.approved'

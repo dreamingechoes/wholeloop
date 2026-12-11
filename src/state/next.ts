@@ -113,7 +113,7 @@ function unfinished(run: RunState, invoke: SkillInvoker): NextAction | null {
         kind: 'plan',
         slug,
         text: `${slug} was decided go and has no plan yet.`,
-        ...invoke('wl-plan', '<idea>'),
+        ...invoke('wl-plan', `--from ${slug} <idea>`),
         ready: false,
       }
     case 'planning':
@@ -184,7 +184,11 @@ export function nextAction(
     const known = latest.get(run.slug)
     if (!known || known.updatedAt < run.updatedAt) latest.set(run.slug, run)
   }
-  const sorted = [...latest.values()].sort(oldest)
+  // A problem decided go leaves the list once a plan starts from it (#244).
+  const planned = new Set(runs.flatMap((run) => (run.from ? [run.from.run] : [])))
+  const sorted = [...latest.values()]
+    .filter((run) => !(run.kind === 'problem' && planned.has(run.id)))
+    .sort(oldest)
   const levels: { label: string; actions: NextAction[] }[] = [
     {
       label: 'in progress',

@@ -117,7 +117,7 @@ function decide(args: string[], io: Io): number {
   appendEvent(store, run.id, root, { type: 'frame.decided', decision: chosen, note })
   // The store keeps the frame the decision was taken on, as it keeps an approved spec.
   writeRunFile(store, run.id, 'problem.md', text)
-  const plan = skillInvoker(io.env, root)('wl-plan', '<idea>')
+  const plan = skillInvoker(io.env, root)('wl-plan', `--from ${slug} <idea>`)
   const next =
     chosen === 'go'
       ? `Next: plan it with ${plan.command}`

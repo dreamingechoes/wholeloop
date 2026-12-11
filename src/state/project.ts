@@ -47,6 +47,8 @@ export interface RunState {
   kind: 'change' | 'initiative' | 'problem'
   /** The person's latest decision on a framed problem (#242). */
   frame?: { decision: FrameDecision; note: string }
+  /** The framed problem this plan starts from (#244); a slice inherits its initiative's. */
+  from?: { run: string; slug: string }
   /** An initiative's slices, in order, once approved (#138). */
   slices: Slice[] | null
   /** The initiative this change is a slice of (#138). */
@@ -132,6 +134,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     kind: plan ? (plan.kind ?? 'change') : 'problem',
     slices: null,
     partOf: plan?.partOf ?? null,
+    ...(plan?.from ? { from: plan.from } : {}),
     phase: plan ? 'planning' : 'framing',
     specHash: null,
     branch: null,
