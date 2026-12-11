@@ -285,6 +285,21 @@ function readWith(db: DatabaseSync, id: string, tables: Set<string>): SessionEnt
   return null
 }
 
+/**
+ * Whether the database opens with a session table. The client writes a session's messages only
+ * as its turns complete, so a readable database without the session means none are written yet.
+ */
+export function canReadStore(dbPath: string): boolean {
+  const db = openDb(dbPath)
+  if (!db) return false
+  try {
+    const tables = tableNames(db)
+    return tables.has('session_v2') || tables.has('session')
+  } finally {
+    db.close()
+  }
+}
+
 export function readSession(dbPath: string, id: string): SessionEntry[] | null {
   const db = openDb(dbPath)
   if (!db) return null

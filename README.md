@@ -355,7 +355,10 @@ Install the shared skills for your client, then invoke them with its prompt form
 | OpenCode | `wl install opencode` | `@wl-plan Trim names` |
 
 Use `--scope project` to install for one repository. The command shows where to add the client
-rule. See the [Codex sandbox settings](adapters/codex/README.md#sandbox-permissions) and
+rule. OpenCode runs every shell command without asking unless a rule says otherwise, so its
+install prints two rules in order: every shell command asks, then `wl *` is allowed. `wl doctor
+opencode` reports whether other shell commands ask, and that a running OpenCode service keeps
+the configuration it started with until it restarts. See the [Codex sandbox settings](adapters/codex/README.md#sandbox-permissions) and
 [OpenCode permissions](adapters/opencode/README.md#sandbox-permissions) for details.
 `wl doctor` reports
 the current session and how it identified it. When one client starts another, the nearest

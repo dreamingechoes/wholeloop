@@ -51,6 +51,13 @@ export interface ClientAdapter {
    */
   readSession?(id: string, context: AdapterContext): SessionEntry[] | null
   /**
+   * Whether the client's record store is there and readable (#246). With it, a session that
+   * reads as nothing has written no records yet, rather than records wl cannot read.
+   */
+  canReadStore?(context: AdapterContext): boolean
+  /** Client-specific doctor findings, such as permission defaults the rule alone does not show. */
+  doctorFindings?(context: AdapterContext): { name: string; ok: boolean; detail: string }[]
+  /**
    * The client's sessions in a repository with an entry between two times, nearest to the first
    * time first, for steps recorded before events named their session (#130).
    */

@@ -1,8 +1,9 @@
 // OpenCode separates skill and database paths, so the session reader follows the data directory.
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { AdapterContext, ClientAdapter } from '../../src/install/adapter.js'
-import { hasRule } from './rules.js'
-import { findSessions, readSession } from './sessions.js'
+import { hasRule, otherShellEffect } from './rules.js'
+import { canReadStore, findSessions, readSession } from './sessions.js'
 
 const configDir = ({ env, home }: AdapterContext) =>
   env.OPENCODE_CONFIG_DIR || join(env.XDG_CONFIG_HOME || join(home, '.config'), 'opencode')
@@ -20,6 +21,9 @@ const projectRoot = ({ root }: AdapterContext) => {
 }
 
 const RULE = '{"action":"shell","resource":"wl *","effect":"allow"}'
+// OpenCode allows every shell command by default, so without this rule nothing else would ask.
+// It comes first: for a wl call, the later wl rule wins (#246).
+const ASK_RULE = '{"action":"shell","resource":"*","effect":"ask"}'
 const settingsIn = (dir: string) => [join(dir, 'opencode.json'), join(dir, 'opencode.jsonc')]
 const customSettings = ({ env, cwd, root }: AdapterContext): string | null => {
   const file = env.OPENCODE_CONFIG
@@ -56,8 +60,10 @@ export const opencode: ClientAdapter = {
   settingsFiles: (scope, context) =>
     scope === 'user' ? settingsIn(configDir(context)) : projectSettings(context),
   rule: RULE,
-  ruleSnippet: `{ "permissions": [${RULE}] }`,
+  ruleSnippet: `{ "permissions": [${ASK_RULE}, ${RULE}] }`,
   installNotes: [
+    'OpenCode runs every shell command without asking unless a rule says otherwise: the first',
+    '  rule makes other commands ask, and the second allows plain wl calls.',
     'OpenCode has no sandbox: its shell tool runs with your user permissions and network, so',
     '  the rule covers plain wl calls. Commands run inside wl inherit that authority.',
     '  When the client runs a separate command printed by wl, it needs its own shell allow',
@@ -77,6 +83,39 @@ export const opencode: ClientAdapter = {
   },
   processNames: ['opencode'],
   readSession: (id, context) => readSession(dbPath(context), id),
+  canReadStore: (context) => canReadStore(dbPath(context)),
+  doctorFindings: (context) => [otherShellFinding(context), SERVICE_FINDING],
   findSessions: (root, from, to, context) => findSessions(dbPath(context), root, from, to),
   hasRule,
+}
+
+/** The effect other shell commands get, user files first and project files after, the last winning. */
+function otherShellFinding(context: AdapterContext) {
+  const files = [
+    ...settingsIn(configDir(context)),
+    ...(customSettings(context) ? [customSettings(context) as string] : []),
+    ...(context.root ? projectSettings(context) : []),
+  ]
+  let found: { effect: string; file: string } | null = null
+  for (const file of files) {
+    if (!existsSync(file)) continue
+    const effect = otherShellEffect(readFileSync(file, 'utf8'))
+    if (effect) found = { effect, file }
+  }
+  const asks = found !== null && found.effect !== 'allow'
+  return {
+    name: 'other shell commands',
+    ok: asks,
+    detail: asks
+      ? `${found?.effect === 'deny' ? 'refused' : 'ask'} (${found?.file})`
+      : `run without asking; add ${ASK_RULE} before the wl rule in ${opencode.settingsFile('user', context)}`,
+  }
+}
+
+// Checked on OpenCode 2.3: see adapters/opencode/README.md.
+const SERVICE_FINDING = {
+  name: 'background service',
+  ok: true,
+  detail:
+    'A running OpenCode service keeps the configuration it read at start. After changing permissions, restart it, or run opencode run --standalone.',
 }

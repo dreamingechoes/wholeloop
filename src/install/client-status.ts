@@ -31,7 +31,9 @@ export function clientStatus(
       ? { state: 'no-session' }
       : entries?.length
         ? { state: 'readable', entries: entries.length, lastAt: entries.at(-1)?.at }
-        : { state: 'unreadable' }
+        : adapter.canReadStore?.(context)
+          ? { state: 'not-yet' }
+          : { state: 'unreadable' }
   const findings = [
     { name: 'invocation', ok: true, detail: invocation },
     {
@@ -56,10 +58,13 @@ export function clientStatus(
           ? `${records.entries} entries, last at ${records.lastAt}.`
           : records.state === 'unsupported'
             ? 'The client keeps no readable local record. Cost will show these steps as unknown.'
-            : records.state === 'unreadable'
-              ? 'Cannot read this session. Check the client’s record location and that session logging is enabled.'
-              : 'Run this command inside the client to check its session records.',
+            : records.state === 'not-yet'
+              ? `No records written for this session yet: ${adapter.label} writes them as its turns complete. Run this again later in the session to check them.`
+              : records.state === 'unreadable'
+                ? 'Cannot read this session. Check the client’s record location and that session logging is enabled.'
+                : 'Run this command inside the client to check its session records.',
     },
+    ...(adapter.doctorFindings?.(context) ?? []),
   ]
   return {
     client: {
