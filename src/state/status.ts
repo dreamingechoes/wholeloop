@@ -67,7 +67,10 @@ const changeNote = (run: StatusRun) =>
     ? ` (${run.after.decision === 'iterate' ? 'iterates on' : 'removes'} ${run.after.slug})`
     : run.lesson
       ? ` (adopts lesson ${run.lesson.id})`
-      : ''
+      : fromNote(run)
+
+// A plan names the framed problem it started from, and the problem its plans (#244).
+const fromNote = (run: StatusRun) => (run.from ? ` (from ${run.from.slug})` : '')
 
 /** An initiative's progress: how many slices are merged, and the next one to plan or finish. */
 function describeInitiative(run: StatusRun, runs: readonly RunState[]): string {
@@ -78,7 +81,7 @@ function describeInitiative(run: StatusRun, runs: readonly RunState[]): string {
   const dropped = slices.filter((item) => item.run?.phase === 'dropped').length
   const count = `${done.size} of ${slices.length} slices merged${dropped ? `, ${dropped} dropped` : ''}`
   const open = slices.filter((item) => !item.run?.merge && item.run?.phase !== 'dropped')
-  if (!open.length) return `initiative, ${count}`
+  if (!open.length) return `initiative, ${count}${fromNote(run)}`
   // Every slice in progress or ready to start, since independent ones run at once (#159).
   const all = run.slices ?? []
   const current = open.filter(
@@ -92,7 +95,7 @@ function describeInitiative(run: StatusRun, runs: readonly RunState[]): string {
   const shown = (current.length ? current : open.slice(0, 1)).map(
     (item) => `${item.slice.slug}${item.run ? ` (${item.run.phase})` : ''}`,
   )
-  return `initiative, ${count}; next ${shown.join(', ')}`
+  return `initiative, ${count}; next ${shown.join(', ')}${fromNote(run)}`
 }
 
 export function describe(
@@ -101,7 +104,7 @@ export function describe(
   invoke: SkillInvoker = defaultSkillInvoker,
 ): string {
   if (run.kind === 'initiative' && run.phase !== 'dropped') return describeInitiative(run, runs)
-  if (run.kind === 'problem') return describeProblem(run)
+  if (run.kind === 'problem') return describeProblem(run, runs)
   const text = describeChange(run, runs, invoke)
   const slice = sliceOf(run as RunState, runs)
   // Planning and approved lines already name the slice through afterNote.
@@ -111,10 +114,13 @@ export function describe(
 }
 
 /** A framed problem: being framed, or the person's decision with its reason (#242). */
-function describeProblem(run: StatusRun): string {
+function describeProblem(run: StatusRun, runs: readonly RunState[]): string {
   if (run.phase === 'missing') return 'repository not found'
   if (run.phase === 'framing') return 'problem being framed'
-  return run.frame?.note ?? 'problem'
+  // Slices inherit the link; the problem names the plans started from it directly.
+  const plans = runs.filter((other) => other.from?.run === run.id && !other.partOf)
+  const note = run.frame?.note ?? 'problem'
+  return plans.length ? `${note}; planned as ${plans.map((plan) => plan.slug).join(', ')}` : note
 }
 
 function describeChange(run: StatusRun, runs: readonly RunState[], invoke: SkillInvoker): string {
@@ -157,7 +163,7 @@ function describeChange(run: StatusRun, runs: readonly RunState[], invoke: Skill
     case 'framing':
     case 'go':
     case 'on hold':
-      return describeProblem(run)
+      return describeProblem(run, runs)
   }
 }
 

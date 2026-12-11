@@ -43,7 +43,7 @@ export function loadRun(
       `${run.slug} is a framed problem, not a change.`,
       EXIT.refused,
       run.phase === 'go'
-        ? 'plan it with wl plan start <slug> "<idea>".'
+        ? `plan it with wl plan start <slug> --from ${run.slug} "<idea>".`
         : `decide it with wl frame decide ${run.slug} go|hold|drop --note "<why>".`,
     )
   if (!allowDropped) requireActiveRun(run)

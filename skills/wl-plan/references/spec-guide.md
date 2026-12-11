@@ -34,8 +34,7 @@ Three to seven criteria. More than seven usually means two pieces of work: split
 line adopted from a lesson needs only one per file it changes, checked by a plain search for the
 line, and the person reading it in place: the project's own checks cover the rest.
 
-Each criterion is **one observable behaviour**, on one line. A reader must tell pass from fail
-without asking you what you meant.
+Each criterion is **one observable behaviour**, on one line, that a reader can pass or fail without asking you.
 
 | Weak | Strong |
 | --- | --- |
@@ -100,10 +99,11 @@ Add a criterion only when the change touches the area. Give a number when there 
 
 Propose a `## Success` checklist for any change a user, reader or customer will notice, before
 Out of scope: one to three `- [ ]` lines in the same `checked by` forms, saying how to tell after
-release whether it worked. Use the production origin so the command can be rehearsed on the preview.
-For a visible change with no Success check, say why under Out of scope. When fetching HTML,
-remove markup comments before matching rendered text, or match an attribute or URL the change adds.
-For example, fetch the archive with `curl -fsSL <url>` and check for the new `href="/topics"`.
+release whether it worked. A success measure printed from a framed problem is the first line: keep
+its words and add how it is checked. Use the production origin so commands can be rehearsed on the
+preview. For a visible change with no Success check, say why under Out of scope. In HTML, remove
+markup comments before matching text, or match an attribute or URL the change adds, such as a new
+`href="/topics"` in the archive fetched with `curl -fsSL <url>`.
 
 ## Out of scope
 

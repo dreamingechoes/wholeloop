@@ -172,7 +172,11 @@ wl frame decide <slug> go|hold|drop --note "<why>"
 
 `wl frame decide` refuses a frame with a missing section or an evidence item without its source,
 listing each. A problem on hold stays in `wl status` as `on hold`, with its note, until you
-decide again; one dropped stays as `dropped`. After `go`, `wl next` points to the plan. A frame
+decide again; one dropped stays as `dropped`. After `go`, `wl next` points to the plan:
+`wl plan start <slug> --from <problem> "<idea>"`, for a change or with `--type initiative`, prints
+the problem, its evidence and unknowns, and its success measure as the first line of the Success
+section. It refuses a problem not decided go. `wl status` shows `(from <problem>)` on the plan and
+`planned as <slug>` on the problem, and the slices of an initiative carry its problem. A frame
 is its own run: `wl build`, `wl pr` and `wl learn` refuse it, and `wl cost` reports framing as
 a step of its own. `/wl-frame` follows `skills/wl-frame/references/framing-guide.md`.
 

@@ -14,9 +14,9 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
 1. Name the work: a 2 to 5 word English kebab-case slug saying what changes, and its type (feat,
    fix, refactor, perf, docs, test, build, ci or chore). Add `--issue <n>` if the person named one,
-   `--after <slug>` after a `wl-learn` iterate or remove, `--lesson <id>` to adopt a lesson as a
-   guidance line, or `--in <initiative>` for a slice. When the idea needs more than one change,
-   read `references/initiative-guide.md` and plan an initiative instead:
+   `--from <problem>` for a framed problem decided go, `--after <slug>` after a `wl-learn` iterate
+   or remove, `--lesson <id>` to adopt a lesson as a guidance line, or `--in <initiative>` for a
+   slice. When the idea needs more than one change, read `references/initiative-guide.md` and plan an initiative instead:
 
    `wl plan start <slug> --type <type> "<the idea>"`
 
