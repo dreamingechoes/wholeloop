@@ -28,7 +28,11 @@ export interface ClientSession {
 }
 
 export type RunEvent = Base &
+  // A problem framed before any plan: what is wrong, for whom, and how to tell it is solved (#242).
   (
+    | { type: 'frame.started'; slug: string; problem: string }
+    // The person's decision on a framed problem, with why (#242).
+    | { type: 'frame.decided'; decision: FrameDecision; note: string }
     | {
         type: 'plan.started'
         slug: string
@@ -145,6 +149,9 @@ export type RunEvent = Base &
   )
 
 export type EventType = RunEvent['type']
+
+/** Go ahead and plan, keep it on hold, or drop it (#242). */
+export type FrameDecision = 'go' | 'hold' | 'drop'
 
 /** A released run that a later plan continues, and the decision that sent it back (#97). */
 export interface AfterRun {

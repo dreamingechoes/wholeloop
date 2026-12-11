@@ -8,11 +8,16 @@ import type {
   CheckResult,
   ClientSession,
   CriterionResult,
+  FrameDecision,
   RunEvent,
   Slice,
 } from './events.js'
 
 export type Phase =
+  // A framed problem's phases (#242): being framed, decided go, or put on hold.
+  | 'framing'
+  | 'go'
+  | 'on hold'
   | 'planning'
   | 'approved'
   | 'building'
@@ -35,8 +40,13 @@ export interface RunState {
   after: AfterRun | null
   /** The lesson the run adopts into the repository's guidance (#117). */
   lesson: AdoptedLesson | null
-  /** A change, or an initiative that plans slices and is never built itself (#138). */
-  kind: 'change' | 'initiative'
+  /**
+   * A change, an initiative that plans slices and is never built itself (#138), or a framed
+   * problem that a plan may start from (#242).
+   */
+  kind: 'change' | 'initiative' | 'problem'
+  /** The person's latest decision on a framed problem (#242). */
+  frame?: { decision: FrameDecision; note: string }
   /** An initiative's slices, in order, once approved (#138). */
   slices: Slice[] | null
   /** The initiative this change is a slice of (#138). */
@@ -109,19 +119,20 @@ export function isUncommittedBuild(run: RunState): boolean {
 
 export function projectRun(events: readonly RunEvent[]): RunState | null {
   const first = events[0]
-  if (first?.type !== 'plan.started') return null
+  if (first?.type !== 'plan.started' && first?.type !== 'frame.started') return null
+  const plan = first.type === 'plan.started' ? first : null
   const state: RunState = {
     id: first.run,
     repo: first.repo,
     slug: first.slug,
-    workType: first.workType ?? 'feat',
-    issue: first.issue ?? null,
-    after: first.after ?? null,
-    lesson: first.lesson ?? null,
-    kind: first.kind ?? 'change',
+    workType: plan?.workType ?? 'feat',
+    issue: plan?.issue ?? null,
+    after: plan?.after ?? null,
+    lesson: plan?.lesson ?? null,
+    kind: plan ? (plan.kind ?? 'change') : 'problem',
     slices: null,
-    partOf: first.partOf ?? null,
-    phase: 'planning',
+    partOf: plan?.partOf ?? null,
+    phase: plan ? 'planning' : 'framing',
     specHash: null,
     branch: null,
     worktree: null,
@@ -151,6 +162,11 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     state.updatedAt = event.at
     state.lastSession = event.session ?? null
     switch (event.type) {
+      case 'frame.decided':
+        state.frame = { decision: event.decision, note: event.note }
+        if (event.decision === 'drop') return { ...state, phase: 'dropped', dropReason: event.note }
+        state.phase = event.decision === 'go' ? 'go' : 'on hold'
+        break
       case 'plan.approved':
         // A new spec needs fresh proof, but the same build keeps its attempts. Keep a failure
         // so reaching the limit still blocks the run (#174).

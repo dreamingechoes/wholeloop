@@ -157,6 +157,25 @@ for the current session, or for the only client installed when you run them from
 
 `wl <command> --help` shows how each command is used.
 
+## Framing a problem
+
+Before planning a solution, `/wl-frame <problem>` helps decide whether a problem is worth solving.
+`wl frame start <slug> "<problem>"` starts `problem.md` with five sections: `## Problem` (what
+is wrong, for whom), `## Owner` (who decides, who feels it), `## Evidence` (one item per finding,
+each saying where it comes from after `Source:`), `## Unknowns`, and `## Success measure` (how
+anyone will tell after release that it is solved). The agent writes it from the evidence you
+point to, and you decide:
+
+```
+wl frame decide <slug> go|hold|drop --note "<why>"
+```
+
+`wl frame decide` refuses a frame with a missing section or an evidence item without its source,
+listing each. A problem on hold stays in `wl status` as `on hold`, with its note, until you
+decide again; one dropped stays as `dropped`. After `go`, `wl next` points to the plan. A frame
+is its own run: `wl build`, `wl pr` and `wl learn` refuse it, and `wl cost` reports framing as
+a step of its own. `/wl-frame` follows `skills/wl-frame/references/framing-guide.md`.
+
 ## Dropping work
 
 When you decide to stop a piece of work before it merges, run `wl drop <slug> "<reason>"`. The

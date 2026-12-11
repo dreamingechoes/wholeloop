@@ -253,7 +253,7 @@ function keptChecks(store: string, root: string, runs: readonly RunState[]) {
 }
 
 /** The first guidance file the repository has, AGENTS.md or one a client reads. */
-function guidanceFile(root: string, env: NodeJS.ProcessEnv): string | null {
+export function guidanceFile(root: string, env: NodeJS.ProcessEnv): string | null {
   const session = detectSession(env)
   const active = session ? ADAPTERS[session.client] : undefined
   const names = [
@@ -564,6 +564,12 @@ async function approve(args: string[], io: Io): Promise<number> {
       `No plan named ${slug} here.`,
       EXIT.refused,
       `wl plan start ${slug} "<idea>"`,
+    )
+  if (run.kind === 'problem')
+    throw new CliError(
+      `${slug} is a framed problem: it is decided, not approved.`,
+      EXIT.refused,
+      `wl frame decide ${slug} go|hold|drop --note "<why>"`,
     )
   requireActiveRun(run)
   if (run.kind === 'initiative')

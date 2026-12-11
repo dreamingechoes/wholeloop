@@ -3,7 +3,15 @@
 import type { SessionEntry, TokenUsage } from '../install/adapter.js'
 import type { ClientSession, RunEvent } from '../state/events.js'
 
-export type StepKind = 'plan' | 'revision' | 'build' | 'follow-up' | 'release' | 'learn' | 'drop'
+export type StepKind =
+  | 'frame'
+  | 'plan'
+  | 'revision'
+  | 'build'
+  | 'follow-up'
+  | 'release'
+  | 'learn'
+  | 'drop'
 
 export interface Step {
   kind: StepKind
@@ -20,6 +28,10 @@ export interface Step {
 
 function kindOf(event: RunEvent, current: StepKind | undefined): StepKind {
   switch (event.type) {
+    // Framing a problem and deciding on it is a step of its own, before any plan (#242).
+    case 'frame.started':
+    case 'frame.decided':
+      return 'frame'
     case 'plan.started':
     case 'plan.approved':
       return 'plan'
@@ -79,6 +91,7 @@ export function runSteps(events: readonly RunEvent[]): Step[] {
 
 /** The skill a person runs to start each kind of step; release is a plain command. */
 const SKILL: Partial<Record<StepKind, string>> = {
+  frame: 'wl-frame',
   plan: 'wl-plan',
   build: 'wl-build',
   'follow-up': 'wl-build',
