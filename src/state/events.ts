@@ -117,7 +117,10 @@ export type RunEvent = Base &
     | { type: 'pr.ready'; url: string; number: number }
     // A committed build opened again for a follow-up commit on the same branch (#76).
     // It records the follow-up's own attempt limit, counted afresh (#83).
-    | { type: 'build.reopened'; limit?: number }
+    | { type: 'build.reopened'; limit?: number; update?: true }
+    // The base branch merged into the build by wl build start --update (#247); the merge stays in
+    // progress, with any conflicting files, until wl build commit concludes it.
+    | { type: 'build.updating'; base: string; conflicts: string[] }
     // A follow-up commit pushed to the build's open pull request (#76).
     | { type: 'pr.updated'; url: string; number: number; commit: string }
     // The build's pull request was closed without being merged, as gh reported it (#149).

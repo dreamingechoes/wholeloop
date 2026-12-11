@@ -30,15 +30,26 @@ export function workingTree(root: string): string {
   }
 }
 
-/** Commits exactly the given tree on top of HEAD and moves the branch and index to it. */
+/**
+ * Commits exactly the given tree on top of HEAD and moves the branch and index to it. During a
+ * merge of the base (#247) the merged commit is the second parent, and the merge is concluded.
+ */
 export function commitTree(root: string, tree: string, message: string): string {
   const parent = git(root, ['rev-parse', 'HEAD'])
-  const commit = execFileSync('git', ['commit-tree', tree, '-p', parent, '-F', '-'], {
+  let merged: string | null = null
+  try {
+    merged = git(root, ['rev-parse', '--quiet', '--verify', 'MERGE_HEAD'])
+  } catch {
+    // No merge in progress.
+  }
+  const parents = ['-p', parent, ...(merged ? ['-p', merged] : [])]
+  const commit = execFileSync('git', ['commit-tree', tree, ...parents, '-F', '-'], {
     cwd: root,
     input: message,
     encoding: 'utf8',
   }).trim()
   git(root, ['update-ref', '-m', 'wl build commit', 'HEAD', commit, parent])
+  if (merged) git(root, ['merge', '--quit'])
   // The working tree already matches; only the index has to catch up.
   git(root, ['reset', '--quiet'])
   return commit

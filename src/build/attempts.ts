@@ -11,11 +11,39 @@ import {
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import { criterionLines, parseCriterion } from '../plan/criteria.js'
+import { parseSpec } from '../plan/spec.js'
 import { currentBranch } from '../shared/git.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { loadRun } from './context.js'
 import { formatCriteria, verifyCriteria } from './criteria.js'
 import { workingTree } from './tree.js'
+import { refuseUnresolved } from './update.js'
+
+/** What wl check --for would run for a build, without running it or recording an attempt. */
+export function listForBuild(slug: string, json: boolean | undefined, io: Io): number {
+  const { store, run, work } = loadRun(io, slug, 'wl check --list --for <slug>')
+  const { checks } = detectOrRefuse(work)
+  const spec = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '')
+  const criteria = criterionLines(spec.sections.get('Acceptance criteria') ?? '').flatMap((line) =>
+    (parseCriterion(line)?.checks ?? []).flatMap((check) =>
+      check.kind === 'command' ? [check.command.trim()] : [],
+    ),
+  )
+  const commands = [...new Set(criteria)]
+  if (json) printJson(io, 'wholeloop/check-list@1', { slug: run.slug, checks, criteria: commands })
+  else
+    io.out(
+      [
+        ...checks.map((check) => `${check.name}: ${check.command}`),
+        ...(commands.length
+          ? ['Criterion commands:', ...commands.map((command) => `  ${command}`)]
+          : []),
+        `Nothing ran. Run them as one attempt with wl check --for ${run.slug}.`,
+      ].join('\n'),
+    )
+  return EXIT.ok
+}
 
 export async function checkForBuild(
   slug: string,
@@ -41,6 +69,8 @@ export async function checkForBuild(
       `wl build start ${slug}`,
     )
 
+  // Markers left from a merge of the base would fail a check and spend an attempt (#247).
+  refuseUnresolved(work, run)
   const tree = workingTree(work)
   const report = await runRepositoryChecks(work, flags, io)
   // The approved spec as wl recorded it, never the copy in the work folder the agent can edit.

@@ -254,6 +254,14 @@ false findings, at about a third to a half of a build's tokens.
 After the commit, running `/wl-build <slug>` again reopens the build for a follow-up on its
 branch, through the same checks and criteria, and `wl pr` pushes it to the open pull request.
 
+When a pull request conflicts with its base, for example after a sibling slice of the same
+initiative merged first, `wl status` and `wl next` say so and print `wl build start <slug>
+--update`. It merges origin's base branch into the build and leaves the merge uncommitted,
+listing any conflicting files for the agent to resolve with its editing tool. `wl check --for`
+refuses while a conflict marker remains, and `wl build commit` concludes the merge after a
+passing check, with the base as its second parent, so `wl pr` pushes it without a force-push.
+A follow-up made only to bring the base in does not count against the spec in `wl lessons`.
+
 ## Names
 
 Work is named the way a team would name it. The branch is `<type>/<issue>-<slug>` when the work
@@ -291,7 +299,9 @@ wl check --list
 ```
 
 Commit the file, or leave it as the only change: `wl build start` then commits it on its own,
-before the build, so it never mixes with the change being reviewed.
+before the build, so it never mixes with the change being reviewed. The commit names what
+changed, such as `chore(wholeloop): update the site setting`. `wl check --list --for <slug>`
+lists a build's checks and its criterion commands without running them or spending an attempt.
 
 ## Settings
 

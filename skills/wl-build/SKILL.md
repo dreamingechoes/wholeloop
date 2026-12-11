@@ -24,9 +24,8 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    When it prints `Building in <path>/`, create and edit every file under that path, and run your
    own commands with it as the working directory; `wl` commands stay exactly as shown.
 
-   If the base already fails its checks, show the person the summary and the options it lists,
-   and stop; do not fix the base here. If it prints lessons from earlier builds, apply them: when
-   one says criteria failed first, run each criterion command yourself before `wl check --for`.
+   If the base already fails its checks, show the person the summary and the options it lists, and stop.
+   Apply printed lessons: when one says criteria failed first, run each criterion command yourself before `wl check --for`.
 
 2. Read the spec at `.wholeloop/work/<slug>/spec.md`, then the build guide next to this skill,
    `references/build-guide.md`, then only the files the change needs. Before changing anything
@@ -70,8 +69,9 @@ Once the person merges the pull request, `wl release <slug>` records the merge a
 Run `wl clean <slug>` only when the person asks to clean up. Ask before adding `--discard`.
 
 To follow up a committed build, such as after a review, run `wl build start <slug>` again: it
-reopens the build on its branch. Then go through steps 3 to 6, and `wl pr <slug>` pushes the
-follow-up to the open pull request.
+reopens the build on its branch. Go through steps 3 to 6; `wl pr <slug>` pushes the follow-up.
+When its pull request conflicts with the base, add `--update`, resolve the files it lists with your
+editing tool, and go on from step 4.
 
 ## Do not
 

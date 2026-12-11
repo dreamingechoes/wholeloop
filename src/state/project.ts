@@ -87,6 +87,10 @@ export interface RunState {
   }[]
   /** 0 for the build itself, then 1, 2… for each follow-up, whose attempts count afresh (#83). */
   followUp: number
+  /** Follow-ups opened only to bring the base in, which say nothing about the spec (#247). */
+  updates: number
+  /** A merge of the base in progress, and the files it left in conflict (#247). */
+  merging: { base: string; conflicts: string[] } | null
   baseline: {
     at: string
     commit: string
@@ -148,6 +152,8 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     lastCheck: null,
     history: [],
     followUp: 0,
+    updates: 0,
+    merging: null,
     baseline: null,
     commit: null,
     notes: [],
@@ -246,13 +252,18 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         else state.buildCommits.push(event.commit)
         state.commit = event.commit
         state.committedTree = event.tree ?? null
+        state.merging = null
         state.why = event.why ?? state.why
         // A reworded commit keeps the build in review if a pull request is already open.
         if (!event.reworded) state.phase = 'committed'
         break
+      case 'build.updating':
+        state.merging = { base: event.base, conflicts: event.conflicts }
+        break
       case 'build.reopened':
         state.phase = 'building'
         state.followUp += 1
+        if (event.update) state.updates += 1
         state.attempts = 0
         state.lastCheck = null
         state.limit = event.limit ?? state.limit

@@ -225,7 +225,7 @@ describe('declaring the checks before a build', () => {
     expect(await run(['build', 'start', SLUG], out)).toBe(0)
     const configCommit = sh(repo, 'git', ['rev-parse', 'HEAD'])
     expect(out.stdout.join('\n')).toContain(
-      `Committed .wholeloop/config.json on its own as ${configCommit.slice(0, 7)}.`,
+      `Committed .wholeloop/config.json on its own as ${configCommit.slice(0, 7)}: chore(wholeloop): declare the checks for this project.`,
     )
     expect(sh(repo, 'git', ['log', '-1', '--format=%s'])).toBe(
       'chore(wholeloop): declare the checks for this project',
@@ -244,6 +244,20 @@ describe('declaring the checks before a build', () => {
     expect(sh(repo, 'git', ['show', '--name-only', '--format=', 'HEAD'])).toBe(
       'titles.js\ntitles.test.js',
     )
+  })
+
+  it('names the settings a config commit changes, and leaves the checks out of it (#247)', async () => {
+    const { repo, io } = await approvedBuild()
+    expect(await run(['config', 'add-check', 'test', 'node --test'], io())).toBe(0)
+    sh(repo, 'git', ['add', '-A'])
+    sh(repo, 'git', ['commit', '-qm', 'declare checks'])
+    expect(await run(['config', 'set', 'site', 'https://example.com'], io())).toBe(0)
+    const out = io()
+    expect(await run(['build', 'start', SLUG], out)).toBe(0)
+    expect(sh(repo, 'git', ['log', '-1', '--format=%B'])).toBe(
+      'chore(wholeloop): update the site setting\n\nSettings changed:\n\n- site: https://example.com',
+    )
+    expect(out.stdout.join('\n')).toContain(': chore(wholeloop): update the site setting.')
   })
 
   it('still refuses other uncommitted changes next to the config', async () => {

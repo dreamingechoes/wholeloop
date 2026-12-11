@@ -1,5 +1,6 @@
 // wl next: the one thing to do next in this repository, and the command for it (#139). Every run's
 // phase and every approved initiative's slices are recorded, so the answer is read, not guessed.
+
 import { requireRoot } from '../check/command.js'
 import { chainOn } from '../check/config.js'
 import { parse } from '../cli/args.js'
@@ -10,6 +11,7 @@ import { detectSession } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { needs, sliceRuns } from '../plan/initiative.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
+import { conflictingRuns } from '../pr/conflicts.js'
 import type { ClientSession } from './events.js'
 import { storeRoot } from './location.js'
 import type { RunState } from './project.js'
@@ -176,6 +178,7 @@ export function nextAction(
   hasSuccess: (run: RunState) => boolean,
   current: ClientSession | null = null,
   invoke: SkillInvoker = defaultSkillInvoker,
+  conflicting: (run: RunState) => boolean = () => false,
 ): Next {
   // A slug planned again leaves its earlier runs behind; like every command that takes a slug,
   // only the most recent one counts (#149).
@@ -202,13 +205,26 @@ export function nextAction(
       actions: sorted
         .filter((run) => run.phase === 'in review')
         .map((run) =>
-          forSession(run, current, {
-            kind: 'release',
-            slug: run.slug,
-            text: `${run.slug} is in review at ${run.pr?.url ?? 'its pull request'}: once the person merges it, record the merge.`,
-            command: `wl release ${run.slug}`,
-            ready: false,
-          }),
+          forSession(
+            run,
+            current,
+            // A pull request that conflicts with its base cannot be merged until the base is in.
+            conflicting(run)
+              ? {
+                  kind: 'build',
+                  slug: run.slug,
+                  text: `${run.slug}'s pull request conflicts with its base: merge the base into the build.`,
+                  command: `wl build start ${run.slug} --update`,
+                  ready: true,
+                }
+              : {
+                  kind: 'release',
+                  slug: run.slug,
+                  text: `${run.slug} is in review at ${run.pr?.url ?? 'its pull request'}: once the person merges it, record the merge.`,
+                  command: `wl release ${run.slug}`,
+                  ready: false,
+                },
+          ),
         ),
     },
     {
@@ -319,16 +335,21 @@ export function nextPayload(next: Next, chain: boolean) {
   }
 }
 
-export function nextForRepository(store: string, root: string, env: NodeJS.ProcessEnv): Next {
+/** The next action here; askPrs asks gh which pull requests conflict with their base (#247). */
+export function nextForRepository(
+  store: string,
+  root: string,
+  env: NodeJS.ProcessEnv,
+  askPrs = false,
+): Next {
   const hasSuccess = (run: RunState) => {
     const success = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '').sections.get(SUCCESS)
     return Boolean(success?.trim())
   }
-  return nextAction(
-    listRuns(store, { repo: root }),
-    hasSuccess,
-    detectSession(env),
-    skillInvoker(env, root),
+  const runs = listRuns(store, { repo: root })
+  const conflicting = askPrs ? conflictingRuns(root, env, runs) : new Set<string>()
+  return nextAction(runs, hasSuccess, detectSession(env), skillInvoker(env, root), (run) =>
+    conflicting.has(run.id),
   )
 }
 
@@ -339,7 +360,7 @@ export const nextCommand: Command = {
     const { values } = parse(args, { json: { type: 'boolean' } }, USAGE)
     const root = requireRoot(io.cwd)
     const store = storeRoot(io.env)
-    const next = nextForRepository(store, root, io.env)
+    const next = nextForRepository(store, root, io.env, true)
     const chain = chainOn(root)
     if (values.json) printJson(io, 'wholeloop/next@1', nextPayload(next, chain))
     else io.out(formatNext(next, chain))
