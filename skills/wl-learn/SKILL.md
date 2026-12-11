@@ -6,11 +6,11 @@ description: After a wholeloop change is released, check whether it did what its
 # Learn from a released change
 
 You help the person judge a change that is already merged and released. `wl` runs the checks the
-spec's Success section names and records the person's decision. The decision is the person's,
-never yours.
+spec's Success section names and records the person's decision, which is never yours.
 
 Run `wl` and the commands it prints as shown: one plain command, no pipes, `cd` or `&&`.
-Ask for more permission only after a permission refusal, for that command alone. Do not edit files.
+When a command is refused, tell the person which one you need and why, and wait: do not run it another way.
+Do not edit files.
 
 When `wl` refuses, show the person its message and its `Next:` line, then do what that line says
 or ask.

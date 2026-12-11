@@ -3,34 +3,58 @@ const comments = /"(?:\\[\s\S]|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g
 const commas = /"(?:\\[\s\S]|[^"\\])*"|,\s*(?=[}\]])/g
 const broadRule = 'wl *'
 
-export function hasRule(settingsText: string): boolean {
+interface Rule {
+  action?: unknown
+  resource?: unknown
+  effect?: unknown
+}
+
+/** The shell rules in order, from the permissions list or the older bash map; null when invalid. */
+function shellRules(settingsText: string): { resource: string; effect: unknown }[] | null {
   try {
     const source = settingsText
       .replace(comments, (token) => (token.startsWith('"') ? token : ' '))
       .replace(commas, (token) => (token.startsWith('"') ? token : ''))
     const settings = JSON.parse(source)
-    const rules = Array.isArray(settings?.permissions)
+    const rules: Rule[] = Array.isArray(settings?.permissions)
       ? settings.permissions
       : Object.entries(settings?.permission?.bash ?? {}).map(([resource, effect]) => ({
           action: 'shell',
           resource,
           effect,
         }))
-    // A broad default may come first. A later restriction for wl or a subcommand still applies.
-    let allowed = false
-    for (const rule of rules) {
-      if (rule?.action !== 'shell' && rule?.action !== '*') continue
-      const resource = rule.resource
-      if (typeof resource !== 'string') continue
-      if (resource === broadRule) allowed = rule.effect === 'allow'
-      else if (
-        rule.effect !== 'allow' &&
-        (resource === '*' || resource === 'wl' || resource.startsWith('wl '))
-      )
-        allowed = false
-    }
-    return allowed
+    return rules.flatMap((rule) =>
+      (rule?.action === 'shell' || rule?.action === '*') && typeof rule.resource === 'string'
+        ? [{ resource: rule.resource, effect: rule.effect }]
+        : [],
+    )
   } catch {
-    return false
+    return null
   }
+}
+
+export function hasRule(settingsText: string): boolean {
+  // A broad default may come first. A later restriction for wl or a subcommand still applies.
+  let allowed = false
+  for (const { resource, effect } of shellRules(settingsText) ?? []) {
+    if (resource === broadRule) allowed = effect === 'allow'
+    else if (
+      effect !== 'allow' &&
+      (resource === '*' || resource === 'wl' || resource.startsWith('wl '))
+    )
+      allowed = false
+  }
+  return allowed
+}
+
+/**
+ * What a shell command other than wl gets from this file's rules, the last matching rule winning,
+ * or null when the file sets nothing for it (#246). OpenCode itself allows every shell command,
+ * so a file with no such rule leaves them running without asking.
+ */
+export function otherShellEffect(settingsText: string): string | null {
+  let effect: string | null = null
+  for (const rule of shellRules(settingsText) ?? [])
+    if (rule.resource === '*' && typeof rule.effect === 'string') effect = rule.effect
+  return effect
 }

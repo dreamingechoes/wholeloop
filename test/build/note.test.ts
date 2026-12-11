@@ -41,6 +41,13 @@ describe('wl build note', () => {
       note: 'Second cause.',
     })
     expect(findRun(store, repo, SLUG)?.notes).toEqual([NOTE, 'Second cause.'])
+
+    // A cause up to 300 characters fits; the limit is in the refusal (#246).
+    const long = 'x'.repeat(300)
+    expect(await run(['build', 'note', SLUG, long], io())).toBe(0)
+    const over = io()
+    expect(await run(['build', 'note', SLUG, `${long}x`], over)).toBe(2)
+    expect(over.stderr.join('')).toContain('A note is one line of at most 300 characters.')
   })
 
   it('refuses after the commit', async () => {
@@ -56,7 +63,7 @@ describe('wl build note', () => {
     ['no text', [SLUG]],
     ['an empty note', [SLUG, '  ']],
     ['two lines', [SLUG, 'one\ntwo']],
-    ['a note too long', [SLUG, 'x'.repeat(201)]],
+    ['a note too long', [SLUG, 'x'.repeat(301)]],
   ])('refuses %s as a usage error', async (_name, args) => {
     // The text is checked before the run is read, so no build is needed.
     const io = memoryIo(tempRepo(), { ...process.env, WHOLELOOP_HOME: tempDir() })

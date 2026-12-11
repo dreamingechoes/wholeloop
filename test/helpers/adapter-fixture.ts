@@ -49,8 +49,10 @@ export function adapterFixture(adapter: ClientAdapter, inSession = true) {
     PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`,
   }
   const context = { home, root, env }
+  const recordFiles: string[] = []
   for (const [source, target] of Object.entries(manifest.records ?? {})) {
     const file = join(home, substitute(typeof target === 'string' ? target : target.sqlite))
+    recordFiles.push(file)
     const path = relative(home, file)
     if (path === '..' || path.startsWith(`..${sep}`))
       throw new Error(`Fixture ${source} leaves the temporary home.`)
@@ -81,6 +83,7 @@ export function adapterFixture(adapter: ClientAdapter, inSession = true) {
     sessionEnv: manifest.sessionEnv,
     root,
     sessionId: manifest.sessionId,
+    recordFiles,
     io: () => memoryIo(root, env),
   }
 }

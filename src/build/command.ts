@@ -56,7 +56,7 @@ const START_USAGE = 'wl build start <slug> [--limit <n>] [--recheck-base]'
 const NOTE_USAGE = 'wl build note <slug> "<cause>"'
 const USAGE = `wl build start <slug> [--limit <n>] [--recheck-base] | wl build finish <slug> | wl build commit <slug> --message "<subject>" [--why "<paragraph>"] | ${NOTE_USAGE}`
 /** A note is one line a lesson can quote, not a report. */
-const NOTE_LIMIT = 200
+const NOTE_LIMIT = 300
 const DEFAULT_LIMIT = 3
 
 /**

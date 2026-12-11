@@ -1,5 +1,5 @@
 // The targeted doctor reads the same native records as cost and checks only the requested client.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ADAPTERS, DEFAULT_ADAPTER } from '../../adapters/index.js'
@@ -95,8 +95,19 @@ describe.each(Object.values(ADAPTERS))('wl doctor $id', (adapter) => {
         adapter.environment.sessionVariables.map((key) => [key, 'missing-session']),
       ),
     })
-    expect(await run(['doctor', id], missing)).toBe(1)
-    expect(missing.stdout.join('\n')).toMatch(/✗ session records +Cannot read this session/)
+    // A readable store without the session means its records are not written yet (#246).
+    if (adapter.canReadStore) {
+      expect(await run(['doctor', id], missing)).toBe(0)
+      expect(missing.stdout.join('\n')).toMatch(
+        new RegExp(
+          `✓ session records +No records written for this session yet: ${adapter.label} writes them`,
+        ),
+      )
+      for (const file of f.recordFiles) rmSync(file, { force: true })
+    }
+    const unreadable = memoryIo(f.root, missing.env)
+    expect(await run(['doctor', id], unreadable)).toBe(1)
+    expect(unreadable.stdout.join('\n')).toMatch(/✗ session records +Cannot read this session/)
   })
 })
 

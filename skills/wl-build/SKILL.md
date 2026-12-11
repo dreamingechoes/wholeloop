@@ -5,12 +5,12 @@ description: Implement an approved wholeloop spec on its own branch, verify it w
 
 # Build an approved spec
 
-You implement an approved spec. The project's checks, run through `wl`, are the gate for
-committing, and your own judgement never counts as proof that they pass. They are not the limit
-of what you verify. `wl` owns the branch, the attempt limit and the commit.
+You implement an approved spec. The project's checks, run through `wl`, are the gate for committing,
+never your judgement, and not the limit of what you verify. `wl` owns the branch, the attempt limit and the commit.
 
 Run `wl` and the commands it prints as shown: one plain command, no pipes, `cd` or `&&`.
-Ask for more permission only after a permission refusal, for that command alone.
+When a command is refused, tell the person which one you need and why, and wait for them. Never
+run it another way: not in a check script, a subagent, another path to it or a `wl` call.
 Edit files with your editing tool, never with shell redirection, `tee` or heredocs.
 When `wl` refuses, show the person its message and its `Next:` line, then do what that line says
 or ask. Never work around `wl` with `git`, and never edit its store or its config by hand.
@@ -43,7 +43,8 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
    If it fails, read its summary, fix the cause in the code (never by weakening a test the spec
    relies on), and run it again. Repeat until it passes. If `wl` says the attempt limit is
-   reached, stop and show the person the last summary.
+   reached, show the person the failures and ask. Raise it with `wl build start <slug> --limit <n>`
+   only to the number they give.
 
 5. When the checks pass, verify each criterion as the guide describes for the `Verify:` level
    `wl build start` printed, then run:
@@ -65,8 +66,7 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    Let it wait. Show failed spec lines, then after approval edit, run `wl plan approve <slug>` and rehearse again.
    Relay any `wl next` output that `wl pr` points to, and offer `wl-review` in a new session.
 
-Once the person merges the pull request, `wl release <slug>` records the merge and prints the
-notes. Pass on all cleanup commands and its `Next:` line. Leave production checks to learn.
+Once the person merges the pull request, `wl release <slug>` records the merge and prints the notes. Pass on all cleanup commands and its `Next:` line. Leave production checks to learn.
 Run `wl clean <slug>` only when the person asks to clean up. Ask before adding `--discard`.
 
 To follow up a committed build, such as after a review, run `wl build start <slug>` again: it
