@@ -68,6 +68,8 @@ const run: RunState = {
   buildStartedAt: null,
   buildCommits: ['commit'],
   followUp: 0,
+  updates: 0,
+  merging: null,
   committedTree: 'tree',
   why: 'Repeated spaces made titles hard to scan, so they collapse to one.',
   pr: null,

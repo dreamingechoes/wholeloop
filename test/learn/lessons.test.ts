@@ -16,6 +16,7 @@ const build = (slug: string, extra: Partial<RunState> = {}): RunState =>
     baseline: { passed: true, checks: [] },
     lastCheck: null,
     followUp: 0,
+    updates: 0,
     notes: [],
     ...extra,
   }) as RunState
@@ -66,6 +67,11 @@ describe('findLessons', () => {
       'builds out of attempts or with follow-ups',
       [build('a', { phase: 'blocked' }), build('b', { followUp: 1 })],
       ['out-of-attempts'],
+    ],
+    [
+      'follow-ups that only brought the base in (#247)',
+      [build('a', { followUp: 1, updates: 1 }), build('b', { followUp: 2, updates: 2 })],
+      [],
     ],
     [
       'a base failing before two builds',

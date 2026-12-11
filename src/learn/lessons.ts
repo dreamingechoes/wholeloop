@@ -133,7 +133,8 @@ export function findLessons(runs: readonly RunState[], recur = RECUR): Lesson[] 
 
   // Dropping is a decision to stop. The attempts and notes before it remain evidence (#177).
   const strained = builds.filter(
-    (run) => run.phase !== 'dropped' && (run.phase === 'blocked' || run.followUp > 0),
+    // A follow-up that only brought the base in is not a sign of a spec that left something out.
+    (run) => run.phase !== 'dropped' && (run.phase === 'blocked' || run.followUp - run.updates > 0),
   )
   if (strained.length >= recur)
     lessons.push({

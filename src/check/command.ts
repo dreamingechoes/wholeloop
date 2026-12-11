@@ -134,7 +134,10 @@ export const checkCommand: Command = {
       },
       USAGE,
     )
-    // Imported here rather than at the top: the build module itself depends on this one.
+    // Imported here rather than at the top: the build module itself depends on this one. Listing
+    // runs nothing, so with --for it lists the build's checks and spends no attempt (#247).
+    if (values.for && values.list)
+      return (await import('../build/attempts.js')).listForBuild(values.for, values.json, io)
     if (values.for)
       return (await import('../build/attempts.js')).checkForBuild(values.for, values, io)
     const root = requireRoot(io.cwd)

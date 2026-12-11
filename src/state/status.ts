@@ -1,5 +1,6 @@
 // wl status: where every piece of work is. Its JSON form is the stable interface for skills,
 // scripts and a future desktop app, so fields are only ever added (#17).
+
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { parse } from '../cli/args.js'
@@ -9,6 +10,7 @@ import { printJson } from '../cli/output.js'
 import { missingSessionAdapter } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { initiativeComplete, needs, sliceOf, sliceRuns } from '../plan/initiative.js'
+import { conflictingRuns } from '../pr/conflicts.js'
 import { mainRoot } from '../shared/git.js'
 import { leftoverWorktrees, statusLeftoverLine } from './leftover-worktrees.js'
 import { storeRoot } from './location.js'
@@ -21,6 +23,8 @@ export type StatusPhase = Phase | 'missing' | 'done'
 export type StatusRun = Omit<RunState, 'phase'> & {
   phase: StatusPhase
   replaced?: true
+  /** The pull request conflicts with its base, as gh reported it (#247). */
+  conflicting?: true
   sessionReason?: string
 }
 
@@ -146,7 +150,9 @@ function describeChange(run: StatusRun, runs: readonly RunState[], invoke: Skill
         ? `follow-up ${run.commit?.slice(0, 7)} ready for ${run.pr.url}: wl pr ${run.slug}${approvalsNote(run)}`
         : `commit ${run.commit?.slice(0, 7)}, ready for a pull request: wl pr ${run.slug}${approvalsNote(run)}`
     case 'in review':
-      return `${run.pr?.url ?? 'pull request open'}${approvalsNote(run)}`
+      return run.conflicting
+        ? `${run.pr?.url ?? 'pull request'} conflicts with its base: wl build start ${run.slug} --update`
+        : `${run.pr?.url ?? 'pull request open'}${approvalsNote(run)}`
     case 'released':
       return `merged as ${run.merge?.commit.slice(0, 7)} on ${run.merge?.at.slice(0, 10)}`
     case 'closed':
@@ -198,7 +204,10 @@ export const statusCommand: Command = {
     const root = mainRoot(io.cwd)
     const all = values.all === true || root === null
     const recorded = listRuns(store, all ? {} : { repo: root ?? '' })
-    const runs = statusRuns(recorded, existsSync)
+    const conflicting = conflictingRuns(root ?? io.cwd, io.env, recorded)
+    const runs = statusRuns(recorded, existsSync).map((run) =>
+      conflicting.has(run.id) ? { ...run, conflicting: true as const } : run,
+    )
     const roots = new Set(root ? [root] : [])
     for (const run of recorded) roots.add(run.repo)
     const leftovers = [...roots].flatMap((repo) =>

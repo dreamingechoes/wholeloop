@@ -49,12 +49,14 @@ import { formatCriteria } from './criteria.js'
 import { type HookName, runCommitHooks } from './hooks.js'
 import { commitMessage, plain, subjectProblem } from './message.js'
 import { clearPreparation } from './preparation.js'
+import { settingsCommitMessage } from './settings-commit.js'
 import { commitTree, workingTree } from './tree.js'
+import { mergeBase, merging, refuseUnresolved } from './update.js'
 import { openWorktree, type Prepared, prepareWorktree, worktreePath } from './worktree.js'
 
-const START_USAGE = 'wl build start <slug> [--limit <n>] [--recheck-base]'
+const START_USAGE = 'wl build start <slug> [--limit <n>] [--recheck-base] [--update]'
 const NOTE_USAGE = 'wl build note <slug> "<cause>"'
-const USAGE = `wl build start <slug> [--limit <n>] [--recheck-base] | wl build finish <slug> | wl build commit <slug> --message "<subject>" [--why "<paragraph>"] | ${NOTE_USAGE}`
+const USAGE = `wl build start <slug> [--limit <n>] [--recheck-base] [--update] | wl build finish <slug> | wl build commit <slug> --message "<subject>" [--why "<paragraph>"] | ${NOTE_USAGE}`
 /** A note is one line a lesson can quote, not a report. */
 const NOTE_LIMIT = 300
 const DEFAULT_LIMIT = 3
@@ -82,7 +84,12 @@ function refuseStaleBase(root: string, base: string, slug: string, io: Io): void
 async function start(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,
-    { limit: { type: 'string' }, 'recheck-base': { type: 'boolean' }, json: { type: 'boolean' } },
+    {
+      limit: { type: 'string' },
+      'recheck-base': { type: 'boolean' },
+      update: { type: 'boolean' },
+      json: { type: 'boolean' },
+    },
     USAGE,
     true,
   )
@@ -107,6 +114,7 @@ async function start(args: string[], io: Io): Promise<number> {
   const verify = run.verify ?? verifyLevel(settings)
   if (!Number.isInteger(limit) || limit < 1)
     throw usageError('--limit needs a whole number of attempts, 1 or more.', START_USAGE)
+  if (values.update) return startUpdate(context, { reopening, limit }, values.json === true, io)
 
   const recovered = run.preparing ? clearPreparation(context, run.preparing, false) : false
   const branch = run.branch ?? newBranch(root, run)
@@ -228,6 +236,58 @@ async function start(args: string[], io: Io): Promise<number> {
     worktree: null,
     prepared: null,
   })
+}
+
+/** wl build start --update (#247): the base merged into the build, to check and commit. */
+function startUpdate(
+  context: RunContext,
+  { reopening, limit }: { reopening: boolean; limit: number },
+  json: boolean,
+  io: Io,
+): number {
+  const { root, store, run, work } = context
+  if (!run.branch || !(reopening || run.phase === 'building'))
+    throw new CliError(
+      `${run.slug} has no build to update: it is ${run.phase}.`,
+      EXIT.refused,
+      `start the build with wl build start ${run.slug}.`,
+    )
+  const update = mergeBase(root, work, run)
+  const short = update.base.slice(0, 7)
+  if (!update.upToDate) {
+    if (reopening) appendEvent(store, run.id, root, { type: 'build.reopened', limit, update: true })
+    appendEvent(store, run.id, root, {
+      type: 'build.updating',
+      base: update.base,
+      conflicts: update.conflicts,
+    })
+  }
+  if (json)
+    printJson(io, 'wholeloop/build-update@1', {
+      run: run.id,
+      slug: run.slug,
+      branch: run.branch,
+      base: { ref: update.target, commit: update.base },
+      upToDate: update.upToDate,
+      conflicts: update.conflicts,
+      reopened: reopening && !update.upToDate,
+    })
+  else if (update.upToDate)
+    io.out(`${run.branch} already contains ${update.target} (${short}). Nothing to merge.`)
+  else
+    io.out(
+      [
+        update.conflicts.length
+          ? `Merged ${update.target} (${short}) into ${run.branch}, with conflicts in:`
+          : `Merged ${update.target} (${short}) into ${run.branch}, with no conflicts.`,
+        ...update.conflicts.map((file) => `- ${file}`),
+        ...(run.worktree ? [`Building in ${run.worktree}/.`] : []),
+        update.conflicts.length
+          ? `Next: resolve each file with your editing tool, keeping both changes where they are both meant, and remove every conflict marker. Then run wl check --for ${run.slug}; wl build commit ${run.slug} concludes the merge, and wl pr ${run.slug} pushes it.`
+          : `Next: run wl check --for ${run.slug}; wl build commit ${run.slug} concludes the merge, and wl pr ${run.slug} pushes it.`,
+      ].join('\n'),
+    )
+  return EXIT.ok
 }
 
 /**
@@ -368,7 +428,9 @@ function reportStart(
           : []),
         ...(prepared ? preparedLines(prepared) : []),
         ...(configCommit
-          ? [`Committed ${CONFIG_PATH} on its own as ${configCommit.slice(0, 7)}.`]
+          ? [
+              `Committed ${CONFIG_PATH} on its own as ${configCommit.slice(0, 7)}: ${git(root, ['log', '-1', '--format=%s', configCommit])}.`,
+            ]
           : []),
         `Spec: .wholeloop/work/${run.slug}/spec.md`,
         `Checks: ${checks.map((check) => check.name).join(', ')}`,
@@ -428,17 +490,19 @@ function newBranch(root: string, run: RunState): string {
   return valid
 }
 
-/** The commit that declares the checks, after the repository's commit hooks accepted it. */
+/**
+ * The commit of a changed config, after the repository's commit hooks accepted it. Its message
+ * names what changed against the config at HEAD (#247).
+ */
 function prepareConfigCommit(root: string, checks: Check[], slug: string) {
   const tree = workingTree(root)
-  const message = [
-    'chore(wholeloop): declare the checks for this project',
-    '',
-    'wl runs these commands to decide whether a change works:',
-    '',
-    ...checks.map((check) => `- ${check.name}: ${check.command}`),
-    '',
-  ].join('\n')
+  let before: Record<string, unknown> | null = null
+  try {
+    before = JSON.parse(git(root, ['show', `HEAD:${CONFIG_PATH}`]))
+  } catch {
+    // Not committed yet, or not readable at HEAD: the commit declares the checks.
+  }
+  const message = settingsCommitMessage(before, readConfig(root) ?? {}, checks)
   const hooked = runCommitHooks(root, tree, message, {
     retry: `wl build start ${slug}`,
     message: `ask the person to make the commit-msg hook accept this message, or to commit ${CONFIG_PATH} themselves.`,
@@ -586,6 +650,7 @@ async function commit(args: string[], io: Io): Promise<number> {
       `fix the cause, then run wl check --for ${run.slug}`,
     )
   }
+  refuseUnresolved(work, run)
   const tree = workingTree(work)
   if (tree !== last.tree)
     throw new CliError(
@@ -593,7 +658,9 @@ async function commit(args: string[], io: Io): Promise<number> {
       EXIT.refused,
       `wl check --for ${run.slug}`,
     )
-  if (git(work, ['rev-parse', 'HEAD^{tree}']) === tree) {
+  // A merge of the base is committed even when its tree is unchanged: the second parent is what
+  // makes the pull request mergeable again (#247).
+  if (!merging(work) && git(work, ['rev-parse', 'HEAD^{tree}']) === tree) {
     // HEAD already holds exactly the tree that passed. With the same subject, it is the commit
     // a previous call made before it could record it, so record it instead of committing twice.
     if (git(work, ['log', '-1', '--format=%s']) !== subject)

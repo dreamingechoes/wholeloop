@@ -63,7 +63,8 @@ export function otherCommits(root: string, run: RunState, tip = 'HEAD'): Commit[
     ...run.buildCommits,
     ...(run.commit ? [run.commit] : []),
   ])
-  return git(root, ['log', '--reverse', '--format=%H%x09%s', `${from}..${tip}`])
+  // The first parent only: commits a merge of the base brought in are the base's, not others' (#247).
+  return git(root, ['log', '--reverse', '--first-parent', '--format=%H%x09%s', `${from}..${tip}`])
     .split('\n')
     .filter(Boolean)
     .map((line) => {
