@@ -101,12 +101,20 @@ export function describe(
   invoke: SkillInvoker = defaultSkillInvoker,
 ): string {
   if (run.kind === 'initiative' && run.phase !== 'dropped') return describeInitiative(run, runs)
+  if (run.kind === 'problem') return describeProblem(run)
   const text = describeChange(run, runs, invoke)
   const slice = sliceOf(run as RunState, runs)
   // Planning and approved lines already name the slice through afterNote.
   return slice && run.phase !== 'planning' && run.phase !== 'approved'
     ? `${text} (slice ${slice.position} of ${slice.of} of ${slice.initiative})`
     : text
+}
+
+/** A framed problem: being framed, or the person's decision with its reason (#242). */
+function describeProblem(run: StatusRun): string {
+  if (run.phase === 'missing') return 'repository not found'
+  if (run.phase === 'framing') return 'problem being framed'
+  return run.frame?.note ?? 'problem'
 }
 
 function describeChange(run: StatusRun, runs: readonly RunState[], invoke: SkillInvoker): string {
@@ -145,6 +153,11 @@ function describeChange(run: StatusRun, runs: readonly RunState[], invoke: Skill
       return 'repository not found'
     case 'done':
       return 'done'
+    // Only framed problems reach these, and describe sends those to describeProblem.
+    case 'framing':
+    case 'go':
+    case 'on hold':
+      return describeProblem(run)
   }
 }
 

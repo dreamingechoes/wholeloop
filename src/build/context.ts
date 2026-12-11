@@ -25,7 +25,7 @@ export function loadRun(
   io: Io,
   slug: string | undefined,
   usage: string,
-  { allowDropped = false } = {},
+  { allowDropped = false, allowProblem = false } = {},
 ): RunContext {
   if (!slug) throw usageError('Name the work by its slug.', usage)
   const root = requireRoot(io.cwd)
@@ -36,6 +36,15 @@ export function loadRun(
       `No work named ${slug} here.`,
       EXIT.refused,
       `wl plan start ${slug} "<idea>"`,
+    )
+  // A framed problem is decided, then planned; it has nothing to build, release or learn (#242).
+  if (run.kind === 'problem' && !allowProblem)
+    throw new CliError(
+      `${run.slug} is a framed problem, not a change.`,
+      EXIT.refused,
+      run.phase === 'go'
+        ? 'plan it with wl plan start <slug> "<idea>".'
+        : `decide it with wl frame decide ${run.slug} go|hold|drop --note "<why>".`,
     )
   if (!allowDropped) requireActiveRun(run)
   const worktree = run.worktree ? join(root, run.worktree) : null

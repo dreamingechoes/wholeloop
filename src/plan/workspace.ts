@@ -19,3 +19,6 @@ export const specPath = (root: string, slug: string) => join(root, WORK_DIR, slu
 /** An initiative's plan sits where a change's spec would, under its own name (#138). */
 export const initiativePath = (root: string, slug: string) =>
   join(root, WORK_DIR, slug, 'initiative.md')
+
+/** A framed problem's document, in the folder of its own slug (#242). */
+export const problemPath = (root: string, slug: string) => join(root, WORK_DIR, slug, 'problem.md')

@@ -25,7 +25,7 @@ const USAGE = 'wl next [--json]'
 export const followNext = (chain: boolean) =>
   chain ? 'Next: wl next, and follow it now.' : 'Next: wl next'
 
-export type NextKind = 'plan' | 'build' | 'pr' | 'release' | 'learn' | 'slice' | 'idea'
+export type NextKind = 'frame' | 'plan' | 'build' | 'pr' | 'release' | 'learn' | 'slice' | 'idea'
 
 export interface NextAction {
   kind: NextKind
@@ -72,6 +72,7 @@ const heldElsewhere = (run: RunState, current: ClientSession | null) =>
 
 /** What a run in progress says when another session is working on it: the person decides. */
 const IN_ANOTHER: Partial<Record<RunState['phase'], (run: RunState) => string>> = {
+  framing: ({ slug }) => `${slug} is being framed in another session.`,
   planning: ({ slug }) => `${slug} is being planned in another session.`,
   approved: ({ slug }) => `${slug} was approved in another session and is ready to build.`,
   building: ({ slug }) => `${slug} is being built in another session.`,
@@ -97,6 +98,24 @@ function forSession(run: RunState, current: ClientSession | null, action: NextAc
 function unfinished(run: RunState, invoke: SkillInvoker): NextAction | null {
   const slug = run.slug
   switch (run.phase) {
+    // A frame waits for the person's decision; one decided go waits for its plan (#242). A problem
+    // on hold is not in progress: it waits for the person, and wl status shows it.
+    case 'framing':
+      return {
+        kind: 'frame',
+        slug,
+        text: `${slug} is being framed: finish its problem and ask the person to decide.`,
+        command: `wl frame decide ${slug} go|hold|drop --note "<why>"`,
+        ready: false,
+      }
+    case 'go':
+      return {
+        kind: 'plan',
+        slug,
+        text: `${slug} was decided go and has no plan yet.`,
+        ...invoke('wl-plan', '<idea>'),
+        ready: false,
+      }
     case 'planning':
       return {
         kind: 'plan',

@@ -1,0 +1,151 @@
+// wl frame start | decide: frame a problem before any plan, and record the person's decision to go
+// ahead, hold or drop it (#242). The frame is a run of its own, so a problem on hold waits in
+// wl status without a spec nobody builds.
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { dirname, relative } from 'node:path'
+import { requireRoot } from '../check/command.js'
+import { parse } from '../cli/args.js'
+import type { Command } from '../cli/commands.js'
+import { CliError, EXIT, usageError } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
+import { printJson } from '../cli/output.js'
+import { skillInvoker } from '../cli/skill.js'
+import { guidanceFile } from '../plan/command.js'
+import { slugProblem } from '../plan/naming.js'
+import { problemPath, workDir } from '../plan/workspace.js'
+import { remoteUrl } from '../shared/git.js'
+import type { FrameDecision } from '../state/events.js'
+import { storeRoot } from '../state/location.js'
+import { findRun } from '../state/runs.js'
+import { appendEvent, newRunId, registerRepo, writeRunFile } from '../state/store.js'
+import { PROBLEM_SECTIONS, parseProblem, problemProblems } from './problem.js'
+
+const START_USAGE = 'wl frame start <slug> "<problem>" [--json]'
+const DECIDE_USAGE = 'wl frame decide <slug> go|hold|drop --note "<why>" [--json]'
+const DECISIONS: readonly FrameDecision[] = ['go', 'hold', 'drop']
+
+function start(args: string[], io: Io): number {
+  const { values, positionals } = parse(args, { json: { type: 'boolean' } }, START_USAGE, true)
+  const [slug = '', ...words] = positionals
+  const problem = words.join(' ').trim()
+  const badSlug = slugProblem(slug)
+  if (badSlug) throw usageError(badSlug, START_USAGE)
+  if (!problem) throw usageError('Describe the problem in quotes after the slug.', START_USAGE)
+  const root = requireRoot(io.cwd)
+  const store = storeRoot(io.env)
+  const file = problemPath(root, slug)
+  const folder = relative(io.cwd, dirname(file)) || dirname(file)
+  // Same rule as a plan: a silent suffix would hide the clash, so an existing name is the person's.
+  if (existsSync(dirname(file)))
+    throw new CliError(
+      `Work named ${slug} already exists at ${folder}.`,
+      EXIT.refused,
+      `choose another slug, or ask the person whether ${folder} can be removed because its work is finished.`,
+    )
+  workDir(root)
+  mkdirSync(dirname(file), { recursive: true })
+  const run = newRunId(slug)
+  registerRepo(store, root, remoteUrl(root))
+  appendEvent(store, run, root, { type: 'frame.started', slug, problem })
+  const guidance = guidanceFile(root, io.env)
+  if (values.json) {
+    printJson(io, 'wholeloop/frame-start@1', {
+      run,
+      slug,
+      problem: file,
+      sections: PROBLEM_SECTIONS,
+      guidance,
+    })
+    return EXIT.ok
+  }
+  io.out(
+    [
+      `Problem: ${relative(io.cwd, file) || file}`,
+      `Sections: ${PROBLEM_SECTIONS.join(', ')}`,
+      ...(guidance ? [`Guidance: ${guidance}`] : []),
+      `Next: write the problem at that path as the framing guide says, ask the person to decide, then run wl frame decide ${slug} go|hold|drop --note "<why>"`,
+    ].join('\n'),
+  )
+  return EXIT.ok
+}
+
+function decide(args: string[], io: Io): number {
+  const { values, positionals } = parse(
+    args,
+    { note: { type: 'string' }, json: { type: 'boolean' } },
+    DECIDE_USAGE,
+    true,
+  )
+  const [slug, decision, ...rest] = positionals
+  if (!slug || rest.length) throw usageError('Name one problem and one decision.', DECIDE_USAGE)
+  if (!DECISIONS.includes(decision as FrameDecision))
+    throw usageError(`The decision must be one of ${DECISIONS.join(', ')}.`, DECIDE_USAGE)
+  const note = values.note?.trim()
+  // The reason is what a later reader needs most, above all for a hold or a drop.
+  if (!note) throw usageError('Say why with --note "<why>".', DECIDE_USAGE)
+  const root = requireRoot(io.cwd)
+  const store = storeRoot(io.env)
+  const run = findRun(store, root, slug)
+  if (!run || run.kind !== 'problem')
+    throw new CliError(
+      `No framed problem named ${slug} here.`,
+      EXIT.refused,
+      `wl frame start ${slug} "<problem>"`,
+    )
+  if (run.phase === 'dropped')
+    throw new CliError(
+      `${slug} was dropped.`,
+      EXIT.refused,
+      `frame it again under a new slug with wl frame start <slug> "<problem>".`,
+    )
+  const file = problemPath(root, slug)
+  if (!existsSync(file))
+    throw new CliError(
+      `The problem at ${file} is not written yet.`,
+      EXIT.refused,
+      `write it there, then run wl frame decide ${slug} ${decision} --note "<why>".`,
+    )
+  const text = readFileSync(file, 'utf8')
+  const problems = problemProblems(parseProblem(text))
+  if (problems.length)
+    throw new CliError(
+      `The problem cannot be decided yet:\n${problems.map((problem) => `- ${problem}`).join('\n')}`,
+      EXIT.refused,
+      `fix each item in the problem, show the person what changed, then run wl frame decide ${slug} ${decision} --note "<why>".`,
+    )
+  const chosen = decision as FrameDecision
+  appendEvent(store, run.id, root, { type: 'frame.decided', decision: chosen, note })
+  // The store keeps the frame the decision was taken on, as it keeps an approved spec.
+  writeRunFile(store, run.id, 'problem.md', text)
+  const plan = skillInvoker(io.env, root)('wl-plan', '<idea>')
+  const next =
+    chosen === 'go'
+      ? `Next: plan it with ${plan.command}`
+      : chosen === 'hold'
+        ? `Next: nothing until the person comes back to it; wl frame decide ${slug} go|drop --note "<why>" then.`
+        : null
+  if (values.json) {
+    printJson(io, 'wholeloop/frame-decide@1', {
+      run: run.id,
+      slug,
+      decision: chosen,
+      note,
+      ...(chosen === 'go' ? { skill: plan.skill, args: plan.args, command: plan.command } : {}),
+    })
+    return EXIT.ok
+  }
+  const verb = { go: 'Go ahead with', hold: 'Put on hold', drop: 'Dropped' }[chosen]
+  io.out([`${verb} ${slug}: ${note}`, ...(next ? [next] : [])].join('\n'))
+  return EXIT.ok
+}
+
+export const frameCommand: Command = {
+  summary: 'Frame a problem before any plan, and record whether to go ahead, hold or drop it',
+  usage: [START_USAGE, DECIDE_USAGE],
+  async run(args, io) {
+    const [sub, ...rest] = args
+    if (sub === 'start') return start(rest, io)
+    if (sub === 'decide') return decide(rest, io)
+    throw usageError('Choose start or decide.', `${START_USAGE} | ${DECIDE_USAGE}`)
+  },
+}
