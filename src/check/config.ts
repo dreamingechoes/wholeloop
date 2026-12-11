@@ -78,6 +78,16 @@ export type Verify = (typeof VERIFY)[number]
 
 type Parsed = { value: string | number } | { problem: string }
 
+/**
+ * A header a rehearsal sends to a protected preview (#245). The setting names the variable that
+ * holds its value, so the secret never enters the configuration, a command line or the record.
+ */
+export function previewHeader(value: unknown): { name: string; variable: string } | null {
+  const match =
+    typeof value === 'string' ? /^([A-Za-z0-9-]+):([A-Za-z_][A-Za-z0-9_]*)$/.exec(value) : null
+  return match?.[1] && match[2] ? { name: match[1].toLowerCase(), variable: match[2] } : null
+}
+
 export function siteOrigin(value: unknown): string | null {
   const url = typeof value === 'string' ? webUrl(value) : null
   return url && url.pathname === '/' && !url.search && !url.hash ? url.origin : null
@@ -137,6 +147,17 @@ export const SETTINGS = {
         ? { value: origin }
         : { problem: 'site needs an HTTP or HTTPS origin, such as https://example.com.' }
     },
+  },
+  'preview-header': {
+    default: 'none',
+    help: 'none, or "<Header-Name>:<ENV_VAR>": a header rehearsals send to a protected preview, its value read from that variable',
+    parse: (value: string): Parsed =>
+      value === 'none' || previewHeader(value)
+        ? { value }
+        : {
+            problem:
+              'preview-header takes none or "<Header-Name>:<ENV_VAR>", such as "x-preview-bypass:PREVIEW_SECRET". The secret stays in the environment.',
+          },
   },
   worktrees: {
     default: 'on',

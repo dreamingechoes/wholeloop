@@ -1,6 +1,6 @@
 // Rehearsal must reach the preview with the approved command and leave production for learn.
 import { once } from 'node:events'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { delimiter, join } from 'node:path'
 import { expect, it, vi } from 'vitest'
@@ -71,7 +71,8 @@ it('rehearses the current PR head, reapproves just Success, and checks productio
       `Spec: The rows link back — checked by command "${command}"`,
     )
     expect(first.stdout.join('\n')).toContain('not rehearsable: command')
-    expect(preview.requests).toEqual(['/rows?page=3'])
+    // The root is probed for a sign-in before any check runs (#245).
+    expect(preview.requests).toEqual(['/', '/rows?page=3'])
     expect(production.requests).toEqual([])
     const firstEvent = readRun(store, before?.id ?? '').at(-1)
     expect(firstEvent).toMatchObject({
@@ -114,7 +115,7 @@ it('rehearses the current PR head, reapproves just Success, and checks productio
     const learn = out()
     expect(await run(['learn', SLUG, '--decision', 'keep', '--json'], learn)).toBe(0)
     expect(production.requests).toEqual(['/rows?page=3'])
-    expect(preview.requests).toEqual(['/rows?page=3', '/rows?page=3'])
+    expect(preview.requests).toEqual(['/', '/rows?page=3', '/', '/rows?page=3'])
     const learned = JSON.parse(learn.stdout.join(''))
     expect(learned.success[0]).toMatchObject({ status: 'passed' })
     expect(learned.decision).toBe('keep')
@@ -126,24 +127,31 @@ it('rehearses the current PR head, reapproves just Success, and checks productio
   }
 })
 
-function fixture() {
+function fixture(spec = SPEC, extra: NodeJS.ProcessEnv = {}) {
   const repo = tempRepo()
   const store = tempDir()
   const gh = fakeGh()
   const file = join(tempDir(), 'preview.json')
+  const checks = join(tempDir(), 'checks.json')
   const env = {
     PATH: gh.bin + delimiter + process.env.PATH,
     WHOLELOOP_HOME: store,
     FAKE_GH_VIEW: OPEN,
     FAKE_GH_PREVIEW: file,
+    FAKE_GH_DEPLOYMENT: checks,
+    ...extra,
   }
   appendEvent(store, SLUG, repo, { type: 'plan.started', slug: SLUG })
   appendEvent(store, SLUG, repo, { type: 'pr.opened', ...PR })
-  writeRunFile(store, SLUG, 'spec.md', SPEC)
+  writeRunFile(store, SLUG, 'spec.md', spec)
   writeFileSync(file, '{}')
+  writeFileSync(checks, '{}')
   return {
+    repo,
+    store,
     io: () => memoryIo(repo, env),
     write: (data: object) => writeFileSync(file, JSON.stringify(data)),
+    checks: (data: object) => writeFileSync(checks, JSON.stringify(data)),
     events: () => readRun(store, SLUG),
   }
 }
@@ -194,4 +202,195 @@ it.each(['ready', 'timeout'])('waits for a pending preview until it is %s', asyn
   } finally {
     vi.useRealTimers()
   }
+})
+
+const PENDING_CHECK = { check_runs: [{ status: 'in_progress', conclusion: null, name: 'Preview' }] }
+const DONE_CHECK = { check_runs: [{ status: 'completed', conclusion: 'success', name: 'Preview' }] }
+
+it('waits while pull request checks run and no deployment exists yet, then rehearses', async () => {
+  const preview = await server('ok')
+  const f = fixture()
+  try {
+    expect(await run(['config', 'set', 'site', 'https://production.example.invalid'], f.io())).toBe(
+      0,
+    )
+    f.checks(PENDING_CHECK)
+    const before = f.events()
+    const out = f.io()
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    const waiting = run(['learn', SLUG, '--rehearse'], out)
+    expect(out.stdout.join('')).toContain(
+      `No preview deployment of ${HEAD.slice(0, 7)} yet, while checks still run (Preview). Waiting up to 10 minutes.`,
+    )
+    expect(f.events()).toEqual(before)
+    f.checks(DONE_CHECK)
+    f.write(deployed(preview.origin))
+    await vi.advanceTimersByTimeAsync(15_000)
+    vi.useRealTimers()
+    expect(await waiting).toBe(0)
+    expect(f.events().at(-1)).toMatchObject({ type: 'success.rehearsed', preview: preview.origin })
+  } finally {
+    vi.useRealTimers()
+    preview.stop()
+  }
+})
+
+it('reports no preview at once when every pull request check has finished', async () => {
+  const f = fixture()
+  expect(await run(['config', 'set', 'site', 'https://production.example.invalid'], f.io())).toBe(0)
+  f.checks(DONE_CHECK)
+  const out = f.io()
+  expect(await run(['learn', SLUG, '--rehearse'], out)).toBe(3)
+  expect(out.stderr.join('\n')).toContain('No successful preview deployment')
+})
+
+const SECRET = 'bypass-0f3a9c'
+const HEADER = 'x-preview-bypass'
+
+/** A preview behind a sign-in: 401, 403 or a redirect to another host unless the header is right. */
+async function protectedServer(refusal: 401 | 403 | 302) {
+  const seen: { url: string; header?: string }[] = []
+  const http = createServer((request, response) => {
+    const header = request.headers[HEADER]
+    seen.push({ url: request.url ?? '', header: typeof header === 'string' ? header : undefined })
+    if (header === SECRET) {
+      if (request.url === '/moved') {
+        response.writeHead(301, { location: '/archive' })
+        response.end()
+      } else response.end(`<a href="/topics">Topics</a> at ${request.url}`)
+    } else if (refusal === 302) {
+      response.writeHead(302, { location: 'https://sign-in.example.invalid/login' })
+      response.end()
+    } else {
+      response.writeHead(refusal)
+      response.end('Sign in to see this preview')
+    }
+  })
+  http.listen(0, '127.0.0.1')
+  await once(http, 'listening')
+  const address = http.address()
+  if (!address || typeof address === 'string') throw new Error('Expected a loopback port.')
+  return { origin: `http://127.0.0.1:${address.port}`, seen, stop: () => http.close() }
+}
+
+const SITE = 'https://production.example.invalid'
+const successSpec = (command: string) =>
+  `${SPEC}\n## Success\n- [ ] Topics are linked — checked by command \`${command}\`\n`
+
+it.each([401, 403, 302] as const)(
+  'refuses a preview answering %s as protected, recording nothing',
+  async (status) => {
+    const preview = await protectedServer(status)
+    const f = fixture(successSpec(`curl -fsS ${SITE}/archive`))
+    try {
+      expect(await run(['config', 'set', 'site', SITE], f.io())).toBe(0)
+      f.write(deployed(preview.origin))
+      const before = f.events()
+      const out = f.io()
+      expect(await run(['learn', SLUG, '--rehearse'], out)).toBe(3)
+      expect(out.stderr.join('\n')).toContain(
+        `The preview at ${preview.origin} requires authentication. Success checks did not run.`,
+      )
+      expect(out.stderr.join('\n')).toContain(
+        'wl config set preview-header "<Header-Name>:<ENV_VAR>"',
+      )
+      expect(preview.seen.map(({ url }) => url)).toEqual(['/'])
+      expect(f.events()).toEqual(before)
+    } finally {
+      preview.stop()
+    }
+  },
+)
+
+function filesUnder(dir: string): string[] {
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name))
+}
+
+it('reads a protected preview through a loopback proxy that adds the header, keeping the secret out', async () => {
+  const preview = await protectedServer(302)
+  const command = `curl -fsSL ${SITE}/moved | grep -q 'href="/topics"'`
+  const f = fixture(successSpec(command), { PREVIEW_SECRET: SECRET })
+  try {
+    expect(await run(['config', 'set', 'site', SITE], f.io())).toBe(0)
+    expect(await run(['config', 'set', 'preview-header', `${HEADER}:PREVIEW_SECRET`], f.io())).toBe(
+      0,
+    )
+    f.write(deployed(preview.origin))
+    const out = f.io()
+    expect(await run(['learn', SLUG, '--rehearse'], out)).toBe(0)
+    expect(out.stdout.join('\n')).toContain(
+      `Rehearsed Success checks on ${preview.origin} (${HEAD.slice(0, 7)}), through a loopback proxy adding ${HEADER}.`,
+    )
+    // The command followed a redirect within the preview, both requests carrying the header.
+    expect(preview.seen.filter(({ header }) => header === SECRET).map(({ url }) => url)).toEqual(
+      expect.arrayContaining(['/moved', '/archive']),
+    )
+    const event = f.events().at(-1)
+    expect(event).toMatchObject({
+      type: 'success.rehearsed',
+      preview: preview.origin,
+      success: [{ status: 'passed' }],
+    })
+
+    const json = f.io()
+    expect(await run(['learn', SLUG, '--rehearse', '--json'], json)).toBe(0)
+    const doctor = f.io()
+    await run(['doctor', '--json'], doctor)
+    expect(JSON.parse(doctor.stdout.join('')).findings).toContainEqual({
+      name: 'preview header',
+      ok: true,
+      detail: `${HEADER}, its value read from PREVIEW_SECRET`,
+    })
+    const written = [...filesUnder(f.store), ...filesUnder(join(f.repo, '.wholeloop'))]
+    for (const text of [
+      ...[out, json, doctor].flatMap((io) => [...io.stdout, ...io.stderr]),
+      ...written.map((file) => readFileSync(file, 'utf8')),
+    ])
+      expect(text).not.toContain(SECRET)
+  } finally {
+    preview.stop()
+  }
+})
+
+it.each([
+  [{}, 'PREVIEW_SECRET, named by preview-header, is not set'],
+  [{ PREVIEW_SECRET: 'wrong' }, `still requires authentication with the ${HEADER} header`],
+])('refuses a protected preview without a usable secret', async (env, message) => {
+  const preview = await protectedServer(401)
+  const f = fixture(successSpec(`curl -fsS ${SITE}/archive`), env)
+  try {
+    expect(await run(['config', 'set', 'site', SITE], f.io())).toBe(0)
+    expect(await run(['config', 'set', 'preview-header', `${HEADER}:PREVIEW_SECRET`], f.io())).toBe(
+      0,
+    )
+    f.write(deployed(preview.origin))
+    const before = f.events()
+    const out = f.io()
+    expect(await run(['learn', SLUG, '--rehearse'], out)).toBe(3)
+    expect(out.stderr.join('\n')).toContain(message)
+    expect(f.events()).toEqual(before)
+    const doctor = f.io()
+    await run(['doctor'], doctor)
+    if (!('PREVIEW_SECRET' in env))
+      expect(doctor.stdout.join('\n')).toContain(
+        `${HEADER}: PREVIEW_SECRET is not set; set it where wl runs before rehearsing`,
+      )
+  } finally {
+    preview.stop()
+  }
+})
+
+it.each([
+  ['x-preview-bypass:PREVIEW_SECRET', 0],
+  ['none', 0],
+  ['x-preview-bypass', 3],
+  ['x-preview-bypass:the secret', 3],
+  ['bad header:PREVIEW_SECRET', 3],
+])('validates preview-header %s', async (value, code) => {
+  const f = fixture()
+  const out = f.io()
+  expect(await run(['config', 'set', 'preview-header', value], out)).toBe(code)
+  if (code) expect(out.stderr.join('\n')).toContain('"<Header-Name>:<ENV_VAR>"')
 })

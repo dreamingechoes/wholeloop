@@ -13,6 +13,7 @@ import {
 import { homedir } from 'node:os'
 import { delimiter, join, relative } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
+import { previewHeader, readConfig } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
@@ -330,6 +331,8 @@ export const doctorCommand: Command = {
       ok: writable,
       detail: writable ? store : `cannot write ${store}`,
     })
+    const preview = previewFinding(ctx.root, io.env)
+    if (preview) findings.push(preview)
     const resolved = resolveSession(io.env)
     const session = resolved && {
       ...resolved,
@@ -397,4 +400,26 @@ export const doctorCommand: Command = {
     }
     return ok ? EXIT.ok : EXIT.negative
   },
+}
+
+/**
+ * The header rehearsals send to a protected preview (#245): which one and whether its variable is
+ * set in this environment, never its value. A broken config is wl check's to report.
+ */
+function previewFinding(root: string | null, env: NodeJS.ProcessEnv): Finding | null {
+  let header: ReturnType<typeof previewHeader> = null
+  try {
+    header = root ? previewHeader(readConfig(root)?.['preview-header']) : null
+  } catch {
+    return null
+  }
+  if (!header) return null
+  const set = Boolean(env[header.variable])
+  return {
+    name: 'preview header',
+    ok: set,
+    detail: set
+      ? `${header.name}, its value read from ${header.variable}`
+      : `${header.name}: ${header.variable} is not set; set it where wl runs before rehearsing`,
+  }
 }

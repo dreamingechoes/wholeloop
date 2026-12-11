@@ -57,8 +57,7 @@ Each criterion is **one observable behaviour**, on one line, that a reader can p
 Every criterion ends with one of these forms, joined by "and" when it needs more than one:
 
 - `— checked by test "<test name>"`: a test, new or existing, that fails without the change.
-- `— checked by command "<command>"`: a command that exits with 0 when the criterion holds.
-  Use backticks instead of quotes when the command contains quotes.
+- `— checked by command "<command>"`: exits with 0 when the criterion holds; backticks for quotes.
 - `— checked by the person`, optionally followed by what to look at: "at 375px and 1280px
   widths", "in light and dark mode".
 
@@ -101,7 +100,8 @@ Propose a `## Success` checklist for any change a user, reader or customer will 
 Out of scope: one to three `- [ ]` lines in the same `checked by` forms, saying how to tell after
 release whether it worked. A success measure printed from a framed problem is the first line: keep
 its words and add how it is checked. Use the production origin so commands can be rehearsed on the
-preview. For a visible change with no Success check, say why under Out of scope. In HTML, remove
+preview; a protected preview is read with the `preview-header` setting, so a command needs no
+secret. For a visible change with no Success check, say why under Out of scope. In HTML, remove
 markup comments before matching text, or match an attribute or URL the change adds, such as a new
 `href="/topics"` in the archive fetched with `curl -fsSL <url>`.
 

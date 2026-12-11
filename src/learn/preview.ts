@@ -1,7 +1,7 @@
 // A pull request preview is tied to its remote head and a successful deployment status.
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
-import { pollDeployment } from '../release/deployment.js'
+import { pollDeployment, readDeployment } from '../release/deployment.js'
 import { gh, pullRequestRepo } from '../shared/gh.js'
 import { webUrl } from '../shared/web-url.js'
 
@@ -20,7 +20,10 @@ interface Status {
   environment_url?: string
 }
 
-type Preview = { state: 'ready'; origin: string } | { state: 'pending' | 'absent' | 'unknown' }
+type Preview =
+  | { state: 'ready'; origin: string }
+  | { state: 'pending'; checks?: string[] }
+  | { state: 'absent' | 'unknown' }
 const pending = new Set(['queued', 'pending', 'in_progress'])
 const newestFirst = (a: { id: number; created_at?: string }, b: typeof a) =>
   Date.parse(b.created_at ?? '') - Date.parse(a.created_at ?? '') || b.id - a.id
@@ -99,11 +102,22 @@ export async function previewFor(
       EXIT.refused,
       `check the pull request and gh access, then ${retry}`,
     )
-  const read = (deadline: number) => readPreview(root, io.env, target, head, site, deadline)
+  const read = (deadline: number): Preview => {
+    const preview = readPreview(root, io.env, target, head, site, deadline)
+    if (preview.state !== 'absent') return preview
+    // Some hosts create the deployment only when their build starts, which a pending check on
+    // the head announces: until those checks finish, no deployment is not yet an answer (#245).
+    const checks = readDeployment(root, io.env, head, pr, deadline)
+    return checks.state === 'pending' ? { state: 'pending', checks: checks.contexts } : preview
+  }
   let preview = read(Date.now() + 8000)
   if (preview.state === 'pending') {
     if (!json)
-      io.out(`Preview deployment of ${head.slice(0, 7)} still running. Waiting up to 10 minutes.`)
+      io.out(
+        preview.checks
+          ? `No preview deployment of ${head.slice(0, 7)} yet, while checks still run (${preview.checks.join(', ')}). Waiting up to 10 minutes.`
+          : `Preview deployment of ${head.slice(0, 7)} still running. Waiting up to 10 minutes.`,
+      )
     const finished = await pollDeployment(
       read,
       (result) => result.state === 'ready' || result.state === 'absent',

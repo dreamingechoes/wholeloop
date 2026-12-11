@@ -2,13 +2,14 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { formatCriteria } from '../build/criteria.js'
-import { readConfig, siteOrigin } from '../check/config.js'
+import { previewHeader, readConfig, siteOrigin } from '../check/config.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import type { RunState } from '../state/project.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { previewFor } from './preview.js'
+import { type PreviewProxy, probePreview, startProxy } from './preview-access.js'
 import { checkSuccess } from './success.js'
 
 export async function rehearseSuccess(
@@ -18,7 +19,8 @@ export async function rehearseSuccess(
   run: RunState,
   json: boolean,
 ): Promise<number> {
-  const site = siteOrigin(readConfig(root)?.site)
+  const config = readConfig(root)
+  const site = siteOrigin(config?.site)
   if (!site)
     throw new CliError(
       'No production site origin is set.',
@@ -39,15 +41,26 @@ export async function rehearseSuccess(
       'restore the build checkout before rehearsing its Success commands.',
     )
   const { head, origin } = await previewFor(io, root, run.pr.url, run.slug, site, json)
-  const success = await checkSuccess(
-    readRunFile(store, run.id, 'spec.md') ?? '',
-    {
-      cwd,
-      env: io.env,
-      timeoutMs: 10 * 60 * 1000,
-    },
-    { site, preview: origin },
+  const proxy = await previewAccess(
+    origin,
+    previewHeader(config?.['preview-header']),
+    io.env,
+    run.slug,
   )
+  let success: Awaited<ReturnType<typeof checkSuccess>>
+  try {
+    success = await checkSuccess(
+      readRunFile(store, run.id, 'spec.md') ?? '',
+      {
+        cwd,
+        env: io.env,
+        timeoutMs: 10 * 60 * 1000,
+      },
+      { site, preview: proxy?.origin ?? origin },
+    )
+  } finally {
+    await proxy?.stop()
+  }
   appendEvent(store, run.id, root, { type: 'success.rehearsed', head, preview: origin, success })
   const failed = success.filter((result) => result.status === 'failed')
   if (json)
@@ -63,7 +76,7 @@ export async function rehearseSuccess(
   else
     io.out(
       [
-        `Rehearsed Success checks on ${origin} (${head.slice(0, 7)}).`,
+        `Rehearsed Success checks on ${origin} (${head.slice(0, 7)})${proxy ? `, through a loopback proxy adding ${proxy.header}` : ''}.`,
         ...(success.length
           ? formatCriteria(success).slice(1)
           : ['The spec has no Success checks.']),
@@ -74,4 +87,40 @@ export async function rehearseSuccess(
       ].join('\n'),
     )
   return failed.length ? EXIT.negative : EXIT.ok
+}
+
+/**
+ * A proxy to a protected preview, or null when the preview answers as it is (#245). A protected
+ * one without a usable header is refused before any check runs, so no failure is recorded for a
+ * sign-in page.
+ */
+async function previewAccess(
+  origin: string,
+  header: { name: string; variable: string } | null,
+  env: NodeJS.ProcessEnv,
+  slug: string,
+): Promise<(PreviewProxy & { header: string }) | null> {
+  if ((await probePreview(origin)) !== 'protected') return null
+  const retry = `then run wl learn ${slug} --rehearse again.`
+  if (!header)
+    throw new CliError(
+      `The preview at ${origin} requires authentication. Success checks did not run.`,
+      EXIT.refused,
+      `give rehearsals access with wl config set preview-header "<Header-Name>:<ENV_VAR>" and set that variable to the provider's bypass secret, ${retry}`,
+    )
+  const value = env[header.variable]
+  if (!value)
+    throw new CliError(
+      `The preview at ${origin} requires authentication, and ${header.variable}, named by preview-header, is not set. Success checks did not run.`,
+      EXIT.refused,
+      `set ${header.variable} in the environment wl runs in, ${retry}`,
+    )
+  const access = { name: header.name, value }
+  if ((await probePreview(origin, access)) === 'protected')
+    throw new CliError(
+      `The preview at ${origin} still requires authentication with the ${header.name} header. Success checks did not run.`,
+      EXIT.refused,
+      `check the value of ${header.variable} with the hosting provider, ${retry}`,
+    )
+  return { ...(await startProxy(origin, access)), header: header.name }
 }
