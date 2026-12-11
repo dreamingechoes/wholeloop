@@ -74,10 +74,17 @@ for the current session, or for the only client installed when you run them from
    work to report, it points to `wl next`.
    Set the production origin with `wl config set site <url>`, then run
    `wl learn <slug> --rehearse` before merging. It waits for the pull request head's preview
-   deployment and substitutes its origin in the spec's Success commands. It lists commands
+   deployment, also while the pull request's checks are still running and no deployment exists
+   yet, and substitutes its origin in the spec's Success commands. It lists commands
    without the production origin as not rehearsable. Missing configuration or preview exits
-   with 3. A failed check exits with 1 and shows its spec line. After approval, revise that
-   line with `wl plan approve <slug>` and rehearse again. Production checks still run at learn.
+   with 3, and so does a preview that requires authentication: it answers 401 or 403, or
+   redirects to another host, and nothing is recorded. To rehearse on a protected preview, name
+   the provider's bypass header and the environment variable holding its secret with
+   `wl config set preview-header "<Header-Name>:<ENV_VAR>"`. The rehearsal then runs a proxy on
+   the loopback interface that adds the header, and the Success commands reach the preview
+   through it, so the secret is in no command, output or record. A failed check exits with 1
+   and shows its spec line. After approval, revise that line with `wl plan approve <slug>` and
+   rehearse again. Production checks still run at learn.
 5. After the person merges the pull request, `wl release <slug>` records the merge and writes
    release notes from what `wl` recorded. Criteria `wl` could not verify appear as confirmed
    when the reviewer ticked their box in the pull request, and as not confirmed, with a
@@ -302,6 +309,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `worktree-links` | `none` | Ignored files to link, never copy, into a new worktree, such as `.env`, separated by spaces. Only paths git ignores are linked |
 | `chain` | `on` | Whether the loop goes on by itself between decision points: after the spec is approved the build starts in the same turn, after an initiative is approved its first slice is planned, and after a slice is released or decided `wl next` is followed. `off` waits for the person at every step |
 | `site` | Unset | The production HTTP or HTTPS origin to replace when rehearsing Success checks |
+| `preview-header` | `none` | `"<Header-Name>:<ENV_VAR>"`: the header a rehearsal adds to reach a protected preview, its value read from that variable. `wl doctor` says whether the variable is set |
 
 The approvals levels:
 
