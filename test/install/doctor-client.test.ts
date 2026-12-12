@@ -50,6 +50,9 @@ describe.each(Object.values(ADAPTERS))('wl doctor $id', (adapter) => {
         entries
           ? `✓ session records ${entries.length} entries, last at ${lastAt}.`
           : '✓ session records The client keeps no readable local record. Cost will show these steps as unknown.',
+        adapter.readSession
+          ? '✓ research budget 30.0k output tokens, measured from the session records.'
+          : '✓ research budget Cannot be checked: the client keeps no readable local record, so research keeps to a fixed number of rounds.',
         'Everything is in place.',
       ]),
     )

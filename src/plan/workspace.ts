@@ -20,5 +20,8 @@ export const specPath = (root: string, slug: string) => join(root, WORK_DIR, slu
 export const initiativePath = (root: string, slug: string) =>
   join(root, WORK_DIR, slug, 'initiative.md')
 
+/** A researched question's brief, in the folder of its own slug (#254). */
+export const briefPath = (root: string, slug: string) => join(root, WORK_DIR, slug, 'brief.md')
+
 /** A framed problem's document, in the folder of its own slug (#242). */
 export const problemPath = (root: string, slug: string) => join(root, WORK_DIR, slug, 'problem.md')

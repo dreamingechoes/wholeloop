@@ -27,7 +27,16 @@ const USAGE = 'wl next [--json]'
 export const followNext = (chain: boolean) =>
   chain ? 'Next: wl next, and follow it now.' : 'Next: wl next'
 
-export type NextKind = 'frame' | 'plan' | 'build' | 'pr' | 'release' | 'learn' | 'slice' | 'idea'
+export type NextKind =
+  | 'discover'
+  | 'frame'
+  | 'plan'
+  | 'build'
+  | 'pr'
+  | 'release'
+  | 'learn'
+  | 'slice'
+  | 'idea'
 
 export interface NextAction {
   kind: NextKind
@@ -74,6 +83,7 @@ const heldElsewhere = (run: RunState, current: ClientSession | null) =>
 
 /** What a run in progress says when another session is working on it: the person decides. */
 const IN_ANOTHER: Partial<Record<RunState['phase'], (run: RunState) => string>> = {
+  researching: ({ slug }) => `${slug} is being researched in another session.`,
   framing: ({ slug }) => `${slug} is being framed in another session.`,
   planning: ({ slug }) => `${slug} is being planned in another session.`,
   approved: ({ slug }) => `${slug} was approved in another session and is ready to build.`,
@@ -100,6 +110,15 @@ function forSession(run: RunState, current: ClientSession | null, action: NextAc
 function unfinished(run: RunState, invoke: SkillInvoker): NextAction | null {
   const slug = run.slug
   switch (run.phase) {
+    // Research ends when its brief is written and checked; the budget says when to stop (#254).
+    case 'researching':
+      return {
+        kind: 'discover',
+        slug,
+        text: `${slug} is being researched: write up its brief and finish it.`,
+        command: `wl discover finish ${slug}`,
+        ready: false,
+      }
     // A frame waits for the person's decision; one decided go waits for its plan (#242). A problem
     // on hold is not in progress: it waits for the person, and wl status shows it.
     case 'framing':

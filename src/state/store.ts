@@ -40,14 +40,9 @@ export function setEventSession(session: ClientSession | null): void {
   currentSession = session
 }
 
-export function appendEvent(
-  store: string,
-  run: string,
-  repo: string,
-  event: NewEvent,
-  now: Date = new Date(),
-): RunEvent {
-  const full = {
+/** An event as appendEvent would record it, so a command can measure before it records (#254). */
+export function fullEvent(run: string, repo: string, event: NewEvent, now: Date = new Date()) {
+  return {
     schema: 'wholeloop/event@1',
     at: now.toISOString(),
     run,
@@ -55,6 +50,16 @@ export function appendEvent(
     ...(currentSession ? { session: currentSession } : {}),
     ...event,
   } as RunEvent
+}
+
+export function appendEvent(
+  store: string,
+  run: string,
+  repo: string,
+  event: NewEvent,
+  now: Date = new Date(),
+): RunEvent {
+  const full = fullEvent(run, repo, event, now)
   mkdirSync(runDir(store, run), { recursive: true })
   // One whole line per append: a crash can at worst leave a partial last line, which readers skip.
   appendFileSync(eventsFile(store, run), `${JSON.stringify(full)}\n`)
