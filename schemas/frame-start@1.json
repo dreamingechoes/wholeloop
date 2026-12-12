@@ -12,6 +12,9 @@
     "slug": {
       "type": "string"
     },
+    "site": {
+      "type": "string"
+    },
     "from": {
       "type": "object",
       "properties": {

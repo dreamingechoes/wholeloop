@@ -22,6 +22,7 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
    `wl discover start <slug> "<the question in one sentence>"`
 
    `wl` prints the brief's path, its sections and the budget.
+   For a question about what the project serves in production, read the origin printed as `Site:`.
 
 2. Read `references/research-guide.md` next to this skill, and the guidance file `wl` printed.
 

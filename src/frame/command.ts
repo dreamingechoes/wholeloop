@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, relative } from 'node:path'
 import { requireRoot } from '../check/command.js'
-import { chainOn } from '../check/config.js'
+import { chainOn, readConfig, siteOrigin } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
@@ -64,6 +64,12 @@ function start(args: string[], io: Io): number {
     ...(origin ? { from: { run: origin.id, slug: origin.slug } } : {}),
   })
   const guidance = guidanceFile(root, io.env)
+  let site: string | null = null
+  try {
+    site = siteOrigin(readConfig(root)?.site)
+  } catch {
+    // A broken config is reported by wl check. The frame can start without the site.
+  }
   if (values.json) {
     printJson(io, 'wholeloop/frame-start@1', {
       run,
@@ -71,6 +77,7 @@ function start(args: string[], io: Io): number {
       problem: file,
       sections: PROBLEM_SECTIONS,
       guidance,
+      ...(site ? { site } : {}),
       ...(brief ? { from: { kind: 'brief', ...brief } } : {}),
     })
     return EXIT.ok
@@ -79,6 +86,7 @@ function start(args: string[], io: Io): number {
     [
       `Problem: ${relative(io.cwd, file) || file}`,
       `Sections: ${PROBLEM_SECTIONS.join(', ')}`,
+      ...(site ? [`Site: ${site}`] : []),
       ...(guidance ? [`Guidance: ${guidance}`] : []),
       ...(brief ? briefLines(brief, 'frame') : []),
       `Next: write the problem at that path as the framing guide says, ask the person to decide, then run wl frame decide ${slug} go|hold|drop --note "<why>"`,

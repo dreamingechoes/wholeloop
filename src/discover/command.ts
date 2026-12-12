@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, relative } from 'node:path'
 import { requireRoot } from '../check/command.js'
-import { chainOn, readConfig, researchBudget } from '../check/config.js'
+import { chainOn, readConfig, researchBudget, siteOrigin } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
@@ -53,7 +53,9 @@ function start(args: string[], io: Io): number {
       EXIT.refused,
       `choose another slug, or ask the person whether ${folder} can be removed because its work is finished.`,
     )
-  const budget = researchBudget(readConfig(root))
+  const config = readConfig(root)
+  const budget = researchBudget(config)
+  const site = siteOrigin(config?.site)
   workDir(root)
   mkdirSync(dirname(file), { recursive: true })
   const run = newRunId(slug)
@@ -68,6 +70,7 @@ function start(args: string[], io: Io): number {
       sections: BRIEF_SECTIONS,
       budget,
       guidance,
+      ...(site ? { site } : {}),
     })
     return EXIT.ok
   }
@@ -76,6 +79,7 @@ function start(args: string[], io: Io): number {
       `Brief: ${relative(io.cwd, file) || file}`,
       `Sections: ${BRIEF_SECTIONS.join(', ')}`,
       `Budget: ${count(budget)} output tokens (research-budget)`,
+      ...(site ? [`Site: ${site}`] : []),
       ...(guidance ? [`Guidance: ${guidance}`] : []),
       `Next: research as the research guide says, run wl discover check ${slug} between rounds, write the brief at that path, then run wl discover finish ${slug}`,
     ].join('\n'),
