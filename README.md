@@ -90,9 +90,12 @@ for the current session, or for the only client installed when you run them from
    origin as not rehearsable, and `wl plan approve` lists the Success lines that will not be
    rehearsed, and why, before the build starts. Missing configuration or preview exits
    with 3, and so does a preview that requires authentication: it answers 401 or 403, or
-   redirects to another host. No check result is recorded, but the refusal is: `wl status` shows
-   `Success not rehearsed` with its reason on the pull request until a rehearsal runs or the
-   change merges, and `wl next` tells the person to check the preview. To rehearse on a protected preview, name
+   redirects to another host. The refusal starts with `Success not rehearsed: <reason>.`, and
+   its next step is telling the person, before how to give rehearsals access. No check result
+   is recorded, but the refusal is: `wl status` shows `Success not rehearsed` with its reason on
+   the pull request until a rehearsal runs or the change merges, and `wl next`, in any session,
+   tells the person to check the preview. `wl pr` says the rehearsal comes next and that its
+   result, whatever it is, goes in the reply. To rehearse on a protected preview, name
    the provider's bypass header and the environment variable holding its secret with
    `wl config set preview-header "<Header-Name>:<ENV_VAR>"`. The rehearsal then runs a proxy on
    the loopback interface that adds the header, and the Success commands reach the preview
@@ -269,8 +272,8 @@ Several checks are joined with "and", as in `checked by command "a" and command 
 "checked by" after "and" reads the same. `wl plan approve` refuses a criterion without one of
 these forms, two criteria on one line, a check left in a line's text where it would never run,
 and a spec that only the person can check. A Success command on another origin than the `site`
-setting is listed as not rehearsed, with both named, so a misspelt domain shows before approval. During the build, `wl check --for` verifies each criterion
-after the checks: the named test must have passed in their output, and `wl` runs each command
+setting is listed as not rehearsed, with both named, so a misspelt domain shows before approval.
+During the build, `wl check --for` verifies each criterion after the checks: the named test must have passed in their output, and `wl` runs each command
 itself. An attempt with a failed criterion is a failed attempt, and the pull request ticks what
 `wl` verified, with its evidence, leaving the rest to the reviewer.
 

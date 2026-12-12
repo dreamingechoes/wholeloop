@@ -62,7 +62,7 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
    With `Approvals: spec` or `none`, run `wl pr <slug>`. Otherwise offer it, with `--ready` if asked.
    After `wl pr`, show the PR. If the spec has Success checks, run `wl learn <slug> --rehearse`.
-   Let it wait. Show failed spec lines, then after approval edit, run `wl plan approve <slug>` and rehearse again. End by telling the person the rehearsal's result, refused or not.
+   Let it wait. Show failed spec lines, then after approval edit, run `wl plan approve <slug>` and rehearse again. End by telling the person the rehearsal's result: rehearsed and passed, rehearsed and failed, or not rehearsed and why.
    Relay any `wl next` output that `wl pr` points to, and offer `wl-review` in a new session.
 
 Once the person merges the pull request, `wl release <slug>` records the merge and prints the notes. Pass on all cleanup commands and its `Next:` line. Leave production checks to learn.

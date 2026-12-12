@@ -13,7 +13,8 @@ import { asRefusal, CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
-import { parseSpec } from '../plan/spec.js'
+import { criterionLines } from '../plan/criteria.js'
+import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { gh, requireGh } from '../shared/gh.js'
 import { defaultBranch, git, isClean, remoteUrl } from '../shared/git.js'
 import { followNext, nextForRepository } from '../state/next.js'
@@ -31,6 +32,17 @@ function nextAfterPullRequest(store: string, root: string, slug: string, io: Io)
     (action) => action.slug && action.slug !== slug,
   )
   return other || next.more ? followNext(chainOn(root)) : ''
+}
+
+/**
+ * The rehearsal that comes next when the spec has Success checks, and that its result, whatever
+ * it is, goes in the reply: a session once ended with the pull request and kept a refusal to
+ * itself (#269).
+ */
+function rehearsalLine(store: string, run: RunState): string | null {
+  const success = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '').sections.get(SUCCESS)
+  if (!success || !criterionLines(success).length) return null
+  return `Next: rehearse its Success checks with wl learn ${run.slug} --rehearse, then tell the person the result in your reply: rehearsed and passed, rehearsed and failed, or not rehearsed and why.`
 }
 
 function resolve(root: string, revision: string): string | null {
@@ -222,6 +234,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
           draft,
           existing: true,
           updated: followUp,
+          rehearse: rehearsalLine(store, run),
         })
       else
         io.out(
@@ -231,6 +244,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
               : marked
                 ? `Marked the pull request ready for review: ${open.url}`
                 : `A pull request is already open${draft === false ? ' and ready for review' : draft ? ' as a draft' : ''}: ${open.url}${draft ? `\nTo mark it ready, run wl pr ${run.slug} --ready.` : ''}`,
+            rehearsalLine(store, run),
             nextAfterPullRequest(store, root, run.slug, io),
           ]
             .filter(Boolean)
@@ -274,11 +288,18 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       const number = Number(/\/pull\/(\d+)/.exec(url)?.[1] ?? 0)
       appendEvent(store, run.id, root, { type: 'pr.opened', url, number })
       if (values.json)
-        printJson(io, 'wholeloop/pr@1', { url, number, draft: !values.ready, existing: false })
+        printJson(io, 'wholeloop/pr@1', {
+          url,
+          number,
+          draft: !values.ready,
+          existing: false,
+          rehearse: rehearsalLine(store, run),
+        })
       else
         io.out(
           [
             `Opened ${values.ready ? 'a' : 'a draft'} pull request: ${url}`,
+            rehearsalLine(store, run),
             nextAfterPullRequest(store, root, run.slug, io),
           ]
             .filter(Boolean)

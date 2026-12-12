@@ -82,6 +82,12 @@ const heldElsewhere = (run: RunState, current: ClientSession | null) =>
   run.lastSession !== null &&
   (run.lastSession.client !== current.client || run.lastSession.id !== current.id)
 
+/** A refused rehearsal, in every session's next step, so the person hears of it (#257, #269). */
+const unrehearsedStep = (run: RunState) =>
+  run.unrehearsed
+    ? `its Success checks were not rehearsed, because ${REHEARSAL_GAPS[run.unrehearsed]}, so tell the person to check them on the preview; `
+    : ''
+
 /** What a run in progress says when another session is working on it: the person decides. */
 const IN_ANOTHER: Partial<Record<RunState['phase'], (run: RunState) => string>> = {
   researching: ({ slug }) => `${slug} is being researched in another session.`,
@@ -92,8 +98,8 @@ const IN_ANOTHER: Partial<Record<RunState['phase'], (run: RunState) => string>> 
   blocked: ({ slug }) =>
     `${slug} reached its attempt limit in another session: the person decides how to go on.`,
   committed: ({ slug }) => `${slug} was committed in another session and needs its pull request.`,
-  'in review': ({ slug, pr }) =>
-    `${slug} is in review in another session at ${pr?.url ?? 'its pull request'}: once the person merges it, record the merge.`,
+  'in review': (run) =>
+    `${run.slug} is in review in another session at ${run.pr?.url ?? 'its pull request'}: ${unrehearsedStep(run)}once the person merges it, record the merge.`,
   released: ({ slug }) => `${slug} is waiting for its decision in another session.`,
 }
 
@@ -250,7 +256,7 @@ export function nextAction(
               : {
                   kind: 'release',
                   slug: run.slug,
-                  text: `${run.slug} is in review at ${run.pr?.url ?? 'its pull request'}: ${run.unrehearsed ? `its Success checks were not rehearsed, because ${REHEARSAL_GAPS[run.unrehearsed]}, so tell the person to check them on the preview; ` : ''}once the person merges it, record the merge.`,
+                  text: `${run.slug} is in review at ${run.pr?.url ?? 'its pull request'}: ${unrehearsedStep(run)}once the person merges it, record the merge.`,
                   command: `wl release ${run.slug}`,
                   ready: false,
                 },

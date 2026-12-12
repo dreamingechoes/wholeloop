@@ -430,6 +430,17 @@ describe('work held by another session (#168)', () => {
     ])
   })
 
+  it('names a refused rehearsal for a pull request held elsewhere (#269)', () => {
+    const next = nextAction(
+      [state('trim-names', 'in review', { pr: PR, lastSession: THERE, unrehearsed: 'protected' })],
+      () => false,
+      HERE,
+    )
+    expect(formatNext(next, true)).toContain(
+      `trim-names is in review in another session at ${PR.url}: its Success checks were not rehearsed, because the preview requires authentication, so tell the person to check them on the preview; once the person merges it, record the merge.`,
+    )
+  })
+
   it('takes the session from the latest event', () => {
     expect(
       projectRun([

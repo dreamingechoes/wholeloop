@@ -8,6 +8,7 @@ import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import type { RehearsalGap } from '../state/events.js'
 import type { RunState } from '../state/project.js'
+import { REHEARSAL_GAPS } from '../state/status.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { previewFor } from './preview.js'
 import { type PreviewProxy, probePreview, startProxy } from './preview-access.js'
@@ -23,14 +24,20 @@ export async function rehearseSuccess(
   const config = readConfig(root)
   const site = siteOrigin(config?.site)
   // A refusal is recorded before it is shown, so wl status says the checks were not rehearsed
-  // even when the session never tells the person (#257).
+  // even when the session never tells the person (#257). It leads with that, and its next step
+  // starts with telling the person, because a session that read only the fix kept it to itself
+  // (#269).
   const refused = async <T>(reason: RehearsalGap, step: () => T | Promise<T>): Promise<T> => {
     try {
       return await step()
     } catch (error) {
-      if (error instanceof CliError && error.code === EXIT.refused)
-        appendEvent(store, run.id, root, { type: 'rehearse.refused', reason })
-      throw error
+      if (!(error instanceof CliError && error.code === EXIT.refused)) throw error
+      appendEvent(store, run.id, root, { type: 'rehearse.refused', reason })
+      throw new CliError(
+        `Success not rehearsed: ${REHEARSAL_GAPS[reason]}.\n${error.message}`,
+        EXIT.refused,
+        `tell the person, in your reply, that the Success checks of ${run.slug} were not rehearsed because ${REHEARSAL_GAPS[reason]}, and that they check them themselves, on the preview if there is one, before merging. To rehearse them instead, ${error.next}`,
+      )
     }
   }
   if (!site)
