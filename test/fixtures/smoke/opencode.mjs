@@ -94,8 +94,11 @@ if (seq === 1) {
 } else if (seq === 4) {
   if (!prompt.startsWith('I merged')) throw new Error('Expected a scripted merge.')
   wl('release', slug)
-  wl('learn', slug, '--no-wait')
 } else if (seq === 5) {
+  if (!prompt.includes('observation window has elapsed'))
+    throw new Error('Expected the scripted observation window to close.')
+  wl('learn', slug, '--no-wait')
+} else if (seq === 6) {
   if (!prompt.startsWith('I decide keep')) throw new Error('Expected a scripted learn decision.')
   wl('learn', slug, '--no-wait', '--decision', 'keep', '--note', 'The check passed')
 } else throw new Error('Unexpected extra turn.')

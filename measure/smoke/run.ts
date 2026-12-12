@@ -22,6 +22,7 @@ interface Step {
   phase: string
   actions: string[]
   chained?: boolean
+  stop?: string
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -156,21 +157,21 @@ async function smoke(client: SmokeClient, fixture: Fixture, work: string, steps:
     actions: ['Merged the build into the local origin.'],
   })
   state = await turn(
-    'Release and check Success',
-    'I merged the fixture pull request. Record the release and follow its next step.',
-    'a released run awaiting the learn decision',
+    'Release',
+    'I merged the fixture pull request. Record the release.',
+    'a released run awaiting the observation window',
   )
   if (state.phase !== 'released')
     throw new SmokeStop('Release: expected the local merge to be recorded.')
-  const continued = events(state).some((event) => event.type === 'learn.checked')
   const releaseTurn = steps.at(-1)
-  if (releaseTurn) releaseTurn.chained = continued
-  if (!continued)
-    state = await turn(
-      'Continue to learn',
-      invoke('wl-learn', state.slug),
-      'Success checks before the learn decision',
-    )
+  if (releaseTurn) releaseTurn.stop = 'Release waits for the observation window.'
+  if (events(state).some((event) => event.type === 'learn.checked'))
+    throw new SmokeStop('Release: learn started before the scripted observation window closed.')
+  state = await turn(
+    'Check Success after the scripted observation window',
+    invoke('wl-learn', `${state.slug} The fixture observation window has elapsed.`),
+    'Success checks before the learn decision',
+  )
   if (state.phase !== 'released' || !events(state).some((event) => event.type === 'learn.checked'))
     throw new SmokeStop('Learn: expected checks and a stop for the scripted decision.')
 
@@ -200,12 +201,12 @@ function report(version: string, steps: Step[], phase: string, cost?: Cost, stop
     `Client: ${inline(version)}. The answers, review and merge were scripted on the fixture project.`,
     '',
     `Final phase: ${phase}. ${stopped ? `Stopped: ${inline(stopped)}` : 'Reached the recorded learn decision.'}`,
-    `Chaining: ${chained.length === 2 && chained.every((step) => step.chained) ? 'both chained steps continued' : 'see the observed stops below'}.`,
+    `Chaining: ${chained.length && chained.every((step) => step.chained) ? 'spec approval led straight to the build' : 'see the observed stops below'}.`,
     '',
-    ...steps.flatMap(({ name, phase: observed, actions, chained: followed }) => [
+    ...steps.flatMap(({ name, phase: observed, actions, chained: followed, stop }) => [
       `### ${name}`,
       '',
-      `Stopped at ${observed}.${followed === undefined ? '' : followed ? ' Continued as directed.' : ' Needed another prompt.'}`,
+      `Stopped at ${observed}.${stop ? ` ${stop}` : ''}${followed === undefined ? '' : followed ? ' Continued as directed.' : ' Needed another prompt.'}`,
       ...(actions.length
         ? actions.map((action) => `- ${inline(action)}`)
         : ['- No shell commands observed.']),
