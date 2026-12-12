@@ -146,6 +146,7 @@ function fixture(spec = SPEC, extra: NodeJS.ProcessEnv = {}) {
     FAKE_GH_VIEW: OPEN,
     FAKE_GH_PREVIEW: file,
     FAKE_GH_DEPLOYMENT: checks,
+    WHOLELOOP_LAST_READ_MS: '0',
     ...extra,
   }
   appendEvent(store, SLUG, repo, { type: 'plan.started', slug: SLUG })
@@ -270,6 +271,25 @@ it('reports no preview at once when every pull request check has finished', asyn
   const out = f.io()
   expect(await run(['learn', SLUG, '--rehearse'], out)).toBe(3)
   expect(out.stderr.join('\n')).toContain('No successful preview deployment')
+})
+
+it('finds a preview recorded just after every check finished (#285)', async () => {
+  const preview = await server('<a href="/topics">Topics</a>')
+  const f = fixture(SPEC, { WHOLELOOP_LAST_READ_MS: '800' })
+  try {
+    expect(await run(['config', 'set', 'site', 'https://production.example.invalid'], f.io())).toBe(
+      0,
+    )
+    f.checks(DONE_CHECK)
+    // The provider records the deployment while wl is already deciding there is none.
+    const recorded = setTimeout(() => f.write(deployed(preview.origin)), 100)
+    const out = f.io()
+    expect(await run(['learn', SLUG, '--rehearse'], out), out.stderr.join('\n')).toBe(0)
+    clearTimeout(recorded)
+    expect(f.events().at(-1)).toMatchObject({ type: 'success.rehearsed', preview: preview.origin })
+  } finally {
+    preview.stop()
+  }
 })
 
 const SECRET = 'bypass-0f3a9c'

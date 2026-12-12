@@ -96,7 +96,8 @@ for the current session, or for the only client installed when you run them from
    Set the production origin with `wl config set site <url>`, then run
    `wl learn <slug> --rehearse` before merging. It waits for the pull request head's preview
    deployment, also while the pull request's checks are still running and no deployment exists
-   yet, and substitutes its origin in the spec's Success commands, also where a shell variable
+   yet. When the checks have finished and none is recorded, it reads once more within 20 seconds,
+   since a provider records the deployment a moment after its check. It substitutes its origin in the spec's Success commands, also where a shell variable
    follows the origin, as in `https://example.com$path`. It lists commands without the production
    origin as not rehearsable, and `wl plan approve` lists the Success lines that will not be
    rehearsed, and why, before the build starts. Missing configuration or preview exits
@@ -131,7 +132,8 @@ for the current session, or for the only client installed when you run them from
 6. Once the change has had time to show its effect, `/wl-learn <slug>` checks what the spec's
    `## Success` section names and records the person's decision: keep, iterate or remove.
    If deployment is still running, `wl learn` checks again every 15 seconds for up to 10 minutes
-   before running the Success checks. `--no-wait` runs them immediately. A failed deployment
+   before running the Success checks. Within ten minutes of the merge, a deployment not yet
+   recorded is read once more within 20 seconds. `--no-wait` runs them immediately. A failed deployment
    is shown alongside the results.
    It also shows criteria the reviewer confirmed when `wl release` recorded the merge. A
    plan that follows an iterate or remove starts with `wl plan start <slug> --after

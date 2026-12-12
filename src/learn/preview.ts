@@ -1,7 +1,7 @@
 // A pull request preview is tied to its remote head and a successful deployment status.
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
-import { pollDeployment, readDeployment } from '../release/deployment.js'
+import { lastRead, pollDeployment, readDeployment } from '../release/deployment.js'
 import { gh, pullRequestRepo } from '../shared/gh.js'
 import { webUrl } from '../shared/web-url.js'
 
@@ -131,6 +131,14 @@ export async function previewFor(
     if (!json) io.out(`Finished waiting for preview deployment of ${head.slice(0, 7)}.`)
     preview = finished
   }
+  // The checks that announce a deployment can finish a moment before the provider records it,
+  // so none found is read once more before it is the answer (#285).
+  if (preview.state === 'absent')
+    preview = await lastRead(
+      io.env,
+      () => readPreview(root, io.env, target, head, site, Date.now() + 8000),
+      (result) => result.state !== 'absent',
+    )
   if (preview.state !== 'ready')
     throw new CliError(
       preview.state === 'unknown'

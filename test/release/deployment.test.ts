@@ -127,3 +127,48 @@ describe('checking a merge deployment', () => {
     expect(f.checked()).toBe(true)
   })
 })
+
+describe('a deployment recorded just after the merge (#285)', () => {
+  it('is read once more before learn takes none as the answer', async () => {
+    const repo = tempRepo()
+    const store = tempDir()
+    const gh = fakeGh()
+    const file = join(tempDir(), 'deployment.json')
+    writeFileSync(file, '{}')
+    appendEvent(store, SLUG, repo, { type: 'plan.started', slug: SLUG })
+    appendEvent(store, SLUG, repo, { type: 'pr.opened', ...PR })
+    appendEvent(store, SLUG, repo, { ...merge, mergedAt: new Date().toISOString() })
+    writeRunFile(store, SLUG, 'spec.md', SPEC)
+    const recorded = setTimeout(
+      () => writeFileSync(file, JSON.stringify({ check_runs: [check] })),
+      100,
+    )
+    const out = memoryIo(repo, {
+      PATH: `${gh.bin}${delimiter}${process.env.PATH}`,
+      WHOLELOOP_HOME: store,
+      FAKE_GH_DEPLOYMENT: file,
+      WHOLELOOP_LAST_READ_MS: '800',
+    })
+    expect(await run(['learn', SLUG], out), out.stderr.join('\n')).toBe(0)
+    clearTimeout(recorded)
+    const reads = readFileSync(gh.log, 'utf8')
+      .split('\n')
+      .filter((line) => line.includes('/check-runs')).length
+    expect(reads).toBeGreaterThan(1)
+  })
+
+  it('is not waited for long after the merge', async () => {
+    const f = fixture(true)
+    f.write({})
+    const out = f.io()
+    const started = Date.now()
+    expect(await run(['learn', SLUG], out)).toBe(0)
+    expect(Date.now() - started).toBeLessThan(5000)
+    expect(
+      f
+        .log()
+        .split('\n')
+        .filter((line) => line.includes('/check-runs')),
+    ).toHaveLength(1)
+  })
+})

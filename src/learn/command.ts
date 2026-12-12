@@ -68,6 +68,7 @@ export const learnCommand: Command = {
             run.pr?.url,
             run.slug,
             Boolean(values.json),
+            run.merge.at,
           )
         : null
     const success = await checkSuccess(readRunFile(store, run.id, 'spec.md') ?? '', {
