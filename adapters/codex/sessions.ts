@@ -144,6 +144,8 @@ export function parseRollout(content: string, id: string, subagent = false): Ses
       )
         entries.push({ at, role: 'other' })
       else if (!explicit || type === 'event_msg') {
+        // Only written messages mark the person here: Codex offers its question tool in plan mode
+        // alone, and no recorded answer was available to learn its shape from (#275).
         const skill = mention(input)
         entries.push({ at, role: 'person', ...(skill ? { skill } : {}) })
       }

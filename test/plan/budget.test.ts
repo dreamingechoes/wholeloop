@@ -1,6 +1,6 @@
 // A plan's spend is measured against its budget from the client's own records, checked between
 // steps and reported at approval, which it never refuses (#266, #267).
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { projectFolder } from '../../adapters/claude/sessions.js'
@@ -41,8 +41,8 @@ function project(outputs: number[] = [], recorded = true) {
   const repo = tempRepo({ 'package.json': JSON.stringify({ scripts: { test: 'node --test' } }) })
   const root = repoRoot(repo) ?? repo
   const config = tempDir()
+  const folder = join(config, 'projects', projectFolder(root))
   if (recorded) {
-    const folder = join(config, 'projects', projectFolder(root))
     mkdirSync(folder, { recursive: true })
     const opener = {
       type: 'user',
@@ -76,7 +76,19 @@ function project(outputs: number[] = [], recorded = true) {
     const code = await run(args, io)
     return { code, out: io.stdout.join('\n'), err: io.stderr.join('\n') }
   }
-  return { store, repo, wl }
+  /** The person's answer, a second after now so it follows every event so far (#275). */
+  const speak = () =>
+    appendFileSync(
+      join(folder, `${SESSION}.jsonl`),
+      lines([
+        {
+          type: 'user',
+          timestamp: new Date(Date.now() + 1000).toISOString(),
+          message: { role: 'user', content: 'Approved.' },
+        },
+      ]),
+    )
+  return { store, repo, wl, speak }
 }
 
 describe('wl plan check', () => {
@@ -143,9 +155,10 @@ describe('wl plan check', () => {
   })
 
   it('refuses a plan already approved', async () => {
-    const { wl, repo } = project([1000])
+    const { wl, repo, speak } = project([1000])
     await wl('plan', 'start', SLUG, 'Tidy export titles')
     writeFileSync(specPath(repo, SLUG), SPEC)
+    speak()
     expect((await wl('plan', 'approve', SLUG)).code).toBe(0)
     const result = await wl('plan', 'check', SLUG)
     expect(result.code).toBe(3)
@@ -158,10 +171,11 @@ describe('the spend at approval', () => {
     ['within', '10k', 'Planned in 3.0k of 10.0k output tokens.'],
     ['over', '2k', 'Planned in 3.0k of 2.0k output tokens, over its budget.'],
   ])('is reported %s the budget, and the plan is approved', async (_name, budget, line) => {
-    const { wl, store, repo } = project([1000, 2000])
+    const { wl, store, repo, speak } = project([1000, 2000])
     await wl('config', 'set', 'plan-budget', budget)
     await wl('plan', 'start', SLUG, 'Tidy export titles')
     writeFileSync(specPath(repo, SLUG), SPEC)
+    speak()
     const approved = await wl('plan', 'approve', SLUG)
     expect(approved.code, approved.err).toBe(0)
     expect(approved.out.split('\n')[0]).toBe(line)

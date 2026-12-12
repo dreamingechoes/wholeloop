@@ -41,7 +41,7 @@ or ask.
 
    `wl learn <slug> --decision <decision> --note "<their reason>"`
 
-   where `<decision>` is `keep`, `iterate` or `remove`, and only one the person wrote: a cancelled or empty answer is not a decision, so stop and wait.
+   where `<decision>` is `keep`, `iterate` or `remove`, and only one the person wrote: a cancelled or empty answer is not a decision. `wl` refuses a decision the person has not given since they were asked; then ask in your reply and wait.
 
    When it prints `Next: wl next, and follow it now.`, run `wl next`. Whenever `wl next` prints
    `Follow it now.`, do what its first command names in this turn, such as planning the next slice

@@ -1,0 +1,211 @@
+// A person's decision is recorded only after the client's records show the person spoke since
+// they were asked, or with heard unknown when the records cannot be read (#274, #275).
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { parseLine, projectFolder } from '../../adapters/claude/sessions.js'
+import { run } from '../../src/cli/run.js'
+import { repoRoot } from '../../src/shared/git.js'
+import { UNHEARD_LINE } from '../../src/shared/heard.js'
+import { findRun } from '../../src/state/runs.js'
+import { readRun } from '../../src/state/store.js'
+import { committedBuild, SLUG } from '../helpers/flow.js'
+import { tempDir } from '../helpers/temp.js'
+
+const SESSION = 'feed0005-session'
+const MERGED = JSON.stringify({
+  state: 'MERGED',
+  title: 'fix(titles): collapse repeated spaces',
+  url: 'https://github.com/example/fixture/pull/7',
+  mergedAt: '2026-12-01T09:30:00Z',
+  mergeCommit: { oid: 'abcdef1234567890' },
+})
+const PROBLEM = `---
+slug: ${SLUG}
+type: problem
+---
+# Titles carry repeated spaces
+
+## Problem
+Exported titles carry repeated spaces, and readers report them as broken.
+
+## Owner
+The exports team decides; readers feel it.
+
+## Evidence
+- Two of the last ten reader reports are about spacing. Source: the support inbox.
+
+## Unknowns
+How many titles are affected.
+
+## Success measure
+No spacing report in the month after release.
+`
+
+const later = () => new Date(Date.now() + 1000).toISOString()
+const asked = { type: 'user', message: { role: 'user', content: 'Plan it.' } }
+
+/** What the person's turn looks like in the client's records, or none at all. */
+const TURNS = {
+  'a written message': [{ ...asked, message: { role: 'user', content: 'Keep it.' } }],
+  'an answer through the question tool': [
+    {
+      type: 'user',
+      toolUseResult: { questions: [], answers: { 'Keep it?': 'Keep' } },
+      message: { role: 'user', content: [{ type: 'tool_result', content: 'answered' }] },
+    },
+  ],
+  'a cancelled question': [
+    {
+      type: 'user',
+      toolUseResult: 'The user rejected the question.',
+      message: { role: 'user', content: [{ type: 'tool_result', content: 'cancelled' }] },
+    },
+  ],
+  nothing: [],
+} as const
+
+/** A run at each decision, in a repository whose client records live in a temporary folder. */
+async function at(step: 'approve' | 'decide' | 'learn') {
+  const context = await committedBuild()
+  const config = tempDir()
+  const folder = join(config, 'projects', projectFolder(repoRoot(context.repo) ?? context.repo))
+  mkdirSync(folder, { recursive: true })
+  const file = join(folder, `${SESSION}.jsonl`)
+  writeFileSync(file, `${JSON.stringify({ ...asked, timestamp: new Date(0).toISOString() })}\n`)
+  const session = { CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_SESSION_ID: SESSION }
+  let args: string[]
+  let slug = SLUG
+  if (step === 'learn') {
+    expect(await run(['pr', SLUG], context.io())).toBe(0)
+    expect(await run(['release', SLUG], context.io({ FAKE_GH_VIEW: MERGED }))).toBe(0)
+    args = [
+      'learn',
+      SLUG,
+      '--decision',
+      'keep',
+      '--note',
+      'Readers stopped reporting it.',
+      '--no-wait',
+    ]
+  } else if (step === 'decide') {
+    slug = 'spaced-titles'
+    await run(['frame', 'start', slug, 'Titles carry repeated spaces'], context.io())
+    writeFileSync(
+      join(context.repo, '.wholeloop', 'work', slug, 'problem.md'),
+      PROBLEM.replace(SLUG, slug),
+    )
+    args = ['frame', 'decide', slug, 'go', '--note', 'Readers report it.']
+  } else {
+    slug = 'trim-titles'
+    await run(['plan', 'start', slug, 'Trim titles'], context.io())
+    writeFileSync(
+      join(context.repo, '.wholeloop', 'work', slug, 'spec.md'),
+      `---\nslug: ${slug}\ntype: fix\n---\n# Trim titles\n\n## Goal\nTitles have no outer spaces.\n\n## Acceptance criteria\n- [ ] Outer spaces go — checked by command "node --test"\n\n## Checks\n- npm test\n`,
+    )
+    args = ['plan', 'approve', slug]
+  }
+  const speak = (turns: readonly object[]) => {
+    for (const turn of turns)
+      appendFileSync(file, `${JSON.stringify({ ...turn, timestamp: later() })}\n`)
+  }
+  const act = async (env: NodeJS.ProcessEnv = session, extra: string[] = []) => {
+    const out = context.io(env)
+    const code = await run([...args, ...extra], out)
+    return { code, out: out.stdout.join('\n'), err: out.stderr.join('\n') }
+  }
+  const last = () =>
+    readRun(context.store, findRun(context.store, context.repo, slug)?.id ?? '').at(-1)
+  const state = () => findRun(context.store, context.repo, slug)
+  return { ...context, speak, act, last, state, session, slug }
+}
+
+const TYPES = { approve: 'plan.approved', decide: 'frame.decided', learn: 'learn.recorded' }
+
+describe.each(['approve', 'decide', 'learn'] as const)('wl at %s', (step) => {
+  it.each([
+    ['a written message', 0, 'yes'],
+    ['an answer through the question tool', 0, 'yes'],
+    ['a cancelled question', 3, null],
+    ['nothing', 3, null],
+  ] as const)('after %s, exits %i', async (turn, code, heard) => {
+    const p = await at(step)
+    const before = p.last()
+    p.speak(TURNS[turn])
+    const result = await p.act()
+    expect(result.code, result.err).toBe(code)
+    if (heard) expect(p.last()).toMatchObject({ type: TYPES[step], heard })
+    else {
+      expect(result.err).toContain('The person has not answered since they were asked')
+      expect(result.err).toContain('Next: ask the person for the decision in your reply')
+      expect(p.last()).toEqual(before)
+    }
+  })
+
+  it('records heard unknown, and says so, when the records cannot be read', async () => {
+    const p = await at(step)
+    const result = await p.act({ ...p.session, CLAUDE_CODE_SESSION_ID: 'no-such-session' })
+    expect(result.code, result.err).toBe(0)
+    expect(result.out).toContain(UNHEARD_LINE)
+    expect(p.last()).toMatchObject({ type: TYPES[step], heard: 'unknown' })
+    const out = p.io()
+    expect(await run(['status'], out)).toBe(0)
+    expect(out.stdout.join('\n')).toContain('decided without a check that the person spoke')
+    expect(p.state()?.unheard).toBe(true)
+  })
+
+  it('records a decision taken outside any client session', async () => {
+    const p = await at(step)
+    const result = await p.act({})
+    expect(result.code, result.err).toBe(0)
+    expect(result.out).not.toContain(UNHEARD_LINE)
+    expect(p.last()).toMatchObject({ type: TYPES[step], heard: 'no session' })
+  })
+})
+
+describe('a second decision', () => {
+  it.each([
+    [
+      'decide',
+      ['frame', 'decide', 'spaced-titles', 'hold', '--note', 'Wait for data.'],
+      'Replaces go: Readers report it.',
+    ],
+    [
+      'learn',
+      ['learn', SLUG, '--decision', 'iterate', '--no-wait'],
+      'Replaces keep: Readers stopped reporting it.',
+    ],
+  ] as const)('at %s names the one it replaces', async (step, args, line) => {
+    const p = await at(step)
+    expect((await p.act({})).code).toBe(0)
+    const out = p.io()
+    expect(await run([...args], out)).toBe(0)
+    expect(out.stdout.join('\n')).toContain(line)
+    const json = p.io()
+    expect(await run([...args, '--json'], json)).toBe(0)
+    expect(JSON.parse(json.stdout.join('\n')).replaces).toBeTruthy()
+  })
+})
+
+describe('approvals none', () => {
+  it('approves without a turn from the person', async () => {
+    const p = await at('approve')
+    expect(await run(['config', 'set', 'approvals', 'none'], p.io())).toBe(0)
+    const result = await p.act()
+    expect(result.code, result.err).toBe(0)
+    expect(p.last()).toMatchObject({ type: 'plan.approved', by: 'agent' })
+    expect(p.last()).not.toHaveProperty('heard')
+  })
+})
+
+describe('the Claude Code records', () => {
+  it.each([
+    ['a written message', { role: 'person' }],
+    ['an answer through the question tool', { role: 'other', answer: true }],
+    ['a cancelled question', { role: 'other' }],
+  ] as const)('read %s', (turn, expected) => {
+    const entry = parseLine(JSON.stringify({ ...TURNS[turn][0], timestamp: later() }))
+    expect(entry).toMatchObject(expected)
+    if (!('answer' in expected)) expect(entry).not.toHaveProperty('answer')
+  })
+})

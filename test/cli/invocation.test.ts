@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { ADAPTERS } from '../../adapters/index.js'
 import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
+import { UNHEARD_LINE } from '../../src/shared/heard.js'
 import { adapterFixture } from '../helpers/adapter-fixture.js'
 import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
@@ -19,7 +20,10 @@ describe.each(Object.values(ADAPTERS))('skill prompts for $id', (adapter) => {
     const env = {
       HOME: f.context.home,
       ...Object.fromEntries(adapter.environment.configVariables.map((name) => [name, f.env[name]])),
-      ...f.sessionEnv,
+      // A session without records, so approval goes ahead without a check of the person (#275).
+      ...Object.fromEntries(
+        Object.entries(f.sessionEnv).map(([name, value]) => [name, `${value}-unrecorded`]),
+      ),
     }
     const call = async (...args: string[]) => {
       const out = io(env)
@@ -51,7 +55,7 @@ describe.each(Object.values(ADAPTERS))('skill prompts for $id', (adapter) => {
     await call('plan', 'start', slug, 'Export titles')
     writeFileSync(specPath(repo, slug), SPEC.replace(SLUG, slug))
     expect(await call('plan', 'approve', slug)).toBe(
-      `Approved by the person: ${slug}. Next: build it now with ${invoke('wl-build', slug)}.`,
+      `Approved by the person: ${slug}. Next: build it now with ${invoke('wl-build', slug)}.\n${UNHEARD_LINE}`,
     )
     expect(await call('next')).toBe(
       `${slug} is approved and ready to build.\n  ${invoke('wl-build', slug)}\nFollow it now.`,

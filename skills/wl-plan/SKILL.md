@@ -77,4 +77,4 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 ## Do not
 
 - Do not change any file but the spec, nor run the project's tests or builds: planning only reads.
-- Do not approve on the person's behalf unless the approvals setting is `none`: an approval is only words the person wrote, never your own recommendation taken as their answer.
+- Do not approve on the person's behalf unless the approvals setting is `none`: an approval is only words the person wrote. `wl` refuses one when the person has not written since they were asked; then ask in your reply and wait.

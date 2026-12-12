@@ -22,11 +22,19 @@ import { type Lesson, startLines } from '../learn/lessons.js'
 import { rehearsalGaps } from '../learn/success.js'
 import { count } from '../shared/count.js'
 import { changedFiles, remoteUrl } from '../shared/git.js'
+import { requireHeard, UNHEARD_LINE } from '../shared/heard.js'
 import type { AdoptedLesson, AfterRun, NewEvent, Slice } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import { isUncommittedBuild, type RunState } from '../state/project.js'
 import { findRun, latestBaseline, listRuns } from '../state/runs.js'
-import { appendEvent, newRunId, readRunFile, registerRepo, writeRunFile } from '../state/store.js'
+import {
+  appendEvent,
+  newRunId,
+  readRun,
+  readRunFile,
+  registerRepo,
+  writeRunFile,
+} from '../state/store.js'
 import {
   budgetOf,
   CHECK_USAGE,
@@ -564,18 +572,21 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
     else io.out(`${run.slug} is already approved. ${next}`)
     return EXIT.ok
   }
+  const by = approver(root)
+  // Before anything is written, so a refusal leaves the initiative as it was (#275).
+  const heard = by === 'person' ? requireHeard(readRun(store, run.id), root, io.env) : null
   const approvedText = withFrontMatter(text, {
     status: 'approved',
     approved: new Date().toISOString().slice(0, 10),
   })
   writeFileSync(file, approvedText)
-  const by = approver(root)
   const approval = (spent: number | null): NewEvent => ({
     type: 'plan.approved',
     hash,
     issue: run.issue,
     slices,
     by,
+    ...(heard ? { heard } : {}),
     ...(run.slices ? {} : { spent, budget: budgetOf(root, run) }),
   })
   // Only a first approval closes the plan step; a revision is not measured against it.
@@ -592,6 +603,7 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
       changed: true,
       slices,
       approvedBy: by,
+      ...(heard ? { heard } : {}),
       ...(spend ? { spent: spend.spent, budget: spend.budget } : {}),
       ...(changes ? { changes } : {}),
     })
@@ -614,6 +626,7 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
       [
         ...(planned ? [planned] : []),
         `${approvedLine(by, run.slug)}, with ${slices.length} slices. ${next}`,
+        ...(heard === 'unknown' ? [UNHEARD_LINE] : []),
       ].join('\n'),
     )
   return EXIT.ok
@@ -767,12 +780,14 @@ async function approve(args: string[], io: Io): Promise<number> {
     else io.out(`${slug} is already approved. ${next}`)
     return EXIT.ok
   }
+  const by = approver(root)
+  // Before anything is written, so a refusal leaves the spec as it was (#275).
+  const heard = by === 'person' ? requireHeard(readRun(store, run.id), root, io.env) : null
   const approvedText = withFrontMatter(text, {
     status: 'approved',
     approved: new Date().toISOString().slice(0, 10),
   })
   writeFileSync(file, approvedText)
-  const by = approver(root)
   // Only the first approval closes the plan step; a revision is not measured against it.
   const first = run.phase === 'planning'
   const approval = (spent: number | null): NewEvent => ({
@@ -781,6 +796,7 @@ async function approve(args: string[], io: Io): Promise<number> {
     workType,
     issue,
     by,
+    ...(heard ? { heard } : {}),
     ...(successOnly ? { successOnly } : {}),
     ...(first ? { spent, budget: budgetOf(root, run) } : {}),
   })
@@ -798,6 +814,7 @@ async function approve(args: string[], io: Io): Promise<number> {
       changed: true,
       chain,
       approvedBy: by,
+      ...(heard ? { heard } : {}),
       ...(spend ? { spent: spend.spent, budget: spend.budget } : {}),
       ...(gaps ? { notRehearsed: gaps } : {}),
       ...(successOnly
@@ -814,6 +831,7 @@ async function approve(args: string[], io: Io): Promise<number> {
         `Approved ${slug} again during its build. Next: carry on with the build; wl check --for ${slug} checks the new criteria.`,
       )
     else io.out(`${approvedLine(by, slug)}. ${next}`)
+    if (heard === 'unknown') io.out(UNHEARD_LINE)
     if (gaps?.length)
       io.out(
         [

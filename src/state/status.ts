@@ -60,6 +60,10 @@ export const REHEARSAL_GAPS = {
   'no origin': 'no production site origin is set',
 } as const
 
+/** A person's decision recorded where the client's records could not be read (#275). */
+const unheardNote = (run: StatusRun) =>
+  run.unheard ? '; decided without a check that the person spoke' : ''
+
 const unrehearsedNote = (run: StatusRun) =>
   run.unrehearsed ? `; Success not rehearsed: ${REHEARSAL_GAPS[run.unrehearsed]}` : ''
 
@@ -224,7 +228,7 @@ export function formatRuns(
   const width = Math.max(4, ...runs.map((run) => run.slug.length))
   const phaseWidth = Math.max(...runs.map((run) => run.phase.length))
   const line = (run: StatusRun) =>
-    `${run.slug.padEnd(width)}  ${run.phase.padEnd(phaseWidth)}  ${describe(run, states, invoke)}${run.sessionReason ? ` (${run.sessionReason})` : ''}`
+    `${run.slug.padEnd(width)}  ${run.phase.padEnd(phaseWidth)}  ${describe(run, states, invoke)}${unheardNote(run)}${run.sessionReason ? ` (${run.sessionReason})` : ''}`
   if (!grouped) return runs.map(line).join('\n')
   const home = homedir()
   const byRepo = new Map<string, StatusRun[]>()

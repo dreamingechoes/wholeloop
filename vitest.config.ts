@@ -14,8 +14,17 @@ export default defineConfig({
     include: ['test/**/*.test.ts'],
     environment: 'node',
     globalSetup: ['test/helpers/setup-build.ts'],
-    // Temporary repositories must not depend on the developer's commit signing setup.
-    env: { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'commit.gpgsign', GIT_CONFIG_VALUE_0: 'false' },
+    env: {
+      // Temporary repositories must not depend on the developer's commit signing setup.
+      GIT_CONFIG_COUNT: '1',
+      GIT_CONFIG_KEY_0: 'commit.gpgsign',
+      GIT_CONFIG_VALUE_0: 'false',
+      // Run from inside a client, the tests would otherwise read that client's live session, and a
+      // person's decision would be checked against it (#275). Tests that need a session set one.
+      CLAUDE_CODE_SESSION_ID: '',
+      CODEX_THREAD_ID: '',
+      OPENCODE_SESSION_ID: '',
+    },
     testTimeout: 15000,
   },
 })

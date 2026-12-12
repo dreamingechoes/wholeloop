@@ -16,6 +16,22 @@ type Line = Record<string, unknown> & {
   isSidechain?: boolean
   isCompactSummary?: boolean
   message?: { id?: string; content?: unknown; usage?: Record<string, number> }
+  toolUseResult?: unknown
+}
+
+/**
+ * Whether a tool result is the person's answer to the client's question tool: the client records
+ * the answers next to the result, and a cancelled or empty question has none (#275).
+ */
+function answered(line: Line): boolean {
+  const result = line.toolUseResult
+  if (!result || typeof result !== 'object') return false
+  const answers = (result as { answers?: unknown }).answers
+  return (
+    !!answers &&
+    typeof answers === 'object' &&
+    Object.values(answers).some((value) => typeof value === 'string' && value.trim() !== '')
+  )
 }
 
 /** One line of a session file as an entry; subagent files hold no person's messages. */
@@ -56,7 +72,8 @@ export function parseLine(text: string, subagent = false): SessionEntry | null {
     return skill ? { at, role: 'person', skill } : { at, role: 'person' }
   }
   const blocks = Array.isArray(content) ? (content as { type?: string }[]) : []
-  if (blocks.some((block) => block?.type === 'tool_result')) return { at, role: 'other' }
+  if (blocks.some((block) => block?.type === 'tool_result'))
+    return answered(line) ? { at, role: 'other', answer: true } : { at, role: 'other' }
   return blocks.some((block) => block?.type === 'text' || block?.type === 'image')
     ? { at, role: 'person' }
     : { at, role: 'other' }

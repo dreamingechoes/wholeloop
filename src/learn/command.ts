@@ -11,9 +11,10 @@ import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { initiativeComplete, sliceLine, sliceOf, sliceRuns } from '../plan/initiative.js'
 import { awaitDeployment, deploymentLine } from '../release/deployment.js'
+import { requireHeard, UNHEARD_LINE } from '../shared/heard.js'
 import { followNext } from '../state/next.js'
 import { listRuns } from '../state/runs.js'
-import { appendEvent, readRunFile } from '../state/store.js'
+import { appendEvent, readRun, readRunFile } from '../state/store.js'
 import { rehearseSuccess } from './rehearse.js'
 import { checkSuccess } from './success.js'
 
@@ -55,6 +56,9 @@ export const learnCommand: Command = {
         EXIT.refused,
         run.pr ? `wl release ${run.slug}, once the pull request is merged.` : `wl pr ${run.slug}`,
       )
+    // Checked before the deployment wait and the checks, so a refusal costs nothing (#275).
+    const heard = decision ? requireHeard(readRun(store, run.id), root, io.env) : null
+    const replaces = decision ? run.learned : null
     const deployment =
       run.merge && !values['no-wait']
         ? await awaitDeployment(
@@ -80,6 +84,7 @@ export const learnCommand: Command = {
         ...(values.note ? { note: values.note } : {}),
         success,
         ...(deployment ? { deployment } : {}),
+        ...(heard ? { heard } : {}),
       })
     if (values.json) {
       printJson(io, 'wholeloop/learn@1', {
@@ -88,6 +93,8 @@ export const learnCommand: Command = {
         success,
         decision: decision ?? null,
         note: values.note ?? null,
+        ...(heard ? { heard } : {}),
+        ...(replaces ? { replaces } : {}),
         ...(run.merge?.confirmed === undefined ? {} : { confirmed: run.merge.confirmed }),
       })
       return EXIT.ok
@@ -119,6 +126,10 @@ export const learnCommand: Command = {
         ? // The note is the person's own words, so it is quoted as given rather than spliced into a sentence.
           [
             `Recorded: ${decision}.${values.note ? ` Reason: ${values.note}` : ''}`,
+            ...(replaces
+              ? [`Replaces ${replaces.decision}${replaces.note ? `: ${replaces.note}` : '.'}`]
+              : []),
+            ...(heard === 'unknown' ? [UNHEARD_LINE] : []),
             // A slice's decision leads to the next slice of its initiative (#140).
             ...(run.partOf ? [followNext(chainOn(root))] : []),
           ].join('\n')
