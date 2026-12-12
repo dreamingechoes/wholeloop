@@ -301,7 +301,9 @@ describe('wl plan approve', () => {
     writeFileSync(file, ready(slug))
     const out = io()
     expect(await run(['plan', 'approve', slug], out)).toBe(0)
-    expect(out.stdout).toEqual([`Approved ${slug}. Next: build it now with /wl-build ${slug}.`])
+    expect(out.stdout).toEqual([
+      `Approved by the person: ${slug}. Next: build it now with /wl-build ${slug}.`,
+    ])
     const text = readFileSync(file, 'utf8')
     expect(text).toMatch(
       /^---\nslug: collapse-spaces-in-titles\nstatus: approved\napproved: \d{4}-\d{2}-\d{2}\n---\n/,
@@ -317,13 +319,34 @@ describe('wl plan approve', () => {
     ])
   })
 
+  it.each([
+    ['spec', 'person', 'Approved by the person: '],
+    ['spec-and-result', 'person', 'Approved by the person: '],
+    ['none', 'agent', 'Approved '],
+  ] as const)("records an approval under approvals %s as the %s's", async (level, by, text) => {
+    const { store, io, slug, file } = await started()
+    expect(await run(['config', 'set', 'approvals', level], io())).toBe(0)
+    writeFileSync(file, ready(slug))
+    const out = io()
+    expect(await run(['plan', 'approve', slug, '--json'], out)).toBe(0)
+    expect(JSON.parse(out.stdout.join(''))).toMatchObject({ approvedBy: by })
+    const [runId = ''] = readdirRuns(store)
+    expect(readRun(store, runId).at(-1)).toMatchObject({ type: 'plan.approved', by })
+    const human = await started()
+    expect(await run(['config', 'set', 'approvals', level], human.io())).toBe(0)
+    writeFileSync(human.file, ready(human.slug))
+    const said = human.io()
+    expect(await run(['plan', 'approve', human.slug], said)).toBe(0)
+    expect(said.stdout.join('')).toMatch(new RegExp(`^${text}${human.slug}\\.`))
+  })
+
   it('leaves the build to the person with chain off', async () => {
     const { io, slug, file } = await started()
     expect(await run(['config', 'set', 'chain', 'off'], io())).toBe(0)
     writeFileSync(file, ready(slug))
     const out = io()
     expect(await run(['plan', 'approve', slug], out)).toBe(0)
-    expect(out.stdout).toEqual([`Approved ${slug}. Next: /wl-build ${slug}`])
+    expect(out.stdout).toEqual([`Approved by the person: ${slug}. Next: /wl-build ${slug}`])
   })
 
   it('gives a different hash when the body changes, but not when only the front matter does', () => {

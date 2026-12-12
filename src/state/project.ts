@@ -9,6 +9,7 @@ import type {
   ClientSession,
   CriterionResult,
   FrameDecision,
+  RehearsalGap,
   RunEvent,
   Slice,
 } from './events.js'
@@ -118,6 +119,8 @@ export interface RunState {
   merge: { commit: string; at: string; confirmed?: string[]; head?: string } | null
   /** The person's decision after release, once wl learn recorded it (#90). */
   learned: { decision: string; note: string | null } | null
+  /** Why the latest rehearsal could not run, until one runs or the run is merged (#257). */
+  unrehearsed?: RehearsalGap
   /** Why the person stopped this run before its merge (#177). */
   dropReason?: string
   /** When the build started, so builds can be placed before or after a merge (#118). */
@@ -303,7 +306,14 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         // the events stay in the log, but they cannot put that run back in progress (#177).
         if (!state.merge) return { ...state, phase: 'dropped', dropReason: event.reason }
         break
+      case 'rehearse.refused':
+        state.unrehearsed = event.reason
+        break
+      case 'success.rehearsed':
+        delete state.unrehearsed
+        break
       case 'pr.merged': {
+        delete state.unrehearsed
         // Older merges only record their result. Use the published head, not a local follow-up.
         const head = event.head ?? state.pr?.head
         state.merge = {

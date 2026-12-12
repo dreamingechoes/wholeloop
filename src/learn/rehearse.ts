@@ -6,6 +6,7 @@ import { previewHeader, readConfig, siteOrigin } from '../check/config.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import type { RehearsalGap } from '../state/events.js'
 import type { RunState } from '../state/project.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { previewFor } from './preview.js'
@@ -21,12 +22,25 @@ export async function rehearseSuccess(
 ): Promise<number> {
   const config = readConfig(root)
   const site = siteOrigin(config?.site)
+  // A refusal is recorded before it is shown, so wl status says the checks were not rehearsed
+  // even when the session never tells the person (#257).
+  const refused = async <T>(reason: RehearsalGap, step: () => T | Promise<T>): Promise<T> => {
+    try {
+      return await step()
+    } catch (error) {
+      if (error instanceof CliError && error.code === EXIT.refused)
+        appendEvent(store, run.id, root, { type: 'rehearse.refused', reason })
+      throw error
+    }
+  }
   if (!site)
-    throw new CliError(
-      'No production site origin is set.',
-      EXIT.refused,
-      'set it with wl config set site <url>, then rehearse again.',
-    )
+    return refused('no origin', () => {
+      throw new CliError(
+        'No production site origin is set.',
+        EXIT.refused,
+        'set it with wl config set site <url>, then rehearse again.',
+      )
+    })
   if (run.phase !== 'in review' || !run.pr)
     throw new CliError(
       `No open pull request is recorded for ${run.slug}.`,
@@ -40,12 +54,11 @@ export async function rehearseSuccess(
       EXIT.refused,
       'restore the build checkout before rehearsing its Success commands.',
     )
-  const { head, origin } = await previewFor(io, root, run.pr.url, run.slug, site, json)
-  const proxy = await previewAccess(
-    origin,
-    previewHeader(config?.['preview-header']),
-    io.env,
-    run.slug,
+  const { head, origin } = await refused('no preview', () =>
+    previewFor(io, root, run.pr?.url ?? '', run.slug, site, json),
+  )
+  const proxy = await refused('protected', () =>
+    previewAccess(origin, previewHeader(config?.['preview-header']), io.env, run.slug),
   )
   let success: Awaited<ReturnType<typeof checkSuccess>>
   try {

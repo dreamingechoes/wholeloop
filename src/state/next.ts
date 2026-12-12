@@ -16,6 +16,7 @@ import type { ClientSession } from './events.js'
 import { storeRoot } from './location.js'
 import type { RunState } from './project.js'
 import { listRuns } from './runs.js'
+import { REHEARSAL_GAPS } from './status.js'
 import { readRunFile } from './store.js'
 
 const USAGE = 'wl next [--json]'
@@ -249,7 +250,7 @@ export function nextAction(
               : {
                   kind: 'release',
                   slug: run.slug,
-                  text: `${run.slug} is in review at ${run.pr?.url ?? 'its pull request'}: once the person merges it, record the merge.`,
+                  text: `${run.slug} is in review at ${run.pr?.url ?? 'its pull request'}: ${run.unrehearsed ? `its Success checks were not rehearsed, because ${REHEARSAL_GAPS[run.unrehearsed]}, so tell the person to check them on the preview; ` : ''}once the person merges it, record the merge.`,
                   command: `wl release ${run.slug}`,
                   ready: false,
                 },

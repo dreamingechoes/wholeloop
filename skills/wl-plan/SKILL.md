@@ -29,7 +29,7 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    starts from it. Apply printed lessons and follow Visible changes for work people see. Read guidance and at
    most three source files, except to trace a value a criterion depends on through every function from where it is read to where it is shown. Mark untraced claims as assumptions for the build to check first.
 
-3. Ask questions only when an answer would change the spec: at most three, in one message.
+3. Ask questions only when an answer would change the spec: at most three, in one plain message. A question cancelled, timed out or answered empty is not an answer: stop and wait.
 
 4. Create the spec at the printed path in one write, with these sections, plus `## Differences
    from the issue` when the guide calls for it. Drop `## Success` only where the guide allows:
@@ -77,4 +77,4 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 ## Do not
 
 - Do not change any file but the spec, nor run the project's tests or builds: planning only reads.
-- Do not approve on the person's behalf unless the approvals setting is `none`.
+- Do not approve on the person's behalf unless the approvals setting is `none`: an approval is only words the person wrote, never your own recommendation taken as their answer.

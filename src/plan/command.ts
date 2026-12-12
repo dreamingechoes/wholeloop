@@ -351,6 +351,23 @@ function sliceToStart(
   }
 }
 
+/**
+ * Who an approval is recorded as (#257). Only with approvals none may the agent approve its own
+ * plan; at any other level the command stands for the person's own words, and says so, so a run
+ * where they never answered shows the step anyway.
+ */
+function approver(root: string): 'person' | 'agent' {
+  try {
+    return approvalsLevel(readConfig(root)) === 'none' ? 'agent' : 'person'
+  } catch {
+    // A broken config is reported by wl check; the stricter reading applies meanwhile.
+    return 'person'
+  }
+}
+
+const approvedLine = (by: 'person' | 'agent', slug: string) =>
+  by === 'person' ? `Approved by the person: ${slug}` : `Approved ${slug}`
+
 /** The run --from names: a finished brief, or a problem decided go (#244, #256). */
 function originRun(store: string, root: string, name: string): RunState {
   return findRun(store, root, name)?.kind === 'question'
@@ -509,7 +526,8 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
     approved: new Date().toISOString().slice(0, 10),
   })
   writeFileSync(file, approvedText)
-  appendEvent(store, run.id, root, { type: 'plan.approved', hash, issue: run.issue, slices })
+  const by = approver(root)
+  appendEvent(store, run.id, root, { type: 'plan.approved', hash, issue: run.issue, slices, by })
   writeRunFile(store, run.id, 'initiative.md', approvedText)
   const changes = run.slices ? sliceChanges(run.slices, slices) : null
   if (json)
@@ -519,6 +537,7 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
       hash,
       changed: true,
       slices,
+      approvedBy: by,
       ...(changes ? { changes } : {}),
     })
   else if (changes)
@@ -535,7 +554,7 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
         next,
       ].join('\n'),
     )
-  else io.out(`Approved ${run.slug} with ${slices.length} slices. ${next}`)
+  else io.out(`${approvedLine(by, run.slug)}, with ${slices.length} slices. ${next}`)
   return EXIT.ok
 }
 
@@ -689,11 +708,13 @@ async function approve(args: string[], io: Io): Promise<number> {
     approved: new Date().toISOString().slice(0, 10),
   })
   writeFileSync(file, approvedText)
+  const by = approver(root)
   appendEvent(store, run.id, root, {
     type: 'plan.approved',
     hash,
     workType,
     issue,
+    by,
     ...(successOnly ? { successOnly } : {}),
   })
   writeRunFile(store, run.id, 'spec.md', approvedText)
@@ -705,6 +726,7 @@ async function approve(args: string[], io: Io): Promise<number> {
       hash,
       changed: true,
       chain,
+      approvedBy: by,
       ...(successOnly
         ? { successOnly, next: retry }
         : duringBuild
@@ -716,7 +738,7 @@ async function approve(args: string[], io: Io): Promise<number> {
     io.out(
       `Approved ${slug} again during its build. Next: carry on with the build; wl check --for ${slug} checks the new criteria.`,
     )
-  else io.out(`Approved ${slug}. ${next}`)
+  else io.out(`${approvedLine(by, slug)}. ${next}`)
   return EXIT.ok
 }
 

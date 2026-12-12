@@ -23,6 +23,8 @@ for the current session, or for the only client installed when you run them from
 
 1. `/wl-plan <idea>`: the agent names the work (a short English slug and its type, such as
    `feat finance-tracker-cli`), drafts a short spec with acceptance criteria, and you approve it.
+   Only your own words approve it: `wl plan approve` records the approval as yours, and says so,
+   unless the `approvals` setting is `none`.
    For a feature, `wl plan start` reminds it to propose a `## Success` section, since a change
    users notice is worth checking after release. Success is a checklist in the same `checked by`
    forms, and when it is not, `wl plan approve` shows a line to copy. When earlier released work
@@ -78,7 +80,9 @@ for the current session, or for the only client installed when you run them from
    yet, and substitutes its origin in the spec's Success commands. It lists commands
    without the production origin as not rehearsable. Missing configuration or preview exits
    with 3, and so does a preview that requires authentication: it answers 401 or 403, or
-   redirects to another host, and nothing is recorded. To rehearse on a protected preview, name
+   redirects to another host. No check result is recorded, but the refusal is: `wl status` shows
+   `Success not rehearsed` with its reason on the pull request until a rehearsal runs or the
+   change merges, and `wl next` tells the person to check the preview. To rehearse on a protected preview, name
    the provider's bypass header and the environment variable holding its secret with
    `wl config set preview-header "<Header-Name>:<ENV_VAR>"`. The rehearsal then runs a proxy on
    the loopback interface that adds the header, and the Success commands reach the preview

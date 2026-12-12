@@ -73,5 +73,6 @@ and wait: do not run it another way. When `wl` refuses, show the person its mess
 ## Do not
 
 - Do not propose a solution in the frame; the plan does that.
-- Do not decide for the person, and do not record a decision they did not give.
+- Do not decide for the person, and do not record a decision they did not give. A question
+  cancelled, timed out or answered empty is not an answer: stop and wait.
 - Do not edit files other than the problem, and leave branches and pull requests alone.

@@ -176,7 +176,7 @@ describe('an initiative', () => {
     const { code, out } = await wl('plan', 'approve', NAME)
     expect(code).toBe(0)
     expect(out).toBe(
-      `Approved ${NAME} with 3 slices. Next: plan its first slice now: wl plan start signup-form --type feat --in ${NAME} "Readers can subscribe from any post."`,
+      `Approved by the person: ${NAME}, with 3 slices. Next: plan its first slice now: wl plan start signup-form --type feat --in ${NAME} "Readers can subscribe from any post."`,
     )
     expect(findRun(store, repo, NAME)?.slices?.map((slice) => slice.slug)).toEqual([
       'signup-form',
