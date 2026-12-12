@@ -157,7 +157,7 @@ describe('an initiative', () => {
     expect(err).toContain(
       [
         'The initiative cannot be approved yet:',
-        '- Slice 2 must read - [ ] <slug> (<type>): <what it delivers>, or (<type>, after <slug>) or (<type>, after none), such as - [ ] signup-form (feat): Readers can subscribe from any post.',
+        '- Slice 2 must read - [ ] <slug> (<type>): <what it delivers>, or (<type>, after <slug>) or (<type>, after none), with ", measures" on the slice that delivers the success measure, such as - [ ] signup-form (feat): Readers can subscribe from any post.',
         '- The slug weekly-digest is already used by other work here; choose another.',
         '- The slug signup-form is listed twice.',
         '- Open questions must be resolved and emptied before approval.',

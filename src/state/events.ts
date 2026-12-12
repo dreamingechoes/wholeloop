@@ -196,6 +196,8 @@ export interface Slice {
    * slices were first built; empty means none, so it can run in parallel with them.
    */
   after?: string[]
+  /** The slice that delivers the success measure of the problem the initiative came from (#258). */
+  measures?: true
 }
 
 /** A lesson a plan adopts, as wl lessons reported it when the plan started (#117). */

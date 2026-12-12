@@ -177,6 +177,52 @@ describe('wl plan start --from', () => {
   })
 
   it.each([
+    [
+      'no slice',
+      INITIATIVE,
+      'Success measure: No export timeout in the support inbox in the month after release. The slice that delivers it starts its Success section from it.',
+    ],
+    [
+      'this slice',
+      INITIATIVE.replace('stream-export-rows (feat)', 'stream-export-rows (feat, measures)'),
+      'Success measure: No export timeout in the support inbox in the month after release. Start the Success section from it, as the spec guide says.',
+    ],
+    [
+      'a sibling',
+      INITIATIVE.replace('export-progress (feat)', 'export-progress (feat, measures)'),
+      "Success measure: delivered by export-progress. Write this slice's own Success.",
+    ],
+  ])(
+    'gives a slice the success measure when %s is marked to deliver it',
+    async (_name, text, line) => {
+      const { wl, write } = await decided()
+      await wl(
+        'plan',
+        'start',
+        'faster-exports',
+        '--type',
+        'initiative',
+        '--from',
+        PROBLEM_SLUG,
+        'x',
+      )
+      write('faster-exports', 'initiative.md', text)
+      const approved = await wl('plan', 'approve', 'faster-exports')
+      expect(approved.code, approved.err).toBe(0)
+      const slice = await wl(
+        'plan',
+        'start',
+        'stream-export-rows',
+        '--in',
+        'faster-exports',
+        'Stream',
+      )
+      expect(slice.code, slice.err).toBe(0)
+      expect(slice.out).toContain(line)
+    },
+  )
+
+  it.each([
     [null, `${PROBLEM_SLUG} is still being framed, with no decision yet.`],
     ['hold', `${PROBLEM_SLUG} is on hold: It costs renewals.`],
     ['drop', `${PROBLEM_SLUG} was dropped: It costs renewals.`],

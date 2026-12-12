@@ -99,9 +99,9 @@ Add a criterion only when the change touches the area. Give a number when there 
 Propose a `## Success` checklist for any change a user, reader or customer will notice, before
 Out of scope: one to three `- [ ]` lines in the same `checked by` forms, saying how to tell after
 release whether it worked. A success measure printed from a framed problem is the first line: keep
-its words and add how it is checked. Use the production origin so commands can be rehearsed on the
-preview; a protected preview is read with the `preview-header` setting, so a command needs no
-secret. For a visible change with no Success check, say why under Out of scope. In HTML, remove
+its words and add how it is checked. Use the production origin in every command, and no local
+script, so the whole line can be rehearsed on the preview; `wl plan approve` lists the lines that
+cannot, and a protected preview is read with `preview-header`, so a command needs no secret. For a visible change with no Success check, say why under Out of scope. In HTML, remove
 markup comments before matching text, or match an attribute or URL the change adds, such as a new
 `href="/topics"` in the archive fetched with `curl -fsSL <url>`.
 

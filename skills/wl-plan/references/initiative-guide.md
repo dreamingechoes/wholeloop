@@ -28,6 +28,9 @@ Otherwise plan one change: an initiative costs a plan and a review per slice.
   needs only that one. It can then be planned and built in its own session while the others are
   still in progress. Mark it only when both hold; when unsure, keep the default order.
 - **Named like any change.** A 2 to 5 word slug and a change type, such as `signup-form (feat)`.
+- **One slice delivers the measure.** Planned from a framed problem, ask which slice changes what
+  its success measure observes, and mark it: `(feat, measures)` or `(feat, after none, measures)`.
+  Only that slice starts its Success section from the measure; the others write their own.
 
 Two to seven slices. With one, plan a change; with more, split the initiative.
 

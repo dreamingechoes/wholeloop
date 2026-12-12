@@ -58,20 +58,29 @@ export function framedProblem(store: string, problem: RunState): FramedProblem {
   }
 }
 
-/** The lines wl plan start prints for it; `through` names the initiative a slice inherits it from. */
+/**
+ * The lines wl plan start prints for it; `through` names the initiative a slice inherits it from,
+ * and `measures` the slice of that initiative that delivers the success measure, when it says
+ * (#258). Only that slice gets the measure: a sibling copying it claims what it does not deliver.
+ */
 export function framedLines(
   framed: FramedProblem,
   kind: 'change' | 'initiative',
   through?: string,
+  slice?: { slug: string; measures: string | null },
 ): string[] {
+  const measure =
+    kind === 'initiative' || (slice && slice.measures === null)
+      ? `Success measure: ${framed.successMeasure} The slice that delivers it starts its Success section from it.`
+      : slice && slice.measures !== slice.slug
+        ? `Success measure: delivered by ${slice.measures}. Write this slice's own Success.`
+        : `Success measure: ${framed.successMeasure} Start the Success section from it, as the spec guide says.`
   return [
     `From: ${framed.slug}${through ? ` through ${through}` : ''} (decided go: ${framed.note})`,
     `Problem: ${framed.problem}`,
     'Evidence:',
     ...framed.evidence.map((item) => `- ${item}`),
     `Unknowns: ${framed.unknowns}`,
-    kind === 'initiative'
-      ? `Success measure: ${framed.successMeasure} The slice that delivers it starts its Success section from it.`
-      : `Success measure: ${framed.successMeasure} Start the Success section from it, as the spec guide says.`,
+    measure,
   ]
 }

@@ -36,7 +36,9 @@ for the current session, or for the only client installed when you run them from
 
    An idea larger than one change becomes an initiative: `wl plan start <slug> --type initiative
    "<goal>"` starts `initiative.md`, which lists two to seven slices in order, each as
-   `- [ ] <slug> (<type>): <what it delivers>`. `wl plan approve` checks and records them, and
+   `- [ ] <slug> (<type>): <what it delivers>`, with `, measures` after the type on the slice that
+   delivers the success measure of the problem it was planned from: only that slice is given the
+   measure for its Success section. `wl plan approve` checks and records them, and
    prints the command for the first slice. Each slice is then planned, built, reviewed and
    released as a change of its own, started with `--in <initiative>`. `wl` refuses to start a
    slice until the one before it is merged, so each lands on the ones before it. A slice that
@@ -77,8 +79,10 @@ for the current session, or for the only client installed when you run them from
    Set the production origin with `wl config set site <url>`, then run
    `wl learn <slug> --rehearse` before merging. It waits for the pull request head's preview
    deployment, also while the pull request's checks are still running and no deployment exists
-   yet, and substitutes its origin in the spec's Success commands. It lists commands
-   without the production origin as not rehearsable. Missing configuration or preview exits
+   yet, and substitutes its origin in the spec's Success commands, also where a shell variable
+   follows the origin, as in `https://example.com$path`. It lists commands without the production
+   origin as not rehearsable, and `wl plan approve` lists the Success lines that will not be
+   rehearsed, and why, before the build starts. Missing configuration or preview exits
    with 3, and so does a preview that requires authentication: it answers 401 or 403, or
    redirects to another host. No check result is recorded, but the refusal is: `wl status` shows
    `Success not rehearsed` with its reason on the pull request until a rehearsal runs or the
