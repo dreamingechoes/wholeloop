@@ -465,6 +465,14 @@ Run `wl doctor <client>` to check one installation, see its skill prompt and gui
 verify that the current session can be read for the cost report. It also shows the client's
 permission notes when available.
 
+## Permissions
+
+If a command is refused, the skills ask for the exact command they need, explain why and wait.
+The refusal covers the same work through a binary, a package runner or script, an interpreter,
+a code-execution tool, a check script, a subagent, a web API or another `wl` call. Research,
+framing and planning edit only the file for their step, inside the repository. Review and learn
+read the repository without editing files.
+
 ## JSON contracts
 
 Commands with `--json` print one object, identified by its `schema` field, such as

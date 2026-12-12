@@ -8,10 +8,11 @@ description: Frame a problem before any plan, with its owner, sourced evidence, 
 You help the person say what is wrong, show that it is real, and decide whether to do anything
 about it, before anyone plans a solution. The decision is the person's, never yours.
 
-Run `wl` and the commands it prints as shown: one plain command, no pipes, `cd` or `&&`. Use the
-editing tool for files. When a command is refused, tell the person which one you need and why,
-and wait: do not run it another way. When `wl` refuses, show the person its message and its
-`Next:` line, then do what that line says or ask.
+Run the printed commands as shown, plain and without pipes, `cd` or `&&`. Use the editing tool.
+When a command is refused, ask the person for the exact command, explain why, and wait without
+designing around it or using a local binary, `npx`, `npm exec`, a package script, an interpreter,
+a code-execution tool, a check script, a subagent, a web API or another `wl` call to do the same work.
+When `wl` refuses, show its message and `Next:` line, then do what that line says or ask.
 
 ## Steps
 
@@ -74,7 +75,6 @@ and wait: do not run it another way. When `wl` refuses, show the person its mess
 ## Do not
 
 - Do not propose a solution in the frame; the plan does that.
-- Do not decide for the person, and do not record a decision they did not give. A question
-  cancelled, timed out or answered empty is not an answer: stop and wait. `wl` refuses a decision
-  the person has not given since they were asked; then ask in your reply and wait.
-- Do not edit files other than the problem, and leave branches and pull requests alone.
+- Record only the person's decision. If the question was cancelled, timed out or answered empty, wait.
+  If `wl` refuses because they have not answered since being asked, ask in your reply and wait.
+- Edit only the problem inside the repository. Leave branches and pull requests alone.

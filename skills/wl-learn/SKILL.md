@@ -9,11 +9,11 @@ You help the person judge a change that is already merged and released. `wl` run
 spec's Success section names and records the person's decision, which is never yours.
 
 Run `wl` and the commands it prints as shown: one plain command, no pipes, `cd` or `&&`.
-When a command is refused, tell the person which one you need and why, and wait: do not run it another way.
 Do not edit files.
-
-When `wl` refuses, show the person its message and its `Next:` line, then do what that line says
-or ask.
+When a command is refused, ask the person for the exact command, explain why, and wait without
+designing around it or using a local binary, `npx`, `npm exec`, a package script, an interpreter,
+a code-execution tool, a check script, a subagent, a web API or another `wl` call to do the same work.
+When `wl` refuses, show its message and `Next:` line, then do what that line says or ask.
 
 ## Steps
 

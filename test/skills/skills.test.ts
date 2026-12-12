@@ -7,6 +7,10 @@ import { ADAPTERS } from '../../adapters/index.js'
 const clientIds = new Set([...Object.keys(ADAPTERS), 'cursor', 'copilot', 'gemini', 'opencode'])
 const clientName = new RegExp(`\\b(${[...clientIds].join('|')})\\b`, 'i')
 const names = existsSync('skills') ? readdirSync('skills') : []
+const refusalRule =
+  'When a command is refused, ask the person for the exact command, explain why, and wait without ' +
+  'designing around it or using a local binary, `npx`, `npm exec`, a package script, an interpreter, ' +
+  'a code-execution tool, a check script, a subagent, a web API or another `wl` call to do the same work.'
 
 it('keeps client names out of the core', () => {
   const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((file) =>
@@ -27,6 +31,10 @@ describe.each(names)('skill %s', (name) => {
 
   it('stays within 80 lines', () => {
     expect(text.trimEnd().split('\n').length).toBeLessThanOrEqual(80)
+  })
+
+  it('uses the same refusal rule in every step', () => {
+    expect(text.replace(/\s+/g, ' ')).toContain(refusalRule)
   })
 
   it('names no client', () => {
