@@ -191,7 +191,7 @@ describe('wl plan start --from', () => {
     const { wl } = await decided()
     const result = await wl('plan', 'start', 'stream-exports', '--from', 'no-such', 'Stream')
     expect(result.code).toBe(3)
-    expect(result.err).toContain('No framed problem named no-such here.')
+    expect(result.err).toContain('No framed problem or brief named no-such here.')
   })
 
   it.each([

@@ -110,7 +110,7 @@ export function describe(
 ): string {
   if (run.kind === 'initiative' && run.phase !== 'dropped') return describeInitiative(run, runs)
   if (run.kind === 'problem') return describeProblem(run, runs)
-  if (run.kind === 'question') return describeQuestion(run)
+  if (run.kind === 'question') return describeQuestion(run, runs)
   const text = describeChange(run, runs, invoke)
   const slice = sliceOf(run as RunState, runs)
   // Planning and approved lines already name the slice through afterNote.
@@ -126,21 +126,33 @@ export function spentLine(spent: number | null, budget: number): string {
     : `spent ${count(spent)} of ${count(budget)} output tokens`
 }
 
-/** A researched question: being researched, or briefed, with what it spent (#254). */
-function describeQuestion(run: StatusRun): string {
+/**
+ * A researched question: being researched, or briefed, with what it spent (#254), and the frames
+ * and plans started from it (#256).
+ */
+function describeQuestion(run: StatusRun, runs: readonly RunState[]): string {
   if (run.phase === 'missing') return 'repository not found'
+  if (run.phase === 'dropped') return run.dropReason ?? 'question dropped'
   const research = run.research
   const spent = research ? `, ${spentLine(research.spent, research.budget)}` : ''
-  return run.phase === 'briefed' ? `brief ready${spent}` : `question being researched${spent}`
+  if (run.phase !== 'briefed') return `question being researched${spent}`
+  const started = runs.filter((other) => other.from?.run === run.id && !other.partOf)
+  const framed = started.filter((other) => other.kind === 'problem').map((other) => other.slug)
+  const planned = started.filter((other) => other.kind !== 'problem').map((other) => other.slug)
+  return [
+    `brief ready${spent}`,
+    ...(framed.length ? [`framed as ${framed.join(', ')}`] : []),
+    ...(planned.length ? [`planned as ${planned.join(', ')}`] : []),
+  ].join('; ')
 }
 
 /** A framed problem: being framed, or the person's decision with its reason (#242). */
 function describeProblem(run: StatusRun, runs: readonly RunState[]): string {
   if (run.phase === 'missing') return 'repository not found'
-  if (run.phase === 'framing') return 'problem being framed'
+  if (run.phase === 'framing') return `problem being framed${fromNote(run)}`
   // Slices inherit the link; the problem names the plans started from it directly.
   const plans = runs.filter((other) => other.from?.run === run.id && !other.partOf)
-  const note = run.frame?.note ?? 'problem'
+  const note = `${run.frame?.note ?? 'problem'}${fromNote(run)}`
   return plans.length ? `${note}; planned as ${plans.map((plan) => plan.slug).join(', ')}` : note
 }
 
@@ -185,7 +197,7 @@ function describeChange(run: StatusRun, runs: readonly RunState[], invoke: Skill
     // Only framed problems and researched questions reach these, and describe sends them away.
     case 'researching':
     case 'briefed':
-      return describeQuestion(run)
+      return describeQuestion(run, runs)
     case 'framing':
     case 'go':
     case 'on hold':

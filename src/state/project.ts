@@ -52,7 +52,10 @@ export interface RunState {
   research?: { question: string; budget: number; spent: number | null }
   /** The person's latest decision on a framed problem (#242). */
   frame?: { decision: FrameDecision; note: string }
-  /** The framed problem this plan starts from (#244); a slice inherits its initiative's. */
+  /**
+   * The framed problem or finished brief this plan starts from, or the brief a frame starts from
+   * (#244, #256); a slice inherits its initiative's.
+   */
   from?: { run: string; slug: string }
   /** An initiative's slices, in order, once approved (#138). */
   slices: Slice[] | null
@@ -152,7 +155,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       : {}),
     slices: null,
     partOf: plan?.partOf ?? null,
-    ...(plan?.from ? { from: plan.from } : {}),
+    ...(first.type !== 'discover.started' && first.from ? { from: first.from } : {}),
     phase: plan ? 'planning' : question ? 'researching' : 'framing',
     specHash: null,
     branch: null,

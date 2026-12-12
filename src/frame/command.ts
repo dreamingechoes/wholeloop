@@ -10,6 +10,7 @@ import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
+import { briefLines, briefOrigin, finishedBrief } from '../discover/from-brief.js'
 import { guidanceFile } from '../plan/command.js'
 import { slugProblem } from '../plan/naming.js'
 import { problemPath, workDir } from '../plan/workspace.js'
@@ -20,12 +21,17 @@ import { findRun } from '../state/runs.js'
 import { appendEvent, newRunId, registerRepo, writeRunFile } from '../state/store.js'
 import { PROBLEM_SECTIONS, parseProblem, problemProblems } from './problem.js'
 
-const START_USAGE = 'wl frame start <slug> "<problem>" [--json]'
+const START_USAGE = 'wl frame start <slug> [--from <brief>] "<problem>" [--json]'
 const DECIDE_USAGE = 'wl frame decide <slug> go|hold|drop --note "<why>" [--json]'
 const DECISIONS: readonly FrameDecision[] = ['go', 'hold', 'drop']
 
 function start(args: string[], io: Io): number {
-  const { values, positionals } = parse(args, { json: { type: 'boolean' } }, START_USAGE, true)
+  const { values, positionals } = parse(
+    args,
+    { from: { type: 'string' }, json: { type: 'boolean' } },
+    START_USAGE,
+    true,
+  )
   const [slug = '', ...words] = positionals
   const problem = words.join(' ').trim()
   const badSlug = slugProblem(slug)
@@ -42,11 +48,19 @@ function start(args: string[], io: Io): number {
       EXIT.refused,
       `choose another slug, or ask the person whether ${folder} can be removed because its work is finished.`,
     )
+  // A frame starts from a brief only: a problem framed from another problem is the same one (#256).
+  const origin = values.from === undefined ? null : finishedBrief(store, root, values.from)
+  const brief = origin ? briefOrigin(store, origin) : null
   workDir(root)
   mkdirSync(dirname(file), { recursive: true })
   const run = newRunId(slug)
   registerRepo(store, root, remoteUrl(root))
-  appendEvent(store, run, root, { type: 'frame.started', slug, problem })
+  appendEvent(store, run, root, {
+    type: 'frame.started',
+    slug,
+    problem,
+    ...(origin ? { from: { run: origin.id, slug: origin.slug } } : {}),
+  })
   const guidance = guidanceFile(root, io.env)
   if (values.json) {
     printJson(io, 'wholeloop/frame-start@1', {
@@ -55,6 +69,7 @@ function start(args: string[], io: Io): number {
       problem: file,
       sections: PROBLEM_SECTIONS,
       guidance,
+      ...(brief ? { from: { kind: 'brief', ...brief } } : {}),
     })
     return EXIT.ok
   }
@@ -63,6 +78,7 @@ function start(args: string[], io: Io): number {
       `Problem: ${relative(io.cwd, file) || file}`,
       `Sections: ${PROBLEM_SECTIONS.join(', ')}`,
       ...(guidance ? [`Guidance: ${guidance}`] : []),
+      ...(brief ? briefLines(brief, 'frame') : []),
       `Next: write the problem at that path as the framing guide says, ask the person to decide, then run wl frame decide ${slug} go|hold|drop --note "<why>"`,
     ].join('\n'),
   )

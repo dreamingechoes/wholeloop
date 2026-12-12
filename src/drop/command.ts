@@ -75,7 +75,10 @@ export const dropCommand: Command = {
     const why = reason.trim()
     if (!slug || !why || positionals.length !== 2)
       throw usageError('Name one run and give a quoted reason.', USAGE)
-    const { root, store, run } = loadRun(io, slug, USAGE, { allowDropped: true })
+    const { root, store, run } = loadRun(io, slug, USAGE, {
+      allowDropped: true,
+      allowQuestion: true,
+    })
     if (run.merge) throw merged(slug, true)
     const cleanup = cleanupCommands(root, run, draftToClose(root, io.env, run))
     const recorded = run.dropReason ?? why
