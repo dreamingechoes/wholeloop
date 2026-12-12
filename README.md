@@ -265,8 +265,11 @@ checked:
 - [ ] The date and the reading time fit on one line — checked by the person at 375px width
 ```
 
-`wl plan approve` refuses a criterion without one of these forms, two criteria on one line, and a
-spec that only the person can check. During the build, `wl check --for` verifies each criterion
+Several checks are joined with "and", as in `checked by command "a" and command "b"`; repeating
+"checked by" after "and" reads the same. `wl plan approve` refuses a criterion without one of
+these forms, two criteria on one line, a check left in a line's text where it would never run,
+and a spec that only the person can check. A Success command on another origin than the `site`
+setting is listed as not rehearsed, with both named, so a misspelt domain shows before approval. During the build, `wl check --for` verifies each criterion
 after the checks: the named test must have passed in their output, and `wl` runs each command
 itself. An attempt with a failed criterion is a failed attempt, and the pull request ticks what
 `wl` verified, with its evidence, leaving the rest to the reviewer.

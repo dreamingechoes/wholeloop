@@ -1,7 +1,13 @@
 // The spec format: a short Markdown file with a little front matter. Parsing and validation are
 // pure functions on its text, so wl plan and wl build agree on what an approvable spec is.
 import { createHash } from 'node:crypto'
-import { CHECKED_BY_FORMS, checkedByPerson, criterionLines, parseCriterion } from './criteria.js'
+import {
+  CHECKED_BY_FORMS,
+  checkedByPerson,
+  criterionLines,
+  HIDDEN_CHECK,
+  parseCriterion,
+} from './criteria.js'
 import { parseIssue, typeProblem } from './naming.js'
 
 export const REQUIRED_SECTIONS = ['Goal', 'Acceptance criteria', 'Checks'] as const
@@ -132,6 +138,8 @@ export function approvalProblems(spec: Spec, hasChecks = true): string[] {
       problems.push(
         `Acceptance criterion ${index + 1} does not end with a recognised check. End it with ${CHECKED_BY_FORMS}, joined by "and" when there are several.`,
       )
+    if (criterion && HIDDEN_CHECK.test(criterion.text))
+      problems.push(hiddenCheck(`Acceptance criterion ${index + 1}`))
     return criterion
   })
   if (criteria.length && criteria.every((criterion) => criterion && checkedByPerson(criterion)))
@@ -150,10 +158,13 @@ export function approvalProblems(spec: Spec, hasChecks = true): string[] {
         'Success must be a checklist, one line per check, such as: - [ ] The new page answers — checked by command "curl -fsSL https://example.com/new-page".',
       )
     lines.forEach((line, index) => {
-      if (!parseCriterion(line) && !isPlaceholder(line))
+      const criterion = parseCriterion(line)
+      if (!criterion && !isPlaceholder(line))
         problems.push(
           `Success check ${index + 1} does not end with a recognised check. End it with ${CHECKED_BY_FORMS}.`,
         )
+      if (criterion && HIDDEN_CHECK.test(criterion.text))
+        problems.push(hiddenCheck(`Success check ${index + 1}`))
     })
   }
   if (!hasChecks)
@@ -193,3 +204,7 @@ export function withFrontMatter(text: string, fields: Record<string, string>): s
   const lines = Object.entries(merged).map(([key, value]) => `${key}: ${value}`)
   return `---\n${lines.join('\n')}\n---\n${spec.body}`
 }
+
+/** wl would never run a check left in a criterion's text, so approval names it (#268). */
+const hiddenCheck = (where: string) =>
+  `${where} has a check in its text that wl would never run. Join every check at the end with "and", such as — checked by command "a" and command "b".`
