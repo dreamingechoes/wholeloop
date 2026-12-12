@@ -35,9 +35,13 @@ for the current session, or for the only client installed when you run them from
    `wl plan check <slug>`, which reads what planning spent from the client's records, as
    `wl discover check` does for research, and says to keep going, to write the spec from 50% of
    the budget, since writing it costs about as much as the reading before, or to stop exploring past
-   it. `wl plan approve` prints what the plan spent against
-   it, such as `Planned in 8.2k of 10.0k output tokens.`; a plan over budget is still yours to
-   approve.
+   it. The budget covers exploring: reading, tracing and asking. Each check notes whether the spec
+   exists yet, so once it does, the check reports what exploring took and what writing has cost
+   so far, and `wl plan approve` prints both, such as `Planned in 9.3k: 6.1k exploring, within its
+   budget of 10.0k, and 3.2k writing the spec.` Without a check before the spec existed, it prints
+   the total, such as `Planned in 8.2k of 10.0k output tokens.` A plan over budget is still yours
+   to approve. Once three plans here have been measured, `wl plan start` also prints the median
+   cost of writing a spec in this repository.
    For a feature, `wl plan start` reminds it to propose a `## Success` section, since a change
    users notice is worth checking after release. Success is a checklist in the same `checked by`
    forms, and when it is not, `wl plan approve` shows a line to copy. When earlier released work

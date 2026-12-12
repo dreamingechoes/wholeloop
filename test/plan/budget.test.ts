@@ -6,11 +6,12 @@ import { describe, expect, it } from 'vitest'
 import { projectFolder } from '../../adapters/claude/sessions.js'
 import { run } from '../../src/cli/run.js'
 import { PLAN_WRITE_AT, standing, WRITE_UP_AT } from '../../src/cost/budget.js'
-import { plannedLine } from '../../src/plan/budget.js'
+import { plannedLine, splitSpend, writingMedian } from '../../src/plan/budget.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { repoRoot } from '../../src/shared/git.js'
+import type { RunState } from '../../src/state/project.js'
 import { findRun } from '../../src/state/runs.js'
-import { readRun } from '../../src/state/store.js'
+import { appendEvent, readRun } from '../../src/state/store.js'
 import { memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 
@@ -89,7 +90,25 @@ function project(outputs: number[] = [], recorded = true) {
         },
       ]),
     )
-  return { store, repo, wl, speak }
+  /** A response of `output` tokens after every event so far, such as writing the spec (#283). */
+  let later = 0
+  const respond = (output: number) =>
+    appendFileSync(
+      join(folder, `${SESSION}.jsonl`),
+      lines([
+        {
+          type: 'assistant',
+          timestamp: new Date(Date.now() + 500 + later++).toISOString(),
+          message: {
+            id: `w${later}`,
+            role: 'assistant',
+            content: [{ type: 'text', text: 'Writing.' }],
+            usage: { input_tokens: 1, output_tokens: output },
+          },
+        },
+      ]),
+    )
+  return { store, repo, wl, speak, respond }
 }
 
 describe('the write-up threshold (#277)', () => {
@@ -220,5 +239,111 @@ describe('the spend at approval', () => {
     expect(approved).toMatchObject({ spent: null, budget: 10000 })
     expect(plannedLine(null, 10000)).toBeNull()
     expect(plannedLine(0, 10000)).toBeNull()
+  })
+})
+
+describe('exploring and writing (#282, #283)', () => {
+  it.each([
+    [9000, 6000, { exploring: 6000, writing: 3000 }],
+    [9000, null, null],
+    [9000, undefined, null],
+    [null, 6000, null],
+    [5000, 6000, null],
+  ] as const)('splits %s at %s', (spent, explored, expected) => {
+    expect(splitSpend(spent, explored)).toEqual(expected)
+  })
+
+  it('records whether the file exists, and reports both spends once it does', async () => {
+    const { wl, store, repo, respond, speak } = project([1000, 2000])
+    await wl('plan', 'start', SLUG, 'Tidy export titles')
+    expect((await wl('plan', 'check', SLUG)).out).toContain('Spent: 3.0k of 10.0k')
+    writeFileSync(specPath(repo, SLUG), SPEC)
+    respond(4000)
+    const text = await wl('plan', 'check', SLUG)
+    expect(text.out).toBe(
+      'Exploring: 3.0k of 10.0k output tokens.\nWriting so far: 4.0k.\nNext: finish the spec and ask the person to approve it.',
+    )
+    const json = JSON.parse((await wl('plan', 'check', SLUG, '--json')).out)
+    expect(json).toMatchObject({ exploring: 3000, writing: 4000, standing: 'under' })
+    const id = findRun(store, repo, SLUG)?.id ?? ''
+    expect(
+      readRun(store, id)
+        .filter((e) => e.type === 'plan.checked')
+        .map((e) => 'written' in e && e.written),
+    ).toEqual([false, true, true])
+    speak()
+    const approved = await wl('plan', 'approve', SLUG)
+    expect(approved.out.split('\n')[0]).toBe(
+      'Planned in 7.0k: 3.0k exploring, within its budget of 10.0k, and 4.0k writing the spec.',
+    )
+    expect(readRun(store, id).at(-1)).toMatchObject({
+      type: 'plan.approved',
+      spent: 7000,
+      exploring: 3000,
+      writing: 4000,
+    })
+  })
+
+  it('says when exploring went over the budget', () => {
+    expect(plannedLine(9000, 2000, { exploring: 3000, writing: 6000 })).toBe(
+      'Planned in 9.0k: 3.0k exploring, over its budget of 2.0k, and 6.0k writing the spec.',
+    )
+  })
+
+  it('reports the total as before when no check ran before the file', async () => {
+    const { wl, repo, speak } = project([1000, 2000])
+    await wl('plan', 'start', SLUG, 'Tidy export titles')
+    writeFileSync(specPath(repo, SLUG), SPEC)
+    expect((await wl('plan', 'check', SLUG)).out).toContain('Spent: 3.0k of 10.0k')
+    speak()
+    expect((await wl('plan', 'approve', SLUG)).out.split('\n')[0]).toBe(
+      'Planned in 3.0k of 10.0k output tokens.',
+    )
+  })
+
+  it('notes the initiative file for an initiative', async () => {
+    const { wl, store, repo } = project([1000])
+    await wl('plan', 'start', SLUG, '--type', 'initiative', 'Tidy export titles')
+    await wl('plan', 'check', SLUG)
+    const id = findRun(store, repo, SLUG)?.id ?? ''
+    expect(readRun(store, id).at(-1)).toMatchObject({ type: 'plan.checked', written: false })
+  })
+
+  const planned = (writing: number | null, kind: RunState['kind'] = 'change') =>
+    ({ kind, planBudget: { budget: 10000, spent: 1, writing } }) as RunState
+
+  it.each([
+    [[4000, 9000], null],
+    [[4000, 9000, 6000], { median: 6000, plans: 3 }],
+    [[4000, 9000, 6000, 8000], { median: 7000, plans: 4 }],
+    [[4000, null, 9000, 6000], { median: 6000, plans: 3 }],
+  ])('takes the median writing of %j', (spends, expected) => {
+    expect(writingMedian(spends.map((writing) => planned(writing)))).toEqual(expected)
+  })
+
+  it('prints what writing has cost here at plan start', async () => {
+    const { wl, store, repo } = project()
+    for (const [index, writing] of [4000, 9000, 6000].entries()) {
+      const id = `earlier-${index}`
+      appendEvent(store, id, repoRoot(repo) ?? repo, {
+        type: 'plan.started',
+        slug: id,
+        budget: 10000,
+      })
+      appendEvent(store, id, repoRoot(repo) ?? repo, {
+        type: 'plan.approved',
+        hash: 'h',
+        spent: writing + 3000,
+        budget: 10000,
+        exploring: 3000,
+        writing,
+      })
+    }
+    const started = await wl('plan', 'start', SLUG, 'Tidy export titles')
+    expect(started.out).toContain(
+      'Writing a spec here has cost a median of 6.0k over the last 3 plans.',
+    )
+    const json = JSON.parse((await wl('plan', 'start', 'other-slug', 'Other', '--json')).out)
+    expect(json.writingMedian).toEqual({ median: 6000, plans: 3 })
   })
 })
