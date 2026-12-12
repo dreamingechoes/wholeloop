@@ -1,0 +1,97 @@
+// A check that rewrites files never costs an attempt, and names what it rewrote (#284).
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, it } from 'vitest'
+import { run } from '../../src/cli/run.js'
+import { specPath } from '../../src/plan/workspace.js'
+import { findRun } from '../../src/state/runs.js'
+import { SLUG, SPEC, titleTests } from '../helpers/flow.js'
+import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
+import { run as sh, tempDir, tempRepo } from '../helpers/temp.js'
+
+// The build copies titles.js to out.txt, committed before it was ignored, like a generated map
+// left tracked: the base build leaves it as committed, and the change makes the check rewrite it.
+const BASE = 'module.exports = (value) => value.trim()\n'
+const GENERATE = "require('node:fs').copyFileSync('titles.js', 'out.txt')"
+
+async function building() {
+  const repo = tempRepo({
+    '.wholeloop/config.json': `${JSON.stringify({
+      worktrees: 'off',
+      checks: [
+        { name: 'test', command: 'npm test' },
+        { name: 'build', command: 'npm run build' },
+      ],
+    })}\n`,
+    'package.json': JSON.stringify({
+      name: 'fixture',
+      scripts: { test: 'node --test', build: `node -e "${GENERATE}"` },
+    }),
+    'titles.js': BASE,
+    'titles.test.js': titleTests(),
+    'out.txt': BASE,
+  })
+  writeFileSync(join(repo, '.gitignore'), 'out.txt\n')
+  sh(repo, 'git', ['add', '.gitignore'])
+  sh(repo, 'git', ['commit', '--quiet', '-m', 'chore: ignore out.txt'])
+  const store = tempDir()
+  const env = { ...isolatedClientEnv(), WHOLELOOP_HOME: store }
+  const io = () => memoryIo(repo, env)
+  const wl = async (...args: string[]) => {
+    const out = io()
+    const code = await run(args, out)
+    return { code, out: out.stdout.join('\n'), err: out.stderr.join('\n') }
+  }
+  await wl('plan', 'start', SLUG, '--type', 'fix', 'Collapse spaces in titles')
+  writeFileSync(specPath(repo, SLUG), SPEC)
+  expect((await wl('plan', 'approve', SLUG)).code).toBe(0)
+  expect((await wl('build', 'start', SLUG)).code).toBe(0)
+  writeFileSync(
+    join(repo, 'titles.test.js'),
+    titleTests("test('collapses spaces', () => assert.equal(title('a  b'), 'a b'))"),
+  )
+  writeFileSync(
+    join(repo, 'titles.js'),
+    "module.exports = (value) => value.trim().replace(/ +/g, ' ')\n",
+  )
+  return { repo, store, wl }
+}
+
+it('records the tree the checks left, names what they rewrote, and costs no attempt', async () => {
+  const { repo, store, wl } = await building()
+  const checked = await wl('check', '--for', SLUG)
+  expect(checked.code, checked.out + checked.err).toBe(0)
+  expect(checked.out).toContain('The checks changed out.txt.')
+  expect(checked.out).toContain(
+    'out.txt is in .gitignore but still tracked; removing it from the index stops this.',
+  )
+  // A second change makes the next check rewrite the file again, for the JSON.
+  writeFileSync(
+    join(repo, 'titles.js'),
+    `${readFileSync(join(repo, 'titles.js'), 'utf8')}// json\n`,
+  )
+  const json = JSON.parse((await wl('check', '--for', SLUG, '--json')).out)
+  expect(json).toMatchObject({ changedByChecks: ['out.txt'], ignoredButTracked: ['out.txt'] })
+  const finish = await wl('build', 'finish', SLUG)
+  expect(finish.code, finish.out).toBe(0)
+  expect(finish.out).not.toContain('Files changed after the last check')
+  expect(
+    (await wl('build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces')).code,
+  ).toBe(0)
+  expect(sh(repo, 'git', ['show', 'HEAD:out.txt'])).toContain("replace(/ +/g, ' ')")
+  expect(findRun(store, repo, SLUG)?.attempts).toBe(2)
+})
+
+it('still catches a change made after the check', async () => {
+  const { repo, wl } = await building()
+  expect((await wl('check', '--for', SLUG)).code).toBe(0)
+  writeFileSync(
+    join(repo, 'titles.js'),
+    `${readFileSync(join(repo, 'titles.js'), 'utf8')}// later\n`,
+  )
+  const finish = await wl('build', 'finish', SLUG)
+  expect(finish.out).toContain('Files changed after the last check')
+  expect(
+    (await wl('build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces')).code,
+  ).toBe(3)
+})

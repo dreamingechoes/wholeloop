@@ -69,6 +69,37 @@ async function formatFiles(work: string, env: NodeJS.ProcessEnv) {
   return { command: format.command, exitCode: result.exitCode, changed }
 }
 
+/**
+ * The files the checks themselves changed, and which of them git ignores while still tracking
+ * them: a generated file committed before it was ignored, which every build then rewrites (#284).
+ */
+function rewrittenFiles(work: string, before: string, after: string) {
+  const files = git(work, ['diff-tree', '-r', '--name-only', before, after])
+    .split('\n')
+    .filter(Boolean)
+  let ignored: string[] = []
+  try {
+    // --no-index asks about the patterns alone, since git never reports a tracked file as ignored.
+    ignored = git(work, ['check-ignore', '--no-index', ...files])
+      .split('\n')
+      .filter(Boolean)
+  } catch {
+    // check-ignore exits 1 when no file is ignored.
+  }
+  return { files, ignored }
+}
+
+const rewrittenLines = (rewritten: ReturnType<typeof rewrittenFiles> | null) =>
+  !rewritten
+    ? []
+    : [
+        `The checks changed ${rewritten.files.join(', ')}.`,
+        ...rewritten.ignored.map(
+          (file) =>
+            `${file} is in .gitignore but still tracked; removing it from the index stops this.`,
+        ),
+      ]
+
 const formatLine = (formatted: Awaited<ReturnType<typeof formatFiles>>) =>
   !formatted
     ? []
@@ -117,11 +148,14 @@ export async function checkForBuild(
   })
   const passed = report.passed && !criteria.some((criterion) => criterion.status === 'failed')
   const attempt = run.attempts + 1
+  const after = workingTree(work)
+  const rewritten = after === tree ? null : rewrittenFiles(work, tree, after)
   appendEvent(store, run.id, root, {
     type: 'check.recorded',
     attempt,
     passed,
     tree,
+    ...(rewritten ? { after } : {}),
     checks: report.checks.map((check) => ({
       name: check.name,
       passed: check.exitCode === 0 && !check.timedOut,
@@ -136,6 +170,9 @@ export async function checkForBuild(
       attempt,
       limit: run.limit,
       ...(formatted ? { format: formatted } : {}),
+      ...(rewritten
+        ? { changedByChecks: rewritten.files, ignoredButTracked: rewritten.ignored }
+        : {}),
     })
   else
     io.out(
@@ -143,6 +180,7 @@ export async function checkForBuild(
         ...formatLine(formatted),
         formatReport(report),
         ...formatCriteria(criteria),
+        ...rewrittenLines(rewritten),
         report.passed && !passed
           ? `Attempt ${attempt} of ${run.limit} failed: a criterion failed.`
           : `Attempt ${attempt} of ${run.limit}.`,

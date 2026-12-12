@@ -122,6 +122,9 @@ export type RunEvent = Base &
         // The checks passed and no criterion failed.
         passed: boolean
         tree: string
+        // The tree after the checks, when a check rewrote files, such as a build writing a
+        // tracked output (#284).
+        after?: string
         checks: CheckResult[]
         // Each acceptance criterion's result, in the spec's order (#38).
         criteria?: CriterionResult[]

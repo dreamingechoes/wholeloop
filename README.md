@@ -288,7 +288,10 @@ and a spec that only the person can check. A Success command on another origin t
 setting is listed as not rehearsed, with both named, so a misspelt domain shows before approval.
 During the build, `wl check --for` verifies each criterion after the checks: the named test must have passed in their output, and `wl` runs each command
 itself. An attempt with a failed criterion is a failed attempt, and the pull request ticks what
-`wl` verified, with its evidence, leaving the rest to the reviewer.
+`wl` verified, with its evidence, leaving the rest to the reviewer. A check that rewrites files,
+such as a build that writes generated output, is named with what it changed, and the tree it
+leaves counts as checked, so it never costs another attempt. A file it rewrites that is in
+`.gitignore` but still tracked is pointed out, since removing it from the index stops this.
 
 If the spec needs correcting before the build's first commit, the person approves the change
 and `wl plan approve <slug>` records it without stopping the build or resetting its attempts.
