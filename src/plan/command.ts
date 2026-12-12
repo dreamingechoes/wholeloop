@@ -192,9 +192,11 @@ async function start(args: string[], io: Io): Promise<number> {
   let checks: { name: string; command: string }[] = []
   let pattern = DEFAULT_BRANCH_PATTERN
   let approvals = approvalsLevel(null)
+  let site: string | null = null
   try {
-    checks = detectChecks(root).checks
     const config = readConfig(root)
+    site = siteOrigin(config?.site)
+    checks = detectChecks(root).checks
     pattern = branchPattern(config) ?? pattern
     approvals = approvalsLevel(config)
   } catch {
@@ -219,6 +221,7 @@ async function start(args: string[], io: Io): Promise<number> {
       spec: file,
       checks,
       guidance,
+      ...(site ? { site } : {}),
       baseline,
       approvals,
       issueFile,
@@ -244,6 +247,7 @@ async function start(args: string[], io: Io): Promise<number> {
         ? `Checks: ${checks.map((check) => `${check.name} (${check.command})`).join(', ')}`
         : NO_CHECKS,
       ...(baseline ? [describeBaseline(baseline, true)] : []),
+      ...(site ? [`Site: ${site}`] : []),
       ...(guidance ? [`Guidance: ${guidance}`] : []),
       ...(read && 'text' in read && issueFile
         ? [`Issue: ${relative(io.cwd, issueFile) || issueFile} (#${issue}, ${read.title})`]
@@ -489,8 +493,11 @@ function startInitiative(
     budget,
   })
   let approvals = approvalsLevel(null)
+  let site: string | null = null
   try {
-    approvals = approvalsLevel(readConfig(root))
+    const config = readConfig(root)
+    approvals = approvalsLevel(config)
+    site = siteOrigin(config?.site)
   } catch {
     // A broken config is reported by wl check; planning can still go ahead.
   }
@@ -503,6 +510,7 @@ function startInitiative(
       issue,
       initiative: file,
       guidance,
+      ...(site ? { site } : {}),
       approvals,
       budget,
       writingMedian: writing,
@@ -513,6 +521,7 @@ function startInitiative(
   io.out(
     [
       `Initiative: ${relative(io.cwd, file) || file}`,
+      ...(site ? [`Site: ${site}`] : []),
       ...(guidance ? [`Guidance: ${guidance}`] : []),
       ...(framed ? framedLines(framed, 'initiative') : []),
       ...(brief ? briefLines(brief, 'initiative') : []),

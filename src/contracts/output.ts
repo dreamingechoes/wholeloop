@@ -124,6 +124,7 @@ const frameOrigin = object({
 })
 const planStart = {
   ...run,
+  site: optional(string),
   from: optional(union(frameOrigin, briefOrigin)),
   budget: number,
   writingMedian: nullable(writingMedian),
@@ -289,6 +290,7 @@ export const outputSchemas = {
   }),
   'wholeloop/discover-start@1': object({
     ...run,
+    site: optional(string),
     brief: string,
     sections: array(oneOf('Question', 'Answer', 'Findings', 'Unknowns')),
     budget: number,
@@ -369,6 +371,7 @@ export const outputSchemas = {
   }),
   'wholeloop/frame-start@1': object({
     ...run,
+    site: optional(string),
     from: optional(briefOrigin),
     problem: string,
     sections: array(oneOf('Problem', 'Owner', 'Evidence', 'Unknowns', 'Success measure')),

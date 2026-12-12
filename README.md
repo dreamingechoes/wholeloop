@@ -414,6 +414,10 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `site` | Unset | The production HTTP or HTTPS origin to replace when rehearsing Success checks |
 | `preview-header` | `none` | `"<Header-Name>:<ENV_VAR>"`: the header a rehearsal adds to reach a protected preview, its value read from that variable. `wl doctor` says whether the variable is set |
 
+When `site` is set, `wl discover start`, `wl frame start` and `wl plan start` print `Site: <origin>`
+and include `site` in JSON. Research uses it to check what the project serves in production, and
+the plan uses it for Success commands.
+
 The approvals levels:
 
 - `spec-and-result`: the person approves the spec, and the result before the commit.
