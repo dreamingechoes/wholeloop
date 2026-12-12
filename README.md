@@ -86,7 +86,10 @@ for the current session, or for the only client installed when you run them from
    that tool's own ignore file, such as `.prettierignore`; `wl config set worktrees off` builds on
    your checkout as before. When a check the agent wrote fails because of the check
    itself, it records why in one line with `wl build note <slug> "<cause>"`, and `wl lessons`
-   shows those causes once two builds have needed one.
+   shows those causes once two builds have needed one. A file the spec deletes, or one that
+   becomes a build output and must leave the index, goes with `wl build remove <slug> <path>...`,
+   adding `--keep` to stop tracking it while it stays on disk. It removes only files inside the
+   build, outside `.wholeloop/`, and changes nothing when any path is refused.
 3. `wl build finish` says whether to ask you to review the result or commit and open the pull
    request now, according to the build's approval level. `wl build commit` commits exactly what
    passed.

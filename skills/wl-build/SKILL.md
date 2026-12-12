@@ -11,7 +11,7 @@ never your judgement, and not the limit of what you verify. `wl` owns the branch
 Run `wl` and the commands it prints as shown: one plain command, no pipes, `cd` or `&&`.
 When a command is refused, tell the person which one you need and why, and wait for them. Never
 run it another way: not by its local binary, `npx`, `npm exec`, a package script or an interpreter, nor in a check script, a subagent or a `wl` call.
-Edit files with your editing tool, never with shell redirection, `tee` or heredocs.
+Edit files with your editing tool, never with shell redirection, `tee` or heredocs. Delete a file, or stop tracking one with `--keep`, with `wl build remove <slug> <path>...`, never `rm` or `git rm`.
 When `wl` refuses, show the person its message and its `Next:` line, then do what that line says
 or ask. Never work around `wl` with `git`, and never edit its store or its config by hand.
 

@@ -49,6 +49,7 @@ import { formatCriteria } from './criteria.js'
 import { type HookName, runCommitHooks } from './hooks.js'
 import { commitMessage, plain, subjectProblem } from './message.js'
 import { clearPreparation } from './preparation.js'
+import { REMOVE_USAGE, remove } from './remove.js'
 import { settingsCommitMessage } from './settings-commit.js'
 import { sharedSettings } from './shared-settings.js'
 import { commitTree, workingTree } from './tree.js'
@@ -57,7 +58,7 @@ import { openWorktree, type Prepared, prepareWorktree, worktreePath } from './wo
 
 const START_USAGE = 'wl build start <slug> [--limit <n>] [--recheck-base] [--update]'
 const NOTE_USAGE = 'wl build note <slug> "<cause>"'
-const USAGE = `wl build start <slug> [--limit <n>] [--recheck-base] [--update] | wl build finish <slug> | wl build commit <slug> --message "<subject>" [--why "<paragraph>"] | ${NOTE_USAGE}`
+const USAGE = `wl build start <slug> [--limit <n>] [--recheck-base] [--update] | wl build finish <slug> | wl build commit <slug> --message "<subject>" [--why "<paragraph>"] | ${NOTE_USAGE} | ${REMOVE_USAGE}`
 /** A note is one line a lesson can quote, not a report. */
 const NOTE_LIMIT = 300
 const DEFAULT_LIMIT = 3
@@ -764,7 +765,7 @@ async function note(args: string[], io: Io): Promise<number> {
 }
 
 export const buildCommand: Command = {
-  summary: 'Start, finish or commit the build of an approved spec',
+  summary: 'Start, finish or commit the build of an approved spec, and remove files from it',
   usage: USAGE.split(' | '),
   async run(args, io) {
     const [sub, ...rest] = args
@@ -772,6 +773,7 @@ export const buildCommand: Command = {
     if (sub === 'finish') return finish(rest, io)
     if (sub === 'commit') return commit(rest, io)
     if (sub === 'note') return note(rest, io)
-    throw usageError('Choose start, finish, commit or note.', USAGE)
+    if (sub === 'remove') return remove(rest, io)
+    throw usageError('Choose start, finish, commit, note or remove.', USAGE)
   },
 }
