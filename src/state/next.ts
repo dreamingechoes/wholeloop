@@ -151,7 +151,8 @@ function unfinished(run: RunState, invoke: SkillInvoker): NextAction | null {
         slug,
         text: `${slug} was decided go and has no plan yet.`,
         ...invoke('wl-plan', `--from ${slug} <idea>`),
-        ready: false,
+        // The person already decided to go ahead; planning needs nothing more until approval (#292).
+        ready: true,
       }
     case 'planning':
       return {

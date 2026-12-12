@@ -4,6 +4,7 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, relative } from 'node:path'
 import { requireRoot } from '../check/command.js'
+import { chainOn } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
@@ -137,9 +138,14 @@ function decide(args: string[], io: Io): number {
   // The store keeps the frame the decision was taken on, as it keeps an approved spec.
   writeRunFile(store, run.id, 'problem.md', text)
   const plan = skillInvoker(io.env, root)('wl-plan', `--from ${slug} <idea>`)
+  // The person has decided to go ahead, so with chain on the plan follows in the same turn, up to
+  // its own decision point, the approval (#292).
+  const chain = chainOn(root)
   const next =
     chosen === 'go'
-      ? `Next: plan it with ${plan.command}`
+      ? chain
+        ? `Next: plan it now with ${plan.command}, in this turn, up to its approval.`
+        : `Next: plan it with ${plan.command}`
       : chosen === 'hold'
         ? `Next: nothing until the person comes back to it; wl frame decide ${slug} go|drop --note "<why>" then.`
         : null
@@ -150,6 +156,7 @@ function decide(args: string[], io: Io): number {
       decision: chosen,
       note,
       heard,
+      chain: chosen === 'go' && chain,
       ...(replaces ? { replaces } : {}),
       ...(chosen === 'go' ? { skill: plan.skill, args: plan.args, command: plan.command } : {}),
     })

@@ -66,11 +66,12 @@ and wait: do not run it another way. When `wl` refuses, show the person its mess
    `wl discover finish <slug>`
 
 7. Show the person the answer, the unknowns and what the research spent, then the next steps
-   `wl` printed. What follows is their decision: a frame, a plan, or nothing.
+   `wl` printed. What follows is their decision: a frame, a plan, or nothing. Once they choose,
+   and `wl` said to go on, follow that step's skill in this turn.
 
 ## Do not
 
-- Do not propose a solution or start a frame or plan yourself.
+- Do not propose a solution, or start a frame or plan the person did not choose.
 - Do not invent a source, and do not cite one you did not read.
 - Do not keep researching after `wl discover check` says to stop.
 - Do not edit files other than the brief, and leave branches and pull requests alone.

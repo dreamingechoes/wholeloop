@@ -219,7 +219,8 @@ says to keep going, to start writing up past 80% of the budget, or to stop past 
 client keeps no readable records it says so, and the research keeps to three rounds instead.
 `wl discover finish <slug>` refuses a brief with a missing section or a finding without its
 source, and records what it spent. A brief informs a decision and takes none: you decide whether
-a frame, a plan or nothing follows. `wl frame start <slug> --from <brief> "<problem>"` prints the
+a frame, a plan or nothing follows. With `chain` on, once you choose, the agent goes on with that
+step in the same turn. `wl frame start <slug> --from <brief> "<problem>"` prints the
 brief's question, answer, findings with their sources, and unknowns, as candidate evidence;
 `wl plan start <slug> --from <brief> "<idea>"`, for a change or with `--type initiative`, prints
 them as context, and the slices of an initiative carry its brief. When nothing follows,
@@ -243,7 +244,10 @@ wl frame decide <slug> go|hold|drop --note "<why>"
 
 `wl frame decide` refuses a frame with a missing section or an evidence item without its source,
 listing each. A problem on hold stays in `wl status` as `on hold`, with its note, until you
-decide again; one dropped stays as `dropped`. After `go`, `wl next` points to the plan:
+decide again; one dropped stays as `dropped`. After `go`, with `chain` on, the agent plans it in
+the same turn and stops at the plan's approval; with `chain` off, `wl next` points to the plan.
+So from a question to an approved plan, the loop stops only where you decide: what follows a
+brief, whether to go ahead with a frame, and whether to approve the plan. To plan it,
 `wl plan start <slug> --from <problem> "<idea>"`, for a change or with `--type initiative`, prints
 the problem, its evidence and unknowns, and its success measure as the first line of the Success
 section. It refuses a problem not decided go. `wl status` shows `(from <problem>)` on the plan and

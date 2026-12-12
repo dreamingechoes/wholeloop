@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, relative } from 'node:path'
 import { requireRoot } from '../check/command.js'
-import { readConfig, researchBudget } from '../check/config.js'
+import { chainOn, readConfig, researchBudget } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
@@ -177,7 +177,9 @@ function finish(args: string[], io: Io): number {
   const invoke = skillInvoker(io.env, root)
   const frame = invoke('wl-frame', `--from ${run.slug} <problem>`)
   const plan = invoke('wl-plan', `--from ${run.slug} <idea>`)
-  const next = `Next: show the person the answer and the unknowns. They decide what follows: frame a problem from it with ${frame.command}, plan from it with ${plan.command}, or nothing, closing it with wl drop ${run.slug} "<why>".`
+  // What follows a brief is the person's choice among three; only once they choose does the
+  // session go on, and only with chain on (#292).
+  const next = `Next: show the person the answer and the unknowns. They decide what follows: frame a problem from it with ${frame.command}, plan from it with ${plan.command}, or nothing, closing it with wl drop ${run.slug} "<why>".${chainOn(root) ? ' Once they choose, go on with that step in this turn.' : ''}`
   if (values.json) {
     printJson(io, 'wholeloop/discover-finish@1', {
       run: run.id,

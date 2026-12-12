@@ -132,12 +132,36 @@ describe('wl frame decide', () => {
   it('points a go to the plan, and a hold to coming back to it', async () => {
     const go = await framed()
     expect((await go.wl('frame', 'decide', SLUG, 'go', '--note', 'Real')).out).toContain(
-      'Next: plan it with',
+      'Next: plan it now with',
     )
     const hold = await framed()
-    expect((await hold.wl('frame', 'decide', SLUG, 'hold', '--note', 'Later')).out).toContain(
-      `wl frame decide ${SLUG} go|drop --note "<why>" then.`,
+    const held = (await hold.wl('frame', 'decide', SLUG, 'hold', '--note', 'Later')).out
+    expect(held).toContain(`wl frame decide ${SLUG} go|drop --note "<why>" then.`)
+    expect(held).not.toContain('plan it')
+    const drop = await framed()
+    expect((await drop.wl('frame', 'decide', SLUG, 'drop', '--note', 'Gone')).out).not.toContain(
+      'plan it',
     )
+  })
+
+  // The person already decided to go ahead, so with chain on the plan follows in the same turn,
+  // up to its approval; with chain off the person starts it (#292).
+  it.each([
+    ['on', 'Next: plan it now with', ', in this turn, up to its approval.', true],
+    ['off', 'Next: plan it with', null, false],
+  ])('with chain %s, a go says when to plan', async (chain, line, tail, chained) => {
+    const { wl } = await framed()
+    expect((await wl('config', 'set', 'chain', chain)).code).toBe(0)
+    const text = await wl('frame', 'decide', SLUG, 'go', '--note', 'Real')
+    expect(text.out).toContain(line)
+    if (tail) expect(text.out).toContain(tail)
+    else expect(text.out).not.toContain('in this turn')
+    const again = await framed()
+    await again.wl('config', 'set', 'chain', chain)
+    const json = JSON.parse(
+      (await again.wl('frame', 'decide', SLUG, 'go', '--note', 'Real', '--json')).out,
+    )
+    expect(json.chain).toBe(chained)
   })
 
   it('lets a problem on hold be decided again, and refuses one dropped', async () => {
