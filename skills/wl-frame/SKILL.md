@@ -68,7 +68,8 @@ and wait: do not run it another way. When `wl` refuses, show the person its mess
 
    `wl frame decide <slug> <decision> --note "<their reason>"`
 
-   With `go`, the next step is the `wl-plan` skill: tell the person the command `wl` printed.
+   With `go`, the next step is the `wl-plan` skill. When `wl` says to plan it now, follow that
+   skill in this turn, up to the plan's approval; otherwise tell the person the command it printed.
 
 ## Do not
 

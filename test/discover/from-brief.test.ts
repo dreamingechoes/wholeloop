@@ -238,4 +238,15 @@ describe('the link both ways', () => {
     expect(finished.out).toContain(`--from ${BRIEF_SLUG} <idea>`)
     expect(finished.out).toContain(`wl drop ${BRIEF_SLUG} "<why>"`)
   })
+
+  // The person still chooses what follows a brief; only after that does chain carry on (#292).
+  it.each([
+    ['on', true],
+    ['off', false],
+  ])('with chain %s, says whether to go on once the person chooses', async (chain, said) => {
+    const { wl } = await briefed(false)
+    expect((await wl('config', 'set', 'chain', chain)).code).toBe(0)
+    const finished = await wl('discover', 'finish', BRIEF_SLUG)
+    expect(finished.out.includes('Once they choose, go on with that step in this turn.')).toBe(said)
+  })
 })
