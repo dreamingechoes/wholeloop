@@ -95,6 +95,8 @@ export interface RunState {
     attempt: number
     passed: boolean
     tree: string
+    /** The tree the checks left, when they rewrote files (#284). */
+    after?: string
     checks: CheckResult[]
     /** Absent for attempts recorded before #38. */
     criteria: CriterionResult[] | null
@@ -276,6 +278,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           attempt: event.attempt,
           passed: event.passed,
           tree: event.tree,
+          ...(event.after ? { after: event.after } : {}),
           checks: event.checks,
           criteria: event.criteria ?? null,
         }
@@ -395,4 +398,13 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
 function heardFrom(state: RunState, heard: Heard | undefined): void {
   if (heard === 'unknown') state.unheard = true
   else delete state.unheard
+}
+
+/**
+ * Whether a working tree is the one the last check ran on: as it was checked, or as the checks
+ * left it. A check that rewrites a tracked file would otherwise ask for an attempt that cannot
+ * change the result (#284).
+ */
+export function checkedTree(last: { tree: string; after?: string }, tree: string): boolean {
+  return tree === last.tree || tree === last.after
 }

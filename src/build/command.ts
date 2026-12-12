@@ -38,7 +38,7 @@ import {
   uncommittedPaths,
   validBranchName,
 } from '../shared/git.js'
-import type { RunState } from '../state/project.js'
+import { checkedTree, type RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { formatAttention } from './attention.js'
@@ -537,7 +537,7 @@ async function finish(args: string[], io: Io): Promise<number> {
     throw new CliError(`No build for ${run.slug}.`, EXIT.refused, `wl build start ${run.slug}`)
   const last = run.lastCheck
   const current = workingTree(work)
-  const changedSince = last ? current !== last.tree : false
+  const changedSince = last ? !checkedTree(last, current) : false
   // Before the commit, the change is what wl build commit would commit, new files included,
   // whatever the branch went through. After it, the change is the build commit itself, so a
   // review that comes later, as under the spec approvals level, still sees it (#69).
@@ -557,7 +557,7 @@ async function finish(args: string[], io: Io): Promise<number> {
   // own folders, is named, so the cause of "changed after the last check" is visible (#84).
   const added =
     last && changedSince
-      ? treeChanges(work, last.tree, current)
+      ? treeChanges(work, last.after ?? last.tree, current)
           .files.filter((file) => file.status === 'A')
           .map((file) => file.path)
       : []
@@ -661,7 +661,7 @@ async function commit(args: string[], io: Io): Promise<number> {
   }
   refuseUnresolved(work, run)
   const tree = workingTree(work)
-  if (tree !== last.tree)
+  if (!checkedTree(last, tree))
     throw new CliError(
       'Files changed after the last check.',
       EXIT.refused,
