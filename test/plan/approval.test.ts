@@ -1,0 +1,69 @@
+// What wl plan check prints for the person to approve, so the session need not repeat it (#294).
+import { describe, expect, it } from 'vitest'
+import { approvalLines, approvalOf } from '../../src/plan/approval.js'
+
+const spec = (context: string, questions = '') => `---
+slug: tidy-titles
+type: fix
+---
+# Tidy titles
+
+## Goal
+Titles never contain
+repeated spaces.
+
+## Context
+${context}
+
+## Acceptance criteria
+- [ ] 'a  b' becomes 'a b' — checked by test "collapses spaces"
+- [ ] The list page shows tidy titles — checked by the person
+
+## Checks
+npm test
+
+## Open questions
+${questions}
+`
+
+describe('approvalOf', () => {
+  it.each([
+    ['Titles are trimmed today.', '', [], []],
+    [
+      'Titles are trimmed today.\n- Assumption for the build to check first: the feed reuses them.',
+      '',
+      ['Assumption for the build to check first: the feed reuses them.'],
+      [],
+    ],
+    [
+      'We assume the feed reuses them. The sidebar was not traced.',
+      '- Should tabs collapse too?',
+      ['We assume the feed reuses them. The sidebar was not traced.'],
+      ['Should tabs collapse too?'],
+    ],
+  ])('reads %j', (context, questions, assumptions, open) => {
+    expect(approvalOf(spec(context, questions), 'spec.md')).toEqual({
+      file: 'spec.md',
+      goal: 'Titles never contain repeated spaces.',
+      criteria: [
+        `'a  b' becomes 'a b' — checked by test "collapses spaces"`,
+        'The list page shows tidy titles — checked by the person',
+      ],
+      assumptions,
+      questions: open,
+    })
+  })
+
+  it('prints the criteria numbered, and leaves out empty lists', () => {
+    expect(approvalLines(approvalOf(spec('Plain.'), 'spec.md'))).toEqual([
+      'To approve: spec.md',
+      'Goal: Titles never contain repeated spaces.',
+      'Criteria:',
+      `1. 'a  b' becomes 'a b' — checked by test "collapses spaces"`,
+      '2. The list page shows tidy titles — checked by the person',
+    ])
+    expect(
+      approvalLines(approvalOf(spec('We assumed it.', '- Tabs?'), 'spec.md')).slice(-4),
+    ).toEqual(['Assumptions:', '- We assumed it.', 'Open questions:', '- Tabs?'])
+  })
+})

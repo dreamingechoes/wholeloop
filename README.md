@@ -42,6 +42,12 @@ for the current session, or for the only client installed when you run them from
    the total, such as `Planned in 8.2k of 10.0k output tokens.` A plan over budget is still yours
    to approve. Once three plans here have been measured, `wl plan start` also prints the median
    cost of writing a spec in this repository.
+   Once the spec exists, `wl plan check` also prints what you approve: its path, its Goal, its
+   criteria numbered, and the assumptions and open questions it holds. Asking for approval, the
+   agent gives you the path, those assumptions and questions, any criterion worth a look and the
+   decisions you did not take, and points to the spec rather than repeating it. Lessons from
+   earlier builds are named once, by key, in a line each. For an initiative the check prints its
+   path, Goal, assumptions and open questions; its slices are in the file.
    For a feature, `wl plan start` reminds it to propose a `## Success` section, since a change
    users notice is worth checking after release. Success is a checklist in the same `checked by`
    forms, and when it is not, `wl plan approve` shows a line to copy. When earlier released work

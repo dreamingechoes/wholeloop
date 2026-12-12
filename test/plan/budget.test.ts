@@ -261,10 +261,29 @@ describe('exploring and writing (#282, #283)', () => {
     respond(4000)
     const text = await wl('plan', 'check', SLUG)
     expect(text.out).toBe(
-      'Exploring: 3.0k of 10.0k output tokens.\nWriting so far: 4.0k.\nNext: finish the spec and ask the person to approve it.',
+      [
+        'Exploring: 3.0k of 10.0k output tokens.',
+        'Writing so far: 4.0k.',
+        `To approve: .wholeloop/work/${SLUG}/spec.md`,
+        'Goal: Export titles have no repeated spaces.',
+        'Criteria:',
+        '1. Repeated spaces collapse — checked by command "node --test"',
+        'Next: finish the spec and ask the person to approve it.',
+      ].join('\n'),
     )
     const json = JSON.parse((await wl('plan', 'check', SLUG, '--json')).out)
-    expect(json).toMatchObject({ exploring: 3000, writing: 4000, standing: 'under' })
+    expect(json).toMatchObject({
+      exploring: 3000,
+      writing: 4000,
+      standing: 'under',
+      approve: {
+        file: `.wholeloop/work/${SLUG}/spec.md`,
+        goal: 'Export titles have no repeated spaces.',
+        criteria: ['Repeated spaces collapse — checked by command "node --test"'],
+        assumptions: [],
+        questions: [],
+      },
+    })
     const id = findRun(store, repo, SLUG)?.id ?? ''
     expect(
       readRun(store, id)
@@ -294,7 +313,9 @@ describe('exploring and writing (#282, #283)', () => {
     const { wl, repo, speak } = project([1000, 2000])
     await wl('plan', 'start', SLUG, 'Tidy export titles')
     writeFileSync(specPath(repo, SLUG), SPEC)
-    expect((await wl('plan', 'check', SLUG)).out).toContain('Spent: 3.0k of 10.0k')
+    const check = (await wl('plan', 'check', SLUG)).out
+    expect(check).toContain('Spent: 3.0k of 10.0k')
+    expect(check).toContain('Goal: Export titles have no repeated spaces.')
     speak()
     expect((await wl('plan', 'approve', SLUG)).out.split('\n')[0]).toBe(
       'Planned in 3.0k of 10.0k output tokens.',
