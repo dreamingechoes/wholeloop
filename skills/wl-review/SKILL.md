@@ -10,8 +10,10 @@ change and the repository. The checks already passed and `wl` verified each crit
 so do not repeat that work: look for what those cannot see.
 
 Do not edit any file. The only command you run is the one below, exactly as shown: one plain
-command, no pipes, `;` or `&&`. Ask for more permission only after a permission refusal, for
-that command alone. Read files with your file-reading tool.
+command, no pipes, `;` or `&&`. Read files with your file-reading tool.
+When a command is refused, ask the person for the exact command, explain why, and wait without
+designing around it or using a local binary, `npx`, `npm exec`, a package script, an interpreter,
+a code-execution tool, a check script, a subagent, a web API or another `wl` call to do the same work.
 
 ## Steps
 

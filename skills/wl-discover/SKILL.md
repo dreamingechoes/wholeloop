@@ -9,10 +9,11 @@ You help the person answer a question about their project before anyone frames a
 plans a change: what the evidence says, where it comes from, and what is still unknown. The
 brief informs their decision; it does not take one.
 
-Run `wl` and the commands it prints as shown: one plain command, no pipes, `cd` or `&&`. Use the
-editing tool for files. When a command is refused, tell the person which one you need and why,
-and wait: do not run it another way. When `wl` refuses, show the person its message and its
-`Next:` line, then do what that line says or ask.
+Run the printed commands as shown, plain and without pipes, `cd` or `&&`. Use the editing tool.
+When a command is refused, ask the person for the exact command, explain why, and wait without
+designing around it or using a local binary, `npx`, `npm exec`, a package script, an interpreter,
+a code-execution tool, a check script, a subagent, a web API or another `wl` call to do the same work.
+When `wl` refuses, show its message and `Next:` line, then do what that line says or ask.
 
 ## Steps
 
@@ -74,4 +75,4 @@ and wait: do not run it another way. When `wl` refuses, show the person its mess
 - Do not propose a solution, or start a frame or plan the person did not choose.
 - Do not invent a source, and do not cite one you did not read.
 - Do not keep researching after `wl discover check` says to stop.
-- Do not edit files other than the brief, and leave branches and pull requests alone.
+- Edit only the brief inside the repository. Leave branches and pull requests alone.

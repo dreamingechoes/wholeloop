@@ -5,10 +5,11 @@ description: Turn an idea into a short, approved spec with acceptance criteria b
 
 # Plan an idea into an approved spec
 
-Run `wl` and the commands it prints as shown: one plain command, no pipes, `cd` or `&&`. Use the editing tool for files.
-When a command is refused, tell the person which one you need and why, and wait: do not run it another way.
-When `wl` refuses, show the person its message and its `Next:` line, then do what that line says
-or ask. Never work around `wl` with `git`, and never edit its store or its config by hand.
+Run the printed commands as shown, plain and without pipes, `cd` or `&&`. Use the editing tool.
+When a command is refused, ask the person for the exact command, explain why, and wait without
+designing around it or using a local binary, `npx`, `npm exec`, a package script, an interpreter,
+a code-execution tool, a check script, a subagent, a web API or another `wl` call to do the same work.
+When `wl` refuses, show its message and `Next:` line and follow it or ask. Never work around `wl` with `git`, or edit its store or config by hand.
 
 ## Steps
 
@@ -74,7 +75,5 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    now, or with `Approvals: none`, go on in this turn: build with wl-build, or plan the first slice
    here. Otherwise tell the person the next step it printed.
 
-## Do not
-
-- Do not change any file but the spec, nor run the project's tests or builds: planning only reads.
-- Do not approve on the person's behalf unless the approvals setting is `none`: an approval is only words the person wrote. `wl` refuses one when the person has not written since they were asked; then ask in your reply and wait.
+Edit only the spec inside the repository. Leave tests and builds to the build step.
+Do not approve on the person's behalf unless the approvals setting is `none`: an approval is only words the person wrote. `wl` refuses one when the person has not written since they were asked; then ask in your reply and wait.
