@@ -51,6 +51,8 @@ export interface RunState {
   kind: 'change' | 'initiative' | 'problem' | 'question'
   /** A researched question, its budget and what it last measured as spent (#254). */
   research?: { question: string; budget: number; spent: number | null }
+  /** A plan's budget and what it last measured as spent (#266). */
+  planBudget?: { budget: number; spent: number | null }
   /** The person's latest decision on a framed problem (#242). */
   frame?: { decision: FrameDecision; note: string }
   /**
@@ -158,6 +160,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     ...(question
       ? { research: { question: question.question, budget: question.budget, spent: null } }
       : {}),
+    ...(plan?.budget === undefined ? {} : { planBudget: { budget: plan.budget, spent: null } }),
     slices: null,
     partOf: plan?.partOf ?? null,
     ...(first.type !== 'discover.started' && first.from ? { from: first.from } : {}),
@@ -199,6 +202,9 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           state.research = { ...state.research, budget: event.budget, spent: event.spent }
         if (event.type === 'discover.finished') state.phase = 'briefed'
         break
+      case 'plan.checked':
+        state.planBudget = { budget: event.budget, spent: event.spent }
+        break
       case 'frame.decided':
         state.frame = { decision: event.decision, note: event.note }
         if (event.decision === 'drop') return { ...state, phase: 'dropped', dropReason: event.note }
@@ -214,6 +220,8 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.workType = event.workType ?? state.workType
         state.issue = event.issue === undefined ? state.issue : event.issue
         state.slices = event.slices ?? state.slices
+        if (event.budget !== undefined)
+          state.planBudget = { budget: event.budget, spent: event.spent ?? null }
         break
       case 'build.preparing':
         state.preparing = {

@@ -41,6 +41,7 @@ Two to seven slices. With one, plan a change; with more, split the initiative.
    `wl plan start <slug> --type initiative "<the goal>"`
 
 2. Ask questions only when an answer would change the slices: at most three, in one message.
+   Run `wl plan check <slug>` before and after them, and do what its `Next:` line says.
 
 3. Create the initiative at the printed path in one write:
 

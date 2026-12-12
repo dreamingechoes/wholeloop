@@ -1,0 +1,183 @@
+// A plan's spend is measured against its budget from the client's own records, checked between
+// steps and reported at approval, which it never refuses (#266, #267).
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { projectFolder } from '../../adapters/claude/sessions.js'
+import { run } from '../../src/cli/run.js'
+import { plannedLine } from '../../src/plan/budget.js'
+import { specPath } from '../../src/plan/workspace.js'
+import { repoRoot } from '../../src/shared/git.js'
+import { findRun } from '../../src/state/runs.js'
+import { readRun } from '../../src/state/store.js'
+import { memoryIo } from '../helpers/io.js'
+import { tempDir, tempRepo } from '../helpers/temp.js'
+
+const SLUG = 'tidy-export-titles'
+const SESSION = 'feed0004-session'
+
+const SPEC = `---
+slug: ${SLUG}
+type: feat
+---
+# Tidy export titles
+
+## Goal
+Export titles have no repeated spaces.
+
+## Acceptance criteria
+- [ ] Repeated spaces collapse — checked by command "node --test"
+
+## Checks
+- npm test
+`
+
+const lines = (entries: unknown[]) => `${entries.map((e) => JSON.stringify(e)).join('\n')}\n`
+const ago = (seconds: number) => new Date(Date.now() - seconds * 1000).toISOString()
+
+/** A repository, a store and a client session in which the plan ran, `outputs` tokens each. */
+function project(outputs: number[] = [], recorded = true) {
+  const store = tempDir()
+  const repo = tempRepo({ 'package.json': JSON.stringify({ scripts: { test: 'node --test' } }) })
+  const root = repoRoot(repo) ?? repo
+  const config = tempDir()
+  if (recorded) {
+    const folder = join(config, 'projects', projectFolder(root))
+    mkdirSync(folder, { recursive: true })
+    const opener = {
+      type: 'user',
+      timestamp: ago(120),
+      message: {
+        role: 'user',
+        content:
+          '<command-message>wl-plan</command-message>\n<command-name>/wl-plan</command-name>',
+      },
+    }
+    const answers = outputs.map((output, index) => ({
+      type: 'assistant',
+      timestamp: ago(110 - index),
+      message: {
+        id: `r${index}`,
+        role: 'assistant',
+        content: [{ type: 'text', text: 'Reading.' }],
+        usage: { input_tokens: 1, output_tokens: output },
+      },
+    }))
+    writeFileSync(join(folder, `${SESSION}.jsonl`), lines([opener, ...answers]))
+  }
+  const wl = async (...args: string[]) => {
+    const io = memoryIo(repo, {
+      PATH: process.env.PATH,
+      HOME: process.env.HOME,
+      WHOLELOOP_HOME: store,
+      CLAUDE_CONFIG_DIR: config,
+      ...(recorded ? { CLAUDE_CODE_SESSION_ID: SESSION } : {}),
+    })
+    const code = await run(args, io)
+    return { code, out: io.stdout.join('\n'), err: io.stderr.join('\n') }
+  }
+  return { store, repo, wl }
+}
+
+describe('wl plan check', () => {
+  it.each([
+    ['10k', 'Spent: 3.0k of 10.0k output tokens.', 'Next: keep planning', 'under'],
+    ['3500', 'Spent: 3.0k of 3.5k output tokens.', 'Next: write the spec now', 'near'],
+    ['3k', 'Spent: 3.0k of 3.0k output tokens, over budget.', 'Next: stop exploring.', 'over'],
+  ])(
+    'with a budget of %s, reads the spend from the session records',
+    async (budget, head, next, expected) => {
+      const { wl, store, repo } = project([1000, 2000])
+      await wl('config', 'set', 'plan-budget', budget)
+      expect((await wl('plan', 'start', SLUG, 'Tidy export titles')).out).toContain(
+        `Budget: ${head.split(' of ')[1]?.split(' ')[0]} output tokens; check with wl plan check ${SLUG}`,
+      )
+      const result = await wl('plan', 'check', SLUG)
+      expect(result.code, result.err).toBe(0)
+      expect(result.out).toContain(head)
+      expect(result.out).toContain(next)
+      const json = JSON.parse((await wl('plan', 'check', SLUG, '--json')).out)
+      expect(json).toMatchObject({ schema: 'wholeloop/plan-check@1', spent: 3000 })
+      expect(json.standing).toBe(expected)
+      const state = findRun(store, repo, SLUG)
+      expect(state?.planBudget?.spent).toBe(3000)
+      expect(readRun(store, state?.id ?? '').at(-1)).toMatchObject({
+        type: 'plan.checked',
+        spent: 3000,
+        session: { client: 'claude', id: SESSION },
+      })
+    },
+  )
+
+  it('keeps the budget the plan started with', async () => {
+    const { wl } = project([1000])
+    await wl('plan', 'start', SLUG, 'Tidy export titles')
+    await wl('config', 'set', 'plan-budget', '1k')
+    expect((await wl('plan', 'check', SLUG)).out).toContain('Spent: 1.0k of 10.0k output tokens.')
+  })
+
+  it('says when the budget cannot be checked', async () => {
+    const { wl, store, repo } = project([], false)
+    await wl('plan', 'start', SLUG, 'Tidy export titles')
+    const result = await wl('plan', 'check', SLUG)
+    expect(result.code).toBe(0)
+    expect(result.out).toContain('The budget of 10.0k output tokens cannot be checked here')
+    expect(result.out).toContain('Next: keep the plan short')
+    expect(findRun(store, repo, SLUG)?.planBudget?.spent).toBeNull()
+  })
+
+  it('names the initiative file for an initiative', async () => {
+    const { wl } = project([9000])
+    await wl('plan', 'start', SLUG, '--type', 'initiative', 'Tidy export titles')
+    expect((await wl('plan', 'check', SLUG)).out).toContain('Next: write the initiative now')
+  })
+
+  it.each([
+    [['plan', 'check'], 2, 'Name one plan.'],
+    [['plan', 'check', 'no-such-plan'], 3, 'No plan named no-such-plan here.'],
+  ])('refuses %j', async (args, code, message) => {
+    const { wl } = project()
+    const result = await wl(...args)
+    expect(result.code).toBe(code)
+    expect(result.err).toContain(message)
+  })
+
+  it('refuses a plan already approved', async () => {
+    const { wl, repo } = project([1000])
+    await wl('plan', 'start', SLUG, 'Tidy export titles')
+    writeFileSync(specPath(repo, SLUG), SPEC)
+    expect((await wl('plan', 'approve', SLUG)).code).toBe(0)
+    const result = await wl('plan', 'check', SLUG)
+    expect(result.code).toBe(3)
+    expect(result.err).toContain(`${SLUG} is past planning (approved).`)
+  })
+})
+
+describe('the spend at approval', () => {
+  it.each([
+    ['within', '10k', 'Planned in 3.0k of 10.0k output tokens.'],
+    ['over', '2k', 'Planned in 3.0k of 2.0k output tokens, over its budget.'],
+  ])('is reported %s the budget, and the plan is approved', async (_name, budget, line) => {
+    const { wl, store, repo } = project([1000, 2000])
+    await wl('config', 'set', 'plan-budget', budget)
+    await wl('plan', 'start', SLUG, 'Tidy export titles')
+    writeFileSync(specPath(repo, SLUG), SPEC)
+    const approved = await wl('plan', 'approve', SLUG)
+    expect(approved.code, approved.err).toBe(0)
+    expect(approved.out.split('\n')[0]).toBe(line)
+    expect(findRun(store, repo, SLUG)).toMatchObject({
+      phase: 'approved',
+      planBudget: { spent: 3000 },
+    })
+  })
+
+  it('is in the JSON, and left out of the text when nothing was recorded', async () => {
+    const { wl, repo } = project([], false)
+    await wl('plan', 'start', SLUG, 'Tidy export titles')
+    writeFileSync(specPath(repo, SLUG), SPEC)
+    const approved = JSON.parse((await wl('plan', 'approve', SLUG, '--json')).out)
+    expect(approved).toMatchObject({ spent: null, budget: 10000 })
+    expect(plannedLine(null, 10000)).toBeNull()
+    expect(plannedLine(0, 10000)).toBeNull()
+  })
+})

@@ -1,0 +1,110 @@
+// wl plan check, and the spend wl plan approve reports (#266). A planning session cannot tell what
+// it has spent, so wl reads it from the client's own records and says when to write the spec;
+// the budget informs the person and never refuses their approval.
+import { homedir } from 'node:os'
+import { requireRoot } from '../check/command.js'
+import { planBudget, readConfig } from '../check/config.js'
+import { parse } from '../cli/args.js'
+import { CliError, EXIT, usageError } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
+import { printJson } from '../cli/output.js'
+import { type Standing, standing } from '../cost/budget.js'
+import { spentSoFar } from '../cost/command.js'
+import type { AdapterContext } from '../install/adapter.js'
+import { count } from '../shared/count.js'
+import type { NewEvent } from '../state/events.js'
+import { storeRoot } from '../state/location.js'
+import type { RunState } from '../state/project.js'
+import { findRun } from '../state/runs.js'
+import { appendEvent, fullEvent } from '../state/store.js'
+
+export const CHECK_USAGE = 'wl plan check <slug> [--json]'
+
+/** The repository's plan budget, or the default when its config cannot be read. */
+export function configuredBudget(root: string): number {
+  try {
+    return planBudget(readConfig(root))
+  } catch {
+    // A broken config is reported by wl check; the default still applies.
+    return planBudget(null)
+  }
+}
+
+/** The budget a plan keeps: fixed when it started, or the setting for runs recorded before. */
+export const budgetOf = (root: string, run: RunState): number =>
+  run.planBudget?.budget ?? configuredBudget(root)
+
+/** The plan's spend as if `pending` were recorded, for the caller to record with it. */
+export function measurePlan(
+  io: Io,
+  store: string,
+  root: string,
+  run: RunState,
+  pending: NewEvent,
+): { spent: number | null; budget: number; reason: string | null; standing: Standing } {
+  const budget = budgetOf(root, run)
+  const context: AdapterContext = { home: io.env.HOME || homedir(), env: io.env, root }
+  const { spent, reason } = spentSoFar(store, run, context, fullEvent(run.id, root, pending))
+  return { spent, budget, reason, standing: standing(spent, budget) }
+}
+
+/** The line wl plan approve prints first, or nothing when the spend cannot be read. */
+export function plannedLine(spent: number | null, budget: number): string | null {
+  // Zero means no client session recorded the plan, such as a person running wl by hand.
+  if (!spent) return null
+  return `Planned in ${count(spent)} of ${count(budget)} output tokens${spent > budget ? ', over its budget' : ''}.`
+}
+
+export function planCheck(args: string[], io: Io): number {
+  const { values, positionals } = parse(args, { json: { type: 'boolean' } }, CHECK_USAGE, true)
+  const slug = positionals[0]
+  if (!slug || positionals.length > 1) throw usageError('Name one plan.', CHECK_USAGE)
+  const root = requireRoot(io.cwd)
+  const store = storeRoot(io.env)
+  const run = findRun(store, root, slug)
+  if (!run || (run.kind !== 'change' && run.kind !== 'initiative'))
+    throw new CliError(
+      `No plan named ${slug} here.`,
+      EXIT.refused,
+      `wl plan start ${slug} "<idea>"`,
+    )
+  // Only planning is measured: a check after approval would count a revision as the plan.
+  if (run.phase !== 'planning')
+    throw new CliError(
+      `${slug} is past planning (${run.phase}).`,
+      EXIT.refused,
+      'wl next shows what to do next.',
+    )
+  const pending = (spent: number | null): NewEvent => ({
+    type: 'plan.checked',
+    spent,
+    budget: budgetOf(root, run),
+  })
+  const result = measurePlan(io, store, root, run, pending(null))
+  appendEvent(store, run.id, root, pending(result.spent))
+  const file = run.kind === 'initiative' ? 'initiative' : 'spec'
+  const next = {
+    under: `Next: keep planning, and run wl plan check ${slug} after the next step.`,
+    near: `Next: write the ${file} now with what is known, and ask the person only what blocks it.`,
+    over: `Next: stop exploring. Finish the ${file}, put what is left under assumptions or open questions for the person, then ask for approval.`,
+    unknown: `Next: keep the plan short: read only what the ${file} needs, then write it.`,
+  }[result.standing]
+  if (values.json) {
+    printJson(io, 'wholeloop/plan-check@1', {
+      run: run.id,
+      slug,
+      spent: result.spent,
+      budget: result.budget,
+      standing: result.standing,
+      ...(result.reason ? { reason: result.reason } : {}),
+      next,
+    })
+    return EXIT.ok
+  }
+  const head =
+    result.spent === null
+      ? `The budget of ${count(result.budget)} output tokens cannot be checked here: ${result.reason ?? 'the client keeps no records wl can read'}.`
+      : `Spent: ${count(result.spent)} of ${count(result.budget)} output tokens${result.standing === 'over' ? ', over budget' : ''}.`
+  io.out([head, next].join('\n'))
+  return EXIT.ok
+}

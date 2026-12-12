@@ -137,6 +137,7 @@ describe('an initiative', () => {
       [
         `Initiative: .wholeloop/work/${NAME}/initiative.md`,
         'Approvals: spec-and-result',
+        `Budget: 10.0k output tokens; check with wl plan check ${NAME}`,
         `Next: write the initiative at that path as the initiative guide says, ask the person to approve it, then run wl plan approve ${NAME}`,
       ].join('\n'),
     )

@@ -20,19 +20,27 @@ import { type FramedProblem, framedLines, framedProblem, goProblem } from '../fr
 import { followLessons } from '../learn/adopted.js'
 import { type Lesson, startLines } from '../learn/lessons.js'
 import { rehearsalGaps } from '../learn/success.js'
+import { count } from '../shared/count.js'
 import { changedFiles, remoteUrl } from '../shared/git.js'
-import type { AdoptedLesson, AfterRun, Slice } from '../state/events.js'
+import type { AdoptedLesson, AfterRun, NewEvent, Slice } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import { isUncommittedBuild, type RunState } from '../state/project.js'
 import { findRun, latestBaseline, listRuns } from '../state/runs.js'
 import { appendEvent, newRunId, readRunFile, registerRepo, writeRunFile } from '../state/store.js'
+import {
+  budgetOf,
+  CHECK_USAGE,
+  configuredBudget,
+  measurePlan,
+  planCheck,
+  plannedLine,
+} from './budget.js'
 import {
   initiativeProblems,
   needs,
   type SliceOf,
   sliceCommand,
   sliceLine,
-  sliceOf,
   sliceRuns,
 } from './initiative.js'
 import { readIssue } from './issue.js'
@@ -57,7 +65,7 @@ import { initiativePath, specPath, WORK_DIR, workDir } from './workspace.js'
 
 const START_USAGE =
   'wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--from <problem>|<brief>] [--after <slug>] [--lesson <id>] [--in <initiative>] "<idea>" [--json]'
-const USAGE = `${START_USAGE} | wl plan approve <slug> [--json]`
+const USAGE = `${START_USAGE} | ${CHECK_USAGE} | wl plan approve <slug> [--json]`
 
 async function start(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
@@ -145,6 +153,7 @@ async function start(args: string[], io: Io): Promise<number> {
   // skill, because a client must read an existing file before replacing it, which costs a call.
   mkdirSync(join(file, '..'), { recursive: true })
 
+  const budget = configuredBudget(root)
   const run = newRunId(slug)
   registerRepo(store, root, remoteUrl(root))
   appendEvent(store, run, root, {
@@ -157,6 +166,7 @@ async function start(args: string[], io: Io): Promise<number> {
     ...(adopted ? { lesson: adopted } : {}),
     ...(slice ? { partOf: { run: slice.initiative.id, slug: slice.initiative.slug } } : {}),
     ...(fromRun ? { from: { run: fromRun.id, slug: fromRun.slug } } : {}),
+    budget,
   })
   // Copied next to the spec so the agent reads it like any file of the work, and into the store
   // so the record keeps what the plan started from.
@@ -207,6 +217,7 @@ async function start(args: string[], io: Io): Promise<number> {
       proposeSuccess: workType === 'feat' || framed !== null,
       lessons,
       keptChecks: kept,
+      budget,
       ...(replaced.length ? { replacedChecks: replaced } : {}),
     })
     return EXIT.ok
@@ -253,6 +264,7 @@ async function start(args: string[], io: Io): Promise<number> {
           ]
         : []),
       `Approvals: ${approvals}`,
+      budgetLine(budget, slug),
       ...startLines(lessons),
       ...keptLines(kept, replaced),
       approvals === 'none'
@@ -316,7 +328,7 @@ function sliceToStart(
   slug: string,
 ): { initiative: RunState; slice: Slice; position: SliceOf } {
   const initiative = findRun(store, root, name)
-  if (!initiative || initiative.kind !== 'initiative')
+  if (initiative?.kind !== 'initiative')
     throw new CliError(
       `No initiative named ${name} here.`,
       EXIT.refused,
@@ -449,6 +461,7 @@ function startInitiative(
     )
   workDir(root)
   mkdirSync(dirname(file), { recursive: true })
+  const budget = configuredBudget(root)
   const run = newRunId(slug)
   registerRepo(store, root, remoteUrl(root))
   appendEvent(store, run, root, {
@@ -458,6 +471,7 @@ function startInitiative(
     issue,
     kind: 'initiative',
     ...(origin ? { from: { run: origin.id, slug: origin.slug } } : {}),
+    budget,
   })
   let approvals = approvalsLevel(null)
   try {
@@ -475,6 +489,7 @@ function startInitiative(
       initiative: file,
       guidance,
       approvals,
+      budget,
       ...fromPayload(framed, brief),
     })
     return EXIT.ok
@@ -486,6 +501,7 @@ function startInitiative(
       ...(framed ? framedLines(framed, 'initiative') : []),
       ...(brief ? briefLines(brief, 'initiative') : []),
       `Approvals: ${approvals}`,
+      budgetLine(budget, slug),
       `Next: write the initiative at that path as the initiative guide says, ${approvals === 'none' ? `then run wl plan approve ${slug} yourself` : `ask the person to approve it, then run wl plan approve ${slug}`}`,
     ].join('\n'),
   )
@@ -554,7 +570,18 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
   })
   writeFileSync(file, approvedText)
   const by = approver(root)
-  appendEvent(store, run.id, root, { type: 'plan.approved', hash, issue: run.issue, slices, by })
+  const approval = (spent: number | null): NewEvent => ({
+    type: 'plan.approved',
+    hash,
+    issue: run.issue,
+    slices,
+    by,
+    ...(run.slices ? {} : { spent, budget: budgetOf(root, run) }),
+  })
+  // Only a first approval closes the plan step; a revision is not measured against it.
+  const spend = run.slices ? null : measurePlan(io, store, root, run, approval(null))
+  appendEvent(store, run.id, root, approval(spend?.spent ?? null))
+  const planned = spend ? plannedLine(spend.spent, spend.budget) : null
   writeRunFile(store, run.id, 'initiative.md', approvedText)
   const changes = run.slices ? sliceChanges(run.slices, slices) : null
   if (json)
@@ -565,6 +592,7 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
       changed: true,
       slices,
       approvedBy: by,
+      ...(spend ? { spent: spend.spent, budget: spend.budget } : {}),
       ...(changes ? { changes } : {}),
     })
   else if (changes)
@@ -581,9 +609,18 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
         next,
       ].join('\n'),
     )
-  else io.out(`${approvedLine(by, run.slug)}, with ${slices.length} slices. ${next}`)
+  else
+    io.out(
+      [
+        ...(planned ? [planned] : []),
+        `${approvedLine(by, run.slug)}, with ${slices.length} slices. ${next}`,
+      ].join('\n'),
+    )
   return EXIT.ok
 }
+
+const budgetLine = (budget: number, slug: string) =>
+  `Budget: ${count(budget)} output tokens; check with wl plan check ${slug}`
 
 /**
  * The lesson a plan adopts (#117). Only a lesson wl reports now can be adopted, so the record holds
@@ -736,14 +773,20 @@ async function approve(args: string[], io: Io): Promise<number> {
   })
   writeFileSync(file, approvedText)
   const by = approver(root)
-  appendEvent(store, run.id, root, {
+  // Only the first approval closes the plan step; a revision is not measured against it.
+  const first = run.phase === 'planning'
+  const approval = (spent: number | null): NewEvent => ({
     type: 'plan.approved',
     hash,
     workType,
     issue,
     by,
     ...(successOnly ? { successOnly } : {}),
+    ...(first ? { spent, budget: budgetOf(root, run) } : {}),
   })
+  const spend = first ? measurePlan(io, store, root, run, approval(null)) : null
+  appendEvent(store, run.id, root, approval(spend?.spent ?? null))
+  const planned = spend ? plannedLine(spend.spent, spend.budget) : null
   writeRunFile(store, run.id, 'spec.md', approvedText)
   const duringBuild = isUncommittedBuild(run)
   const gaps = unrehearsed(root, approvedText)
@@ -755,6 +798,7 @@ async function approve(args: string[], io: Io): Promise<number> {
       changed: true,
       chain,
       approvedBy: by,
+      ...(spend ? { spent: spend.spent, budget: spend.budget } : {}),
       ...(gaps ? { notRehearsed: gaps } : {}),
       ...(successOnly
         ? { successOnly, next: retry }
@@ -763,6 +807,7 @@ async function approve(args: string[], io: Io): Promise<number> {
           : { skill, args: skillArgs }),
     })
   else {
+    if (planned) io.out(planned)
     if (successOnly) io.out(`Approved the updated Success checks for ${slug}. ${retry}`)
     else if (duringBuild)
       io.out(
@@ -781,12 +826,13 @@ async function approve(args: string[], io: Io): Promise<number> {
 }
 
 export const planCommand: Command = {
-  summary: 'Start a spec for an idea, or approve it',
-  usage: [START_USAGE, 'wl plan approve <slug> [--json]'],
+  summary: 'Start a spec for an idea, check what planning spent, or approve it',
+  usage: [START_USAGE, CHECK_USAGE, 'wl plan approve <slug> [--json]'],
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub === 'start') return start(rest, io)
+    if (sub === 'check') return planCheck(rest, io)
     if (sub === 'approve') return approve(rest, io)
-    throw usageError('Choose start or approve.', USAGE)
+    throw usageError('Choose start, check or approve.', USAGE)
   },
 }

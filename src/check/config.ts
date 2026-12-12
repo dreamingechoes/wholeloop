@@ -1,7 +1,9 @@
 // The one place that reads and writes .wholeloop/config.json, so its format is defined once.
 // The agent never writes this file by hand: wl config add-check does it (#27).
+
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
+import { outputTokens } from '../cost/budget.js'
 import { DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
 import { webUrl } from '../shared/web-url.js'
 
@@ -88,17 +90,26 @@ export function previewHeader(value: unknown): { name: string; variable: string 
   return match?.[1] && match[2] ? { name: match[1].toLowerCase(), variable: match[2] } : null
 }
 
-/** Output tokens written as a whole number or in thousands, such as 30k (#254); null otherwise. */
-export function researchTokens(value: string): number | null {
-  const match = /^([1-9]\d*)(k?)$/i.exec(value.trim())
-  return match?.[1] ? Number(match[1]) * (match[2] ? 1000 : 1) : null
+function tokenSetting(config: Config | null, key: string, fallback: number): number {
+  const value = settingValues(config).find((setting) => setting.key === key)?.value
+  return typeof value === 'number' ? value : (outputTokens(String(value ?? '')) ?? fallback)
 }
 
 /** The research budget this repository sets, or the default (#254). */
-export function researchBudget(config: Config | null): number {
-  const value = settingValues(config).find((setting) => setting.key === 'research-budget')?.value
-  return typeof value === 'number' ? value : (researchTokens(String(value ?? '')) ?? 30000)
-}
+export const researchBudget = (config: Config | null) =>
+  tokenSetting(config, 'research-budget', 30000)
+
+/** The plan budget this repository sets, or the default (#266). */
+export const planBudget = (config: Config | null) => tokenSetting(config, 'plan-budget', 10000)
+
+const tokensOf =
+  (key: string, example: string) =>
+  (value: string): Parsed => {
+    const tokens = outputTokens(value)
+    return tokens
+      ? { value: tokens }
+      : { problem: `${key} must be a whole number of output tokens, such as ${example}.` }
+  }
 
 export function siteOrigin(value: unknown): string | null {
   const url = typeof value === 'string' ? webUrl(value) : null
@@ -147,15 +158,13 @@ export const SETTINGS = {
     // not enough to read everything.
     default: 30000,
     help: 'the output tokens a researched brief may spend, such as 30000 or 30k',
-    parse: (value: string): Parsed => {
-      const tokens = researchTokens(value)
-      return tokens
-        ? { value: tokens }
-        : {
-            problem:
-              'research-budget must be a whole number of output tokens, such as 30000 or 30k.',
-          }
-    },
+    parse: tokensOf('research-budget', '30000 or 30k'),
+  },
+  'plan-budget': {
+    // The target the trials set for a plan, questions included (#266).
+    default: 10000,
+    help: 'the output tokens a plan may spend, questions included, such as 10000 or 10k',
+    parse: tokensOf('plan-budget', '10000 or 10k'),
   },
   chain: {
     default: 'on',
