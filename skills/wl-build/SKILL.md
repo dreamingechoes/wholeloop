@@ -10,7 +10,7 @@ never your judgement, and not the limit of what you verify. `wl` owns the branch
 
 Run `wl` and the commands it prints as shown: one plain command, no pipes, `cd` or `&&`.
 When a command is refused, tell the person which one you need and why, and wait for them. Never
-run it another way: not in a check script, a subagent, another path to it or a `wl` call.
+run it another way: not by its local binary, `npx`, `npm exec`, a package script or an interpreter, nor in a check script, a subagent or a `wl` call.
 Edit files with your editing tool, never with shell redirection, `tee` or heredocs.
 When `wl` refuses, show the person its message and its `Next:` line, then do what that line says
 or ask. Never work around `wl` with `git`, and never edit its store or its config by hand.
@@ -62,7 +62,7 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
    With `Approvals: spec` or `none`, run `wl pr <slug>`. Otherwise offer it, with `--ready` if asked.
    After `wl pr`, show the PR. If the spec has Success checks, run `wl learn <slug> --rehearse`.
-   Let it wait. Show failed spec lines, then after approval edit, run `wl plan approve <slug>` and rehearse again.
+   Let it wait. Show failed spec lines, then after approval edit, run `wl plan approve <slug>` and rehearse again. End by telling the person the rehearsal's result, refused or not.
    Relay any `wl next` output that `wl pr` points to, and offer `wl-review` in a new session.
 
 Once the person merges the pull request, `wl release <slug>` records the merge and prints the notes. Pass on all cleanup commands and its `Next:` line. Leave production checks to learn.

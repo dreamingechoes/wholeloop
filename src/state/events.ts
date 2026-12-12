@@ -73,6 +73,8 @@ export type RunEvent = Base &
         slices?: Slice[]
         /** A revision confined to Success preserves the in-review build and its proof (#235). */
         successOnly?: true
+        /** Whose approval this is: the person's, or the agent's own under approvals none (#257). */
+        by?: 'person' | 'agent'
       }
     // Recorded before Git creates either part of a first worktree build (#215).
     | { type: 'build.preparing'; branch: string; worktree: string; base: string; pid?: number }
@@ -157,6 +159,8 @@ export type RunEvent = Base &
     | { type: 'learn.checked' }
     // A check against a PR head's preview is evidence for review, not a learn decision (#235).
     | { type: 'success.rehearsed'; head: string; preview: string; success: CriterionResult[] }
+    // A rehearsal that could not run, so the person sees it whatever the session reports (#257).
+    | { type: 'rehearse.refused'; reason: RehearsalGap }
     // What the person decided after release, with the success checks behind it (#90).
     | {
         type: 'learn.recorded'
@@ -170,6 +174,9 @@ export type EventType = RunEvent['type']
 
 /** Go ahead and plan, keep it on hold, or drop it (#242). */
 export type FrameDecision = 'go' | 'hold' | 'drop'
+
+/** Why Success checks were not rehearsed on a preview (#257). */
+export type RehearsalGap = 'protected' | 'no preview' | 'no origin'
 
 /** A released run that a later plan continues, and the decision that sent it back (#97). */
 export interface AfterRun {

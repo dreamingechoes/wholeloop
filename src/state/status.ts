@@ -53,6 +53,16 @@ export function statusRuns(runs: RunState[], exists: (path: string) => boolean):
   })
 }
 
+/** Why the Success checks were not rehearsed, in words the person reads in status and next (#257). */
+export const REHEARSAL_GAPS = {
+  protected: 'the preview requires authentication',
+  'no preview': 'no preview deployment was found',
+  'no origin': 'no production site origin is set',
+} as const
+
+const unrehearsedNote = (run: StatusRun) =>
+  run.unrehearsed ? `; Success not rehearsed: ${REHEARSAL_GAPS[run.unrehearsed]}` : ''
+
 // The default needs no mention; a lighter level is worth seeing next to the work it applies to.
 const approvalsNote = (run: StatusRun) =>
   run.approvals && run.approvals !== 'spec-and-result' ? ` (approvals: ${run.approvals})` : ''
@@ -181,7 +191,7 @@ function describeChange(run: StatusRun, runs: readonly RunState[], invoke: Skill
     case 'in review':
       return run.conflicting
         ? `${run.pr?.url ?? 'pull request'} conflicts with its base: wl build start ${run.slug} --update`
-        : `${run.pr?.url ?? 'pull request open'}${approvalsNote(run)}`
+        : `${run.pr?.url ?? 'pull request open'}${approvalsNote(run)}${unrehearsedNote(run)}`
     case 'released':
       return `merged as ${run.merge?.commit.slice(0, 7)} on ${run.merge?.at.slice(0, 10)}`
     case 'closed':

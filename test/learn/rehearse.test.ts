@@ -7,6 +7,8 @@ import { expect, it, vi } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { runSteps } from '../../src/cost/steps.js'
 import { specPath } from '../../src/plan/workspace.js'
+import type { RunEvent } from '../../src/state/events.js'
+import { projectRun } from '../../src/state/project.js'
 import { findRun } from '../../src/state/runs.js'
 import { appendEvent, readRun, writeRunFile } from '../../src/state/store.js'
 import { committedBuild, fakeGh, SLUG, SPEC } from '../helpers/flow.js'
@@ -14,6 +16,10 @@ import { memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 
 const HEAD = 'aabbccddee'
+
+/** A refused rehearsal is recorded (#257); everything else must stay as it was. */
+const withoutRefusals = (events: { type: string }[]) =>
+  events.filter((event) => event.type !== 'rehearse.refused')
 const PR = { url: 'https://github.com/example/fixture/pull/7', number: 7 }
 const OPEN = JSON.stringify({ ...PR, state: 'OPEN', headRefOid: HEAD })
 
@@ -162,6 +168,7 @@ it('refuses missing site and a missing or production-only preview without record
   const missing = f.io()
   expect(await run(['learn', SLUG, '--rehearse'], missing)).toBe(3)
   expect(missing.stderr.join('\n')).toContain('wl config set site <url>')
+  expect(f.events().at(-1)).toMatchObject({ type: 'rehearse.refused', reason: 'no origin' })
   expect(await run(['config', 'set', 'site', 'https://production.example.invalid'], f.io())).toBe(0)
   for (const data of [
     {},
@@ -178,7 +185,8 @@ it('refuses missing site and a missing or production-only preview without record
     expect(out.stderr.join('\n')).toContain(
       'No successful preview deployment with an environment URL',
     )
-    expect(f.events()).toEqual(before)
+    expect(withoutRefusals(f.events())).toEqual(before)
+    expect(f.events().at(-1)).toMatchObject({ type: 'rehearse.refused', reason: 'no preview' })
   }
 })
 
@@ -192,13 +200,13 @@ it.each(['ready', 'timeout'])('waits for a pending preview until it is %s', asyn
   try {
     const waiting = run(['learn', SLUG, '--rehearse'], out)
     expect(out.stdout.join('')).toContain('Waiting up to 10 minutes.')
-    expect(f.events()).toEqual(before)
+    expect(withoutRefusals(f.events())).toEqual(before)
     if (outcome === 'ready') f.write(deployed('https://preview.example.invalid'))
     else vi.setSystemTime(Date.now() + 585_000)
     await vi.advanceTimersByTimeAsync(15_000)
     expect(await waiting).toBe(outcome === 'ready' ? 0 : 3)
     if (outcome === 'ready') expect(f.events().at(-1)?.type).toBe('success.rehearsed')
-    else expect(f.events()).toEqual(before)
+    else expect(withoutRefusals(f.events())).toEqual(before)
   } finally {
     vi.useRealTimers()
   }
@@ -222,7 +230,7 @@ it('waits while pull request checks run and no deployment exists yet, then rehea
     expect(out.stdout.join('')).toContain(
       `No preview deployment of ${HEAD.slice(0, 7)} yet, while checks still run (Preview). Waiting up to 10 minutes.`,
     )
-    expect(f.events()).toEqual(before)
+    expect(withoutRefusals(f.events())).toEqual(before)
     f.checks(DONE_CHECK)
     f.write(deployed(preview.origin))
     await vi.advanceTimersByTimeAsync(15_000)
@@ -295,7 +303,18 @@ it.each([401, 403, 302] as const)(
         'wl config set preview-header "<Header-Name>:<ENV_VAR>"',
       )
       expect(preview.seen.map(({ url }) => url)).toEqual(['/'])
-      expect(f.events()).toEqual(before)
+      expect(withoutRefusals(f.events())).toEqual(before)
+      expect(f.events().at(-1)).toMatchObject({ type: 'rehearse.refused', reason: 'protected' })
+      const status = f.io()
+      expect(await run(['status'], status)).toBe(0)
+      expect(status.stdout.join('\n')).toContain(
+        'Success not rehearsed: the preview requires authentication',
+      )
+      const next = f.io()
+      expect(await run(['next'], next)).toBe(0)
+      expect(next.stdout.join('\n')).toContain(
+        'its Success checks were not rehearsed, because the preview requires authentication, so tell the person to check them on the preview',
+      )
     } finally {
       preview.stop()
     }
@@ -370,7 +389,7 @@ it.each([
     const out = f.io()
     expect(await run(['learn', SLUG, '--rehearse'], out)).toBe(3)
     expect(out.stderr.join('\n')).toContain(message)
-    expect(f.events()).toEqual(before)
+    expect(withoutRefusals(f.events())).toEqual(before)
     const doctor = f.io()
     await run(['doctor'], doctor)
     if (!('PREVIEW_SECRET' in env))
@@ -393,4 +412,25 @@ it.each([
   const out = f.io()
   expect(await run(['config', 'set', 'preview-header', value], out)).toBe(code)
   if (code) expect(out.stderr.join('\n')).toContain('"<Header-Name>:<ENV_VAR>"')
+})
+
+it.each([
+  ['a rehearsal runs', { type: 'success.rehearsed', head: HEAD, preview: 'p', success: [] }],
+  [
+    'the pull request merges',
+    { type: 'pr.merged', url: PR.url, number: PR.number, commit: 'c0ffee', mergedAt: 'x' },
+  ],
+] as const)('keeps a refused rehearsal in the state until %s', (_name, event) => {
+  const base = {
+    schema: 'wholeloop/event@1' as const,
+    at: '2026-12-12T10:00:00Z',
+    run: 'r',
+    repo: '/repo',
+  }
+  const events: RunEvent[] = [
+    { ...base, type: 'plan.started', slug: SLUG },
+    { ...base, type: 'rehearse.refused', reason: 'protected' },
+  ]
+  expect(projectRun(events)?.unrehearsed).toBe('protected')
+  expect(projectRun([...events, { ...base, ...event } as RunEvent])?.unrehearsed).toBeUndefined()
 })
