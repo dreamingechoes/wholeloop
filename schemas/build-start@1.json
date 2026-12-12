@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/build-start@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/build-start@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "setup": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            },
+            "seconds": {
+              "type": "number"
+            }
+          },
+          "required": ["command", "source", "seconds"],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "linked": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "approvals": {
+      "type": "string"
+    },
+    "verify": {
+      "type": "string"
+    },
+    "baseline": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "at": {
+              "type": "string"
+            },
+            "commit": {
+              "type": "string"
+            },
+            "tree": {
+              "type": "string"
+            },
+            "passed": {
+              "type": "boolean"
+            },
+            "checks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "passed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["name", "command", "passed"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["at", "commit", "tree", "passed", "checks"],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "lessons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "pattern": {
+            "enum": [
+              "first-attempt",
+              "first-attempt-criteria",
+              "own-check",
+              "unverified-tests",
+              "out-of-attempts",
+              "failing-base",
+              "sent-back"
+            ]
+          },
+          "finding": {
+            "type": "string"
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "suggestion": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "pattern", "finding", "runs", "suggestion"],
+        "additionalProperties": false
+      }
+    },
+    "sharedSettings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          }
+        },
+        "required": ["slug", "branch"],
+        "additionalProperties": false
+      }
+    },
+    "reopened": {
+      "type": "boolean"
+    },
+    "configCommit": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "recovered": {
+      "type": "boolean"
+    },
+    "branch": {
+      "type": "string"
+    },
+    "worktree": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "limit": {
+      "type": "number"
+    },
+    "attempts": {
+      "type": "number"
+    },
+    "resumed": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema",
+    "run",
+    "slug",
+    "setup",
+    "linked",
+    "approvals",
+    "verify",
+    "baseline",
+    "lessons",
+    "reopened",
+    "configCommit",
+    "branch",
+    "worktree",
+    "limit",
+    "attempts",
+    "resumed"
+  ],
+  "additionalProperties": false
+}

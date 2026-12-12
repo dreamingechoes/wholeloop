@@ -1,0 +1,799 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/status@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/status@1"
+    },
+    "leftoverWorktrees": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "command": {
+            "type": "string"
+          },
+          "clean": {
+            "type": "string"
+          },
+          "uncommitted": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["path", "command"],
+        "additionalProperties": false
+      }
+    },
+    "scope": {
+      "enum": ["all", "repository"]
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "worktree": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repo": {
+            "type": "string"
+          },
+          "approvals": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "verify": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "baseline": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "commit": {
+                    "type": "string"
+                  },
+                  "tree": {
+                    "type": "string"
+                  },
+                  "passed": {
+                    "type": "boolean"
+                  },
+                  "checks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "command": {
+                          "type": "string"
+                        },
+                        "passed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["name", "command", "passed"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["at", "commit", "tree", "passed", "checks"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "learned": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": ["decision", "note"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "run": {
+                    "type": "string"
+                  },
+                  "slug": {
+                    "type": "string"
+                  },
+                  "decision": {
+                    "enum": ["iterate", "remove"]
+                  }
+                },
+                "required": ["run", "slug", "decision"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attempts": {
+            "type": "number"
+          },
+          "lastCheck": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "attempt": {
+                    "type": "number"
+                  },
+                  "passed": {
+                    "type": "boolean"
+                  },
+                  "tree": {
+                    "type": "string"
+                  },
+                  "after": {
+                    "type": "string"
+                  },
+                  "checks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "passed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["name", "passed"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "criteria": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "text": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "enum": ["passed", "failed", "not run", "unverified", "person"]
+                            },
+                            "evidence": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["text", "status", "evidence"],
+                          "additionalProperties": false
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": ["attempt", "passed", "tree", "checks", "criteria"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from": {
+            "type": "object",
+            "properties": {
+              "run": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              }
+            },
+            "required": ["run", "slug"],
+            "additionalProperties": false
+          },
+          "kind": {
+            "enum": ["initiative", "problem", "change", "question"]
+          },
+          "issue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lesson": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "finding": {
+                    "type": "string"
+                  },
+                  "runs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": ["id", "finding", "runs"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slices": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "slug": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "enum": [
+                        "feat",
+                        "fix",
+                        "refactor",
+                        "perf",
+                        "docs",
+                        "test",
+                        "build",
+                        "ci",
+                        "chore"
+                      ]
+                    },
+                    "delivers": {
+                      "type": "string"
+                    },
+                    "after": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "measures": {
+                      "const": true
+                    }
+                  },
+                  "required": ["slug", "type", "delivers"],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "workType": {
+            "enum": ["feat", "fix", "refactor", "perf", "docs", "test", "build", "ci", "chore"]
+          },
+          "partOf": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "run": {
+                    "type": "string"
+                  },
+                  "slug": {
+                    "type": "string"
+                  }
+                },
+                "required": ["run", "slug"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "specHash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "research": {
+            "type": "object",
+            "properties": {
+              "question": {
+                "type": "string"
+              },
+              "budget": {
+                "type": "number"
+              },
+              "spent": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["question", "budget", "spent"],
+            "additionalProperties": false
+          },
+          "planBudget": {
+            "type": "object",
+            "properties": {
+              "budget": {
+                "type": "number"
+              },
+              "spent": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "explored": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "writing": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["budget", "spent"],
+            "additionalProperties": false
+          },
+          "frame": {
+            "type": "object",
+            "properties": {
+              "decision": {
+                "enum": ["go", "hold", "drop"]
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": ["decision", "note"],
+            "additionalProperties": false
+          },
+          "unheard": {
+            "const": true
+          },
+          "preparing": {
+            "type": "object",
+            "properties": {
+              "branch": {
+                "type": "string"
+              },
+              "worktree": {
+                "type": "string"
+              },
+              "base": {
+                "type": "string"
+              },
+              "pid": {
+                "type": "number"
+              }
+            },
+            "required": ["branch", "worktree", "base"],
+            "additionalProperties": false
+          },
+          "setupCommits": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "attempt": {
+                  "type": "number"
+                },
+                "passed": {
+                  "type": "boolean"
+                },
+                "failing": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "followUp": {
+                  "type": "number"
+                },
+                "failedEvidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": ["attempt", "passed", "failing", "followUp"],
+              "additionalProperties": false
+            }
+          },
+          "followUp": {
+            "type": "number"
+          },
+          "updates": {
+            "type": "number"
+          },
+          "merging": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "base": {
+                    "type": "string"
+                  },
+                  "conflicts": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": ["base", "conflicts"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notesRetired": {
+            "type": "string"
+          },
+          "buildCommits": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "committedTree": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pr": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string"
+                  },
+                  "number": {
+                    "type": "number"
+                  },
+                  "head": {
+                    "type": "string"
+                  }
+                },
+                "required": ["url", "number"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "merge": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "commit": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "string"
+                  },
+                  "confirmed": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "head": {
+                    "type": "string"
+                  }
+                },
+                "required": ["commit", "at"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unrehearsed": {
+            "enum": ["protected", "no preview", "no origin"]
+          },
+          "dropReason": {
+            "type": "string"
+          },
+          "buildStartedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastSession": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "client": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": ["client", "id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "phase": {
+            "enum": [
+              "go",
+              "researching",
+              "briefed",
+              "framing",
+              "on hold",
+              "planning",
+              "approved",
+              "building",
+              "blocked",
+              "committed",
+              "in review",
+              "released",
+              "learned",
+              "closed",
+              "dropped",
+              "missing",
+              "done"
+            ]
+          },
+          "replaced": {
+            "const": true
+          },
+          "conflicting": {
+            "const": true
+          },
+          "sessionReason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "branch",
+          "base",
+          "worktree",
+          "limit",
+          "repo",
+          "approvals",
+          "verify",
+          "baseline",
+          "learned",
+          "commit",
+          "after",
+          "attempts",
+          "lastCheck",
+          "kind",
+          "issue",
+          "lesson",
+          "slices",
+          "workType",
+          "partOf",
+          "why",
+          "specHash",
+          "id",
+          "setupCommits",
+          "history",
+          "followUp",
+          "updates",
+          "merging",
+          "notes",
+          "buildCommits",
+          "committedTree",
+          "pr",
+          "merge",
+          "buildStartedAt",
+          "lastSession",
+          "updatedAt",
+          "phase"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "invalidEvents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": "string"
+          },
+          "line": {
+            "type": "number"
+          }
+        },
+        "required": ["run", "line"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["schema", "scope", "runs"],
+  "additionalProperties": false
+}

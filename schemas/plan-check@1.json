@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/plan-check@1",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/plan-check@1"
+        },
+        "run": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "approve": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "goal": {
+                  "type": "string"
+                },
+                "criteria": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "assumptions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "questions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": ["file", "goal", "criteria", "assumptions", "questions"],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "next": {
+          "type": "string"
+        },
+        "exploring": {
+          "type": "number"
+        },
+        "writing": {
+          "type": "number"
+        },
+        "spent": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "budget": {
+          "type": "number"
+        },
+        "standing": {
+          "enum": ["unknown", "under", "near", "over"]
+        }
+      },
+      "required": [
+        "schema",
+        "run",
+        "slug",
+        "approve",
+        "next",
+        "exploring",
+        "writing",
+        "spent",
+        "budget",
+        "standing"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/plan-check@1"
+        },
+        "run": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "next": {
+          "type": "string"
+        },
+        "approve": {
+          "type": "object",
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "goal": {
+              "type": "string"
+            },
+            "criteria": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "assumptions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "questions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": ["file", "goal", "criteria", "assumptions", "questions"],
+          "additionalProperties": false
+        },
+        "reason": {
+          "type": "string"
+        },
+        "spent": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "budget": {
+          "type": "number"
+        },
+        "standing": {
+          "enum": ["unknown", "under", "near", "over"]
+        }
+      },
+      "required": ["schema", "run", "slug", "next", "spent", "budget", "standing"],
+      "additionalProperties": false
+    }
+  ]
+}

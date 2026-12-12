@@ -1,0 +1,290 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/doctor@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/doctor@1"
+    },
+    "leftoverWorktrees": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "command": {
+            "type": "string"
+          },
+          "clean": {
+            "type": "string"
+          },
+          "uncommitted": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["path", "command"],
+        "additionalProperties": false
+      }
+    },
+    "client": {
+      "type": "object",
+      "properties": {
+        "installation": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "required": ["name", "ok", "detail"],
+            "additionalProperties": false
+          }
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "invocation": {
+          "type": "string"
+        },
+        "guidance": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "present": {
+                "type": "boolean"
+              }
+            },
+            "required": ["file", "present"],
+            "additionalProperties": false
+          }
+        },
+        "session": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "reason": {
+                  "type": "string"
+                },
+                "ignored": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "client": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["client", "id"],
+                    "additionalProperties": false
+                  }
+                },
+                "client": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": ["reason", "ignored", "client", "id"],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "records": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string"
+                }
+              },
+              "required": ["state"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string"
+                },
+                "entries": {
+                  "type": "number"
+                },
+                "lastAt": {
+                  "type": "string"
+                }
+              },
+              "required": ["state", "entries"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "installation",
+        "id",
+        "label",
+        "invocation",
+        "guidance",
+        "session",
+        "records",
+        "permissions"
+      ],
+      "additionalProperties": false
+    },
+    "session": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ignored": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "variables": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "client": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": ["variables", "client", "id"],
+                "additionalProperties": false
+              }
+            },
+            "reason": {
+              "type": "string"
+            },
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["ignored", "reason", "client", "id"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ignored": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "variables": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "client": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": ["variables", "client", "id"],
+                "additionalProperties": false
+              }
+            },
+            "client": {
+              "type": "null"
+            },
+            "id": {
+              "type": "null"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": ["ignored", "client", "id", "reason"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": ["name", "ok", "detail"],
+        "additionalProperties": false
+      }
+    },
+    "invalidEvents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": "string"
+          },
+          "line": {
+            "type": "number"
+          }
+        },
+        "required": ["run", "line"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["schema", "ok", "findings"],
+  "additionalProperties": false
+}

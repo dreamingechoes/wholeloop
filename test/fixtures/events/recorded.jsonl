@@ -1,0 +1,31 @@
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"plan.started","slug":"trim-titles"}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"plan.approved","hash":"old"}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"build.started","branch":"fix/trim-titles","base":"a","limit":3}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"check.recorded","attempt":1,"passed":true,"tree":"b","checks":[{"name":"test","passed":true}]}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"build.committed","commit":"c"}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"pr.opened","number":7,"url":"https://github.com/example/fixture/pull/7"}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"check.baseline","commit":"a","tree":"a","passed":true,"checks":[{"name":"test","passed":true,"command":"node --test"}]}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"pr.ready","number":7,"url":"https://github.com/example/fixture/pull/7"}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"build.reopened"}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"build.preparing","branch":"fix/trim-titles","worktree":".wholeloop/worktrees/trim-titles","base":"a"}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"build.preparation-cleared"}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"build.updating","base":"d","conflicts":["titles.js"]}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"pr.updated","number":7,"url":"https://github.com/example/fixture/pull/7","commit":"e"}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"pr.closed","number":7,"url":"https://github.com/example/fixture/pull/7"}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"pr.merged","number":7,"url":"https://github.com/example/fixture/pull/7","commit":"f","mergedAt":"2026-12-01T10:00:00.000Z"}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"build.noted","note":"The check needed an assertion."}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"notes.retired","reason":"The assertion is in place."}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"learn.checked"}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"learn.recorded","decision":"keep","success":[{"text":"Titles stay readable","status":"passed","evidence":"command exited 0"}]}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"learn.recorded","decision":"iterate","note":"One page needs work.","success":[{"text":"Titles stay readable","status":"passed","evidence":"command exited 0"}],"heard":"yes","deployment":{"commit":"f","state":"completed","contexts":["preview"]}}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"success.rehearsed","head":"e","preview":"https://preview.example.invalid","success":[{"text":"Titles stay readable","status":"passed","evidence":"command exited 0","line":"- [ ] Titles stay readable"}]}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"rehearse.refused","reason":"protected"}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"run.dropped","reason":"The direction changed."}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"discover.started","slug":"card-usage","question":"Which cards are used?","budget":30000}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"discover.checked","spent":null,"budget":30000}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"discover.finished","spent":300,"budget":30000}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"frame.started","slug":"old-cards","problem":"Old cards linger."}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"frame.decided","decision":"go","note":"The old styles are in use."}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"plan.checked","spent":800,"budget":10000}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"plan.checked","spent":900,"budget":10000,"writeAt":0.5,"written":true}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"plan.approved","hash":"new","slices":[{"slug":"replace-cards","type":"fix","delivers":"Update the archive.","after":[],"measures":true}],"by":"person","heard":"yes","spent":900,"budget":10000,"exploring":800,"writing":100}

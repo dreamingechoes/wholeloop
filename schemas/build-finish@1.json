@@ -1,0 +1,248 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/build-finish@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/build-finish@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "skill": {
+      "type": "string"
+    },
+    "args": {
+      "type": "string"
+    },
+    "passed": {
+      "type": "boolean"
+    },
+    "next": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "changedSinceCheck": {
+      "type": "boolean"
+    },
+    "addedSinceCheck": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "attempts": {
+      "type": "number"
+    },
+    "limit": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "lastCheck": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "attempt": {
+              "type": "number"
+            },
+            "passed": {
+              "type": "boolean"
+            },
+            "tree": {
+              "type": "string"
+            },
+            "after": {
+              "type": "string"
+            },
+            "checks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "passed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["name", "passed"],
+                "additionalProperties": false
+              }
+            },
+            "criteria": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": ["passed", "failed", "not run", "unverified", "person"]
+                      },
+                      "evidence": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["text", "status", "evidence"],
+                    "additionalProperties": false
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": ["attempt", "passed", "tree", "checks", "criteria"],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["passed", "failed", "not run", "unverified", "person"]
+          },
+          "evidence": {
+            "type": "string"
+          }
+        },
+        "required": ["text", "status", "evidence"],
+        "additionalProperties": false
+      }
+    },
+    "diffStat": {
+      "type": "string"
+    },
+    "changeFile": {
+      "type": "string"
+    },
+    "committed": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "insertions": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deletions": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["path", "status", "insertions", "deletions"],
+        "additionalProperties": false
+      }
+    },
+    "attention": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": ["path", "reason"],
+        "additionalProperties": false
+      }
+    },
+    "otherCommits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "sha": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": ["sha", "subject"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema",
+    "run",
+    "slug",
+    "passed",
+    "next",
+    "changedSinceCheck",
+    "addedSinceCheck",
+    "attempts",
+    "limit",
+    "lastCheck",
+    "criteria",
+    "diffStat",
+    "changeFile",
+    "committed",
+    "files",
+    "attention",
+    "otherCommits"
+  ],
+  "additionalProperties": false
+}

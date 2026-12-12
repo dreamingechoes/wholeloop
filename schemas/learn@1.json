@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/learn@1",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/learn@1"
+        },
+        "run": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "commented": {
+          "type": "boolean"
+        },
+        "success": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "status": {
+                "enum": ["passed", "failed", "not run", "unverified", "person"]
+              },
+              "evidence": {
+                "type": "string"
+              },
+              "line": {
+                "type": "string"
+              }
+            },
+            "required": ["text", "status", "evidence"],
+            "additionalProperties": false
+          }
+        },
+        "decision": {
+          "type": "null"
+        },
+        "note": {
+          "type": "null"
+        },
+        "rehearsed": {
+          "const": true
+        },
+        "preview": {
+          "type": "object",
+          "properties": {
+            "head": {
+              "type": "string"
+            },
+            "origin": {
+              "type": "string"
+            }
+          },
+          "required": ["head", "origin"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["schema", "run", "slug", "success", "decision", "note", "rehearsed", "preview"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/learn@1"
+        },
+        "run": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "confirmed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "replaces": {
+          "type": "object",
+          "properties": {
+            "decision": {
+              "type": "string"
+            },
+            "note": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": ["decision", "note"],
+          "additionalProperties": false
+        },
+        "heard": {
+          "enum": ["yes", "unknown", "no session"]
+        },
+        "success": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "status": {
+                "enum": ["passed", "failed", "not run", "unverified", "person"]
+              },
+              "evidence": {
+                "type": "string"
+              },
+              "line": {
+                "type": "string"
+              }
+            },
+            "required": ["text", "status", "evidence"],
+            "additionalProperties": false
+          }
+        },
+        "decision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": ["schema", "run", "slug", "success", "decision", "note"],
+      "additionalProperties": false
+    }
+  ]
+}

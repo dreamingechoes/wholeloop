@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/check@1",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/check@1"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "durationMs": {
+          "type": "number"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "command": {
+                "type": "string"
+              },
+              "exitCode": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "durationMs": {
+                "type": "number"
+              },
+              "timedOut": {
+                "type": "boolean"
+              },
+              "summary": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": ["name", "command", "exitCode", "durationMs", "timedOut", "summary"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["schema", "passed", "durationMs", "checks"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/check@1"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "durationMs": {
+          "type": "number"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "command": {
+                "type": "string"
+              },
+              "exitCode": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "durationMs": {
+                "type": "number"
+              },
+              "timedOut": {
+                "type": "boolean"
+              },
+              "summary": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": ["name", "command", "exitCode", "durationMs", "timedOut", "summary"],
+            "additionalProperties": false
+          }
+        },
+        "changedByChecks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ignoredButTracked": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "format": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string"
+            },
+            "exitCode": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "changed": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": ["command", "exitCode", "changed"],
+          "additionalProperties": false
+        },
+        "criteria": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "status": {
+                "enum": ["passed", "failed", "not run", "unverified", "person"]
+              },
+              "evidence": {
+                "type": "string"
+              }
+            },
+            "required": ["text", "status", "evidence"],
+            "additionalProperties": false
+          }
+        },
+        "attempt": {
+          "type": "number"
+        },
+        "limit": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": ["schema", "passed", "durationMs", "checks", "criteria", "attempt", "limit"],
+      "additionalProperties": false
+    }
+  ]
+}

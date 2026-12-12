@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/build-commit@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/build-commit@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "commit": {
+      "type": "string"
+    },
+    "recovered": {
+      "type": "boolean"
+    },
+    "hooks": {
+      "type": "array",
+      "items": {
+        "enum": ["pre-commit", "commit-msg"]
+      }
+    }
+  },
+  "required": ["schema", "run", "slug", "commit", "recovered", "hooks"],
+  "additionalProperties": false
+}

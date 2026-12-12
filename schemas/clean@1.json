@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/clean@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/clean@1"
+    },
+    "removed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": ["branch", "worktree"]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["kind", "name"],
+        "additionalProperties": false
+      }
+    },
+    "kept": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "commits": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kind": {
+            "enum": ["branch", "worktree"]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["reason", "kind", "name"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["schema", "removed", "kept"],
+  "additionalProperties": false
+}

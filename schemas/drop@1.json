@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/drop@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/drop@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "cleanup": {
+      "type": "object",
+      "properties": {
+        "deleteRemoteBranch": {
+          "type": "string"
+        },
+        "closeDraft": {
+          "type": "string"
+        },
+        "clean": {
+          "type": "string"
+        },
+        "deleteLocalBranch": {
+          "type": "string"
+        },
+        "switchBranch": {
+          "type": "string"
+        },
+        "removeWorktree": {
+          "type": "string"
+        },
+        "uncommitted": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["uncommitted"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["schema", "run", "slug", "reason", "cleanup"],
+  "additionalProperties": false
+}

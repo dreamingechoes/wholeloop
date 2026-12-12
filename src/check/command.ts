@@ -72,7 +72,7 @@ export function formatReport(report: CheckReport): string {
   return lines.join('\n')
 }
 
-export function reportJson(report: CheckReport): Record<string, unknown> {
+export function reportJson(report: CheckReport) {
   return {
     passed: report.passed,
     durationMs: report.durationMs,

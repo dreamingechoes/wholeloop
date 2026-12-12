@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/frame-start@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/frame-start@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "from": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "brief"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "question": {
+          "type": "string"
+        },
+        "answer": {
+          "type": "string"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unknowns": {
+          "type": "string"
+        }
+      },
+      "required": ["kind", "slug", "question", "answer", "findings", "unknowns"],
+      "additionalProperties": false
+    },
+    "problem": {
+      "type": "string"
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "enum": ["Problem", "Owner", "Evidence", "Unknowns", "Success measure"]
+      }
+    },
+    "guidance": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": ["schema", "run", "slug", "problem", "sections", "guidance"],
+  "additionalProperties": false
+}

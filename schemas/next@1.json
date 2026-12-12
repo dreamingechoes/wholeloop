@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/next@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/next@1"
+    },
+    "elsewhere": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "skill": {
+            "type": "string"
+          },
+          "args": {
+            "type": "string"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "command": {
+            "type": "string"
+          }
+        },
+        "required": ["slug", "command"],
+        "additionalProperties": false
+      }
+    },
+    "also": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "skill": {
+            "type": "string"
+          },
+          "args": {
+            "type": "string"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "command": {
+            "type": "string"
+          }
+        },
+        "required": ["slug", "command"],
+        "additionalProperties": false
+      }
+    },
+    "more": {
+      "type": "number"
+    },
+    "followNow": {
+      "type": "boolean"
+    },
+    "kind": {
+      "enum": ["build", "slice", "idea", "frame", "pr", "discover", "plan", "release", "learn"]
+    },
+    "slug": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "text": {
+      "type": "string"
+    },
+    "command": {
+      "type": "string"
+    },
+    "skill": {
+      "type": "string"
+    },
+    "args": {
+      "type": "string"
+    },
+    "otherSession": {
+      "const": true
+    }
+  },
+  "required": ["schema", "more", "followNow", "kind", "slug", "text", "command"],
+  "additionalProperties": false
+}

@@ -1,0 +1,687 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/cost@1",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/cost@1"
+        },
+        "run": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "tokens": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "output": {
+                        "type": "number"
+                      },
+                      "input": {
+                        "type": "number"
+                      },
+                      "cacheWrite": {
+                        "type": "number"
+                      },
+                      "cacheRead": {
+                        "type": "number"
+                      }
+                    },
+                    "required": ["output", "input", "cacheWrite", "cacheRead"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "seconds": {
+                "type": "number"
+              },
+              "activeSeconds": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "messages": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "toolCalls": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "subagents": {
+                "type": "object",
+                "properties": {
+                  "threads": {
+                    "type": "number"
+                  },
+                  "tokens": {
+                    "type": "object",
+                    "properties": {
+                      "output": {
+                        "type": "number"
+                      },
+                      "input": {
+                        "type": "number"
+                      },
+                      "cacheWrite": {
+                        "type": "number"
+                      },
+                      "cacheRead": {
+                        "type": "number"
+                      }
+                    },
+                    "required": ["output", "input", "cacheWrite", "cacheRead"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["threads", "tokens"],
+                "additionalProperties": false
+              },
+              "step": {
+                "type": "string"
+              },
+              "number": {
+                "type": "number"
+              },
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "source": {
+                "enum": ["none", "recorded", "found"]
+              },
+              "sessions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "client": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["client", "id"],
+                  "additionalProperties": false
+                }
+              },
+              "sharedTurn": {
+                "const": true
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "tokens",
+              "seconds",
+              "activeSeconds",
+              "messages",
+              "toolCalls",
+              "step",
+              "from",
+              "to",
+              "source",
+              "sessions",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "total": {
+          "type": "object",
+          "properties": {
+            "tokens": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "output": {
+                      "type": "number"
+                    },
+                    "input": {
+                      "type": "number"
+                    },
+                    "cacheWrite": {
+                      "type": "number"
+                    },
+                    "cacheRead": {
+                      "type": "number"
+                    }
+                  },
+                  "required": ["output", "input", "cacheWrite", "cacheRead"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "seconds": {
+              "type": "number"
+            },
+            "activeSeconds": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "messages": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "toolCalls": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "subagents": {
+              "type": "object",
+              "properties": {
+                "threads": {
+                  "type": "number"
+                },
+                "tokens": {
+                  "type": "object",
+                  "properties": {
+                    "output": {
+                      "type": "number"
+                    },
+                    "input": {
+                      "type": "number"
+                    },
+                    "cacheWrite": {
+                      "type": "number"
+                    },
+                    "cacheRead": {
+                      "type": "number"
+                    }
+                  },
+                  "required": ["output", "input", "cacheWrite", "cacheRead"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["threads", "tokens"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["tokens", "seconds", "activeSeconds", "messages", "toolCalls"],
+          "additionalProperties": false
+        },
+        "dropped": {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": ["reason"],
+          "additionalProperties": false
+        },
+        "between": {
+          "type": "object",
+          "properties": {
+            "turns": {
+              "type": "number"
+            },
+            "outputTokens": {
+              "type": "number"
+            }
+          },
+          "required": ["turns", "outputTokens"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["schema", "run", "slug", "steps", "total", "between"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/cost@1"
+        },
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "run": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "tokens": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "output": {
+                              "type": "number"
+                            },
+                            "input": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            }
+                          },
+                          "required": ["output", "input", "cacheWrite", "cacheRead"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "seconds": {
+                      "type": "number"
+                    },
+                    "activeSeconds": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "messages": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "toolCalls": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "subagents": {
+                      "type": "object",
+                      "properties": {
+                        "threads": {
+                          "type": "number"
+                        },
+                        "tokens": {
+                          "type": "object",
+                          "properties": {
+                            "output": {
+                              "type": "number"
+                            },
+                            "input": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            }
+                          },
+                          "required": ["output", "input", "cacheWrite", "cacheRead"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["threads", "tokens"],
+                      "additionalProperties": false
+                    },
+                    "step": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": "number"
+                    },
+                    "from": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "enum": ["none", "recorded", "found"]
+                    },
+                    "sessions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "client": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["client", "id"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "sharedTurn": {
+                      "const": true
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "tokens",
+                    "seconds",
+                    "activeSeconds",
+                    "messages",
+                    "toolCalls",
+                    "step",
+                    "from",
+                    "to",
+                    "source",
+                    "sessions",
+                    "reason"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "total": {
+                "type": "object",
+                "properties": {
+                  "tokens": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "output": {
+                            "type": "number"
+                          },
+                          "input": {
+                            "type": "number"
+                          },
+                          "cacheWrite": {
+                            "type": "number"
+                          },
+                          "cacheRead": {
+                            "type": "number"
+                          }
+                        },
+                        "required": ["output", "input", "cacheWrite", "cacheRead"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "seconds": {
+                    "type": "number"
+                  },
+                  "activeSeconds": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "messages": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "toolCalls": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "subagents": {
+                    "type": "object",
+                    "properties": {
+                      "threads": {
+                        "type": "number"
+                      },
+                      "tokens": {
+                        "type": "object",
+                        "properties": {
+                          "output": {
+                            "type": "number"
+                          },
+                          "input": {
+                            "type": "number"
+                          },
+                          "cacheWrite": {
+                            "type": "number"
+                          },
+                          "cacheRead": {
+                            "type": "number"
+                          }
+                        },
+                        "required": ["output", "input", "cacheWrite", "cacheRead"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": ["threads", "tokens"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["tokens", "seconds", "activeSeconds", "messages", "toolCalls"],
+                "additionalProperties": false
+              },
+              "dropped": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": ["reason"],
+                "additionalProperties": false
+              },
+              "between": {
+                "type": "object",
+                "properties": {
+                  "turns": {
+                    "type": "number"
+                  },
+                  "outputTokens": {
+                    "type": "number"
+                  }
+                },
+                "required": ["turns", "outputTokens"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["run", "slug", "steps", "total", "between"],
+            "additionalProperties": false
+          }
+        },
+        "total": {
+          "type": "object",
+          "properties": {
+            "tokens": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "output": {
+                      "type": "number"
+                    },
+                    "input": {
+                      "type": "number"
+                    },
+                    "cacheWrite": {
+                      "type": "number"
+                    },
+                    "cacheRead": {
+                      "type": "number"
+                    }
+                  },
+                  "required": ["output", "input", "cacheWrite", "cacheRead"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "seconds": {
+              "type": "number"
+            },
+            "activeSeconds": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "messages": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "toolCalls": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "subagents": {
+              "type": "object",
+              "properties": {
+                "threads": {
+                  "type": "number"
+                },
+                "tokens": {
+                  "type": "object",
+                  "properties": {
+                    "output": {
+                      "type": "number"
+                    },
+                    "input": {
+                      "type": "number"
+                    },
+                    "cacheWrite": {
+                      "type": "number"
+                    },
+                    "cacheRead": {
+                      "type": "number"
+                    }
+                  },
+                  "required": ["output", "input", "cacheWrite", "cacheRead"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["threads", "tokens"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["tokens", "seconds", "activeSeconds", "messages", "toolCalls"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["schema", "runs", "total"],
+      "additionalProperties": false
+    }
+  ]
+}

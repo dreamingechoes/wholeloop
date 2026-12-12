@@ -26,8 +26,8 @@ or ask.
    slice and merged count `wl learn` prints.
 
 2. Show the person the results. For each check that is theirs, say what to look at, in the
-   words the spec used. Weigh the recorded reviewer confirmations with the Success checks, and
-   treat confirmed criteria as reviewed. Help read evidence without guessing numbers.
+   words the spec used. Treat recorded reviewer confirmations as reviewed. If `wl status` reports
+   an invalid event, relay its run and line and weigh the remaining record with the Success checks.
 
 3. Ask the person to decide, with a sentence on why:
    - **keep**: the change did what it was meant to;

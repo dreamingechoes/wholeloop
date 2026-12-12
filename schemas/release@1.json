@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/release@1",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/release@1"
+        },
+        "run": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "closed": {
+          "const": true
+        }
+      },
+      "required": ["schema", "run", "slug", "url", "closed"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/release@1"
+        },
+        "run": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "skill": {
+          "type": "string"
+        },
+        "args": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "merge": {
+          "type": "object",
+          "properties": {
+            "commit": {
+              "type": "string"
+            },
+            "at": {
+              "type": "string"
+            }
+          },
+          "required": ["commit", "at"],
+          "additionalProperties": false
+        },
+        "deployment": {
+          "type": "object",
+          "properties": {
+            "commit": {
+              "type": "string"
+            },
+            "state": {
+              "enum": ["unknown", "failed", "absent", "pending", "completed"]
+            },
+            "contexts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": ["commit", "state", "contexts"],
+          "additionalProperties": false
+        },
+        "confirmed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unconfirmed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["text", "reason"],
+            "additionalProperties": false
+          }
+        },
+        "repository": {
+          "type": "object",
+          "properties": {
+            "clean": {
+              "type": "string"
+            },
+            "onMergedBranch": {
+              "type": "boolean"
+            },
+            "behind": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "remoteBranch": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "localBranch": {
+              "anyOf": [
+                {
+                  "enum": ["merged", "ahead"]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": ["onMergedBranch", "behind", "remoteBranch", "localBranch"],
+          "additionalProperties": false
+        },
+        "notes": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "run",
+        "slug",
+        "url",
+        "merge",
+        "deployment",
+        "confirmed",
+        "unconfirmed",
+        "repository",
+        "notes"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

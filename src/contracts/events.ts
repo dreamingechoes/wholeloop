@@ -1,0 +1,178 @@
+// Recorded events are the source of truth for projection. Optional fields keep older logs readable.
+
+import type { Shape } from './schema.js'
+import {
+  array,
+  boolean,
+  literal,
+  nullable,
+  number,
+  object,
+  oneOf,
+  optional,
+  string,
+  union,
+} from './schema.js'
+import {
+  adoptedLesson,
+  afterRun,
+  baselineCheck,
+  checkResult,
+  clientSession,
+  criterionResult,
+  deployment,
+  frameDecision,
+  heard,
+  learnDecision,
+  rehearsalGap,
+  rehearsalResult,
+  runLink,
+  slice,
+  strings,
+  workType,
+  worktreeSetup,
+} from './shared.js'
+
+export const eventSchemaName = 'wholeloop/event@1'
+
+function event<const T extends string, const F extends Shape>(type: T, fields: F) {
+  return object({
+    schema: literal(eventSchemaName),
+    at: string,
+    run: string,
+    repo: string,
+    session: optional(clientSession),
+    type: literal(type),
+    ...fields,
+  })
+}
+
+export const eventSchema = union(
+  event('discover.started', { slug: string, question: string, budget: number }),
+  event('discover.checked', { spent: nullable(number), budget: number }),
+  event('discover.finished', { spent: nullable(number), budget: number }),
+  // A frame may take its evidence from an earlier brief (#256).
+  event('frame.started', { slug: string, problem: string, from: optional(runLink) }),
+  event('frame.decided', {
+    decision: frameDecision,
+    note: string,
+    heard: optional(heard),
+  }),
+  // Older plans recorded only the slug. Naming, links and budgets were added later.
+  event('plan.started', {
+    slug: string,
+    idea: optional(string),
+    workType: optional(workType),
+    issue: optional(nullable(number)),
+    after: optional(afterRun),
+    lesson: optional(adoptedLesson),
+    kind: optional(literal('initiative')),
+    partOf: optional(runLink),
+    from: optional(runLink),
+    budget: optional(number),
+  }),
+  // The check before the spec exists separates exploring from writing (#283).
+  event('plan.checked', {
+    spent: nullable(number),
+    budget: number,
+    writeAt: optional(number),
+    written: optional(boolean),
+  }),
+  // A revision confined to Success preserves the in-review build and its proof (#235).
+  event('plan.approved', {
+    hash: string,
+    workType: optional(workType),
+    issue: optional(nullable(number)),
+    slices: optional(array(slice)),
+    successOnly: optional(literal(true)),
+    by: optional(oneOf('person', 'agent')),
+    heard: optional(heard),
+    spent: optional(nullable(number)),
+    budget: optional(number),
+    exploring: optional(nullable(number)),
+    writing: optional(nullable(number)),
+  }),
+  // Write the preparation before Git creates either part of a first worktree (#215).
+  event('build.preparing', {
+    branch: string,
+    worktree: string,
+    base: string,
+    pid: optional(number),
+  }),
+  event('build.preparation-cleared', {}),
+  event('build.started', {
+    branch: string,
+    base: string,
+    limit: number,
+    setupCommit: optional(string),
+    approvals: optional(string),
+    verify: optional(string),
+    worktree: optional(string),
+    setup: optional(worktreeSetup),
+  }),
+  // A check can leave a different tree, for example when it rewrites tracked output (#284).
+  event('check.recorded', {
+    attempt: number,
+    passed: boolean,
+    tree: string,
+    after: optional(string),
+    checks: array(checkResult),
+    criteria: optional(array(criterionResult)),
+  }),
+  // The original timestamp survives when a check for the same tree is reused.
+  event('check.baseline', {
+    checkedAt: optional(string),
+    commit: string,
+    tree: string,
+    passed: boolean,
+    checks: array(baselineCheck),
+  }),
+  // A reworded commit keeps its tree, which is what identifies the checked build (#31).
+  event('build.committed', {
+    commit: string,
+    tree: optional(string),
+    reworded: optional(boolean),
+    why: optional(string),
+    hooks: optional(strings),
+  }),
+  event('build.noted', { note: string }),
+  event('notes.retired', { reason: string }),
+  event('pr.opened', { url: string, number: number }),
+  event('pr.ready', { url: string, number: number }),
+  // Follow-ups count their attempts afresh (#83).
+  event('build.reopened', { limit: optional(number), update: optional(literal(true)) }),
+  // The merge stays uncommitted until the build checks its result (#247).
+  event('build.updating', { base: string, conflicts: strings }),
+  event('pr.updated', { url: string, number: number, commit: string }),
+  event('pr.closed', { url: string, number: number }),
+  event('run.dropped', { reason: string }),
+  // A squash merge may have a different commit from the head the reviewer saw (#207).
+  event('pr.merged', {
+    url: string,
+    number: number,
+    commit: string,
+    mergedAt: string,
+    head: optional(string),
+    confirmed: optional(strings),
+  }),
+  // Success checks count in the learn step, even before a decision is given (#153).
+  event('learn.checked', {}),
+  event('success.rehearsed', {
+    head: string,
+    preview: string,
+    success: array(rehearsalResult),
+  }),
+  // Keep the refusal visible independently of what the session reports (#257).
+  event('rehearse.refused', {
+    reason: rehearsalGap,
+    head: optional(nullable(string)),
+    commented: optional(boolean),
+  }),
+  event('learn.recorded', {
+    decision: learnDecision,
+    note: optional(string),
+    success: array(criterionResult),
+    deployment: optional(deployment),
+    heard: optional(heard),
+  }),
+)

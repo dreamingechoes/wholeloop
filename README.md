@@ -465,6 +465,25 @@ Run `wl doctor <client>` to check one installation, see its skill prompt and gui
 verify that the current session can be read for the cost report. It also shows the client's
 permission notes when available.
 
+## JSON contracts
+
+Commands with `--json` print one object, identified by its `schema` field, such as
+`wholeloop/status@1` or `wholeloop/error@1`. The package ships the matching JSON Schemas
+under [`schemas/`](schemas/), one file per versioned name. A schema describes every field
+that version can emit, including which ones may be absent.
+
+Adding an optional field keeps the version. Removing or renaming a field, or changing its
+type or meaning, requires the next version. A command may offer both versions for one
+release when a consumer needs time to switch. Readers can ignore optional fields introduced
+after the schema copy they use.
+
+The event log uses `wholeloop/event@1`. If a line fails validation, it is skipped during
+projection. `wl status` and `wl doctor` report the run and line, also under `invalidEvents`
+in JSON. An incomplete final line from an interrupted append is tolerated.
+
+Run `npm run schemas` after changing a contract. The gate checks the published files against
+their declarations and compares them with committed versions.
+
 ## Development
 
 ```sh

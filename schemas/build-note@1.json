@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/build-note@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/build-note@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string"
+    }
+  },
+  "required": ["schema", "run", "slug", "note"],
+  "additionalProperties": false
+}

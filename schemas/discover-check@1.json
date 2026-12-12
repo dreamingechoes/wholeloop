@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/discover-check@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/discover-check@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "next": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "spent": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "budget": {
+      "type": "number"
+    },
+    "standing": {
+      "enum": ["unknown", "under", "near", "over"]
+    }
+  },
+  "required": ["schema", "run", "slug", "next", "spent", "budget", "standing"],
+  "additionalProperties": false
+}
