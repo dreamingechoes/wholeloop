@@ -1,6 +1,6 @@
 // wl plan start | approve: create a spec for an idea and record the person's approval (#9).
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, relative } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import { describeBaseline } from '../build/baseline.js'
 import { requireActiveRun } from '../build/context.js'
@@ -64,6 +64,7 @@ import {
   slugProblem,
   typeProblem,
 } from './naming.js'
+import { hasPrd, PRD_DRAFT_HASH, prdDraft, prdProblems, slicePrd, slicePrdLines } from './prd.js'
 import { revisionProblems, sliceChanges } from './revise-initiative.js'
 import {
   approvalProblems,
@@ -75,7 +76,7 @@ import {
 import { initiativePath, specPath, WORK_DIR, workDir } from './workspace.js'
 
 const START_USAGE =
-  'wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--from <problem>|<brief>] [--after <slug>] [--lesson <id>] [--in <initiative>] "<idea>" [--json]'
+  'wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--from <problem>|<brief>] [--after <slug>] [--lesson <id>] [--in <initiative>] [--prd <path>] "<idea>" [--json]'
 const USAGE = `${START_USAGE} | ${CHECK_USAGE} | wl plan approve <slug> [--json]`
 
 async function start(args: string[], io: Io): Promise<number> {
@@ -88,6 +89,7 @@ async function start(args: string[], io: Io): Promise<number> {
       lesson: { type: 'string' },
       in: { type: 'string' },
       from: { type: 'string' },
+      prd: { type: 'string' },
       json: { type: 'boolean' },
     },
     START_USAGE,
@@ -103,6 +105,8 @@ async function start(args: string[], io: Io): Promise<number> {
       START_USAGE,
     )
   if (values.type === 'initiative') return startInitiative(values, positionals, io)
+  if (values.prd !== undefined)
+    throw usageError('--prd imports a document for --type initiative.', START_USAGE)
   const [slug = '', ...words] = positionals
   const idea = words.join(' ').trim()
   const badSlug = slugProblem(slug)
@@ -116,6 +120,7 @@ async function start(args: string[], io: Io): Promise<number> {
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
   const slice = values.in === undefined ? null : sliceToStart(store, root, values.in, slug)
+  const prd = slice ? approvedSlicePrd(store, slice.initiative, slice.slice) : null
   if (slice && values.type !== undefined && values.type !== slice.slice.type)
     throw usageError(
       `${values.in} lists ${slug} as ${slice.slice.type}: drop --type or use --type ${slice.slice.type}.`,
@@ -228,7 +233,7 @@ async function start(args: string[], io: Io): Promise<number> {
       issueProblem: read && 'problem' in read ? read.problem : null,
       after: earlier ? { ...earlier.after, note: earlier.note } : null,
       lesson: adopted,
-      ...fromPayload(framed, brief),
+      ...(prd ? { prd } : fromPayload(framed, brief)),
       proposeSuccess: workType === 'feat' || framed !== null,
       lessons,
       keptChecks: kept,
@@ -254,7 +259,8 @@ async function start(args: string[], io: Io): Promise<number> {
         : []),
       ...(earlier ? [describeAfter(earlier.after, earlier.note)] : []),
       ...(adopted ? [`Adopts lesson: ${adopted.finding} (${adopted.runs.join(', ')})`] : []),
-      ...(framed
+      ...(prd ? slicePrdLines(prd) : []),
+      ...(framed && !prd
         ? framedLines(
             framed,
             'change',
@@ -267,7 +273,9 @@ async function start(args: string[], io: Io): Promise<number> {
               : undefined,
           )
         : []),
-      ...(brief ? briefLines(brief, 'change', origin ? undefined : slice?.initiative.slug) : []),
+      ...(brief && !prd
+        ? briefLines(brief, 'change', origin ? undefined : slice?.initiative.slug)
+        : []),
       ...(read && 'problem' in read
         ? [
             `Issue: #${issue} could not be read: ${read.problem}. Ask the person for its criteria, or plan from the idea.`,
@@ -394,6 +402,20 @@ function sliceToStart(
   }
 }
 
+/** Use the approved snapshot. Edits to the working file are still waiting for a decision. */
+function approvedSlicePrd(store: string, initiative: RunState, slice: Slice) {
+  const text = readRunFile(store, initiative.id, 'initiative.md')
+  const spec = text === null ? null : parseSpec(text)
+  if (!readRunFile(store, initiative.id, PRD_DRAFT_HASH) && !(spec && hasPrd(spec))) return null
+  if (!spec || bodyHash(spec) !== initiative.specHash)
+    throw new CliError(
+      `The approved PRD for ${initiative.slug} could not be read.`,
+      EXIT.refused,
+      `restore and approve the PRD with wl plan approve ${initiative.slug}, then start the slice.`,
+    )
+  return slicePrd(spec, slice)
+}
+
 /**
  * Who an approval is recorded as (#257). Only with approvals none may the agent approve its own
  * plan; at any other level the command stands for the person's own words, and says so, so a run
@@ -446,6 +468,7 @@ function startInitiative(
     lesson?: string
     in?: string
     from?: string
+    prd?: string
     json?: boolean
   },
   positionals: string[],
@@ -455,7 +478,11 @@ function startInitiative(
   const goal = words.join(' ').trim()
   const badSlug = slugProblem(slug)
   if (badSlug) throw usageError(badSlug, START_USAGE)
-  if (!goal) throw usageError('Describe the goal in quotes after the slug.', START_USAGE)
+  if (!goal && values.prd === undefined)
+    throw usageError(
+      'Describe the goal in quotes after the slug, or import with --prd.',
+      START_USAGE,
+    )
   if (values.lesson !== undefined || values.after !== undefined || values.in !== undefined)
     throw usageError(
       'An initiative is planned on its own: drop --lesson, --after and --in.',
@@ -477,21 +504,43 @@ function startInitiative(
       EXIT.refused,
       `choose another slug, or ask the person whether ${folder} can be removed because its work is finished.`,
     )
+  let imported: string | null = null
+  if (values.prd !== undefined) {
+    try {
+      imported = readFileSync(resolve(io.cwd, values.prd), 'utf8')
+    } catch {
+      throw new CliError(
+        `Could not read the PRD at ${values.prd}.`,
+        EXIT.refused,
+        'give --prd a readable Markdown file and run the command again.',
+      )
+    }
+  }
+  const draft = prdDraft(slug, goal, imported, framed, brief)
+  const spec = parseSpec(draft.text)
   workDir(root)
   mkdirSync(dirname(file), { recursive: true })
-  const budget = configuredBudget(root)
+  writeFileSync(file, draft.text)
+  const budget = configuredBudget(root, true)
   const writing = writingCost(store, root, 'initiative')
   const run = newRunId(slug)
   registerRepo(store, root, remoteUrl(root))
   appendEvent(store, run, root, {
     type: 'plan.started',
     slug,
-    idea: goal,
+    idea: spec.sections.get('Goal') ?? goal,
     issue,
     kind: 'initiative',
     ...(origin ? { from: { run: origin.id, slug: origin.slug } } : {}),
     budget,
   })
+  // An import with every heading is already a document the person can review in plan check.
+  writeRunFile(
+    store,
+    run,
+    PRD_DRAFT_HASH,
+    draft.missing?.length === 0 ? 'imported' : bodyHash(spec),
+  )
   let approvals = approvalsLevel(null)
   let site: string | null = null
   try {
@@ -514,6 +563,7 @@ function startInitiative(
       approvals,
       budget,
       writingMedian: writing,
+      ...(draft.missing ? { missing: draft.missing } : {}),
       ...fromPayload(framed, brief),
     })
     return EXIT.ok
@@ -521,6 +571,7 @@ function startInitiative(
   io.out(
     [
       `Initiative: ${relative(io.cwd, file) || file}`,
+      ...(draft.missing?.length ? [`PRD sections to complete: ${draft.missing.join(', ')}`] : []),
       ...(site ? [`Site: ${site}`] : []),
       ...(guidance ? [`Guidance: ${guidance}`] : []),
       ...(framed ? framedLines(framed, 'initiative') : []),
@@ -528,7 +579,7 @@ function startInitiative(
       `Approvals: ${approvals}`,
       budgetLine(budget, slug),
       ...(writing ? [writingLine(writing, 'initiative')] : []),
-      `Next: write the initiative at that path as the initiative guide says, ${approvals === 'none' ? `then run wl plan approve ${slug} yourself` : `ask the person to approve it, then run wl plan approve ${slug}`}`,
+      `Next: complete the PRD at that path as the initiative guide says, ${approvals === 'none' ? `then run wl plan approve ${slug} yourself` : `ask the person to approve it, then run wl plan approve ${slug}`}`,
     ].join('\n'),
   )
   return EXIT.ok
@@ -565,6 +616,8 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
       }
     : undefined
   const { slices, problems } = initiativeProblems(spec, taken, revision)
+  if (readRunFile(store, run.id, PRD_DRAFT_HASH) || hasPrd(spec))
+    problems.push(...prdProblems(spec, slices))
   if (!problems.length && run.slices) problems.push(...revisionProblems(run, slices, runs))
   if (problems.length)
     throw new CliError(
@@ -579,6 +632,10 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
     ? 'Next: wl next'
     : `Next: plan its first slice${chainOn(root) ? ' now' : ''}: ${sliceCommand(run.slug, first)}`
   if (run.specHash === hash) {
+    const stored = readRunFile(store, run.id, 'initiative.md')
+    // The body's hash is already approved. Restore a missing snapshot without a new decision.
+    if (!stored || bodyHash(parseSpec(stored)) !== hash)
+      writeRunFile(store, run.id, 'initiative.md', withFrontMatter(text, { status: 'approved' }))
     if (json)
       printJson(io, 'wholeloop/plan-approve@1', {
         run: run.id,

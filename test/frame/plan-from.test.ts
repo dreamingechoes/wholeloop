@@ -1,15 +1,17 @@
 // A plan started from a framed problem carries it, and every run shows where it came from (#244).
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { problemDone } from '../../src/plan/initiative.js'
+import { initiativePath } from '../../src/plan/workspace.js'
 import { nextAction } from '../../src/state/next.js'
 import type { RunState } from '../../src/state/project.js'
 import { findRun, listRuns } from '../../src/state/runs.js'
 import { statusRuns } from '../../src/state/status.js'
 import { readRun } from '../../src/state/store.js'
 import { memoryIo } from '../helpers/io.js'
+import { prdFields } from '../helpers/prd.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 
 const PROBLEM_SLUG = 'slow-report-exports'
@@ -43,6 +45,10 @@ status: draft
 ---
 # Faster exports
 
+${prdFields('Report exports time out.', 'Large accounts export their reports.').replace(
+  'N/A — acceptance is checked directly.',
+  '| Metric | Kind | Baseline | Target | Source | Window | Closing rule |\n| --- | --- | --- | --- | --- | --- | --- |\n| export-timeout | guardrail | unverified — no baseline | at most 0 | metric.export-timeout | one month | count completed export attempts |',
+)}
 ## Goal
 Large accounts export their reports without timeouts.
 
@@ -155,7 +161,13 @@ describe('wl plan start --from', () => {
       'Faster exports',
     )
     expect(started.code).toBe(0)
-    expect(started.out).toContain('The slice that delivers it starts its Success section from it.')
+    expect(started.out).toContain("It starts the PRD's first measurement row.")
+    const draft = readFileSync(initiativePath(repo, 'faster-exports'), 'utf8')
+    expect(draft).toContain('## Problem\n')
+    expect(draft).toContain('Expected result: No export timeout')
+    expect(draft).toContain(
+      '| success | adoption | unverified — no baseline was recorded in the frame | No export timeout',
+    )
     write('faster-exports', 'initiative.md', INITIATIVE)
     expect((await wl('plan', 'approve', 'faster-exports')).code).toBe(0)
     const slice = await wl(
@@ -167,7 +179,7 @@ describe('wl plan start --from', () => {
       'Exports stream their rows',
     )
     expect(slice.code).toBe(0)
-    expect(slice.out).toContain(`From: ${PROBLEM_SLUG} through faster-exports (decided go`)
+    expect(slice.out).toContain('PRD Problem: Report exports time out.')
     expect(findRun(store, repo, 'stream-export-rows')?.from?.slug).toBe(PROBLEM_SLUG)
 
     const status = (await wl('status')).out
@@ -180,50 +192,40 @@ describe('wl plan start --from', () => {
   })
 
   it.each([
-    [
-      'no slice',
-      INITIATIVE,
-      'Success measure: No export timeout in the support inbox in the month after release. The slice that delivers it starts its Success section from it.',
-    ],
+    ['no slice', INITIATIVE, false],
     [
       'this slice',
-      INITIATIVE.replace('stream-export-rows (feat)', 'stream-export-rows (feat, measures)'),
-      'Success measure: No export timeout in the support inbox in the month after release. Start the Success section from it, as the spec guide says.',
+      INITIATIVE.replace(
+        'Exports stream their rows.',
+        'Exports stream their rows.\n  Covers: instruments export-timeout',
+      ),
+      true,
     ],
     [
       'a sibling',
-      INITIATIVE.replace('export-progress (feat)', 'export-progress (feat, measures)'),
-      "Success measure: delivered by export-progress. Write this slice's own Success.",
+      INITIATIVE.replace(
+        'The export page shows progress.',
+        'The export page shows progress.\n  Covers: instruments export-timeout',
+      ),
+      false,
     ],
-  ])(
-    'gives a slice the success measure when %s is marked to deliver it',
-    async (_name, text, line) => {
-      const { wl, write } = await decided()
-      await wl(
-        'plan',
-        'start',
-        'faster-exports',
-        '--type',
-        'initiative',
-        '--from',
-        PROBLEM_SLUG,
-        'x',
-      )
-      write('faster-exports', 'initiative.md', text)
-      const approved = await wl('plan', 'approve', 'faster-exports')
-      expect(approved.code, approved.err).toBe(0)
-      const slice = await wl(
-        'plan',
-        'start',
-        'stream-export-rows',
-        '--in',
-        'faster-exports',
-        'Stream',
-      )
-      expect(slice.code, slice.err).toBe(0)
-      expect(slice.out).toContain(line)
-    },
-  )
+  ])('gives a slice only the PRD metric it instruments (%s)', async (_name, text, included) => {
+    const { wl, write } = await decided()
+    await wl('plan', 'start', 'faster-exports', '--type', 'initiative', '--from', PROBLEM_SLUG, 'x')
+    write('faster-exports', 'initiative.md', text)
+    const approved = await wl('plan', 'approve', 'faster-exports')
+    expect(approved.code, approved.err).toBe(0)
+    const slice = await wl(
+      'plan',
+      'start',
+      'stream-export-rows',
+      '--in',
+      'faster-exports',
+      'Stream',
+    )
+    expect(slice.code, slice.err).toBe(0)
+    expect(slice.out.includes('Instruments export-timeout:')).toBe(included)
+  })
 
   it.each([
     [null, `${PROBLEM_SLUG} is still being framed, with no decision yet.`],

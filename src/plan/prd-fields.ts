@@ -1,0 +1,167 @@
+// Initiatives and single changes share these sections so later steps read the same definitions.
+export const MEASUREMENT = 'Measurement plan'
+export const ROLLOUT = 'Rollout'
+export const LAUNCH = 'Launch'
+export const MEASUREMENT_COLUMNS = [
+  'Metric',
+  'Kind',
+  'Baseline',
+  'Target',
+  'Source',
+  'Window',
+  'Closing rule',
+]
+export const ROLLOUT_COLUMNS = ['Exposure', 'Entry', 'Exit', 'Rollback']
+export const LAUNCH_COLUMNS = ['Audience', 'Channel']
+
+export interface Measurement {
+  metric: string
+  kind: 'adoption' | 'guardrail'
+  baseline: string
+  target: string
+  source: string
+  window: string
+  closingRule: string
+}
+
+export interface Rollout {
+  flag: string
+  steps: { exposure: number; entry: string; exit: string; rollback: string }[]
+}
+
+export interface LaunchAudience {
+  audience: string
+  channel: string
+}
+
+export const notApplicable = (text: string) => /^N\/A\s+—\s+\S.*$/i.test(text.trim())
+const NAME = '[a-z][a-z0-9]*(?:-[a-z0-9]+)*'
+const validName = new RegExp(`^${NAME}$`)
+const point = (name: string) => new RegExp(`^${name}\\.${NAME}$`)
+const flagLine = new RegExp(`^Flag:\\s*\`?(flag\\.${NAME})\`?$`, 'i')
+const stripCode = (cell: string) => cell.replace(/^`([^`]+)`$/, '$1')
+
+export function table(columns: readonly string[], rows: readonly (readonly string[])[]): string {
+  return [columns, columns.map(() => '---'), ...rows]
+    .map(
+      (row) =>
+        `| ${row.map((cell) => cell.replaceAll('|', '\\|').replace(/\s*\n\s*/g, ' ')).join(' | ')} |`,
+    )
+    .join('\n')
+}
+
+function tableRows(text: string, columns: readonly string[], section: string, problems: string[]) {
+  const [header, divider, ...rows] = text
+    .trim()
+    .split('\n')
+    .filter((line) => line.trim())
+  const cells = (line: string | undefined) =>
+    line
+      ?.trim()
+      .replace(/^\||(?<!\\)\|$/g, '')
+      .split(/(?<!\\)\|/)
+      .map((cell) => cell.trim().replaceAll('\\|', '|')) ?? []
+  const names = cells(header)
+  const separators = cells(divider)
+  if (
+    names.length !== columns.length ||
+    !columns.every((name, index) => name.toLowerCase() === names[index]?.toLowerCase()) ||
+    separators.length !== columns.length ||
+    !separators.every((cell) => /^:?-{3,}:?$/.test(cell))
+  ) {
+    problems.push(`${section} needs a table with columns ${columns.join(', ')}.`)
+    return []
+  }
+  if (!rows.length)
+    problems.push(`${section} has no rows. Use N/A — <reason> when it does not apply.`)
+  return rows.flatMap((line, index) => {
+    const row = cells(line)
+    if (row.length === columns.length && row.every(Boolean)) return [{ row, index: index + 1 }]
+    problems.push(`${section} row ${index + 1} needs a value for every column.`)
+    return []
+  })
+}
+
+/** A baseline's label is independent of its value, so an unavailable baseline never means zero. */
+export function baselineProvenance(value: string) {
+  const baseline = value.trim().replace(/\)$/, '')
+  if (/^(?:.*[ (])?measured \d{4}-\d{2}-\d{2}\s+·\s+\S.*$/i.test(baseline)) return 'measured'
+  if (/^(?:.*[ (])?unverified\s+—\s+\S.*$/i.test(baseline)) return 'unverified'
+  if (/^(?:.*[ (])?inherited\s+—\s+\S.*$/i.test(baseline)) return 'inherited'
+  if (/^none by construction$/i.test(baseline)) return 'none by construction'
+  if (/^not instrumented$/i.test(baseline)) return 'not instrumented'
+  return null
+}
+
+export function readPrdFields(sections: ReadonlyMap<string, string>) {
+  const problems: string[] = []
+  const content = (name: string) => {
+    const text = sections.get(name) ?? ''
+    return notApplicable(text) ? '' : text
+  }
+  const measurement = content(MEASUREMENT)
+  const rollout = content(ROLLOUT)
+  const launch = content(LAUNCH)
+  const metrics: Measurement[] = []
+  if (measurement) {
+    const seen = new Set<string>()
+    for (const { row, index } of tableRows(
+      measurement,
+      MEASUREMENT_COLUMNS,
+      MEASUREMENT,
+      problems,
+    )) {
+      const [
+        rawMetric = '',
+        kind = '',
+        baseline = '',
+        target = '',
+        rawSource = '',
+        window = '',
+        closingRule = '',
+      ] = row
+      const metric = stripCode(rawMetric)
+      const source = stripCode(rawSource)
+      if (!validName.test(metric))
+        problems.push(`Measurement row ${index} needs a metric name, such as signup-rate.`)
+      if (seen.has(metric)) problems.push(`Metric ${metric} is listed twice.`)
+      seen.add(metric)
+      if (!baselineProvenance(baseline))
+        problems.push(`Metric ${metric} needs a baseline provenance label.`)
+      if (!point('metric').test(source))
+        problems.push(`Metric ${metric} needs a metric.<name> source.`)
+      if (kind === 'adoption' || kind === 'guardrail')
+        metrics.push({ metric, kind, baseline, target, source, window, closingRule })
+      else problems.push(`Metric ${metric} must be adoption or guardrail.`)
+    }
+  }
+  const flags: Rollout | null = rollout ? parseRollout(rollout, problems) : null
+  const audiences: LaunchAudience[] = launch
+    ? tableRows(launch, LAUNCH_COLUMNS, LAUNCH, problems).map(
+        ({ row: [audience = '', channel = ''] }) => ({ audience, channel }),
+      )
+    : []
+  return { metrics, rollout: flags, launch: audiences, problems }
+}
+
+function parseRollout(content: string, problems: string[]): Rollout | null {
+  const [title = '', ...body] = content.trim().split('\n')
+  const flag = flagLine.exec(title.trim())?.[1]
+  if (!flag) {
+    problems.push('Rollout must start with Flag: flag.<name>.')
+    return null
+  }
+  const steps: Rollout['steps'] = []
+  for (const { row, index } of tableRows(body.join('\n'), ROLLOUT_COLUMNS, ROLLOUT, problems)) {
+    const [percent = '', entry = '', exit = '', rollback = ''] = row
+    const exposure = Number(percent.slice(0, -1))
+    if (
+      !/^\d+(?:\.\d+)?%$/.test(percent) ||
+      exposure > 100 ||
+      exposure <= (steps.at(-1)?.exposure ?? -1)
+    )
+      problems.push(`Rollout step ${index} needs increasing exposure between 0% and 100%.`)
+    else steps.push({ exposure, entry, exit, rollback })
+  }
+  return { flag, steps }
+}

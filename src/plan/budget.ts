@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { relative } from 'node:path'
 import { requireRoot } from '../check/command.js'
-import { planBudget, readConfig } from '../check/config.js'
+import { planBudget, prdBudget, readConfig } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
@@ -18,25 +18,28 @@ import type { NewEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { findRun } from '../state/runs.js'
-import { appendEvent, fullEvent } from '../state/store.js'
+import { appendEvent, fullEvent, readRunFile } from '../state/store.js'
 import { type Approval, approvalLines, approvalOf } from './approval.js'
+import { PRD_DRAFT_HASH } from './prd.js'
+import { bodyHash, parseSpec } from './spec.js'
 import { initiativePath, specPath } from './workspace.js'
 
 export const CHECK_USAGE = 'wl plan check <slug> [--json]'
 
 /** The repository's plan budget, or the default when its config cannot be read. */
-export function configuredBudget(root: string): number {
+export function configuredBudget(root: string, initiative = false): number {
+  const budget = initiative ? prdBudget : planBudget
   try {
-    return planBudget(readConfig(root))
+    return budget(readConfig(root))
   } catch {
     // A broken config is reported by wl check; the default still applies.
-    return planBudget(null)
+    return budget(null)
   }
 }
 
 /** The budget a plan keeps: fixed when it started, or the setting for runs recorded before. */
 export const budgetOf = (root: string, run: RunState): number =>
-  run.planBudget?.budget ?? configuredBudget(root)
+  run.planBudget?.budget ?? configuredBudget(root, run.kind === 'initiative')
 
 /** The plan's spend as if `pending` were recorded, for the caller to record with it. */
 export function measurePlan(
@@ -124,12 +127,14 @@ export function planCheck(args: string[], io: Io): number {
       EXIT.refused,
       'wl next shows what to do next.',
     )
-  const file = run.kind === 'initiative' ? 'initiative' : 'spec'
+  const file = run.kind === 'initiative' ? 'PRD' : 'spec'
   const path = run.kind === 'initiative' ? initiativePath(root, run.slug) : specPath(root, run.slug)
-  const written = existsSync(path)
-  const approve: Approval | null = written
-    ? approvalOf(readFileSync(path, 'utf8'), relative(io.cwd, path) || path)
-    : null
+  const text = existsSync(path) ? readFileSync(path, 'utf8') : null
+  const seed = run.kind === 'initiative' ? readRunFile(store, run.id, PRD_DRAFT_HASH) : null
+  // Reserving a PRD writes the skeleton before exploration. Its unchanged body spends no writing.
+  const written = text !== null && (seed === null || bodyHash(parseSpec(text)) !== seed)
+  const approve: Approval | null =
+    written && text !== null ? approvalOf(text, relative(io.cwd, path) || path) : null
   const pending = (spent: number | null): NewEvent => ({
     type: 'plan.checked',
     spent,

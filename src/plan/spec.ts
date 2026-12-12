@@ -9,6 +9,7 @@ import {
   parseCriterion,
 } from './criteria.js'
 import { parseIssue, typeProblem } from './naming.js'
+import { LAUNCH, MEASUREMENT, ROLLOUT, readPrdFields } from './prd-fields.js'
 
 export const REQUIRED_SECTIONS = ['Goal', 'Acceptance criteria', 'Checks'] as const
 export const SECTIONS = [
@@ -111,6 +112,16 @@ const isEmpty = (text: string | undefined) =>
  */
 export function approvalProblems(spec: Spec, hasChecks = true): string[] {
   const problems: string[] = []
+  const optionalPrd = new Map<string, string>()
+  for (const name of [MEASUREMENT, ROLLOUT, LAUNCH]) {
+    const text = spec.sections.get(name)
+    if (text === undefined) continue
+    const line = placeholderLine(text)
+    if (!text || /^N\/A\s*$/i.test(text)) problems.push(`${name} is empty.`)
+    else if (line) problems.push(placeholderProblem(name, line))
+    else optionalPrd.set(name, text)
+  }
+  problems.push(...readPrdFields(optionalPrd).problems)
   if (!spec.title) problems.push('The spec needs a title (# Title).')
   else if (isPlaceholder(spec.title)) problems.push(placeholderProblem('Title', `# ${spec.title}`))
   for (const name of REQUIRED_SECTIONS) {

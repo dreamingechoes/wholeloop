@@ -236,6 +236,77 @@
         "kind": {
           "const": "change"
         },
+        "prd": {
+          "type": "object",
+          "properties": {
+            "problem": {
+              "type": "string"
+            },
+            "goal": {
+              "type": "string"
+            },
+            "acceptance": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "type": "number"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": ["number", "text"],
+                "additionalProperties": false
+              }
+            },
+            "metrics": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "metric": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": ["adoption", "guardrail"]
+                  },
+                  "baseline": {
+                    "type": "string"
+                  },
+                  "target": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "window": {
+                    "type": "string"
+                  },
+                  "closingRule": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "metric",
+                  "kind",
+                  "baseline",
+                  "target",
+                  "source",
+                  "window",
+                  "closingRule"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "flag": {
+              "type": "string"
+            }
+          },
+          "required": ["problem", "goal", "acceptance", "metrics"],
+          "additionalProperties": false
+        },
         "type": {
           "enum": ["feat", "fix", "refactor", "perf", "docs", "test", "build", "ci", "chore"]
         },
@@ -575,6 +646,12 @@
         },
         "initiative": {
           "type": "string"
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [

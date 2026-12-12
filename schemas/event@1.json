@@ -484,6 +484,28 @@
               },
               "measures": {
                 "const": true
+              },
+              "covers": {
+                "type": "object",
+                "properties": {
+                  "acceptance": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "metrics": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "flag": {
+                    "type": "string"
+                  }
+                },
+                "required": ["acceptance", "metrics"],
+                "additionalProperties": false
               }
             },
             "required": ["slug", "type", "delivers"],

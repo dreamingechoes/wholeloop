@@ -47,21 +47,24 @@ for the current session, or for the only client installed when you run them from
    agent gives you the path, those assumptions and questions, any criterion worth a look and the
    decisions you did not take, and points to the spec rather than repeating it. Lessons from
    earlier builds are named once, by key, in a line each. For an initiative the check prints its
-   path, Goal, assumptions and open questions; its slices are in the file.
+   path, Goal, acceptance items, assumptions and open questions.
    For a feature, `wl plan start` reminds it to propose a `## Success` section, since a change
    users notice is worth checking after release. Success is a checklist in the same `checked by`
    forms, and when it is not, `wl plan approve` shows a line to copy. When earlier released work
    here kept check scripts next to its spec, `wl plan start` lists the five most recent with the
    files each merge changed, so a change to the same files reuses them as regression checks.
-   Scripts named only in Success run at rehearsal or learn. If a later merge touched the same files
+   Scripts named only in Success run before merge when they use the production origin, at rehearsal,
+   or at learn. If a later merge touched the same files
    and did not name a regression script in its approved criteria, the earlier script is
    reported as replaced by name and left out of the list.
 
-   An idea larger than one change becomes an initiative: `wl plan start <slug> --type initiative
-   "<goal>"` starts `initiative.md`, which lists two to seven slices in order, each as
-   `- [ ] <slug> (<type>): <what it delivers>`, with `, measures` after the type on the slice that
-   delivers the success measure of the problem it was planned from: only that slice is given the
-   measure for its Success section. `wl plan approve` checks and records them, and
+   An idea larger than one change becomes an initiative. `wl plan start <slug> --type initiative
+   "<goal>"` writes a product requirements document (PRD) skeleton in `initiative.md`. It holds
+   the problem, hypothesis, audience, goal, acceptance, measurement plan, rollout, launch, risks,
+   out of scope and two to seven slices. From a frame, the problem and success measure start the
+   hypothesis and first measurement row. From a brief, its answer starts the Problem. Use
+   `--prd <path>` to import Markdown and see which recognised sections still need filling in.
+   `wl plan approve` checks the PRD sections and the slices, records the approved document, and
    prints the command for the first slice. Each slice is then planned, built, reviewed and
    released as a change of its own, started with `--in <initiative>`. `wl` refuses to start a
    slice until the one before it is merged, so each lands on the ones before it. A slice that
@@ -69,7 +72,9 @@ for the current session, or for the only client installed when you run them from
    It can then be built while the others are in progress, in a session of its own and its own
    worktree; `wl next` lists every slice ready to start, after whatever else it names first. `wl status`
    shows the initiative's progress, the slices in progress, and each slice's place, and a slice's release notes name it.
-   An initiative is never built itself; the release of a slice ends with `Next: wl next`.
+   A slice adds `Covers: acceptance 1, 2; instruments signup-rate; adds flag new-checkout` under
+   its slice line as needed. Its start prints the approved Problem and Goal and only its covered
+   acceptance, measurement rows and flag. The release of a slice ends with `Next: wl next`.
    To change an approved initiative, edit its plan and approve it again. Add slices or remove and
    reorder unstarted ones. Keep started slices in order with their approved dependencies, or drop
    an abandoned slice before removing it. Update any dependencies on a dropped slice. Approval
@@ -235,7 +240,7 @@ a frame, a plan or nothing follows. With `chain` on, once you choose, the agent 
 step in the same turn. `wl frame start <slug> --from <brief> "<problem>"` prints the
 brief's question, answer, findings with their sources, and unknowns, as candidate evidence;
 `wl plan start <slug> --from <brief> "<idea>"`, for a change or with `--type initiative`, prints
-them as context, and the slices of an initiative carry its brief. When nothing follows,
+them as context, and an initiative's PRD starts its Problem from the answer. When nothing follows,
 `wl drop <slug> "<why>"` closes the brief. `wl status` shows a question as `researching` or
 `briefed` with what it spent and `framed as` or `planned as` what started from it, `wl next`
 points to research in progress and to a finished brief until something starts from it, and
@@ -261,9 +266,10 @@ the same turn and stops at the plan's approval; with `chain` off, `wl next` poin
 So from a question to an approved plan, the loop stops only where you decide: what follows a
 brief, whether to go ahead with a frame, and whether to approve the plan. To plan it,
 `wl plan start <slug> --from <problem> "<idea>"`, for a change or with `--type initiative`, prints
-the problem, its evidence and unknowns, and its success measure as the first line of the Success
-section. It refuses a problem not decided go. `wl status` shows `(from <problem>)` on the plan and
-`planned as <slug>` on the problem, and the slices of an initiative carry its problem. Once every
+the problem, its evidence and unknowns, and its success measure. A change starts its Success
+section from the measure, and an initiative starts its measurement plan from it. It refuses a
+problem not decided go. `wl status` shows `(from <problem>)` on the plan and `planned as <slug>` on
+the problem. Once every
 plan is merged or dropped, with at least one merged, the problem shows as `done`. A frame
 is its own run: `wl build`, `wl pr` and `wl learn` refuse it, and `wl cost` reports framing as
 a step of its own. `/wl-frame` follows `skills/wl-frame/references/framing-guide.md`.
@@ -289,6 +295,12 @@ out elsewhere, is kept. Your checkout and the remote branch stay in place. `--js
 `removed` and `kept`; running the command again reports what remains.
 
 ## Specs
+
+The [initiative guide](skills/wl-plan/references/initiative-guide.md) shows the formats for the
+measurement table, rollout steps and launch audience. These sections also work in a single change
+spec. A measurement row names an adoption or guardrail metric, baseline with provenance, target,
+source, window and closing rule. An uninstrumented metric must name its instrumentation slice in
+the PRD. Use `N/A — <reason>` for PRD sections that do not apply.
 
 For visible work, the spec starts from the receiving page's composition. Its visual criterion
 compares the result with that page at the widths and themes it supports.
@@ -406,6 +418,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `limit` | `3` | Attempts per build, unless `wl build start --limit` says otherwise |
 | `research-budget` | `30000` | The output tokens a researched brief may spend, such as `30000` or `30k`. `wl discover check` measures it from the client's records; `wl doctor <client>` says whether they can be read |
 | `plan-budget` | `10000` | The output tokens a plan may spend, questions included, such as `10000` or `10k`. `wl plan check` measures it as `wl discover check` measures research; `wl plan approve` prints what was spent |
+| `prd-budget` | `25000` | The output tokens an initiative may spend on its PRD, measured by `wl plan check` |
 | `worktrees` | `on` | Whether a new build runs in its own worktree under `.wholeloop/worktrees/`, leaving your checkout untouched. `off` builds on your checkout, switching it to the build's branch |
 | `setup` | `detect` | The command that installs what the checks need in a new worktree. `detect` uses the lockfile's, `none` runs nothing |
 | `format` | `detect` | The command `wl check --for` runs before the checks, so a commit hook has nothing left to reformat: `detect` uses the package `format` script, `none` runs nothing. It lists the files it changed; `wl doctor` shows it |

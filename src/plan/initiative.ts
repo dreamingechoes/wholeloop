@@ -3,6 +3,7 @@
 import type { Slice } from '../state/events.js'
 import type { RunState } from '../state/project.js'
 import { isWorkType, slugProblem, typeProblem } from './naming.js'
+import { parseCoverage } from './slice-coverage.js'
 import { placeholderLine, placeholderProblem, type Spec } from './spec.js'
 
 export const MIN_SLICES = 2
@@ -18,11 +19,12 @@ const isEmpty = (text: string | undefined) =>
 export function parseSlices(section: string): { slices: Slice[]; problems: string[] } {
   const slices: Slice[] = []
   const problems: string[] = []
-  const lines = section
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith('-'))
-  lines.forEach((line, index) => {
+  const lines = section.split('\n')
+  let number = 0
+  lines.forEach((raw, index) => {
+    const line = raw.trim()
+    if (!line.startsWith('-')) return
+    number++
     const match = SLICE_LINE.exec(line)
     const [, slug = '', inside = '', delivers = ''] = match ?? []
     const [type = '', ...parts] = inside.split(',').map((part) => part.trim())
@@ -32,21 +34,35 @@ export function parseSlices(section: string): { slices: Slice[]; problems: strin
     const after = parseAfter(parts.filter((part) => part !== MEASURES))
     if (!match || !delivers.trim() || after === undefined) {
       problems.push(
-        `Slice ${index + 1} must read - [ ] <slug> (<type>): <what it delivers>, or (<type>, after <slug>) or (<type>, after none), with ", ${MEASURES}" on the slice that delivers the success measure, such as - [ ] signup-form (feat): Readers can subscribe from any post.`,
+        `Slice ${number} must read - [ ] <slug> (<type>): <what it delivers>, or (<type>, after <slug>) or (<type>, after none), with ", ${MEASURES}" on the slice that delivers the success measure, such as - [ ] signup-form (feat): Readers can subscribe from any post.`,
       )
       return
     }
     const bad = slugProblem(slug) ?? (isWorkType(type) ? null : typeProblem(type))
-    if (bad) problems.push(`Slice ${index + 1}: ${bad}`)
-    else
+    const coverLine = /^\s+Covers:\s*(.*)$/i.exec(lines[index + 1] ?? '')?.[1]
+    const covers = coverLine === undefined ? undefined : parseCoverage(coverLine)
+    if (bad) problems.push(`Slice ${number}: ${bad}`)
+    else {
+      if (covers === null)
+        problems.push(
+          `Slice ${number} has an invalid Covers line. Use acceptance <numbers>, instruments <metrics> or adds flag <name>, separated by semicolons.`,
+        )
       slices.push({
         slug,
         type: type as Slice['type'],
         delivers: delivers.trim(),
         ...(after ? { after } : {}),
         ...(measures ? { measures: true as const } : {}),
+        ...(covers ? { covers } : {}),
       })
+    }
   })
+  for (const [index, raw] of lines.entries())
+    if (
+      /^\s*Covers:/i.test(raw) &&
+      (!/^\s+Covers:/i.test(raw) || !SLICE_LINE.test(lines[index - 1]?.trim() ?? ''))
+    )
+      problems.push('Indent each Covers line immediately under the slice it describes.')
   return { slices, problems }
 }
 

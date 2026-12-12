@@ -184,10 +184,25 @@ describe('wl plan check', () => {
     expect(findRun(store, repo, SLUG)?.planBudget?.spent).toBeNull()
   })
 
-  it('names the initiative file for an initiative', async () => {
-    const { wl } = project([9000])
-    await wl('plan', 'start', SLUG, '--type', 'initiative', 'Tidy export titles')
-    expect((await wl('plan', 'check', SLUG)).out).toContain('Next: write the initiative now')
+  it('uses the PRD budget and counts exploration while the skeleton is untouched', async () => {
+    const { wl, repo, store } = project([14000])
+    const start = await wl('plan', 'start', SLUG, '--type', 'initiative', 'Tidy export titles')
+    expect(start.out).toContain('Budget: 25.0k output tokens')
+    await wl('config', 'set', 'prd-budget', '30k')
+    const check = await wl('plan', 'check', SLUG)
+    expect(check.out).toContain('Spent: 14.0k of 25.0k output tokens')
+    expect(check.out).toContain('Next: write the PRD now')
+    const state = findRun(store, repo, SLUG)
+    expect(readRun(store, state?.id ?? '').at(-1)).toMatchObject({ written: false })
+    const later = await wl(
+      'plan',
+      'start',
+      'other-initiative',
+      '--type',
+      'initiative',
+      'Other work',
+    )
+    expect(later.out).toContain('Budget: 30.0k output tokens')
   })
 
   it.each([

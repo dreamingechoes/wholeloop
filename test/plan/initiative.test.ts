@@ -11,6 +11,7 @@ import { findRun } from '../../src/state/runs.js'
 import { appendEvent, readRun, readRunFile } from '../../src/state/store.js'
 import { SPEC } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
+import { prdFields } from '../helpers/prd.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 
 const NAME = 'launch-newsletter'
@@ -27,6 +28,7 @@ status: draft
 ---
 # Launch a newsletter
 
+${prdFields('Readers have asked for email updates.', 'Readers can receive updates by email.')}
 ## Goal
 Readers can follow new posts by email.
 
@@ -137,8 +139,8 @@ describe('an initiative', () => {
       [
         `Initiative: .wholeloop/work/${NAME}/initiative.md`,
         'Approvals: spec-and-result',
-        `Budget: 10.0k output tokens; check with wl plan check ${NAME}`,
-        `Next: write the initiative at that path as the initiative guide says, ask the person to approve it, then run wl plan approve ${NAME}`,
+        `Budget: 25.0k output tokens; check with wl plan check ${NAME}`,
+        `Next: complete the PRD at that path as the initiative guide says, ask the person to approve it, then run wl plan approve ${NAME}`,
       ].join('\n'),
     )
   })

@@ -1,6 +1,7 @@
 // What the person approves, printed by wl plan check once the file exists, so the session can ask
 // for approval by pointing to it instead of writing the spec out again in its reply (#294).
 import { criterionLines } from './criteria.js'
+import { acceptanceItems } from './prd.js'
 import { parseSpec } from './spec.js'
 
 export interface Approval {
@@ -30,7 +31,9 @@ export function approvalOf(text: string, file: string): Approval {
   return {
     file,
     goal: (spec.sections.get('Goal') ?? '').replace(/\s+/g, ' ').trim(),
-    criteria: criterionLines(spec.sections.get('Acceptance criteria') ?? ''),
+    criteria: spec.sections.has('Acceptance')
+      ? acceptanceItems(spec.sections.get('Acceptance') ?? '')
+      : criterionLines(spec.sections.get('Acceptance criteria') ?? ''),
     assumptions,
     questions: items(spec.sections.get('Open questions')),
   }

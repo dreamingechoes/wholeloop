@@ -37,5 +37,6 @@ export const slice = object({
   // Absent still means the previous slice. An empty list means no dependencies (#159).
   after: optional(strings),
   measures: optional(literal(true)),
+  covers: optional(object({ acceptance: array(number), metrics: strings, flag: optional(string) })),
 })
 export const worktreeSetup = object({ command: string, seconds: number })
