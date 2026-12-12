@@ -1,0 +1,149 @@
+// Every smoke run owns its own checkout, bare origin and records, so merge can be scripted locally.
+import { execFileSync } from 'node:child_process'
+import { chmodSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { delimiter, dirname, join } from 'node:path'
+import { ADAPTERS } from '../../adapters/index.js'
+import type { JsonOutput } from '../../src/contracts/output.js'
+import type { SmokeClient } from './client.js'
+
+export const SLUG = 'collapse-repeated-spaces-in-titles'
+
+interface PullRequest {
+  head: string
+  state: 'OPEN' | 'MERGED'
+  isDraft: boolean
+}
+
+export function prepareFixture(repo: string, work: string, client: SmokeClient) {
+  const project = join(work, 'project')
+  const store = join(work, 'store')
+  const bin = join(work, 'bin')
+  const cli = join(work, 'wl.mjs')
+  const origin = join(work, 'origin.git')
+  const pr = join(work, 'pull-request.json')
+  const gitConfig = join(work, 'gitconfig')
+  const env = {
+    ...process.env,
+    WHOLELOOP_HOME: store,
+    WHOLELOOP_LAST_READ_MS: '0',
+    PATH: [bin, dirname(process.execPath), process.env.PATH].join(delimiter),
+    GIT_AUTHOR_NAME: 'Wholeloop Smoke',
+    GIT_AUTHOR_EMAIL: 'smoke@example.invalid',
+    GIT_COMMITTER_NAME: 'Wholeloop Smoke',
+    GIT_COMMITTER_EMAIL: 'smoke@example.invalid',
+    GIT_CONFIG_GLOBAL: gitConfig,
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_COUNT: '0',
+    WL_SMOKE_PR: pr,
+  }
+  for (const adapter of Object.values(ADAPTERS))
+    for (const name of adapter.environment.sessionVariables) delete env[name as keyof typeof env]
+  for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_CONFIG_PARAMETERS'])
+    delete env[name as keyof typeof env]
+
+  const sh = (command: string, args: string[]) =>
+    execFileSync(command, args, { cwd: project, env, encoding: 'utf8', stdio: 'pipe' }).trim()
+  const wl = (...args: string[]) => sh('wl', args)
+  const git = (...args: string[]) => sh('git', args)
+
+  cpSync(join(repo, 'measure', 'fixture'), project, { recursive: true })
+  mkdirSync(bin)
+  writeFileSync(gitConfig, '')
+  execFileSync(process.execPath, ['scripts/build.mjs', '--outfile', cli], { cwd: repo })
+  writeFileSync(
+    join(bin, 'wl'),
+    `#!/usr/bin/env node
+const { spawnSync } = require('node:child_process')
+const { appendFileSync } = require('node:fs')
+const args = process.argv.slice(2)
+const result = spawnSync(process.execPath, [${JSON.stringify(cli)}, ...args], { stdio: 'inherit' })
+const code = result.status ?? 4
+if (process.env.WL_SMOKE_COMMAND_LOG) {
+  appendFileSync(process.env.WL_SMOKE_COMMAND_LOG, JSON.stringify({ args, code }) + '\\n')
+}
+process.exitCode = code
+`,
+  )
+  const gh = join(bin, 'gh')
+  writeFileSync(
+    gh,
+    `#!/usr/bin/env node\n${readFileSync(join(repo, 'measure/smoke/gh.mjs'), 'utf8')}`,
+  )
+  chmodSync(gh, 0o755)
+  chmodSync(join(bin, 'wl'), 0o755)
+
+  git('init', '--quiet', '--template=', '--initial-branch=main')
+  git('init', '--quiet', '--template=', '--bare', '--initial-branch=main', origin)
+  git('remote', 'add', 'origin', origin)
+  wl('install', client, '--scope', 'project')
+  configureClient(client, project, work, env)
+  git('add', '-A')
+  git('commit', '--quiet', '-m', 'chore: prepare the smoke fixture')
+  git('push', '--quiet', '-u', 'origin', 'main')
+
+  return {
+    project,
+    env,
+    store,
+    wl,
+    status() {
+      const state = JSON.parse(wl('status', '--json')) as JsonOutput<'wholeloop/status@1'>
+      return state.runs.find(({ slug }) => slug === SLUG) ?? state.runs[0]
+    },
+    merge() {
+      const request = JSON.parse(readFileSync(pr, 'utf8')) as PullRequest
+      if (request.state !== 'OPEN') throw new Error('The fixture pull request is not open.')
+      const head = git('rev-parse', request.head)
+      // The scripted reviewer approves the recorded tree. Only this bare origin receives a push.
+      git('switch', '--quiet', 'main')
+      git('merge', '--quiet', '--ff-only', head)
+      git('push', '--quiet', 'origin', `${head}:refs/heads/main`)
+      writeFileSync(
+        pr,
+        JSON.stringify({
+          ...request,
+          state: 'MERGED',
+          isDraft: false,
+          mergedAt: new Date().toISOString(),
+          mergeCommit: { oid: head },
+          headRefOid: head,
+        }),
+      )
+    },
+  }
+}
+
+function configureClient(
+  client: SmokeClient,
+  project: string,
+  work: string,
+  env: NodeJS.ProcessEnv,
+) {
+  if (client === 'claude') {
+    writeFileSync(
+      join(project, '.claude', 'settings.json'),
+      JSON.stringify({ permissions: { allow: ['Bash(wl:*)'], deny: ['WebFetch', 'WebSearch'] } }),
+    )
+    return
+  }
+  const config = join(work, 'opencode.json')
+  env.OPENCODE_CONFIG = config
+  env.OPENCODE_CONFIG_DIR = join(work, 'opencode-config')
+  env.XDG_CONFIG_HOME = join(work, 'config')
+  env.OPENCODE_DB = join(work, 'opencode.db')
+  delete env.OPENCODE_CONFIG_CONTENT
+  writeFileSync(
+    config,
+    JSON.stringify({
+      permissions: [
+        { action: 'shell', resource: '*', effect: 'deny' },
+        { action: 'shell', resource: 'wl *', effect: 'allow' },
+        ...['external_directory', 'webfetch', 'websearch', 'subagent'].map((action) => ({
+          action,
+          resource: '*',
+          effect: 'deny',
+        })),
+      ],
+    }),
+  )
+}

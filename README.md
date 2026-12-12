@@ -509,6 +509,7 @@ npm run check   # lint, typecheck, build and tests; ends with CHECK PASS or CHEC
 ```
 
 `npm ci` installs a `pre-push` hook that runs the same check. See `AGENTS.md` for conventions.
+See [measurement](measure/README.md) for running a milestone smoke test on the fixture project.
 
 ## License
 
