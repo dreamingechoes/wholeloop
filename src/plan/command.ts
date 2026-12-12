@@ -15,6 +15,7 @@ import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { detectSession } from '../cli/session.js'
 import { type SkillInvoker, skillInvoker } from '../cli/skill.js'
+import { type BriefOrigin, briefLines, briefOrigin, finishedBrief } from '../discover/from-brief.js'
 import { type FramedProblem, framedLines, framedProblem, goProblem } from '../frame/plan-from.js'
 import { followLessons } from '../learn/adopted.js'
 import { type Lesson, startLines } from '../learn/lessons.js'
@@ -54,7 +55,7 @@ import {
 import { initiativePath, specPath, WORK_DIR, workDir } from './workspace.js'
 
 const START_USAGE =
-  'wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--from <problem>] [--after <slug>] [--lesson <id>] [--in <initiative>] "<idea>" [--json]'
+  'wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--from <problem>|<brief>] [--after <slug>] [--lesson <id>] [--in <initiative>] "<idea>" [--json]'
 const USAGE = `${START_USAGE} | wl plan approve <slug> [--json]`
 
 async function start(args: string[], io: Io): Promise<number> {
@@ -78,7 +79,7 @@ async function start(args: string[], io: Io): Promise<number> {
     (values.in !== undefined || values.lesson !== undefined || values.after !== undefined)
   )
     throw usageError(
-      'A plan starts from one origin: drop --in, --lesson and --after with --from. A slice carries the problem of its initiative.',
+      'A plan starts from one origin: drop --in, --lesson and --after with --from. A slice carries the problem or brief of its initiative.',
       START_USAGE,
     )
   if (values.type === 'initiative') return startInitiative(values, positionals, io)
@@ -125,11 +126,15 @@ async function start(args: string[], io: Io): Promise<number> {
     values.after === undefined
       ? null
       : earlierRun(store, root, values.after, skillInvoker(io.env, root))
-  const origin = values.from === undefined ? null : goProblem(store, root, values.from)
-  // A slice inherits the problem its initiative was planned from (#244).
+  const origin = values.from === undefined ? null : originRun(store, root, values.from)
+  // A slice inherits the problem or brief its initiative was planned from (#244, #256).
   const inherited = slice?.initiative.from ? findRun(store, root, slice.initiative.from.slug) : null
-  const problemRun = origin ?? (inherited?.kind === 'problem' ? inherited : null)
-  const framed: FramedProblem | null = problemRun ? framedProblem(store, problemRun) : null
+  const fromRun =
+    origin ?? (inherited?.kind === 'problem' || inherited?.kind === 'question' ? inherited : null)
+  const framed: FramedProblem | null =
+    fromRun?.kind === 'problem' ? framedProblem(store, fromRun) : null
+  const brief: BriefOrigin | null =
+    fromRun?.kind === 'question' ? briefOrigin(store, fromRun) : null
   const here = listRuns(store, { repo: root })
   const lessons = followLessons(here).current
   const { kept, replaced } = keptChecks(store, root, here)
@@ -150,7 +155,7 @@ async function start(args: string[], io: Io): Promise<number> {
     ...(earlier ? { after: earlier.after } : {}),
     ...(adopted ? { lesson: adopted } : {}),
     ...(slice ? { partOf: { run: slice.initiative.id, slug: slice.initiative.slug } } : {}),
-    ...(problemRun ? { from: { run: problemRun.id, slug: problemRun.slug } } : {}),
+    ...(fromRun ? { from: { run: fromRun.id, slug: fromRun.slug } } : {}),
   })
   // Copied next to the spec so the agent reads it like any file of the work, and into the store
   // so the record keeps what the plan started from.
@@ -197,7 +202,7 @@ async function start(args: string[], io: Io): Promise<number> {
       issueProblem: read && 'problem' in read ? read.problem : null,
       after: earlier ? { ...earlier.after, note: earlier.note } : null,
       lesson: adopted,
-      ...(framed ? { from: framed } : {}),
+      ...fromPayload(framed, brief),
       proposeSuccess: workType === 'feat' || framed !== null,
       lessons,
       keptChecks: kept,
@@ -221,6 +226,7 @@ async function start(args: string[], io: Io): Promise<number> {
       ...(earlier ? [describeAfter(earlier.after, earlier.note)] : []),
       ...(adopted ? [`Adopts lesson: ${adopted.finding} (${adopted.runs.join(', ')})`] : []),
       ...(framed ? framedLines(framed, 'change', origin ? undefined : slice?.initiative.slug) : []),
+      ...(brief ? briefLines(brief, 'change', origin ? undefined : slice?.initiative.slug) : []),
       ...(read && 'problem' in read
         ? [
             `Issue: #${issue} could not be read: ${read.problem}. Ask the person for its criteria, or plan from the idea.`,
@@ -345,6 +351,19 @@ function sliceToStart(
   }
 }
 
+/** The run --from names: a finished brief, or a problem decided go (#244, #256). */
+function originRun(store: string, root: string, name: string): RunState {
+  return findRun(store, root, name)?.kind === 'question'
+    ? finishedBrief(store, root, name)
+    : goProblem(store, root, name)
+}
+
+/** What plan-start JSON says about the origin; the kind was added with briefs (#256). */
+function fromPayload(framed: FramedProblem | null, brief: BriefOrigin | null) {
+  if (framed) return { from: { kind: 'problem' as const, ...framed } }
+  return brief ? { from: { kind: 'brief' as const, ...brief } } : {}
+}
+
 /** wl plan start <slug> --type initiative: an initiative's plan, with no branch and no checks. */
 function startInitiative(
   values: {
@@ -373,8 +392,9 @@ function startInitiative(
     throw usageError('The issue must be a positive number, such as --issue 42.', START_USAGE)
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
-  const origin = values.from === undefined ? null : goProblem(store, root, values.from)
-  const framed = origin ? framedProblem(store, origin) : null
+  const origin = values.from === undefined ? null : originRun(store, root, values.from)
+  const framed = origin?.kind === 'problem' ? framedProblem(store, origin) : null
+  const brief = origin?.kind === 'question' ? briefOrigin(store, origin) : null
   const file = initiativePath(root, slug)
   const folder = relative(io.cwd, dirname(file)) || dirname(file)
   if (existsSync(dirname(file)))
@@ -411,7 +431,7 @@ function startInitiative(
       initiative: file,
       guidance,
       approvals,
-      ...(framed ? { from: framed } : {}),
+      ...fromPayload(framed, brief),
     })
     return EXIT.ok
   }
@@ -420,6 +440,7 @@ function startInitiative(
       `Initiative: ${relative(io.cwd, file) || file}`,
       ...(guidance ? [`Guidance: ${guidance}`] : []),
       ...(framed ? framedLines(framed, 'initiative') : []),
+      ...(brief ? briefLines(brief, 'initiative') : []),
       `Approvals: ${approvals}`,
       `Next: write the initiative at that path as the initiative guide says, ${approvals === 'none' ? `then run wl plan approve ${slug} yourself` : `ask the person to approve it, then run wl plan approve ${slug}`}`,
     ].join('\n'),

@@ -20,6 +20,9 @@ and wait: do not run it another way. When `wl` refuses, show the person its mess
 
    `wl frame start <slug> "<the problem in one sentence>"`
 
+   Add `--from <brief>` when the person starts from a finished brief: its findings become your
+   candidate evidence, with their sources unchanged.
+
 2. Read `references/framing-guide.md` next to this skill, the guidance file `wl` printed, and the
    evidence the person points to: an issue, a metric, a support thread, a page, the code. Read
    only what the evidence needs.

@@ -25,7 +25,11 @@ export function loadRun(
   io: Io,
   slug: string | undefined,
   usage: string,
-  { allowDropped = false, allowProblem = false } = {},
+  {
+    allowDropped = false,
+    allowProblem = false,
+    allowQuestion = false,
+  }: { allowDropped?: boolean; allowProblem?: boolean; allowQuestion?: boolean } = {},
 ): RunContext {
   if (!slug) throw usageError('Name the work by its slug.', usage)
   const root = requireRoot(io.cwd)
@@ -47,12 +51,12 @@ export function loadRun(
         : `decide it with wl frame decide ${run.slug} go|hold|drop --note "<why>".`,
     )
   // A researched question ends in a brief; a frame or a plan starts from it (#254).
-  if (run.kind === 'question' && !allowProblem)
+  if (run.kind === 'question' && !allowQuestion && !allowProblem)
     throw new CliError(
       `${run.slug} is a researched question, not a change.`,
       EXIT.refused,
       run.phase === 'briefed'
-        ? `read its brief, then frame a problem or plan a change from what it found.`
+        ? `frame or plan from it with --from ${run.slug}, or drop it with wl drop ${run.slug} "<why>".`
         : `finish its brief with wl discover finish ${run.slug}.`,
     )
   if (!allowDropped) requireActiveRun(run)

@@ -119,6 +119,15 @@ function unfinished(run: RunState, invoke: SkillInvoker): NextAction | null {
         command: `wl discover finish ${slug}`,
         ready: false,
       }
+    // A finished brief waits for the person to choose what follows: a frame, a plan or a drop (#256).
+    case 'briefed':
+      return {
+        kind: 'discover',
+        slug,
+        text: `${slug} is briefed: the person decides whether a frame, a plan or nothing follows; wl drop ${slug} "<why>" closes it.`,
+        ...invoke('wl-frame', `--from ${slug} <problem>`),
+        ready: false,
+      }
     // A frame waits for the person's decision; one decided go waits for its plan (#242). A problem
     // on hold is not in progress: it waits for the person, and wl status shows it.
     case 'framing':
@@ -206,10 +215,11 @@ export function nextAction(
     const known = latest.get(run.slug)
     if (!known || known.updatedAt < run.updatedAt) latest.set(run.slug, run)
   }
-  // A problem decided go leaves the list once a plan starts from it (#244).
+  // A problem decided go leaves the list once a plan starts from it (#244), and a brief once a
+  // frame or a plan does (#256).
   const planned = new Set(runs.flatMap((run) => (run.from ? [run.from.run] : [])))
   const sorted = [...latest.values()]
-    .filter((run) => !(run.kind === 'problem' && planned.has(run.id)))
+    .filter((run) => !((run.kind === 'problem' || run.kind === 'question') && planned.has(run.id)))
     .sort(oldest)
   const levels: { label: string; actions: NextAction[] }[] = [
     {

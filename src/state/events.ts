@@ -37,7 +37,13 @@ export type RunEvent = Base &
     // they could not be read (#254).
     | { type: 'discover.checked'; spent: number | null; budget: number }
     | { type: 'discover.finished'; spent: number | null; budget: number }
-    | { type: 'frame.started'; slug: string; problem: string }
+    | {
+        type: 'frame.started'
+        slug: string
+        problem: string
+        // The finished brief this frame starts from (#256).
+        from?: { run: string; slug: string }
+      }
     // The person's decision on a framed problem, with why (#242).
     | { type: 'frame.decided'; decision: FrameDecision; note: string }
     | {
@@ -55,7 +61,7 @@ export type RunEvent = Base &
         kind?: 'initiative'
         // The initiative this change is a slice of (#138).
         partOf?: { run: string; slug: string }
-        // The framed problem, decided go, that this plan starts from (#244).
+        // The framed problem, decided go, or the finished brief this plan starts from (#244, #256).
         from?: { run: string; slug: string }
       }
     | {

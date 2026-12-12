@@ -184,9 +184,9 @@ function finish(args: string[], io: Io): number {
   // The store keeps the brief as it was finished, as it keeps an approved spec.
   writeRunFile(store, run.id, 'brief.md', text)
   const invoke = skillInvoker(io.env, root)
-  const frame = invoke('wl-frame', '<problem>')
-  const plan = invoke('wl-plan', '<idea>')
-  const next = `Next: show the person the answer and the unknowns. They decide what follows: frame a problem with ${frame.command}, plan a change with ${plan.command}, or nothing.`
+  const frame = invoke('wl-frame', `--from ${run.slug} <problem>`)
+  const plan = invoke('wl-plan', `--from ${run.slug} <idea>`)
+  const next = `Next: show the person the answer and the unknowns. They decide what follows: frame a problem from it with ${frame.command}, plan from it with ${plan.command}, or nothing, closing it with wl drop ${run.slug} "<why>".`
   if (values.json) {
     printJson(io, 'wholeloop/discover-finish@1', {
       run: run.id,

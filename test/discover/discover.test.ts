@@ -279,7 +279,7 @@ describe('a question in the loop', () => {
     expect((await wl('status')).out).toMatch(/briefed\s+brief ready, spent 3\.0k of 30\.0k/)
   })
 
-  it('is the next thing while being researched, and no longer once briefed', async () => {
+  it('is the next thing while being researched, then waits for the person once briefed', async () => {
     const { wl, write, store, repo } = project()
     await wl('discover', 'start', SLUG, 'Which pages use the old card?')
     const runs = () => listRuns(store, { repo: repoRoot(repo) ?? repo })
@@ -290,7 +290,13 @@ describe('a question in the loop', () => {
     })
     write(BRIEF)
     await wl('discover', 'finish', SLUG)
-    expect(nextAction(runs(), () => false).action.kind).toBe('idea')
+    expect(nextAction(runs(), () => false).action).toMatchObject({
+      kind: 'discover',
+      text: expect.stringContaining(
+        'the person decides whether a frame, a plan or nothing follows',
+      ),
+      ready: false,
+    })
   })
 
   it('reports the research as its own step in wl cost', async () => {

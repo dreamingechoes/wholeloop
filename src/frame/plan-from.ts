@@ -22,7 +22,7 @@ export function goProblem(store: string, root: string, name: string): RunState {
   const problem = findRun(store, root, name)
   if (!problem || problem.kind !== 'problem')
     throw new CliError(
-      `No framed problem named ${name} here.`,
+      `No framed problem or brief named ${name} here.`,
       EXIT.refused,
       'check the name with wl status, or plan without --from.',
     )

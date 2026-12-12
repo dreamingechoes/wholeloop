@@ -181,9 +181,14 @@ says to keep going, to start writing up past 80% of the budget, or to stop past 
 client keeps no readable records it says so, and the research keeps to three rounds instead.
 `wl discover finish <slug>` refuses a brief with a missing section or a finding without its
 source, and records what it spent. A brief informs a decision and takes none: you decide whether
-a frame, a plan or nothing follows. `wl status` shows a question as `researching` or `briefed`
-with what it spent, `wl next` points to research in progress, and `wl cost` reports research as
-a step of its own. `/wl-discover` follows `skills/wl-discover/references/research-guide.md`.
+a frame, a plan or nothing follows. `wl frame start <slug> --from <brief> "<problem>"` prints the
+brief's question, answer, findings with their sources, and unknowns, as candidate evidence;
+`wl plan start <slug> --from <brief> "<idea>"`, for a change or with `--type initiative`, prints
+them as context, and the slices of an initiative carry its brief. When nothing follows,
+`wl drop <slug> "<why>"` closes the brief. `wl status` shows a question as `researching` or
+`briefed` with what it spent and `framed as` or `planned as` what started from it, `wl next`
+points to research in progress and to a finished brief until something starts from it, and
+`wl cost` reports research as a step of its own. `/wl-discover` follows `skills/wl-discover/references/research-guide.md`.
 
 ## Framing a problem
 
