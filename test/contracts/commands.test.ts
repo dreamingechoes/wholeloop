@@ -12,6 +12,7 @@ import type { Schema } from '../../src/contracts/schema.js'
 import { matches } from '../../src/contracts/validate.js'
 import { fakeGh, SLUG, SPEC, titleTests } from '../helpers/flow.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
+import { prdFields } from '../helpers/prd.js'
 import { run as gitRun, IN_CHECKOUT, tempDir, tempRepo } from '../helpers/temp.js'
 
 const brief = 'card-component-usage'
@@ -141,6 +142,7 @@ Titles keep consistent spacing.
         'initiative.md',
         `# Retire old cards
 
+${prdFields('Two parts of the site use old styles.', 'Titles have one space between words.')}
 ## Goal
 Retire old cards.
 
@@ -149,6 +151,7 @@ Two parts of the site use old styles.
 
 ## Slices
 - [ ] ${SLUG} (fix): Titles have one space between words.
+  Covers: acceptance 1
 - [ ] remove-old-cards (chore): Old styles are removed.
 
 ## Out of scope

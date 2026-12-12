@@ -17,7 +17,7 @@ When `wl` refuses, show its message and `Next:` line and follow it or ask. Never
    fix, refactor, perf, docs, test, build, ci or chore). Add `--issue <n>` if the person named one,
    `--from <name>` for a framed problem decided go or a finished brief, `--after <slug>` after a `wl-learn` iterate
    or remove, `--lesson <id>` to adopt a lesson as a guidance line, or `--in <initiative>` for a
-   slice. When the idea needs more than one change, read `references/initiative-guide.md` and plan an initiative instead:
+   slice. When the idea needs more than one change, read `references/initiative-guide.md` and complete the initiative's PRD skeleton:
 
    `wl plan start <slug> --type <type> "<the idea>"`
 
@@ -76,5 +76,5 @@ When `wl` refuses, show its message and `Next:` line and follow it or ask. Never
    now, or with `Approvals: none`, go on in this turn: build with wl-build, or plan the first slice
    here. Otherwise tell the person the next step it printed.
 
-Edit only the spec inside the repository. Leave tests and builds to the build step.
+Edit only the spec or PRD inside the repository. Leave tests and builds to the build step.
 Do not approve on the person's behalf unless the approvals setting is `none`: an approval is only words the person wrote. `wl` refuses one when the person has not written since they were asked; then ask in your reply and wait.

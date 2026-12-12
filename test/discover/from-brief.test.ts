@@ -1,14 +1,16 @@
 // A frame or a plan starts from a finished brief, carrying its findings with their sources, and
 // the link shows both ways (#256).
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
+import { initiativePath } from '../../src/plan/workspace.js'
 import { repoRoot } from '../../src/shared/git.js'
 import { nextAction } from '../../src/state/next.js'
 import { findRun, listRuns } from '../../src/state/runs.js'
 import { readRun } from '../../src/state/store.js'
 import { memoryIo } from '../helpers/io.js'
+import { prdFields } from '../helpers/prd.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 
 const BRIEF_SLUG = 'card-component-usage'
@@ -117,9 +119,12 @@ describe('starting from a brief', () => {
     })
   })
 
-  it('carries the brief into the slices of an initiative planned from it', async () => {
-    const { wl, write } = await briefed()
+  it('seeds the PRD problem from the brief and gives the approved problem to its slices', async () => {
+    const { wl, write, repo } = await briefed()
     await wl('plan', 'start', 'retire-old-cards', '--type', 'initiative', '--from', BRIEF_SLUG, 'x')
+    expect(readFileSync(initiativePath(repo, 'retire-old-cards'), 'utf8')).toContain(
+      '## Problem\nTwelve',
+    )
     write(
       'retire-old-cards',
       'initiative.md',
@@ -130,6 +135,7 @@ status: draft
 ---
 # Retire the old card
 
+${prdFields('Twelve pages use the old card.', 'The archive uses the replacement card.')}
 ## Goal
 No page renders the old card.
 
@@ -156,7 +162,7 @@ Twelve pages use it.
       'The archive renders the new card',
     )
     expect(slice.code, slice.err).toBe(0)
-    expect(slice.out).toContain(`From: ${BRIEF_SLUG} through retire-old-cards (brief)`)
+    expect(slice.out).toContain('PRD Problem: Twelve pages use the old card.')
   })
 
   it.each([

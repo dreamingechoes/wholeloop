@@ -1,96 +1,92 @@
 # Planning an initiative
 
-Some ideas are larger than one change: "let readers subscribe by email" is a signup form, a
-confirmation flow and a weekly digest, each worth reviewing on its own. Plan those as an
-initiative: an approved list of slices, each then planned, built and released as a change of its
-own, in order unless a slice says it needs none of the others. Read this when an idea needs more than one change.
+Plan an initiative when a spec would need more than seven criteria, when a reviewer should judge
+parts separately, or when part of the change can ship usefully before the rest. An initiative has
+two to seven slices, each a small change that leaves the project working after it merges.
 
-## When to slice
+## Start the PRD
 
-Propose an initiative, and ask the person, when any of these holds:
+Run `wl plan start <slug> --type initiative "<goal>"`. It writes a PRD skeleton at the printed
+`initiative.md` path. When it starts from a frame, it uses the problem and success measure for
+the initial hypothesis and first measurement row. From a brief, it starts the Problem from
+the brief's answer. Add `--prd <path>` to import Markdown already written. The command keeps
+recognised sections and lists what still needs filling in.
 
-- The spec would need more than seven criteria.
-- The idea has parts a reviewer would want to judge separately, such as a data change and the
-  screen that uses it.
-- Part of it could ship and be useful before the rest exists.
+Ask at most three questions in one message, only when the answers would change the PRD. Run
+`wl plan check <slug>` before and after the answers. The `prd-budget` setting measures PRD planning
+separately, with a default of 25,000 output tokens.
 
-Otherwise plan one change: an initiative costs a plan and a review per slice.
+## Complete the sections
 
-## What a good slice is
+- **Problem.** State what happens today, with the evidence that supports it.
+- **Hypothesis.** Say what change you expect to help and what result would support it.
+- **Who it is for.** Name the people affected and who owns the decision.
+- **Goal.** Describe the outcome for the whole initiative in one or two sentences.
+- **Acceptance.** List observable results in order, as a numbered list or a checklist. Slices refer
+  to the list positions.
+- **Measurement plan.** Keep adoption and guardrail metrics in the same table. The Source names
+  a point such as `metric.signup-rate`. An unbound point is read through the person until a
+  channel is bound.
+- **Rollout.** Start with `Flag: flag.<name>`, then list exposure steps in increasing percentage
+  order, with an entry criterion, exit criterion and rollback rule at each step.
+- **Launch.** Name the audience and the channel where they hear about the change.
+- **Risks.** Explain what could go wrong and how the work handles it.
+- **Out of scope.** State what the initiative leaves for later.
+- **Slices.** List the pieces in the order they should be reviewed and merged.
 
-- **Small.** One spec of three to seven criteria, reviewable in one sitting.
-- **Working on its own.** After each slice is merged the product still works and nothing is half
-  visible: a hidden or unused part is fine, a broken one is not.
-- **In order.** Each slice builds only on the ones before it, and `wl` refuses to start one until
-  the one before it is merged. List them in the order to review and merge them.
-- **Independent when they can be.** A slice that changes different files from an earlier one, and
-  is useful without it, can say so: `(feat, after none)`, or `(feat, after signup-form)` when it
-  needs only that one. It can then be planned and built in its own session while the others are
-  still in progress. Mark it only when both hold; when unsure, keep the default order.
-- **Named like any change.** A 2 to 5 word slug and a change type, such as `signup-form (feat)`.
-- **One slice delivers the measure.** Planned from a framed problem, ask which slice changes what
-  its success measure observes, and mark it: `(feat, measures)` or `(feat, after none, measures)`.
-  Only that slice starts its Success section from the measure; the others write their own.
+Fill each section, or use `N/A — <reason>` when it does not apply. Problem, Goal, Acceptance
+and Slices are required. Resolve open questions with the person before approval.
 
-Two to seven slices. With one, plan a change; with more, split the initiative.
+```markdown
+## Measurement plan
+| Metric | Kind | Baseline | Target | Source | Window | Closing rule |
+| --- | --- | --- | --- | --- | --- | --- |
+| signup-rate | adoption | 2% (measured 2026-12-01 · weekly report) | at least 3% | metric.signup-rate | one week | close Friday |
 
-## Steps
+## Rollout
+Flag: flag.new-checkout
 
-1. Start it, with a slug for the whole initiative and its goal:
+| Exposure | Entry | Exit | Rollback |
+| --- | --- | --- | --- |
+| 10% | Smoke passes | Signup rate reaches 3% | Errors double |
 
-   `wl plan start <slug> --type initiative "<the goal>"`
+## Launch
+| Audience | Channel |
+| --- | --- |
+| Customers | Release notes |
+```
 
-2. Ask questions only when an answer would change the slices: at most three, in one message.
-   Run `wl plan check <slug>` before and after them, and do what its `Next:` line says.
+Use the baseline label that fits the evidence. The labels are `measured <date> · <how>`,
+`unverified — <why>`, `inherited — <where>`, `none by construction` and `not instrumented`.
+Name an instrumentation slice for any metric marked `not instrumented`.
 
-3. Create the initiative at the printed path in one write:
+## Cover the parts each slice delivers
 
-   ```markdown
-   ---
-   slug: <slug>
-   type: initiative
-   status: draft
-   ---
-   # <A short title>
+Use a two- to five-word kebab-case slug with its change type. An indented `Covers:` line names
+the acceptance items, the metrics this slice instruments and the flag it adds. Include only
+parts the slice implements.
 
-   ## Goal
-   <One or two sentences: what the whole initiative changes.>
+```markdown
+- [ ] shorten-form (feat): Keep the required fields in the signup form.
+  Covers: acceptance 1; instruments signup-rate; adds flag new-checkout
+- [ ] explain-confirmation (feat, after shorten-form): Explain the confirmation step.
+  Covers: acceptance 2
+```
 
-   ## Context
-   <What exists today and why this is needed.>
+Without an `after` clause, a slice waits for the previous one. Use `after none` for an independent
+slice or name the earlier slices it needs. Keep each slice to one spec of three to seven criteria.
 
-   ## Slices
-   - [ ] <slice-slug> (<type>): <What this slice delivers, in one sentence.>
-   - [ ] <slice-slug> (<type>): <What the next one delivers.>
-   - [ ] <slice-slug> (<type>, after none): <What an independent one delivers.>
+Show the PRD to the person for approval. When they approve, or at once with `Approvals: none`,
+run `wl plan approve <slug>`. Fix anything it lists and show what changed before approval.
+Follow the printed command for the first slice when chaining is on. `wl next` lists other ready
+slices. A slice starts with `--in <initiative>` and reads the approved Problem, Goal and only its
+covered parts. Write the slice's spec as `spec-guide.md` says. A single change can use the same
+Measurement plan, Rollout and Launch sections in its own spec when needed.
 
-   ## Out of scope
-   - <What the initiative deliberately does not do.>
+## Revise an approved PRD
 
-   ## Open questions
-   ```
-
-4. Show the person the initiative; apply what they ask and show it again. When they approve, or
-   at once with `Approvals: none`, run `wl plan approve <slug>`. If it lists problems, fix them,
-   show the person what changed, and run it again.
-
-5. It prints the command that plans the first slice; `wl next` lists every slice ready to start,
-   and the person runs each extra one in a session of its own. Each slice is then a normal plan:
-   start it with that command, which records its initiative, and write its spec as
-   `spec-guide.md` says. The spec covers that slice only; later slices stay out of scope.
-
-## Changing an approved initiative
-
-Edit `initiative.md`, show the person what changes, and run `wl plan approve <slug>` when they
-agree. Add slices or remove and reorder ones that have never started. A started slice keeps its
-order relative to the other slices still listed and keeps the dependencies it started with.
-
-Keep a smaller slice when it still delivers something useful on its own. If the person decides
-to abandon a started slice, run `wl drop <slice> "<reason>"` first, then remove it from the plan.
-Change any `after` line that waits for it, including the default dependency on the previous
-slice. Put literal text such as `<year>` in backticks in a slice's description.
-
-Approval lists the added, removed and moved slices. Run `wl next` to see what the revised plan
-makes ready. A revision can leave one merged or in-progress slice. If none remain, use
-`wl drop <initiative> "<reason>"`. The initiative is done when every listed slice is merged
-or dropped.
+Edit `initiative.md`, show the changes to the person and reapprove with `wl plan approve <slug>`.
+Add slices or remove and reorder unstarted ones. Keep started slices in order with the dependencies
+they started with. Drop an abandoned slice before removing it, and update any dependencies on it.
+Use `wl next` to see what the revision makes ready. If nothing remains, use `wl drop <initiative>
+"<reason>"`. An initiative is done when every listed slice is merged or dropped.

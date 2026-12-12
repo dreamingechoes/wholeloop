@@ -132,6 +132,23 @@ const planStart = {
   guidance: nullable(string),
   approvals: oneOf('spec-and-result', 'spec', 'none'),
 }
+const slicePrd = object({
+  problem: string,
+  goal: string,
+  acceptance: array(object({ number, text: string })),
+  metrics: array(
+    object({
+      metric: string,
+      kind: oneOf('adoption', 'guardrail'),
+      baseline: string,
+      target: string,
+      source: string,
+      window: string,
+      closingRule: string,
+    }),
+  ),
+  flag: optional(string),
+})
 const checkReport = {
   passed: boolean,
   durationMs: number,
@@ -509,6 +526,7 @@ export const outputSchemas = {
         }),
       ),
       kind: literal('change'),
+      prd: optional(slicePrd),
       type: workType,
       slice: nullable(
         object({
@@ -538,6 +556,7 @@ export const outputSchemas = {
       ...planStart,
       kind: literal('initiative'),
       initiative: string,
+      missing: optional(strings),
     }),
   ),
   'wholeloop/pr@1': union(

@@ -70,11 +70,13 @@ export function framedLines(
   slice?: { slug: string; measures: string | null },
 ): string[] {
   const measure =
-    kind === 'initiative' || (slice && slice.measures === null)
-      ? `Success measure: ${framed.successMeasure} The slice that delivers it starts its Success section from it.`
-      : slice && slice.measures !== slice.slug
-        ? `Success measure: delivered by ${slice.measures}. Write this slice's own Success.`
-        : `Success measure: ${framed.successMeasure} Start the Success section from it, as the spec guide says.`
+    kind === 'initiative'
+      ? `Success measure: ${framed.successMeasure} It starts the PRD's first measurement row.`
+      : slice && slice.measures === null
+        ? `Success measure: ${framed.successMeasure} The slice that delivers it starts its Success section from it.`
+        : slice && slice.measures !== slice.slug
+          ? `Success measure: delivered by ${slice.measures}. Write this slice's own Success.`
+          : `Success measure: ${framed.successMeasure} Start the Success section from it, as the spec guide says.`
   return [
     `From: ${framed.slug}${through ? ` through ${through}` : ''} (decided go: ${framed.note})`,
     `Problem: ${framed.problem}`,

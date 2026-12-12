@@ -101,6 +101,7 @@ export const researchBudget = (config: Config | null) =>
 
 /** The plan budget this repository sets, or the default (#266). */
 export const planBudget = (config: Config | null) => tokenSetting(config, 'plan-budget', 10000)
+export const prdBudget = (config: Config | null) => tokenSetting(config, 'prd-budget', 25000)
 
 const tokensOf =
   (key: string, example: string) =>
@@ -165,6 +166,11 @@ export const SETTINGS = {
     default: 10000,
     help: 'the output tokens a plan may spend, questions included, such as 10000 or 10k',
     parse: tokensOf('plan-budget', '10000 or 10k'),
+  },
+  'prd-budget': {
+    default: 25000,
+    help: 'the output tokens a PRD may spend, such as 25000 or 25k',
+    parse: tokensOf('prd-budget', '25000 or 25k'),
   },
   chain: {
     default: 'on',
