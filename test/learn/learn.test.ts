@@ -49,6 +49,17 @@ describe('the Success section', () => {
 })
 
 describe('wl learn', () => {
+  it('shows the end of a failed Success command after release', async () => {
+    const spec = SPEC.replace(
+      '## Checks',
+      `## Success\n- [ ] The rows load — checked by command "printf '%s\\n' 'Read the export' 'HTTP 400'; exit 1"\n\n## Checks`,
+    )
+    const { io } = await released(spec)
+    const out = io()
+    expect(await run(['learn', SLUG, '--no-wait'], out)).toBe(0)
+    expect(out.stdout.join('\n')).toContain('\n    Read the export\n    HTTP 400')
+  })
+
   it('names the slice and the recorded merge count of its initiative', async () => {
     const repo = tempRepo()
     const store = tempDir()

@@ -102,7 +102,12 @@ for the current session, or for the only client installed when you run them from
 4. `wl pr <slug>` opens a draft pull request with the spec and the check results. With `--ready`
    it opens it ready for review, or marks the build's open draft ready. When there is other
    work to report, it points to `wl next`.
-   Set the production origin with `wl config set site <url>`, then run
+   Set the production origin with `wl config set site <url>`. `wl pr` runs the approved Success
+   commands that use that origin before the merge. It records and prints them as `before the change`
+   and adds them under Success in the pull request. A check for the new behaviour may fail on
+   production at this point. Read the failure output to distinguish that from a broken check.
+   With no site, no matching Success commands or `wl pr --no-wait`, the checks are skipped.
+   Run
    `wl learn <slug> --rehearse` before merging. It waits for the pull request head's preview
    deployment, also while the pull request's checks are still running and no deployment exists
    yet. When the checks have finished and none is recorded, it reads once more within 20 seconds,
@@ -123,7 +128,8 @@ for the current session, or for the only client installed when you run them from
    `wl config set preview-header "<Header-Name>:<ENV_VAR>"`. The rehearsal then runs a proxy on
    the loopback interface that adds the header, and the Success commands reach the preview
    through it, so the secret is in no command, output or record. A failed check exits with 1
-   and shows its spec line. After approval, revise that line with `wl plan approve <slug>` and
+   and shows its spec line. Failed Success and acceptance-criterion commands show their last ten
+   output lines, up to 1,000 characters. After approval, revise that line with `wl plan approve <slug>` and
    rehearse again. Production checks still run at learn.
 5. After the person merges the pull request, `wl release <slug>` records the merge and writes
    release notes from what `wl` recorded. Criteria `wl` could not verify appear as confirmed

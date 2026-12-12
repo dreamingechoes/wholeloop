@@ -4,18 +4,32 @@
 import { quoted } from '../build/criteria.js'
 import { criterionLines, parseCriterion } from '../plan/criteria.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
-import { evidenceLine } from '../shared/evidence.js'
+import { withFailureOutput } from '../shared/evidence.js'
 import { runCommand } from '../shared/process.js'
 import type { CriterionResult, RehearsalResult } from '../state/events.js'
 
-export function previewCommand(command: string, site: string, preview: string): string | null {
+function originPattern(site: string): RegExp {
   const escaped = site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   // Match a URL origin, keeping its path and avoiding a lookalike host, port or userinfo. A shell
   // variable may follow it, as in https://example.com$path, when the variable holds the path (#258).
-  const origin = new RegExp(`(^|[\\s"\\x27=(])${escaped}(?=$|[/?#\\s"\\x27);|&$])`, 'g')
-  const replaced = command.replace(origin, (_, before: string) => before + preview)
+  return new RegExp(`(^|[\\s"\\x27=(])${escaped}(?=$|[/?#\\s"\\x27);|&$])`, 'g')
+}
+
+export function previewCommand(command: string, site: string, preview: string): string | null {
+  const replaced = command.replace(originPattern(site), (_, before: string) => before + preview)
   return replaced === command ? null : replaced
 }
+
+export function hasSuccessCommandAtSite(specText: string, site: string): boolean {
+  return successLines(specText).some((line) =>
+    parseCriterion(line)?.checks.some(
+      (check) => check.kind === 'command' && originPattern(site).test(check.command),
+    ),
+  )
+}
+
+const successLines = (specText: string) =>
+  criterionLines(parseSpec(specText).sections.get(SUCCESS) ?? '')
 
 /** A Success line that a rehearsal will not run on the preview, with why, check by check (#258). */
 export interface RehearsalGapLine {
@@ -30,7 +44,7 @@ export interface RehearsalGapLine {
  */
 export function rehearsalGaps(specText: string, site: string): RehearsalGapLine[] {
   const gaps: RehearsalGapLine[] = []
-  for (const line of criterionLines(parseSpec(specText).sections.get(SUCCESS) ?? '')) {
+  for (const line of successLines(specText)) {
     const success = parseCriterion(line)
     if (!success) {
       gaps.push({ text: line, reasons: ['its "checked by" form is not one wl can read'] })
@@ -69,12 +83,16 @@ function otherOrigin(command: string, site: string): string {
 export async function checkSuccess(
   specText: string,
   options: { cwd: string; env: NodeJS.ProcessEnv; timeoutMs: number },
-  rehearsal?: { site: string; preview: string },
+  target?: { site: string; preview?: string },
 ): Promise<RehearsalResult[]> {
+  const rehearsal =
+    target?.preview !== undefined ? { site: target.site, preview: target.preview } : null
+  const beforeChange = target && !rehearsal
   const results: RehearsalResult[] = []
-  for (const line of criterionLines(parseSpec(specText).sections.get(SUCCESS) ?? '')) {
+  for (const line of successLines(specText)) {
     const success = parseCriterion(line)
     if (!success) {
+      if (beforeChange) continue
       results.push({
         text: line,
         status: 'unverified',
@@ -84,7 +102,13 @@ export async function checkSuccess(
       continue
     }
     const parts: { status: CriterionResult['status']; evidence: string }[] = []
-    for (const check of success.checks) {
+    const checks = beforeChange
+      ? success.checks.filter(
+          (check) => check.kind === 'command' && originPattern(target.site).test(check.command),
+        )
+      : success.checks
+    if (!checks.length) continue
+    for (const check of checks) {
       if (check.kind !== 'command' && rehearsal)
         parts.push({
           status: 'not run',
@@ -116,15 +140,17 @@ export async function checkSuccess(
           env: { ...options.env, CI: '1', NO_COLOR: '1', FORCE_COLOR: '0' },
           timeoutMs: options.timeoutMs,
         })
-        const last = evidenceLine(result.output)
         parts.push(
           result.exitCode === 0
             ? { status: 'passed', evidence: `command ${quoted(command)} exited 0` }
             : {
                 status: 'failed',
-                evidence: result.timedOut
-                  ? `command ${quoted(command)} timed out`
-                  : `command ${quoted(command)} exited ${result.exitCode}${last ? `: ${last.slice(0, 160)}` : ''}`,
+                evidence: withFailureOutput(
+                  result.timedOut
+                    ? `command ${quoted(command)} timed out`
+                    : `command ${quoted(command)} exited ${result.exitCode}`,
+                  result.output,
+                ),
               },
         )
       }
@@ -140,7 +166,7 @@ export async function checkSuccess(
       text: success.text,
       status: order.find((status) => parts.some((part) => part.status === status)) ?? 'passed',
       evidence: parts.map((part) => part.evidence).join('; '),
-      ...(rehearsal ? { line } : {}),
+      ...(target ? { line } : {}),
     })
   }
   return results

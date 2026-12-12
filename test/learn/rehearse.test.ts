@@ -53,7 +53,7 @@ it('rehearses the current PR head, reapproves just Success, and checks productio
   const production = await server('<a href="/page/2">Previous page</a>')
   const preview = await server('<a href="/page/2">Previous<!-- -->page</a>')
   try {
-    const command = `curl -fsS '${production.origin}/rows?page=3' | grep -q 'Previous page'`
+    const command = `curl -fsS '${production.origin}/rows?page=3' | grep -q 'Previous page' || { printf '%s\\n' 'Reached the preview' 'Expected page link is missing'; exit 1; }`
     const spec =
       SPEC +
       '\n## Success\n- [ ] The rows link back — checked by command "' +
@@ -78,6 +78,9 @@ it('rehearses the current PR head, reapproves just Success, and checks productio
       `Spec: The rows link back — checked by command "${command}"`,
     )
     expect(first.stdout.join('\n')).toContain('not rehearsable: command')
+    expect(first.stdout.join('\n')).toContain(
+      '\n    Reached the preview\n    Expected page link is missing',
+    )
     // The root is probed for a sign-in before any check runs (#245).
     expect(preview.requests).toEqual(['/', '/rows?page=3'])
     expect(production.requests).toEqual([])

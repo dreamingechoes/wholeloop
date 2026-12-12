@@ -3,9 +3,11 @@
 // carries it in full for the reviewer. It never claims more than wl recorded.
 import type { Attention } from '../build/attention.js'
 import type { Commit, FileChange } from '../build/changes.js'
+import { formatCriteria } from '../build/criteria.js'
 import { checkedByPerson, criterionLines, parseCriterion } from '../plan/criteria.js'
-import type { Spec } from '../plan/spec.js'
+import { type Spec, SUCCESS } from '../plan/spec.js'
 import { unwrap } from '../shared/text.js'
+import type { RehearsalResult } from '../state/events.js'
 import type { RunState } from '../state/project.js'
 
 export interface PullRequest {
@@ -22,6 +24,7 @@ export interface PullRequest {
   shared?: { slug: string; branch: string }[]
   /** Follow-up commits after the first build commit, oldest first (#76, #82). */
   followUps?: Commit[]
+  beforeChange?: RehearsalResult[]
 }
 
 const STATUS: Record<string, string> = {
@@ -168,6 +171,7 @@ export function pullRequestBody({
   setup = [],
   shared = [],
   followUps = [],
+  beforeChange,
 }: PullRequest): string {
   const checks = run.lastCheck?.checks ?? []
   const differences = spec.sections.get(DIFFERENCES)?.trim()
@@ -194,6 +198,19 @@ export function pullRequestBody({
     '',
     attempts(run),
     '',
+    ...(beforeChange?.length
+      ? [
+          '## Success',
+          ...criterionLines(spec.sections.get(SUCCESS) ?? '').map((line) => `- ${line}`),
+          '',
+          '### Before the change',
+          '',
+          ...formatCriteria(beforeChange)
+            .slice(1)
+            .flatMap((line) => line.split('\n').map((part) => `    ${part}`)),
+          '',
+        ]
+      : []),
     ...(followUps.length
       ? [
           '## Follow-ups',

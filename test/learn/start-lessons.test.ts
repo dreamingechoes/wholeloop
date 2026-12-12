@@ -29,7 +29,7 @@ function recordCriterionFailure(store: string, repo: string, slug: string, print
       {
         text: 'Every row is exported',
         status: 'failed',
-        evidence: `command "node .wholeloop/work/${slug}/check.mjs" exited 1: ${printed}`,
+        evidence: `command "node .wholeloop/work/${slug}/check.mjs" exited 1:${printed}`,
       },
       {
         text: 'Each total matches',
@@ -57,8 +57,13 @@ function expectLesson(lines: string[]) {
 }
 
 function seeded(store: string, repo: string) {
-  recordCriterionFailure(store, repo, 'export-csv', "SyntaxError: Named export 'parse' not found")
-  recordCriterionFailure(store, repo, 'import-contacts', 'expected 12 rows, found 0')
+  recordCriterionFailure(
+    store,
+    repo,
+    'export-csv',
+    "\nSyntaxError: Named export 'parse' not found\nNode.js v24.22.0",
+  )
+  recordCriterionFailure(store, repo, 'import-contacts', ' expected 12 rows, found 0')
 }
 
 describe('the criteria lesson', () => {

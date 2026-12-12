@@ -157,6 +157,13 @@ export const eventSchema = union(
   }),
   // Success checks count in the learn step, even before a decision is given (#153).
   event('learn.checked', {}),
+  // Keep the production observation keyed to the build and approved check so retries reuse it.
+  event('success.before-change', {
+    tree: string,
+    specHash: string,
+    site: string,
+    success: array(rehearsalResult),
+  }),
   event('success.rehearsed', {
     head: string,
     preview: string,

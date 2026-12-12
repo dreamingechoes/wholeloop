@@ -545,6 +545,7 @@ export const outputSchemas = {
       existing: literal(true),
       updated: boolean,
       rehearse: nullable(string),
+      beforeChange: optional(success),
     }),
     object({
       url: string,
@@ -552,6 +553,7 @@ export const outputSchemas = {
       draft: boolean,
       existing: literal(false),
       rehearse: nullable(string),
+      beforeChange: optional(success),
     }),
   ),
   'wholeloop/release@1': union(

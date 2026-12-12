@@ -39,6 +39,28 @@
               "type": "null"
             }
           ]
+        },
+        "beforeChange": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "status": {
+                "enum": ["passed", "failed", "not run", "unverified", "person"]
+              },
+              "evidence": {
+                "type": "string"
+              },
+              "line": {
+                "type": "string"
+              }
+            },
+            "required": ["text", "status", "evidence"],
+            "additionalProperties": false
+          }
         }
       },
       "required": ["schema", "url", "number", "draft", "existing", "updated", "rehearse"],
@@ -71,6 +93,28 @@
               "type": "null"
             }
           ]
+        },
+        "beforeChange": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "status": {
+                "enum": ["passed", "failed", "not run", "unverified", "person"]
+              },
+              "evidence": {
+                "type": "string"
+              },
+              "line": {
+                "type": "string"
+              }
+            },
+            "required": ["text", "status", "evidence"],
+            "additionalProperties": false
+          }
         }
       },
       "required": ["schema", "url", "number", "draft", "existing", "rehearse"],
