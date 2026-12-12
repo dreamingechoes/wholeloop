@@ -68,7 +68,15 @@ export type RunEvent = Base &
       }
     // What the plan had spent when the agent asked, read from the client's records (#266).
     // writeAt: the share of the budget from which the check said to write the spec (#277).
-    | { type: 'plan.checked'; spent: number | null; budget: number; writeAt?: number }
+    // written: whether the spec or initiative existed at the check, which splits exploring from
+    // writing (#283).
+    | {
+        type: 'plan.checked'
+        spent: number | null
+        budget: number
+        writeAt?: number
+        written?: boolean
+      }
     | {
         type: 'plan.approved'
         hash: string
@@ -85,6 +93,9 @@ export type RunEvent = Base &
         /** What the plan spent against its budget when it was approved (#266). */
         spent?: number | null
         budget?: number
+        /** The spend split at the last check before the file existed, or null without one (#283). */
+        exploring?: number | null
+        writing?: number | null
       }
     // Recorded before Git creates either part of a first worktree build (#215).
     | { type: 'build.preparing'; branch: string; worktree: string; base: string; pid?: number }

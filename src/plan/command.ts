@@ -42,6 +42,9 @@ import {
   measurePlan,
   planCheck,
   plannedLine,
+  splitSpend,
+  writingLine,
+  writingMedian,
 } from './budget.js'
 import {
   initiativeProblems,
@@ -162,6 +165,7 @@ async function start(args: string[], io: Io): Promise<number> {
   mkdirSync(join(file, '..'), { recursive: true })
 
   const budget = configuredBudget(root)
+  const writing = writingCost(store, root, 'change')
   const run = newRunId(slug)
   registerRepo(store, root, remoteUrl(root))
   appendEvent(store, run, root, {
@@ -226,6 +230,7 @@ async function start(args: string[], io: Io): Promise<number> {
       lessons,
       keptChecks: kept,
       budget,
+      writingMedian: writing,
       ...(replaced.length ? { replacedChecks: replaced } : {}),
     })
     return EXIT.ok
@@ -273,6 +278,7 @@ async function start(args: string[], io: Io): Promise<number> {
         : []),
       `Approvals: ${approvals}`,
       budgetLine(budget, slug),
+      ...(writing ? [writingLine(writing)] : []),
       ...startLines(lessons),
       ...keptLines(kept, replaced),
       approvals === 'none'
@@ -470,6 +476,7 @@ function startInitiative(
   workDir(root)
   mkdirSync(dirname(file), { recursive: true })
   const budget = configuredBudget(root)
+  const writing = writingCost(store, root, 'initiative')
   const run = newRunId(slug)
   registerRepo(store, root, remoteUrl(root))
   appendEvent(store, run, root, {
@@ -498,6 +505,7 @@ function startInitiative(
       guidance,
       approvals,
       budget,
+      writingMedian: writing,
       ...fromPayload(framed, brief),
     })
     return EXIT.ok
@@ -510,6 +518,7 @@ function startInitiative(
       ...(brief ? briefLines(brief, 'initiative') : []),
       `Approvals: ${approvals}`,
       budgetLine(budget, slug),
+      ...(writing ? [writingLine(writing, 'initiative')] : []),
       `Next: write the initiative at that path as the initiative guide says, ${approvals === 'none' ? `then run wl plan approve ${slug} yourself` : `ask the person to approve it, then run wl plan approve ${slug}`}`,
     ].join('\n'),
   )
@@ -580,19 +589,20 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
     approved: new Date().toISOString().slice(0, 10),
   })
   writeFileSync(file, approvedText)
-  const approval = (spent: number | null): NewEvent => ({
+  const approval = (spent: number | null, split: Split = null): NewEvent => ({
     type: 'plan.approved',
     hash,
     issue: run.issue,
     slices,
     by,
     ...(heard ? { heard } : {}),
-    ...(run.slices ? {} : { spent, budget: budgetOf(root, run) }),
+    ...(run.slices ? {} : { spent, budget: budgetOf(root, run), ...splitFields(split) }),
   })
   // Only a first approval closes the plan step; a revision is not measured against it.
   const spend = run.slices ? null : measurePlan(io, store, root, run, approval(null))
-  appendEvent(store, run.id, root, approval(spend?.spent ?? null))
-  const planned = spend ? plannedLine(spend.spent, spend.budget) : null
+  const split = spend ? splitSpend(spend.spent, run.planBudget?.explored) : null
+  appendEvent(store, run.id, root, approval(spend?.spent ?? null, split))
+  const planned = spend ? plannedLine(spend.spent, spend.budget, split, 'initiative') : null
   writeRunFile(store, run.id, 'initiative.md', approvedText)
   const changes = run.slices ? sliceChanges(run.slices, slices) : null
   if (json)
@@ -604,7 +614,7 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
       slices,
       approvedBy: by,
       ...(heard ? { heard } : {}),
-      ...(spend ? { spent: spend.spent, budget: spend.budget } : {}),
+      ...(spend ? { spent: spend.spent, budget: spend.budget, ...splitFields(split) } : {}),
       ...(changes ? { changes } : {}),
     })
   else if (changes)
@@ -634,6 +644,18 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
 
 const budgetLine = (budget: number, slug: string) =>
   `Budget: ${count(budget)} output tokens; check with wl plan check ${slug}`
+
+type Split = ReturnType<typeof splitSpend>
+
+/** Exploring and writing as recorded and reported: null for both when the split is unknown. */
+const splitFields = (split: Split) => ({
+  exploring: split?.exploring ?? null,
+  writing: split?.writing ?? null,
+})
+
+/** What writing the file has cost in this repository's earlier plans of the same kind (#283). */
+const writingCost = (store: string, root: string, kind: 'change' | 'initiative') =>
+  writingMedian(listRuns(store, { repo: root }).filter((run) => run.kind === kind))
 
 /**
  * The lesson a plan adopts (#117). Only a lesson wl reports now can be adopted, so the record holds
@@ -790,7 +812,7 @@ async function approve(args: string[], io: Io): Promise<number> {
   writeFileSync(file, approvedText)
   // Only the first approval closes the plan step; a revision is not measured against it.
   const first = run.phase === 'planning'
-  const approval = (spent: number | null): NewEvent => ({
+  const approval = (spent: number | null, split: Split = null): NewEvent => ({
     type: 'plan.approved',
     hash,
     workType,
@@ -798,11 +820,12 @@ async function approve(args: string[], io: Io): Promise<number> {
     by,
     ...(heard ? { heard } : {}),
     ...(successOnly ? { successOnly } : {}),
-    ...(first ? { spent, budget: budgetOf(root, run) } : {}),
+    ...(first ? { spent, budget: budgetOf(root, run), ...splitFields(split) } : {}),
   })
   const spend = first ? measurePlan(io, store, root, run, approval(null)) : null
-  appendEvent(store, run.id, root, approval(spend?.spent ?? null))
-  const planned = spend ? plannedLine(spend.spent, spend.budget) : null
+  const split = spend ? splitSpend(spend.spent, run.planBudget?.explored) : null
+  appendEvent(store, run.id, root, approval(spend?.spent ?? null, split))
+  const planned = spend ? plannedLine(spend.spent, spend.budget, split) : null
   writeRunFile(store, run.id, 'spec.md', approvedText)
   const duringBuild = isUncommittedBuild(run)
   const gaps = unrehearsed(root, approvedText)
@@ -815,7 +838,7 @@ async function approve(args: string[], io: Io): Promise<number> {
       chain,
       approvedBy: by,
       ...(heard ? { heard } : {}),
-      ...(spend ? { spent: spend.spent, budget: spend.budget } : {}),
+      ...(spend ? { spent: spend.spent, budget: spend.budget, ...splitFields(split) } : {}),
       ...(gaps ? { notRehearsed: gaps } : {}),
       ...(successOnly
         ? { successOnly, next: retry }

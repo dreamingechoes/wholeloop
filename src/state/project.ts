@@ -53,7 +53,16 @@ export interface RunState {
   /** A researched question, its budget and what it last measured as spent (#254). */
   research?: { question: string; budget: number; spent: number | null }
   /** A plan's budget and what it last measured as spent (#266). */
-  planBudget?: { budget: number; spent: number | null }
+  /**
+   * explored: the spend at the last check before the spec or initiative existed; writing: the
+   * rest, recorded at the first approval (#283).
+   */
+  planBudget?: {
+    budget: number
+    spent: number | null
+    explored?: number | null
+    writing?: number | null
+  }
   /** The person's latest decision on a framed problem (#242). */
   frame?: { decision: FrameDecision; note: string }
   /** The latest decision was recorded where the client's records could not be read (#275). */
@@ -206,7 +215,12 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         if (event.type === 'discover.finished') state.phase = 'briefed'
         break
       case 'plan.checked':
-        state.planBudget = { budget: event.budget, spent: event.spent }
+        state.planBudget = {
+          ...state.planBudget,
+          budget: event.budget,
+          spent: event.spent,
+          ...(event.written === false ? { explored: event.spent } : {}),
+        }
         break
       case 'frame.decided':
         heardFrom(state, event.heard)
@@ -226,7 +240,12 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.slices = event.slices ?? state.slices
         heardFrom(state, event.heard)
         if (event.budget !== undefined)
-          state.planBudget = { budget: event.budget, spent: event.spent ?? null }
+          state.planBudget = {
+            ...state.planBudget,
+            budget: event.budget,
+            spent: event.spent ?? null,
+            writing: event.writing ?? null,
+          }
         break
       case 'build.preparing':
         state.preparing = {

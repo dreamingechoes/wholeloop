@@ -1,6 +1,7 @@
 // wl plan check, and the spend wl plan approve reports (#266). A planning session cannot tell what
 // it has spent, so wl reads it from the client's own records and says when to write the spec;
 // the budget informs the person and never refuses their approval.
+import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { requireRoot } from '../check/command.js'
 import { planBudget, readConfig } from '../check/config.js'
@@ -17,6 +18,7 @@ import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { findRun } from '../state/runs.js'
 import { appendEvent, fullEvent } from '../state/store.js'
+import { initiativePath, specPath } from './workspace.js'
 
 export const CHECK_USAGE = 'wl plan check <slug> [--json]'
 
@@ -48,12 +50,57 @@ export function measurePlan(
   return { spent, budget, reason, standing: standing(spent, budget, PLAN_WRITE_AT) }
 }
 
+/**
+ * A plan's spend split at the last check before its file existed (#282): the budget applies to
+ * exploring, which a session can cut short, while writing follows the length of the file. Null
+ * when no check ran before the file, or the spend cannot be read.
+ */
+export function splitSpend(
+  spent: number | null,
+  explored: number | null | undefined,
+): { exploring: number; writing: number } | null {
+  if (!spent || explored === null || explored === undefined || explored > spent) return null
+  return { exploring: explored, writing: spent - explored }
+}
+
 /** The line wl plan approve prints first, or nothing when the spend cannot be read. */
-export function plannedLine(spent: number | null, budget: number): string | null {
+export function plannedLine(
+  spent: number | null,
+  budget: number,
+  split: { exploring: number; writing: number } | null = null,
+  file = 'spec',
+): string | null {
   // Zero means no client session recorded the plan, such as a person running wl by hand.
   if (!spent) return null
+  if (split)
+    return `Planned in ${count(spent)}: ${count(split.exploring)} exploring, ${split.exploring > budget ? 'over' : 'within'} its budget of ${count(budget)}, and ${count(split.writing)} writing the ${file}.`
   return `Planned in ${count(spent)} of ${count(budget)} output tokens${spent > budget ? ', over its budget' : ''}.`
 }
+
+/** Plans counted for what writing costs in a repository: recent enough to reflect its specs. */
+const MEDIAN_OF = 10
+
+/**
+ * The median writing spend of the repository's latest measured plans, once there are three, so
+ * a planning session knows what the write ahead of it costs here (#283).
+ */
+export function writingMedian(runs: readonly RunState[]): { median: number; plans: number } | null {
+  const spends = runs
+    .map((run) => run.planBudget?.writing)
+    .filter((writing): writing is number => typeof writing === 'number' && writing > 0)
+    .slice(0, MEDIAN_OF)
+  if (spends.length < 3) return null
+  const sorted = [...spends].sort((a, b) => a - b)
+  const middle = Math.floor(sorted.length / 2)
+  const median =
+    sorted.length % 2
+      ? (sorted[middle] ?? 0)
+      : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2
+  return { median: Math.round(median), plans: spends.length }
+}
+
+export const writingLine = (found: { median: number; plans: number }, file = 'spec') =>
+  `Writing a ${file} here has cost a median of ${count(found.median)} over the last ${found.plans} plans.`
 
 export function planCheck(args: string[], io: Io): number {
   const { values, positionals } = parse(args, { json: { type: 'boolean' } }, CHECK_USAGE, true)
@@ -75,15 +122,44 @@ export function planCheck(args: string[], io: Io): number {
       EXIT.refused,
       'wl next shows what to do next.',
     )
+  const file = run.kind === 'initiative' ? 'initiative' : 'spec'
+  const written = existsSync(
+    run.kind === 'initiative' ? initiativePath(root, run.slug) : specPath(root, run.slug),
+  )
   const pending = (spent: number | null): NewEvent => ({
     type: 'plan.checked',
     spent,
     budget: budgetOf(root, run),
     writeAt: PLAN_WRITE_AT,
+    written,
   })
   const result = measurePlan(io, store, root, run, pending(null))
   appendEvent(store, run.id, root, pending(result.spent))
-  const file = run.kind === 'initiative' ? 'initiative' : 'spec'
+  // Once the file exists, the budget has done its work: what remains is writing (#283).
+  const split = written ? splitSpend(result.spent, run.planBudget?.explored) : null
+  if (split) {
+    const next = `Next: finish the ${file} and ask the person to approve it.`
+    if (values.json) {
+      printJson(io, 'wholeloop/plan-check@1', {
+        run: run.id,
+        slug,
+        spent: result.spent,
+        budget: result.budget,
+        standing: standing(split.exploring, result.budget, PLAN_WRITE_AT),
+        ...split,
+        next,
+      })
+      return EXIT.ok
+    }
+    io.out(
+      [
+        `Exploring: ${count(split.exploring)} of ${count(result.budget)} output tokens${split.exploring > result.budget ? ', over budget' : ''}.`,
+        `Writing so far: ${count(split.writing)}.`,
+        next,
+      ].join('\n'),
+    )
+    return EXIT.ok
+  }
   const next = {
     under: `Next: keep planning, and write the ${file} as soon as the person's answers are in: writing it costs about as much as everything before. Run wl plan check ${slug} after the next step.`,
     near: `Next: write the ${file} now with what is known, and ask the person only what blocks it. Read nothing more unless a criterion needs it.`,
