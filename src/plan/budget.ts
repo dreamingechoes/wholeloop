@@ -1,8 +1,9 @@
 // wl plan check, and the spend wl plan approve reports (#266). A planning session cannot tell what
 // it has spent, so wl reads it from the client's own records and says when to write the spec;
 // the budget informs the person and never refuses their approval.
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
+import { relative } from 'node:path'
 import { requireRoot } from '../check/command.js'
 import { planBudget, readConfig } from '../check/config.js'
 import { parse } from '../cli/args.js'
@@ -18,6 +19,7 @@ import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { findRun } from '../state/runs.js'
 import { appendEvent, fullEvent } from '../state/store.js'
+import { type Approval, approvalLines, approvalOf } from './approval.js'
 import { initiativePath, specPath } from './workspace.js'
 
 export const CHECK_USAGE = 'wl plan check <slug> [--json]'
@@ -123,9 +125,11 @@ export function planCheck(args: string[], io: Io): number {
       'wl next shows what to do next.',
     )
   const file = run.kind === 'initiative' ? 'initiative' : 'spec'
-  const written = existsSync(
-    run.kind === 'initiative' ? initiativePath(root, run.slug) : specPath(root, run.slug),
-  )
+  const path = run.kind === 'initiative' ? initiativePath(root, run.slug) : specPath(root, run.slug)
+  const written = existsSync(path)
+  const approve: Approval | null = written
+    ? approvalOf(readFileSync(path, 'utf8'), relative(io.cwd, path) || path)
+    : null
   const pending = (spent: number | null): NewEvent => ({
     type: 'plan.checked',
     spent,
@@ -147,6 +151,7 @@ export function planCheck(args: string[], io: Io): number {
         budget: result.budget,
         standing: standing(split.exploring, result.budget, PLAN_WRITE_AT),
         ...split,
+        approve,
         next,
       })
       return EXIT.ok
@@ -155,6 +160,7 @@ export function planCheck(args: string[], io: Io): number {
       [
         `Exploring: ${count(split.exploring)} of ${count(result.budget)} output tokens${split.exploring > result.budget ? ', over budget' : ''}.`,
         `Writing so far: ${count(split.writing)}.`,
+        ...(approve ? approvalLines(approve) : []),
         next,
       ].join('\n'),
     )
@@ -174,6 +180,7 @@ export function planCheck(args: string[], io: Io): number {
       budget: result.budget,
       standing: result.standing,
       ...(result.reason ? { reason: result.reason } : {}),
+      ...(approve ? { approve } : {}),
       next,
     })
     return EXIT.ok
@@ -182,6 +189,6 @@ export function planCheck(args: string[], io: Io): number {
     result.spent === null
       ? `The budget of ${count(result.budget)} output tokens cannot be checked here: ${result.reason ?? 'the client keeps no records wl can read'}.`
       : `Spent: ${count(result.spent)} of ${count(result.budget)} output tokens${result.standing === 'over' ? ', over budget' : ''}.`
-  io.out([head, next].join('\n'))
+  io.out([head, ...(approve ? approvalLines(approve) : []), next].join('\n'))
   return EXIT.ok
 }

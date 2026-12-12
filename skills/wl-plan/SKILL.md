@@ -20,8 +20,8 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
    `wl plan start <slug> --type <type> "<the idea>"`
 
-   Show the person, as printed, its lines on an issue, a slice, an earlier decision, an adopted
-   lesson or lessons from earlier builds: do not summarise them. With no checks, ask what proves the work:
+   Show the person, as printed, its lines on an issue, a slice, an earlier decision or an adopted
+   lesson. Name lessons from earlier builds once, by key and in one line each, such as `first-attempt-criteria: run each criterion command while implementing`. With no checks, ask what proves the work:
 
    `wl config add-check <name> "<command>"`
 
@@ -66,8 +66,8 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    Write three to seven criteria, each ending with one of those `checked by` forms. Leave Open
    questions empty: ask the person instead. No `<placeholder>` may remain outside code spans.
 
-5. Show the person its path, Goal and criteria as written, and the decisions they did not take,
-   not the whole file; apply what they ask and show what changed (skip with `Approvals: none`).
+5. Ask for approval briefly: the path, the assumptions and open questions `wl plan check` printed, any criterion
+   to look at, and the decisions they did not take. Point to the spec for its Goal and criteria, without repeating them; apply what they ask and show what changed (skip with `Approvals: none`).
 
 6. When they approve, or at once with `Approvals: none`, run `wl plan approve <slug>`. If it lists
    problems, fix them, show the person what changed, and run it again. When its `Next:` line says
