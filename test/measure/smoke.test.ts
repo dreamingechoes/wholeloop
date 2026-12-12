@@ -39,7 +39,8 @@ it('drives a fixture client with a local origin, isolated store and recorded scr
   const report = existsSync(file) ? readFileSync(file, 'utf8') : ''
   expect(result.status, `${result.stderr}\n${report}`).toBe(0)
   expect(report).toContain('Final phase: learned.')
-  expect(report).toContain('Chaining: both chained steps continued.')
+  expect(report).toContain('Chaining: spec approval led straight to the build.')
+  expect(report).toContain('Stopped at released. Release waits for the observation window.')
   expect(report).toContain('The answers, review and merge were scripted')
   expect(report).toContain('git status (permission refused)\n- wl plan start')
   expect(report).toContain('Cost from `wl cost`')
