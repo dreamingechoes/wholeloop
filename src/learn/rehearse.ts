@@ -9,9 +9,16 @@ import { printJson } from '../cli/output.js'
 import type { RehearsalGap } from '../state/events.js'
 import type { RunState } from '../state/project.js'
 import { REHEARSAL_GAPS } from '../state/status.js'
-import { appendEvent, readRunFile } from '../state/store.js'
+import { appendEvent, readRun, readRunFile } from '../state/store.js'
 import { previewFor } from './preview.js'
 import { type PreviewProxy, probePreview, startProxy } from './preview-access.js'
+import {
+  alreadyCommented,
+  comment,
+  refusalComment,
+  refusalCommented,
+  replyLine,
+} from './rehearsal-comment.js'
 import { checkSuccess } from './success.js'
 
 export async function rehearseSuccess(
@@ -23,20 +30,43 @@ export async function rehearseSuccess(
 ): Promise<number> {
   const config = readConfig(root)
   const site = siteOrigin(config?.site)
+  const specText = readRunFile(store, run.id, 'spec.md') ?? ''
+  let head: string | null = run.commit ?? null
   // A refusal is recorded before it is shown, so wl status says the checks were not rehearsed
   // even when the session never tells the person (#257). It leads with that, and its next step
-  // starts with telling the person, because a session that read only the fix kept it to itself
-  // (#269).
+  // starts with telling the person (#269). Sessions still left it out of their reply, so it is
+  // also commented on the pull request, once per reason and head, and the next step quotes the
+  // line to end the reply with: sessions repeat a literal line more reliably than an instruction
+  // (#276).
   const refused = async <T>(reason: RehearsalGap, step: () => T | Promise<T>): Promise<T> => {
     try {
       return await step()
     } catch (error) {
       if (!(error instanceof CliError && error.code === EXIT.refused)) throw error
-      appendEvent(store, run.id, root, { type: 'rehearse.refused', reason })
+      const why = REHEARSAL_GAPS[reason]
+      const url = run.pr?.url
+      const fresh = url && !alreadyCommented(readRun(store, run.id), reason, head)
+      const posted = fresh
+        ? comment(root, io.env, url, refusalComment(why, specText, error.next ?? ''))
+        : null
+      appendEvent(store, run.id, root, {
+        type: 'rehearse.refused',
+        reason,
+        head,
+        ...(posted ? { commented: true } : {}),
+      })
       throw new CliError(
-        `Success not rehearsed: ${REHEARSAL_GAPS[reason]}.\n${error.message}`,
+        [
+          `Success not rehearsed: ${why}.`,
+          error.message,
+          ...(posted === false
+            ? [
+                'The comment on the pull request could not be posted, so only your reply tells the person.',
+              ]
+            : []),
+        ].join('\n'),
         EXIT.refused,
-        `tell the person, in your reply, that the Success checks of ${run.slug} were not rehearsed because ${REHEARSAL_GAPS[reason]}, and that they check them themselves, on the preview if there is one, before merging. To rehearse them instead, ${error.next}`,
+        `tell the person, in your reply, by ending it with this line as written: "${replyLine(why, url)}" To rehearse them instead, ${error.next}`,
       )
     }
   }
@@ -61,16 +91,18 @@ export async function rehearseSuccess(
       EXIT.refused,
       'restore the build checkout before rehearsing its Success commands.',
     )
-  const { head, origin } = await refused('no preview', () =>
+  const preview = await refused('no preview', () =>
     previewFor(io, root, run.pr?.url ?? '', run.slug, site, json),
   )
+  head = preview.head
+  const { origin } = preview
   const proxy = await refused('protected', () =>
     previewAccess(origin, previewHeader(config?.['preview-header']), io.env, run.slug),
   )
   let success: Awaited<ReturnType<typeof checkSuccess>>
   try {
     success = await checkSuccess(
-      readRunFile(store, run.id, 'spec.md') ?? '',
+      specText,
       {
         cwd,
         env: io.env,
@@ -81,8 +113,19 @@ export async function rehearseSuccess(
   } finally {
     await proxy?.stop()
   }
+  const commented = refusalCommented(readRun(store, run.id))
   appendEvent(store, run.id, root, { type: 'success.rehearsed', head, preview: origin, success })
   const failed = success.filter((result) => result.status === 'failed')
+  const rehearsedLine = `Rehearsed Success checks on ${origin} (${head.slice(0, 7)})`
+  const results = success.length
+    ? formatCriteria(success).slice(1)
+    : ['The spec has no Success checks.']
+  // The person was told on the pull request that they were not rehearsed, so they hear the
+  // result there too.
+  const followUp =
+    commented && run.pr
+      ? comment(root, io.env, run.pr.url, [`**${rehearsedLine}.**`, '', ...results].join('\n'))
+      : null
   if (json)
     printJson(io, 'wholeloop/learn@1', {
       run: run.id,
@@ -92,14 +135,18 @@ export async function rehearseSuccess(
       note: null,
       rehearsed: true,
       preview: { head, origin },
+      ...(followUp === null ? {} : { commented: followUp }),
     })
   else
     io.out(
       [
-        `Rehearsed Success checks on ${origin} (${head.slice(0, 7)})${proxy ? `, through a loopback proxy adding ${proxy.header}` : ''}.`,
-        ...(success.length
-          ? formatCriteria(success).slice(1)
-          : ['The spec has no Success checks.']),
+        `${rehearsedLine}${proxy ? `, through a loopback proxy adding ${proxy.header}` : ''}.`,
+        ...results,
+        ...(followUp === false
+          ? [
+              'The result could not be commented on the pull request; tell the person in your reply.',
+            ]
+          : []),
         ...failed.map(({ line, text }) => `Spec: ${line ?? text}`),
         ...(failed.length
           ? ['Next: show the failing spec line and ask the person to approve a corrected check.']

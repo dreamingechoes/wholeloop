@@ -98,7 +98,9 @@ for the current session, or for the only client installed when you run them from
    rehearsed, and why, before the build starts. Missing configuration or preview exits
    with 3, and so does a preview that requires authentication: it answers 401 or 403, or
    redirects to another host. The refusal starts with `Success not rehearsed: <reason>.`, and
-   its next step is telling the person, before how to give rehearsals access. No check result
+   its next step quotes the line to end the reply with, before how to give rehearsals access.
+   The refusal is also commented on the pull request, once per reason and head commit, with the
+   Success lines to check by hand; a later rehearsal that runs comments its result. No check result
    is recorded, but the refusal is: `wl status` shows `Success not rehearsed` with its reason on
    the pull request until a rehearsal runs or the change merges, and `wl next`, in any session,
    tells the person to check the preview. `wl pr` says the rehearsal comes next and that its
