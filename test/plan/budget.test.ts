@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { projectFolder } from '../../adapters/claude/sessions.js'
 import { run } from '../../src/cli/run.js'
+import { PLAN_WRITE_AT, standing, WRITE_UP_AT } from '../../src/cost/budget.js'
 import { plannedLine } from '../../src/plan/budget.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { repoRoot } from '../../src/shared/git.js'
@@ -91,10 +92,35 @@ function project(outputs: number[] = [], recorded = true) {
   return { store, repo, wl, speak }
 }
 
+describe('the write-up threshold (#277)', () => {
+  it.each([
+    [4999, WRITE_UP_AT, 'under'],
+    [4999, PLAN_WRITE_AT, 'under'],
+    [5000, PLAN_WRITE_AT, 'near'],
+    [7999, WRITE_UP_AT, 'under'],
+    [7999, PLAN_WRITE_AT, 'near'],
+    [8000, WRITE_UP_AT, 'near'],
+    [10000, PLAN_WRITE_AT, 'over'],
+  ] as const)('%i of 10k at %d is %s', (spent, writeAt, expected) => {
+    expect(standing(spent, 10000, writeAt)).toBe(expected)
+  })
+
+  it('stays at 80% for research', () => {
+    expect(standing(7000, 10000)).toBe('under')
+  })
+})
+
 describe('wl plan check', () => {
   it.each([
-    ['10k', 'Spent: 3.0k of 10.0k output tokens.', 'Next: keep planning', 'under'],
-    ['3500', 'Spent: 3.0k of 3.5k output tokens.', 'Next: write the spec now', 'near'],
+    [
+      '10k',
+      'Spent: 3.0k of 10.0k output tokens.',
+      "as soon as the person's answers are in",
+      'under',
+    ],
+    ['7k', 'Spent: 3.0k of 7.0k output tokens.', 'Next: keep planning', 'under'],
+    ['6k', 'Spent: 3.0k of 6.0k output tokens.', 'Next: write the spec now', 'near'],
+    ['3500', 'Spent: 3.0k of 3.5k output tokens.', 'Read nothing more unless', 'near'],
     ['3k', 'Spent: 3.0k of 3.0k output tokens, over budget.', 'Next: stop exploring.', 'over'],
   ])(
     'with a budget of %s, reads the spend from the session records',
@@ -116,6 +142,7 @@ describe('wl plan check', () => {
       expect(readRun(store, state?.id ?? '').at(-1)).toMatchObject({
         type: 'plan.checked',
         spent: 3000,
+        writeAt: 0.5,
         session: { client: 'claude', id: SESSION },
       })
     },

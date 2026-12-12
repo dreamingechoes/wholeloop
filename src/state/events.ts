@@ -67,7 +67,8 @@ export type RunEvent = Base &
         budget?: number
       }
     // What the plan had spent when the agent asked, read from the client's records (#266).
-    | { type: 'plan.checked'; spent: number | null; budget: number }
+    // writeAt: the share of the budget from which the check said to write the spec (#277).
+    | { type: 'plan.checked'; spent: number | null; budget: number; writeAt?: number }
     | {
         type: 'plan.approved'
         hash: string

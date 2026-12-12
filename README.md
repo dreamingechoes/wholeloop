@@ -33,8 +33,9 @@ for the current session, or for the only client installed when you run them from
    frame or learn decision names the one it replaces.
    A plan has a budget of output tokens, `plan-budget`. Between its steps the agent runs
    `wl plan check <slug>`, which reads what planning spent from the client's records, as
-   `wl discover check` does for research, and says to keep going, to write the spec from 80% of
-   the budget, or to stop exploring past it. `wl plan approve` prints what the plan spent against
+   `wl discover check` does for research, and says to keep going, to write the spec from 50% of
+   the budget, since writing it costs about as much as the reading before, or to stop exploring past
+   it. `wl plan approve` prints what the plan spent against
    it, such as `Planned in 8.2k of 10.0k output tokens.`; a plan over budget is still yours to
    approve.
    For a feature, `wl plan start` reminds it to propose a `## Success` section, since a change

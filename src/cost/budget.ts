@@ -1,15 +1,21 @@
-// Where a step stands against its output-token budget (#254, #266). Research and planning share
-// the thresholds, so a session reads the same advice from wl discover check and wl plan check.
+// Where a step stands against its output-token budget (#254, #266). Research and planning read
+// the same standings, so a session follows the same advice from wl discover check and wl plan check.
 
-/** Past this share of the budget, a step writes up while it can still finish within it. */
+/** Past this share of the budget, research writes up: its brief is short next to its reading. */
 export const WRITE_UP_AT = 0.8
+
+/**
+ * A plan writes its spec from half its budget (#277): the spec is its most expensive step, about
+ * as costly as everything before it, so 80% left too little room and plans ended over budget.
+ */
+export const PLAN_WRITE_AT = 0.5
 
 export type Standing = 'under' | 'near' | 'over' | 'unknown'
 
-export function standing(spent: number | null, budget: number): Standing {
+export function standing(spent: number | null, budget: number, writeAt = WRITE_UP_AT): Standing {
   if (spent === null) return 'unknown'
   if (spent >= budget) return 'over'
-  return spent >= budget * WRITE_UP_AT ? 'near' : 'under'
+  return spent >= budget * writeAt ? 'near' : 'under'
 }
 
 /** Output tokens written as a whole number or in thousands, such as 30k; null otherwise. */
