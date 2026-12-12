@@ -1,8 +1,19 @@
 // The targeted doctor's session check uses the same adapter reader as cost without recording a run.
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { readConfig, researchBudget } from '../check/config.js'
 import type { resolveSession } from '../cli/session.js'
+import { count } from '../shared/count.js'
 import type { AdapterContext, ClientAdapter, SessionEntry } from './adapter.js'
+
+// A broken config is wl check's to report; the budget falls back to its default here.
+function readRoot(root: string | null) {
+  try {
+    return root ? readConfig(root) : null
+  } catch {
+    return null
+  }
+}
 
 export function clientStatus(
   adapter: ClientAdapter,
@@ -63,6 +74,14 @@ export function clientStatus(
               : records.state === 'unreadable'
                 ? 'Cannot read this session. Check the client’s record location and that session logging is enabled.'
                 : 'Run this command inside the client to check its session records.',
+    },
+    // A research budget is measured from these records (#254): without them it cannot be kept.
+    {
+      name: 'research budget',
+      ok: true,
+      detail: adapter.readSession
+        ? `${count(researchBudget(readRoot(context.root)))} output tokens, measured from the session records.`
+        : 'Cannot be checked: the client keeps no readable local record, so research keeps to a fixed number of rounds.',
     },
     ...(adapter.doctorFindings?.(context) ?? []),
   ]

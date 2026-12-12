@@ -11,6 +11,7 @@ import { missingSessionAdapter } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { initiativeComplete, needs, sliceOf, sliceRuns } from '../plan/initiative.js'
 import { conflictingRuns } from '../pr/conflicts.js'
+import { count } from '../shared/count.js'
 import { mainRoot } from '../shared/git.js'
 import { leftoverWorktrees, statusLeftoverLine } from './leftover-worktrees.js'
 import { storeRoot } from './location.js'
@@ -109,12 +110,28 @@ export function describe(
 ): string {
   if (run.kind === 'initiative' && run.phase !== 'dropped') return describeInitiative(run, runs)
   if (run.kind === 'problem') return describeProblem(run, runs)
+  if (run.kind === 'question') return describeQuestion(run)
   const text = describeChange(run, runs, invoke)
   const slice = sliceOf(run as RunState, runs)
   // Planning and approved lines already name the slice through afterNote.
   return slice && run.phase !== 'planning' && run.phase !== 'approved'
     ? `${text} (slice ${slice.position} of ${slice.of} of ${slice.initiative})`
     : text
+}
+
+/** What a research spent against its budget, when the client's records could be read (#254). */
+export function spentLine(spent: number | null, budget: number): string {
+  return spent === null
+    ? `budget ${count(budget)}, spend not readable`
+    : `spent ${count(spent)} of ${count(budget)} output tokens`
+}
+
+/** A researched question: being researched, or briefed, with what it spent (#254). */
+function describeQuestion(run: StatusRun): string {
+  if (run.phase === 'missing') return 'repository not found'
+  const research = run.research
+  const spent = research ? `, ${spentLine(research.spent, research.budget)}` : ''
+  return run.phase === 'briefed' ? `brief ready${spent}` : `question being researched${spent}`
 }
 
 /** A framed problem: being framed, or the person's decision with its reason (#242). */
@@ -165,7 +182,10 @@ function describeChange(run: StatusRun, runs: readonly RunState[], invoke: Skill
       return 'repository not found'
     case 'done':
       return 'done'
-    // Only framed problems reach these, and describe sends those to describeProblem.
+    // Only framed problems and researched questions reach these, and describe sends them away.
+    case 'researching':
+    case 'briefed':
+      return describeQuestion(run)
     case 'framing':
     case 'go':
     case 'on hold':

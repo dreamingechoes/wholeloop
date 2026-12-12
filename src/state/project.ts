@@ -14,6 +14,9 @@ import type {
 } from './events.js'
 
 export type Phase =
+  // A researched question's phases (#254): being researched, then briefed.
+  | 'researching'
+  | 'briefed'
   // A framed problem's phases (#242): being framed, decided go, or put on hold.
   | 'framing'
   | 'go'
@@ -42,9 +45,11 @@ export interface RunState {
   lesson: AdoptedLesson | null
   /**
    * A change, an initiative that plans slices and is never built itself (#138), or a framed
-   * problem that a plan may start from (#242).
+   * problem that a plan may start from (#242), or a question researched into a brief (#254).
    */
-  kind: 'change' | 'initiative' | 'problem'
+  kind: 'change' | 'initiative' | 'problem' | 'question'
+  /** A researched question, its budget and what it last measured as spent (#254). */
+  research?: { question: string; budget: number; spent: number | null }
   /** The person's latest decision on a framed problem (#242). */
   frame?: { decision: FrameDecision; note: string }
   /** The framed problem this plan starts from (#244); a slice inherits its initiative's. */
@@ -125,8 +130,14 @@ export function isUncommittedBuild(run: RunState): boolean {
 
 export function projectRun(events: readonly RunEvent[]): RunState | null {
   const first = events[0]
-  if (first?.type !== 'plan.started' && first?.type !== 'frame.started') return null
+  if (
+    first?.type !== 'plan.started' &&
+    first?.type !== 'frame.started' &&
+    first?.type !== 'discover.started'
+  )
+    return null
   const plan = first.type === 'plan.started' ? first : null
+  const question = first.type === 'discover.started' ? first : null
   const state: RunState = {
     id: first.run,
     repo: first.repo,
@@ -135,11 +146,14 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     issue: plan?.issue ?? null,
     after: plan?.after ?? null,
     lesson: plan?.lesson ?? null,
-    kind: plan ? (plan.kind ?? 'change') : 'problem',
+    kind: plan ? (plan.kind ?? 'change') : question ? 'question' : 'problem',
+    ...(question
+      ? { research: { question: question.question, budget: question.budget, spent: null } }
+      : {}),
     slices: null,
     partOf: plan?.partOf ?? null,
     ...(plan?.from ? { from: plan.from } : {}),
-    phase: plan ? 'planning' : 'framing',
+    phase: plan ? 'planning' : question ? 'researching' : 'framing',
     specHash: null,
     branch: null,
     worktree: null,
@@ -171,6 +185,12 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     state.updatedAt = event.at
     state.lastSession = event.session ?? null
     switch (event.type) {
+      case 'discover.checked':
+      case 'discover.finished':
+        if (state.research)
+          state.research = { ...state.research, budget: event.budget, spent: event.spent }
+        if (event.type === 'discover.finished') state.phase = 'briefed'
+        break
       case 'frame.decided':
         state.frame = { decision: event.decision, note: event.note }
         if (event.decision === 'drop') return { ...state, phase: 'dropped', dropReason: event.note }

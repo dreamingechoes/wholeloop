@@ -88,6 +88,18 @@ export function previewHeader(value: unknown): { name: string; variable: string 
   return match?.[1] && match[2] ? { name: match[1].toLowerCase(), variable: match[2] } : null
 }
 
+/** Output tokens written as a whole number or in thousands, such as 30k (#254); null otherwise. */
+export function researchTokens(value: string): number | null {
+  const match = /^([1-9]\d*)(k?)$/i.exec(value.trim())
+  return match?.[1] ? Number(match[1]) * (match[2] ? 1000 : 1) : null
+}
+
+/** The research budget this repository sets, or the default (#254). */
+export function researchBudget(config: Config | null): number {
+  const value = settingValues(config).find((setting) => setting.key === 'research-budget')?.value
+  return typeof value === 'number' ? value : (researchTokens(String(value ?? '')) ?? 30000)
+}
+
 export function siteOrigin(value: unknown): string | null {
   const url = typeof value === 'string' ? webUrl(value) : null
   return url && url.pathname === '/' && !url.search && !url.hash ? url.origin : null
@@ -129,6 +141,21 @@ export const SETTINGS = {
       /^[1-9]\d*$/.test(value)
         ? { value: Number(value) }
         : { problem: 'limit must be a whole number of attempts, 1 or more.' },
+  },
+  'research-budget': {
+    // About what a frame of a small project cost in measured trials: enough to read and count,
+    // not enough to read everything.
+    default: 30000,
+    help: 'the output tokens a researched brief may spend, such as 30000 or 30k',
+    parse: (value: string): Parsed => {
+      const tokens = researchTokens(value)
+      return tokens
+        ? { value: tokens }
+        : {
+            problem:
+              'research-budget must be a whole number of output tokens, such as 30000 or 30k.',
+          }
+    },
   },
   chain: {
     default: 'on',

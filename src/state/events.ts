@@ -29,7 +29,14 @@ export interface ClientSession {
 
 export type RunEvent = Base &
   // A problem framed before any plan: what is wrong, for whom, and how to tell it is solved (#242).
+
+  // A question researched into a brief within a token budget, before any frame or plan (#254).
   (
+    | { type: 'discover.started'; slug: string; question: string; budget: number }
+    // What the research had spent when the agent asked, read from the client's records; null when
+    // they could not be read (#254).
+    | { type: 'discover.checked'; spent: number | null; budget: number }
+    | { type: 'discover.finished'; spent: number | null; budget: number }
     | { type: 'frame.started'; slug: string; problem: string }
     // The person's decision on a framed problem, with why (#242).
     | { type: 'frame.decided'; decision: FrameDecision; note: string }

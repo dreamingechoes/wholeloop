@@ -11,7 +11,8 @@ import { EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { missingSessionAdapter } from '../cli/session.js'
 import type { AdapterContext, SessionEntry, TokenUsage } from '../install/adapter.js'
-import type { ClientSession } from '../state/events.js'
+import { count } from '../shared/count.js'
+import type { ClientSession, RunEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
@@ -267,11 +268,7 @@ export function duration(seconds: number): string {
   return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`
 }
 
-export function count(value: number): string {
-  if (value < 1000) return String(value)
-  if (value < 1_000_000) return `${(value / 1000).toFixed(1)}k`
-  return `${(value / 1_000_000).toFixed(1)}M`
-}
+export { count }
 
 /** Names as prose: a, b and c. */
 function listed(names: readonly string[]): string {
@@ -398,6 +395,25 @@ function costReport(run: RunState, context: AdapterContext, all: Map<string, Ste
     between,
     ...(run.dropReason === undefined ? {} : { dropped: { reason: run.dropReason } }),
   }
+}
+
+/**
+ * The output tokens a run has spent so far, as wl cost would report them once `pending` is
+ * recorded: a research checks its budget before it records the check (#254). Null, with the
+ * reason, when the client's records cannot be read.
+ */
+export function spentSoFar(
+  store: string,
+  run: RunState,
+  context: AdapterContext,
+  pending: RunEvent,
+): { spent: number | null; reason: string | null } {
+  const runs = listRuns(store, { repo: run.repo })
+  const steps = new Map(runs.map((other) => [other.id, runSteps(readRun(store, other.id))]))
+  steps.set(run.id, runSteps([...readRun(store, run.id), pending]))
+  const report = costReport(run, context, steps)
+  const reason = report.steps.find((step) => step.reason)?.reason ?? null
+  return { spent: report.total.tokens?.output ?? null, reason: report.total.tokens ? null : reason }
 }
 
 function costPayload<T extends { subagents?: Subagents }>({ subagents, ...cost }: T) {

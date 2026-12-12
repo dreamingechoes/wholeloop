@@ -164,6 +164,27 @@ for the current session, or for the only client installed when you run them from
 
 `wl <command> --help` shows how each command is used.
 
+## Researching a question
+
+Before framing a problem, `/wl-discover <question>` researches a question about the project into
+a short brief. `wl discover start <slug> "<question>"` starts `brief.md` with four sections:
+`## Question`, `## Answer` (what the findings say, and how sure), `## Findings` (one item per
+finding, each saying where it comes from after `Source:`) and `## Unknowns`. The research has a
+budget of output tokens, `research-budget`, and between rounds the agent runs:
+
+```
+wl discover check <slug>
+```
+
+It reads what the research spent from the client's own session records, as `wl cost` does, and
+says to keep going, to start writing up past 80% of the budget, or to stop past it. When the
+client keeps no readable records it says so, and the research keeps to three rounds instead.
+`wl discover finish <slug>` refuses a brief with a missing section or a finding without its
+source, and records what it spent. A brief informs a decision and takes none: you decide whether
+a frame, a plan or nothing follows. `wl status` shows a question as `researching` or `briefed`
+with what it spent, `wl next` points to research in progress, and `wl cost` reports research as
+a step of its own. `/wl-discover` follows `skills/wl-discover/references/research-guide.md`.
+
 ## Framing a problem
 
 Before planning a solution, `/wl-frame <problem>` helps decide whether a problem is worth solving.
@@ -314,6 +335,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `branch` | `{type}/{issue}-{slug}` | The branch name for each build |
 | `verify` | `standard` | How far the agent checks the person's criteria before handing over: `criteria` (not at all), `standard` (builds or runs the project, no browser) or `thorough` (also a browser for visual changes) |
 | `limit` | `3` | Attempts per build, unless `wl build start --limit` says otherwise |
+| `research-budget` | `30000` | The output tokens a researched brief may spend, such as `30000` or `30k`. `wl discover check` measures it from the client's records; `wl doctor <client>` says whether they can be read |
 | `worktrees` | `on` | Whether a new build runs in its own worktree under `.wholeloop/worktrees/`, leaving your checkout untouched. `off` builds on your checkout, switching it to the build's branch |
 | `setup` | `detect` | The command that installs what the checks need in a new worktree. `detect` uses the lockfile's, `none` runs nothing |
 | `worktree-links` | `none` | Ignored files to link, never copy, into a new worktree, such as `.env`, separated by spaces. Only paths git ignores are linked |

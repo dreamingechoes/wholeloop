@@ -602,6 +602,12 @@ async function approve(args: string[], io: Io): Promise<number> {
       EXIT.refused,
       `wl frame decide ${slug} go|hold|drop --note "<why>"`,
     )
+  if (run.kind === 'question')
+    throw new CliError(
+      `${slug} is a researched question: its brief is finished, not approved.`,
+      EXIT.refused,
+      `wl discover finish ${slug}`,
+    )
   requireActiveRun(run)
   if (run.kind === 'initiative')
     return approveInitiative(store, root, run, io, values.json === true)

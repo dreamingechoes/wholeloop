@@ -46,6 +46,15 @@ export function loadRun(
         ? `plan it with wl plan start <slug> --from ${run.slug} "<idea>".`
         : `decide it with wl frame decide ${run.slug} go|hold|drop --note "<why>".`,
     )
+  // A researched question ends in a brief; a frame or a plan starts from it (#254).
+  if (run.kind === 'question' && !allowProblem)
+    throw new CliError(
+      `${run.slug} is a researched question, not a change.`,
+      EXIT.refused,
+      run.phase === 'briefed'
+        ? `read its brief, then frame a problem or plan a change from what it found.`
+        : `finish its brief with wl discover finish ${run.slug}.`,
+    )
   if (!allowDropped) requireActiveRun(run)
   const worktree = run.worktree ? join(root, run.worktree) : null
   return { root, store, run, work: worktree && existsSync(worktree) ? worktree : root }
