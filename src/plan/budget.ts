@@ -8,7 +8,7 @@ import { parse } from '../cli/args.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
-import { type Standing, standing } from '../cost/budget.js'
+import { PLAN_WRITE_AT, type Standing, standing } from '../cost/budget.js'
 import { spentSoFar } from '../cost/command.js'
 import type { AdapterContext } from '../install/adapter.js'
 import { count } from '../shared/count.js'
@@ -45,7 +45,7 @@ export function measurePlan(
   const budget = budgetOf(root, run)
   const context: AdapterContext = { home: io.env.HOME || homedir(), env: io.env, root }
   const { spent, reason } = spentSoFar(store, run, context, fullEvent(run.id, root, pending))
-  return { spent, budget, reason, standing: standing(spent, budget) }
+  return { spent, budget, reason, standing: standing(spent, budget, PLAN_WRITE_AT) }
 }
 
 /** The line wl plan approve prints first, or nothing when the spend cannot be read. */
@@ -79,13 +79,14 @@ export function planCheck(args: string[], io: Io): number {
     type: 'plan.checked',
     spent,
     budget: budgetOf(root, run),
+    writeAt: PLAN_WRITE_AT,
   })
   const result = measurePlan(io, store, root, run, pending(null))
   appendEvent(store, run.id, root, pending(result.spent))
   const file = run.kind === 'initiative' ? 'initiative' : 'spec'
   const next = {
-    under: `Next: keep planning, and run wl plan check ${slug} after the next step.`,
-    near: `Next: write the ${file} now with what is known, and ask the person only what blocks it.`,
+    under: `Next: keep planning, and write the ${file} as soon as the person's answers are in: writing it costs about as much as everything before. Run wl plan check ${slug} after the next step.`,
+    near: `Next: write the ${file} now with what is known, and ask the person only what blocks it. Read nothing more unless a criterion needs it.`,
     over: `Next: stop exploring. Finish the ${file}, put what is left under assumptions or open questions for the person, then ask for approval.`,
     unknown: `Next: keep the plan short: read only what the ${file} needs, then write it.`,
   }[result.standing]
