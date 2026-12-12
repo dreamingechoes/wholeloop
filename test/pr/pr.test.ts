@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { findRun } from '../../src/state/runs.js'
 import { appendEvent } from '../../src/state/store.js'
-import { committedBuild, SLUG } from '../helpers/flow.js'
+import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
 import { run as sh } from '../helpers/temp.js'
 
 const calls = (log: string) =>
@@ -16,6 +16,21 @@ const calls = (log: string) =>
     : []
 
 describe('wl pr', () => {
+  it('says the rehearsal comes next and its result goes in the reply, with Success (#269)', async () => {
+    const spec = SPEC.replace(
+      '## Out of scope',
+      '## Success\n- [ ] Titles read well — checked by command "curl -fsS https://example.com/"\n\n## Out of scope',
+    )
+    const { io } = await committedBuild({ spec })
+    const out = io()
+    expect(await run(['pr', SLUG], out)).toBe(0)
+    const line = `Next: rehearse its Success checks with wl learn ${SLUG} --rehearse, then tell the person the result in your reply: rehearsed and passed, rehearsed and failed, or not rehearsed and why.`
+    expect(out.stdout.join('\n').split('\n')).toContain(line)
+    const again = io()
+    expect(await run(['pr', SLUG, '--json'], again)).toBe(0)
+    expect(JSON.parse(again.stdout.join('')).rehearse).toBe(line)
+  })
+
   it('ends with the recorded next step when there is other work (#190)', async () => {
     const { io, repo, store } = await committedBuild()
     appendEvent(store, 'other', repo, { type: 'plan.started', slug: 'export-csv' })
@@ -76,6 +91,7 @@ describe('wl pr', () => {
       number: 7,
       draft: false,
       existing: false,
+      rehearse: null,
     })
     expect(calls(gh.log).find((args) => args[1] === 'create')).not.toContain('--draft')
   })

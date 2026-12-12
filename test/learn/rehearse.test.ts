@@ -168,8 +168,17 @@ it('refuses missing site and a missing or production-only preview without record
   const before = f.events()
   const missing = f.io()
   expect(await run(['learn', SLUG, '--rehearse'], missing)).toBe(3)
-  expect(missing.stderr.join('\n')).toContain('wl config set site <url>')
+  expect(missing.stderr.join('\n')).toMatch(
+    /^Success not rehearsed: no production site origin is set\.\nNo production site origin is set\.\nNext: tell the person, in your reply, that the Success checks of .* were not rehearsed because no production site origin is set, and that they check them themselves, on the preview if there is one, before merging\. To rehearse them instead, set it with wl config set site <url>/,
+  )
   expect(f.events().at(-1)).toMatchObject({ type: 'rehearse.refused', reason: 'no origin' })
+  const json = f.io()
+  expect(await run(['learn', SLUG, '--rehearse', '--json'], json)).toBe(3)
+  expect(JSON.parse(json.stdout.join(''))).toMatchObject({
+    schema: 'wholeloop/error@1',
+    message: expect.stringMatching(/^Success not rehearsed: no production site origin is set\./),
+    next: expect.stringMatching(/^tell the person, in your reply,/),
+  })
   expect(await run(['config', 'set', 'site', 'https://production.example.invalid'], f.io())).toBe(0)
   for (const data of [
     {},
@@ -185,6 +194,9 @@ it('refuses missing site and a missing or production-only preview without record
     expect(await run(['learn', SLUG, '--rehearse'], out)).toBe(3)
     expect(out.stderr.join('\n')).toContain(
       'No successful preview deployment with an environment URL',
+    )
+    expect(out.stderr.join('\n')).toMatch(
+      /^Success not rehearsed: no preview deployment was found\.\n[\s\S]*Next: tell the person, in your reply,/,
     )
     expect(withoutRefusals(f.events())).toEqual(before)
     expect(f.events().at(-1)).toMatchObject({ type: 'rehearse.refused', reason: 'no preview' })
@@ -298,7 +310,10 @@ it.each([401, 403, 302] as const)(
       const out = f.io()
       expect(await run(['learn', SLUG, '--rehearse'], out)).toBe(3)
       expect(out.stderr.join('\n')).toContain(
-        `The preview at ${preview.origin} requires authentication. Success checks did not run.`,
+        `Success not rehearsed: the preview requires authentication.\nThe preview at ${preview.origin} requires authentication. Success checks did not run.`,
+      )
+      expect(out.stderr.join('\n')).toContain(
+        'Next: tell the person, in your reply, that the Success checks',
       )
       expect(out.stderr.join('\n')).toContain(
         'wl config set preview-header "<Header-Name>:<ENV_VAR>"',
