@@ -1,11 +1,11 @@
-// A failed command's evidence names what failed, not whatever line came last (#108).
+// Failure evidence keeps the end of the command's output within both display limits (#302).
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { checkSuccess } from '../../src/learn/success.js'
 import { specPath } from '../../src/plan/workspace.js'
-import { evidenceLine } from '../../src/shared/evidence.js'
+import { withFailureOutput } from '../../src/shared/evidence.js'
 import { memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 
@@ -19,23 +19,17 @@ const NODE_ERROR = [
   'Node.js v24.22.0',
 ].join('\n')
 
-describe('evidenceLine', () => {
-  it.each<[string, string, string | null]>([
-    [
-      'a Node.js error ending with its banner',
-      NODE_ERROR,
-      "SyntaxError: Named export 'parse' not found.",
-    ],
-    [
-      'a failed expectation before a summary',
-      'expected 12 rows, found 0\nChecked 3 files.',
-      'expected 12 rows, found 0',
-    ],
-    ['a plain failing script', 'Checked 3 files.\n2 rows differ.', '2 rows differ.'],
-    ['only a banner', 'Node.js v24.22.0\n', null],
-    ['empty output', '', null],
-  ])('%s', (_name, output, line) => {
-    expect(evidenceLine(output)).toBe(line)
+describe('withFailureOutput', () => {
+  const lines = Array.from({ length: 12 }, (_, index) => `Line ${index + 1}`)
+  it.each([
+    ['surrounding error context', NODE_ERROR, NODE_ERROR],
+    ['the last ten lines', lines.join('\n'), lines.slice(-10).join('\n')],
+    ['the last 1,000 characters', `${'x'.repeat(1_000)}failure`, `${'x'.repeat(993)}failure`],
+    ['empty output', '', ''],
+  ])('keeps %s', (_name, output, tail) => {
+    expect(withFailureOutput('exited 1', `${output}\n`)).toBe(
+      tail ? `exited 1:\n${tail}` : 'exited 1',
+    )
   })
 })
 
@@ -61,7 +55,7 @@ describe('commands that fail', () => {
     const out = io()
     expect(await run(['check', '--for', slug], out)).toBe(1)
     expect(out.stdout.join('\n')).toContain(
-      `exited 1: SyntaxError: Named export 'parse' not found.`,
+      `exited 1:\n${NODE_ERROR.replaceAll('\n', '\n    ').replace(/^/, '    ')}`,
     )
   })
 
@@ -72,8 +66,6 @@ describe('commands that fail', () => {
       '# x\n\n## Success\n- [ ] It works live — checked by command "node live.js"\n',
       { cwd: dir, env: process.env, timeoutMs: 10_000 },
     )
-    expect(result?.evidence).toBe(
-      `command "node live.js" exited 1: SyntaxError: Named export 'parse' not found.`,
-    )
+    expect(result?.evidence).toBe(`command "node live.js" exited 1:\n${NODE_ERROR}`)
   })
 })

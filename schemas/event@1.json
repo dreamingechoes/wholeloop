@@ -1374,6 +1374,72 @@
           "additionalProperties": false
         },
         "type": {
+          "const": "success.before-change"
+        },
+        "tree": {
+          "type": "string"
+        },
+        "specHash": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string"
+        },
+        "success": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "status": {
+                "enum": ["passed", "failed", "not run", "unverified", "person"]
+              },
+              "evidence": {
+                "type": "string"
+              },
+              "line": {
+                "type": "string"
+              }
+            },
+            "required": ["text", "status", "evidence"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "tree", "specHash", "site", "success"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@1"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
           "const": "success.rehearsed"
         },
         "head": {

@@ -108,10 +108,13 @@ process.exit(2)
 }
 
 export async function committedBuild(
-  options: { issue?: number; why?: string; spec?: string } = {},
+  options: { issue?: number; why?: string; spec?: string; site?: string } = {},
 ) {
   const repo = tempRepo({
     ...IN_CHECKOUT,
+    ...(options.site
+      ? { '.wholeloop/config.json': JSON.stringify({ worktrees: 'off', site: options.site }) }
+      : {}),
     'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
     'titles.js': 'module.exports = (value) => value.trim()\n',
     'titles.test.js': titleTests(),

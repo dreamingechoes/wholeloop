@@ -5,7 +5,7 @@ import type { CheckReport } from '../check/run.js'
 import { findTest, testResults } from '../check/tests.js'
 import { type CriterionCheck, criterionLines, parseCriterion } from '../plan/criteria.js'
 import { parseSpec } from '../plan/spec.js'
-import { evidenceLine } from '../shared/evidence.js'
+import { withFailureOutput } from '../shared/evidence.js'
 import { runCommand } from '../shared/process.js'
 import type { CriterionResult, CriterionStatus } from '../state/events.js'
 
@@ -128,14 +128,19 @@ async function verifyCommand(
   if (result.timedOut)
     return {
       status: 'failed',
-      evidence: `command ${quoted(command)} timed out after ${Math.round(options.timeoutMs / 1000)}s`,
+      evidence: withFailureOutput(
+        `command ${quoted(command)} timed out after ${Math.round(options.timeoutMs / 1000)}s`,
+        result.output,
+      ),
     }
   if (result.exitCode === 0)
     return { status: 'passed', evidence: `command ${quoted(command)} exited 0 in ${seconds}` }
-  const last = evidenceLine(result.output)
   return {
     status: 'failed',
-    evidence: `command ${quoted(command)} exited ${result.exitCode}${last ? `: ${last.slice(0, 160)}` : ''}`,
+    evidence: withFailureOutput(
+      `command ${quoted(command)} exited ${result.exitCode}`,
+      result.output,
+    ),
   }
 }
 
@@ -151,11 +156,14 @@ const MARK: Record<CriterionStatus, string> = {
   person: '◦',
 }
 
-/** One line per criterion, as wl check --for and wl build finish print them. */
+/** Indent command output under its criterion so it reads as evidence for that check. */
 export function formatCriteria(results: readonly CriterionResult[]): string[] {
   if (!results.length) return []
   return [
     'Criteria:',
-    ...results.map((result) => `  ${MARK[result.status]} ${result.text}: ${result.evidence}`),
+    ...results.map(
+      ({ status, text, evidence }) =>
+        `  ${MARK[status]} ${text}: ${evidence.replaceAll('\n', '\n    ')}`,
+    ),
   ]
 }

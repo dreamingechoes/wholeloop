@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { attentionBetween, otherCommits, treeChanges } from '../build/changes.js'
 import { loadRun } from '../build/context.js'
+import { formatCriteria } from '../build/criteria.js'
 import { sharedSettings } from '../build/shared-settings.js'
 import { chainOn } from '../check/config.js'
 import { parse } from '../cli/args.js'
@@ -17,13 +18,18 @@ import { criterionLines } from '../plan/criteria.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { gh, requireGh } from '../shared/gh.js'
 import { defaultBranch, git, isClean, remoteUrl } from '../shared/git.js'
+import type { RehearsalResult } from '../state/events.js'
 import { followNext, nextForRepository } from '../state/next.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile } from '../state/store.js'
+import { observeBeforeChange } from './before-change.js'
 import { pullRequestBody } from './body.js'
 
-const USAGE = 'wl pr <slug> [--ready] [--json]'
+const USAGE = 'wl pr <slug> [--ready] [--no-wait] [--json]'
+
+const beforeChangeLines = (success: RehearsalResult[] | undefined) =>
+  success?.length ? ['Success checks before the change:', ...formatCriteria(success).slice(1)] : []
 
 function nextAfterPullRequest(store: string, root: string, slug: string, io: Io) {
   const next = nextForRepository(store, root, io.env)
@@ -54,7 +60,13 @@ function resolve(root: string, revision: string): string | null {
 }
 
 /** The description of the build's pull request, from the base to the latest build commit. */
-function buildBody(root: string, store: string, run: RunState, head: string): string {
+function buildBody(
+  root: string,
+  store: string,
+  run: RunState,
+  head: string,
+  beforeChange: RehearsalResult[] | undefined,
+): string {
   const specText = readRunFile(store, run.id, 'spec.md') ?? ''
   const first = run.buildCommits[0] ?? head
   const build = { ...run, commit: head }
@@ -63,6 +75,7 @@ function buildBody(root: string, store: string, run: RunState, head: string): st
     spec: parseSpec(specText),
     specText,
     run: build,
+    beforeChange,
     files: treeChanges(root, `${first}^`, head).files,
     others: otherCommits(root, build, head),
     attention: attentionBetween(root, `${first}^`, head, specText),
@@ -81,11 +94,12 @@ function refreshBody(
   head: string,
   open: { url: string; number: number },
   io: Io,
+  beforeChange: RehearsalResult[] | undefined,
 ): void {
   const dir = mkdtempSync(join(tmpdir(), 'wl-pr-'))
   try {
     const bodyFile = join(dir, 'body.md')
-    writeFileSync(bodyFile, buildBody(root, store, run, head))
+    writeFileSync(bodyFile, buildBody(root, store, run, head, beforeChange))
     gh(root, io.env, ['pr', 'edit', String(open.number), '--body-file', bodyFile])
   } catch (error) {
     const detail = String((error as { stderr?: unknown }).stderr ?? '').trim()
@@ -128,11 +142,12 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
   {
     const { values, positionals } = parse(
       args,
-      { ready: { type: 'boolean' }, json: { type: 'boolean' } },
+      { ready: { type: 'boolean' }, 'no-wait': { type: 'boolean' }, json: { type: 'boolean' } },
       USAGE,
       true,
     )
-    const { root, store, run, work } = loadRun(io, positionals[0], USAGE)
+    const context = loadRun(io, positionals[0], USAGE)
+    const { root, store, run, work } = context
     if (!run.commit || !run.branch)
       throw new CliError(
         `${run.slug} has no committed build.`,
@@ -193,13 +208,20 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       ]) || '[]',
     ) as { url: string; number: number; isDraft?: boolean }[]
     const open = existing[0]
+    // A follow-up commit goes to the same pull request (#76). A rejected push does not run checks.
+    const followUp = Boolean(open && run.phase === 'committed' && run.pr !== null)
+    if (!open || followUp) pushBranch(root, branch)
+    const beforeChange = await observeBeforeChange(
+      context,
+      committedTree,
+      io.env,
+      values['no-wait'] === true,
+    )
+    const observation = beforeChange ? { beforeChange } : {}
     if (open) {
       if (!run.pr)
         appendEvent(store, run.id, root, { type: 'pr.opened', url: open.url, number: open.number })
-      // A follow-up commit after the pull request opened goes to that same pull request (#76).
-      const followUp = run.phase === 'committed' && run.pr !== null
       if (followUp) {
-        pushBranch(root, branch)
         appendEvent(store, run.id, root, {
           type: 'pr.updated',
           url: open.url,
@@ -209,7 +231,8 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       }
       // Once a build has follow-ups, the description is rebuilt so it describes the build as it
       // now stands. Running wl pr again retries it after a failure (#82).
-      if (run.buildCommits.length > 1) refreshBody(root, store, run, head, open, io)
+      if (run.buildCommits.length > 1 || beforeChange)
+        refreshBody(root, store, run, head, open, io, beforeChange)
       // --ready also applies to the build's own draft once it exists, so marking it ready never
       // needs gh directly (#54). On a pull request that is already ready it changes nothing.
       const marked = values.ready === true && open.isDraft === true
@@ -235,6 +258,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
           existing: true,
           updated: followUp,
           rehearse: rehearsalLine(store, run),
+          ...observation,
         })
       else
         io.out(
@@ -244,6 +268,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
               : marked
                 ? `Marked the pull request ready for review: ${open.url}`
                 : `A pull request is already open${draft === false ? ' and ready for review' : draft ? ' as a draft' : ''}: ${open.url}${draft ? `\nTo mark it ready, run wl pr ${run.slug} --ready.` : ''}`,
+            ...beforeChangeLines(beforeChange),
             rehearsalLine(store, run),
             nextAfterPullRequest(store, root, run.slug, io),
           ]
@@ -253,11 +278,10 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       return EXIT.ok
     }
 
-    pushBranch(root, branch)
     const dir = mkdtempSync(join(tmpdir(), 'wl-pr-'))
     try {
       const bodyFile = join(dir, 'body.md')
-      writeFileSync(bodyFile, buildBody(root, store, run, head))
+      writeFileSync(bodyFile, buildBody(root, store, run, head, beforeChange))
       let created: string
       try {
         created = gh(root, io.env, [
@@ -294,11 +318,13 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
           draft: !values.ready,
           existing: false,
           rehearse: rehearsalLine(store, run),
+          ...observation,
         })
       else
         io.out(
           [
             `Opened ${values.ready ? 'a' : 'a draft'} pull request: ${url}`,
+            ...beforeChangeLines(beforeChange),
             rehearsalLine(store, run),
             nextAfterPullRequest(store, root, run.slug, io),
           ]

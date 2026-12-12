@@ -2,6 +2,7 @@
 // lesson is a suggestion with its evidence; nothing here changes or records anything, because a
 // lesson is kept only if the person finds it helps (#88).
 import { readableEvidence } from '../release/review.js'
+import { failureSummary } from '../shared/evidence.js'
 import type { RunState } from '../state/project.js'
 
 export type Pattern =
@@ -198,8 +199,11 @@ export function findLessons(runs: readonly RunState[], recur = RECUR): Lesson[] 
 function whatFailed(evidence: string[]): string | null {
   const first = evidence.find((item) => !/: same result as criterion \d+$/.test(item))
   if (!first) return null
-  const printed = /^command .* exited -?\d+: (.+)$/.exec(first)
-  return printed?.[1] ?? readableEvidence(first)
+  // Logs before #302 have one space after the colon. Later failures keep the command's output tail.
+  const printed = /^command [^\n]* (?:exited (?:-?\d+|null)|timed out[^:\n]*):\s(.+)$/s.exec(
+    first,
+  )?.[1]
+  return (printed ? failureSummary(printed)?.slice(0, 160) : null) ?? readableEvidence(first)
 }
 
 /** The lessons as lines: each finding, its details and its suggestion. */
