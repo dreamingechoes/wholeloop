@@ -99,6 +99,7 @@ if (args[0] === 'pr' && args[1] === 'edit') {
 }
 if (args[0] === 'pr' && args[1] === 'ready') process.exit(process.env.FAKE_GH_READY === 'fail' ? 1 : 0)
 if (args[0] === 'pr' && args[1] === 'close') process.exit(0)
+if (args[0] === 'pr' && args[1] === 'comment') process.exit(process.env.FAKE_GH_COMMENT === 'fail' ? 1 : 0)
 process.exit(2)
 `,
   )

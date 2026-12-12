@@ -1,9 +1,9 @@
 // Rehearsal must reach the preview with the approved command and leave production for learn.
 import { once } from 'node:events'
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { delimiter, join } from 'node:path'
-import { expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { runSteps } from '../../src/cost/steps.js'
 import { previewCommand, rehearsalGaps } from '../../src/learn/success.js'
@@ -156,7 +156,14 @@ function fixture(spec = SPEC, extra: NodeJS.ProcessEnv = {}) {
   return {
     repo,
     store,
-    io: () => memoryIo(repo, env),
+    /** The bodies of the comments posted on the pull request, in order (#276). */
+    comments: () =>
+      (existsSync(gh.log) ? readFileSync(gh.log, 'utf8').split('\n') : [])
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as string[])
+        .filter((args) => args[0] === 'pr' && args[1] === 'comment')
+        .map((args) => args[args.indexOf('--body') + 1]),
+    io: (more: NodeJS.ProcessEnv = {}) => memoryIo(repo, { ...env, ...more }),
     write: (data: object) => writeFileSync(file, JSON.stringify(data)),
     checks: (data: object) => writeFileSync(checks, JSON.stringify(data)),
     events: () => readRun(store, SLUG),
@@ -169,7 +176,7 @@ it('refuses missing site and a missing or production-only preview without record
   const missing = f.io()
   expect(await run(['learn', SLUG, '--rehearse'], missing)).toBe(3)
   expect(missing.stderr.join('\n')).toMatch(
-    /^Success not rehearsed: no production site origin is set\.\nNo production site origin is set\.\nNext: tell the person, in your reply, that the Success checks of .* were not rehearsed because no production site origin is set, and that they check them themselves, on the preview if there is one, before merging\. To rehearse them instead, set it with wl config set site <url>/,
+    /^Success not rehearsed: no production site origin is set\.\nNo production site origin is set\.\nNext: tell the person, in your reply, by ending it with this line as written: "Success checks were not rehearsed: no production site origin is set\. Check them on the preview before merging: https:\/\/github\.com\/example\/fixture\/pull\/7\." To rehearse them instead, set it with wl config set site <url>/,
   )
   expect(f.events().at(-1)).toMatchObject({ type: 'rehearse.refused', reason: 'no origin' })
   const json = f.io()
@@ -313,7 +320,7 @@ it.each([401, 403, 302] as const)(
         `Success not rehearsed: the preview requires authentication.\nThe preview at ${preview.origin} requires authentication. Success checks did not run.`,
       )
       expect(out.stderr.join('\n')).toContain(
-        'Next: tell the person, in your reply, that the Success checks',
+        `Next: tell the person, in your reply, by ending it with this line as written: "Success checks were not rehearsed: the preview requires authentication. Check them on the preview before merging: ${PR.url}."`,
       )
       expect(out.stderr.join('\n')).toContain(
         'wl config set preview-header "<Header-Name>:<ENV_VAR>"',
@@ -500,4 +507,79 @@ it('names another origin and the site, so a misspelt domain shows at approval (#
       ],
     },
   ])
+})
+
+describe('a refused rehearsal on the pull request (#276)', () => {
+  it('is commented once per reason and head, with the Success lines and the way in', async () => {
+    const preview = await protectedServer(401)
+    const command = `curl -fsS ${SITE}/archive`
+    const f = fixture(successSpec(command))
+    try {
+      expect(await run(['config', 'set', 'site', SITE], f.io())).toBe(0)
+      f.write(deployed(preview.origin))
+      expect(await run(['learn', SLUG, '--rehearse'], f.io())).toBe(3)
+      const [body, ...more] = f.comments()
+      expect(more).toEqual([])
+      expect(body).toContain(
+        '**Success checks not rehearsed: the preview requires authentication.**',
+      )
+      expect(body).toContain(`- Topics are linked — checked by command \`${command}\``)
+      expect(body).toContain(
+        'To let wl rehearse them, give rehearsals access with wl config set preview-header',
+      )
+      expect(f.events().at(-1)).toMatchObject({
+        type: 'rehearse.refused',
+        reason: 'protected',
+        head: HEAD,
+        commented: true,
+      })
+      expect(await run(['learn', SLUG, '--rehearse'], f.io())).toBe(3)
+      expect(f.comments()).toHaveLength(1)
+    } finally {
+      preview.stop()
+    }
+  })
+
+  it('still refuses, and says so, when the comment cannot be posted', async () => {
+    const preview = await protectedServer(401)
+    const f = fixture(successSpec(`curl -fsS ${SITE}/archive`))
+    try {
+      expect(await run(['config', 'set', 'site', SITE], f.io())).toBe(0)
+      f.write(deployed(preview.origin))
+      const out = f.io({ FAKE_GH_COMMENT: 'fail' })
+      expect(await run(['learn', SLUG, '--rehearse'], out)).toBe(3)
+      expect(out.stderr.join('\n')).toContain(
+        'The comment on the pull request could not be posted, so only your reply tells the person.',
+      )
+      expect(f.events().at(-1)).not.toHaveProperty('commented')
+    } finally {
+      preview.stop()
+    }
+  })
+
+  it('is followed by the result when a later rehearsal runs', async () => {
+    const preview = await protectedServer(302)
+    const f = fixture(successSpec(`curl -fsSL ${SITE}/moved | grep -q 'href="/topics"'`), {
+      PREVIEW_SECRET: SECRET,
+    })
+    try {
+      expect(await run(['config', 'set', 'site', SITE], f.io())).toBe(0)
+      f.write(deployed(preview.origin))
+      expect(await run(['learn', SLUG, '--rehearse'], f.io())).toBe(3)
+      expect(
+        await run(['config', 'set', 'preview-header', `${HEADER}:PREVIEW_SECRET`], f.io()),
+      ).toBe(0)
+      const json = f.io()
+      expect(await run(['learn', SLUG, '--rehearse', '--json'], json)).toBe(0)
+      expect(JSON.parse(json.stdout.join(''))).toMatchObject({ commented: true })
+      const [, result] = f.comments()
+      expect(result).toContain(
+        `**Rehearsed Success checks on ${preview.origin} (${HEAD.slice(0, 7)}).**`,
+      )
+      expect(result).toContain('Topics are linked')
+      expect(result).not.toContain(SECRET)
+    } finally {
+      preview.stop()
+    }
+  })
 })

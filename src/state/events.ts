@@ -172,7 +172,8 @@ export type RunEvent = Base &
     // A check against a PR head's preview is evidence for review, not a learn decision (#235).
     | { type: 'success.rehearsed'; head: string; preview: string; success: CriterionResult[] }
     // A rehearsal that could not run, so the person sees it whatever the session reports (#257).
-    | { type: 'rehearse.refused'; reason: RehearsalGap }
+    // head: the pull request commit it was refused on; commented: posted on the pull request (#276).
+    | { type: 'rehearse.refused'; reason: RehearsalGap; head?: string | null; commented?: boolean }
     // What the person decided after release, with the success checks behind it (#90).
     | {
         type: 'learn.recorded'
