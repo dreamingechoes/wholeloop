@@ -340,6 +340,45 @@ describe('wl plan approve', () => {
     expect(said.stdout.join('')).toMatch(new RegExp(`^${text}${human.slug}\\.`))
   })
 
+  it('lists the Success lines a rehearsal will not run, when the project has a site', async () => {
+    const { io, slug, file } = await started()
+    expect(await run(['config', 'set', 'site', 'https://example.com'], io())).toBe(0)
+    writeFileSync(
+      file,
+      `${ready(slug)}
+## Success
+- [ ] Titles render collapsed — checked by command \`curl -fsS https://example.com/posts\`
+- [ ] Titles read well — checked by the person
+`,
+    )
+    const out = io()
+    expect(await run(['plan', 'approve', slug], out)).toBe(0)
+    expect(out.stdout.join('\n')).toContain(
+      'Not rehearsed on the preview, so the person checks these after the merge unless the spec is changed:\n- Titles read well: checked by the person',
+    )
+    expect(out.stdout.join('\n')).not.toContain('- Titles render collapsed')
+  })
+
+  it('says nothing about rehearsal without a site, and lists nothing when every line will run', async () => {
+    const plain = await started()
+    writeFileSync(plain.file, ready(plain.slug))
+    const silent = plain.io()
+    expect(await run(['plan', 'approve', plain.slug, '--json'], silent)).toBe(0)
+    expect(JSON.parse(silent.stdout.join(''))).not.toHaveProperty('notRehearsed')
+    const sited = await started()
+    expect(await run(['config', 'set', 'site', 'https://example.com'], sited.io())).toBe(0)
+    writeFileSync(
+      sited.file,
+      `${ready(sited.slug)}
+## Success
+- [ ] Titles render collapsed — checked by command \`curl -fsS https://example.com/posts\`
+`,
+    )
+    const json = sited.io()
+    expect(await run(['plan', 'approve', sited.slug, '--json'], json)).toBe(0)
+    expect(JSON.parse(json.stdout.join(''))).toMatchObject({ notRehearsed: [] })
+  })
+
   it('leaves the build to the person with chain off', async () => {
     const { io, slug, file } = await started()
     expect(await run(['config', 'set', 'chain', 'off'], io())).toBe(0)

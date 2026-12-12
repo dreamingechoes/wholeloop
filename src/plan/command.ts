@@ -6,7 +6,7 @@ import { describeBaseline } from '../build/baseline.js'
 import { requireActiveRun } from '../build/context.js'
 import { workingTree } from '../build/tree.js'
 import { NO_CHECKS, requireRoot } from '../check/command.js'
-import { approvalsLevel, branchPattern, chainOn, readConfig } from '../check/config.js'
+import { approvalsLevel, branchPattern, chainOn, readConfig, siteOrigin } from '../check/config.js'
 import { detectChecks } from '../check/detect.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
@@ -19,6 +19,7 @@ import { type BriefOrigin, briefLines, briefOrigin, finishedBrief } from '../dis
 import { type FramedProblem, framedLines, framedProblem, goProblem } from '../frame/plan-from.js'
 import { followLessons } from '../learn/adopted.js'
 import { type Lesson, startLines } from '../learn/lessons.js'
+import { rehearsalGaps } from '../learn/success.js'
 import { changedFiles, remoteUrl } from '../shared/git.js'
 import type { AdoptedLesson, AfterRun, Slice } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
@@ -225,7 +226,19 @@ async function start(args: string[], io: Io): Promise<number> {
         : []),
       ...(earlier ? [describeAfter(earlier.after, earlier.note)] : []),
       ...(adopted ? [`Adopts lesson: ${adopted.finding} (${adopted.runs.join(', ')})`] : []),
-      ...(framed ? framedLines(framed, 'change', origin ? undefined : slice?.initiative.slug) : []),
+      ...(framed
+        ? framedLines(
+            framed,
+            'change',
+            origin ? undefined : slice?.initiative.slug,
+            slice && !origin
+              ? {
+                  slug,
+                  measures: slice.initiative.slices?.find((other) => other.measures)?.slug ?? null,
+                }
+              : undefined,
+          )
+        : []),
       ...(brief ? briefLines(brief, 'change', origin ? undefined : slice?.initiative.slug) : []),
       ...(read && 'problem' in read
         ? [
@@ -367,6 +380,20 @@ function approver(root: string): 'person' | 'agent' {
 
 const approvedLine = (by: 'person' | 'agent', slug: string) =>
   by === 'person' ? `Approved by the person: ${slug}` : `Approved ${slug}`
+
+/**
+ * The Success lines a rehearsal will not run on a preview, when the project has a site to
+ * rehearse against (#258); null without one, since nothing is rehearsed then.
+ */
+function unrehearsed(root: string, specText: string) {
+  let site: string | null = null
+  try {
+    site = siteOrigin(readConfig(root)?.site)
+  } catch {
+    // A broken config is reported by wl check; approval does not depend on it.
+  }
+  return site ? rehearsalGaps(specText, site) : null
+}
 
 /** The run --from names: a finished brief, or a problem decided go (#244, #256). */
 function originRun(store: string, root: string, name: string): RunState {
@@ -719,6 +746,7 @@ async function approve(args: string[], io: Io): Promise<number> {
   })
   writeRunFile(store, run.id, 'spec.md', approvedText)
   const duringBuild = isUncommittedBuild(run)
+  const gaps = unrehearsed(root, approvedText)
   if (values.json)
     printJson(io, 'wholeloop/plan-approve@1', {
       run: run.id,
@@ -727,18 +755,28 @@ async function approve(args: string[], io: Io): Promise<number> {
       changed: true,
       chain,
       approvedBy: by,
+      ...(gaps ? { notRehearsed: gaps } : {}),
       ...(successOnly
         ? { successOnly, next: retry }
         : duringBuild
           ? { duringBuild }
           : { skill, args: skillArgs }),
     })
-  else if (successOnly) io.out(`Approved the updated Success checks for ${slug}. ${retry}`)
-  else if (duringBuild)
-    io.out(
-      `Approved ${slug} again during its build. Next: carry on with the build; wl check --for ${slug} checks the new criteria.`,
-    )
-  else io.out(`${approvedLine(by, slug)}. ${next}`)
+  else {
+    if (successOnly) io.out(`Approved the updated Success checks for ${slug}. ${retry}`)
+    else if (duringBuild)
+      io.out(
+        `Approved ${slug} again during its build. Next: carry on with the build; wl check --for ${slug} checks the new criteria.`,
+      )
+    else io.out(`${approvedLine(by, slug)}. ${next}`)
+    if (gaps?.length)
+      io.out(
+        [
+          'Not rehearsed on the preview, so the person checks these after the merge unless the spec is changed:',
+          ...gaps.map(({ text, reasons }) => `- ${text}: ${reasons.join('; ')}`),
+        ].join('\n'),
+      )
+  }
   return EXIT.ok
 }
 

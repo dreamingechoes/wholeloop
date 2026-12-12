@@ -12,12 +12,46 @@ export interface RehearsalResult extends CriterionResult {
   line?: string
 }
 
-function previewCommand(command: string, site: string, preview: string): string | null {
+export function previewCommand(command: string, site: string, preview: string): string | null {
   const escaped = site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  // Match a URL origin, keeping its path and avoiding a lookalike host, port or userinfo.
-  const origin = new RegExp(`(^|[\\s"\\x27=(])${escaped}(?=$|[/?#\\s"\\x27);|&])`, 'g')
+  // Match a URL origin, keeping its path and avoiding a lookalike host, port or userinfo. A shell
+  // variable may follow it, as in https://example.com$path, when the variable holds the path (#258).
+  const origin = new RegExp(`(^|[\\s"\\x27=(])${escaped}(?=$|[/?#\\s"\\x27);|&$])`, 'g')
   const replaced = command.replace(origin, (_, before: string) => before + preview)
   return replaced === command ? null : replaced
+}
+
+/** A Success line that a rehearsal will not run on the preview, with why, check by check (#258). */
+export interface RehearsalGapLine {
+  text: string
+  reasons: string[]
+}
+
+/**
+ * The Success lines a rehearsal would not fully run, decided from the spec alone, so the person
+ * sees them before approving rather than after the merge. A line counts only when every check on
+ * it runs on the preview: the same rule checkSuccess applies.
+ */
+export function rehearsalGaps(specText: string, site: string): RehearsalGapLine[] {
+  const gaps: RehearsalGapLine[] = []
+  for (const line of criterionLines(parseSpec(specText).sections.get(SUCCESS) ?? '')) {
+    const success = parseCriterion(line)
+    if (!success) {
+      gaps.push({ text: line, reasons: ['its "checked by" form is not one wl can read'] })
+      continue
+    }
+    const reasons = success.checks.flatMap((check) =>
+      check.kind === 'person'
+        ? ['checked by the person']
+        : check.kind === 'test'
+          ? ['checked by a test']
+          : previewCommand(check.command, site, 'https://preview.invalid') === null
+            ? [`command ${quoted(check.command)} does not use the site origin`]
+            : [],
+    )
+    if (reasons.length) gaps.push({ text: success.text, reasons })
+  }
+  return gaps
 }
 
 export async function checkSuccess(

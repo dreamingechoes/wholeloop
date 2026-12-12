@@ -6,6 +6,7 @@ import { isWorkType, slugProblem, typeProblem } from './naming.js'
 import { placeholderLine, placeholderProblem, type Spec } from './spec.js'
 
 export const MIN_SLICES = 2
+const MEASURES = 'measures'
 export const MAX_SLICES = 7
 
 const SLICE_LINE = /^-\s*\[[ xX]\]\s+(\S+)\s+\(([^)]*)\):\s*(.*)$/
@@ -24,11 +25,14 @@ export function parseSlices(section: string): { slices: Slice[]; problems: strin
   lines.forEach((line, index) => {
     const match = SLICE_LINE.exec(line)
     const [, slug = '', inside = '', delivers = ''] = match ?? []
-    const [type = '', ...rest] = inside.split(',').map((part) => part.trim())
-    const after = parseAfter(rest)
+    const [type = '', ...parts] = inside.split(',').map((part) => part.trim())
+    // "measures" marks the slice that delivers the framed problem's success measure (#258). No
+    // slug is one word, so it cannot be taken for a slice named after "after".
+    const measures = parts.includes(MEASURES)
+    const after = parseAfter(parts.filter((part) => part !== MEASURES))
     if (!match || !delivers.trim() || after === undefined) {
       problems.push(
-        `Slice ${index + 1} must read - [ ] <slug> (<type>): <what it delivers>, or (<type>, after <slug>) or (<type>, after none), such as - [ ] signup-form (feat): Readers can subscribe from any post.`,
+        `Slice ${index + 1} must read - [ ] <slug> (<type>): <what it delivers>, or (<type>, after <slug>) or (<type>, after none), with ", ${MEASURES}" on the slice that delivers the success measure, such as - [ ] signup-form (feat): Readers can subscribe from any post.`,
       )
       return
     }
@@ -40,6 +44,7 @@ export function parseSlices(section: string): { slices: Slice[]; problems: strin
         type: type as Slice['type'],
         delivers: delivers.trim(),
         ...(after ? { after } : {}),
+        ...(measures ? { measures: true as const } : {}),
       })
   })
   return { slices, problems }

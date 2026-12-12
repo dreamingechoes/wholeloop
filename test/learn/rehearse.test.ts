@@ -6,6 +6,7 @@ import { delimiter, join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { runSteps } from '../../src/cost/steps.js'
+import { previewCommand, rehearsalGaps } from '../../src/learn/success.js'
 import { specPath } from '../../src/plan/workspace.js'
 import type { RunEvent } from '../../src/state/events.js'
 import { projectRun } from '../../src/state/project.js'
@@ -433,4 +434,40 @@ it.each([
   ]
   expect(projectRun(events)?.unrehearsed).toBe('protected')
   expect(projectRun([...events, { ...base, ...event } as RunEvent])?.unrehearsed).toBeUndefined()
+})
+
+it.each([
+  ['a path', `curl -fsS ${SITE}/archive`, 'curl -fsS https://p.invalid/archive'],
+  ['a shell variable', `curl -fsS ${SITE}$path`, 'curl -fsS https://p.invalid$path'],
+  ['a braced variable', `curl -fsS "${SITE}\${path}"`, 'curl -fsS "https://p.invalid${path}"'],
+  ['the end', `curl -fsS ${SITE}`, 'curl -fsS https://p.invalid'],
+  ['a lookalike host', `curl -fsS ${SITE}.evil.invalid/`, null],
+  ['a port', `curl -fsS ${SITE}:8080/`, null],
+])('replaces the site origin followed by %s', (_name, command, expected) => {
+  expect(previewCommand(command, SITE, 'https://p.invalid')).toBe(expected)
+})
+
+it('lists the Success lines a rehearsal will not run at approval, and none when all will', async () => {
+  const spec = `${SPEC}
+## Success
+- [ ] Topics are linked — checked by command \`curl -fsS ${SITE}/archive\`
+- [ ] Every topic page is counted — checked by command \`node count-topics.mjs\`
+- [ ] The archive reads well — checked by the person, at 375px
+`
+  const f = fixture(spec)
+  expect(await run(['config', 'set', 'site', SITE], f.io())).toBe(0)
+  const gaps = rehearsalGaps(spec, SITE)
+  expect(gaps).toEqual([
+    {
+      text: 'Every topic page is counted',
+      reasons: ['command "node count-topics.mjs" does not use the site origin'],
+    },
+    { text: 'The archive reads well', reasons: ['checked by the person'] },
+  ])
+  expect(
+    rehearsalGaps(
+      `${SPEC}\n## Success\n- [ ] Linked — checked by command \`curl ${SITE}/\`\n`,
+      SITE,
+    ),
+  ).toEqual([])
 })
