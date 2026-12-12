@@ -110,6 +110,8 @@ export interface RunState {
   commit: string | null
   /** Why the build had to fix its own check, one line each, oldest first (#116). */
   notes: string[]
+  /** Why the person retired those notes: lessons no longer repeat them (#259). */
+  notesRetired?: string
   /** Every commit the build made, oldest first; more than one after a follow-up (#76). */
   buildCommits: string[]
   committedTree: string | null
@@ -328,6 +330,9 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       case 'learn.recorded':
         state.learned = { decision: event.decision, note: event.note ?? null }
         state.phase = 'learned'
+        break
+      case 'notes.retired':
+        state.notesRetired = event.reason
         break
       case 'build.noted':
         state.notes.push(event.note)

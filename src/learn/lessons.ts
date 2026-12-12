@@ -39,6 +39,12 @@ export const LOOKED_FOR: Record<Pattern, string> = {
   'sent-back': 'changes sent back after release',
 }
 
+/**
+ * A build's notes as lessons repeat them. Retired notes still count the build that fixed its own
+ * check, which happened; only their text stops being offered as guidance (#259).
+ */
+export const liveNotes = (run: RunState) => (run.notesRetired === undefined ? run.notes : [])
+
 /** A pattern is a lesson only when it recurs in at least this many builds. */
 export const RECUR = 2
 
@@ -95,7 +101,7 @@ export function findLessons(runs: readonly RunState[], recur = RECUR): Lesson[] 
       // The generic finding does not stop a repeat; what actually failed in each build does (#107).
       // A build's own note says why; the evidence line only says what (#116).
       details: criteriaFirst.flatMap((run) => {
-        const failed = run.notes[0] ?? whatFailed(firstAttempt(run)?.failedEvidence ?? [])
+        const failed = liveNotes(run)[0] ?? whatFailed(firstAttempt(run)?.failedEvidence ?? [])
         return failed ? [`${run.slug}: ${failed}`] : []
       }),
       suggestion:
@@ -111,7 +117,7 @@ export function findLessons(runs: readonly RunState[], recur = RECUR): Lesson[] 
       pattern: 'own-check',
       finding: `A build had to fix its own check, in ${share(ownCheck)}.`,
       runs: slugs(ownCheck),
-      details: ownCheck.flatMap((run) => run.notes.map((text) => `${run.slug}: ${text}`)),
+      details: ownCheck.flatMap((run) => liveNotes(run).map((text) => `${run.slug}: ${text}`)),
       suggestion:
         'Add what these notes say about the repository to its guidance, so the next spec and build start from it.',
     })

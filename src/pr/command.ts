@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { attentionBetween, otherCommits, treeChanges } from '../build/changes.js'
 import { loadRun } from '../build/context.js'
+import { sharedSettings } from '../build/shared-settings.js'
 import { chainOn } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
@@ -17,6 +18,7 @@ import { gh, requireGh } from '../shared/gh.js'
 import { defaultBranch, git, isClean, remoteUrl } from '../shared/git.js'
 import { followNext, nextForRepository } from '../state/next.js'
 import type { RunState } from '../state/project.js'
+import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { pullRequestBody } from './body.js'
 
@@ -53,6 +55,9 @@ function buildBody(root: string, store: string, run: RunState, head: string): st
     others: otherCommits(root, build, head),
     attention: attentionBetween(root, `${first}^`, head, specText),
     setup: setupCommits(root, run.setupCommits, head),
+    shared: run.setupCommits.flatMap((sha) =>
+      sharedSettings(root, run, sha, listRuns(store, { repo: root })),
+    ),
     followUps: run.buildCommits.slice(1).map((sha) => ({ sha, subject: subject(sha) })),
   })
 }

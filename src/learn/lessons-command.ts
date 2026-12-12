@@ -1,23 +1,75 @@
 // wl lessons: recurring patterns across the recorded runs of this repository, or of every one
 // with --all (#91). It reads the store and changes nothing.
+
+import { loadRun } from '../build/context.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
-import { EXIT } from '../cli/errors.js'
+import { CliError, EXIT, usageError } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
 import { mainRoot } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { listRuns } from '../state/runs.js'
+import { appendEvent } from '../state/store.js'
 import { adoptedLines, followLessons } from './adopted.js'
 import { formatLessons, LOOKED_FOR, lessonCounts } from './lessons.js'
 
 const USAGE = 'wl lessons [--all] [--json]'
+const RETIRE_USAGE = 'wl lessons --retire <build> --note "<why>" [--json]'
+
+/**
+ * Records the person's word that a build's notes no longer apply (#259): they described a
+ * workaround for something since fixed, and a later plan was following them as guidance.
+ */
+function retire(slug: string, reason: string | undefined, json: boolean, io: Io): number {
+  const why = reason?.trim()
+  if (!why) throw usageError('Say why the notes no longer apply with --note "<why>".', RETIRE_USAGE)
+  const { root, store, run } = loadRun(io, slug, RETIRE_USAGE, { allowDropped: true })
+  if (!run.notes.length)
+    throw new CliError(
+      `${slug} has no build notes to retire.`,
+      EXIT.refused,
+      'wl lessons lists the builds whose notes it repeats.',
+    )
+  if (run.notesRetired === undefined)
+    appendEvent(store, run.id, root, { type: 'notes.retired', reason: why })
+  const recorded = run.notesRetired ?? why
+  if (json)
+    printJson(io, 'wholeloop/lessons-retire@1', {
+      run: run.id,
+      slug,
+      notes: run.notes,
+      reason: recorded,
+    })
+  else
+    io.out(
+      `Retired ${run.notes.length} ${run.notes.length === 1 ? 'note' : 'notes'} of ${slug}: ${recorded}. Lessons no longer repeat them.`,
+    )
+  return EXIT.ok
+}
 
 export const lessonsCommand: Command = {
   summary: 'Find recurring patterns across recorded runs, with their evidence',
-  usage: [USAGE],
+  usage: [USAGE, RETIRE_USAGE],
   async run(args, io) {
-    const { values } = parse(args, { all: { type: 'boolean' }, json: { type: 'boolean' } }, USAGE)
+    const { values } = parse(
+      args,
+      {
+        all: { type: 'boolean' },
+        retire: { type: 'string' },
+        note: { type: 'string' },
+        json: { type: 'boolean' },
+      },
+      USAGE,
+    )
+    if (values.retire !== undefined) {
+      if (values.all)
+        throw usageError('Retire the notes of one build, without --all.', RETIRE_USAGE)
+      return retire(values.retire, values.note, values.json === true, io)
+    }
+    if (values.note !== undefined)
+      throw usageError('--note goes with --retire <build>.', RETIRE_USAGE)
     const root = mainRoot(io.cwd)
     // Outside a repository there is no current one, so every repository is read, as wl status does.
     const all = values.all === true || root === null
@@ -33,6 +85,9 @@ export const lessonsCommand: Command = {
         lookedFor: Object.keys(LOOKED_FOR),
         lessons,
         adopted,
+        retired: runs
+          .filter((run) => run.notesRetired !== undefined)
+          .map((run) => ({ slug: run.slug, notes: run.notes, reason: run.notesRetired })),
       })
     else
       io.out(

@@ -50,6 +50,7 @@ import { type HookName, runCommitHooks } from './hooks.js'
 import { commitMessage, plain, subjectProblem } from './message.js'
 import { clearPreparation } from './preparation.js'
 import { settingsCommitMessage } from './settings-commit.js'
+import { sharedSettings } from './shared-settings.js'
 import { commitTree, workingTree } from './tree.js'
 import { mergeBase, merging, refuseUnresolved } from './update.js'
 import { openWorktree, type Prepared, prepareWorktree, worktreePath } from './worktree.js'
@@ -397,6 +398,9 @@ function reportStart(
   const { context, branch, limit, attemptsUsed, reopening, approvals, verify, checks } = started
   const { root, store, run } = context
   const { configCommit, baseCheck, worktree, prepared } = started
+  const shared = configCommit
+    ? sharedSettings(root, run, configCommit, listRuns(store, { repo: root }))
+    : []
   const payload = {
     run: run.id,
     slug: run.slug,
@@ -408,6 +412,7 @@ function reportStart(
     ...(started.recovered ? { recovered: true } : {}),
     reopened: reopening,
     configCommit,
+    ...(shared.length ? { sharedSettings: shared } : {}),
     setup: prepared?.setup ?? null,
     linked: prepared?.linked ?? [],
     approvals,
@@ -432,6 +437,10 @@ function reportStart(
               `Committed ${CONFIG_PATH} on its own as ${configCommit.slice(0, 7)}: ${git(root, ['log', '-1', '--format=%s', configCommit])}.`,
             ]
           : []),
+        ...shared.map(
+          ({ branch: other }) =>
+            `The same settings are committed on ${other}; both pull requests show them until one merges.`,
+        ),
         `Spec: .wholeloop/work/${run.slug}/spec.md`,
         `Checks: ${checks.map((check) => check.name).join(', ')}`,
         ...(baseCheck ? [describeBaseline(baseCheck.baseline, baseCheck.reused)] : []),

@@ -200,6 +200,14 @@ export const SETTINGS = {
     parse: (value: string): Parsed =>
       value ? { value } : { problem: 'setup needs a command, detect or none.' },
   },
+  format: {
+    default: 'detect',
+    help: 'detect, none, or the command that formats the files before wl check --for runs the checks',
+    parse: (value: string): Parsed =>
+      value.trim()
+        ? { value: value.trim() }
+        : { problem: 'format needs a command, detect or none.' },
+  },
   'worktree-links': {
     default: 'none',
     help: 'none, or the ignored paths to link into a new worktree, separated by spaces',

@@ -127,6 +127,8 @@ export type RunEvent = Base &
       }
     // Why the build had to fix its own check, in the agent's words, so a lesson can say it (#116).
     | { type: 'build.noted'; note: string }
+    // The person's word that a build's notes no longer apply, with why (#259).
+    | { type: 'notes.retired'; reason: string }
     | { type: 'pr.opened'; url: string; number: number }
     // A draft marked ready for review by wl pr --ready (#54).
     | { type: 'pr.ready'; url: string; number: number }

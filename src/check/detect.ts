@@ -2,7 +2,7 @@
 // package.json scripts the project already uses, run with the package manager its lockfile names.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { type Check, configuredChecks, readConfig } from './config.js'
+import { type Check, configuredChecks, readConfig, settingValues } from './config.js'
 
 export type { Check } from './config.js'
 
@@ -32,6 +32,32 @@ const LOCKFILES: [file: string, manager: string][] = [
   ['bun.lock', 'bun'],
   ['bun.lockb', 'bun'],
 ]
+
+/**
+ * The command wl check --for runs before the checks to format the files (#259): the one the
+ * repository declared, its package format script, or none. A session may not be allowed to run the
+ * formatter, and a commit hook that reformats then stops the commit and costs a second check.
+ */
+export function formatCommand(root: string): { command: string; source: string } | null {
+  let config: ReturnType<typeof readConfig> = null
+  try {
+    config = readConfig(root)
+  } catch {
+    // A broken config is reported by wl check itself.
+  }
+  const value = String(settingValues(config).find((setting) => setting.key === 'format')?.value)
+  if (value === 'none') return null
+  if (value !== 'detect') return { command: value, source: 'declared' }
+  const packageFile = join(root, 'package.json')
+  if (!existsSync(packageFile)) return null
+  const scripts = (JSON.parse(readFileSync(packageFile, 'utf8')).scripts ?? {}) as Record<
+    string,
+    unknown
+  >
+  if (typeof scripts.format !== 'string') return null
+  const manager = LOCKFILES.find(([file]) => existsSync(join(root, file)))?.[1] ?? 'npm'
+  return { command: `${manager} run format`, source: 'package.json' }
+}
 
 export function detectChecks(root: string): Detection {
   const config = readConfig(root)

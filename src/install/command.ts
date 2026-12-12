@@ -14,6 +14,7 @@ import { homedir } from 'node:os'
 import { delimiter, join, relative } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import { previewHeader, readConfig } from '../check/config.js'
+import { formatCommand } from '../check/detect.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
@@ -333,6 +334,7 @@ export const doctorCommand: Command = {
     })
     const preview = previewFinding(ctx.root, io.env)
     if (preview) findings.push(preview)
+    if (ctx.root) findings.push(formatFinding(ctx.root))
     const resolved = resolveSession(io.env)
     const session = resolved && {
       ...resolved,
@@ -406,6 +408,23 @@ export const doctorCommand: Command = {
  * The header rehearsals send to a protected preview (#245): which one and whether its variable is
  * set in this environment, never its value. A broken config is wl check's to report.
  */
+/** The format command wl check --for runs before the checks (#259), so the person can see it. */
+function formatFinding(root: string): Finding {
+  let format: ReturnType<typeof formatCommand> = null
+  try {
+    format = formatCommand(root)
+  } catch {
+    // An unreadable package.json is wl check's to report.
+  }
+  return {
+    name: 'format',
+    ok: true,
+    detail: format
+      ? `${format.command}, run before the checks of each attempt (${format.source === 'declared' ? 'the format setting' : 'the package format script'})`
+      : 'none; set one with wl config set format "<command>" if a commit hook reformats files',
+  }
+}
+
 function previewFinding(root: string | null, env: NodeJS.ProcessEnv): Finding | null {
   let header: ReturnType<typeof previewHeader> = null
   try {

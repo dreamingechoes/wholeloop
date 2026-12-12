@@ -219,7 +219,19 @@ describe('wl check', () => {
     expect(report.checks[0]).toMatchObject({ timedOut: true, exitCode: null })
     expect(report.checks[0]?.summary[0]).toBe('Timed out after 0s.')
     const child = Number(readFileSync(join(dir, 'child.pid'), 'utf8'))
-    expect(() => process.kill(child, 0)).toThrow()
+    // The killed child is reaped by the system, not by this process, so it can still answer for a
+    // moment after the kill: wait for it to go, within a bound, instead of checking at once (#259).
+    const alive = () => {
+      try {
+        process.kill(child, 0)
+        return true
+      } catch {
+        return false
+      }
+    }
+    const until = Date.now() + 3000
+    while (alive() && Date.now() < until) await new Promise((done) => setTimeout(done, 25))
+    expect(alive()).toBe(false)
   })
 })
 
