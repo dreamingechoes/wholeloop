@@ -246,3 +246,28 @@ describe('opencode sessions (v1 tables)', () => {
     await checkCost(h, 'v1-main', 4)
   })
 })
+
+describe('opencode question answers (#275)', () => {
+  const question = (status: string, extra: string) =>
+    `{"time":{"created":${at(3)}},"tokens":{"input":1,"output":1,"reasoning":0,"cache":{"read":0,"write":0}},"content":[{"type":"tool","id":"q1","name":"question","state":{"status":"${status}","input":{}${extra}},"time":{"created":${at(3)},"completed":${at(4)}}}]}`
+  it.each([
+    ['answered', question('completed', ',"metadata":{"answers":[["Keep"]]}'), true],
+    ['left empty', question('completed', ',"metadata":{"answers":[[]]}'), false],
+    ['not asked', question('error', ',"error":{"type":"tool.execution"}'), false],
+  ])('marks a question %s', (_name, data, answered) => {
+    const h = home()
+    const dbPath = join(h.home, '.local', 'share', 'opencode', 'opencode.db')
+    database(
+      dbPath,
+      `
+      CREATE TABLE session_v2 (id TEXT PRIMARY KEY, parent_id TEXT, directory TEXT);
+      CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, type TEXT NOT NULL,
+        seq INTEGER NOT NULL, time_created INTEGER NOT NULL, data TEXT NOT NULL);
+      INSERT INTO session_v2 VALUES ('main-1', NULL, '${h.repo}');
+      INSERT INTO session_message VALUES ('m1', 'main-1', 'assistant', 1, ${at(3)}, '${data}');
+      `,
+    )
+    const entries = opencode.readSession?.('main-1', context(h)) ?? []
+    expect(entries.some((entry) => entry.answer)).toBe(answered)
+  })
+})

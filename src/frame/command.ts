@@ -15,10 +15,11 @@ import { guidanceFile } from '../plan/command.js'
 import { slugProblem } from '../plan/naming.js'
 import { problemPath, workDir } from '../plan/workspace.js'
 import { remoteUrl } from '../shared/git.js'
+import { requireHeard, UNHEARD_LINE } from '../shared/heard.js'
 import type { FrameDecision } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import { findRun } from '../state/runs.js'
-import { appendEvent, newRunId, registerRepo, writeRunFile } from '../state/store.js'
+import { appendEvent, newRunId, readRun, registerRepo, writeRunFile } from '../state/store.js'
 import { PROBLEM_SECTIONS, parseProblem, problemProblems } from './problem.js'
 
 const START_USAGE = 'wl frame start <slug> [--from <brief>] "<problem>" [--json]'
@@ -130,7 +131,9 @@ function decide(args: string[], io: Io): number {
       `fix each item in the problem, show the person what changed, then run wl frame decide ${slug} ${decision} --note "<why>".`,
     )
   const chosen = decision as FrameDecision
-  appendEvent(store, run.id, root, { type: 'frame.decided', decision: chosen, note })
+  const heard = requireHeard(readRun(store, run.id), root, io.env)
+  const replaces = run.frame ?? null
+  appendEvent(store, run.id, root, { type: 'frame.decided', decision: chosen, note, heard })
   // The store keeps the frame the decision was taken on, as it keeps an approved spec.
   writeRunFile(store, run.id, 'problem.md', text)
   const plan = skillInvoker(io.env, root)('wl-plan', `--from ${slug} <idea>`)
@@ -146,12 +149,21 @@ function decide(args: string[], io: Io): number {
       slug,
       decision: chosen,
       note,
+      heard,
+      ...(replaces ? { replaces } : {}),
       ...(chosen === 'go' ? { skill: plan.skill, args: plan.args, command: plan.command } : {}),
     })
     return EXIT.ok
   }
   const verb = { go: 'Go ahead with', hold: 'Put on hold', drop: 'Dropped' }[chosen]
-  io.out([`${verb} ${slug}: ${note}`, ...(next ? [next] : [])].join('\n'))
+  io.out(
+    [
+      `${verb} ${slug}: ${note}`,
+      ...(replaces ? [`Replaces ${replaces.decision}: ${replaces.note}`] : []),
+      ...(heard === 'unknown' ? [UNHEARD_LINE] : []),
+      ...(next ? [next] : []),
+    ].join('\n'),
+  )
   return EXIT.ok
 }
 

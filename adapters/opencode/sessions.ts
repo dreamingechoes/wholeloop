@@ -42,6 +42,22 @@ function usage(fields: unknown): TokenUsage | null {
 // literally in the user message (checked against a live run under OpenCode 2.3.2).
 const skillMention = (input: string) => /(?:^|\s)@(wl-[\w-]+)(?=\s|$)/.exec(input)?.[1]
 
+/**
+ * The person's answer through the question tool (#275). OpenCode 2.3 records it as a completed
+ * `question` part with the answers in its metadata; a question it could not ask ends in an error.
+ */
+function answer(tool: unknown, state: unknown): { answer?: true } {
+  const fields = object(state)
+  if (tool !== 'question' || fields?.status !== 'completed') return {}
+  const answers = object(fields.metadata)?.answers
+  if (answers === undefined) return { answer: true }
+  return given(answers) ? { answer: true } : {}
+}
+
+/** Whether answers, recorded as one list of choices per question, hold anything chosen. */
+const given = (value: unknown): boolean =>
+  Array.isArray(value) ? value.some(given) : typeof value === 'string' && value.trim() !== ''
+
 function markSubagent(entries: SessionEntry[], session: SessionMeta): SessionEntry[] {
   if (!session.parentId) return entries
   return entries.map((entry) => ({ ...entry, subagent: true, subagentId: session.id }))
@@ -86,7 +102,8 @@ function parseV2(messages: V2Message[], subagent: boolean): SessionEntry[] {
           })
           counted = true
           const done = instant(number(object(part.time)?.completed))
-          if (done && done >= partAt) entries.push({ at: done, role: 'other' })
+          if (done && done >= partAt)
+            entries.push({ at: done, role: 'other', ...answer(part.name, part.state) })
         } else if (part.type === 'text' || part.type === 'reasoning') {
           entries.push({
             at: partAt,
@@ -156,7 +173,8 @@ function parseV1(messages: V1Message[], subagent: boolean): SessionEntry[] {
           })
           counted = true
           const done = instant(number(object(state?.time)?.end))
-          if (done && done >= start) entries.push({ at: done, role: 'other' })
+          if (done && done >= start)
+            entries.push({ at: done, role: 'other', ...answer(part.data.tool, state) })
         } else if (part.data.type === 'compaction') {
           entries.push({ at: partAt, role: 'other' })
         }

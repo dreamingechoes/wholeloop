@@ -86,6 +86,11 @@ export interface SessionEntry {
   role: 'person' | 'agent' | 'other'
   /** For a person's message that invoked a skill, its name, such as wl-build. */
   skill?: string
+  /**
+   * An answer the person gave through the client's question tool (#275). It stays `other`, so
+   * wl cost keeps counting written messages only, but a decision may rest on it.
+   */
+  answer?: true
   /** For agent entries, the response's id: a response split over several entries counts once. */
   message?: string
   /** For agent entries, the tool calls the entry makes. */

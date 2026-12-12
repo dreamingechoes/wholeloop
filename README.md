@@ -24,7 +24,13 @@ for the current session, or for the only client installed when you run them from
 1. `/wl-plan <idea>`: the agent names the work (a short English slug and its type, such as
    `feat finance-tracker-cli`), drafts a short spec with acceptance criteria, and you approve it.
    Only your own words approve it: `wl plan approve` records the approval as yours, and says so,
-   unless the `approvals` setting is `none`.
+   unless the `approvals` setting is `none`. Before it does, it reads the client's records for a
+   message of yours, or an answer through the client's question tool, written since the plan last
+   asked you something, and refuses the approval without one. The same check guards
+   `wl frame decide` and `wl learn --decision`. Where the records cannot be read, the decision is
+   recorded with `heard: unknown`, and `wl status` says it was decided without a check that you
+   spoke; outside any client session, in your own terminal, it is recorded as yours. A second
+   frame or learn decision names the one it replaces.
    A plan has a budget of output tokens, `plan-budget`. Between its steps the agent runs
    `wl plan check <slug>`, which reads what planning spent from the client's records, as
    `wl discover check` does for research, and says to keep going, to write the spec from 80% of

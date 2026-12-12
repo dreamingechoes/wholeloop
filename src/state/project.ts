@@ -9,6 +9,7 @@ import type {
   ClientSession,
   CriterionResult,
   FrameDecision,
+  Heard,
   RehearsalGap,
   RunEvent,
   Slice,
@@ -55,6 +56,8 @@ export interface RunState {
   planBudget?: { budget: number; spent: number | null }
   /** The person's latest decision on a framed problem (#242). */
   frame?: { decision: FrameDecision; note: string }
+  /** The latest decision was recorded where the client's records could not be read (#275). */
+  unheard?: true
   /**
    * The framed problem or finished brief this plan starts from, or the brief a frame starts from
    * (#244, #256); a slice inherits its initiative's.
@@ -206,6 +209,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.planBudget = { budget: event.budget, spent: event.spent }
         break
       case 'frame.decided':
+        heardFrom(state, event.heard)
         state.frame = { decision: event.decision, note: event.note }
         if (event.decision === 'drop') return { ...state, phase: 'dropped', dropReason: event.note }
         state.phase = event.decision === 'go' ? 'go' : 'on hold'
@@ -220,6 +224,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.workType = event.workType ?? state.workType
         state.issue = event.issue === undefined ? state.issue : event.issue
         state.slices = event.slices ?? state.slices
+        heardFrom(state, event.heard)
         if (event.budget !== undefined)
           state.planBudget = { budget: event.budget, spent: event.spent ?? null }
         break
@@ -336,6 +341,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         break
       }
       case 'learn.recorded':
+        heardFrom(state, event.heard)
         state.learned = { decision: event.decision, note: event.note ?? null }
         state.phase = 'learned'
         break
@@ -364,4 +370,10 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
   )
     state.phase = 'blocked'
   return state
+}
+
+/** Keeps whether the latest decision went unchecked, so wl status can say so (#275). */
+function heardFrom(state: RunState, heard: Heard | undefined): void {
+  if (heard === 'unknown') state.unheard = true
+  else delete state.unheard
 }

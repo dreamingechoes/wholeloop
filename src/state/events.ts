@@ -45,7 +45,7 @@ export type RunEvent = Base &
         from?: { run: string; slug: string }
       }
     // The person's decision on a framed problem, with why (#242).
-    | { type: 'frame.decided'; decision: FrameDecision; note: string }
+    | { type: 'frame.decided'; decision: FrameDecision; note: string; heard?: Heard }
     | {
         type: 'plan.started'
         slug: string
@@ -79,6 +79,8 @@ export type RunEvent = Base &
         successOnly?: true
         /** Whose approval this is: the person's, or the agent's own under approvals none (#257). */
         by?: 'person' | 'agent'
+        /** Whether the client's records showed the person's answer before it (#275). */
+        heard?: Heard
         /** What the plan spent against its budget when it was approved (#266). */
         spent?: number | null
         budget?: number
@@ -176,10 +178,17 @@ export type RunEvent = Base &
         decision: 'keep' | 'iterate' | 'remove'
         note?: string
         success: CriterionResult[]
+        heard?: Heard
       }
   )
 
 export type EventType = RunEvent['type']
+
+/**
+ * Whether the person's answer was seen before a decision of theirs was recorded (#275): yes, the
+ * client's records could not be read, or no client session, where the person runs wl themselves.
+ */
+export type Heard = 'yes' | 'unknown' | 'no session'
 
 /** Go ahead and plan, keep it on hold, or drop it (#242). */
 export type FrameDecision = 'go' | 'hold' | 'drop'
