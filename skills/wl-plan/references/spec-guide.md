@@ -54,12 +54,12 @@ Each criterion is **one observable behaviour**, on one line, that a reader can p
 
 ## How each criterion is checked
 
-Every criterion ends with one of these forms, joined by "and" when it needs more than one:
+Every criterion ends with one of these forms, joined by "and" when it needs more than one, as in
+`— checked by command "a" and command "b"`; repeating "checked by" after "and" reads the same:
 
 - `— checked by test "<test name>"`: a test, new or existing, that fails without the change.
 - `— checked by command "<command>"`: exits with 0 when the criterion holds; backticks for quotes.
-- `— checked by the person`, optionally followed by what to look at: "at 375px and 1280px
-  widths", "in light and dark mode".
+- `— checked by the person`, optionally followed by what to look at: "at 375px", "in dark mode".
 
 Nothing may follow a test or command form on the line, or `wl plan approve` refuses it, as in
 `— checked by command "npm test" (slow)`: put notes in Checks or Context.

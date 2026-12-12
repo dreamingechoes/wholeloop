@@ -46,12 +46,28 @@ export function rehearsalGaps(specText: string, site: string): RehearsalGapLine[
         : check.kind === 'test'
           ? ['checked by a test']
           : previewCommand(check.command, site, 'https://preview.invalid') === null
-            ? [`command ${quoted(check.command)} does not use the site origin`]
+            ? [otherOrigin(check.command, site)]
             : [],
     )
     if (reasons.length) gaps.push({ text: success.text, reasons })
   }
   return gaps
+}
+
+/**
+ * Why a command is not rehearsed when it does not use the site. A URL on another origin is named
+ * with the site, which is how a misspelt domain shows before anything runs (#268).
+ */
+function otherOrigin(command: string, site: string): string {
+  for (const [url] of command.matchAll(/https?:\/\/[^\s"'`)<>|;]+/g)) {
+    try {
+      const origin = new URL(url).origin
+      if (origin !== site) return `command ${quoted(command)} uses ${origin}, not the site ${site}`
+    } catch {
+      // Not a URL after all: look at the next one.
+    }
+  }
+  return `command ${quoted(command)} does not use the site origin`
 }
 
 export async function checkSuccess(

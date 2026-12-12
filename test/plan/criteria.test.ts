@@ -80,6 +80,42 @@ ${criteria}
 npm test
 ${extra}`)
 
+describe('several checks on one line (#268)', () => {
+  const command = (value: string) => ({ kind: 'command' as const, command: value })
+  it.each<[string, string, Criterion['checks']]>([
+    ['joined', 'Shows — checked by command "a" and command "b"', [command('a'), command('b')]],
+    [
+      'repeated',
+      'Shows — checked by command "a" and checked by command "b"',
+      [command('a'), command('b')],
+    ],
+    [
+      'repeated three times',
+      'Shows — checked by command "a" and checked by test "t" and checked by command `b`',
+      [command('a'), { kind: 'test', name: 't' }, command('b')],
+    ],
+    [
+      'a person, then a command',
+      'Shows — checked by the person at 375px and checked by command "a"',
+      [{ kind: 'person', detail: 'at 375px' }, command('a')],
+    ],
+    [
+      'a command, then a person',
+      'Shows — checked by command "a" and checked by the person in dark mode',
+      [command('a'), { kind: 'person', detail: 'in dark mode' }],
+    ],
+  ])('reads %s forms as the same checks', (_name, line, checks) => {
+    expect(parseCriterion(line)).toEqual({ text: 'Shows', checks })
+  })
+
+  it('keeps prose that says "checked by" as text', () => {
+    expect(parseCriterion('Every form is checked by the server — checked by command "a"')).toEqual({
+      text: 'Every form is checked by the server',
+      checks: [command('a')],
+    })
+  })
+})
+
 describe('approval of criteria', () => {
   const test = '- [ ] Collapses spaces — checked by test "collapses spaces"'
 
@@ -102,6 +138,13 @@ describe('approval of criteria', () => {
       ],
     ],
     [
+      'a check left in the text',
+      `${test}\n- [ ] Shows — checked by command "a" checked by command "b"`,
+      [
+        'Acceptance criterion 2 has a check in its text that wl would never run. Join every check at the end with "and", such as — checked by command "a" and command "b".',
+      ],
+    ],
+    [
       'only criteria checked by the person',
       '- [ ] Reads well — checked by the person\n- [ ] Looks right — checked by the person in dark mode',
       [
@@ -120,6 +163,16 @@ describe('approval of criteria', () => {
     ],
   ])('%s', (_name, criteria, problems) => {
     expect(approvalProblems(spec(criteria))).toEqual(problems)
+  })
+
+  it('reports a Success check left in the text (#268)', () => {
+    expect(
+      approvalProblems(
+        spec(test, '\n## Success\n- [ ] Answers — checked by command "a" checked by command "b"\n'),
+      ),
+    ).toEqual([
+      'Success check 1 has a check in its text that wl would never run. Join every check at the end with "and", such as — checked by command "a" and command "b".',
+    ])
   })
 
   it('reports a repository where wl has no check to run', () => {

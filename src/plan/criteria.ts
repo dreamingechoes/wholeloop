@@ -29,12 +29,34 @@ const QUOTED = /^(?:"([^"]+)"|`([^`]+)`)/
 const NEXT = /\s+and\s+(?:by\s+)?(?=test\s|command\s|the person\b)/i
 
 /**
- * Parses the checks at the end of a criterion, after its last "checked by". Returns null when
- * there is no "checked by", or when what follows is not a sequence of known forms joined by
- * "and". A person check may carry free text saying what to look at; tests and commands may not,
- * because #38 runs them exactly as written.
+ * Parses the checks at the end of a criterion. `checked by X and checked by Y` reads as two
+ * checks, as `checked by X and Y` does (#268): reading only after the last "checked by" left X in
+ * the text, never run and never reported. Earlier forms are taken only while each is joined to
+ * the next by "and", so prose that happens to say "checked by" stays text.
  */
 export function parseCriterion(line: string): Criterion | null {
+  const last = parseChecks(line)
+  if (!last) return null
+  let { text, checks } = last
+  for (;;) {
+    const joined = /\s+and$/i.exec(text)
+    const earlier = joined ? parseChecks(text.slice(0, joined.index)) : null
+    if (!earlier) return { text, checks }
+    text = earlier.text
+    checks = [...earlier.checks, ...checks]
+  }
+}
+
+/** A check written in a criterion's text, where wl would never run it (#268). */
+export const HIDDEN_CHECK = /checked\s+by\s+(?:command|test)\s+["`]/i
+
+/**
+ * Parses the checks after a line's last "checked by". Returns null when there is no "checked by",
+ * or when what follows is not a sequence of known forms joined by "and". A person check may carry
+ * free text saying what to look at; tests and commands may not, because #38 runs them exactly as
+ * written.
+ */
+function parseChecks(line: string): Criterion | null {
   const at = line.toLowerCase().lastIndexOf('checked by')
   if (at < 0) return null
   const text = line

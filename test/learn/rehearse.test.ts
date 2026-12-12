@@ -471,3 +471,18 @@ it('lists the Success lines a rehearsal will not run at approval, and none when 
     ),
   ).toEqual([])
 })
+
+it('names another origin and the site, so a misspelt domain shows at approval (#268)', () => {
+  const spec = `${SPEC}
+## Success
+- [ ] Answers — checked by command \`curl -fsS https://examples.org/archive | grep -q Topics\` and checked by command \`curl -fsS ${SITE}/\`
+`
+  expect(rehearsalGaps(spec, SITE)).toEqual([
+    {
+      text: 'Answers',
+      reasons: [
+        `command "curl -fsS https://examples.org/archive | grep -q Topics" uses https://examples.org, not the site ${SITE}`,
+      ],
+    },
+  ])
+})
