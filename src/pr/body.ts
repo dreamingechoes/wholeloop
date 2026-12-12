@@ -18,6 +18,8 @@ export interface PullRequest {
   attention?: Attention[]
   /** Commits wl made on the branch before the change, such as the one declaring the checks. */
   setup?: Commit[]
+  /** Other builds whose pull requests carry the same settings commit (#259). */
+  shared?: { slug: string; branch: string }[]
   /** Follow-up commits after the first build commit, oldest first (#76, #82). */
   followUps?: Commit[]
 }
@@ -164,6 +166,7 @@ export function pullRequestBody({
   others,
   attention = [],
   setup = [],
+  shared = [],
   followUps = [],
 }: PullRequest): string {
   const checks = run.lastCheck?.checks ?? []
@@ -205,6 +208,10 @@ export function pullRequestBody({
           ...setup.map(
             (commit) =>
               `- ${commit.sha.slice(0, 7)} ${commit.subject}: declares the checks wl ran, committed apart so it never mixes with the change.`,
+          ),
+          ...shared.map(
+            ({ branch }) =>
+              `- The same settings are committed on \`${branch}\`: whichever pull request merges second no longer shows them.`,
           ),
           '',
         ]

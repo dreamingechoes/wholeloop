@@ -40,7 +40,7 @@ describe('withSetting', () => {
     [
       'colour',
       'blue',
-      'Unknown setting colour. The settings are approvals, branch, verify, limit, research-budget, chain, site, preview-header, worktrees, setup, worktree-links.',
+      'Unknown setting colour. The settings are approvals, branch, verify, limit, research-budget, chain, site, preview-header, worktrees, setup, format, worktree-links.',
     ],
   ])('refuses %s %s', (key, value, problem) => {
     expect(withSetting(null, key, value)).toEqual({ problem })
@@ -70,6 +70,7 @@ describe('wl config set and show', () => {
         '  preview-header   none  (default)',
         '  worktrees        on  (default)',
         '  setup            detect  (default)',
+        '  format           detect  (default)',
         '  worktree-links   none  (default)',
         'Setup for a new worktree: none.',
         'Checks: detected from the project; declare them with wl config add-check.',
@@ -91,6 +92,7 @@ describe('wl config set and show', () => {
       { key: 'preview-header', value: 'none', source: 'default' },
       { key: 'worktrees', value: 'on', source: 'default' },
       { key: 'setup', value: 'detect', source: 'default' },
+      { key: 'format', value: 'detect', source: 'default' },
       { key: 'worktree-links', value: 'none', source: 'default' },
     ])
     expect(JSON.parse(readFileSync(join(dir, '.wholeloop', 'config.json'), 'utf8'))).toEqual({
@@ -104,7 +106,7 @@ describe('wl config set and show', () => {
     const [problem, next] = out.stderr.join('').split('\n')
     expect(problem).toBe('approvals must be one of spec-and-result, spec, none.')
     expect(next).toBe(
-      'Next: run it as wl config set <approvals|branch|verify|limit|research-budget|chain|site|preview-header|worktrees|setup|worktree-links> <value> [--json], where approvals is one of spec-and-result, spec, none; branch is a pattern with {slug}, and optionally {type} and {issue}; verify is one of criteria, standard, thorough; limit is a whole number of attempts, 1 or more; research-budget is the output tokens a researched brief may spend, such as 30000 or 30k; chain is one of on, off; site is the production HTTP or HTTPS origin for rehearsing Success checks; preview-header is none, or "<Header-Name>:<ENV_VAR>": a header rehearsals send to a protected preview, its value read from that variable; worktrees is one of on, off; setup is detect, none, or the command that installs what the checks need in a new worktree; worktree-links is none, or the ignored paths to link into a new worktree, separated by spaces',
+      'Next: run it as wl config set <approvals|branch|verify|limit|research-budget|chain|site|preview-header|worktrees|setup|format|worktree-links> <value> [--json], where approvals is one of spec-and-result, spec, none; branch is a pattern with {slug}, and optionally {type} and {issue}; verify is one of criteria, standard, thorough; limit is a whole number of attempts, 1 or more; research-budget is the output tokens a researched brief may spend, such as 30000 or 30k; chain is one of on, off; site is the production HTTP or HTTPS origin for rehearsing Success checks; preview-header is none, or "<Header-Name>:<ENV_VAR>": a header rehearsals send to a protected preview, its value read from that variable; worktrees is one of on, off; setup is detect, none, or the command that installs what the checks need in a new worktree; format is detect, none, or the command that formats the files before wl check --for runs the checks; worktree-links is none, or the ignored paths to link into a new worktree, separated by spaces',
     )
   })
 

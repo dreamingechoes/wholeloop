@@ -8,12 +8,14 @@ import {
   reportJson,
   runRepositoryChecks,
 } from '../check/command.js'
+import { formatCommand } from '../check/detect.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { criterionLines, parseCriterion } from '../plan/criteria.js'
 import { parseSpec } from '../plan/spec.js'
-import { currentBranch } from '../shared/git.js'
+import { currentBranch, git } from '../shared/git.js'
+import { runCommand } from '../shared/process.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { loadRun } from './context.js'
 import { formatCriteria, verifyCriteria } from './criteria.js'
@@ -45,6 +47,39 @@ export function listForBuild(slug: string, json: boolean | undefined, io: Io): n
   return EXIT.ok
 }
 
+/**
+ * Runs the repository's format command before the checks, so the commit hook finds nothing to
+ * reformat (#259), and says which files it changed. A failing formatter does not stop the
+ * attempt: the checks report what is wrong with the files as they are.
+ */
+async function formatFiles(work: string, env: NodeJS.ProcessEnv) {
+  const format = formatCommand(work)
+  if (!format) return null
+  const before = workingTree(work)
+  const result = await runCommand(format.command, {
+    cwd: work,
+    env: { ...env, CI: '1', NO_COLOR: '1', FORCE_COLOR: '0' },
+    timeoutMs: 5 * 60 * 1000,
+  })
+  const after = workingTree(work)
+  const changed =
+    before === after
+      ? []
+      : git(work, ['diff-tree', '-r', '--name-only', before, after]).split('\n').filter(Boolean)
+  return { command: format.command, exitCode: result.exitCode, changed }
+}
+
+const formatLine = (formatted: Awaited<ReturnType<typeof formatFiles>>) =>
+  !formatted
+    ? []
+    : formatted.exitCode !== 0
+      ? [
+          `Format: ${formatted.command} exited ${formatted.exitCode ?? 'by timeout'}; the checks ran on the files as they are.`,
+        ]
+      : [
+          `Format: ${formatted.command} ${formatted.changed.length ? `changed ${formatted.changed.join(', ')}` : 'changed nothing'}.`,
+        ]
+
 export async function checkForBuild(
   slug: string,
   flags: CheckFlags & { json?: boolean | undefined },
@@ -71,6 +106,7 @@ export async function checkForBuild(
 
   // Markers left from a merge of the base would fail a check and spend an attempt (#247).
   refuseUnresolved(work, run)
+  const formatted = await formatFiles(work, io.env)
   const tree = workingTree(work)
   const report = await runRepositoryChecks(work, flags, io)
   // The approved spec as wl recorded it, never the copy in the work folder the agent can edit.
@@ -99,10 +135,12 @@ export async function checkForBuild(
       criteria,
       attempt,
       limit: run.limit,
+      ...(formatted ? { format: formatted } : {}),
     })
   else
     io.out(
       [
+        ...formatLine(formatted),
         formatReport(report),
         ...formatCriteria(criteria),
         report.passed && !passed

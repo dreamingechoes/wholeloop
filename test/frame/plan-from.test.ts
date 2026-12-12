@@ -3,8 +3,11 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
+import { problemDone } from '../../src/plan/initiative.js'
 import { nextAction } from '../../src/state/next.js'
+import type { RunState } from '../../src/state/project.js'
 import { findRun, listRuns } from '../../src/state/runs.js'
+import { statusRuns } from '../../src/state/status.js'
 import { readRun } from '../../src/state/store.js'
 import { memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
@@ -280,5 +283,30 @@ describe('the link in status and next', () => {
     expect(go.out).toContain(`--from ${PROBLEM_SLUG} <idea>`)
     const build = await wl('build', 'start', PROBLEM_SLUG)
     expect(build.err).toContain(`wl plan start <slug> --from ${PROBLEM_SLUG} "<idea>"`)
+  })
+})
+
+describe('a problem whose plans are finished (#259)', () => {
+  const problem = { id: 'p', slug: 'slow-exports', kind: 'problem', phase: 'go' } as RunState
+  const plan = (state: Partial<RunState>) =>
+    ({
+      id: `c-${Math.random()}`,
+      kind: 'change',
+      from: { run: 'p', slug: 'slow-exports' },
+      partOf: null,
+      merge: null,
+      phase: 'in review',
+      ...state,
+    }) as RunState
+  const merged = { merge: { commit: 'c0ffee', at: '2026-12-12' }, phase: 'learned' } as const
+  it.each([
+    ['every plan merged', [plan(merged)], true],
+    ['one merged and one dropped', [plan(merged), plan({ phase: 'dropped' })], true],
+    ['only dropped plans', [plan({ phase: 'dropped' })], false],
+    ['a plan still in review', [plan(merged), plan({})], false],
+    ['no plan', [], false],
+  ])('is done with %s: %s', (_name, plans, done) => {
+    expect(problemDone(problem, [problem, ...plans])).toBe(done)
+    expect(statusRuns([problem, ...plans], () => true)[0]?.phase).toBe(done ? 'done' : 'go')
   })
 })

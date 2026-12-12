@@ -170,6 +170,17 @@ export const initiativeComplete = (initiative: RunState, runs: readonly RunState
   Boolean(initiative.slices?.length) &&
   sliceRuns(initiative, runs).every(({ run }) => run?.merge || run?.phase === 'dropped')
 
+/**
+ * A framed problem decided go whose plans are all finished (#259): each merged, a complete
+ * initiative, or dropped, with at least one delivered. A dropped plan alone does not solve it.
+ */
+export function problemDone(problem: RunState, runs: readonly RunState[]): boolean {
+  if (problem.kind !== 'problem' || problem.phase !== 'go') return false
+  const plans = runs.filter((run) => run.from?.run === problem.id && !run.partOf)
+  const delivered = (run: RunState) => Boolean(run.merge) || initiativeComplete(run, runs)
+  return plans.some(delivered) && plans.every((run) => delivered(run) || run.phase === 'dropped')
+}
+
 /** The command that plans a slice, as the skill runs it. */
 export const sliceCommand = (initiative: string, slice: Slice) =>
   `wl plan start ${slice.slug} --type ${slice.type} --in ${initiative} "${slice.delivers.replace(/"/g, "'")}"`

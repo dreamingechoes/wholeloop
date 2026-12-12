@@ -124,6 +124,9 @@ for the current session, or for the only client installed when you run them from
    lessons, for the current repository only, end the output of `wl plan start` and
    `wl build start`, so the next spec and build can avoid them. When criteria kept failing
    first, the lesson shows what each build's failing command printed, or the build's own note.
+   When a build's notes describe something since fixed, `wl lessons --retire <build> --note
+   "<why>"` stops lessons, and the plans that print them, from repeating them; the build still
+   counts, and `wl lessons --json` lists retired notes with their reason.
 
    A lesson about something the repository always does belongs in its guidance. Each lesson
    ends with its id in brackets, such as `[own-check]`, and `wl plan start <slug> --lesson <id>`
@@ -217,7 +220,8 @@ decide again; one dropped stays as `dropped`. After `go`, `wl next` points to th
 `wl plan start <slug> --from <problem> "<idea>"`, for a change or with `--type initiative`, prints
 the problem, its evidence and unknowns, and its success measure as the first line of the Success
 section. It refuses a problem not decided go. `wl status` shows `(from <problem>)` on the plan and
-`planned as <slug>` on the problem, and the slices of an initiative carry its problem. A frame
+`planned as <slug>` on the problem, and the slices of an initiative carry its problem. Once every
+plan is merged or dropped, with at least one merged, the problem shows as `done`. A frame
 is its own run: `wl build`, `wl pr` and `wl learn` refuse it, and `wl cost` reports framing as
 a step of its own. `/wl-frame` follows `skills/wl-frame/references/framing-guide.md`.
 
@@ -334,7 +338,10 @@ wl check --list
 
 Commit the file, or leave it as the only change: `wl build start` then commits it on its own,
 before the build, so it never mixes with the change being reviewed. The commit names what
-changed, such as `chore(wholeloop): update the site setting`. `wl check --list --for <slug>`
+changed, such as `chore(wholeloop): update the site setting`. When slices start from the same
+uncommitted change, each branch carries that commit: `wl build start` and the pull request name
+the other branch, and whichever merges second takes it in with nothing to resolve.
+`wl check --list --for <slug>`
 lists a build's checks and its criterion commands without running them or spending an attempt.
 
 ## Settings
@@ -351,6 +358,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `research-budget` | `30000` | The output tokens a researched brief may spend, such as `30000` or `30k`. `wl discover check` measures it from the client's records; `wl doctor <client>` says whether they can be read |
 | `worktrees` | `on` | Whether a new build runs in its own worktree under `.wholeloop/worktrees/`, leaving your checkout untouched. `off` builds on your checkout, switching it to the build's branch |
 | `setup` | `detect` | The command that installs what the checks need in a new worktree. `detect` uses the lockfile's, `none` runs nothing |
+| `format` | `detect` | The command `wl check --for` runs before the checks, so a commit hook has nothing left to reformat: `detect` uses the package `format` script, `none` runs nothing. It lists the files it changed; `wl doctor` shows it |
 | `worktree-links` | `none` | Ignored files to link, never copy, into a new worktree, such as `.env`, separated by spaces. Only paths git ignores are linked |
 | `chain` | `on` | Whether the loop goes on by itself between decision points: after the spec is approved the build starts in the same turn, after an initiative is approved its first slice is planned, and after a slice is released or decided `wl next` is followed. `off` waits for the person at every step |
 | `site` | Unset | The production HTTP or HTTPS origin to replace when rehearsing Success checks |

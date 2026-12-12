@@ -9,7 +9,7 @@ import { EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { missingSessionAdapter } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
-import { initiativeComplete, needs, sliceOf, sliceRuns } from '../plan/initiative.js'
+import { initiativeComplete, needs, problemDone, sliceOf, sliceRuns } from '../plan/initiative.js'
 import { conflictingRuns } from '../pr/conflicts.js'
 import { count } from '../shared/count.js'
 import { mainRoot } from '../shared/git.js'
@@ -40,7 +40,7 @@ export function statusRuns(runs: RunState[], exists: (path: string) => boolean):
   return runs.map((run) => {
     const phase: StatusPhase = !exists(run.repo)
       ? 'missing'
-      : initiativeComplete(run, runs)
+      : initiativeComplete(run, runs) || problemDone(run, runs)
         ? 'done'
         : run.phase
     const sessionReason = missingSessionAdapter(run.lastSession)

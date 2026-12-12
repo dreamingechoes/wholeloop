@@ -189,6 +189,18 @@ ${details}`)
     )
   })
 
+  it('says when another pull request carries the same settings commit (#259)', () => {
+    const body = request({
+      setup: [
+        { sha: '93d1093abc', subject: 'chore(wholeloop): declare the checks for this project' },
+      ],
+      shared: [{ slug: 'first-slice', branch: 'feat/first-slice' }],
+    })
+    expect(body).toContain(
+      '- The same settings are committed on `feat/first-slice`: whichever pull request merges second no longer shows them.',
+    )
+  })
+
   it('repeats the differences from the issue right after the link to it', () => {
     const withDifferences = specText.replace(
       '## Checks',
