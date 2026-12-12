@@ -63,7 +63,11 @@ export type RunEvent = Base &
         partOf?: { run: string; slug: string }
         // The framed problem, decided go, or the finished brief this plan starts from (#244, #256).
         from?: { run: string; slug: string }
+        // The output tokens the plan may spend, fixed when it starts (#266).
+        budget?: number
       }
+    // What the plan had spent when the agent asked, read from the client's records (#266).
+    | { type: 'plan.checked'; spent: number | null; budget: number }
     | {
         type: 'plan.approved'
         hash: string
@@ -75,6 +79,9 @@ export type RunEvent = Base &
         successOnly?: true
         /** Whose approval this is: the person's, or the agent's own under approvals none (#257). */
         by?: 'person' | 'agent'
+        /** What the plan spent against its budget when it was approved (#266). */
+        spent?: number | null
+        budget?: number
       }
     // Recorded before Git creates either part of a first worktree build (#215).
     | { type: 'build.preparing'; branch: string; worktree: string; base: string; pid?: number }

@@ -39,6 +39,7 @@ function kindOf(event: RunEvent, current: StepKind | undefined): StepKind {
     case 'frame.decided':
       return 'frame'
     case 'plan.started':
+    case 'plan.checked':
     case 'plan.approved':
       return 'plan'
     case 'build.reopened':

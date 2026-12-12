@@ -12,6 +12,7 @@ import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
+import { standing } from '../cost/budget.js'
 import { spentSoFar } from '../cost/command.js'
 import type { AdapterContext } from '../install/adapter.js'
 import { guidanceFile } from '../plan/command.js'
@@ -31,18 +32,8 @@ const START_USAGE = 'wl discover start <slug> "<question>" [--json]'
 const CHECK_USAGE = 'wl discover check <slug> [--json]'
 const FINISH_USAGE = 'wl discover finish <slug> [--json]'
 
-/** Past this share of the budget, the research starts writing up while it can still finish. */
-const WRITE_UP_AT = 0.8
 /** Without readable records, research keeps to a fixed number of rounds instead (#254). */
 const ROUNDS = 3
-
-type Standing = 'under' | 'near' | 'over' | 'unknown'
-
-export function standing(spent: number | null, budget: number): Standing {
-  if (spent === null) return 'unknown'
-  if (spent >= budget) return 'over'
-  return spent >= budget * WRITE_UP_AT ? 'near' : 'under'
-}
 
 function start(args: string[], io: Io): number {
   const { values, positionals } = parse(args, { json: { type: 'boolean' } }, START_USAGE, true)
@@ -98,7 +89,7 @@ function questionRun(io: Io, slug: string | undefined, usage: string) {
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
   const run = findRun(store, root, slug)
-  if (!run || run.kind !== 'question')
+  if (run?.kind !== 'question')
     throw new CliError(
       `No researched question named ${slug} here.`,
       EXIT.refused,

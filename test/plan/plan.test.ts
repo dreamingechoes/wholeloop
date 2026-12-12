@@ -113,6 +113,7 @@ describe('wl plan start', () => {
       'Guidance: AGENTS.md',
       'Success: a feature is a change users notice, so propose a ## Success section saying how to tell after release whether it worked.',
       'Approvals: spec-and-result',
+      'Budget: 10.0k output tokens; check with wl plan check collapse-spaces-in-titles',
       'Next: write the spec at that path, ask the person to approve it, then run wl plan approve collapse-spaces-in-titles',
     ])
     const [runId] = readdirRuns(store)

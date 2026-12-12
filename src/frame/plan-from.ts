@@ -20,7 +20,7 @@ const oneLine = (text: string | undefined) => (text ?? '').replace(/\s+/g, ' ').
 /** The problem a plan starts from, refused unless the person decided go on it. */
 export function goProblem(store: string, root: string, name: string): RunState {
   const problem = findRun(store, root, name)
-  if (!problem || problem.kind !== 'problem')
+  if (problem?.kind !== 'problem')
     throw new CliError(
       `No framed problem or brief named ${name} here.`,
       EXIT.refused,

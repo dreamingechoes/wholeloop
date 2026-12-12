@@ -102,7 +102,7 @@ function decide(args: string[], io: Io): number {
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
   const run = findRun(store, root, slug)
-  if (!run || run.kind !== 'problem')
+  if (run?.kind !== 'problem')
     throw new CliError(
       `No framed problem named ${slug} here.`,
       EXIT.refused,

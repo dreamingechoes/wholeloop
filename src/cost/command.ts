@@ -398,9 +398,10 @@ function costReport(run: RunState, context: AdapterContext, all: Map<string, Ste
 }
 
 /**
- * The output tokens a run has spent so far, as wl cost would report them once `pending` is
- * recorded: a research checks its budget before it records the check (#254). Null, with the
- * reason, when the client's records cannot be read.
+ * The output tokens the step `pending` belongs to has spent, as wl cost would report them once it
+ * is recorded: research and planning check their budget before they record the check (#254, #266).
+ * The step, not the run, because a plan approved again after its build must not count the build.
+ * Null, with the reason, when the client's records cannot be read.
  */
 export function spentSoFar(
   store: string,
@@ -411,9 +412,11 @@ export function spentSoFar(
   const runs = listRuns(store, { repo: run.repo })
   const steps = new Map(runs.map((other) => [other.id, runSteps(readRun(store, other.id))]))
   steps.set(run.id, runSteps([...readRun(store, run.id), pending]))
-  const report = costReport(run, context, steps)
-  const reason = report.steps.find((step) => step.reason)?.reason ?? null
-  return { spent: report.total.tokens?.output ?? null, reason: report.total.tokens ? null : reason }
+  const step = costReport(run, context, steps).steps.at(-1)
+  return {
+    spent: step?.tokens?.output ?? null,
+    reason: step?.tokens ? null : (step?.reason ?? null),
+  }
 }
 
 function costPayload<T extends { subagents?: Subagents }>({ subagents, ...cost }: T) {

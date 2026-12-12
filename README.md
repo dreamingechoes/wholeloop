@@ -25,6 +25,12 @@ for the current session, or for the only client installed when you run them from
    `feat finance-tracker-cli`), drafts a short spec with acceptance criteria, and you approve it.
    Only your own words approve it: `wl plan approve` records the approval as yours, and says so,
    unless the `approvals` setting is `none`.
+   A plan has a budget of output tokens, `plan-budget`. Between its steps the agent runs
+   `wl plan check <slug>`, which reads what planning spent from the client's records, as
+   `wl discover check` does for research, and says to keep going, to write the spec from 80% of
+   the budget, or to stop exploring past it. `wl plan approve` prints what the plan spent against
+   it, such as `Planned in 8.2k of 10.0k output tokens.`; a plan over budget is still yours to
+   approve.
    For a feature, `wl plan start` reminds it to propose a `## Success` section, since a change
    users notice is worth checking after release. Success is a checklist in the same `checked by`
    forms, and when it is not, `wl plan approve` shows a line to copy. When earlier released work
@@ -356,6 +362,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `verify` | `standard` | How far the agent checks the person's criteria before handing over: `criteria` (not at all), `standard` (builds or runs the project, no browser) or `thorough` (also a browser for visual changes) |
 | `limit` | `3` | Attempts per build, unless `wl build start --limit` says otherwise |
 | `research-budget` | `30000` | The output tokens a researched brief may spend, such as `30000` or `30k`. `wl discover check` measures it from the client's records; `wl doctor <client>` says whether they can be read |
+| `plan-budget` | `10000` | The output tokens a plan may spend, questions included, such as `10000` or `10k`. `wl plan check` measures it as `wl discover check` measures research; `wl plan approve` prints what was spent |
 | `worktrees` | `on` | Whether a new build runs in its own worktree under `.wholeloop/worktrees/`, leaving your checkout untouched. `off` builds on your checkout, switching it to the build's branch |
 | `setup` | `detect` | The command that installs what the checks need in a new worktree. `detect` uses the lockfile's, `none` runs nothing |
 | `format` | `detect` | The command `wl check --for` runs before the checks, so a commit hook has nothing left to reformat: `detect` uses the package `format` script, `none` runs nothing. It lists the files it changed; `wl doctor` shows it |
