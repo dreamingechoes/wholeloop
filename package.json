@@ -36,6 +36,7 @@
     "check": "node scripts/check.mjs",
     "prepare": "node scripts/install-hooks.mjs",
     "measure": "node scripts/measure.mjs",
+    "smoke": "node scripts/smoke.mjs",
     "schemas": "node scripts/schemas.mjs && biome format --write schemas"
   },
   "devDependencies": {
