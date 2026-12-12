@@ -83,6 +83,36 @@ export async function pollDeployment<T>(
   return null
 }
 
+/**
+ * How long a deployment record may still be on its way after the checks that announce it have
+ * finished: a hosting provider records it a moment later, and reading once too soon reported no
+ * preview one second before it appeared (#285). WHOLELOOP_LAST_READ_MS shortens it for tests.
+ */
+function lastReadMs(env: NodeJS.ProcessEnv): number {
+  const value = env.WHOLELOOP_LAST_READ_MS ? Number(env.WHOLELOOP_LAST_READ_MS) : Number.NaN
+  return Number.isFinite(value) && value >= 0 ? value : 20_000
+}
+
+/** Reads again within the grace while nothing is found, and returns the last read. */
+export async function lastRead<T>(
+  env: NodeJS.ProcessEnv,
+  read: () => T,
+  found: (result: T) => boolean,
+): Promise<T> {
+  const grace = lastReadMs(env)
+  let result = read()
+  // A quarter of the grace first, then the rest: most records arrive within seconds.
+  for (const wait of [grace / 4, (grace * 3) / 4]) {
+    if (found(result) || wait <= 0) break
+    await new Promise<void>((done) => setTimeout(done, wait))
+    result = read()
+  }
+  return result
+}
+
+/** A merge this recent may not have its production deployment recorded yet. */
+const JUST_MERGED_MS = 10 * 60 * 1000
+
 export function deploymentLine({ commit, state, contexts }: Deployment): string {
   const lead = `Deployment of ${commit.slice(0, 7)}`
   switch (state) {
@@ -106,8 +136,14 @@ export async function awaitDeployment(
   pr: string | undefined,
   slug: string,
   json: boolean,
+  mergedAt?: string,
 ): Promise<Deployment> {
-  const deployment = readDeployment(root, io.env, commit, pr)
+  const read = () => readDeployment(root, io.env, commit, pr)
+  // Only just after a merge: a repository that never deploys would otherwise wait at every learn.
+  const justMerged = mergedAt !== undefined && Date.now() - Date.parse(mergedAt) < JUST_MERGED_MS
+  const deployment = justMerged
+    ? await lastRead(io.env, read, (result) => result.state !== 'absent')
+    : read()
   if (deployment.state !== 'pending') return deployment
   if (!json) io.out(`${deploymentLine(deployment)}. Waiting up to 10 minutes.`)
   const finished = await pollDeployment(
