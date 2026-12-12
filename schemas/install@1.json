@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/install@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/install@1"
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "skill": {
+      "type": "string"
+    },
+    "args": {
+      "type": "string"
+    },
+    "ruleFile": {
+      "type": "string"
+    },
+    "settings": {
+      "type": "string"
+    },
+    "rule": {
+      "type": "string"
+    },
+    "status": {
+      "enum": ["installed", "updated", "already installed", "refused"]
+    },
+    "written": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "kept": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "foreign": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "client": {
+      "type": "string"
+    },
+    "scope": {
+      "enum": ["user", "project"]
+    },
+    "dir": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "settings",
+    "rule",
+    "status",
+    "written",
+    "kept",
+    "foreign",
+    "client",
+    "scope",
+    "dir"
+  ],
+  "additionalProperties": false
+}

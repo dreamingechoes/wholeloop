@@ -6,11 +6,7 @@ import { criterionLines, parseCriterion } from '../plan/criteria.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { evidenceLine } from '../shared/evidence.js'
 import { runCommand } from '../shared/process.js'
-import type { CriterionResult } from '../state/events.js'
-
-export interface RehearsalResult extends CriterionResult {
-  line?: string
-}
+import type { CriterionResult, RehearsalResult } from '../state/events.js'
 
 export function previewCommand(command: string, site: string, preview: string): string | null {
   const escaped = site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

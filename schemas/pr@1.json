@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/pr@1",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/pr@1"
+        },
+        "url": {
+          "type": "string"
+        },
+        "number": {
+          "type": "number"
+        },
+        "draft": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "existing": {
+          "const": true
+        },
+        "updated": {
+          "type": "boolean"
+        },
+        "rehearse": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": ["schema", "url", "number", "draft", "existing", "updated", "rehearse"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/pr@1"
+        },
+        "url": {
+          "type": "string"
+        },
+        "number": {
+          "type": "number"
+        },
+        "draft": {
+          "type": "boolean"
+        },
+        "existing": {
+          "const": false
+        },
+        "rehearse": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": ["schema", "url", "number", "draft", "existing", "rehearse"],
+      "additionalProperties": false
+    }
+  ]
+}

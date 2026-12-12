@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/frame-decide@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/frame-decide@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "skill": {
+      "type": "string"
+    },
+    "args": {
+      "type": "string"
+    },
+    "command": {
+      "type": "string"
+    },
+    "replaces": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "enum": ["go", "hold", "drop"]
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": ["decision", "note"],
+      "additionalProperties": false
+    },
+    "decision": {
+      "enum": ["go", "hold", "drop"]
+    },
+    "note": {
+      "type": "string"
+    },
+    "heard": {
+      "enum": ["yes", "unknown", "no session"]
+    },
+    "chain": {
+      "type": "boolean"
+    }
+  },
+  "required": ["schema", "run", "slug", "decision", "note", "heard", "chain"],
+  "additionalProperties": false
+}

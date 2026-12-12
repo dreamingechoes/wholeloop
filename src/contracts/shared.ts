@@ -1,0 +1,41 @@
+// Values that cross both the JSON output and event boundaries use the same schema.
+import { WORK_TYPES } from '../plan/naming.js'
+import { array, boolean, literal, number, object, oneOf, optional, string } from './schema.js'
+
+export const strings = array(string)
+export const workType = oneOf(...WORK_TYPES)
+export const runLink = object({ run: string, slug: string })
+export const clientSession = object({ client: string, id: string })
+export const heard = oneOf('yes', 'unknown', 'no session')
+export const frameDecision = oneOf('go', 'hold', 'drop')
+export const learnDecision = oneOf('keep', 'iterate', 'remove')
+export const rehearsalGap = oneOf('protected', 'no preview', 'no origin')
+export const afterRun = object({ run: string, slug: string, decision: oneOf('iterate', 'remove') })
+export const adoptedLesson = object({ id: string, finding: string, runs: strings })
+export const checkResult = object({ name: string, passed: boolean })
+export const baselineCheck = object({ name: string, command: string, passed: boolean })
+export const baseline = object({
+  at: string,
+  commit: string,
+  tree: string,
+  passed: boolean,
+  checks: array(baselineCheck),
+})
+export const criterionStatus = oneOf('passed', 'failed', 'not run', 'unverified', 'person')
+export const criterionResult = object({ text: string, status: criterionStatus, evidence: string })
+// Rehearsals have always kept the originating line, so the PR can cite the approved spec.
+export const rehearsalResult = object({ ...criterionResult.properties, line: optional(string) })
+export const deployment = object({
+  commit: string,
+  state: oneOf('unknown', 'failed', 'absent', 'pending', 'completed'),
+  contexts: strings,
+})
+export const slice = object({
+  slug: string,
+  type: workType,
+  delivers: string,
+  // Absent still means the previous slice. An empty list means no dependencies (#159).
+  after: optional(strings),
+  measures: optional(literal(true)),
+})
+export const worktreeSetup = object({ command: string, seconds: number })

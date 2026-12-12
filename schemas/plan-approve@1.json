@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/plan-approve@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/plan-approve@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "hash": {
+      "type": "string"
+    },
+    "changed": {
+      "type": "boolean"
+    },
+    "slices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "type": {
+            "enum": ["feat", "fix", "refactor", "perf", "docs", "test", "build", "ci", "chore"]
+          },
+          "delivers": {
+            "type": "string"
+          },
+          "after": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "measures": {
+            "const": true
+          }
+        },
+        "required": ["slug", "type", "delivers"],
+        "additionalProperties": false
+      }
+    },
+    "changes": {
+      "type": "object",
+      "properties": {
+        "added": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string"
+              },
+              "before": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "after": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": ["slug", "before", "after"],
+            "additionalProperties": false
+          }
+        },
+        "moved": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["added", "removed", "dependencies", "moved"],
+      "additionalProperties": false
+    },
+    "exploring": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "writing": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "spent": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "budget": {
+      "type": "number"
+    },
+    "heard": {
+      "enum": ["yes", "unknown", "no session"]
+    },
+    "approvedBy": {
+      "enum": ["person", "agent"]
+    },
+    "successOnly": {
+      "const": true
+    },
+    "next": {
+      "type": "string"
+    },
+    "chain": {
+      "type": "boolean"
+    },
+    "skill": {
+      "type": "string"
+    },
+    "args": {
+      "type": "string"
+    },
+    "notRehearsed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["text", "reasons"],
+        "additionalProperties": false
+      }
+    },
+    "duringBuild": {
+      "const": true
+    }
+  },
+  "required": ["schema", "run", "slug", "hash", "changed"],
+  "additionalProperties": false
+}

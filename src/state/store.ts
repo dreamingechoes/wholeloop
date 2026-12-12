@@ -11,6 +11,8 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
+import { eventSchema, eventSchemaName } from '../contracts/events.js'
+import { matches } from '../contracts/validate.js'
 import type { ClientSession, NewEvent, RunEvent } from './events.js'
 
 export interface RepoEntry {
@@ -41,15 +43,20 @@ export function setEventSession(session: ClientSession | null): void {
 }
 
 /** An event as appendEvent would record it, so a command can measure before it records (#254). */
-export function fullEvent(run: string, repo: string, event: NewEvent, now: Date = new Date()) {
+export function fullEvent(
+  run: string,
+  repo: string,
+  event: NewEvent,
+  now: Date = new Date(),
+): RunEvent {
   return {
-    schema: 'wholeloop/event@1',
+    schema: eventSchemaName,
     at: now.toISOString(),
     run,
     repo,
     ...(currentSession ? { session: currentSession } : {}),
     ...event,
-  } as RunEvent
+  }
 }
 
 export function appendEvent(
@@ -66,17 +73,31 @@ export function appendEvent(
   return full
 }
 
-export function readRun(store: string, run: string): RunEvent[] {
+export interface InvalidEvent {
+  run: string
+  line: number
+}
+
+export function invalidEventLine({ run, line }: InvalidEvent): string {
+  return `Run ${run}, line ${line} of events.jsonl: invalid event skipped.`
+}
+
+export function readRun(store: string, run: string, invalid?: InvalidEvent[]): RunEvent[] {
   const file = eventsFile(store, run)
   if (!existsSync(file)) return []
   const events: RunEvent[] = []
-  for (const line of readFileSync(file, 'utf8').split('\n')) {
+  const lines = readFileSync(file, 'utf8').split('\n')
+  for (const [index, line] of lines.entries()) {
     if (!line) continue
+    let value: unknown
     try {
-      events.push(JSON.parse(line) as RunEvent)
+      value = JSON.parse(line)
     } catch {
-      // An incomplete final line from an interrupted write; every earlier event is still valid.
+      // Only a missing final newline can indicate an append interrupted before the line ended.
+      if (index === lines.length - 1) continue
     }
+    if (matches(eventSchema, value)) events.push(value)
+    else invalid?.push({ run, line: index + 1 })
   }
   return events
 }

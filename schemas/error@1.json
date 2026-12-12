@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/error@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/error@1"
+    },
+    "code": {
+      "enum": [0, 1, 2, 3, 4]
+    },
+    "message": {
+      "type": "string"
+    },
+    "next": {
+      "type": "string"
+    }
+  },
+  "required": ["schema", "code", "message", "next"],
+  "additionalProperties": false
+}

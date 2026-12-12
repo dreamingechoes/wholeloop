@@ -17,6 +17,7 @@ import { leftoverWorktrees, statusLeftoverLine } from './leftover-worktrees.js'
 import { storeRoot } from './location.js'
 import type { Phase, RunState } from './project.js'
 import { listRuns } from './runs.js'
+import { type InvalidEvent, invalidEventLine } from './store.js'
 
 const USAGE = 'wl status [--all] [--json]'
 
@@ -249,7 +250,8 @@ export const statusCommand: Command = {
     const store = storeRoot(io.env)
     const root = mainRoot(io.cwd)
     const all = values.all === true || root === null
-    const recorded = listRuns(store, all ? {} : { repo: root ?? '' })
+    const invalidEvents: InvalidEvent[] = []
+    const recorded = listRuns(store, { repo: all ? undefined : (root ?? ''), invalidEvents })
     const conflicting = conflictingRuns(root ?? io.cwd, io.env, recorded)
     const runs = statusRuns(recorded, existsSync).map((run) =>
       conflicting.has(run.id) ? { ...run, conflicting: true as const } : run,
@@ -263,12 +265,14 @@ export const statusCommand: Command = {
       printJson(io, 'wholeloop/status@1', {
         scope: all ? 'all' : 'repository',
         runs,
+        ...(invalidEvents.length ? { invalidEvents } : {}),
         ...(leftovers.length
           ? { leftoverWorktrees: leftovers.map(({ worktree }) => worktree) }
           : {}),
       })
       return EXIT.ok
     }
+    for (const invalid of invalidEvents) io.err(invalidEventLine(invalid))
     const invoke = skillInvoker(io.env, root)
     if (!runs.length) {
       const plan = invoke('wl-plan', '<idea>').command

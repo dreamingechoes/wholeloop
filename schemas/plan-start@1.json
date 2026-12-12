@@ -1,0 +1,589 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/plan-start@1",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/plan-start@1"
+        },
+        "run": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "from": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "problem"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "problem": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "unknowns": {
+                  "type": "string"
+                },
+                "successMeasure": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "slug",
+                "note",
+                "problem",
+                "evidence",
+                "unknowns",
+                "successMeasure"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "brief"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "question": {
+                  "type": "string"
+                },
+                "answer": {
+                  "type": "string"
+                },
+                "findings": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "unknowns": {
+                  "type": "string"
+                }
+              },
+              "required": ["kind", "slug", "question", "answer", "findings", "unknowns"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "budget": {
+          "type": "number"
+        },
+        "writingMedian": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "median": {
+                  "type": "number"
+                },
+                "plans": {
+                  "type": "number"
+                }
+              },
+              "required": ["median", "plans"],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "issue": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "guidance": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "approvals": {
+          "enum": ["spec-and-result", "spec", "none"]
+        },
+        "replacedChecks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string"
+              },
+              "script": {
+                "type": "string"
+              },
+              "by": {
+                "type": "string"
+              }
+            },
+            "required": ["slug", "script", "by"],
+            "additionalProperties": false
+          }
+        },
+        "proposeSuccess": {
+          "type": "boolean"
+        },
+        "lessons": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "pattern": {
+                "enum": [
+                  "first-attempt",
+                  "first-attempt-criteria",
+                  "own-check",
+                  "unverified-tests",
+                  "out-of-attempts",
+                  "failing-base",
+                  "sent-back"
+                ]
+              },
+              "finding": {
+                "type": "string"
+              },
+              "runs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "details": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "suggestion": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "pattern", "finding", "runs", "suggestion"],
+            "additionalProperties": false
+          }
+        },
+        "keptChecks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "changed": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kept": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": ["slug", "title", "changed", "kept"],
+            "additionalProperties": false
+          }
+        },
+        "kind": {
+          "const": "change"
+        },
+        "type": {
+          "enum": ["feat", "fix", "refactor", "perf", "docs", "test", "build", "ci", "chore"]
+        },
+        "slice": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "initiative": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "number"
+                },
+                "of": {
+                  "type": "number"
+                },
+                "delivers": {
+                  "type": "string"
+                }
+              },
+              "required": ["initiative", "position", "of", "delivers"],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "branch": {
+          "type": "string"
+        },
+        "spec": {
+          "type": "string"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "command": {
+                "type": "string"
+              }
+            },
+            "required": ["name", "command"],
+            "additionalProperties": false
+          }
+        },
+        "baseline": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "commit": {
+                  "type": "string"
+                },
+                "tree": {
+                  "type": "string"
+                },
+                "passed": {
+                  "type": "boolean"
+                },
+                "checks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "command": {
+                        "type": "string"
+                      },
+                      "passed": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": ["name", "command", "passed"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["at", "commit", "tree", "passed", "checks"],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "issueFile": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "issueProblem": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "after": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "note": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "run": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "decision": {
+                  "enum": ["iterate", "remove"]
+                }
+              },
+              "required": ["note", "run", "slug", "decision"],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lesson": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "finding": {
+                  "type": "string"
+                },
+                "runs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": ["id", "finding", "runs"],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema",
+        "run",
+        "slug",
+        "budget",
+        "writingMedian",
+        "issue",
+        "guidance",
+        "approvals",
+        "proposeSuccess",
+        "lessons",
+        "keptChecks",
+        "kind",
+        "type",
+        "slice",
+        "branch",
+        "spec",
+        "checks",
+        "baseline",
+        "issueFile",
+        "issueProblem",
+        "after",
+        "lesson"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/plan-start@1"
+        },
+        "run": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "from": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "problem"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "problem": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "unknowns": {
+                  "type": "string"
+                },
+                "successMeasure": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "slug",
+                "note",
+                "problem",
+                "evidence",
+                "unknowns",
+                "successMeasure"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "brief"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "question": {
+                  "type": "string"
+                },
+                "answer": {
+                  "type": "string"
+                },
+                "findings": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "unknowns": {
+                  "type": "string"
+                }
+              },
+              "required": ["kind", "slug", "question", "answer", "findings", "unknowns"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "budget": {
+          "type": "number"
+        },
+        "writingMedian": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "median": {
+                  "type": "number"
+                },
+                "plans": {
+                  "type": "number"
+                }
+              },
+              "required": ["median", "plans"],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "issue": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "guidance": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "approvals": {
+          "enum": ["spec-and-result", "spec", "none"]
+        },
+        "kind": {
+          "const": "initiative"
+        },
+        "initiative": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "run",
+        "slug",
+        "budget",
+        "writingMedian",
+        "issue",
+        "guidance",
+        "approvals",
+        "kind",
+        "initiative"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

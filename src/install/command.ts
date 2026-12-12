@@ -26,6 +26,7 @@ import { mainRoot } from '../shared/git.js'
 import { leftoverLine, leftoverWorktrees } from '../state/leftover-worktrees.js'
 import { storeRoot } from '../state/location.js'
 import { listRuns } from '../state/runs.js'
+import { type InvalidEvent, invalidEventLine } from '../state/store.js'
 import { VERSION } from '../version.js'
 import type { AdapterContext, ClientAdapter, Scope } from './adapter.js'
 import { clientStatus } from './client-status.js'
@@ -347,19 +348,22 @@ export const doctorCommand: Command = {
     }
     const targeted = selected ? clientStatus(selected, ctx, session) : null
     if (targeted) findings.push(...targeted.findings)
-    const ok = findings.every((finding) => finding.ok)
+    const invalidEvents: InvalidEvent[] = []
     let leftovers: ReturnType<typeof leftoverWorktrees> = []
-    if (ctx.root && !selected) {
-      try {
-        leftovers = leftoverWorktrees(ctx.root, listRuns(store, { repo: ctx.root }), io.cwd)
-      } catch {
-        // Without the store, a checkout in use could look unowned. The store finding is above.
-      }
+    try {
+      const runs = listRuns(store, { repo: ctx.root ?? undefined, invalidEvents })
+      if (ctx.root && !selected) leftovers = leftoverWorktrees(ctx.root, runs, io.cwd)
+    } catch {
+      // Without the store, a checkout in use could look unowned. The store finding is above.
     }
+    for (const invalid of invalidEvents)
+      findings.push({ name: 'store event', ok: false, detail: invalidEventLine(invalid) })
+    const ok = findings.every((finding) => finding.ok)
     if (values.json)
       printJson(io, 'wholeloop/doctor@1', {
         ok,
         findings,
+        ...(invalidEvents.length ? { invalidEvents } : {}),
         ...(session && !selected ? { session } : {}),
         ...(targeted
           ? {

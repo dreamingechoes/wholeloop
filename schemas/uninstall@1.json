@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/uninstall@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/uninstall@1"
+    },
+    "removed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "kept": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "client": {
+      "type": "string"
+    },
+    "scope": {
+      "enum": ["user", "project"]
+    },
+    "dir": {
+      "type": "string"
+    },
+    "installed": {
+      "type": "boolean"
+    }
+  },
+  "required": ["schema", "client", "scope", "dir", "installed"],
+  "additionalProperties": false
+}

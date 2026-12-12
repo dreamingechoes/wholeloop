@@ -1,0 +1,335 @@
+// Exercise public JSON through the same command routing and repository fixtures as a real run.
+import { once } from 'node:events'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { delimiter, join } from 'node:path'
+import { afterAll, beforeAll, expect, it } from 'vitest'
+import { ADAPTERS } from '../../adapters/index.js'
+import { COMMANDS } from '../../src/cli/commands.js'
+import { run } from '../../src/cli/run.js'
+import { outputSchemas } from '../../src/contracts/output.js'
+import type { Schema } from '../../src/contracts/schema.js'
+import { matches } from '../../src/contracts/validate.js'
+import { fakeGh, SLUG, SPEC, titleTests } from '../helpers/flow.js'
+import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
+import { run as gitRun, IN_CHECKOUT, tempDir, tempRepo } from '../helpers/temp.js'
+
+const brief = 'card-component-usage'
+const frame = 'old-cards-linger'
+const initiative = 'retire-old-cards'
+const client = Object.keys(ADAPTERS)[0] as string
+const pr = { url: 'https://github.com/example/fixture/pull/7', number: 7 }
+const open = { ...pr, state: 'OPEN', title: 'Trim titles', headRefOid: 'aabbccddee' }
+
+interface Fixture {
+  repo: string
+  origin: string
+  env: NodeJS.ProcessEnv
+}
+
+const server = createServer((_req, res) => res.end('A title.'))
+const outputs: { code: number; stdout: string[]; stderr: string[] }[] = []
+
+function writeDoc(repo: string, slug: string, name: string, text: string) {
+  writeFileSync(join(repo, '.wholeloop', 'work', slug, name), text)
+}
+
+interface Case {
+  name: keyof typeof outputSchemas
+  args: string[]
+  code?: number
+  before?(fixture: Fixture): void
+}
+
+const name = <T extends string>(suffix: T) => `wholeloop/${suffix}@1` as const
+
+// This is one flow so all output shapes come from real recorded state. The status run has work in
+// several phases, and the same PR fixture provides a preview, a close and a later merge.
+const cases: Case[] = [
+  { name: name('install'), args: ['install', client] },
+  { name: name('doctor'), args: ['doctor'], code: 1 },
+  { name: name('doctor'), args: ['doctor', client], code: 1 },
+  { name: name('uninstall'), args: ['uninstall', client] },
+  { name: name('uninstall'), args: ['uninstall', client] },
+  { name: name('config'), args: ['config', 'show'] },
+  { name: name('config'), args: ['config', 'add-check', 'test', 'node --test'] },
+  { name: name('config'), args: ['config', 'set', 'site', '<site>'] },
+  { name: name('check-list'), args: ['check', '--list'] },
+  { name: name('check'), args: ['check'] },
+  {
+    name: name('discover-start'),
+    args: ['discover', 'start', brief, 'Which pages use old cards?'],
+  },
+  { name: name('discover-check'), args: ['discover', 'check', brief] },
+  {
+    name: name('discover-finish'),
+    args: ['discover', 'finish', brief],
+    before({ repo }) {
+      writeDoc(
+        repo,
+        brief,
+        'brief.md',
+        `# Which pages use old cards?
+
+## Question
+Which pages use old cards?
+
+## Answer
+Only the archive.
+
+## Findings
+- The archive uses old cards. Source: a search of the pages folder.
+
+## Unknowns
+Whether it builds more at runtime.
+`,
+      )
+    },
+  },
+  {
+    name: name('frame-start'),
+    args: ['frame', 'start', frame, '--from', brief, 'Old cards linger'],
+  },
+  {
+    name: name('frame-decide'),
+    args: ['frame', 'decide', frame, 'go', '--note', 'The archive should look consistent'],
+    before({ repo }) {
+      writeDoc(
+        repo,
+        frame,
+        'problem.md',
+        `# Old cards linger
+
+## Problem
+Old cards look different.
+
+## Owner
+The pages team decides and readers see them.
+
+## Evidence
+- Old cards render in the archive. Source: the brief.
+
+## Unknowns
+How many pages readers visit.
+
+## Success measure
+Titles keep consistent spacing.
+`,
+      )
+    },
+  },
+  {
+    name: name('plan-start'),
+    args: [
+      'plan',
+      'start',
+      initiative,
+      '--type',
+      'initiative',
+      '--from',
+      frame,
+      'Retire old cards',
+    ],
+  },
+  {
+    name: name('plan-approve'),
+    args: ['plan', 'approve', initiative],
+    before({ repo }) {
+      writeDoc(
+        repo,
+        initiative,
+        'initiative.md',
+        `# Retire old cards
+
+## Goal
+Retire old cards.
+
+## Context
+Two parts of the site use old styles.
+
+## Slices
+- [ ] ${SLUG} (fix): Titles have one space between words.
+- [ ] remove-old-cards (chore): Old styles are removed.
+
+## Out of scope
+New styles.
+
+## Open questions
+`,
+      )
+    },
+  },
+  { name: name('plan-approve'), args: ['plan', 'approve', initiative] },
+  {
+    name: name('plan-start'),
+    args: ['plan', 'start', SLUG, '--in', initiative, 'Collapse spaces in titles'],
+  },
+  { name: name('plan-check'), args: ['plan', 'check', SLUG] },
+  {
+    name: name('plan-check'),
+    args: ['plan', 'check', SLUG],
+    before({ repo, origin }) {
+      writeDoc(
+        repo,
+        SLUG,
+        'spec.md',
+        SPEC +
+          `\n## Success\n- [ ] The output loads — checked by command "curl -fsS ${origin}/titles"\n`,
+      )
+    },
+  },
+  { name: name('plan-approve'), args: ['plan', 'approve', SLUG] },
+  { name: name('next'), args: ['next'] },
+  {
+    name: name('build-start'),
+    args: ['build', 'start', SLUG],
+    before({ repo }) {
+      gitRun(repo, 'git', ['add', '.wholeloop/config.json'])
+      gitRun(repo, 'git', ['commit', '--quiet', '-m', 'declare checks and site'])
+      gitRun(repo, 'git', ['push', '--quiet', 'origin', 'main'])
+    },
+  },
+  { name: name('build-note'), args: ['build', 'note', SLUG, 'The fixture needs a stricter test'] },
+  {
+    name: name('build-remove'),
+    args: ['build', 'remove', SLUG, 'scratch.txt'],
+    before({ repo }) {
+      writeFileSync(join(repo, 'scratch.txt'), 'Temporary fixture.\n')
+    },
+  },
+  { name: name('check-list'), args: ['check', '--for', SLUG, '--list'] },
+  {
+    name: name('check'),
+    args: ['check', '--for', SLUG],
+    before({ repo }) {
+      writeFileSync(
+        join(repo, 'titles.js'),
+        "module.exports = (value) => value.trim().replace(/ +/g, ' ')\n",
+      )
+      writeFileSync(
+        join(repo, 'titles.test.js'),
+        titleTests("test('collapses spaces', () => assert.equal(title('a  b'), 'a b'))"),
+      )
+    },
+  },
+  { name: name('build-finish'), args: ['build', 'finish', SLUG] },
+  {
+    name: name('build-commit'),
+    args: ['build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces'],
+  },
+  { name: name('pr'), args: ['pr', SLUG] },
+  {
+    name: name('pr'),
+    args: ['pr', SLUG],
+    before({ env }) {
+      env.FAKE_GH_EXISTING = JSON.stringify([{ ...pr, isDraft: true }])
+    },
+  },
+  { name: name('build-update'), args: ['build', 'start', SLUG, '--update'] },
+  { name: name('learn'), args: ['learn', SLUG, '--rehearse'] },
+  {
+    name: name('release'),
+    args: ['release', SLUG],
+    code: 1,
+    before({ env }) {
+      env.FAKE_GH_VIEW = JSON.stringify({ ...open, state: 'CLOSED' })
+    },
+  },
+  {
+    name: name('release'),
+    args: ['release', SLUG],
+    before({ env, repo }) {
+      env.FAKE_GH_VIEW = JSON.stringify({
+        ...open,
+        state: 'MERGED',
+        mergedAt: '2026-12-01T10:00:00Z',
+        mergeCommit: { oid: gitRun(repo, 'git', ['rev-parse', 'HEAD']) },
+      })
+    },
+  },
+  {
+    name: name('learn'),
+    args: ['learn', SLUG, '--no-wait', '--decision', 'keep', '--note', 'It passed'],
+  },
+  { name: name('lessons-retire'), args: ['lessons', '--retire', SLUG, '--note', 'Fixed'] },
+  { name: name('lessons'), args: ['lessons'] },
+  { name: name('cost'), args: ['cost', SLUG] },
+  { name: name('cost'), args: ['cost'] },
+  { name: name('plan-start'), args: ['plan', 'start', 'other-change', 'Try another change'] },
+  { name: name('drop'), args: ['drop', 'other-change', 'Leave it for later'] },
+  { name: name('clean'), args: ['clean', 'other-change'] },
+  { name: name('status'), args: ['status', '--all'] },
+  { name: name('error'), args: ['build', 'start', 'absent-slug'], code: 3 },
+]
+
+beforeAll(async () => {
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const address = server.address()
+  if (!address || typeof address === 'string') throw new Error('Expected a loopback port.')
+  const origin = `http://localhost:${address.port}`
+  const repo = tempRepo({
+    ...IN_CHECKOUT,
+    'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
+    'titles.js': 'module.exports = (value) => value.trim()\n',
+    'titles.test.js': titleTests(),
+  })
+  const remote = join(tempDir('wl-json-remote-'), 'origin.git')
+  mkdirSync(remote)
+  gitRun(remote, 'git', ['init', '--quiet', '--bare'])
+  gitRun(repo, 'git', ['remote', 'add', 'origin', remote])
+  const gh = fakeGh()
+  const env = isolatedClientEnv()
+  env.WHOLELOOP_HOME = tempDir()
+  env.PATH = `${gh.bin}${delimiter}${env.PATH}`
+  env.FAKE_GH_VIEW = JSON.stringify(open)
+  env.FAKE_GH_PREVIEW = join(tempDir(), 'preview.json')
+  writeFileSync(
+    env.FAKE_GH_PREVIEW,
+    JSON.stringify({
+      deployments: [{ id: 1 }],
+      statuses: {
+        1: [{ id: 1, state: 'success', environment_url: `http://127.0.0.1:${address.port}` }],
+      },
+    }),
+  )
+  const fixture = { repo, origin, env }
+  for (const test of cases) {
+    test.before?.(fixture)
+    const io = memoryIo(repo, { ...env })
+    const args = test.args.map((arg) => (arg === '<site>' ? origin : arg))
+    const code = await run([...args, '--json'], io)
+    expect(code, `wl ${args.join(' ')}: ${[...io.stderr, ...io.stdout].join('\n')}`).toBe(
+      test.code ?? 0,
+    )
+    outputs.push({ code, stdout: io.stdout, stderr: io.stderr })
+  }
+}, 30_000)
+
+afterAll(() => server.close())
+
+it.each(cases.map((test, index) => ({ ...test, index })))(
+  'wl $args emits $name',
+  ({ name, index, code = 0 }) => {
+    const result = outputs[index]
+    expect(result).toBeDefined()
+    if (!result) return
+    expect(result.code, [...result.stderr, ...result.stdout].join('\n')).toBe(code)
+    expect(result.stdout).toHaveLength(1)
+    const json = JSON.parse(result.stdout.join(''))
+    expect(json.schema).toBe(name)
+    const file = new URL(`../../schemas/${name.slice('wholeloop/'.length)}.json`, import.meta.url)
+    const schema = JSON.parse(readFileSync(file, 'utf8')) as Schema
+    expect(matches(schema, json), JSON.stringify(json, null, 2)).toBe(true)
+    expect(matches(schema, { ...json, _undeclared: true })).toBe(false)
+  },
+)
+
+it('covers every command and public output schema', () => {
+  expect([...new Set(cases.map(({ args }) => args[0]))].sort()).toEqual(
+    Object.keys(COMMANDS).sort(),
+  )
+  expect([...new Set(cases.map(({ name }) => name))].sort()).toEqual(
+    Object.keys(outputSchemas).sort(),
+  )
+})

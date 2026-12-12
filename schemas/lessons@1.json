@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/lessons@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/lessons@1"
+    },
+    "lookedFor": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "lessons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "pattern": {
+            "enum": [
+              "first-attempt",
+              "first-attempt-criteria",
+              "own-check",
+              "unverified-tests",
+              "out-of-attempts",
+              "failing-base",
+              "sent-back"
+            ]
+          },
+          "finding": {
+            "type": "string"
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "suggestion": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "pattern", "finding", "runs", "suggestion"],
+        "additionalProperties": false
+      }
+    },
+    "adopted": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pattern": {
+            "type": "string"
+          },
+          "finding": {
+            "type": "string"
+          },
+          "run": {
+            "type": "string"
+          },
+          "merged": {
+            "type": "string"
+          },
+          "mergedAt": {
+            "type": "string"
+          },
+          "since": {
+            "type": "number"
+          },
+          "repeated": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "verdict": {
+            "enum": ["early", "holding", "not-helping"]
+          }
+        },
+        "required": [
+          "pattern",
+          "finding",
+          "run",
+          "merged",
+          "mergedAt",
+          "since",
+          "repeated",
+          "verdict"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "retired": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": ["slug", "notes"],
+        "additionalProperties": false
+      }
+    },
+    "builds": {
+      "type": "number"
+    },
+    "decisions": {
+      "type": "number"
+    },
+    "scope": {
+      "enum": ["all", "repository"]
+    }
+  },
+  "required": [
+    "schema",
+    "lookedFor",
+    "lessons",
+    "adopted",
+    "retired",
+    "builds",
+    "decisions",
+    "scope"
+  ],
+  "additionalProperties": false
+}
