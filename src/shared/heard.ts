@@ -75,6 +75,7 @@ export function personSpoke(
   root: string,
   env: NodeJS.ProcessEnv,
   decision?: Decision,
+  sinceAt = 0,
 ): Heard | 'no' {
   const session = detectSession(env)
   if (!session) return 'no session'
@@ -85,7 +86,7 @@ export function personSpoke(
   const since = entries.reduce(
     (latest, entry) =>
       entry.question && !entry.subagent ? Math.max(Date.parse(entry.at) || 0, latest) : latest,
-    Date.parse(asked?.at ?? '') || 0,
+    Math.max(sinceAt, Date.parse(asked?.at ?? '') || 0),
   )
   return entries.some(
     (entry) =>

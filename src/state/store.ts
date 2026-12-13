@@ -1,6 +1,6 @@
 // The only code that touches store files (#6, #17). Everything else goes through these functions,
 // so the on-disk format can change (for example to SQLite) without touching any command.
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import {
   appendFileSync,
   existsSync,
@@ -164,4 +164,29 @@ function writeAtomic(file: string, content: string): void {
   const temporary = `${file}.${process.pid}.tmp`
   writeFileSync(temporary, content)
   renameSync(temporary, file)
+}
+
+/** Repository-scoped authorization and queue state stay out of branch-controlled files. */
+function repositoryStatePath(store: string, kind: 'policy' | 'factory' | 'runner', root: string) {
+  const key = createHash('sha256').update(root).digest('hex')
+  return join(store, kind, `${key}.json`)
+}
+
+export function readRepositoryState(
+  store: string,
+  kind: 'policy' | 'factory' | 'runner',
+  root: string,
+): unknown {
+  const path = repositoryStatePath(store, kind, root)
+  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null
+}
+
+export function writeRepositoryState(
+  store: string,
+  kind: 'policy' | 'factory' | 'runner',
+  root: string,
+  value: unknown,
+): void {
+  mkdirSync(join(store, kind), { recursive: true })
+  writeAtomic(repositoryStatePath(store, kind, root), `${JSON.stringify(value, null, 2)}\n`)
 }

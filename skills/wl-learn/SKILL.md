@@ -75,5 +75,5 @@ and the lesson's evidence, and the change goes through review.
 
 - Run `wl drop <slug> "<reason>"` only when asked to drop unmerged work. Relay its cleanup commands.
 - Run `wl clean <slug>` only when the person asks to clean up. Ask before adding `--discard`.
-- Do not decide for the person, and do not record a decision they did not give.
+- Learn decisions stay with the person, including when a policy is active.
 - Otherwise leave files, branches and pull requests alone.

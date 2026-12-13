@@ -5,6 +5,7 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
+import { restrictionLines } from '../policy/policy.js'
 import { readRunFile } from '../state/store.js'
 import {
   type RuleStep,
@@ -42,8 +43,13 @@ export const rulesCommand: Command = {
     const inventory = repositoryRules(root, io.env)
     const rules = step ? rulesFor(root, io.env, step, description) : inventory
     const conflicts = repositoryConflicts(root, io.env, inventory)
+    const policyRestrictions = restrictionLines(root, io)
     if (values.json)
-      printJson(io, 'wholeloop/rules@1', { rules, ...(conflicts.length ? { conflicts } : {}) })
+      printJson(io, 'wholeloop/rules@1', {
+        rules,
+        ...(conflicts.length ? { conflicts } : {}),
+        ...(policyRestrictions.length ? { policyRestrictions } : {}),
+      })
     else {
       const lines = step
         ? rulesLines(rules)
@@ -55,6 +61,7 @@ export const rulesCommand: Command = {
         [
           ...(lines.length ? lines : ['No repository rules found.']),
           ...conflicts.map(conflictLine),
+          ...policyRestrictions,
         ].join('\n'),
       )
     }

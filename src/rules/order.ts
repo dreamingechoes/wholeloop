@@ -21,7 +21,7 @@ const LABELS: Record<string, Topic> = {
   'commit cadence': 'commit cadence',
 }
 
-function declarations(text: string) {
+export function declarations(text: string) {
   const found = new Map<Topic, string>()
   let fence = ''
   for (const line of text.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/)) {

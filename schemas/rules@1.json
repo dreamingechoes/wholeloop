@@ -6,6 +6,12 @@
     "schema": {
       "const": "wholeloop/rules@1"
     },
+    "policyRestrictions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "rules": {
       "type": "array",
       "items": {

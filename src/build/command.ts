@@ -25,6 +25,15 @@ import { startLines } from '../learn/lessons.js'
 import { branchName, DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
 import { parseSpec } from '../plan/spec.js'
 import { specPath } from '../plan/workspace.js'
+import {
+  actor,
+  authorize,
+  checkedDiff,
+  decisionLine,
+  proof,
+  reviewedTree,
+} from '../policy/decision.js'
+import { activePolicy, ask, HEADLESS, type PolicyDecision } from '../policy/policy.js'
 import { prepareLaunch } from '../release/launch.js'
 import { commitProblem } from '../rules/commit.js'
 import { repositoryFile } from '../rules/files.js'
@@ -67,7 +76,7 @@ import { openWorktree, type Prepared, prepareWorktreeLinks, worktreePath } from 
 
 const START_USAGE = 'wl build start <slug> [--limit <n>] [--recheck-base] [--update]'
 const NOTE_USAGE = 'wl build note <slug> "<cause>"'
-const USAGE = `wl build start <slug> [--limit <n>] [--recheck-base] [--update] | wl build finish <slug> | wl build commit <slug> --message "<subject>" [--why "<paragraph>"] | ${NOTE_USAGE} | ${REMOVE_USAGE}`
+const USAGE = `wl build start <slug> [--limit <n>] [--recheck-base] [--update] | wl build finish <slug> | wl build commit <slug> --message "<subject>" [--why "<paragraph>"] [--by policy] | ${NOTE_USAGE} | ${REMOVE_USAGE}`
 /** A note is one line a lesson can quote, not a report. */
 const NOTE_LIMIT = 300
 const DEFAULT_LIMIT = 3
@@ -664,7 +673,12 @@ async function finish(args: string[], io: Io): Promise<number> {
 async function commit(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,
-    { message: { type: 'string' }, why: { type: 'string' }, json: { type: 'boolean' } },
+    {
+      message: { type: 'string' },
+      why: { type: 'string' },
+      by: { type: 'string' },
+      json: { type: 'boolean' },
+    },
     USAGE,
     true,
   )
@@ -708,6 +722,13 @@ async function commit(args: string[], io: Io): Promise<number> {
       EXIT.refused,
       `wl check --for ${run.slug}`,
     )
+  const delegated = actor(values.by)
+  if (io.env[HEADLESS] && run.approvals === 'spec-and-result' && !delegated)
+    ask('The result requires approval before it can be committed.')
+  const grant =
+    delegated || io.env[HEADLESS] ? authorize(context, io, delegated ? 'result' : 'build') : null
+  if (grant) checkedDiff(context, io, grant, tree)
+  const policy = grant && delegated ? proof(grant, 'result', reviewedTree(run, tree)) : undefined
   // A merge of the base is committed even when its tree is unchanged: the second parent is what
   // makes the pull request mergeable again (#247).
   if (!merging(work) && git(work, ['rev-parse', 'HEAD^{tree}']) === tree) {
@@ -727,6 +748,8 @@ async function commit(args: string[], io: Io): Promise<number> {
       values.json,
       true,
       rules,
+      [],
+      policy,
     )
   }
   const message = commitMessage({
@@ -743,8 +766,10 @@ async function commit(args: string[], io: Io): Promise<number> {
     retry: `wl check --for ${run.slug}`,
     message: `wl build commit ${run.slug} --message "<a subject the hook accepts>" --why "<paragraph>"`,
   })
+  if (grant && activePolicy(store, context.root).id !== grant.id)
+    ask('The policy changed before the commit.')
   const sha = commitTree(work, tree, hooked.message)
-  return recordCommit(io, context, sha, why, values.json, false, rules, hooked.hooks)
+  return recordCommit(io, context, sha, why, values.json, false, rules, hooked.hooks, policy)
 }
 
 function recordCommit(
@@ -756,9 +781,11 @@ function recordCommit(
   recovered: boolean,
   rules: RepositoryRule[],
   hooks: HookName[] = [],
+  policy?: PolicyDecision,
 ): number {
   appendEvent(store, run.id, root, {
     type: 'build.committed',
+    ...(policy ? { policy } : {}),
     commit: sha,
     tree: git(root, ['rev-parse', `${sha}^{tree}`]),
     ...(why ? { why } : {}),
@@ -771,6 +798,7 @@ function recordCommit(
       commit: sha,
       recovered,
       hooks,
+      ...(policy ? { policy } : {}),
       ...rulesPayload(rules),
     })
   else
@@ -778,6 +806,7 @@ function recordCommit(
       [
         `${recovered ? 'Recorded the existing commit' : 'Committed'} ${sha.slice(0, 7)} on ${run.branch}. Open a pull request with wl pr ${run.slug}.`,
         ...rulesLines(rules),
+        ...(policy ? [decisionLine(policy)] : []),
         ...(hooks.length
           ? [`The repository's ${hooks.join(' and ')} hook${hooks.length > 1 ? 's' : ''} passed.`]
           : []),

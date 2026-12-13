@@ -1,0 +1,337 @@
+// A grant comes from the person and is stored separately from any branch it authorizes.
+import { createHash } from 'node:crypto'
+import { loadRun } from '../build/context.js'
+import { workingTree } from '../build/tree.js'
+import { requireRoot } from '../check/command.js'
+import { readConfig } from '../check/config.js'
+import { parse } from '../cli/args.js'
+import type { Command } from '../cli/commands.js'
+import { EXIT, usageError } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
+import { printJson } from '../cli/output.js'
+import { POLICY_ENDPOINTS, POLICY_POINTS } from '../contracts/policy.js'
+import { isWorkType } from '../plan/naming.js'
+import { defaultBranch, validBranchName } from '../shared/git.js'
+import { personSpoke } from '../shared/heard.js'
+import { storeRoot } from '../state/location.js'
+import { checkedTree } from '../state/project.js'
+import { listRuns } from '../state/runs.js'
+import { appendEvent, newRunId, readRun, writeRepositoryState } from '../state/store.js'
+import { decisionLine } from './decision.js'
+import {
+  ask,
+  costDefaults,
+  DAY,
+  HEADLESS,
+  type Policy,
+  policySummary,
+  relativePolicyPath,
+  storedPolicy,
+  usageFor,
+} from './policy.js'
+
+const GRANT =
+  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--comment] [--json]'
+const REVIEW = 'wl policy review <slug> [--finding "<open finding>"] [--json]'
+const OVERRIDE = 'wl policy override <slug> <point> --note "<why>" [--json]'
+const PRESETS = {
+  overnight: {
+    attempts: 2,
+    maxDiff: 150,
+    runs: 2,
+    tokens: { run: 16_000, day: 24_000 },
+    seconds: { run: 1800, day: 7200 },
+  },
+  week: {
+    attempts: 3,
+    maxDiff: 300,
+    runs: 4,
+    tokens: { run: 24_000, day: 64_000 },
+    seconds: { run: 3600, day: 14400 },
+  },
+}
+const text = { type: 'string' } as const
+const bool = { type: 'boolean' } as const
+const list = (raw: string | undefined, fallback: string[] = []) =>
+  raw === undefined
+    ? fallback
+    : [
+        ...new Set(
+          raw
+            .split(',')
+            .map((part) => part.trim())
+            .filter(Boolean),
+        ),
+      ]
+
+function number(raw: string, name: string, max = Number.MAX_SAFE_INTEGER): number {
+  const value = Number(raw)
+  if (!Number.isSafeInteger(value) || value < 1 || value > max)
+    throw usageError(`${name} must be a positive whole number up to ${max}.`, GRANT)
+  return value
+}
+
+function pair(raw: string, name: string) {
+  const [run, day = run, extra] = raw.split(',')
+  const factor = name === 'hours' ? 3600 : 1
+  const valid = (part = '') =>
+    /^\d+(?:\.\d+)?$/.test(part.trim()) &&
+    Number(part) > 0 &&
+    Number.isSafeInteger(Number(part) * factor)
+  if (extra !== undefined || !valid(run) || !valid(day) || Number(run) > Number(day))
+    throw usageError(
+      `${name} needs a positive per-run and daily limit, with the daily limit at least as large.`,
+      GRANT,
+    )
+  return { run: Number(run) * factor, day: Number(day) * factor }
+}
+
+function paths(input: string[]) {
+  return input.map((path) => {
+    const relative = relativePolicyPath(path)
+    if (!relative) throw usageError(`Use a repository-relative path: ${path}.`, GRANT)
+    return relative
+  })
+}
+
+function person(root: string, io: Io, since = 0) {
+  const heard = io.env[HEADLESS] ? 'no' : personSpoke([], root, io.env, undefined, since)
+  if (heard === 'yes' || heard === 'no session') return heard
+  return ask('This authorization needs the person’s recorded answer or their own terminal.')
+}
+
+function show(io: Io, root: string, store: string, json?: boolean) {
+  const summary = policySummary(store, root)
+  const { active, policy, warning } = summary
+  const usage = policy ? usageFor(policy, store, io.env).day : { runs: 0, tokens: 0, seconds: 0 }
+  if (json) printJson(io, 'wholeloop/policy@1', { ...summary, usage })
+  else if (!policy) io.out('No policy for this repository. Grant one with wl policy grant.')
+  else
+    io.out(
+      [
+        `Policy ${policy.id}: ${active ? 'active' : policy.revoked ? 'revoked' : 'expired'}, expires ${policy.expiresAt}.`,
+        `Endpoint: ${policy.until}${policy.integration ? ` on ${policy.integration}` : ''}. Points: ${policy.points.join(', ') || 'none'}.`,
+        `Kinds: ${policy.kinds.join(', ')}. Paths: ${policy.paths.join(', ')}. Forbidden: ${policy.forbid.join(', ') || 'none declared'}.`,
+        `Per build: ${policy.attempts} attempts, ${policy.maxDiff} diff lines, ${policy.tokens.run} output tokens and ${policy.seconds.run}s.`,
+        `Today: ${usage.runs}/${policy.runs} runs, ${usage.tokens ?? 'unknown'}/${policy.tokens.day} output tokens and ${usage.seconds}/${policy.seconds.day}s.`,
+        `Tracker comments: ${policy.comment ? 'one per item' : 'off'}.`,
+        ...(warning ? [warning] : []),
+      ].join('\n'),
+    )
+  return EXIT.ok
+}
+
+function grant(args: string[], io: Io, root: string, store: string) {
+  const { values } = parse(
+    args,
+    {
+      preset: text,
+      until: text,
+      integration: text,
+      points: text,
+      kinds: text,
+      paths: text,
+      forbid: text,
+      attempts: text,
+      'max-diff': text,
+      runs: text,
+      tokens: text,
+      hours: text,
+      expires: text,
+      comment: bool,
+      json: bool,
+    },
+    GRANT,
+  )
+  const presetName = values.preset ?? 'week'
+  if (presetName !== 'week' && presetName !== 'overnight')
+    throw usageError('Choose overnight or week.', GRANT)
+  const preset = PRESETS[presetName]
+  const until = POLICY_ENDPOINTS.find((item) => item === (values.until ?? 'draft'))
+  if (!until) throw usageError(`Choose an endpoint from ${POLICY_ENDPOINTS.join(', ')}.`, GRANT)
+  const points = list(values.points).map(
+    (value) =>
+      POLICY_POINTS.find((point) => point === value) ??
+      ask(`${value} stays with the person. The policy points are ${POLICY_POINTS.join(', ')}.`),
+  )
+  const kinds = list(values.kinds, ['fix']).map((kind) => {
+    if (!isWorkType(kind)) throw usageError(`Unknown work kind ${kind}.`, GRANT)
+    return kind
+  })
+  const integration = values.integration ?? null
+  if ((until === 'integrated') !== Boolean(integration))
+    throw usageError('Name an integration branch only for the integrated endpoint.', GRANT)
+  if (integration && (!validBranchName(root, integration) || integration === defaultBranch(root)))
+    return ask('The integration branch must be a valid branch distinct from the default branch.')
+  const previous = storedPolicy(store, root)
+  person(root, io, Date.parse(previous?.changedAt ?? '') || 0)
+  const baselines =
+    !values.preset && (!values.tokens || !values.hours)
+      ? costDefaults(root, store, io.env, kinds)
+      : null
+  const tokens = values.tokens
+    ? pair(values.tokens, 'tokens')
+    : baselines?.tokens
+      ? { run: baselines.tokens, day: baselines.tokens * preset.runs }
+      : preset.tokens
+  const seconds = values.hours
+    ? pair(values.hours, 'hours')
+    : baselines?.seconds
+      ? { run: baselines.seconds, day: baselines.seconds * preset.runs }
+      : preset.seconds
+  const now = new Date()
+  const expiry = number(values.expires ?? '7', 'expires', 30)
+  const queue = (readConfig(root)?.bindings as Record<string, unknown> | undefined)?.['tasks.queue']
+  const allPaths = paths(list(values.paths, ['.']))
+  if (!kinds.length || !allPaths.length)
+    throw usageError('Name at least one work kind and one allowed path.', GRANT)
+  const policy: Policy = {
+    ...preset,
+    root,
+    id: newRunId('policy'),
+    grantedAt: now.toISOString(),
+    changedAt: now.toISOString(),
+    expiresAt: new Date(now.getTime() + expiry * DAY).toISOString(),
+    revoked: false,
+    until,
+    integration,
+    points,
+    kinds,
+    paths: allPaths,
+    forbid: paths(list(values.forbid)),
+    tokens,
+    seconds,
+    attempts: number(values.attempts ?? String(preset.attempts), 'attempts'),
+    maxDiff: number(values['max-diff'] ?? String(preset.maxDiff), 'max-diff'),
+    runs: number(values.runs ?? String(preset.runs), 'runs'),
+    comment: values.comment === true,
+    ...(queue === undefined
+      ? {}
+      : { queue: createHash('sha256').update(JSON.stringify(queue)).digest('hex') }),
+  }
+  writeRepositoryState(store, 'policy', root, policy)
+  return show(io, root, store, values.json)
+}
+
+export const policyCommand: Command = {
+  summary: 'Grant, inspect or revoke a repository policy',
+  usage: [
+    GRANT,
+    'wl policy show|revoke [--json]',
+    'wl policy extend [--expires <days>] [--json]',
+    'wl policy report [--since <date>] [--json]',
+    REVIEW,
+    OVERRIDE,
+  ],
+  async run(args, io) {
+    const [sub, ...rest] = args
+    const root = requireRoot(io.cwd)
+    const store = storeRoot(io.env)
+    if (sub === 'grant') return grant(rest, io, root, store)
+    if (sub === 'show')
+      return show(io, root, store, parse(rest, { json: bool }, 'wl policy show').values.json)
+    if (sub === 'report') {
+      const { values } = parse(
+        rest,
+        { json: bool, since: text },
+        'wl policy report [--since <date>]',
+      )
+      const since = values.since ? Date.parse(values.since) : 0
+      if (!Number.isFinite(since))
+        throw usageError('Use an ISO date for --since.', 'wl policy report [--since <date>]')
+      const summary = policySummary(store, root)
+      const decisions = listRuns(store, { repo: root })
+        .flatMap(({ slug, policyDecisions }) =>
+          (policyDecisions ?? [])
+            .filter(({ at }) => Date.parse(at) >= since)
+            .map((item) => ({ slug, ...item })),
+        )
+        .sort((a, b) => a.at.localeCompare(b.at))
+      if (values.json) printJson(io, 'wholeloop/policy-report@1', { ...summary, decisions })
+      else
+        io.out(
+          [
+            ...decisions.map(
+              (record) =>
+                `${record.slug}: ${decisionLine(record)}${record.replaced ? ` Replaced by the person: ${record.replaced}` : ''}`,
+            ),
+            ...(!decisions.length ? ['No decisions recorded by a policy.'] : []),
+            ...(summary.warning ? [summary.warning] : []),
+          ].join('\n'),
+        )
+      return EXIT.ok
+    }
+    if (sub === 'extend' || sub === 'revoke') {
+      const { values } = parse(
+        rest,
+        { json: bool, ...(sub === 'extend' ? { expires: text } : {}) },
+        `wl policy ${sub}`,
+      )
+      const prior = storedPolicy(store, root) ?? ask('There is no policy for this repository.')
+      person(root, io, Date.parse(prior.changedAt))
+      const now = new Date()
+      if (sub === 'extend' && prior.revoked) return ask('A revoked policy needs a new grant.')
+      writeRepositoryState(store, 'policy', root, {
+        ...prior,
+        changedAt: now.toISOString(),
+        ...(sub === 'revoke'
+          ? { revoked: true }
+          : {
+              expiresAt: new Date(
+                now.getTime() +
+                  number(typeof values.expires === 'string' ? values.expires : '7', 'expires', 30) *
+                    DAY,
+              ).toISOString(),
+            }),
+      })
+      return show(io, root, store, values.json)
+    }
+    if (sub === 'review' || sub === 'override') {
+      const {
+        values,
+        positionals: [slug, point, ...extra],
+      } = parse(
+        rest,
+        { json: bool, finding: text, note: text },
+        sub === 'review' ? REVIEW : OVERRIDE,
+        true,
+      )
+      if (!slug || extra.length || (sub === 'review' && point))
+        throw usageError('Name one build.', sub === 'review' ? REVIEW : OVERRIDE)
+      const { run, work } = loadRun(io, slug, sub === 'review' ? REVIEW : OVERRIDE)
+      const events = readRun(store, run.id)
+      if (sub === 'override') {
+        const selected = POLICY_POINTS.find((item) => item === point)
+        const prior = run.policyDecisions
+          ?.filter((item) => item.point === selected && !item.replaced)
+          .at(-1)
+        if (!selected || !prior || !values.note?.trim())
+          return ask('Name a recorded policy decision and the person’s reason to replace it.')
+        person(root, io, Date.parse(prior.at))
+        appendEvent(store, run.id, root, {
+          type: 'policy.overridden',
+          point: selected,
+          note: values.note.trim(),
+        })
+        return show(io, root, store, values.json)
+      }
+      const heard = person(root, io, Date.parse(events.at(-1)?.at ?? '') || 0)
+      const tree = workingTree(work)
+      if (!run.lastCheck?.passed || !checkedTree(run.lastCheck, tree))
+        return ask('Run the checks on this tree before recording its review.')
+      const review = {
+        tree,
+        findings: values.finding?.trim() ? [values.finding.trim()] : [],
+        heard,
+      }
+      appendEvent(store, run.id, root, { type: 'policy.reviewed', review })
+      if (values.json) printJson(io, 'wholeloop/policy-review@1', { slug, run: run.id, review })
+      else
+        io.out(
+          `Review for ${tree}: ${review.findings.length ? 'open finding recorded' : 'no open finding recorded'}.`,
+        )
+      return EXIT.ok
+    }
+    throw usageError('Choose grant, show, extend, revoke, review, override or report.', GRANT)
+  },
+}

@@ -77,4 +77,4 @@ When `wl` refuses, show its message and `Next:` line and follow it or ask. Never
    Otherwise tell the person the next step it printed.
 
 Edit only the spec or PRD inside the repository. Leave tests and builds to the build step.
-Do not approve on the person's behalf unless the approvals setting is `none`: an approval is only words the person wrote. `wl` refuses one when the person has not written since they were asked; then ask in your reply and wait.
+Use `--by policy` only when `wl policy show` covers spec approval. Otherwise use the recorded approvals level and ask the person where it requires their answer. A PRD always needs the person.

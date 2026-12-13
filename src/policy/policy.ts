@@ -1,0 +1,229 @@
+// Resolve the person's grant and budget from the repository's recorded work (#338).
+import { homedir } from 'node:os'
+import { normalize, sep } from 'node:path'
+import { readConfig } from '../check/config.js'
+import { CliError, EXIT } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
+import { type policyDecision, policyGrant, type policyPoint } from '../contracts/policy.js'
+import type { Value } from '../contracts/schema.js'
+import { matches } from '../contracts/validate.js'
+import { costReport } from '../cost/command.js'
+import { runSteps } from '../cost/steps.js'
+import { repositoryFile } from '../rules/files.js'
+import { repositoryPreferences, ruleDocuments } from '../rules/inventory.js'
+import { APPROVAL_DEFAULT, declarations, USER_CONFIG } from '../rules/order.js'
+import { storeRoot } from '../state/location.js'
+import type { RunState } from '../state/project.js'
+import { listRuns } from '../state/runs.js'
+import { readRepositoryState, readRun } from '../state/store.js'
+
+export type Policy = Value<typeof policyGrant>
+export type Point = Value<typeof policyPoint>
+export type PolicyDecision = Value<typeof policyDecision>
+export const DAY = 86_400_000
+export const HEADLESS = 'WHOLELOOP_HEADLESS'
+export const ask = (message: string): never => {
+  throw new CliError(message, EXIT.refused, 'ask the person to decide, or to change the policy.')
+}
+
+export function storedPolicy(store: string, root: string): Policy | null {
+  const value = readRepositoryState(store, 'policy', root)
+  return matches(policyGrant, value) && (value as Policy).root === root ? (value as Policy) : null
+}
+
+export function policySummary(store: string, root: string, now = Date.now()) {
+  const policy = storedPolicy(store, root)
+  const remaining = policy ? Date.parse(policy.expiresAt) - now : 0
+  const active = Boolean(policy && !policy.revoked && remaining > 0)
+  return {
+    policy,
+    active,
+    ...(policy && active && remaining <= DAY
+      ? { warning: `Policy ${policy.id} expires within 24 hours (${policy.expiresAt}).` }
+      : {}),
+  }
+}
+
+export function activePolicy(store: string, root: string): Policy {
+  const policy = storedPolicy(store, root)
+  if (!policy) return ask('There is no policy for this repository.')
+  if (policy.revoked) return ask(`Policy ${policy.id} was revoked.`)
+  if (Date.parse(policy.expiresAt) <= Date.now()) return ask(`Policy ${policy.id} expired.`)
+  return policy
+}
+
+export function projectCosts(
+  root: string,
+  store: string,
+  env: NodeJS.ProcessEnv,
+  selected?: ReadonlySet<string>,
+) {
+  const runs = listRuns(store, { repo: root })
+  const events = new Map(runs.map((run) => [run.id, readRun(store, run.id)]))
+  const steps = new Map([...events].map(([id, log]) => [id, runSteps(log)]))
+  const context = { root, env, home: env.HOME || homedir() }
+  return runs
+    .filter((run) => !selected || selected.has(run.id))
+    .map((run) => {
+      const log = events.get(run.id) ?? []
+      const report = costReport(run, context, steps)
+      const stepsMeasured = report.steps.every(({ tokens, sessions }) => tokens || !sessions.length)
+      const output =
+        stepsMeasured && (report.total.tokens || !log.some(({ session }) => session))
+          ? (report.total.tokens?.output ?? 0)
+          : null
+      const opened = log[0]?.at ?? run.updatedAt
+      const elapsed = Math.max(
+        0,
+        Math.ceil((Date.parse(run.updatedAt) - Date.parse(opened)) / 1000),
+      )
+      return { run, opened, output, seconds: Math.max(elapsed, report.total.seconds) }
+    })
+}
+
+function median(values: number[]) {
+  values.sort((a, b) => a - b)
+  const middle = Math.floor(values.length / 2)
+  return !values.length
+    ? null
+    : ((values[middle] ?? 0) +
+        (values.length % 2 ? (values[middle] ?? 0) : (values[middle - 1] ?? 0))) /
+        2
+}
+
+export function costDefaults(
+  root: string,
+  store: string,
+  env: NodeJS.ProcessEnv,
+  kinds: Policy['kinds'],
+) {
+  const complete = projectCosts(root, store, env).filter(
+    ({ run }) => run.pr && kinds.includes(run.workType),
+  )
+  const byKind = (values: (item: (typeof complete)[number]) => number | null) =>
+    kinds.flatMap((kind) => {
+      const sample = complete
+        .filter(({ run }) => run.workType === kind)
+        .flatMap((run) => {
+          const measured = values(run)
+          return measured !== null && measured > 0 ? [measured] : []
+        })
+      const middle = median(sample)
+      return middle === null ? [] : [Math.ceil(middle * 2)]
+    })
+  const tokens = byKind(({ output }) => output)
+  const seconds = byKind((run) => run.seconds)
+  return {
+    tokens: tokens.length ? Math.min(...tokens) : null,
+    seconds: seconds.length ? Math.min(...seconds) : null,
+  }
+}
+
+const today = () => new Date().toISOString().slice(0, 10)
+export function usageFor(
+  policy: Policy,
+  store: string,
+  env: NodeJS.ProcessEnv,
+  current?: RunState,
+) {
+  const date = today()
+  const roster = listRuns(store, { repo: policy.root }).filter(
+    (run) => run.id === current?.id || run.policyDecisions?.some(({ at }) => at.startsWith(date)),
+  )
+  const items = projectCosts(policy.root, store, env, new Set(roster.map(({ id }) => id)))
+  const currentCost = items.find(({ run }) => run.id === current?.id)
+  return {
+    day: {
+      runs: items.length,
+      tokens: items.some(({ output }) => output === null)
+        ? null
+        : items.reduce((sum, { output }) => sum + (output ?? 0), 0),
+      seconds: items.reduce((sum, item) => sum + item.seconds, 0),
+    },
+    current: { tokens: currentCost ? currentCost.output : 0, seconds: currentCost?.seconds ?? 0 },
+  }
+}
+
+export function applyBudget(policy: Policy, store: string, env: NodeJS.ProcessEnv, run?: RunState) {
+  const usage = usageFor(policy, store, env, run)
+  const problem = budgetProblem(policy, usage, !run)
+  if (problem) ask(problem)
+  return usage
+}
+
+export function budgetProblem(
+  policy: Pick<Policy, 'runs' | 'tokens' | 'seconds'>,
+  { current, day }: ReturnType<typeof usageFor>,
+  starting: boolean,
+) {
+  if (day.runs > policy.runs || (starting && day.runs >= policy.runs))
+    return `The daily run limit is ${policy.runs}.`
+  if (current.tokens === null || day.tokens === null)
+    return 'The recorded output token cost is unavailable.'
+  if (current.tokens >= policy.tokens.run)
+    return `The run reached its ${policy.tokens.run} output token limit.`
+  if (day.tokens >= policy.tokens.day)
+    return `The day reached its ${policy.tokens.day} output token limit.`
+  if (current.seconds >= policy.seconds.run)
+    return `The run reached its ${policy.seconds.run}s time limit.`
+  if (day.seconds >= policy.seconds.day)
+    return `The day reached its ${policy.seconds.day}s time limit.`
+  return null
+}
+
+export function relativePolicyPath(path: string): string | null {
+  if (
+    !path ||
+    path.startsWith('/') ||
+    path.includes('\\') ||
+    /[\0\r\n]/.test(path) ||
+    path.split('/').includes('..')
+  )
+    return null
+  return normalize(path).split(sep).join('/').replace(/\/$/, '') || '.'
+}
+
+export function restrictions(root: string, env: NodeJS.ProcessEnv) {
+  const approval = repositoryPreferences(root, env).approvals
+  const explicit =
+    ![APPROVAL_DEFAULT, USER_CONFIG].includes(approval.file) && approval.value !== 'none'
+  const sources = ruleDocuments(root, env)
+  const requiring = sources.flatMap(({ file }) => {
+    const level = declarations(repositoryFile(root, file) ?? '').get('approvals')
+    return level === 'spec' || level === 'spec-and-result' ? [{ file, value: level }] : []
+  })
+  if (explicit) requiring.push(approval)
+  const documents = sources.flatMap(({ file }) => {
+    const line = /^ {0,3}(?:[-*] )?Policy forbidden paths: `([^`]+)`\.?\s*$/im.exec(
+      repositoryFile(root, file) ?? '',
+    )
+    return line?.[1]
+      ? [{ file, paths: line[1].split(',').map((part) => relativePolicyPath(part.trim()) ?? '.') }]
+      : []
+  })
+  const file = readConfig(root)?.policyForbid
+  if (file !== undefined)
+    documents.push({
+      file: '.wholeloop/config.json',
+      paths: Array.isArray(file)
+        ? file.map((part) => (typeof part === 'string' ? (relativePolicyPath(part) ?? '.') : '.'))
+        : ['.'],
+    })
+  return {
+    approval: requiring.find(({ value }) => value === 'spec-and-result') ?? requiring[0] ?? null,
+    documents,
+  }
+}
+
+export function restrictionLines(root: string, io: Io) {
+  if (!storedPolicy(storeRoot(io.env), root)) return []
+  const { approval, documents } = restrictions(root, io.env)
+  return [
+    ...(approval
+      ? [
+          `Policy: ${approval.file} keeps ${approval.value === 'spec' ? 'spec approval' : 'spec and result approval'} with the person.`,
+        ]
+      : []),
+    ...documents.map(({ file, paths }) => `Policy: ${file} forbids ${paths.join(', ')}.`),
+  ]
+}
