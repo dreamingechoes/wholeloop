@@ -399,6 +399,31 @@
       },
       "required": ["command", "slice"],
       "additionalProperties": false
+    },
+    "handoffs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "point": {
+            "type": "string"
+          },
+          "skill": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "record": {
+            "type": "string"
+          }
+        },
+        "required": ["point", "skill", "instructions", "file", "record"],
+        "additionalProperties": false
+      }
     }
   },
   "required": ["schema", "run", "slug", "rollout"],

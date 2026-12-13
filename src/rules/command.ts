@@ -1,0 +1,49 @@
+// Inspect either the whole inventory or the sources a single step needs before it runs.
+import { loadRun } from '../build/context.js'
+import { requireCheckout } from '../check/command.js'
+import { parse } from '../cli/args.js'
+import type { Command } from '../cli/commands.js'
+import { EXIT, usageError } from '../cli/errors.js'
+import { printJson } from '../cli/output.js'
+import { readRunFile } from '../state/store.js'
+import { type RuleStep, repositoryRules, rulesFor, rulesLines, STEPS } from './inventory.js'
+
+const USAGE = 'wl rules [--step plan|build|commit|pr|release] [--for <slug>] [--json]'
+
+export const rulesCommand: Command = {
+  summary: "Show the repository's guidance, templates, ownership and skills",
+  usage: [USAGE],
+  async run(args, io) {
+    const { values } = parse(
+      args,
+      { step: { type: 'string' }, for: { type: 'string' }, json: { type: 'boolean' } },
+      USAGE,
+    )
+    const step = values.step as RuleStep | undefined
+    if ((step && !STEPS.includes(step)) || (values.for && !step))
+      throw usageError('Choose a step when naming a run.', USAGE)
+    const scope = values.for ? loadRun(io, values.for, USAGE) : null
+    const root = scope?.work ?? requireCheckout(io.cwd)
+    const description = scope
+      ? (readRunFile(
+          scope.store,
+          scope.run.id,
+          scope.run.kind === 'initiative' ? 'initiative.md' : 'spec.md',
+        ) ?? scope.run.slug)
+      : ''
+    const rules = step ? rulesFor(root, io.env, step, description) : repositoryRules(root, io.env)
+    if (values.json) printJson(io, 'wholeloop/rules@1', { rules })
+    else if (!rules.length) io.out('No repository rules found.')
+    else if (step) io.out(rulesLines(rules).join('\n'))
+    else
+      io.out(
+        rules
+          .map(
+            ({ kind, file, name, description: summary }) =>
+              `${kind}: ${file}${name ? ` · ${name}` : ''}${summary ? ` · ${summary}` : ''}`,
+          )
+          .join('\n'),
+      )
+    return EXIT.ok
+  },
+}

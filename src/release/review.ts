@@ -1,6 +1,7 @@
 // What the release notes can say about the criteria wl did not verify (#98): whether the reviewer
 // ticked them in the pull request, and evidence a teammate can read without the work folder.
 // Pure, so the text is tested; reading the body is the release command's job.
+import { markdownSection } from '../shared/markdown-headings.js'
 import type { CriterionResult } from '../state/events.js'
 
 export interface Confirmation {
@@ -10,7 +11,7 @@ export interface Confirmation {
   reason?: string
 }
 
-const REVIEWER = '### For the reviewer'
+const REVIEWER = 'For the reviewer'
 
 /**
  * Each open criterion, ticked or not under "For the reviewer" in the pull request body that wl pr
@@ -24,8 +25,7 @@ export function confirmations(open: CriterionResult[], body: string | null): Con
       confirmed: false,
       reason: 'the pull request body could not be read',
     }))
-  const start = body.indexOf(REVIEWER)
-  const section = start < 0 ? '' : body.slice(start + REVIEWER.length).split(/\n#{1,3} /)[0]
+  const section = markdownSection(body, REVIEWER)
   const boxes = new Map<string, boolean>()
   for (const line of section?.split('\n') ?? []) {
     const box = /^- \[([ xX])\] (.*)$/.exec(line.trim())

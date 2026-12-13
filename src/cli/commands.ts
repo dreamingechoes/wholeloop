@@ -10,12 +10,14 @@ import { discoverCommand } from '../discover/command.js'
 import { dropCommand } from '../drop/command.js'
 import { frameCommand } from '../frame/command.js'
 import { doctorCommand, installCommand, uninstallCommand } from '../install/command.js'
+import { prepareCommand } from '../integrations/repository-skill.js'
 import { learnCommand } from '../learn/command.js'
 import { lessonsCommand } from '../learn/lessons-command.js'
 import { planCommand } from '../plan/command.js'
 import { prCommand } from '../pr/command.js'
 import { releaseCommand } from '../release/command.js'
 import { rolloutCommand } from '../rollout/command.js'
+import { rulesCommand } from '../rules/command.js'
 import { nextCommand } from '../state/next.js'
 import { statusCommand } from '../state/status.js'
 import type { Io } from './io.js'
@@ -44,9 +46,11 @@ export const COMMANDS: Record<string, Command> = {
   lessons: lessonsCommand,
   next: nextCommand,
   plan: planCommand,
+  prepare: prepareCommand,
   pr: prCommand,
   release: releaseCommand,
   rollout: rolloutCommand,
+  rules: rulesCommand,
   status: statusCommand,
   uninstall: uninstallCommand,
 }

@@ -33,8 +33,8 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
    `wl rollout <slug> --decision <decision> --note "<their reason>"`
 
    Once the decision is recorded, show the printed flag change and finished drafts.
-   A repository skill can help prepare a draft. Leave the actual change and delivery
-   to the person.
+   Read the repository skill named in the hand-off, save its draft to the printed path,
+   and run the printed `wl prepare` command. Leave the actual change and delivery to the person.
 
 3. When the person says the change is applied, run `wl rollout <slug> --applied`.
    If the point has no reader, ask them for the new exposure and add

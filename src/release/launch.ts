@@ -8,6 +8,7 @@ import { criterionLines, parseSuccessCriterion } from '../plan/criteria.js'
 import { readPrdFields } from '../plan/prd-fields.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { WORK_DIR } from '../plan/workspace.js'
+import { markdownSection } from '../shared/markdown-headings.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { readRunFile } from '../state/store.js'
@@ -92,14 +93,14 @@ export function launchForPr(scope: PlanScope): ReleaseLaunch | null {
 }
 
 export function readLaunch(body: string | null): ReleaseLaunch | null {
-  const { sections } = parseSpec(body ?? '')
-  if (!sections.has(NOTES) && !sections.has(CHECKLIST)) return null
-  const notes = sections.get(NOTES) || null
-  const checklist = (sections.get(CHECKLIST) ?? '').split('\n').flatMap((line) => {
+  const notes = markdownSection(body ?? '', NOTES)
+  const release = markdownSection(body ?? '', CHECKLIST)
+  if (notes === undefined && release === undefined) return null
+  const checklist = (release ?? '').split('\n').flatMap((line) => {
     const [, mark, text] = /^- \[([ xX])\] (.+)$/.exec(line.trim()) ?? []
     return text ? [{ text, checked: mark !== ' ' }] : []
   })
-  return { notes, checklist }
+  return { notes: notes || null, checklist }
 }
 
 export function launchLines(launch: ReleaseLaunch | null | undefined): string[] {
@@ -115,7 +116,7 @@ export function launchLines(launch: ReleaseLaunch | null | undefined): string[] 
 }
 
 export function draftFor(notes: string | null | undefined, audience: string): string | null {
-  const blocks = (notes ?? '').split(/^###\s+(.+?)\s*$/m)
+  const blocks = (notes ?? '').split(/^#{3,6}\s+(.+?)\s*$/m)
   const index = blocks.findIndex((heading, at) => at % 2 === 1 && heading === audience)
   return index < 0 ? null : blocks[index + 1]?.trim() || null
 }

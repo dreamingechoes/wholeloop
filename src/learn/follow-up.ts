@@ -8,6 +8,7 @@ import type { flagRemoval } from '../contracts/checkpoints.js'
 import type { Value } from '../contracts/schema.js'
 import { type ClientToolBinding, isToolBinding, resolveBindings } from '../integrations/bindings.js'
 import { observedToolCall, toolKey } from '../integrations/read-tool.js'
+import { preparationLines, skillHandoffFor } from '../integrations/repository-skill.js'
 import { selectedToolResult, toolArguments } from '../integrations/tool-value.js'
 import { WORK_DIR } from '../plan/workspace.js'
 import { runCommand } from '../shared/process.js'
@@ -80,9 +81,12 @@ export async function prepareFlagRemoval(
     } else proposal.detail = 'The tracker command did not complete. The proposal is ready to retry.'
   } else if (tracker && isToolBinding(tracker)) {
     proposal = trackThroughClient(scope, env, tracker, file)
-  } else if (tracker?.channel === 'repository-skill')
-    proposal.detail = `Track the proposal with ${tracker.source}.`
-  else if (tracker?.channel === 'client-tool')
+  } else if (tracker?.channel === 'repository-skill') {
+    const handoff = skillHandoffFor(scope, tracker, env, 'flag-removal')
+    proposal.detail = handoff
+      ? preparationLines(scope, handoff).join('\n')
+      : `Find ${tracker.source} with wl rules before preparing the tracking draft.`
+  } else if (tracker?.channel === 'client-tool')
     proposal.detail = `Bind the arguments and result selector for ${tracker.source} to track the proposal.`
   else if (tracker?.channel === 'person')
     proposal.detail = `Track the proposal through ${tracker.source}.`

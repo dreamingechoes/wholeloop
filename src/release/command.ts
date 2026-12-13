@@ -9,10 +9,12 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
+import { preparationLines, repositoryHandoffs } from '../integrations/repository-skill.js'
 import { criterionLines, parseSuccessCriterion } from '../plan/criteria.js'
 import { sliceOf } from '../plan/initiative.js'
 import { parseSpec } from '../plan/spec.js'
 import { startingRollout } from '../rollout/state.js'
+import { rulesFor, rulesLines, rulesPayload } from '../rules/inventory.js'
 import { gh, requireGh } from '../shared/gh.js'
 import {
   commitsBehind,
@@ -112,7 +114,8 @@ export const releaseCommand: Command = {
   usage: [USAGE],
   async run(args, io) {
     const { values, positionals } = parse(args, { json: { type: 'boolean' } }, USAGE, true)
-    const { root, store, run } = loadRun(io, positionals[0], USAGE)
+    const context = loadRun(io, positionals[0], USAGE)
+    const { root, store, run, work } = context
     if (!run.pr)
       throw new CliError(`${run.slug} has no pull request yet.`, EXIT.refused, `wl pr ${run.slug}`)
     requireGh(root, io.env)
@@ -191,6 +194,12 @@ export const releaseCommand: Command = {
         confirmed,
       })
     const planned = releasePlan({ root, store, run })
+    const rules = rulesFor(work, io.env, 'release', planned.spec.body)
+    const handoffs = repositoryHandoffs(
+      context,
+      planned.launch.map(({ audience }) => `comms.${audience}`),
+      io.env,
+    )
     const launch = run.launch ?? readLaunch(view.body ?? null)
     if (launch && !run.launch) appendEvent(store, run.id, root, { type: 'release.launch', launch })
     const rollout =
@@ -266,6 +275,8 @@ export const releaseCommand: Command = {
           ...(clean ? { clean } : {}),
         },
         notes,
+        ...rulesPayload(rules),
+        ...(handoffs.length ? { handoffs } : {}),
         ...(!run.partOf && !run.lesson ? { skill, args: skillArgs } : {}),
       })
     else
@@ -273,6 +284,8 @@ export const releaseCommand: Command = {
         [
           notes.trimEnd(),
           '',
+          ...rulesLines(rules),
+          ...handoffs.flatMap((handoff) => preparationLines(context, handoff)),
           // Merging with a box unticked is the person's call, but it should never pass unnoticed.
           ...(unconfirmed.length
             ? [

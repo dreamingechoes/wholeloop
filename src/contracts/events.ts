@@ -9,6 +9,7 @@ import {
   toolMetricReport,
 } from './metrics.js'
 import { releaseLaunch, rollout } from './rollout.js'
+import { preparation } from './rules.js'
 import type { Shape } from './schema.js'
 import {
   array,
@@ -181,6 +182,7 @@ export const eventSchema = union(
   event('metric.tool-defined', { definition: toolMetricDefinition, note: optional(string) }),
   event('metric.tool-read', { report: toolMetricReport, key: string, period: optional(string) }),
   event('integration.tool-requested', { point: string, key: string }),
+  event('integration.prepared', { preparation }),
   // Keep the production observation keyed to the build and approved check so retries reuse it.
   event('success.before-change', {
     tree: string,

@@ -27,7 +27,7 @@ When `wl` refuses, show its message and `Next:` line and follow it or ask. Never
    `wl config add-check <name> "<command>"`
 
 2. Read `references/spec-guide.md` next to this skill, and the issue file if printed: the spec
-   starts from it. Apply printed lessons and follow Visible changes for work people see. Read guidance and at
+   starts from it. Read the `Rules:` files and matching skills. Apply lessons and follow Visible changes. Read at
    most three source files, except to trace a value a criterion depends on through every function from where it is read to where it is shown. Mark untraced claims as assumptions for the build to check first. Then run `wl plan check <slug>` and do what its `Next:` line says: it measures what planning spent against its budget.
 
 3. Ask questions only when an answer would change the spec: at most three, in one plain message. A question cancelled, timed out or answered empty is not an answer: stop and wait. After the answers, run `wl plan check <slug>`, write the spec at once, then run the check again so it measures the write. Read nothing more unless a criterion needs it.

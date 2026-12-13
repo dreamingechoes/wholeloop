@@ -28,7 +28,7 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    Apply printed lessons: when one says criteria failed first, run each criterion command yourself before `wl check --for`.
 
 2. Read the spec at `.wholeloop/work/<slug>/spec.md`, then the build guide next to this skill,
-   `references/build-guide.md`, then only the files the change needs. Before changing anything
+   `references/build-guide.md`, and the files or skills in `Rules:`. Before changing anything
    people see, read the component and the design guidance the spec's Context names.
 
 3. Implement the change with your editing tool, as the guide describes, including every test the
@@ -55,17 +55,17 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    independent `wl-review` skill for this slug in a new session. If changes are requested, go back
    to step 4: any edit after a check needs a new check.
 
-6. When finish says to commit now or the person approves, use a Conventional Commit subject and one paragraph on why the
-   change was made and what you rejected along the way, without repeating the diff:
+6. When finish says to commit now or the person approves, read `wl rules --step commit --for <slug>`.
+   Follow its `Rules:` sources and write why the change was made and what you rejected:
 
    `wl build commit <slug> --message "<type>(<scope>): <description>" --why "<paragraph>"`
 
-   If finish prints a launch file, review its drafts with the person. With `Approvals: spec` or `none`, run `wl pr <slug>`. Otherwise offer it, with `--ready` if asked.
+   Review launch drafts and read `wl rules --step pr --for <slug>`. With `Approvals: spec` or `none`, run `wl pr <slug>`. Otherwise offer it, with `--ready` if asked.
    Record reported preview checks with `wl confirm <slug> "<criterion>" --note "<what the person saw>"`. Show the PR, then run `wl learn <slug> --rehearse` when it has Success checks. For a requested client-tool reading, make the exact call `wl` prints, then retry its command.
    Before-change Success failures may be expected. For a Success revision, run `wl plan check <slug>` and show the changed text before approval, then rehearse again. Give the rehearsal result and end with the line `wl` quoted when it gives one.
    Relay any `wl next` output that `wl pr` points to, and offer `wl-review` in a new session.
 
-Once the person merges the pull request, `wl release <slug>` records the merge and prints the notes. Pass on the approved launch text, unticked items, cleanup commands and its `Next:` line.
+Before recording the merge, read `wl rules --step release --for <slug>`. Run `wl release <slug>`, relay its notes, and follow any repository-skill hand-off for a draft.
 Run `wl clean <slug>` only when the person asks to clean up. Ask before adding `--discard`.
 
 To follow up a committed build, such as after a review, run `wl build start <slug>` again: it
