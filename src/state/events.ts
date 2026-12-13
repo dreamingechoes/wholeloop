@@ -5,6 +5,8 @@ import type {
   metricDefinition,
   metricReport,
   metricWhen,
+  toolMetricDefinition,
+  toolMetricReport,
 } from '../contracts/metrics.js'
 import type { Value } from '../contracts/schema.js'
 import type {
@@ -41,7 +43,11 @@ export type AdoptedLesson = Value<typeof adoptedLesson>
 export type CriterionStatus = Value<typeof criterionStatus>
 export type CriterionResult = Value<typeof criterionResult>
 export type RehearsalResult = Value<typeof rehearsalResult>
-export type MetricDefinition = Value<typeof metricDefinition>
-export type MetricReport = Value<typeof metricReport>
+export type MetricDefinition = Omit<Value<typeof metricDefinition>, 'binding'> & {
+  binding: (Value<typeof metricDefinition> | Value<typeof toolMetricDefinition>)['binding']
+}
+export type LegacyMetricReport = Value<typeof metricReport>
+export type ToolMetricReport = Value<typeof toolMetricReport>
+export type MetricReport = LegacyMetricReport | ToolMetricReport
 export type MetricBaseline = Value<typeof metricBaseline>
 export type MetricWhen = Value<typeof metricWhen>

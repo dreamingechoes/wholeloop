@@ -4,7 +4,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { AdapterContext, ClientAdapter } from '../../src/install/adapter.js'
 import { enabledServers, settingsText } from '../mcp-settings.js'
 import { hasRule, otherShellEffect, parseSettings } from './rules.js'
-import { canReadStore, findSessions, readSession } from './sessions.js'
+import { canReadStore, findSessions, readSession, readToolCalls } from './sessions.js'
 
 const configDir = ({ env, home }: AdapterContext) =>
   env.OPENCODE_CONFIG_DIR || join(env.XDG_CONFIG_HOME || join(home, '.config'), 'opencode')
@@ -89,17 +89,20 @@ export const opencode: ClientAdapter = {
   doctorFindings: (context) => [otherShellFinding(context), SERVICE_FINDING],
   findSessions: (root, from, to, context) => findSessions(dbPath(context), root, from, to),
   mcpServers(context) {
-    const custom = customSettings(context)
-    const files = [
-      ...settingsIn(configDir(context)),
-      ...(custom ? [custom] : []),
-      ...(context.root ? projectSettings(context) : []),
-    ]
-    return enabledServers(
-      [...files.map(settingsText), context.env.OPENCODE_CONFIG_CONTENT ?? ''].flatMap(
-        opencodeServers,
-      ),
+    return enabledServers([...mcpSettings(context)].map(([name, server]) => [name, server.enabled]))
+  },
+  toolResultNote:
+    'Direct MCP calls keep their results. Code Mode keeps program output, so use codemode: false for a bound server or declare the value as the person.',
+  readToolCalls(id, tool, since, context) {
+    const [server, method] = tool.split('.')
+    const name = `${server}_${method}`
+    const configured = mcpSettings(context)
+    const candidates = [...configured].filter(
+      ([key, value]) => value.enabled && name.startsWith(`${key}_`),
     )
+    if (candidates.length > 1) return null
+    if (server && configured.get(server)?.codeMode) return null
+    return readToolCalls(dbPath(context), id, name, since)
   },
   hasRule,
 }
@@ -135,14 +138,33 @@ const SERVICE_FINDING = {
     'A running OpenCode service keeps the configuration it read at start. After changing permissions, restart it, or run opencode run --standalone.',
 }
 
-function opencodeServers(text: string): [string, boolean][] {
+function mcpSettings(context: AdapterContext) {
+  const custom = customSettings(context)
+  const files = [
+    ...settingsIn(configDir(context)),
+    ...(custom ? [custom] : []),
+    ...(context.root ? projectSettings(context) : []),
+  ]
+  return new Map(
+    [...files.map(settingsText), context.env.OPENCODE_CONFIG_CONTENT ?? ''].flatMap(
+      opencodeServers,
+    ),
+  )
+}
+
+function opencodeServers(text: string): [string, { enabled: boolean; codeMode: boolean }][] {
   try {
     const mcp = parseSettings(text)?.mcp
-    const servers: Record<string, { enabled?: boolean; disabled?: boolean } | null> =
-      mcp?.servers ?? mcp ?? {}
+    const servers: Record<
+      string,
+      { enabled?: boolean; disabled?: boolean; codemode?: boolean } | null
+    > = mcp?.servers ?? mcp ?? {}
     return Object.entries(servers).map(([name, server]) => [
       name,
-      Boolean(server && server.enabled !== false && server.disabled !== true),
+      {
+        enabled: Boolean(server && server.enabled !== false && server.disabled !== true),
+        codeMode: Boolean(mcp?.servers && server && server.codemode !== false),
+      },
     ])
   } catch {
     return []

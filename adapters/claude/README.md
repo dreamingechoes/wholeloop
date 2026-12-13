@@ -13,6 +13,11 @@ exercise the native JSONL layout this adapter reads.
 | Guidance | The adapter reports `CLAUDE.md` alongside shared guidance. | [Project instructions](https://code.claude.com/docs/en/memory) and the doctor tests. |
 | Sessions and records | `CLAUDE_CODE_SESSION_ID` identifies the session, and `claude` is its process name. Project folders in the configuration directory hold JSONL transcripts and subagent records. | [The reader](sessions.ts) and the [native fixtures](../../test/fixtures/adapters/claude/fixture.json). |
 
+## Client-tool evidence
+
+Claude Code 2.1.341 records a named MCP call in an assistant tool-use block. Its tool-result
+block pairs it to the response by the same ID. Verified with a local server returning a fixed count.
+
 ## Installation and diagnosis
 
 Set `CLAUDE_CONFIG_DIR` and `WHOLELOOP_HOME` to temporary paths to check a user

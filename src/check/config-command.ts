@@ -38,7 +38,7 @@ import {
 const ADD_CHECK = 'wl config add-check <name> "<command>" [--replace] [--json]'
 const SET = `wl config set <${SETTING_KEYS.join('|')}> <value> [--json]`
 const SHOW = 'wl config show [--json]'
-const BIND = 'wl config bind <point> <channel> ["<source>"] [--user] [--json]'
+const BIND = `wl config bind <point> <channel> ["<source>"] [--args '<json>' --value "<path>"] [--user] [--json]`
 
 function current(root: string): Config | null {
   try {
@@ -117,10 +117,24 @@ function bind(args: string[], io: Io): number {
   const {
     values,
     positionals: [point, channel, source = '', ...extra],
-  } = parse(args, { json: { type: 'boolean' }, user: { type: 'boolean' } }, BIND, true)
+  } = parse(
+    args,
+    {
+      json: { type: 'boolean' },
+      user: { type: 'boolean' },
+      args: { type: 'string' },
+      value: { type: 'string' },
+    },
+    BIND,
+    true,
+  )
   if (!point || !channel || extra.length)
     throw usageError('Name the point, channel and source.', BIND)
-  const binding = bindingFor(point, channel, source)
+  const tool =
+    values.args !== undefined || values.value !== undefined
+      ? { args: values.args ?? '', value: values.value ?? '' }
+      : undefined
+  const binding = bindingFor(point, channel, source, tool)
   if (typeof binding === 'string') throw usageError(binding, BIND)
   if (values.user) {
     const store = storeRoot(io.env)

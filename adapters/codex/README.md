@@ -15,6 +15,12 @@ This table records the local CLI surface that wholeloop uses.
 | Where and in which format it records each session, and whether it records token usage per response, tool calls and the skill a message invoked | Saved local sessions use `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-*.jsonl`. The timestamped records include thread metadata, user messages, function and custom tool calls, and `token_count` events with latest and cumulative usage. Explicit skills are mentions in the prompt text. The adapter can read a retained mention and leaves implicit skill selection unknown. | `codex-cli 0.175.0`: inspected rollout record types, message roles, call IDs and the usage fields. [Codex agent skills](https://learn.chatgpt.com/docs/build-skills) documents explicit and implicit invocation. |
 | How a session is resumed, and whether two sessions in one repository can run at once | `codex resume <id>` or `codex resume --last` resumes an interactive session. `codex exec resume <id>` resumes a non-interactive one. Separate sessions can run at once in the same checkout and keep separate IDs and files. | [Codex CLI features](https://learn.chatgpt.com/docs/codex/cli). `codex-cli 0.175.0`: `codex resume --help` and `codex exec resume --help`, and separate rollout files with the same working directory and overlapping timestamps. |
 
+## Client-tool evidence
+
+Codex CLI 0.177.3 records an MCP call in an `item_completed` event with the `McpToolCall` item.
+The item has the server, tool, arguments and result, including when a program invoked it. Verified
+with a local server returning a fixed count.
+
 ## Session evidence
 
 In the [first trial](https://github.com/dreamingechoes/wholeloop/issues/194), a nested Codex

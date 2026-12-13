@@ -1404,22 +1404,6 @@
             "metric": {
               "type": "string"
             },
-            "binding": {
-              "type": "object",
-              "properties": {
-                "point": {
-                  "type": "string"
-                },
-                "channel": {
-                  "enum": ["command", "person"]
-                },
-                "source": {
-                  "type": "string"
-                }
-              },
-              "required": ["point", "channel", "source"],
-              "additionalProperties": false
-            },
             "target": {
               "type": "string"
             },
@@ -1452,9 +1436,25 @@
                   "type": "null"
                 }
               ]
+            },
+            "binding": {
+              "type": "object",
+              "properties": {
+                "point": {
+                  "type": "string"
+                },
+                "channel": {
+                  "enum": ["command", "person"]
+                },
+                "source": {
+                  "type": "string"
+                }
+              },
+              "required": ["point", "channel", "source"],
+              "additionalProperties": false
             }
           },
-          "required": ["metric", "binding", "target", "window", "closingRule", "plannedBaseline"],
+          "required": ["metric", "target", "window", "closingRule", "plannedBaseline", "binding"],
           "additionalProperties": false
         },
         "note": {
@@ -1523,8 +1523,252 @@
             "evidence": {
               "enum": ["observed", "declared by the person", "unavailable"]
             },
+            "detail": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "baseline": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "provenance": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["value", "provenance"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "change": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "met": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "channel": {
               "enum": ["command", "person"]
+            }
+          },
+          "required": [
+            "metric",
+            "when",
+            "value",
+            "state",
+            "evidence",
+            "target",
+            "baseline",
+            "change",
+            "met",
+            "channel"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "report"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@1"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "metric.tool-defined"
+        },
+        "definition": {
+          "type": "object",
+          "properties": {
+            "metric": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "window": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "closingRule": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "plannedBaseline": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "binding": {
+              "type": "object",
+              "properties": {
+                "point": {
+                  "type": "string"
+                },
+                "channel": {
+                  "enum": ["client-tool"]
+                },
+                "source": {
+                  "type": "string"
+                },
+                "tool": {
+                  "type": "object",
+                  "properties": {
+                    "args": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["args", "value"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["point", "channel", "source", "tool"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["metric", "target", "window", "closingRule", "plannedBaseline", "binding"],
+          "additionalProperties": false
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "definition"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@1"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "metric.tool-read"
+        },
+        "report": {
+          "type": "object",
+          "properties": {
+            "metric": {
+              "type": "string"
+            },
+            "when": {
+              "enum": ["baseline", "current", "preview"]
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "unit": {
+              "type": "string"
+            },
+            "state": {
+              "enum": ["value", "no data", "failed", "waiting", "not run"]
+            },
+            "evidence": {
+              "enum": ["observed", "declared by the person", "unavailable"]
             },
             "detail": {
               "type": "string"
@@ -1581,6 +1825,35 @@
                   "type": "null"
                 }
               ]
+            },
+            "channel": {
+              "const": "client-tool"
+            },
+            "call": {
+              "type": "object",
+              "properties": {
+                "session": {
+                  "type": "object",
+                  "properties": {
+                    "client": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["client", "id"],
+                  "additionalProperties": false
+                },
+                "id": {
+                  "type": "string"
+                },
+                "excerpt": {
+                  "type": "string"
+                }
+              },
+              "required": ["session", "id"],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -1589,16 +1862,60 @@
             "value",
             "state",
             "evidence",
-            "channel",
             "target",
             "baseline",
             "change",
-            "met"
+            "met",
+            "channel"
           ],
           "additionalProperties": false
+        },
+        "key": {
+          "type": "string"
         }
       },
-      "required": ["schema", "at", "run", "repo", "type", "report"],
+      "required": ["schema", "at", "run", "repo", "type", "report", "key"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@1"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "integration.tool-requested"
+        },
+        "point": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "point", "key"],
       "additionalProperties": false
     },
     {

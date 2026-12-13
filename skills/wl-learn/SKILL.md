@@ -21,7 +21,7 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
 
    `wl learn <slug>`
 
-   Let it wait for the merge's deployment. It runs Success commands and lists checks for the
+   Let it wait for deployment. Make any exact client-tool call it prints, then retry `wl learn`. It lists checks for the
    person, or says that there are none. For a slice, report its initiative's progress from the
    slice and merged count `wl learn` prints.
 

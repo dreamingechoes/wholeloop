@@ -8,7 +8,11 @@ import { detectSession } from '../cli/session.js'
 import type { Heard, RunEvent } from '../state/events.js'
 
 /** Measurements a session takes on its own; they ask the person nothing. */
-const MEASURES: ReadonlySet<RunEvent['type']> = new Set(['plan.checked', 'discover.checked'])
+const MEASURES: ReadonlySet<RunEvent['type']> = new Set([
+  'plan.checked',
+  'discover.checked',
+  'integration.tool-requested',
+])
 
 export const UNHEARD_LINE = "The client's records could not show that the person answered."
 

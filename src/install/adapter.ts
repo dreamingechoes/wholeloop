@@ -57,6 +57,14 @@ export interface ClientAdapter {
   canReadStore?(context: AdapterContext): boolean
   /** Configured MCP server names only, without connecting to them or reading their secrets (#309). */
   mcpServers?(context: AdapterContext): string[]
+  /** Completed calls to a named MCP tool. Null means the result is unavailable in this client. */
+  readToolCalls?(
+    id: string,
+    tool: string,
+    since: number,
+    context: AdapterContext,
+  ): ToolCall[] | null
+  toolResultNote?: string
   /** Client-specific doctor findings, such as permission defaults the rule alone does not show. */
   doctorFindings?(context: AdapterContext): { name: string; ok: boolean; detail: string }[]
   /**
@@ -64,6 +72,15 @@ export interface ClientAdapter {
    * time first, for steps recorded before events named their session (#130).
    */
   findSessions?(root: string, from: Date, to: Date, context: AdapterContext): string[]
+}
+
+/** The client's own record binds the arguments and result to the same call (#310). */
+export interface ToolCall {
+  id: string
+  at: string
+  args: unknown
+  result: unknown
+  failed: boolean
 }
 
 /** Tokens one model response used, as the client recorded them. */

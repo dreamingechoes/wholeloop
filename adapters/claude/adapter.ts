@@ -3,7 +3,7 @@
 import { join } from 'node:path'
 import type { AdapterContext, ClientAdapter, Scope } from '../../src/install/adapter.js'
 import { enabledServers, jsonSettings } from '../mcp-settings.js'
-import { findSessions, readSession } from './sessions.js'
+import { findSessions, readSession, readToolCalls } from './sessions.js'
 
 const configDir = ({ env, home }: AdapterContext) => env.CLAUDE_CONFIG_DIR || join(home, '.claude')
 const projectDir = ({ root }: AdapterContext) => {
@@ -37,6 +37,9 @@ export const claude: ClientAdapter = {
   readSession: (id, context) => readSession(join(configDir(context), 'projects'), id),
   findSessions: (root, from, to, context) =>
     findSessions(join(configDir(context), 'projects'), root, from, to),
+  toolResultNote: 'MCP tool calls and results are kept in the session JSONL.',
+  readToolCalls: (id, tool, since, context) =>
+    readToolCalls(join(configDir(context), 'projects'), id, tool, since),
   mcpServers(context) {
     const user = jsonSettings(
       join(context.env.CLAUDE_CONFIG_DIR ? configDir(context) : context.home, '.claude.json'),

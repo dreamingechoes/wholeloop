@@ -48,6 +48,13 @@ export function clientStatus(
   const findings = [
     { name: 'invocation', ok: true, detail: invocation },
     {
+      name: 'client tool results',
+      ok: true,
+      detail:
+        adapter.toolResultNote ??
+        'The client does not keep readable tool results. The person supplies those values.',
+    },
+    {
       name: 'guidance',
       ok: true,
       detail: guidance

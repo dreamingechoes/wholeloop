@@ -16,6 +16,13 @@ since OpenCode 1.14.
 | Records | The default is `~/.local/share/opencode/opencode.db`. `XDG_DATA_HOME` moves the data directory. `OPENCODE_DB` overrides the database path, with relative values resolved in the data directory. | `opencode debug paths` with a relative database override and the [M16 trial](https://github.com/dreamingechoes/wholeloop/issues/223). |
 | Resuming and parallel sessions | Use `opencode --session <id>` or `opencode --continue` to resume work. Parallel sessions keep distinct ids and database rows. | `opencode --help` and the SQLite session records. |
 
+## Client-tool evidence
+
+OpenCode 2.3.2 records direct MCP arguments and results in the assistant tool part. Set
+`codemode: false` on the bound server to expose the direct call. Code Mode stores program output
+that may transform the tool result, so the person supplies the value there. Verified both modes
+with a local server returning a fixed count.
+
 ## Session evidence
 
 [The reader](sessions.ts) opens SQLite read-only and supports both

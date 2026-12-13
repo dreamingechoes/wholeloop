@@ -1,18 +1,31 @@
 // Named points keep tool choices in the repository or user layer, outside the loop (#299).
 import type { Config } from '../check/config.js'
 import { readConfig } from '../check/config.js'
-import type { integrationBinding } from '../contracts/integrations.js'
+import type { clientToolBinding, integrationBinding } from '../contracts/integrations.js'
 import type { Value } from '../contracts/schema.js'
 import { readUserConfig } from '../state/store.js'
+import { TOOL_NAME, type ToolReading, toolArguments, validSelector } from './tool-value.js'
 
 export type Binding = Value<typeof integrationBinding>
+export type ClientToolBinding = Value<typeof clientToolBinding>
+
+export function isToolBinding(binding: Binding): binding is ClientToolBinding {
+  return binding.channel === 'client-tool' && binding.tool !== undefined
+}
 export const FILE_POINTS = ['prd.import', 'prd.publish', 'tasks.track'] as const
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
-export function bindingFor(point: string, channel: string, source: string): Binding | string {
+export function bindingFor(
+  point: string,
+  channel: string,
+  source: string,
+  tool?: ToolReading,
+): Binding | string {
   const match = /^(metric|flag|comms)\.(.+)$/.exec(point)
   if (!(FILE_POINTS as readonly string[]).includes(point) && !NAME.test(match?.[2] ?? ''))
     return 'Use an integration point such as metric.signup-rate, flag.checkout or prd.import.'
+  if (channel === 'tool') channel = 'client-tool'
+  if (tool && channel !== 'client-tool') return '--args and --value belong to the tool channel.'
   if (channel === 'none')
     return source.trim() ? 'The none channel takes no source.' : { point, channel, source: '' }
   if (
@@ -23,6 +36,18 @@ export function bindingFor(point: string, channel: string, source: string): Bind
   )
     return 'The channel must be command, person, client-tool, repository-skill or none.'
   if (!source.trim()) return 'Give the command, tool or source for the channel.'
+  if (channel === 'client-tool' && (tool || match?.[1] === 'metric' || match?.[1] === 'flag')) {
+    if (!TOOL_NAME.test(source.trim())) return 'Name the tool as server.tool.'
+    const args = tool && toolArguments(tool.args)
+    if (!args || !tool || !validSelector(tool.value))
+      return 'Give --args as a JSON object and --value as a path such as $.count or a pattern starting with re:.'
+    return {
+      point,
+      channel,
+      source: source.trim(),
+      tool: { args: JSON.stringify(args), value: tool.value },
+    }
+  }
   return { point, channel, source: source.trim() }
 }
 
@@ -36,16 +61,22 @@ export function bindingsIn(config: Config | null): Binding[] {
       point,
       typeof entry?.channel === 'string' ? entry.channel : '',
       typeof entry?.source === 'string' ? entry.source : '',
+      entry?.tool === undefined
+        ? undefined
+        : {
+            args: typeof entry?.tool?.args === 'string' ? entry.tool.args : '',
+            value: typeof entry?.tool?.value === 'string' ? entry.tool.value : '',
+          },
     )
     if (typeof binding === 'string') throw new Error(`${point}: ${binding}`)
     return binding
   })
 }
 
-export function withBinding(config: Config | null, { point, channel, source }: Binding): Config {
+export function withBinding(config: Config | null, { point, ...binding }: Binding): Config {
   return {
     ...config,
-    bindings: { ...(config?.bindings as object | undefined), [point]: { channel, source } },
+    bindings: { ...(config?.bindings as object | undefined), [point]: binding },
   }
 }
 

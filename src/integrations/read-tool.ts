@@ -1,0 +1,110 @@
+// A connector value is evidence only when the client's own record binds it to a fresh call (#310).
+import { createHash } from 'node:crypto'
+import { homedir } from 'node:os'
+import { isDeepStrictEqual } from 'node:util'
+import { ADAPTERS } from '../../adapters/index.js'
+import { CliError, EXIT } from '../cli/errors.js'
+import { detectSession } from '../cli/session.js'
+import type { RunEvent } from '../state/events.js'
+import { appendEvent } from '../state/store.js'
+import type { ClientToolBinding } from './bindings.js'
+import { toolArguments, toolValue } from './tool-value.js'
+
+type ToolScope = {
+  root: string
+  store: string
+  run: { id: string }
+}
+
+export const TOOL_UNAVAILABLE =
+  'The client does not keep a readable result for this tool. Ask the person for the value.'
+
+export const toolKey = (binding: ClientToolBinding, purpose: string) =>
+  createHash('sha256')
+    .update(JSON.stringify([binding.point, binding.source, binding.tool, purpose]))
+    .digest('hex')
+
+function differences(expected: Record<string, unknown>, actual: unknown): string {
+  const given =
+    actual && typeof actual === 'object' && !Array.isArray(actual)
+      ? (actual as Record<string, unknown>)
+      : {}
+  const fields = new Set([...Object.keys(expected), ...Object.keys(given)])
+  const labels = [...fields].flatMap((key) => {
+    if (!Object.hasOwn(given, key)) return [`missing ${key}`]
+    if (!Object.hasOwn(expected, key)) return ['unexpected argument']
+    return isDeepStrictEqual(expected[key], given[key]) ? [] : [`different ${key}`]
+  })
+  return labels.length ? labels.join(', ') : 'the argument object differs'
+}
+
+export function readTool(
+  { root, store, run }: ToolScope,
+  binding: ClientToolBinding,
+  key: string,
+  env: NodeJS.ProcessEnv,
+  history: RunEvent[],
+  after = 0,
+) {
+  const session = detectSession(env)
+  const adapter = session && ADAPTERS[session.client]
+  if (!session || !adapter?.readToolCalls) return null
+  const args = toolArguments(binding.tool.args)
+  if (!args) return null
+  const context = { env, home: env.HOME || homedir(), root }
+  const request = [...history]
+    .reverse()
+    .find(
+      (event) =>
+        event.type === 'integration.tool-requested' &&
+        event.key === key &&
+        Date.parse(event.at) > after &&
+        event.session?.client === session.client &&
+        event.session.id === session.id,
+    )
+  const since = request ? Date.parse(request.at) : Date.now()
+  const records = adapter.readToolCalls(session.id, binding.source, since, context)
+  if (records === null) return null
+  const next = `call ${binding.source} with ${binding.tool.args}, then run the same wl command again.`
+  if (!request) {
+    appendEvent(
+      store,
+      run.id,
+      root,
+      {
+        type: 'integration.tool-requested',
+        key,
+        point: binding.point,
+        session,
+      },
+      new Date(Math.max(Date.now(), after + 1)),
+    )
+    throw new CliError(
+      `A reading of ${binding.point} needs the client tool ${binding.source}.`,
+      EXIT.refused,
+      next,
+    )
+  }
+  const latest = records.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0]
+  if (!latest)
+    throw new CliError(
+      `No recorded call to ${binding.source} after ${binding.point} was requested.`,
+      EXIT.refused,
+      next,
+    )
+  if (!isDeepStrictEqual(args, latest.args))
+    throw new CliError(
+      `The recorded call to ${binding.source} used other arguments (${differences(args, latest.args)}).`,
+      EXIT.refused,
+      next,
+    )
+  if (latest.failed)
+    throw new CliError(`The recorded call to ${binding.source} failed.`, EXIT.refused, next)
+  const value = toolValue(latest.result, binding.tool.value)
+  // The number and its unit are enough to inspect this reading. Other response fields stay in the client.
+  const excerpt = value && `${value.value}${value.unit ? ` ${value.unit}` : ''}`.slice(0, 1000)
+  return {
+    value,
+    call: { session, id: latest.id, ...(excerpt ? { excerpt } : {}) },
+  }
+}

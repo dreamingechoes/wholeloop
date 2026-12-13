@@ -2,7 +2,8 @@
 import { existsSync } from 'node:fs'
 import { relative, sep } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import type { SessionEntry, TokenUsage } from '../../src/install/adapter.js'
+import type { SessionEntry, TokenUsage, ToolCall } from '../../src/install/adapter.js'
+import { toolResult } from '../tool-result.js'
 
 type Fields = Record<string, unknown>
 type SessionMeta = { id: string; parentId: string | null; directory: string }
@@ -325,6 +326,83 @@ export function readSession(dbPath: string, id: string): SessionEntry[] | null {
     return readWith(db, id, tableNames(db))
   } catch {
     return null
+  } finally {
+    db.close()
+  }
+}
+
+/** The V2 tool part contains the native result. An execute part contains program output instead. */
+export function readToolCalls(dbPath: string, id: string, name: string, since: number): ToolCall[] {
+  const db = openDb(dbPath)
+  if (!db) return []
+  try {
+    const tables = tableNames(db)
+    if (tables.has('session_message')) {
+      const rows = db
+        .prepare('SELECT data FROM session_message WHERE session_id = ? AND type = ? ORDER BY seq')
+        .all(id, 'assistant') as Fields[]
+      const parts = rows.flatMap(({ data }) => {
+        const content = blob(data)?.content
+        return Array.isArray(content) ? content : []
+      })
+      const calls = parts.flatMap((value): ToolCall[] => {
+        const part = object(value)
+        const state = object(part?.state)
+        const time = object(part?.time)
+        const start = number(time?.created)
+        const at = instant(start)
+        if (
+          !at ||
+          start <= since ||
+          number(time?.completed) < start ||
+          part?.type !== 'tool' ||
+          part.name !== name ||
+          typeof part.id !== 'string' ||
+          (state?.status !== 'completed' && state?.status !== 'error')
+        )
+          return []
+        return [
+          {
+            id: part.id,
+            at,
+            args: state.input,
+            result: toolResult(state.content),
+            failed: state.status !== 'completed',
+          },
+        ]
+      })
+      if (calls.length) return calls
+    }
+    if (!tables.has('part')) return []
+    const rows = db
+      .prepare('SELECT data FROM part WHERE session_id = ? ORDER BY time_created, id')
+      .all(id) as Fields[]
+    return rows.flatMap(({ data }): ToolCall[] => {
+      const part = blob(data)
+      const state = object(part?.state)
+      const time = object(state?.time)
+      const start = number(time?.start)
+      const at = instant(start)
+      if (
+        !at ||
+        start <= since ||
+        number(time?.end) < start ||
+        part?.type !== 'tool' ||
+        part.tool !== name ||
+        typeof part.callID !== 'string' ||
+        (state?.status !== 'completed' && state?.status !== 'error')
+      )
+        return []
+      return [
+        {
+          id: part.callID,
+          at,
+          args: state.input,
+          result: state.output,
+          failed: state.status !== 'completed',
+        },
+      ]
+    })
   } finally {
     db.close()
   }

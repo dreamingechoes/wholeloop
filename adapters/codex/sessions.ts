@@ -2,7 +2,8 @@
 // so cost can read them through SessionEntry without depending on the rollout format (#192).
 import { closeSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
-import type { SessionEntry, TokenUsage } from '../../src/install/adapter.js'
+import type { SessionEntry, TokenUsage, ToolCall } from '../../src/install/adapter.js'
+import { toolResult } from '../tool-result.js'
 
 type Fields = Record<string, unknown>
 type Rollout = { at: string; type: string; payload: Fields }
@@ -190,6 +191,34 @@ export function readSession(home: string, id: string): SessionEntry[] | null {
     .flatMap(read)
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
   return entries.some((entry) => entry.usage) ? entries : null
+}
+
+export function readToolCalls(home: string, id: string, tool: string, since: number): ToolCall[] {
+  const session = records(home).find((candidate) => candidate.id === id)
+  if (!session) return []
+  const calls = new Map<string, ToolCall>()
+  for (const line of readFileSync(session.file, 'utf8').split('\n')) {
+    const entry = record(line)
+    if (entry?.type !== 'event_msg' || entry.payload.type !== 'item_completed') continue
+    const item = object(entry.payload.item)
+    if (
+      item?.type !== 'McpToolCall' ||
+      `${item.server}.${item.tool}` !== tool ||
+      typeof item.id !== 'string'
+    )
+      continue
+    const start = number(entry.payload.started_at_ms)
+    if (start <= since || start > 8.64e15) continue
+    const result = object(item.result)
+    calls.set(item.id, {
+      id: item.id,
+      at: new Date(start).toISOString(),
+      args: item.arguments,
+      result: toolResult(result),
+      failed: item.status !== 'completed' || result?.isError === true,
+    })
+  }
+  return [...calls.values()]
 }
 
 export function findSessions(home: string, root: string, from: Date, to: Date): string[] {

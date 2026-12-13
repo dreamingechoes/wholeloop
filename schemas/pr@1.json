@@ -92,8 +92,110 @@
               "evidence": {
                 "enum": ["observed", "declared by the person", "unavailable"]
               },
+              "detail": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              },
+              "baseline": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "provenance": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["value", "provenance"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "change": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "met": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "channel": {
                 "enum": ["command", "person"]
+              }
+            },
+            "required": [
+              "metric",
+              "when",
+              "value",
+              "state",
+              "evidence",
+              "target",
+              "baseline",
+              "change",
+              "met",
+              "channel"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "toolMetrics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "metric": {
+                "type": "string"
+              },
+              "when": {
+                "enum": ["baseline", "current", "preview"]
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "unit": {
+                "type": "string"
+              },
+              "state": {
+                "enum": ["value", "no data", "failed", "waiting", "not run"]
+              },
+              "evidence": {
+                "enum": ["observed", "declared by the person", "unavailable"]
               },
               "detail": {
                 "type": "string"
@@ -150,6 +252,35 @@
                     "type": "null"
                   }
                 ]
+              },
+              "channel": {
+                "const": "client-tool"
+              },
+              "call": {
+                "type": "object",
+                "properties": {
+                  "session": {
+                    "type": "object",
+                    "properties": {
+                      "client": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["client", "id"],
+                    "additionalProperties": false
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "excerpt": {
+                    "type": "string"
+                  }
+                },
+                "required": ["session", "id"],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -158,11 +289,11 @@
               "value",
               "state",
               "evidence",
-              "channel",
               "target",
               "baseline",
               "change",
-              "met"
+              "met",
+              "channel"
             ],
             "additionalProperties": false
           }
@@ -251,8 +382,110 @@
               "evidence": {
                 "enum": ["observed", "declared by the person", "unavailable"]
               },
+              "detail": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              },
+              "baseline": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "provenance": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["value", "provenance"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "change": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "met": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "channel": {
                 "enum": ["command", "person"]
+              }
+            },
+            "required": [
+              "metric",
+              "when",
+              "value",
+              "state",
+              "evidence",
+              "target",
+              "baseline",
+              "change",
+              "met",
+              "channel"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "toolMetrics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "metric": {
+                "type": "string"
+              },
+              "when": {
+                "enum": ["baseline", "current", "preview"]
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "unit": {
+                "type": "string"
+              },
+              "state": {
+                "enum": ["value", "no data", "failed", "waiting", "not run"]
+              },
+              "evidence": {
+                "enum": ["observed", "declared by the person", "unavailable"]
               },
               "detail": {
                 "type": "string"
@@ -309,6 +542,35 @@
                     "type": "null"
                   }
                 ]
+              },
+              "channel": {
+                "const": "client-tool"
+              },
+              "call": {
+                "type": "object",
+                "properties": {
+                  "session": {
+                    "type": "object",
+                    "properties": {
+                      "client": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["client", "id"],
+                    "additionalProperties": false
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "excerpt": {
+                    "type": "string"
+                  }
+                },
+                "required": ["session", "id"],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -317,11 +579,11 @@
               "value",
               "state",
               "evidence",
-              "channel",
               "target",
               "baseline",
               "change",
-              "met"
+              "met",
+              "channel"
             ],
             "additionalProperties": false
           }

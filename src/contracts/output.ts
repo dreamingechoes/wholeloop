@@ -1,7 +1,7 @@
 // Public CLI contracts describe the values at the wire boundary (#311). Command and projection
 // types may evolve internally, but an existing schema keeps the meanings already published.
 import { integrationBinding, recipeProposal } from './integrations.js'
-import { metricBinding, metricReport } from './metrics.js'
+import { metricBinding, metricReport, toolMetricReport } from './metrics.js'
 import {
   array,
   boolean,
@@ -437,6 +437,7 @@ export const outputSchemas = {
       rehearsed: literal(true),
       preview: object({ head: string, origin: string }),
       metrics: optional(array(metricReport)),
+      toolMetrics: optional(array(toolMetricReport)),
     }),
     object({
       ...run,
@@ -446,6 +447,7 @@ export const outputSchemas = {
       success,
       decision: nullable(string),
       metrics: optional(array(metricReport)),
+      toolMetrics: optional(array(toolMetricReport)),
       note: nullable(string),
     }),
   ),
@@ -589,6 +591,7 @@ export const outputSchemas = {
       rehearse: nullable(string),
       beforeChange: optional(success),
       metrics: optional(array(metricReport)),
+      toolMetrics: optional(array(toolMetricReport)),
     }),
     object({
       url: string,
@@ -598,6 +601,7 @@ export const outputSchemas = {
       rehearse: nullable(string),
       beforeChange: optional(success),
       metrics: optional(array(metricReport)),
+      toolMetrics: optional(array(toolMetricReport)),
     }),
   ),
   'wholeloop/release@1': union(
@@ -637,6 +641,7 @@ export const outputSchemas = {
         baseline: nullable(baseline),
         learned: nullable(object({ decision: string, note: nullable(string) })),
         metrics: optional(array(metricReport)),
+        toolMetrics: optional(array(toolMetricReport)),
         commit: nullable(string),
         after: nullable(afterRun),
         attempts: number,

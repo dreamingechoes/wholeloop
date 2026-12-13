@@ -1,46 +1,56 @@
 // Pin how a number is read before running a channel. Retries reuse that definition and its baseline.
 
 import { CliError, EXIT } from '../cli/errors.js'
+import type { ClientToolBinding } from '../integrations/bindings.js'
+import { readTool, TOOL_UNAVAILABLE, toolKey } from '../integrations/read-tool.js'
 import { previewCommand } from '../learn/success.js'
 import { baselineProvenance } from '../plan/prd-fields.js'
 import { withFailureOutput } from '../shared/evidence.js'
 import { requireHeard } from '../shared/heard.js'
 import { runCommand } from '../shared/process.js'
 import type {
+  LegacyMetricReport,
   MetricBaseline,
   MetricDefinition,
   MetricReport,
   MetricWhen,
   RunEvent,
+  ToolMetricReport,
 } from '../state/events.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRun } from '../state/store.js'
 import { type MetricScope, metricName, plannedMetrics } from './plan.js'
 import { meetsTarget, metricValue, relativeChange } from './value.js'
 
-type Observation = Pick<
-  MetricReport,
-  'value' | 'unit' | 'state' | 'channel' | 'evidence' | 'detail'
->
+type ObservationFields = 'value' | 'unit' | 'state' | 'channel' | 'evidence' | 'detail'
+type Observation =
+  | Pick<LegacyMetricReport, ObservationFields>
+  | Pick<ToolMetricReport, ObservationFields | 'call'>
 export interface ReadingOptions {
   when: MetricWhen
   cwd: string
   env: NodeJS.ProcessEnv
   refresh?: boolean
-  preview?: { site: string; origin: string }
+  period?: string
+  preview?: { site: string; origin: string; toolOrigin?: string }
   declaration?: { metric: string; value: string }
   redefine?: { metric: string; note: string }
 }
 
 const definitionEvents = (events: RunEvent[]) =>
-  events.filter((event) => event.type === 'metric.defined')
-const readings = (events: RunEvent[]) => events.filter((event) => event.type === 'metric.read')
+  events.filter((event) => event.type === 'metric.defined' || event.type === 'metric.tool-defined')
+const readings = (events: RunEvent[]) =>
+  events.filter((event) => event.type === 'metric.read' || event.type === 'metric.tool-read')
 
 function comparable(a: MetricDefinition, b: MetricDefinition): boolean {
   return (
     a.binding.point === b.binding.point &&
     a.binding.channel === b.binding.channel &&
     a.binding.source === b.binding.source &&
+    (a.binding.channel !== 'client-tool' ||
+      (b.binding.channel === 'client-tool' &&
+        a.binding.tool.args === b.binding.tool.args &&
+        a.binding.tool.value === b.binding.tool.value)) &&
     a.window === b.window &&
     a.closingRule === b.closingRule
   )
@@ -59,12 +69,15 @@ function latestBaseline(definition: MetricDefinition, events: RunEvent[]): Metri
   let latest: MetricBaseline | null = null
   let current: MetricDefinition | undefined
   for (const event of events) {
-    if (event.type === 'metric.defined' && event.definition.metric === definition.metric) {
+    if (
+      (event.type === 'metric.defined' || event.type === 'metric.tool-defined') &&
+      event.definition.metric === definition.metric
+    ) {
       if (current && !comparable(current, event.definition)) latest = null
       current = event.definition
     }
     if (
-      event.type === 'metric.read' &&
+      (event.type === 'metric.read' || event.type === 'metric.tool-read') &&
       event.report.metric === definition.metric &&
       event.report.when === 'baseline'
     )
@@ -90,21 +103,25 @@ function baselineOf(
     state === 'value'
       ? observation.evidence === 'declared by the person'
         ? 'declared by the person'
-        : `measured ${at.slice(0, 10)} · ${channel}`
+        : `measured ${at.slice(0, 10)} · ${displayChannel(channel)}`
       : state === 'waiting' && previous
         ? previous.provenance
-        : `${state} · ${channel}`
+        : `${state} · ${displayChannel(channel)}`
   return { value, ...(unit ? { unit } : {}), provenance }
 }
 
-function personReading(definition: MetricDefinition, value: string | undefined): Observation {
+function personReading(
+  definition: MetricDefinition,
+  value: string | undefined,
+  detail = definition.binding.source,
+): Observation {
   if (value === undefined)
     return {
       value: null,
       state: 'waiting',
       channel: 'person',
       evidence: 'unavailable',
-      detail: definition.binding.source,
+      detail,
     }
   const parsed = metricValue(value)
   if (!parsed && value.trim().toLowerCase() !== 'no data')
@@ -125,7 +142,10 @@ function personReading(definition: MetricDefinition, value: string | undefined):
 async function observe(
   definition: MetricDefinition,
   options: ReadingOptions,
-  value?: string,
+  scope: MetricScope,
+  history: RunEvent[],
+  key: string,
+  previousRead?: string,
 ): Promise<Observation> {
   const { channel, source } = definition.binding
   const label = definition.plannedBaseline && baselineProvenance(definition.plannedBaseline)
@@ -134,7 +154,42 @@ async function observe(
     (label === 'none by construction' || label === 'not instrumented')
   )
     return { value: null, state: 'not run', channel, evidence: 'unavailable', detail: label }
+  const value = options.declaration?.value
   if (channel === 'person') return personReading(definition, value)
+  if (channel === 'client-tool') {
+    const binding = atToolOrigin(definition.binding, options)
+    if (!binding)
+      return {
+        value: null,
+        channel,
+        state: 'not run',
+        evidence: 'unavailable',
+        detail: 'the tool arguments do not use the site origin',
+      }
+    const observation = readTool(
+      scope,
+      binding,
+      key,
+      options.env,
+      history,
+      options.refresh && previousRead ? Date.parse(previousRead) : 0,
+    )
+    if (!observation) return personReading(definition, value, TOOL_UNAVAILABLE)
+    if (value !== undefined)
+      throw new CliError(
+        `${definition.metric} is bound to the client tool.`,
+        EXIT.refused,
+        'use its recorded result.',
+      )
+    return {
+      value: null,
+      ...observation.value,
+      channel,
+      state: observation.value ? 'value' : 'no data',
+      evidence: 'observed',
+      call: observation.call,
+    }
+  }
   const command = options.preview
     ? previewCommand(source, options.preview.site, options.preview.origin)
     : source
@@ -170,6 +225,19 @@ async function observe(
     channel,
     evidence: 'observed',
   }
+}
+
+function atToolOrigin(
+  binding: ClientToolBinding,
+  options: ReadingOptions,
+): ClientToolBinding | null {
+  if (!options.preview) return binding
+  const args = previewCommand(
+    binding.tool.args,
+    options.preview.site,
+    options.preview.toolOrigin ?? options.preview.origin,
+  )
+  return args === null ? null : { ...binding, tool: { ...binding.tool, args } }
 }
 
 /** An initiative uses the production baseline already read by a slice for the same definition. */
@@ -231,16 +299,29 @@ export async function readMetrics(
     const definition = options.redefine
       ? candidate
       : (pinned?.definition ?? earlier?.definition ?? candidate)
-    if (options.declaration && definition.binding.channel !== 'person')
+    if (options.declaration && definition.binding.channel === 'command')
       throw new CliError(
         `${definition.metric} is bound to ${definition.binding.channel}.`,
         EXIT.refused,
         'run its bound channel to read the metric.',
       )
+    const key =
+      definition.binding.channel === 'client-tool'
+        ? toolKey(
+            definition.binding,
+            JSON.stringify([
+              options.when,
+              options.preview?.toolOrigin ?? options.preview?.origin,
+              options.period ?? '',
+              options.redefine?.note ?? pinned?.note ?? '',
+            ]),
+          )
+        : ''
     const old = readings(history)
       .reverse()
       .find(
-        ({ report, at }) =>
+        ({ report, at, ...event }) =>
+          (event.type !== 'metric.tool-read' || event.key === key) &&
           report.metric === definition.metric &&
           report.when === options.when &&
           (!pinned || at >= pinned.at),
@@ -250,8 +331,8 @@ export async function readMetrics(
       !options.declaration &&
       !options.redefine &&
       ((options.when === 'baseline' && !options.refresh) ||
-        (definition.binding.channel === 'person' &&
-          old.report.evidence === 'declared by the person'))
+        (old.type === 'metric.tool-read' && !options.refresh) ||
+        (old.report.channel === 'person' && old.report.evidence === 'declared by the person'))
     ) {
       reports.push(old.report)
       continue
@@ -267,13 +348,22 @@ export async function readMetrics(
         : (prior ?? plannedBaseline(definition.plannedBaseline))
     // Validate a supplied value before any event is written. A bad declaration cannot pin a definition.
     if (options.declaration) personReading(definition, options.declaration.value)
-    if (!pinned || options.redefine)
+    const note = options.redefine ? { note: options.redefine.note } : {}
+    const { binding } = definition
+    if ((!pinned || options.redefine) && binding.channel !== 'client-tool')
       appendEvent(store, run.id, root, {
         type: 'metric.defined',
-        definition,
-        ...(options.redefine ? { note: options.redefine.note } : {}),
+        definition: { ...definition, binding },
+        ...note,
       })
-    const observation = await observe(definition, options, options.declaration?.value)
+    const observation = await observe(definition, options, scope, history, key, old?.at)
+    // The pending tool request can span turns. Pin its definition when a reading can be recorded.
+    if ((!pinned || options.redefine) && binding.channel === 'client-tool')
+      appendEvent(store, run.id, root, {
+        type: 'metric.tool-defined',
+        definition: { ...definition, binding },
+        ...note,
+      })
     const now = new Date()
     const baseline =
       options.when === 'baseline' ? baselineOf(observation, before, now.toISOString()) : before
@@ -287,11 +377,30 @@ export async function readMetrics(
       met:
         options.when === 'baseline' ? null : meetsTarget(observation, baseline, definition.target),
     }
-    appendEvent(store, run.id, root, { type: 'metric.read', report }, now)
+    if (report.channel === 'client-tool')
+      appendEvent(store, run.id, root, { type: 'metric.tool-read', report, key }, now)
+    else appendEvent(store, run.id, root, { type: 'metric.read', report }, now)
     reports.push(report)
   }
   return reports
 }
+
+// Keep the published metric fields compatible while exposing native tool observations as well.
+export function metricOutput(reports: readonly MetricReport[]) {
+  const metrics = reports.filter(
+    (report): report is LegacyMetricReport => report.channel !== 'client-tool',
+  )
+  const toolMetrics = reports.filter(
+    (report): report is ToolMetricReport => report.channel === 'client-tool',
+  )
+  return {
+    ...(metrics.length ? { metrics } : {}),
+    ...(toolMetrics.length ? { toolMetrics } : {}),
+  }
+}
+
+const displayChannel = (channel: MetricReport['channel']) =>
+  channel === 'client-tool' ? 'client tool' : channel
 
 const displayValue = (value: number | null, unit?: string) =>
   value === null ? 'unavailable' : `${value}${unit === '%' ? '%' : unit ? ` ${unit}` : ''}`
@@ -315,7 +424,7 @@ export function metricLines(reports: readonly MetricReport[]): string[] {
       const before = baseline
         ? `${displayValue(baseline.value, baseline.unit)} before (${baseline.provenance})`
         : 'baseline unavailable'
-      const latest = `${state === 'value' ? displayValue(value, unit) : state} ${when === 'preview' ? 'on preview' : 'now'} (${evidence} · ${channel})`
+      const latest = `${state === 'value' ? displayValue(value, unit) : state} ${when === 'preview' ? 'on preview' : 'now'} (${evidence} · ${displayChannel(channel)})`
       const comparison =
         change === null ? '' : `, ${change < 0 ? '' : '+'}${Number(change.toPrecision(4))}%`
       const outcome = target
