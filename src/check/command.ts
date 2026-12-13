@@ -5,6 +5,7 @@ import { CliError, EXIT, formatError, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { mainRoot, repoRoot } from '../shared/git.js'
+import { missingChecks, readConfig } from './config.js'
 import { type Detection, detectChecks } from './detect.js'
 import { type CheckReport, checkPassed, runChecks } from './run.js'
 
@@ -28,6 +29,26 @@ export function requireRoot(cwd: string): string {
       'ask the person which repository to work in.',
     )
   return root
+}
+
+/** Config and checks follow the files being built, even though runs share a repository identity. */
+export function requireCheckout(cwd: string): string {
+  return repoRoot(cwd) ?? requireRoot(cwd)
+}
+
+export function warnMissingChecks(io: Io, root: string, work: string, slug?: string): void {
+  if (root === work) return
+  let names: string[]
+  try {
+    names = missingChecks(readConfig(root), readConfig(work)).map(({ name }) => name)
+  } catch {
+    // The local check reports an invalid config itself. The primary checkout may have edits.
+    return
+  }
+  if (names.length)
+    io.err(
+      `The worktree is missing configured checks from the main checkout: ${names.join(', ')}. Run wl config copy-checks${slug ? ` --for ${slug}` : ''}.`,
+    )
 }
 
 export function detectOrRefuse(root: string): Detection {
@@ -141,14 +162,18 @@ export const checkCommand: Command = {
     if (values.for)
       return (await import('../build/attempts.js')).checkForBuild(values.for, values, io)
     const root = requireRoot(io.cwd)
+    const work = repoRoot(io.cwd) ?? root
+    warnMissingChecks(io, root, work)
     if (values.list) {
-      const detection = detectOrRefuse(root)
+      const detection = detectOrRefuse(work)
       if (values.json) printJson(io, 'wholeloop/check-list@1', { ...detection })
       else io.out(detection.checks.map((check) => `${check.name}: ${check.command}`).join('\n'))
       return EXIT.ok
     }
     // Plain wl check runs where it is called: a build's worktree is checked as it stands.
-    const report = await runRepositoryChecks(repoRoot(io.cwd) ?? root, values, io)
+    if (work !== root)
+      await (await import('../build/attempts.js')).setupCurrentBuild(io, root, work)
+    const report = await runRepositoryChecks(work, values, io)
     if (values.json) printJson(io, 'wholeloop/check@1', reportJson(report))
     else io.out(formatReport(report))
     return report.passed ? EXIT.ok : EXIT.negative

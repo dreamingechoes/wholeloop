@@ -1,11 +1,12 @@
 // Apply is an explicit write. Detect and doctor only describe candidates and what revealed them.
-import { requireRoot } from '../check/command.js'
+import { requireCheckout } from '../check/command.js'
 import { CONFIG_PATH, readConfig, writeConfig } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { adapterContext } from '../install/context.js'
+import { repoRoot } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { readUserConfig, writeUserConfig } from '../state/store.js'
 import { type Binding, bindingsIn, resolveBindings, withBinding } from './bindings.js'
@@ -20,7 +21,7 @@ export function applyRecipe(args: string[], io: Io): number {
     positionals: [name, ...extra],
   } = parse(args, { user: { type: 'boolean' }, json: { type: 'boolean' } }, APPLY, true)
   if (!name || extra.length) throw usageError('Name one recipe.', APPLY)
-  const root = values.user ? adapterContext(io).root : requireRoot(io.cwd)
+  const root = values.user ? repoRoot(io.cwd) : requireCheckout(io.cwd)
   const store = storeRoot(io.env)
   const repo = root ? readConfig(root) : null
   let config = values.user ? readUserConfig(store) : repo
@@ -69,8 +70,8 @@ export function applyRecipe(args: string[], io: Io): number {
 
 export function detectRecipeCommand(args: string[], io: Io): number {
   const { values } = parse(args, { json: { type: 'boolean' } }, DETECT)
-  const ctx = adapterContext(io)
-  const root = ctx.root ?? requireRoot(io.cwd)
+  const root = requireCheckout(io.cwd)
+  const ctx = { ...adapterContext(io), root }
   const detected = detectRecipes(ctx, resolveBindings(root, storeRoot(io.env)))
   if (values.json) printJson(io, 'wholeloop/config-detect@1', detected)
   else

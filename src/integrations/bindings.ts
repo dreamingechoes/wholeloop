@@ -21,6 +21,7 @@ export function bindingFor(
   source: string,
   tool?: ToolReading,
   change?: string,
+  value?: string,
 ): Binding | string {
   const match = /^(metric|flag|comms)\.(.+)$/.exec(point)
   if (!(FILE_POINTS as readonly string[]).includes(point) && !NAME.test(match?.[2] ?? ''))
@@ -33,6 +34,13 @@ export function bindingFor(
   const template = change === undefined ? {} : { change: change.trim() }
   if (channel === 'tool') channel = 'client-tool'
   if (tool && channel !== 'client-tool') return '--args and --value belong to the tool channel.'
+  if (
+    value !== undefined &&
+    (channel !== 'command' ||
+      !['metric', 'flag'].includes(match?.[1] ?? '') ||
+      !validSelector(value))
+  )
+    return 'A command metric or flag takes --value as a path such as $.count or a pattern starting with re:.'
   if (channel === 'none')
     return source.trim()
       ? 'The none channel takes no source.'
@@ -58,7 +66,13 @@ export function bindingFor(
       ...template,
     }
   }
-  return { point, channel, source: source.trim(), ...template }
+  return {
+    point,
+    channel,
+    source: source.trim(),
+    ...template,
+    ...(value === undefined ? {} : { value }),
+  }
 }
 
 export function bindingsIn(config: Config | null): Binding[] {
@@ -82,6 +96,7 @@ export function bindingsIn(config: Config | null): Binding[] {
         : typeof entry.change === 'string'
           ? entry.change
           : '',
+      entry?.value === undefined ? undefined : typeof entry.value === 'string' ? entry.value : '',
     )
     if (typeof binding === 'string') throw new Error(`${point}: ${binding}`)
     return binding

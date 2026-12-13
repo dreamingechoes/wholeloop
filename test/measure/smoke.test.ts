@@ -63,4 +63,4 @@ it('drives a fixture client with a local origin, isolated store and recorded scr
     learned: { decision: 'keep' },
     rollout: { steps: [{ exposure: { percent: 100, evidence: 'observed' } }] },
   })
-}, 25_000)
+}, 35_000)

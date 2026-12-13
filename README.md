@@ -360,7 +360,7 @@ to change an effective binding for yourself. `wl config show` lists the effectiv
 
 | Point | What its source needs |
 | --- | --- |
-| `metric.<name>` | A command whose last line is a number with an optional unit, or where the person reads it |
+| `metric.<name>` | A command or client tool that reads a number with an optional unit, or where the person reads it |
 | `flag.<name>` | A reader for exposure and, when available, the team's way to prepare a change |
 | `comms.<audience>` | Where the team prepares a message for that audience |
 | `prd.import`, `prd.publish` | Where a document is read or prepared for publication |
@@ -372,7 +372,7 @@ binding stores the declaration. Each step uses the channels it can verify.
 
 The shipped examples read a page size with `curl` and `WHOLELOOP_PAGE_URL`, a seven-day
 PostHog signup count with `POSTHOG_HOST` and `POSTHOG_PROJECT_ID`, and the `checkout` flag's
-percentage of actors through Flipper in a Rails app. The analytics command reads
+percentage of actors through Flipper in a Rails app using a `re:` selector. The analytics command reads
 `POSTHOG_API_KEY` from its environment. Keep credential values in the existing login, keyring
 or environment. Recipe files contain command and tool names, with environment references when
 needed.
@@ -421,9 +421,9 @@ while the change is still unmerged. To supply a value when the channel is the pe
 current value after release. Baselines planned as `none by construction` or `not instrumented`
 keep that provenance. On a rehearsal, a command that names the site reads the preview instead.
 
-The first reading pins the channel, its source, the window and closing rule. To replace the
+The first reading pins the channel, its source and value selector, the window and closing rule. To replace the
 definition after an intentional edit, use `wl learn <slug> --redefine <name> --note "<why>"`.
-Add `--baseline` before merge to read a new baseline. A changed source, window or closing rule
+Add `--baseline` before merge to read a new baseline. A changed source, selector, window or closing rule
 makes the previous baseline unavailable for comparison. `wl learn` and `wl status --json` show
 the latest reading, baseline, target and evidence label.
 
@@ -433,7 +433,8 @@ the latest reading, baseline, target and evidence label.
 wl config bind metric.signups tool "analytics.read_count" --args '{"scope":"production"}' --value '$.count'
 ```
 
-The same read options apply to `flag.<name>`. Use a path such as `$.results[0].count` for JSON,
+The same `--value` option applies to command readers and to `flag.<name>`. Without a selector,
+a command reads its last result line. Use a path such as `$.results[0].count` for JSON,
 or a pattern such as `re:Signups: (\d+)` for a text result. The first capture, or the whole
 match when there is no capture, supplies the number and optional unit. Tool arguments describe
 the read. Authentication stays with the client and the MCP server.
@@ -492,6 +493,10 @@ advances when `--applied` reads the prepared exposure back. If the person reads 
 `wl rollout` reports the difference first. With the person's decision, `--decision adopt --note`
 records an approved exposure that is already applied, or `--decision restore --note` prepares
 the change back to the recorded exposure.
+
+When a merged initiative slice has a Success command reading an unbound flag, `wl rollout`
+prints a `wl config bind` command with that reader and a change template. If the person prefers
+to report exposure, record their decline with `--decline-binding --note "<why>"`.
 
 Record a delivered draft with `wl rollout <slug> --sent <audience> --note "<where and when>"`.
 A binding for `comms.<audience>` can name a repository skill that helps prepare the draft.
@@ -595,6 +600,15 @@ uncommitted change, each branch carries that commit: `wl build start` and the pu
 the other branch, and whichever merges second takes it in with nothing to resolve.
 `wl check --list --for <slug>`
 lists a build's checks and its criterion commands without running them or spending an attempt.
+Inside a build worktree, `wl config` reads and writes that checkout's config. The build commits
+those edits with its other changes. `wl check` warns when checks from the main checkout are
+missing. Run `wl config copy-checks` from the worktree or `wl config copy-checks --for <slug>`
+from the main checkout to bring in the missing names and keep the worktree's own commands.
+
+A dependency needs only the manifest edit. The next `wl build start` or `wl check` for that
+worktree reruns setup when its dependency files change, before a check attempt. Detected setup
+refreshes the lockfile after a manifest-only dependency edit. Commit the resulting lockfile with
+the manifest.
 
 ## Settings
 

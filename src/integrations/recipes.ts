@@ -47,7 +47,7 @@ function parseRecipe(raw: unknown): Recipe {
   only(data, ['bindings', 'detect'])
   for (const entry of Object.values(object(data.bindings))) {
     const binding = object(entry)
-    only(binding, ['channel', 'source', 'tool', 'change'])
+    only(binding, ['channel', 'source', 'tool', 'change', 'value'])
     if (binding.tool !== undefined) only(object(binding.tool), ['args', 'value'])
   }
   const bindings = bindingsIn(data)

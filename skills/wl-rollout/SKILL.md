@@ -16,7 +16,8 @@ a code-execution tool, a check script, a subagent, a web API or another `wl` cal
 When `wl` refuses, show its message and `Next:` line, then do what that line says or ask.
 
 1. Run `wl rollout <slug>`. Show the exposure and how it was read, the current step,
-   the entry and exit criteria, rollback rules and guardrails. If `wl` requests a
+   the entry and exit criteria, rollback rules and guardrails. Offer a printed flag binding before
+   asking for exposure. If the person declines, record it with the command shown. If `wl` requests a
    client-tool reading, make the exact call it prints and repeat its command. If the
    person reads the flag, ask for the exposure and record it with
    `wl rollout <slug> --exposure <percent>`. Record their criterion with the printed

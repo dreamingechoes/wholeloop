@@ -4,7 +4,12 @@ import { boolean, literal, nullable, number, object, oneOf, optional, string } f
 import { clientSession } from './shared.js'
 
 export const metricChannel = oneOf('command', 'person')
-export const metricBinding = object({ point: string, channel: metricChannel, source: string })
+export const metricBinding = object({
+  point: string,
+  channel: metricChannel,
+  source: string,
+  value: optional(string),
+})
 const definitionFields = {
   metric: string,
   target: string,

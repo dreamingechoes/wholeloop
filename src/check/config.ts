@@ -43,6 +43,12 @@ export function configuredChecks(config: Config | null): Check[] | null {
   })
 }
 
+/** Copy only missing names so the worktree can keep deliberate changes to existing checks. */
+export function missingChecks(primary: Config | null, local: Config | null): Check[] {
+  const present = new Set((configuredChecks(local) ?? []).map(({ name }) => name))
+  return (configuredChecks(primary) ?? []).filter(({ name }) => !present.has(name))
+}
+
 /**
  * The config with one check added, or replaced when `replace` is set. Pure, so every rule is
  * tested without touching the disk. Returns a problem instead of a config when it cannot apply.

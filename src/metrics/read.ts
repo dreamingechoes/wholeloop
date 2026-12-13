@@ -3,7 +3,7 @@
 import { CliError, EXIT } from '../cli/errors.js'
 import type { ClientToolBinding } from '../integrations/bindings.js'
 import { readTool, TOOL_UNAVAILABLE, toolKey } from '../integrations/read-tool.js'
-import { toolArguments } from '../integrations/tool-value.js'
+import { commandValue, toolArguments } from '../integrations/tool-value.js'
 import { previewCommand } from '../learn/success.js'
 import { baselineProvenance } from '../plan/prd-fields.js'
 import { withFailureOutput } from '../shared/evidence.js'
@@ -50,6 +50,8 @@ function comparable(a: MetricDefinition, b: MetricDefinition): boolean {
     a.binding.point === b.binding.point &&
     a.binding.channel === b.binding.channel &&
     a.binding.source === b.binding.source &&
+    (a.binding.channel !== 'command' ||
+      (b.binding.channel === 'command' && a.binding.value === b.binding.value)) &&
     (a.binding.channel !== 'client-tool' ||
       (b.binding.channel === 'client-tool' &&
         a.binding.tool.args === b.binding.tool.args &&
@@ -212,6 +214,7 @@ async function observe(
     }
   const result = await runCommand(command, {
     cwd: options.cwd,
+    captureStdout: definition.binding.value !== undefined,
     env: {
       ...options.env,
       ...(options.window
@@ -239,7 +242,7 @@ async function observe(
         result.output,
       ),
     }
-  const parsed = metricValue(result.output.trimEnd().split('\n').at(-1) ?? '')
+  const parsed = commandValue(result.stdout ?? result.output, definition.binding.value)
   return {
     value: null,
     ...parsed,

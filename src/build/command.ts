@@ -52,10 +52,11 @@ import { commitMessage, plain, subjectProblem } from './message.js'
 import { clearPreparation } from './preparation.js'
 import { REMOVE_USAGE, remove } from './remove.js'
 import { settingsCommitMessage } from './settings-commit.js'
+import { prepareBuildSetup } from './setup.js'
 import { sharedSettings } from './shared-settings.js'
 import { commitTree, workingTree } from './tree.js'
 import { mergeBase, merging, refuseUnresolved } from './update.js'
-import { openWorktree, type Prepared, prepareWorktree, worktreePath } from './worktree.js'
+import { openWorktree, type Prepared, prepareWorktreeLinks, worktreePath } from './worktree.js'
 
 const START_USAGE = 'wl build start <slug> [--limit <n>] [--recheck-base] [--update]'
 const NOTE_USAGE = 'wl build note <slug> "<cause>"'
@@ -242,12 +243,12 @@ async function start(args: string[], io: Io): Promise<number> {
 }
 
 /** wl build start --update (#247): the base merged into the build, to check and commit. */
-function startUpdate(
+async function startUpdate(
   context: RunContext,
   { reopening, limit }: { reopening: boolean; limit: number },
   json: boolean,
   io: Io,
-): number {
+): Promise<number> {
   const { root, store, run, work } = context
   if (!run.branch || !(reopening || run.phase === 'building'))
     throw new CliError(
@@ -264,6 +265,10 @@ function startUpdate(
       base: update.base,
       conflicts: update.conflicts,
     })
+  }
+  if (work !== root && !update.conflicts.length) {
+    const setup = await prepareBuildSetup(context, configOrNull(work), io.env)
+    if (setup) io.err(`Setup: ${setup.command} (${setup.seconds}s).`)
   }
   if (json)
     printJson(io, 'wholeloop/build-update@1', {
@@ -340,9 +345,14 @@ async function startInWorktree(
   const inside: RunContext = { ...context, work }
   try {
     // A worktree made now, new or again for a follow-up, needs what git does not track (#158).
-    const prepared = existed ? null : await prepareWorktree(root, work, configOrNull(root), io.env)
     const declaresChecks = !run.branch && uncommittedPaths(root).includes(CONFIG_PATH)
     if (declaresChecks) copyFileSync(configFile(root), configFile(work))
+    const configInWorktree = configOrNull(work)
+    const links = existed
+      ? { linked: [], skipped: [] }
+      : prepareWorktreeLinks(root, work, configInWorktree)
+    const setup = await prepareBuildSetup(inside, configInWorktree, io.env, !existed)
+    const prepared = !existed || setup ? { ...links, setup } : null
     const checks = detectOrRefuse(work).checks
     // A resumed build already checked its base when it started.
     const baseCheck = run.branch ? null : await checkBase(inside, checks, io, recheck)

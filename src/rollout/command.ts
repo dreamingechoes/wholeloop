@@ -15,6 +15,7 @@ import { requireHeard } from '../shared/heard.js'
 import type { RunEvent } from '../state/events.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, newRunId, readRun } from '../state/store.js'
+import { proposeFlagBinding } from './binding-proposal.js'
 import { criteriaFor, preventsWidening } from './criteria.js'
 import { flagChange, percentOf, readExposure } from './exposure.js'
 import { ROLLOUT_NOTES, rolloutNotes } from './notes.js'
@@ -29,7 +30,7 @@ import {
 } from './state.js'
 
 const USAGE =
-  'wl rollout <slug> [--exposure <percent> | --decision widen|hold|rollback|adopt|restore --note "<why>" | --applied [--exposure <percent>] | --sent <audience> --note "<where and when>"] [--json]'
+  'wl rollout <slug> [--exposure <percent> | --decision widen|hold|rollback|adopt|restore --note "<why>" | --applied [--exposure <percent>] | --sent <audience> --note "<where and when>" | --decline-binding --note "<why>"] [--json]'
 const DECISIONS = ['widen', 'hold', 'rollback', 'adopt', 'restore'] as const
 const MEASUREMENT_EVENTS = new Set<RunEvent['type']>([
   'metric.defined',
@@ -38,8 +39,29 @@ const MEASUREMENT_EVENTS = new Set<RunEvent['type']>([
   'metric.tool-read',
 ])
 
-function response(io: Io, slug: string, run: string, state: RolloutState, json?: boolean) {
-  if (json) printJson(io, 'wholeloop/rollout@1', { run, slug, rollout: state })
+function response(
+  io: Io,
+  slug: string,
+  run: string,
+  state: RolloutState,
+  json?: boolean,
+  proposal?: NonNullable<ReturnType<typeof proposeFlagBinding>>,
+) {
+  if (json)
+    printJson(io, 'wholeloop/rollout@1', {
+      run,
+      slug,
+      rollout: state,
+      ...(proposal ? { bindingProposal: proposal } : {}),
+    })
+  else if (proposal)
+    io.out(
+      [
+        `The merged slice ${proposal.slice} has a Success command reading ${state.flag}.`,
+        proposal.command,
+        `Next: offer the binding, or record the person's decline with wl rollout ${slug} --decline-binding --note "<why>".`,
+      ].join('\n'),
+    )
   else
     io.out(
       [
@@ -142,6 +164,7 @@ export const rolloutCommand: Command = {
         applied: { type: 'boolean' },
         exposure: { type: 'string' },
         sent: { type: 'string' },
+        'decline-binding': { type: 'boolean' },
         json: { type: 'boolean' },
       },
       USAGE,
@@ -149,14 +172,16 @@ export const rolloutCommand: Command = {
     )
     const note = values.note?.trim()
     const decision = values.decision as (typeof DECISIONS)[number] | undefined
+    const decline = values['decline-binding'] === true
     const declared = percentOf(values.exposure)
     if (
       extra.length ||
       (decision !== undefined && !DECISIONS.includes(decision)) ||
       (values.exposure !== undefined && declared === null) ||
-      [decision !== undefined, values.applied === true, values.sent !== undefined].filter(Boolean)
-        .length > 1 ||
-      Boolean(decision || values.sent) !== Boolean(note) ||
+      [decision !== undefined, values.applied === true, values.sent !== undefined, decline].filter(
+        Boolean,
+      ).length > 1 ||
+      Boolean(decision || values.sent || decline) !== Boolean(note) ||
       (((decision && decision !== 'adopt' && decision !== 'restore') || values.sent) &&
         declared !== null)
     )
@@ -191,12 +216,29 @@ export const rolloutCommand: Command = {
           ? 'record the merges of the initiative slices.'
           : `run wl release ${run.slug} after merging.`,
       )
-    const state = run.rollout ?? startingRollout(rollout.flag)
+    let state = run.rollout ?? startingRollout(rollout.flag)
     const history = readRun(store, run.id)
     const bindings = resolveBindings(root, store)
     const binding = bindings.find(({ point }) => point === rollout.flag)
+    const proposal =
+      !binding && !state.bindingDeclined ? proposeFlagBinding(context, rollout.flag) : null
+    if (proposal && !decline && !values.applied && values.sent === undefined) {
+      if (decision || declared !== null)
+        throw new CliError(
+          'A merged slice already reads this flag.',
+          EXIT.refused,
+          `run wl rollout ${run.slug} to review the binding with the person.`,
+        )
+      return response(io, run.slug, run.id, state, values.json, proposal)
+    }
+    if (decline && !proposal)
+      throw new CliError(
+        'There is no flag binding to decline.',
+        EXIT.refused,
+        `run wl rollout ${run.slug}.`,
+      )
     const heard =
-      decision || values.sent
+      decision || values.sent || decline
         ? requireHeard(
             history.filter(({ type }) => !MEASUREMENT_EVENTS.has(type)),
             root,
@@ -229,6 +271,11 @@ export const rolloutCommand: Command = {
     const finish = (next: RolloutState) => {
       record(next)
       return response(io, run.slug, run.id, next, values.json)
+    }
+
+    if (decline && note) {
+      state = { ...state, bindingDeclined: note }
+      if (declared === null) return finish(state)
     }
 
     if (values.sent !== undefined) {

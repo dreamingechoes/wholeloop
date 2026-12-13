@@ -93,6 +93,9 @@
           "required": ["recorded", "observed"],
           "additionalProperties": false
         },
+        "bindingDeclined": {
+          "type": "string"
+        },
         "criteria": {
           "type": "array",
           "items": {
@@ -382,6 +385,19 @@
         "steps",
         "sent"
       ],
+      "additionalProperties": false
+    },
+    "bindingProposal": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "slice": {
+          "type": "string"
+        }
+      },
+      "required": ["command", "slice"],
       "additionalProperties": false
     }
   },

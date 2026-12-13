@@ -1,0 +1,148 @@
+// Build setup is proof for a set of dependency files, separate from a check attempt.
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { type Config, SETUP_BY_LOCKFILE, setupCommand } from '../check/config.js'
+import { CliError, EXIT } from '../cli/errors.js'
+import { uncommittedPaths } from '../shared/git.js'
+import { runCommand } from '../shared/process.js'
+import { appendEvent, readRun } from '../state/store.js'
+import type { RunContext } from './context.js'
+
+const MANIFESTS = [
+  'package.json',
+  'pnpm-workspace.yaml',
+  'Gemfile',
+  'mix.exs',
+  'pyproject.toml',
+  'go.mod',
+  'Cargo.toml',
+]
+const LOCKS = [
+  ...SETUP_BY_LOCKFILE.map(([name]) => name),
+  'uv.lock',
+  'poetry.lock',
+  'go.sum',
+  'Cargo.lock',
+]
+const UPDATE_LOCK: Record<string, string> = {
+  'package-lock.json': 'npm install',
+  'pnpm-lock.yaml': 'pnpm install --no-frozen-lockfile',
+  'yarn.lock': 'YARN_ENABLE_IMMUTABLE_INSTALLS=false yarn install',
+}
+const TIMEOUT = 15 * 60 * 1000
+
+export interface SetupResult {
+  command: string
+  source: string
+  seconds: number
+}
+
+function fingerprint(dir: string, names: string[]): string {
+  const hash = createHash('sha256')
+  for (const name of names) {
+    const path = join(dir, name)
+    if (existsSync(path)) hash.update(name).update('\0').update(readFileSync(path)).update('\0')
+  }
+  return hash.digest('hex')
+}
+
+export async function prepareBuildSetup(
+  { root, store, run, work }: RunContext,
+  config: Config | null,
+  env: NodeJS.ProcessEnv,
+  fresh = false,
+): Promise<SetupResult | null> {
+  const configured = setupCommand(config, (file) => existsSync(join(work, file)))
+  const command = configured?.command ?? null
+  const manifests = fingerprint(work, MANIFESTS)
+  const locks = fingerprint(work, LOCKS)
+  const previous = fresh
+    ? undefined
+    : [...readRun(store, run.id)].reverse().find((event) => event.type === 'build.setup')
+  if (
+    previous?.type === 'build.setup' &&
+    previous.command === command &&
+    previous.manifests === manifests &&
+    previous.locks === locks
+  )
+    return null
+
+  // A resolver must bring an unchanged lockfile up to date before a frozen install can use it.
+  // When the lockfile changed too, use the repository's normal command against what it pins.
+  const edits = !fresh && !previous ? uncommittedPaths(work) : []
+  const manifestChanged =
+    previous?.type === 'build.setup'
+      ? previous.manifests !== manifests
+      : MANIFESTS.some((file) => edits.includes(file))
+  const lockChanged =
+    previous?.type === 'build.setup'
+      ? previous.locks !== locks
+      : LOCKS.some((file) => edits.includes(file))
+  const refresh =
+    configured && manifestChanged && !lockChanged ? UPDATE_LOCK[configured.source] : undefined
+  const setup = configured
+    ? { ...configured, command: refresh ?? configured.command }
+    : manifestChanged && (config?.setup === undefined || config.setup === 'detect') && usesNpm(work)
+      ? { source: 'package.json', command: 'npm install' }
+      : null
+  let result: SetupResult | null = null
+  if (setup) {
+    const declaredNpmCi = setup.source === 'declared' && /^npm ci(?:\s|$)/.test(setup.command)
+    const commands =
+      declaredNpmCi && manifestChanged && !lockChanged
+        ? ['npm install --package-lock-only', setup.command]
+        : [setup.command]
+    let ms = 0
+    for (const command of commands) {
+      const installed = await runCommand(command, { cwd: work, env, timeoutMs: TIMEOUT })
+      if (installed.exitCode !== 0 || installed.timedOut)
+        throw new CliError(
+          [
+            `Setup failed in the build's worktree: ${command} ${installed.timedOut ? 'timed out' : `exited with ${installed.exitCode}`}.`,
+            installed.output.trimEnd().split('\n').slice(-20).join('\n'),
+          ]
+            .filter(Boolean)
+            .join('\n'),
+          EXIT.refused,
+          'ask the person for the command that installs what the checks need, then run wl config set setup "<command>", or wl config set setup none.',
+        )
+      ms += installed.durationMs
+    }
+    result = { ...setup, seconds: Math.round(ms / 1000) }
+  }
+  if (fingerprint(work, MANIFESTS) !== manifests)
+    throw new CliError(
+      'A manifest changed during setup.',
+      EXIT.refused,
+      'run the command again with the current manifest.',
+    )
+  // A resolver may have written the lockfile that the next attempt should test and commit.
+  const after = setupCommand(config, (file) => existsSync(join(work, file)))
+  appendEvent(store, run.id, root, {
+    type: 'build.setup',
+    command: after?.command ?? null,
+    manifests,
+    locks: fingerprint(work, LOCKS),
+  })
+  return result
+}
+
+/** An existing project with no lockfile only needs an install once it declares dependencies. */
+function usesNpm(work: string): boolean {
+  try {
+    const pkg: unknown = JSON.parse(readFileSync(join(work, 'package.json'), 'utf8'))
+    if (!pkg || typeof pkg !== 'object') return false
+    const fields = pkg as Record<string, unknown>
+    if (typeof fields.packageManager === 'string' && !fields.packageManager.startsWith('npm@'))
+      return false
+    return ['dependencies', 'devDependencies', 'optionalDependencies'].some((key) => {
+      const dependencies = fields[key]
+      return (
+        dependencies && typeof dependencies === 'object' && Object.keys(dependencies).length > 0
+      )
+    })
+  } catch {
+    return false // The project's checks report an unreadable manifest.
+  }
+}

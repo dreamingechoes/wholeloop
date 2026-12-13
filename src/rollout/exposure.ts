@@ -4,7 +4,8 @@ import type { exposure } from '../contracts/rollout.js'
 import type { Value } from '../contracts/schema.js'
 import { type Binding, isToolBinding } from '../integrations/bindings.js'
 import { readTool, toolKey } from '../integrations/read-tool.js'
-import { metricValue } from '../metrics/value.js'
+import { commandValue } from '../integrations/tool-value.js'
+import { type MetricValue, metricValue } from '../metrics/value.js'
 import { withFailureOutput } from '../shared/evidence.js'
 import { requireHeard } from '../shared/heard.js'
 import { runCommand } from '../shared/process.js'
@@ -19,7 +20,10 @@ export const unknownExposure = (detail = 'Ask the person for the flag exposure.'
 })
 
 export function percentOf(text: string | undefined): number | null {
-  const reading = text === undefined ? null : metricValue(text)
+  return percent(text === undefined ? null : metricValue(text))
+}
+
+function percent(reading: MetricValue | null): number | null {
   return reading &&
     (!reading.unit || reading.unit === '%') &&
     reading.value >= 0 &&
@@ -47,6 +51,7 @@ export async function readExposure(
       )
     const result = await runCommand(binding.source, {
       cwd: root,
+      captureStdout: binding.value !== undefined,
       env: { ...env, NO_COLOR: '1', CI: '1' },
       timeoutMs: 120000,
     })
@@ -60,8 +65,12 @@ export async function readExposure(
           result.output,
         ),
       }
-    const percent = percentOf(result.output.trimEnd().split('\n').at(-1))
-    return { channel: 'command', percent, evidence: percent === null ? 'unavailable' : 'observed' }
+    const observed = percent(commandValue(result.stdout ?? result.output, binding.value))
+    return {
+      channel: 'command',
+      percent: observed,
+      evidence: observed === null ? 'unavailable' : 'observed',
+    }
   }
   if (binding && isToolBinding(binding)) {
     const reading = readTool(scope, binding, toolKey(binding, purpose), env, history)

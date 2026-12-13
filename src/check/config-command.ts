@@ -17,14 +17,15 @@ import {
 import { APPLY, applyRecipe, DETECT, detectRecipeCommand } from '../integrations/command.js'
 import { isMetricBinding } from '../metrics/bindings.js'
 import { branchName } from '../plan/naming.js'
-import { mainRoot, validBranchName } from '../shared/git.js'
+import { repoRoot, validBranchName } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { readUserConfig, writeUserConfig } from '../state/store.js'
-import { requireRoot } from './command.js'
+import { requireCheckout, requireRoot } from './command.js'
 import {
   CONFIG_PATH,
   type Config,
   configuredChecks,
+  missingChecks,
   readConfig,
   SETTING_KEYS,
   SETTINGS,
@@ -38,7 +39,8 @@ import {
 const ADD_CHECK = 'wl config add-check <name> "<command>" [--replace] [--json]'
 const SET = `wl config set <${SETTING_KEYS.join('|')}> <value> [--json]`
 const SHOW = 'wl config show [--json]'
-const BIND = `wl config bind <point> <channel> ["<source>"] [--args '<json>' --value "<path>"] [--change "<template>"] [--user] [--json]`
+const COPY = 'wl config copy-checks [--for <slug>] [--json]'
+const BIND = `wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--change "<template>"] [--user] [--json]`
 
 function current(root: string): Config | null {
   try {
@@ -102,8 +104,8 @@ function show(
         ? [
             'Bindings:',
             ...bindings.map(
-              ({ point, channel, source, change }) =>
-                `  ${point}: ${channel}${source ? ` · ${source}` : ''}${change ? ` · prepares ${change}` : ''}`,
+              ({ point, channel, source, change, value }) =>
+                `  ${point}: ${channel}${source ? ` · ${source}` : ''}${value ? ` · selects ${value}` : ''}${change ? ` · prepares ${change}` : ''}`,
             ),
             ...unbound.map((point) => `  ${point}: unbound`),
           ]
@@ -131,21 +133,24 @@ function bind(args: string[], io: Io): number {
   )
   if (!point || !channel || extra.length)
     throw usageError('Name the point, channel and source.', BIND)
+  if (channel === 'command' && values.args !== undefined)
+    throw usageError('--args belongs to the tool channel.', BIND)
+  const value = channel === 'command' ? values.value : undefined
   const tool =
-    values.args !== undefined || values.value !== undefined
+    channel !== 'command' && (values.args !== undefined || values.value !== undefined)
       ? { args: values.args ?? '', value: values.value ?? '' }
       : undefined
-  const binding = bindingFor(point, channel, source, tool, values.change)
+  const binding = bindingFor(point, channel, source, tool, values.change, value)
   if (typeof binding === 'string') throw usageError(binding, BIND)
   if (values.user) {
     const store = storeRoot(io.env)
     const user = readUserConfig(store)
     bindingsIn(user)
     writeUserConfig(store, withBinding(user, binding))
-    const root = mainRoot(io.cwd)
+    const root = repoRoot(io.cwd)
     return show(io, root, root ? current(root) : null, values.json)
   }
-  const root = requireRoot(io.cwd)
+  const root = requireCheckout(io.cwd)
   const config = withBinding(current(root), binding)
   writeConfig(root, config)
   return show(io, root, config, values.json)
@@ -161,7 +166,7 @@ async function addCheck(args: string[], io: Io): Promise<number> {
   const [name, command, ...extra] = positionals
   if (!name || command === undefined || extra.length)
     throw usageError('Name the check and quote its command.', ADD_CHECK)
-  const root = requireRoot(io.cwd)
+  const root = requireCheckout(io.cwd)
   const result = withCheck(current(root), { name, command }, values.replace === true)
   if ('problem' in result)
     throw new CliError(result.problem, EXIT.refused, `run it as ${ADD_CHECK}`)
@@ -175,7 +180,9 @@ async function addCheck(args: string[], io: Io): Promise<number> {
     [
       `Checks in ${CONFIG_PATH}:`,
       ...checks.map((check) => `  ${check.name}: ${check.command}`),
-      'wl build start commits this file on its own before the build when it is the only change.',
+      requireRoot(io.cwd) === root
+        ? 'wl build start commits this file on its own before the build when it is the only change.'
+        : 'The worktree config is part of the build.',
     ].join('\n'),
   )
   return EXIT.ok
@@ -186,7 +193,7 @@ async function set(args: string[], io: Io): Promise<number> {
   const [key, value, ...extra] = positionals
   if (!key || value === undefined || extra.length)
     throw usageError('Name the setting and its value.', SET)
-  const root = requireRoot(io.cwd)
+  const root = requireCheckout(io.cwd)
   const result = withSetting(current(root), key, value)
   if ('problem' in result)
     throw new CliError(
@@ -209,9 +216,35 @@ async function set(args: string[], io: Io): Promise<number> {
   return show(io, root, result.config, values.json)
 }
 
+async function copyChecks(args: string[], io: Io): Promise<number> {
+  const { values } = parse(args, { for: { type: 'string' }, json: { type: 'boolean' } }, COPY)
+  const root = requireRoot(io.cwd)
+  const work = values.for
+    ? (await import('../build/context.js')).loadRun(io, values.for, COPY).work
+    : requireCheckout(io.cwd)
+  if (root === work)
+    throw new CliError(
+      'There is no build worktree here.',
+      EXIT.refused,
+      'run wl config copy-checks inside the worktree or name the build with --for.',
+    )
+  const local = current(work)
+  const added = missingChecks(current(root), local)
+  const checks = [...(configuredChecks(local) ?? []), ...added]
+  if (added.length) writeConfig(work, { ...local, checks })
+  if (values.json) printJson(io, 'wholeloop/config@1', { file: CONFIG_PATH, checks })
+  else
+    io.out(
+      added.length
+        ? `Copied checks into the worktree: ${added.map(({ name }) => name).join(', ')}.`
+        : 'The worktree already has those checks.',
+    )
+  return EXIT.ok
+}
+
 export const configCommand: Command = {
   summary: 'Declare the checks and set the preferences for this repository',
-  usage: [ADD_CHECK, SET, SHOW, BIND, APPLY, DETECT],
+  usage: [ADD_CHECK, SET, SHOW, COPY, BIND, APPLY, DETECT],
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub === 'add-check') return addCheck(rest, io)
@@ -219,14 +252,15 @@ export const configCommand: Command = {
     if (sub === 'bind') return bind(rest, io)
     if (sub === 'apply') return applyRecipe(rest, io)
     if (sub === 'detect') return detectRecipeCommand(rest, io)
+    if (sub === 'copy-checks') return copyChecks(rest, io)
     if (sub === 'show') {
       const { values } = parse(rest, { json: { type: 'boolean' } }, SHOW)
-      const root = requireRoot(io.cwd)
+      const root = requireCheckout(io.cwd)
       return show(io, root, current(root), values.json)
     }
     throw usageError(
-      'Choose add-check, set, show, bind, apply or detect.',
-      [ADD_CHECK, SET, SHOW, BIND, APPLY, DETECT].join(' | '),
+      'Choose add-check, set, show, copy-checks, bind, apply or detect.',
+      [ADD_CHECK, SET, SHOW, COPY, BIND, APPLY, DETECT].join(' | '),
     )
   },
 }

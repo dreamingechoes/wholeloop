@@ -1,9 +1,9 @@
 // Every smoke run owns its own checkout, bare origin and records, so merge can be scripted locally.
 import { execFileSync } from 'node:child_process'
-import { chmodSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
-import type { JsonOutput } from '../../src/contracts/output.js'
+import { findRun } from '../../src/state/runs.js'
 import type { SmokeClient } from './client.js'
 
 export const SLUG = 'collapse-repeated-spaces-in-titles'
@@ -43,7 +43,7 @@ export function prepareFixture(repo: string, work: string, client: SmokeClient) 
 
   const sh = (command: string, args: string[]) =>
     execFileSync(command, args, { cwd: project, env, encoding: 'utf8', stdio: 'pipe' }).trim()
-  const wl = (...args: string[]) => sh('wl', args)
+  const wl = (...args: string[]) => sh(process.execPath, [cli, ...args])
   const git = (...args: string[]) => sh('git', args)
 
   cpSync(join(repo, 'measure', 'fixture'), project, { recursive: true })
@@ -80,6 +80,7 @@ process.exitCode = code
   git('add', '-A')
   git('commit', '--quiet', '-m', 'chore: prepare the smoke fixture')
   git('push', '--quiet', '-u', 'origin', 'main')
+  const repoRoot = realpathSync(project)
 
   return {
     project,
@@ -92,8 +93,8 @@ process.exitCode = code
       git('push', '--quiet', 'origin', 'main')
     },
     status(slug = SLUG) {
-      const state = JSON.parse(wl('status', '--json')) as JsonOutput<'wholeloop/status@1'>
-      return state.runs.find((run) => run.slug === slug)
+      // The script needs the recorded phase, without repeating the conflict probes in wl status.
+      return findRun(store, repoRoot, slug)
     },
     merge() {
       const request = JSON.parse(readFileSync(pr, 'utf8')) as PullRequest

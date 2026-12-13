@@ -1,5 +1,7 @@
 // wl check --for <slug>: runs the checks as one attempt of a build and records the result, so
 // success is always read from recorded state rather than from the agent's own report (#5, #10).
+
+import { relative } from 'node:path'
 import {
   type CheckFlags,
   checkTimeoutMs,
@@ -7,7 +9,9 @@ import {
   formatReport,
   reportJson,
   runRepositoryChecks,
+  warnMissingChecks,
 } from '../check/command.js'
+import { readConfig } from '../check/config.js'
 import { formatCommand } from '../check/detect.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
@@ -16,15 +20,32 @@ import { criterionLines, parseCriterion } from '../plan/criteria.js'
 import { parseSpec } from '../plan/spec.js'
 import { currentBranch, git } from '../shared/git.js'
 import { runCommand } from '../shared/process.js'
+import { storeRoot } from '../state/location.js'
+import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { loadRun } from './context.js'
 import { formatCriteria, verifyCriteria } from './criteria.js'
+import { prepareBuildSetup } from './setup.js'
 import { workingTree } from './tree.js'
 import { refuseUnresolved } from './update.js'
 
+export async function setupCurrentBuild(io: Io, root: string, work: string): Promise<void> {
+  const store = storeRoot(io.env)
+  const branch = currentBranch(work)
+  const run = listRuns(store, { repo: root }).find(
+    (run) =>
+      run.phase === 'building' && run.branch === branch && run.worktree === relative(root, work),
+  )
+  if (!run) return
+  refuseUnresolved(work, run)
+  const setup = await prepareBuildSetup({ root, store, run, work }, readConfig(work), io.env)
+  if (setup) io.err(`Setup: ${setup.command} (${setup.seconds}s).`)
+}
+
 /** What wl check --for would run for a build, without running it or recording an attempt. */
 export function listForBuild(slug: string, json: boolean | undefined, io: Io): number {
-  const { store, run, work } = loadRun(io, slug, 'wl check --list --for <slug>')
+  const { root, store, run, work } = loadRun(io, slug, 'wl check --list --for <slug>')
+  warnMissingChecks(io, root, work, run.slug)
   const { checks } = detectOrRefuse(work)
   const spec = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '')
   const criteria = criterionLines(spec.sections.get('Acceptance criteria') ?? '').flatMap((line) =>
@@ -137,6 +158,9 @@ export async function checkForBuild(
 
   // Markers left from a merge of the base would fail a check and spend an attempt (#247).
   refuseUnresolved(work, run)
+  warnMissingChecks(io, root, work, run.slug)
+  const setup = work !== root ? await prepareBuildSetup(context, readConfig(work), io.env) : null
+  if (setup) io.err(`Setup: ${setup.command} (${setup.seconds}s).`)
   const formatted = await formatFiles(work, io.env)
   const tree = workingTree(work)
   const report = await runRepositoryChecks(work, flags, io)

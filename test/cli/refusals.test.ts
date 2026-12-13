@@ -27,7 +27,11 @@ describe('refusals', () => {
     [['build', 'rebase'], 2, 'Choose start, finish, commit, note or remove.'],
     [['pr', 'tidy-titles'], 3, 'No work named tidy-titles here.'],
     [['config', 'add-check', 'Unit Tests', 'npm test'], 3, 'Name the check with lowercase'],
-    [['config', 'remove-check'], 2, 'Choose add-check, set, show, bind, apply or detect.'],
+    [
+      ['config', 'remove-check'],
+      2,
+      'Choose add-check, set, show, copy-checks, bind, apply or detect.',
+    ],
     [['install', 'nothing'], 2, 'Name a client:'],
     [['status', '--bogus'], 2, "Unknown option '--bogus'"],
   ])('%j ends with a next step', async (args, code, message) => {

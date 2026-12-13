@@ -8,7 +8,7 @@ import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { repositoryLines } from '../../src/release/repository.js'
 import { findRun } from '../../src/state/runs.js'
-import { appendEvent } from '../../src/state/store.js'
+import { appendEvent, readRun } from '../../src/state/store.js'
 import { fakeGh, SLUG, SPEC, titleTests } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
 import { run as sh, tempDir, tempRepo } from '../helpers/temp.js'
@@ -221,6 +221,76 @@ const config = (settings: Record<string, string>) => ({
 })
 
 describe('preparing a new worktree (#158)', () => {
+  it('installs a manifest-only dependency before checking and reruns setup on resume after a lock edit', async () => {
+    const pkg = { name: 'fixture', version: '1.0.0', scripts: { test: 'node --test' } }
+    const { io, store, worktree, state } = await approved({
+      'package.json': JSON.stringify(pkg),
+      'package-lock.json': JSON.stringify({
+        ...pkg,
+        lockfileVersion: 3,
+        packages: { '': { name: pkg.name, version: pkg.version } },
+      }),
+      '.gitignore': 'node_modules/\n',
+      'vendor/example-dep/package.json': '{"name":"example-dep","version":"1.0.0"}',
+      'vendor/example-dep/index.js': 'module.exports = true\n',
+    })
+    const local = () => io({ npm_config_offline: 'true', npm_config_audit: 'false' })
+    expect(await run(['build', 'start', SLUG], local())).toBe(0)
+    implement(worktree)
+    const manifest = join(worktree, 'package.json')
+    const lock = join(worktree, 'package-lock.json')
+    const oldLock = readFileSync(lock, 'utf8')
+    writeFileSync(
+      manifest,
+      JSON.stringify({ ...pkg, dependencies: { 'example-dep': 'file:vendor/example-dep' } }),
+    )
+    writeFileSync(
+      join(worktree, 'titles.test.js'),
+      titleTests(COLLAPSE) +
+        "test('dependency is installed', () => assert.equal(require('example-dep'), true))\n",
+    )
+    const check = local()
+    expect(await run(['check', '--for', SLUG], check), check.stderr.join('\n')).toBe(0)
+    expect(check.stderr.join('\n')).toContain('Setup: npm install')
+    expect(readFileSync(lock, 'utf8')).not.toBe(oldLock)
+    expect(state()?.attempts).toBe(1)
+    writeFileSync(lock, `${readFileSync(lock, 'utf8')}\n`)
+    const resume = local()
+    expect(await run(['build', 'start', SLUG], resume)).toBe(0)
+    expect(resume.stdout.join('\n')).toContain('Setup: npm ci')
+    expect(state()?.attempts).toBe(1)
+    expect(await run(['build', 'start', SLUG], local())).toBe(0)
+    expect(
+      readRun(store, state()?.id ?? '').filter(({ type }) => type === 'build.setup'),
+    ).toHaveLength(3)
+  })
+
+  it('writes and copies checks in the worktree without replacing existing commands', async () => {
+    const { io, repo, worktree } = await approved()
+    expect(await run(['build', 'start', SLUG], io())).toBe(0)
+    implement(worktree)
+    expect(await run(['config', 'add-check', 'test', 'exit 1'], io())).toBe(0)
+    expect(await run(['config', 'add-check', 'lint', 'true'], io())).toBe(0)
+    expect(await run(['config', 'add-check', 'test', 'npm test'], io({}, worktree))).toBe(0)
+    const first = io()
+    expect(await run(['check', '--for', SLUG], first)).toBe(0)
+    expect(first.stderr.join('\n')).toContain(
+      `missing configured checks from the main checkout: lint. Run wl config copy-checks --for ${SLUG}.`,
+    )
+    expect(await run(['config', 'copy-checks', '--for', SLUG], io())).toBe(0)
+    const local = io({}, worktree)
+    expect(await run(['config', 'show', '--json'], local)).toBe(0)
+    expect(JSON.parse(local.stdout.join('')).checks).toEqual([
+      { name: 'test', command: 'npm test' },
+      { name: 'lint', command: 'true' },
+    ])
+    expect(readFileSync(join(repo, '.wholeloop', 'config.json'), 'utf8')).toContain('exit 1')
+    const check = io({}, worktree)
+    expect(await run(['check', '--list'], check)).toBe(0)
+    expect(check.stdout.join('\n')).toContain('lint: true')
+    expect(check.stderr).toEqual([])
+  })
+
   it('runs the declared setup before the base check, and links the listed ignored files', async () => {
     const { repo, io, worktree } = await approved({
       ...NEEDS_SETUP,
