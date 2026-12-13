@@ -7,6 +7,7 @@ import { parseSpec } from '../../src/plan/spec.js'
 import { releaseNotes } from '../../src/release/notes.js'
 import { findRun } from '../../src/state/runs.js'
 import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
+import { repeatFixture } from '../helpers/temp.js'
 
 const URL = 'https://github.com/example/fixture/pull/7'
 const view = (state: string, merged = state === 'MERGED') =>
@@ -18,11 +19,14 @@ const view = (state: string, merged = state === 'MERGED') =>
     mergeCommit: merged ? { oid: 'abcdef1234567890' } : null,
   })
 
-async function inReview() {
-  const context = await committedBuild({ issue: 42 })
-  expect(await run(['pr', SLUG], context.io())).toBe(0)
-  return { ...context, state: () => findRun(context.store, context.repo, SLUG) }
-}
+const inReview = repeatFixture(
+  async () => {
+    const context = await committedBuild({ issue: 42 })
+    expect(await run(['pr', SLUG], context.io())).toBe(0)
+    return { ...context, state: () => findRun(context.store, context.repo, SLUG) }
+  },
+  ({ repo, remote, store, gh }) => [repo, remote, store, gh.bin],
+)
 
 describe('wl release', () => {
   it('records a merged pull request and writes its notes', async () => {

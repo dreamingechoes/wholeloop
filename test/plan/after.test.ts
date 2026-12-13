@@ -6,6 +6,7 @@ import { releaseNotes } from '../../src/release/notes.js'
 import { findRun } from '../../src/state/runs.js'
 import { appendEvent } from '../../src/state/store.js'
 import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
+import { repeatFixture } from '../helpers/temp.js'
 
 const MERGED = JSON.stringify({
   state: 'MERGED',
@@ -16,11 +17,19 @@ const MERGED = JSON.stringify({
 })
 const NEXT = 'keep-single-spaces-in-headings'
 
+const freshRelease = repeatFixture(
+  async () => {
+    const context = await committedBuild()
+    expect(await run(['pr', SLUG], context.io())).toBe(0)
+    expect(await run(['release', SLUG], context.io({ FAKE_GH_VIEW: MERGED }))).toBe(0)
+    return context
+  },
+  ({ repo, remote, store, gh }) => [repo, remote, store, gh.bin],
+)
+
 /** A released build, with the person's decision recorded when one is given. */
 async function released(decision?: string, note?: string) {
-  const context = await committedBuild()
-  expect(await run(['pr', SLUG], context.io())).toBe(0)
-  expect(await run(['release', SLUG], context.io({ FAKE_GH_VIEW: MERGED }))).toBe(0)
+  const context = await freshRelease()
   if (decision) {
     const args = ['learn', SLUG, '--decision', decision, ...(note ? ['--note', note] : [])]
     expect(await run(args, context.io())).toBe(0)

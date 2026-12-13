@@ -6,8 +6,10 @@ import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
-import { committedBuild, SLUG, titleTests } from '../helpers/flow.js'
+import { repeatCommittedBuild, SLUG, titleTests } from '../helpers/flow.js'
 import { run as sh } from '../helpers/temp.js'
+
+const freshBuild = repeatCommittedBuild()
 
 const OPEN = JSON.stringify([
   { url: 'https://github.com/example/fixture/pull/7', number: 7, isDraft: true },
@@ -21,7 +23,7 @@ const createCalls = (log: string) =>
     : []
 
 async function reopened() {
-  const context = await committedBuild()
+  const context = await freshBuild()
   const { repo, store, io } = context
   expect(await run(['pr', SLUG], io())).toBe(0)
   const first = sh(repo, 'git', ['rev-parse', 'HEAD'])
@@ -36,7 +38,7 @@ async function reopened() {
 /** The person changes a criterion of the approved spec and approves it again. */
 async function reapprove(
   repo: string,
-  io: () => ReturnType<Awaited<ReturnType<typeof committedBuild>>['io']>,
+  io: () => ReturnType<Awaited<ReturnType<typeof freshBuild>>['io']>,
 ) {
   const file = specPath(repo, SLUG)
   writeFileSync(
@@ -75,7 +77,7 @@ describe('a follow-up on a committed build', () => {
   })
 
   it('resumes when its spec was approved again before the commit (#151)', async () => {
-    const { repo, store, io } = await committedBuild()
+    const { repo, store, io } = await freshBuild()
     // A second change from the default branch, stopped during its build.
     sh(repo, 'git', ['switch', '--quiet', 'main'])
     const slug = 'trim-more'

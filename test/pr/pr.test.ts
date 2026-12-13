@@ -4,8 +4,10 @@ import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { findRun } from '../../src/state/runs.js'
 import { appendEvent } from '../../src/state/store.js'
-import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
+import { committedBuild, repeatCommittedBuild, SLUG, SPEC } from '../helpers/flow.js'
 import { run as sh } from '../helpers/temp.js'
+
+const freshBuild = repeatCommittedBuild()
 
 const calls = (log: string) =>
   existsSync(log)
@@ -32,7 +34,7 @@ describe('wl pr', () => {
   })
 
   it('ends with the recorded next step when there is other work (#190)', async () => {
-    const { io, repo, store } = await committedBuild()
+    const { io, repo, store } = await freshBuild()
     appendEvent(store, 'other', repo, { type: 'plan.started', slug: 'export-csv' })
     const out = io()
     expect(await run(['pr', SLUG], out)).toBe(0)
@@ -42,7 +44,7 @@ describe('wl pr', () => {
   })
 
   it('pushes the branch and opens a draft with the spec and the checks', async () => {
-    const { repo, remote, store, gh, io } = await committedBuild()
+    const { repo, remote, store, gh, io } = await freshBuild()
     const out = io()
     expect(await run(['pr', SLUG], out)).toBe(0)
     expect(out.stdout).toEqual([
@@ -82,7 +84,7 @@ describe('wl pr', () => {
   })
 
   it('opens a ready pull request with --ready and prints pr@1 with --json', async () => {
-    const { gh, io } = await committedBuild()
+    const { gh, io } = await freshBuild()
     const out = io()
     expect(await run(['pr', SLUG, '--ready', '--json'], out)).toBe(0)
     expect(JSON.parse(out.stdout.join(''))).toEqual({
@@ -97,7 +99,7 @@ describe('wl pr', () => {
   })
 
   it('reports an open pull request instead of opening another', async () => {
-    const { gh, io } = await committedBuild()
+    const { gh, io } = await freshBuild()
     const out = io({
       FAKE_GH_EXISTING: '[{"url":"https://github.com/example/fixture/pull/3","number":3}]',
     })
@@ -131,7 +133,7 @@ describe('wl pr', () => {
       false,
     ],
   ])('%s', async (_name, isDraft, extra, output, marks) => {
-    const { store, repo, gh, io } = await committedBuild()
+    const { store, repo, gh, io } = await freshBuild()
     const out = io({
       FAKE_GH_EXISTING: JSON.stringify([
         { url: 'https://github.com/example/fixture/pull/3', number: 3, isDraft },
@@ -158,7 +160,7 @@ describe('wl pr', () => {
   })
 
   it('refuses with a next step when gh cannot mark the draft ready', async () => {
-    const { io } = await committedBuild()
+    const { io } = await freshBuild()
     const out = io({
       FAKE_GH_READY: 'fail',
       FAKE_GH_EXISTING: JSON.stringify([
@@ -199,7 +201,7 @@ describe('wl pr', () => {
   })
 
   it('still opens a pull request for a run recorded with a wl/<slug> branch', async () => {
-    const { repo, remote, store, gh, io } = await committedBuild()
+    const { repo, remote, store, gh, io } = await freshBuild()
     const runId = findRun(store, repo, SLUG)?.id ?? ''
     const events = join(store, 'runs', runId, 'events.jsonl')
     const legacy = readFileSync(events, 'utf8')
@@ -217,7 +219,7 @@ describe('wl pr', () => {
   })
 
   it('accepts a reworded build commit and records its new SHA', async () => {
-    const { repo, store, gh, io } = await committedBuild()
+    const { repo, store, gh, io } = await freshBuild()
     sh(repo, 'git', ['commit', '-q', '--amend', '-m', 'fix(titles): collapse runs of spaces'])
     const reworded = sh(repo, 'git', ['rev-parse', 'HEAD'])
     expect(await run(['pr', SLUG], io())).toBe(0)
@@ -227,7 +229,7 @@ describe('wl pr', () => {
   })
 
   it('refuses a branch whose content changed after the build commit', async () => {
-    const { repo, gh, io } = await committedBuild()
+    const { repo, gh, io } = await freshBuild()
     writeFileSync(join(repo, 'extra.txt'), 'x')
     sh(repo, 'git', ['add', 'extra.txt'])
     sh(repo, 'git', ['commit', '-qm', 'chore: something extra'])
@@ -238,7 +240,7 @@ describe('wl pr', () => {
   })
 
   it('finishes the job when run again after gh failed to open the pull request', async () => {
-    const { repo, remote, store, gh, io } = await committedBuild()
+    const { repo, remote, store, gh, io } = await freshBuild()
     const env = { FAKE_GH_CREATE_FAIL_ONCE: join(gh.bin, 'failed-once') }
     const failed = io(env)
     expect(await run(['pr', SLUG], failed)).toBe(3)
@@ -255,7 +257,7 @@ describe('wl pr', () => {
   })
 
   it('never force-pushes over a remote branch that has diverged', async () => {
-    const { repo, remote, gh, io } = await committedBuild()
+    const { repo, remote, gh, io } = await freshBuild()
     const orphan = sh(repo, 'git', ['commit-tree', 'HEAD^{tree}', '-m', 'someone else'])
     sh(repo, 'git', ['push', '--quiet', 'origin', `${orphan}:refs/heads/fix/${SLUG}`])
     const out = io()
@@ -280,7 +282,7 @@ describe('wl pr', () => {
       'no origin remote',
     ],
   ])('refuses %s', async (_name, prepare, env, message) => {
-    const { repo, io } = await committedBuild()
+    const { repo, io } = await freshBuild()
     await prepare(repo)
     const out = io(env)
     expect(await run(['pr', SLUG], out)).toBe(3)
@@ -288,7 +290,7 @@ describe('wl pr', () => {
   })
 
   it('refuses a build that is not committed yet', async () => {
-    const { repo, io } = await committedBuild()
+    const { repo, io } = await freshBuild()
     const out = io()
     await run(['plan', 'start', 'another-idea', 'Another idea'], io())
     expect(await run(['pr', 'another-idea'], out)).toBe(3)

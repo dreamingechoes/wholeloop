@@ -35,7 +35,10 @@ npm test
 /** A build of the given criteria, with the fix and its test in place, ready for an attempt. */
 async function build(criteria: string[], files: Record<string, string> = {}) {
   const repo = tempRepo({
-    ...IN_CHECKOUT,
+    '.wholeloop/config.json': JSON.stringify({
+      worktrees: 'off',
+      checks: [{ name: 'test', command: 'node titles.test.js' }],
+    }),
     'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
     'titles.js': 'module.exports = (value) => value.trim()\n',
     'titles.test.js': titleTests(),
@@ -163,6 +166,7 @@ describe('verifying each criterion', () => {
     const { repo, state, check } = await build(
       ["'a  b' becomes 'a b' — checked by test \"collapses spaces\""],
       {
+        ...IN_CHECKOUT,
         'package.json': JSON.stringify({
           name: 'fixture',
           scripts: { test: 'node --test --test-reporter=dot' },
@@ -196,11 +200,11 @@ describe('verifying each criterion', () => {
   it('reuses the result of a check instead of running its command again', async () => {
     const { state, check } = await build([
       "'a  b' becomes 'a b' — checked by test \"collapses spaces\"",
-      'Nothing else breaks — checked by command "npm run test"',
+      'Nothing else breaks — checked by command "node titles.test.js"',
     ])
     expect((await check()).code).toBe(0)
     expect(state()?.lastCheck?.criteria?.[1]?.evidence).toBe(
-      'command "npm run test" is the check test, which passed in this attempt',
+      'command "node titles.test.js" is the check test, which passed in this attempt',
     )
   })
 

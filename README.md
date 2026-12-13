@@ -747,6 +747,10 @@ npm run check   # lint, typecheck, build and tests; ends with CHECK PASS or CHEC
 ```
 
 `npm ci` installs a `pre-push` hook that runs the same check. See `AGENTS.md` for conventions.
+For serial cases that start from the same real build, the test fixtures restore the checkout,
+event log and local origin before each case. The smoke harness test still runs both scenarios
+with a local client fixture. Use `npm test -- --reporter=json --outputFile=/tmp/wholeloop-tests.json`
+for per-file timings.
 See [measurement](measure/README.md) for running a milestone smoke test on the fixture project.
 
 ## License

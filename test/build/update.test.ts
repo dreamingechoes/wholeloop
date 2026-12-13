@@ -5,8 +5,10 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { findRun } from '../../src/state/runs.js'
-import { committedBuild, SLUG } from '../helpers/flow.js'
+import { repeatCommittedBuild, SLUG } from '../helpers/flow.js'
 import { run as sh, tempDir } from '../helpers/temp.js'
+
+const freshBuild = repeatCommittedBuild()
 
 const BRANCH = `fix/${SLUG}`
 const OPEN = JSON.stringify([
@@ -15,7 +17,7 @@ const OPEN = JSON.stringify([
 const BUILT = "module.exports = (value) => value.trim().replace(/ +/g, ' ')\n"
 
 async function inReview() {
-  const context = await committedBuild()
+  const context = await freshBuild()
   const { repo, store, io } = context
   sh(repo, 'git', ['push', '--quiet', 'origin', 'main'])
   expect(await run(['pr', SLUG], io())).toBe(0)

@@ -11,16 +11,16 @@ import { findRun } from '../../src/state/runs.js'
 import { appendEvent, readRun } from '../../src/state/store.js'
 import { fakeGh, SLUG, SPEC, titleTests } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
-import { run as sh, tempDir, tempRepo } from '../helpers/temp.js'
+import { repeatFixture, run as sh, tempDir, tempRepo } from '../helpers/temp.js'
 
 const WORKTREE = `.wholeloop/worktrees/${SLUG}`
 const COLLAPSE = "test('collapses spaces', () => assert.equal(title('a  b'), 'a b'))"
 const FIXED = "module.exports = (value) => value.trim().replace(/ +/g, ' ')\n"
 
 /** A repository with an approved spec, an origin, and the person's own work in progress. */
-async function approved(extra: Record<string, string> = {}) {
+async function prepareApproved(extra: Record<string, string> = {}) {
   const repo = tempRepo({
-    'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
+    'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node titles.test.js' } }),
     'titles.js': 'module.exports = (value) => value.trim()\n',
     'titles.test.js': titleTests(),
     'notes.md': 'notes\n',
@@ -28,7 +28,7 @@ async function approved(extra: Record<string, string> = {}) {
   })
   const remote = join(tempDir('wl-remote-'), 'origin.git')
   mkdirSync(remote)
-  sh(remote, 'git', ['init', '--quiet', '--bare'])
+  sh(remote, 'git', ['init', '--quiet', '--template=', '--bare'])
   sh(repo, 'git', ['remote', 'add', 'origin', remote])
   sh(repo, 'git', ['push', '--quiet', '-u', 'origin', 'main'])
   const store = tempDir()
@@ -55,8 +55,15 @@ async function approved(extra: Record<string, string> = {}) {
     expect(readFileSync(join(repo, 'notes.md'), 'utf8')).toBe('notes, being edited\n')
     expect(sh(repo, 'git', ['status', '--porcelain'])).toBe('M notes.md\n?? scratch.txt')
   }
-  return { repo, store, gh, io, worktree, state, untouched }
+  return { repo, remote, store, gh, io, worktree, state, untouched }
 }
+
+const approved = repeatFixture(prepareApproved, ({ repo, remote, store, gh }) => [
+  repo,
+  remote,
+  store,
+  gh.bin,
+])
 
 /** The build's change, made where the build runs. */
 function implement(dir: string) {
@@ -223,7 +230,7 @@ const config = (settings: Record<string, string>) => ({
 describe('preparing a new worktree (#158)', () => {
   it('installs a manifest-only dependency before checking and reruns setup on resume after a lock edit', async () => {
     const pkg = { name: 'fixture', version: '1.0.0', scripts: { test: 'node --test' } }
-    const { io, store, worktree, state } = await approved({
+    const { io, store, worktree, state } = await prepareApproved({
       'package.json': JSON.stringify(pkg),
       'package-lock.json': JSON.stringify({
         ...pkg,
@@ -292,7 +299,7 @@ describe('preparing a new worktree (#158)', () => {
   })
 
   it('runs the declared setup before the base check, and links the listed ignored files', async () => {
-    const { repo, io, worktree } = await approved({
+    const { repo, io, worktree } = await prepareApproved({
       ...NEEDS_SETUP,
       ...config({ setup: SETUP, 'worktree-links': '.env notes.md missing.env' }),
     })
@@ -316,7 +323,7 @@ describe('preparing a new worktree (#158)', () => {
 
   it('refuses the build when the setup fails, leaving no worktree or branch', async () => {
     const setup = 'node -e \'console.error("registry unavailable"); process.exit(4)\''
-    const { repo, io, worktree, state } = await approved(config({ setup }))
+    const { repo, io, worktree, state } = await prepareApproved(config({ setup }))
     const start = io()
     expect(await run(['build', 'start', SLUG], start)).toBe(3)
     expect(start.stderr.join('')).toContain(
@@ -419,7 +426,9 @@ npm test
 
 describe('two builds at once (#159)', () => {
   it('each commit only what it checked, in the same repository and store', async () => {
-    const { repo, store, io, worktree } = await approved()
+    const { repo, store, io, worktree } = await prepareApproved({
+      'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
+    })
     expect(await run(['plan', 'start', OTHER, '--type', 'feat', 'Slug titles'], io())).toBe(0)
     writeFileSync(specPath(repo, OTHER), OTHER_SPEC)
     expect(await run(['plan', 'approve', OTHER], io())).toBe(0)

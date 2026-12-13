@@ -7,8 +7,10 @@ import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { type RepositoryState, repositoryLines } from '../../src/release/repository.js'
 import { findRun } from '../../src/state/runs.js'
-import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
+import { repeatCommittedBuild, SLUG, SPEC } from '../helpers/flow.js'
 import { run as sh, tempDir } from '../helpers/temp.js'
+
+const freshBuild = repeatCommittedBuild()
 
 const state = (extra: Partial<RepositoryState>): RepositoryState => ({
   slug: 'collapse-spaces',
@@ -89,7 +91,7 @@ describe('wl release after a merge', () => {
   it.each([false, true])(
     'prints runnable cleanup and preserves extra commits when present: %s',
     async (extra) => {
-      const { io, repo, remote, store } = await committedBuild()
+      const { io, repo, remote, store } = await freshBuild()
       expect(await run(['pr', SLUG], io())).toBe(0)
       sh(repo, 'git', ['push', '--quiet', '--set-upstream', 'origin', 'main:main'])
       advanceOrigin(remote)
@@ -181,7 +183,7 @@ describe('wl release after a merge', () => {
 describe('wl build start on a stale base', () => {
   /** A repository with an approved spec, its main pushed to a bare origin. */
   async function approved() {
-    const { io, repo, remote } = await committedBuild()
+    const { io, repo, remote } = await freshBuild()
     sh(repo, 'git', ['switch', '--quiet', 'main'])
     sh(repo, 'git', ['push', '--quiet', 'origin', 'main:main'])
     const next = 'trim-titles-twice'

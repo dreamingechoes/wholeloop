@@ -8,7 +8,7 @@ import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
-import { IN_CHECKOUT, run as sh, tempDir, tempRepo } from '../helpers/temp.js'
+import { IN_CHECKOUT, repeatFixture, run as sh, tempDir, tempRepo } from '../helpers/temp.js'
 
 const SLUG = 'collapse-spaces-in-titles'
 const spec = `---
@@ -50,18 +50,16 @@ const collapseTest = "test('collapses spaces', () => assert.equal(title('a  b'),
 const addSpecTest = (repo: string) =>
   writeFileSync(join(repo, 'titles.test.js'), tests(collapseTest))
 
-async function approvedBuild(options: { approve?: boolean; approvals?: Approvals } = {}) {
+async function prepareApprovedBuild(
+  options: { approve?: boolean; approvals?: Approvals; detectChecks?: boolean } = {},
+) {
   const repo = tempRepo({
-    ...IN_CHECKOUT,
-    ...(options.approvals
-      ? {
-          '.wholeloop/config.json': JSON.stringify({
-            worktrees: 'off',
-            approvals: options.approvals,
-          }),
-        }
-      : {}),
-    'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
+    '.wholeloop/config.json': JSON.stringify({
+      worktrees: 'off',
+      approvals: options.approvals,
+      checks: options.detectChecks ? undefined : [{ name: 'test', command: 'node titles.test.js' }],
+    }),
+    'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node titles.test.js' } }),
     'titles.js': failing,
     'titles.test.js': tests(),
     '.gitignore': 'ignored.log\n',
@@ -75,9 +73,15 @@ async function approvedBuild(options: { approve?: boolean; approvals?: Approvals
   return { repo, store, io, state }
 }
 
+const approvedBuild = repeatFixture(prepareApprovedBuild, ({ repo, store }) => [repo, store])
+const detectedBuild = repeatFixture(
+  () => prepareApprovedBuild({ detectChecks: true }),
+  ({ repo, store }) => [repo, store],
+)
+
 describe('wl build start', () => {
   it('refuses a spec that is not approved', async () => {
-    const { io } = await approvedBuild({ approve: false })
+    const { io } = await prepareApprovedBuild({ approve: false })
     const out = io()
     expect(await run(['build', 'start', SLUG], out)).toBe(3)
     expect(out.stderr.join('')).toBe(
@@ -149,7 +153,7 @@ describe('checking the base', () => {
       attempts: 0,
       baseline: {
         passed: false,
-        checks: [{ name: 'test', command: 'npm run test', passed: false }],
+        checks: [{ name: 'test', command: 'node titles.test.js', passed: false }],
       },
     })
     const plan = io()
@@ -213,7 +217,7 @@ describe('checking the base', () => {
 
 describe('declaring the checks before a build', () => {
   it('commits a lone config change on its own, keeping it out of the build commit', async () => {
-    const { repo, io, state } = await approvedBuild()
+    const { repo, io, state } = await detectedBuild()
     writeFileSync(join(repo, 'package.json'), JSON.stringify({ name: 'fixture' }))
     sh(repo, 'git', ['commit', '-qam', 'drop scripts'])
     const missing = io()
@@ -247,7 +251,7 @@ describe('declaring the checks before a build', () => {
   })
 
   it('names the settings a config commit changes, and leaves the checks out of it (#247)', async () => {
-    const { repo, io } = await approvedBuild()
+    const { repo, io } = await detectedBuild()
     expect(await run(['config', 'add-check', 'test', 'node --test'], io())).toBe(0)
     sh(repo, 'git', ['add', '-A'])
     sh(repo, 'git', ['commit', '-qm', 'declare checks'])
@@ -261,7 +265,7 @@ describe('declaring the checks before a build', () => {
   })
 
   it('still refuses other uncommitted changes next to the config', async () => {
-    const { repo, io } = await approvedBuild()
+    const { repo, io } = await detectedBuild()
     expect(await run(['config', 'add-check', 'test', 'node --test'], io())).toBe(0)
     writeFileSync(join(repo, 'scratch.txt'), 'x')
     const out = io()
@@ -315,7 +319,7 @@ describe('what wl build finish shows', () => {
   })
 
   it('does not count the commit that declared the checks as another commit', async () => {
-    const { repo, io } = await approvedBuild()
+    const { repo, io } = await detectedBuild()
     expect(await run(['config', 'add-check', 'test', 'node --test'], io())).toBe(0)
     expect(await run(['build', 'start', SLUG], io())).toBe(0)
     writeFileSync(join(repo, 'titles.js'), fixed)
@@ -422,8 +426,8 @@ describe('a refused wl build start', () => {
     ],
   ]
 
-  it.each(cases)('on %s changes nothing', async (_, code, arrange) => {
-    const context = await approvedBuild()
+  it.each(cases)('on %s changes nothing', async (name, code, arrange) => {
+    const context = await (name.startsWith('no checks') ? detectedBuild() : approvedBuild())
     const { repo, store, state } = context
     const args = await arrange(context)
     const events = join(store, 'runs', state()?.id ?? '', 'events.jsonl')
@@ -499,8 +503,8 @@ describe('working tree fingerprint', () => {
 })
 
 describe('wl build finish and commit', () => {
-  const passing = async (approvals?: Approvals) => {
-    const context = await approvedBuild({ approvals })
+  const preparePassing = async (approvals?: Approvals) => {
+    const context = await prepareApprovedBuild({ approvals })
     await run(['build', 'start', SLUG], context.io())
     addSpecTest(context.repo)
     writeFileSync(join(context.repo, 'titles.js'), fixed)
@@ -508,12 +512,14 @@ describe('wl build finish and commit', () => {
     return context
   }
 
+  const passing = repeatFixture(preparePassing, ({ repo, store }) => [repo, store])
+
   it.each([
     ['spec', 'commit'],
     ['none', 'commit'],
     ['spec-and-result', 'approve'],
   ] as const)('reports what to do next under approvals %s', async (approvals, next) => {
-    const { io } = await passing(approvals)
+    const { io } = await preparePassing(approvals)
     const finish = io()
     expect(await run(['build', 'finish', SLUG], finish)).toBe(0)
     const review = `For an independent review first, the person can run /wl-review ${SLUG} in a new session; it reads .wholeloop/work/${SLUG}/change.diff.`
