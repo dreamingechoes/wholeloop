@@ -1,0 +1,11 @@
+{
+  "bindings": {
+    "metric.page-weight": {
+      "channel": "command",
+      "source": "curl -fsS -o /dev/null -w '%{size_download} bytes\\n' \"$WHOLELOOP_PAGE_URL\""
+    }
+  },
+  "detect": {
+    "cli": ["curl"]
+  }
+}

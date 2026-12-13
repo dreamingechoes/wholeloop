@@ -1,0 +1,17 @@
+{
+  "bindings": {
+    "metric.signups": {
+      "channel": "command",
+      "source": "node -e 'const { POSTHOG_HOST, POSTHOG_PROJECT_ID, POSTHOG_API_KEY } = process.env; async function read() { if (!POSTHOG_HOST || !POSTHOG_PROJECT_ID || !POSTHOG_API_KEY) throw Error(); const response = await fetch(new URL(\"/api/projects/\" + encodeURIComponent(POSTHOG_PROJECT_ID) + \"/query/\", POSTHOG_HOST), { method: \"POST\", headers: { Authorization: \"Bearer \" + POSTHOG_API_KEY, \"Content-Type\": \"application/json\" }, body: JSON.stringify({ query: { kind: \"HogQLQuery\", query: \"SELECT count() FROM events WHERE event = '\"'\"'signup'\"'\"' AND timestamp >= now() - INTERVAL 7 DAY\" } }) }); if (!response.ok) throw Error(); const value = (await response.json()).results?.[0]?.[0]; if (typeof value === \"number\") console.log(value); } read().catch(() => { console.error(\"Could not read signup counts.\"); process.exitCode = 1; });'"
+    }
+  },
+  "detect": {
+    "mcp": ["posthog"],
+    "dependencies": {
+      "package.json": ["posthog-js", "posthog-node"],
+      "Gemfile": ["posthog-ruby"],
+      "pyproject.toml": ["posthog"],
+      "go.mod": ["github.com/posthog/posthog-go"]
+    }
+  }
+}

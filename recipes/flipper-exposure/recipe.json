@@ -1,0 +1,13 @@
+{
+  "bindings": {
+    "flag.checkout": {
+      "channel": "command",
+      "source": "bundle exec rails runner 'puts \"#{Flipper[:checkout].percentage_of_actors_value}%\"'"
+    }
+  },
+  "detect": {
+    "dependencies": {
+      "Gemfile": ["flipper"]
+    }
+  }
+}

@@ -2,6 +2,7 @@
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AdapterContext, ClientAdapter } from '../../src/install/adapter.js'
+import { enabledServers, settingsText } from '../mcp-settings.js'
 import { findSessions, readSession } from './sessions.js'
 
 const configDir = ({ env, home }: AdapterContext) => env.CODEX_HOME || join(home, '.codex')
@@ -56,6 +57,11 @@ export const codex: ClientAdapter = {
   processNames: ['codex'],
   readSession: (id, context) => readSession(configDir(context), id),
   findSessions: (root, from, to, context) => findSessions(configDir(context), root, from, to),
+  mcpServers(context) {
+    const files = [join(configDir(context), 'config.toml')]
+    if (context.root) files.push(join(context.root, '.codex', 'config.toml'))
+    return enabledServers(files.flatMap((file) => codexServers(settingsText(file))))
+  },
   hasRule(settingsText) {
     // Match the exact allowed prefix. An allow rule for one subcommand leaves other steps asking.
     const text = settingsText.replace(/^[ \t]*#.*$/gm, '')
@@ -63,4 +69,15 @@ export const codex: ClientAdapter = {
       text,
     )
   },
+}
+
+// Only the immediate server table matters. A nested env or header table cannot name a server.
+function codexServers(text: string): [string, boolean][] {
+  return text.split(/^[ \t]*(?=\[)/m).flatMap((table) => {
+    const name = /^\[mcp_servers\.(?:"([^"]+)"|'([^']+)'|([\w-]+))\][ \t]*(?:#.*)?$/m.exec(table)
+    const server = name?.[1] ?? name?.[2] ?? name?.[3]
+    return server
+      ? [[server, !/^[ \t]*enabled[ \t]*=[ \t]*false(?:[ \t]*#.*)?[ \t]*$/m.test(table)]]
+      : []
+  })
 }

@@ -1,5 +1,6 @@
 // Public CLI contracts describe the values at the wire boundary (#311). Command and projection
 // types may evolve internally, but an existing schema keeps the meanings already published.
+import { integrationBinding, recipeProposal } from './integrations.js'
 import { metricBinding, metricReport } from './metrics.js'
 import {
   array,
@@ -287,9 +288,23 @@ export const outputSchemas = {
       checks: array(check),
       setup: nullable(object({ command: string, source: string })),
       bindings: optional(array(metricBinding)),
+      integrations: optional(array(integrationBinding)),
+      unbound: optional(strings),
     }),
     object({ file: string, checks: array(check) }),
   ),
+  'wholeloop/config-apply@1': object({
+    recipe: string,
+    scope: oneOf('repository', 'user'),
+    added: array(integrationBinding),
+    kept: array(integrationBinding),
+  }),
+  'wholeloop/config-detect@1': object({
+    mcp: array(object({ client: string, server: string })),
+    cli: strings,
+    dependencies: array(object({ file: string, name: string })),
+    proposals: array(recipeProposal),
+  }),
   'wholeloop/cost@1': union(costReport, object({ runs: array(costReport), total: costTotal })),
   'wholeloop/discover-check@1': object({
     ...run,
@@ -316,6 +331,7 @@ export const outputSchemas = {
     guidance: nullable(string),
   }),
   'wholeloop/doctor@1': object({
+    recipes: optional(array(recipeProposal)),
     leftoverWorktrees: optional(array(leftoverWorktree)),
     client: optional(
       object({

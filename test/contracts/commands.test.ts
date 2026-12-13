@@ -53,6 +53,8 @@ const cases: Case[] = [
   { name: name('uninstall'), args: ['uninstall', client] },
   { name: name('uninstall'), args: ['uninstall', client] },
   { name: name('config'), args: ['config', 'show'] },
+  { name: name('config-detect'), args: ['config', 'detect'] },
+  { name: name('config-apply'), args: ['config', 'apply', 'http-page-weight'] },
   { name: name('config'), args: ['config', 'add-check', 'test', 'node --test'] },
   { name: name('config'), args: ['config', 'set', 'site', '<site>'] },
   {

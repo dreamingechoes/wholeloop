@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
+import type { Config } from '../check/config.js'
 import { eventSchema, eventSchemaName } from '../contracts/events.js'
 import { matches } from '../contracts/validate.js'
 import type { ClientSession, NewEvent, RunEvent } from './events.js'
@@ -142,6 +143,21 @@ export function registerRepo(
     reposFile(store),
     `${JSON.stringify({ schema: 'wholeloop/repos@1', repos }, null, 2)}\n`,
   )
+}
+
+// User overrides belong beside the store, so they never enter a repository commit.
+export function readUserConfig(store: string): Config | null {
+  const file = join(store, 'config.json')
+  if (!existsSync(file)) return null
+  const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'))
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+    throw new Error('The per-user config.json must contain a JSON object.')
+  return parsed as Config
+}
+
+export function writeUserConfig(store: string, config: Config): void {
+  mkdirSync(store, { recursive: true })
+  writeAtomic(join(store, 'config.json'), `${JSON.stringify(config, null, 2)}\n`)
 }
 
 function writeAtomic(file: string, content: string): void {

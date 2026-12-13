@@ -1,0 +1,214 @@
+// Recipe evidence comes from local files and executables, and applying it only writes bindings.
+import { randomUUID } from 'node:crypto'
+import { once } from 'node:events'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { delimiter, join } from 'node:path'
+import { expect, it } from 'vitest'
+import { run } from '../../src/cli/run.js'
+import { resolveBindings } from '../../src/integrations/bindings.js'
+import { metricValue } from '../../src/metrics/value.js'
+import { runCommand } from '../../src/shared/process.js'
+import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
+import { tempDir, tempRepo } from '../helpers/temp.js'
+
+function workspace(files: Record<string, string> = {}) {
+  const repo = tempRepo({ 'README.md': '# Fixture\n', ...files })
+  const home = tempDir()
+  const bin = tempDir()
+  const store = tempDir()
+  const env = {
+    ...isolatedClientEnv(),
+    HOME: home,
+    WHOLELOOP_HOME: store,
+    CLAUDE_CONFIG_DIR: undefined,
+    CODEX_HOME: join(home, '.codex'),
+    OPENCODE_CONFIG_DIR: join(home, 'opencode'),
+    OPENCODE_CONFIG: undefined,
+    OPENCODE_CONFIG_CONTENT: undefined,
+    PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`,
+  }
+  const invoke = async (...args: string[]) => {
+    const io = memoryIo(repo, env)
+    const code = await run(args, io)
+    return { code, out: io.stdout.join('\n'), err: io.stderr.join('\n') }
+  }
+  return { repo, home, bin, store, env, invoke }
+}
+
+it('keeps repository choices, fills the user layer separately and reads explicit user overrides', async () => {
+  const { repo, store, invoke } = workspace()
+  await invoke('config', 'bind', 'metric.page-weight', 'person', 'weekly report')
+  const file = join(repo, '.wholeloop', 'config.json')
+  const original = readFileSync(file, 'utf8')
+  for (const flags of [[], ['--user']]) {
+    const kept = await invoke('config', 'apply', 'http-page-weight', ...flags, '--json')
+    expect(kept.code, kept.err).toBe(0)
+    expect(JSON.parse(kept.out)).toMatchObject({
+      added: [],
+      kept: [{ point: 'metric.page-weight', channel: 'person' }],
+    })
+  }
+  expect(existsSync(join(store, 'config.json'))).toBe(false)
+  const added = await invoke('config', 'apply', 'flipper-exposure', '--user', '--json')
+  expect(added.code, added.err).toBe(0)
+  expect(JSON.parse(added.out)).toMatchObject({
+    scope: 'user',
+    added: [{ point: 'flag.checkout' }],
+  })
+  expect(readFileSync(file, 'utf8')).toBe(original)
+  await invoke('config', 'bind', 'metric.page-weight', 'command', 'printf 42', '--user')
+  const shown = await invoke('config', 'show', '--json')
+  expect(JSON.parse(shown.out)).toMatchObject({
+    unbound: ['prd.import', 'prd.publish', 'tasks.track'],
+    bindings: [{ point: 'metric.page-weight', source: 'printf 42' }],
+    integrations: [{ point: 'flag.checkout' }],
+  })
+  expect(
+    resolveBindings(repo, store).find(({ point }) => point === 'metric.page-weight')?.source,
+  ).toBe('printf 42')
+})
+
+it('proposes from native MCP settings, a PATH executable and four manifest formats', async () => {
+  const { home, bin, invoke } = workspace({
+    'package.json': '{"dependencies":{"posthog-js":"1"}}',
+    Gemfile: 'gem "flipper"\n',
+    'pyproject.toml': '[project]\nname = "unrelated"\ndependencies = [\n  "posthog>=2",\n]\n',
+    'go.mod':
+      'module example.invalid/fixture\n\nrequire (\n  github.com/posthog/posthog-go v1.0.0\n)\n',
+    '.mcp.json': '{"mcpServers":{"posthog":{"command":"read-analytics"}}}',
+    'opencode.jsonc':
+      '{ // configuration\n"mcp":{"servers":{"posthog":{},"disabled":{"disabled":true}}},\n}',
+  })
+  mkdirSync(join(home, '.codex'))
+  writeFileSync(
+    join(home, '.codex', 'config.toml'),
+    '[mcp_servers.posthog]\ncommand = "read-analytics"\n[mcp_servers.off]\nenabled = false\n',
+  )
+  writeFileSync(join(bin, 'curl'), '#!/bin/sh\nexit 99\n', { mode: 0o755 })
+  const detected = await invoke('config', 'detect', '--json')
+  expect(detected.code, detected.err).toBe(0)
+  const { mcp, cli, dependencies, proposals } = JSON.parse(detected.out)
+  expect(mcp).toEqual(
+    ['claude', 'codex', 'opencode'].map((client) => ({ client, server: 'posthog' })),
+  )
+  expect(cli).toEqual(['curl'])
+  expect(dependencies).toEqual(
+    expect.arrayContaining([
+      { file: 'package.json', name: 'posthog-js' },
+      { file: 'Gemfile', name: 'flipper' },
+      { file: 'pyproject.toml', name: 'posthog' },
+      { file: 'go.mod', name: 'github.com/posthog/posthog-go' },
+    ]),
+  )
+  expect(proposals.map(({ command }: { command: string }) => command)).toEqual([
+    'wl config apply flipper-exposure',
+    'wl config apply http-page-weight',
+    'wl config apply posthog-signups',
+  ])
+  const doctor = await invoke('doctor', '--json')
+  expect(JSON.parse(doctor.out).recipes).toEqual(proposals)
+  expect((await invoke('config', 'apply', 'posthog-signups')).code).toBe(0)
+  expect(JSON.parse((await invoke('config', 'detect', '--json')).out).proposals).not.toContainEqual(
+    expect.objectContaining({ recipe: 'posthog-signups' }),
+  )
+})
+
+it('accepts a repository recipe without changing the catalog and rejects credential fields', async () => {
+  const declarations = {
+    bindings: { 'tasks.track': { channel: 'client-tool', source: 'tracker.list' } },
+    detect: { dependencies: { 'pyproject.toml': ['example_sdk'] } },
+  }
+  const { invoke, repo, store } = workspace({
+    'pyproject.toml': '[tool.poetry.dependencies]\npython = "^3.13"\nexample-sdk = "^1.0"\n',
+    'recipes/tracker/recipe.json': JSON.stringify(declarations),
+    'recipes/invalid/skill.md': '# Setup\n',
+  })
+  const blob = JSON.parse((await invoke('config', 'detect', '--json')).out)
+  expect(blob.proposals).toContainEqual(expect.objectContaining({ recipe: 'tracker' }))
+  expect((await invoke('config', 'apply', 'tracker')).code).toBe(0)
+  expect(resolveBindings(repo, store)).toEqual([
+    { point: 'tasks.track', channel: 'client-tool', source: 'tracker.list' },
+  ])
+  writeFileSync(
+    join(repo, 'recipes', 'invalid', 'recipe.json'),
+    JSON.stringify({ ...declarations, credentials: {} }),
+  )
+  expect(await invoke('config', 'apply', 'invalid')).toMatchObject({ code: 3 })
+})
+
+it('applies the shipped examples and executes their real readers against fixtures', async () => {
+  const { repo, store, bin, env, invoke } = workspace()
+  // The token is generated in memory. The fixture only observes whether the request used it.
+  const token = randomUUID()
+  let analyticsAuthorized = false
+  let analyticsQuery = ''
+  const server = createServer((request, response) => {
+    if (request.url === '/') return response.end('Five!')
+    if (request.url !== '/api/projects/7/query/' || request.method !== 'POST')
+      return response.writeHead(404).end()
+    analyticsAuthorized = request.headers.authorization === `Bearer ${token}`
+    request.on('data', (data) => {
+      analyticsQuery += data
+    })
+    request.on('end', () => response.end(JSON.stringify({ results: [[0]] })))
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const address = server.address()
+  if (!address || typeof address === 'string') throw new Error('Expected a loopback port.')
+  const base = `http://127.0.0.1:${address.port}`
+  writeFileSync(
+    join(bin, 'bundle'),
+    `#!/bin/sh
+[ "$1" = exec ] && [ "$2" = rails ] && [ "$3" = runner ] || exit 2
+case "$4" in *'Flipper[:checkout].percentage_of_actors_value'*) printf '25%%\\n';; *) exit 2;; esac
+`,
+    { mode: 0o755 },
+  )
+  const cases = [
+    ['http-page-weight', 'metric.page-weight', { value: 5, unit: 'bytes' }],
+    ['posthog-signups', 'metric.signups', { value: 0 }],
+    ['flipper-exposure', 'flag.checkout', { value: 25, unit: '%' }],
+  ] as const
+  try {
+    for (const [recipe, point, expected] of cases) {
+      const applied = await invoke('config', 'apply', recipe)
+      expect(applied.code, applied.err).toBe(0)
+      const binding = resolveBindings(repo, store).find((binding) => binding.point === point)
+      expect(binding?.channel).toBe('command')
+      const result = await runCommand(binding?.source ?? '', {
+        cwd: repo,
+        env: {
+          ...env,
+          WHOLELOOP_PAGE_URL: base,
+          POSTHOG_HOST: base,
+          POSTHOG_PROJECT_ID: '7',
+          POSTHOG_API_KEY: token,
+        },
+        timeoutMs: 2000,
+      })
+      expect(result.exitCode, result.output).toBe(0)
+      expect(metricValue(result.output.trim())).toEqual(expected)
+      expect(result.output).not.toContain(token)
+    }
+    expect(analyticsAuthorized).toBe(true)
+    expect(JSON.parse(analyticsQuery).query).toMatchObject({ kind: 'HogQLQuery' })
+    expect(readFileSync(join(repo, '.wholeloop', 'config.json'), 'utf8')).not.toContain(token)
+  } finally {
+    server.close()
+  }
+})
+
+it('ships recipe declarations with sources and detection only, using environment names for auth', () => {
+  const root = new URL('../../recipes/', import.meta.url)
+  for (const name of readdirSync(root)) {
+    const file = readFileSync(new URL(`${name}/recipe.json`, root), 'utf8')
+    const recipe = JSON.parse(file)
+    expect(Object.keys(recipe).sort()).toEqual(['bindings', 'detect'])
+    for (const { source } of Object.values(recipe.bindings) as { source: string }[]) {
+      expect(source).not.toMatch(/Bearer\s+(?!["'])[^\s]+|https?:\/\/[^\s/]+@|ph[cp]_[A-Za-z0-9]+/)
+      expect(source).not.toMatch(/(?:token|secret|api[_-]?key)\s*[:=]\s*['"][^'"]+/i)
+    }
+  }
+})

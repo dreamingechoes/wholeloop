@@ -1,5 +1,4 @@
 // Measurements come from the approved change or the covered rows of its initiative (#300, #305).
-import { readConfig } from '../check/config.js'
 import { criterionLines, type MetricCheck, parseSuccessCriterion } from '../plan/criteria.js'
 import { readPrdFields } from '../plan/prd-fields.js'
 import { parseSpec, type Spec, SUCCESS } from '../plan/spec.js'
@@ -44,9 +43,7 @@ export function plannedMetrics({ root, store, run }: MetricScope, draft?: Spec) 
   }
   const names = new Set([...measurements.keys(), ...checks.map(({ name }) => metricName(name))])
   if (!names.size) return { definitions: [] as MetricDefinition[], problems: [] as string[] }
-  const bindings = new Map(
-    metricBindings(readConfig(root)).map((binding) => [binding.point, binding]),
-  )
+  const bindings = new Map(metricBindings(root, store).map((binding) => [binding.point, binding]))
   const problems: string[] = []
   for (const { name, target } of checks) {
     const point = measurements.get(metricName(name))?.source ?? `metric.${metricName(name)}`

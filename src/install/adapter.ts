@@ -55,6 +55,8 @@ export interface ClientAdapter {
    * reads as nothing has written no records yet, rather than records wl cannot read.
    */
   canReadStore?(context: AdapterContext): boolean
+  /** Configured MCP server names only, without connecting to them or reading their secrets (#309). */
+  mcpServers?(context: AdapterContext): string[]
   /** Client-specific doctor findings, such as permission defaults the rule alone does not show. */
   doctorFindings?(context: AdapterContext): { name: string; ok: boolean; detail: string }[]
   /**

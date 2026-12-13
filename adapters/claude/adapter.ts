@@ -2,6 +2,7 @@
 // its sessions are recorded.
 import { join } from 'node:path'
 import type { AdapterContext, ClientAdapter, Scope } from '../../src/install/adapter.js'
+import { enabledServers, jsonSettings } from '../mcp-settings.js'
 import { findSessions, readSession } from './sessions.js'
 
 const configDir = ({ env, home }: AdapterContext) => env.CLAUDE_CONFIG_DIR || join(home, '.claude')
@@ -36,6 +37,23 @@ export const claude: ClientAdapter = {
   readSession: (id, context) => readSession(join(configDir(context), 'projects'), id),
   findSessions: (root, from, to, context) =>
     findSessions(join(configDir(context), 'projects'), root, from, to),
+  mcpServers(context) {
+    const user = jsonSettings(
+      join(context.env.CLAUDE_CONFIG_DIR ? configDir(context) : context.home, '.claude.json'),
+    )
+    const project = context.root ? jsonSettings(join(context.root, '.mcp.json')) : null
+    const saved = context.root ? user?.projects?.[context.root] : null
+    const configured = [user?.mcpServers, project?.mcpServers, saved?.mcpServers]
+    const disabled = Array.isArray(saved?.disabledMcpServers) ? saved.disabledMcpServers : []
+    return enabledServers(
+      configured.flatMap((servers) =>
+        Object.keys(servers ?? {}).map((name): [string, boolean] => [
+          name,
+          !disabled.includes(name),
+        ]),
+      ),
+    )
+  },
   hasRule(settingsText) {
     try {
       const allow = JSON.parse(settingsText)?.permissions?.allow

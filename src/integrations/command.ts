@@ -1,0 +1,88 @@
+// Apply is an explicit write. Detect and doctor only describe candidates and what revealed them.
+import { requireRoot } from '../check/command.js'
+import { CONFIG_PATH, readConfig, writeConfig } from '../check/config.js'
+import { parse } from '../cli/args.js'
+import { CliError, EXIT, usageError } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
+import { printJson } from '../cli/output.js'
+import { adapterContext } from '../install/context.js'
+import { storeRoot } from '../state/location.js'
+import { readUserConfig, writeUserConfig } from '../state/store.js'
+import { type Binding, bindingsIn, resolveBindings, withBinding } from './bindings.js'
+import { detectRecipes, proposalLine, recipeFor } from './recipes.js'
+
+export const APPLY = 'wl config apply <recipe> [--user] [--json]'
+export const DETECT = 'wl config detect [--json]'
+
+export function applyRecipe(args: string[], io: Io): number {
+  const {
+    values,
+    positionals: [name, ...extra],
+  } = parse(args, { user: { type: 'boolean' }, json: { type: 'boolean' } }, APPLY, true)
+  if (!name || extra.length) throw usageError('Name one recipe.', APPLY)
+  const root = values.user ? adapterContext(io).root : requireRoot(io.cwd)
+  const store = storeRoot(io.env)
+  const repo = root ? readConfig(root) : null
+  let config = values.user ? readUserConfig(store) : repo
+  let recipe: ReturnType<typeof recipeFor>
+  try {
+    recipe = recipeFor(root, name)
+  } catch (error) {
+    throw new CliError((error as Error).message, EXIT.refused, 'ask the person to fix the recipe.')
+  }
+  if (!recipe)
+    throw new CliError(
+      `Unknown recipe ${name}.`,
+      EXIT.refused,
+      'run wl config detect for matching recipes.',
+    )
+  // Keep bindings the team already chose, including explicit none. Overrides use config bind.
+  const occupied = new Map(
+    [...bindingsIn(repo), ...bindingsIn(config)].map((binding) => [binding.point, binding]),
+  )
+  const added: Binding[] = []
+  const kept: Binding[] = []
+  for (const binding of recipe.bindings) {
+    const existing = occupied.get(binding.point)
+    if (existing) kept.push(existing)
+    else {
+      config = withBinding(config, binding)
+      added.push(binding)
+    }
+  }
+  if (added.length && config) {
+    if (values.user) writeUserConfig(store, config)
+    else if (root) writeConfig(root, config)
+  }
+  const scope = values.user ? 'user' : 'repository'
+  if (values.json) printJson(io, 'wholeloop/config-apply@1', { recipe: name, scope, added, kept })
+  else
+    io.out(
+      [
+        `Recipe ${name} (${values.user ? 'per-user config.json' : CONFIG_PATH}).`,
+        ...added.map(({ point, channel }) => `Added ${point} (${channel}).`),
+        ...kept.map(({ point, channel }) => `Kept ${point} (${channel}).`),
+      ].join('\n'),
+    )
+  return EXIT.ok
+}
+
+export function detectRecipeCommand(args: string[], io: Io): number {
+  const { values } = parse(args, { json: { type: 'boolean' } }, DETECT)
+  const ctx = adapterContext(io)
+  const root = ctx.root ?? requireRoot(io.cwd)
+  const detected = detectRecipes(ctx, resolveBindings(root, storeRoot(io.env)))
+  if (values.json) printJson(io, 'wholeloop/config-detect@1', detected)
+  else
+    io.out(
+      [
+        ...detected.mcp.map(({ client, server }) => `${client} MCP ${server}`),
+        ...detected.cli.map((cli) => `${cli} on PATH`),
+        ...detected.dependencies.map(({ name, file }) => `${name} in ${file}`),
+        ...(detected.proposals.length
+          ? detected.proposals.map(proposalLine)
+          : ['No recipe matches an unbound point.']),
+      ].join('\n'),
+    )
+  return EXIT.ok
+}

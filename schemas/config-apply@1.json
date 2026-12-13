@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/config-apply@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/config-apply@1"
+    },
+    "recipe": {
+      "type": "string"
+    },
+    "scope": {
+      "enum": ["repository", "user"]
+    },
+    "added": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "point": {
+            "type": "string"
+          },
+          "channel": {
+            "enum": ["command", "person", "client-tool", "repository-skill", "none"]
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": ["point", "channel", "source"],
+        "additionalProperties": false
+      }
+    },
+    "kept": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "point": {
+            "type": "string"
+          },
+          "channel": {
+            "enum": ["command", "person", "client-tool", "repository-skill", "none"]
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": ["point", "channel", "source"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["schema", "recipe", "scope", "added", "kept"],
+  "additionalProperties": false
+}

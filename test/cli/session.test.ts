@@ -107,7 +107,12 @@ describe('nested client sessions', () => {
     }
     const human = memoryIo(repo, env)
     await run(['doctor'], human)
-    expect(human.stdout.join('\n').split('\n').slice(-3, -1)).toEqual([
+    expect(
+      human.stdout
+        .join('\n')
+        .split('\n')
+        .filter((line) => /^(Session|Ignored):/.test(line)),
+    ).toEqual([
       'Session: codex inner-codex (nearest client process)',
       'Ignored: claude outer-claude (CLAUDE_CODE_SESSION_ID)',
     ])

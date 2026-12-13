@@ -6,6 +6,34 @@
     "schema": {
       "const": "wholeloop/doctor@1"
     },
+    "recipes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "recipe": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unbound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "command": {
+            "type": "string"
+          }
+        },
+        "required": ["recipe", "evidence", "unbound", "command"],
+        "additionalProperties": false
+      }
+    },
     "leftoverWorktrees": {
       "type": "array",
       "items": {

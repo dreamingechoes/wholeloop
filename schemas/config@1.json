@@ -91,6 +91,31 @@
             "required": ["point", "channel", "source"],
             "additionalProperties": false
           }
+        },
+        "integrations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "point": {
+                "type": "string"
+              },
+              "channel": {
+                "enum": ["command", "person", "client-tool", "repository-skill", "none"]
+              },
+              "source": {
+                "type": "string"
+              }
+            },
+            "required": ["point", "channel", "source"],
+            "additionalProperties": false
+          }
+        },
+        "unbound": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": ["schema", "file", "settings", "checks", "setup"],

@@ -19,6 +19,7 @@ and `skills/`.
 | `installNotes` | Optional guidance shown at install and by `wl doctor <id>`. | None | Workspace permission profiles | Shell permissions and host authority |
 | `guidanceFiles`, `guidanceOverrides` | Guidance besides `AGENTS.md`, and any file that takes precedence over it. | `CLAUDE.md` | `AGENTS.override.md` takes precedence | `CLAUDE.md` is a fallback |
 | `session(env)`, `processNames` | The session id and executable names used to break ties when one client starts another. | `CLAUDE_CODE_SESSION_ID`, `claude` | `CODEX_THREAD_ID`, `codex` | `OPENCODE_SESSION_ID`, `opencode` |
+| `mcpServers` | Optional configured MCP server names used by recipe detection. | User and project declarations | User and project TOML | User and project JSON or JSONC |
 | `environment` | Declares `sessionVariables` and `configVariables` for doctor and test isolation. | `CLAUDE_CONFIG_DIR` moves configuration | `CODEX_HOME` moves rules and records | Configuration and data overrides in [the contract](opencode/README.md#client-contract) |
 | `readSession(id, context)` | Optional. Normalises the client's local records to time-ordered `SessionEntry` values, including subagents. | Project and subagent JSONL | Rollout JSONL | SQLite across two table generations |
 | `findSessions(root, from, to, context)` | Optional. Finds sessions in the repository and time window for older events that recorded none. | Project folder and timestamps | Recorded working directory and timestamps | Session directory and entry timestamps |
