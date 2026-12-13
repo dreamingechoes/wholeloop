@@ -1,0 +1,54 @@
+// A bound result selector reads one value without evaluating an expression or copying the response.
+import { metricValue } from '../metrics/value.js'
+
+const PATH = /^\$(?:\.[\w-]+|\[\d+\])*$/
+const PATTERN = 're:'
+export type ToolReading = { args: string; value: string }
+export const TOOL_NAME = /^[a-z0-9_-]+\.[a-z0-9_-]+$/i
+
+export function toolArguments(source: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(source)
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null
+  } catch {
+    return null
+  }
+}
+
+export function validSelector(value: string): boolean {
+  if (PATH.test(value)) return true
+  if (!value.startsWith(PATTERN) || value.length <= PATTERN.length) return false
+  try {
+    new RegExp(value.slice(PATTERN.length))
+    return true
+  } catch {
+    return false
+  }
+}
+
+function atPath(value: unknown, path: string): unknown {
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value)
+    } catch {
+      return undefined
+    }
+  }
+  for (const [, field, index] of path.matchAll(/\.([\w-]+)|\[(\d+)\]/g)) {
+    const key = field ?? index
+    if (!key || !value || typeof value !== 'object' || !Object.hasOwn(value, key)) return undefined
+    value = (value as Record<string, unknown>)[key]
+  }
+  return value
+}
+
+export function toolValue(result: unknown, selector: string) {
+  const found = selector.startsWith(PATTERN)
+    ? typeof result === 'string' && new RegExp(selector.slice(PATTERN.length)).exec(result)
+    : atPath(result, selector)
+  const value =
+    Array.isArray(found) && selector.startsWith(PATTERN) ? (found[1] ?? found[0]) : found
+  return typeof value === 'number' || typeof value === 'string' ? metricValue(String(value)) : null
+}

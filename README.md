@@ -424,6 +424,28 @@ Add `--baseline` before merge to read a new baseline. A changed source, window o
 makes the previous baseline unavailable for comparison. `wl learn` and `wl status --json` show
 the latest reading, baseline, target and evidence label.
 
+### Reading a metric through a client tool
+
+```sh
+wl config bind metric.signups tool "analytics.read_count" --args '{"scope":"production"}' --value '$.count'
+```
+
+The same read options apply to `flag.<name>`. Use a path such as `$.results[0].count` for JSON,
+or a pattern such as `re:Signups: (\d+)` for a text result. The first capture, or the whole
+match when there is no capture, supplies the number and optional unit. Tool arguments describe
+the read. Authentication stays with the client and the MCP server.
+
+When a tool reading is due, `wl` prints its exact name and arguments. Make that call in the
+current client session, then retry the command. `wl` reads the call and result from that session,
+checks the arguments, and records the number as **observed · client tool** with its session
+and call ID. The log keeps only the selected value and a short excerpt. For a preview, a tool
+binding names the production origin in its arguments so `wl` can substitute the preview origin.
+
+`wl doctor <client>` reports which records the client keeps. When native results are unavailable,
+`wl` asks the person for a value and labels it **declared by the person**. In OpenCode, use
+`codemode: false` on a server that supplies observed values. This makes its calls direct and
+the client records each tool's own result.
+
 ## Review
 
 The person can ask for an independent review of a build with `/wl-review <slug>` in a new

@@ -10,10 +10,11 @@ import type {
   CriterionResult,
   FrameDecision,
   Heard,
-  MetricReport,
+  LegacyMetricReport,
   RehearsalGap,
   RunEvent,
   Slice,
+  ToolMetricReport,
 } from './events.js'
 
 export type Phase =
@@ -139,7 +140,8 @@ export interface RunState {
   /** The person's decision after release, once wl learn recorded it (#90). */
   learned: { decision: string; note: string | null } | null
   /** Latest measurement and comparable baseline, when a metric was read (#305). */
-  metrics?: MetricReport[]
+  metrics?: LegacyMetricReport[]
+  toolMetrics?: ToolMetricReport[]
   /** Why the latest rehearsal could not run, until one runs or the run is merged (#257). */
   unrehearsed?: RehearsalGap
   /** Why the person stopped this run before its merge (#177). */
@@ -370,6 +372,18 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           ...(state.metrics ?? []).filter(({ metric }) => metric !== event.report.metric),
           event.report,
         ]
+        if (state.toolMetrics)
+          state.toolMetrics = state.toolMetrics.filter(
+            ({ metric }) => metric !== event.report.metric,
+          )
+        break
+      case 'metric.tool-read':
+        state.toolMetrics = [
+          ...(state.toolMetrics ?? []).filter(({ metric }) => metric !== event.report.metric),
+          event.report,
+        ]
+        if (state.metrics)
+          state.metrics = state.metrics.filter(({ metric }) => metric !== event.report.metric)
         break
       case 'learn.recorded':
         heardFrom(state, event.heard)

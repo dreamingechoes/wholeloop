@@ -9,7 +9,7 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
-import { metricLines, readMetrics } from '../metrics/read.js'
+import { metricLines, metricOutput, readMetrics } from '../metrics/read.js'
 import { initiativeComplete, sliceLine, sliceOf, sliceRuns } from '../plan/initiative.js'
 import { awaitDeployment, deploymentLine } from '../release/deployment.js'
 import { requireHeard, UNHEARD_LINE } from '../shared/heard.js'
@@ -111,7 +111,7 @@ export const learnCommand: Command = {
           success: [],
           decision: null,
           note: null,
-          metrics,
+          ...(metrics.length ? metricOutput(metrics) : { metrics: [] }),
         })
       else io.out(metrics.length ? metricLines(metrics).join('\n') : 'No approved metrics to read.')
       return EXIT.ok
@@ -156,7 +156,7 @@ export const learnCommand: Command = {
         success,
         decision: decision ?? null,
         note: values.note ?? null,
-        ...(metrics.length ? { metrics } : {}),
+        ...metricOutput(metrics),
         ...(heard ? { heard } : {}),
         ...(replaces ? { replaces } : {}),
         ...(run.merge?.confirmed === undefined ? {} : { confirmed: run.merge.confirmed }),

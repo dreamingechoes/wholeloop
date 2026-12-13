@@ -61,7 +61,7 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    `wl build commit <slug> --message "<type>(<scope>): <description>" --why "<paragraph>"`
 
    With `Approvals: spec` or `none`, run `wl pr <slug>`. Otherwise offer it, with `--ready` if asked.
-   After `wl pr`, show the PR. If the spec has Success checks, run `wl learn <slug> --rehearse`.
+   Show the PR, then run `wl learn <slug> --rehearse` when it has Success checks. For a requested client-tool reading, make the exact call `wl` prints, then retry its command.
    Before-change Success failures may be expected. Read the output for a broken check. Let rehearsal wait, show failed spec lines, then after approval edit, run `wl plan approve <slug>` and rehearse again. Give the rehearsal result and end with the line `wl` quoted when it gives one.
    Relay any `wl next` output that `wl pr` points to, and offer `wl-review` in a new session.
 

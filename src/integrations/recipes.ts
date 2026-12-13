@@ -45,8 +45,11 @@ function indicators(value: unknown): string[] {
 function parseRecipe(raw: unknown): Recipe {
   const data = object(raw)
   only(data, ['bindings', 'detect'])
-  for (const entry of Object.values(object(data.bindings)))
-    only(object(entry), ['channel', 'source'])
+  for (const entry of Object.values(object(data.bindings))) {
+    const binding = object(entry)
+    only(binding, ['channel', 'source', 'tool'])
+    if (binding.tool !== undefined) only(object(binding.tool), ['args', 'value'])
+  }
   const bindings = bindingsIn(data)
   if (!bindings.length) throw new Error('Give the recipe at least one binding.')
   const detect = object(data.detect)

@@ -3,7 +3,8 @@
 // recognise is skipped rather than failing the report.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import type { SessionEntry, TokenUsage } from '../../src/install/adapter.js'
+import type { SessionEntry, TokenUsage, ToolCall } from '../../src/install/adapter.js'
+import { toolResult } from '../tool-result.js'
 
 /** Output wrapped by the client around what a command printed: not something the person wrote. */
 const CLIENT_TEXT = /^<(bash-stdout|bash-stderr|local-command-stdout|local-command-caveat)>/
@@ -100,13 +101,63 @@ function readFiles(file: string): SessionEntry[] {
 }
 
 /** Every project folder may hold the session: looking in all of them avoids guessing its name. */
-export function readSession(projects: string, id: string): SessionEntry[] | null {
-  if (!existsSync(projects)) return null
+function sessionFile(projects: string, id: string): string | null {
+  if (!existsSync(projects) || !/^[\w-]+$/.test(id)) return null
   for (const folder of readdirSync(projects)) {
     const file = join(projects, folder, `${id}.jsonl`)
-    if (existsSync(file)) return readFiles(file)
+    if (existsSync(file)) return file
   }
   return null
+}
+
+export function readSession(projects: string, id: string): SessionEntry[] | null {
+  const file = sessionFile(projects, id)
+  return file ? readFiles(file) : null
+}
+
+export function readToolCalls(
+  projects: string,
+  id: string,
+  tool: string,
+  since: number,
+): ToolCall[] {
+  const file = sessionFile(projects, id)
+  if (!file) return []
+  const name = `mcp__${tool.replace('.', '__')}`
+  const pending = new Map<string, { at: string; args: unknown }>()
+  const results = new Map<string, ToolCall>()
+  for (const text of readFileSync(file, 'utf8').split('\n')) {
+    let line: Line
+    try {
+      line = JSON.parse(text) as Line
+    } catch {
+      continue
+    }
+    const at = line?.timestamp ?? ''
+    if (!(Date.parse(at) > since) || line.isSidechain || line.isCompactSummary) continue
+    const content = line.message?.content
+    if (!Array.isArray(content)) continue
+    for (const block of content) {
+      if (
+        line.type === 'assistant' &&
+        block?.type === 'tool_use' &&
+        block.name === name &&
+        typeof block.id === 'string'
+      )
+        pending.set(block.id, { at, args: block.input })
+      else if (line.type === 'user' && block?.type === 'tool_result') {
+        const call = pending.get(block.tool_use_id)
+        if (call && Date.parse(at) >= Date.parse(call.at))
+          results.set(block.tool_use_id, {
+            ...call,
+            id: block.tool_use_id,
+            result: toolResult(block.content),
+            failed: block.is_error === true,
+          })
+      }
+    }
+  }
+  return [...results.values()]
 }
 
 /** The client names a repository's folder after its path, with every other character a dash. */

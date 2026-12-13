@@ -105,6 +105,19 @@
               },
               "source": {
                 "type": "string"
+              },
+              "tool": {
+                "type": "object",
+                "properties": {
+                  "args": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": ["args", "value"],
+                "additionalProperties": false
               }
             },
             "required": ["point", "channel", "source"],

@@ -6,7 +6,7 @@ import { previewHeader, readConfig, siteOrigin } from '../check/config.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
-import { metricLines, readMetrics } from '../metrics/read.js'
+import { metricLines, metricOutput, readMetrics } from '../metrics/read.js'
 import type { MetricReport, RehearsalGap } from '../state/events.js'
 import type { RunState } from '../state/project.js'
 import { REHEARSAL_GAPS } from '../state/status.js'
@@ -109,7 +109,8 @@ export async function rehearseSuccess(
         when: 'preview',
         cwd,
         env: io.env,
-        preview: { site, origin: proxy?.origin ?? origin },
+        preview: { site, origin: proxy?.origin ?? origin, toolOrigin: origin },
+        period: head,
       },
     )
     success = await checkSuccess(
@@ -147,7 +148,7 @@ export async function rehearseSuccess(
       note: null,
       rehearsed: true,
       preview: { head, origin },
-      ...(metrics.length ? { metrics } : {}),
+      ...metricOutput(metrics),
       ...(followUp === null ? {} : { commented: followUp }),
     })
   else

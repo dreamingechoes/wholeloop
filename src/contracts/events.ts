@@ -1,6 +1,11 @@
 // Recorded events are the source of truth for projection. Optional fields keep older logs readable.
 
-import { metricDefinition, metricReport } from './metrics.js'
+import {
+  metricDefinition,
+  metricReport,
+  toolMetricDefinition,
+  toolMetricReport,
+} from './metrics.js'
 import type { Shape } from './schema.js'
 import {
   array,
@@ -160,6 +165,9 @@ export const eventSchema = union(
   event('learn.checked', {}),
   event('metric.defined', { definition: metricDefinition, note: optional(string) }),
   event('metric.read', { report: metricReport }),
+  event('metric.tool-defined', { definition: toolMetricDefinition, note: optional(string) }),
+  event('metric.tool-read', { report: toolMetricReport, key: string }),
+  event('integration.tool-requested', { point: string, key: string }),
   // Keep the production observation keyed to the build and approved check so retries reuse it.
   event('success.before-change', {
     tree: string,

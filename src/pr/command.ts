@@ -14,7 +14,7 @@ import { asRefusal, CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
-import { metricLines, readMetrics } from '../metrics/read.js'
+import { metricLines, metricOutput, readMetrics } from '../metrics/read.js'
 import { criterionLines } from '../plan/criteria.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { gh, requireGh } from '../shared/gh.js'
@@ -224,7 +224,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
         : await readMetrics(context, { when: 'baseline', cwd: work, env: io.env })
     const observation = {
       ...(beforeChange ? { beforeChange } : {}),
-      ...(metrics.length ? { metrics } : {}),
+      ...metricOutput(metrics),
     }
     if (open) {
       if (!run.pr)
