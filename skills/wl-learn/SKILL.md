@@ -21,15 +21,15 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
 
    `wl learn <slug>`
 
-   Let it wait for deployment. Make any exact client-tool call it prints, then retry `wl learn`. It lists checks for the
+   Follow the printed checkpoint date and wait when it is early. Make any exact client-tool call it prints, then retry. It lists checks for the
    person, or says that there are none. For a slice, report its initiative's progress from the
    slice and merged count `wl learn` prints.
 
 2. Show the person the results. For each check that is theirs, say what to look at, in the
    words the spec used. Treat reviewer confirmations as reviewed. Show metric baselines, current values
-   and evidence labels. Relay any invalid event's run and line from `wl status` and use the remaining record.
+   and evidence labels, or the complete checkpoint impact table. Relay any invalid event's run and line from `wl status`.
 
-3. Ask the person to decide, with a sentence on why:
+3. Ask the person to decide and say why. Offer **continue** when another checkpoint is scheduled:
    - **keep**: the change did what it was meant to;
    - **iterate**: it helped but not enough, or in the wrong way;
    - **remove**: it did not help, or made things worse.
@@ -41,7 +41,7 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
 
    `wl learn <slug> --decision <decision> --note "<their reason>"`
 
-   where `<decision>` is `keep`, `iterate` or `remove`, and only one the person wrote: a cancelled or empty answer is not a decision. `wl` refuses a decision the person has not given since they were asked; then ask in your reply and wait.
+   Use a printed choice the person gave: a cancelled or empty answer is not a decision. `wl` refuses a decision the person has not given since they were asked; then ask in your reply and wait.
 
    When it prints `Next: wl next, and follow it now.`, run `wl next`. Whenever `wl next` prints
    `Follow it now.`, do what its first command names in this turn, such as planning the next slice
@@ -49,9 +49,9 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
    in its own session: tell the person their commands rather than starting them too. When it
    lists other sessions' work, leave it there and name it only as `wl next` printed it.
 
-   With `iterate` or `remove`, tell them the next step is the `wl-plan` skill, naming
-   what to change or take out, and that it continues `<slug>`: the plan starts with
-   `--after <slug>`, so its record and release notes link back to this change.
+   On continue, show the next due date. On keep, show any flag-removal proposal and tracker result.
+   If learn prints `Next: plan it now with`, follow the named plan skill in this turn, up to its
+   approval. Carry the earlier impact and reason into the plan linked by `--after <slug>`.
 
 ## Without a slug: lessons from the work
 

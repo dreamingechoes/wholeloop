@@ -9,6 +9,8 @@ import { EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { detectSession } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
+import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
+import { planAfter } from '../learn/follow-up.js'
 import { initiativeComplete, needs, sliceRuns } from '../plan/initiative.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { conflictingRuns } from '../pr/conflicts.js'
@@ -286,12 +288,48 @@ export function nextAction(
         ),
     },
     {
+      label: 'waiting for checkpoint',
+      actions: sorted.flatMap((run): NextAction[] => {
+        if (run.learned || !run.checkpoints?.next) return []
+        return [
+          forSession(run, current, {
+            kind: 'learn',
+            slug: run.slug,
+            text: `${run.slug}: ${checkpointStanding(run.checkpoints)}`,
+            ...invoke('wl-learn', run.slug),
+            ready: run.checkpoints.next.ready,
+          }),
+        ]
+      }),
+    },
+    {
+      label: 'follow-up ready',
+      actions: sorted.flatMap((run): NextAction[] => {
+        const decision = run.learned?.decision
+        if (
+          (decision !== 'iterate' && decision !== 'remove') ||
+          sorted.some((other) => other.after?.run === run.id && other.phase !== 'dropped')
+        )
+          return []
+        return [
+          forSession(run, current, {
+            kind: 'plan',
+            slug: run.slug,
+            text: `The person chose to ${decision} ${run.slug}. Its recorded evidence is ready for the next plan.`,
+            ...planAfter(run, decision, invoke),
+            ready: true,
+          }),
+        ]
+      }),
+    },
+    {
       label: 'waiting for a decision',
       actions: sorted
         .filter(
           (run) =>
             run.phase === 'released' &&
             hasSuccess(run) &&
+            !run.checkpoints &&
             (!run.rollout || run.rollout.due === 'complete'),
         )
         .map((run) =>
@@ -409,7 +447,7 @@ export function nextForRepository(
     const success = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '').sections.get(SUCCESS)
     return Boolean(success?.trim())
   }
-  const runs = listRuns(store, { repo: root })
+  const runs = addCheckpointProgress(store, listRuns(store, { repo: root }))
   const conflicting = askPrs ? conflictingRuns(root, env, runs) : new Set<string>()
   return nextAction(runs, hasSuccess, detectSession(env), skillInvoker(env, root), (run) =>
     conflicting.has(run.id),

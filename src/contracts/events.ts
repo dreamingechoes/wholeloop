@@ -1,5 +1,6 @@
 // Recorded events are the source of truth for projection. Optional fields keep older logs readable.
 
+import { checkpoint, flagRemoval, impactRow } from './checkpoints.js'
 import {
   metricDefinition,
   metricReport,
@@ -164,12 +165,14 @@ export const eventSchema = union(
   }),
   // Success checks count in the learn step, even before a decision is given (#153).
   event('learn.checked', {}),
+  event('learn.checkpoint', { checkpoint }),
+  event('learn.flag-removal', { followUp: flagRemoval }),
   event('release.launch', { launch: releaseLaunch }),
   event('rollout.updated', { rollout }),
   event('metric.defined', { definition: metricDefinition, note: optional(string) }),
-  event('metric.read', { report: metricReport }),
+  event('metric.read', { report: metricReport, period: optional(string) }),
   event('metric.tool-defined', { definition: toolMetricDefinition, note: optional(string) }),
-  event('metric.tool-read', { report: toolMetricReport, key: string }),
+  event('metric.tool-read', { report: toolMetricReport, key: string, period: optional(string) }),
   event('integration.tool-requested', { point: string, key: string }),
   // Keep the production observation keyed to the build and approved check so retries reuse it.
   event('success.before-change', {
@@ -195,5 +198,6 @@ export const eventSchema = union(
     success: array(criterionResult),
     deployment: optional(deployment),
     heard: optional(heard),
+    impact: optional(array(impactRow)),
   }),
 )

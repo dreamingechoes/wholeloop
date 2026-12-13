@@ -313,6 +313,260 @@
         "slug": {
           "type": "string"
         },
+        "checkpoints": {
+          "type": "object",
+          "properties": {
+            "next": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "day": {
+                      "type": "number"
+                    },
+                    "due": {
+                      "type": "string"
+                    },
+                    "ready": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["day", "due", "ready"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "waitingForExposure": {
+              "type": "boolean"
+            },
+            "history": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "day": {
+                    "type": "number"
+                  },
+                  "due": {
+                    "type": "string"
+                  },
+                  "anchor": {
+                    "type": "string"
+                  },
+                  "window": {
+                    "type": "object",
+                    "properties": {
+                      "start": {
+                        "type": "string"
+                      },
+                      "end": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["start", "end"],
+                    "additionalProperties": false
+                  },
+                  "impact": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "metric": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "enum": ["adoption", "guardrail"]
+                        },
+                        "baseline": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "unit": {
+                                  "type": "string"
+                                },
+                                "provenance": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["value", "provenance"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "value": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "unit": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "enum": ["value", "no data yet", "unavailable"]
+                        },
+                        "change": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "target": {
+                          "type": "string"
+                        },
+                        "met": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "evidence": {
+                          "enum": ["observed", "declared by the person", "unavailable"]
+                        },
+                        "channel": {
+                          "enum": ["command", "client-tool", "person"]
+                        }
+                      },
+                      "required": [
+                        "metric",
+                        "kind",
+                        "baseline",
+                        "value",
+                        "state",
+                        "change",
+                        "target",
+                        "met",
+                        "evidence",
+                        "channel"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "success": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": ["passed", "failed", "not run", "unverified", "person"]
+                        },
+                        "evidence": {
+                          "type": "string"
+                        },
+                        "line": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["text", "status", "evidence"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "recordedAt": {
+                    "type": "string"
+                  },
+                  "decision": {
+                    "anyOf": [
+                      {
+                        "enum": ["continue", "keep", "iterate", "remove"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "note": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "day",
+                  "due",
+                  "anchor",
+                  "window",
+                  "impact",
+                  "success",
+                  "recordedAt",
+                  "decision",
+                  "note"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["next", "waitingForExposure", "history"],
+          "additionalProperties": false
+        },
+        "followUp": {
+          "type": "object",
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "evidence": {
+              "enum": ["prepared", "observed"]
+            },
+            "detail": {
+              "type": "string"
+            }
+          },
+          "required": ["file", "evidence"],
+          "additionalProperties": false
+        },
+        "follow": {
+          "type": "object",
+          "properties": {
+            "skill": {
+              "type": "string"
+            },
+            "args": {
+              "type": "string"
+            },
+            "command": {
+              "type": "string"
+            }
+          },
+          "required": ["skill", "args", "command"],
+          "additionalProperties": false
+        },
         "confirmed": {
           "type": "array",
           "items": {

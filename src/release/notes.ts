@@ -3,6 +3,7 @@
 // Pure, so the text is tested.
 
 import type { Commit } from '../build/changes.js'
+import { CHECKPOINT_NOTES, checkpointNotes } from '../learn/impact.js'
 import { type SliceOf, sliceLine } from '../plan/initiative.js'
 import type { Spec } from '../plan/spec.js'
 import { ROLLOUT_NOTES, rolloutNotes } from '../rollout/notes.js'
@@ -40,6 +41,7 @@ export function releaseNotes({
   slice = null,
 }: ReleaseInput): string {
   const steps = rolloutNotes(run.rollout)
+  const checkpoints = checkpointNotes(run.checkpoints?.history ?? [])
   const criteria = run.lastCheck?.criteria ?? []
   const verified = verifiedLines(criteria)
   const open = criteria.filter((criterion) => criterion.status !== 'passed')
@@ -95,5 +97,6 @@ export function releaseNotes({
     '',
     ...launchLines(launch),
     ...(steps.length ? [`## ${ROLLOUT_NOTES}`, '', ...steps, ''] : []),
+    ...(checkpoints.length ? [`## ${CHECKPOINT_NOTES}`, '', ...checkpoints] : []),
   ].join('\n')
 }

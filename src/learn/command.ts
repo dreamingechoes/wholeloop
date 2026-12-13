@@ -9,22 +9,29 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
+import { skillInvoker } from '../cli/skill.js'
 import { metricLines, metricOutput, readMetrics } from '../metrics/read.js'
 import { initiativeComplete, sliceLine, sliceOf, sliceRuns } from '../plan/initiative.js'
+import { readPrdFields } from '../plan/prd-fields.js'
+import { parseSpec } from '../plan/spec.js'
 import { awaitDeployment, deploymentLine } from '../release/deployment.js'
 import { requireHeard, UNHEARD_LINE } from '../shared/heard.js'
 import { followNext } from '../state/next.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRun, readRunFile } from '../state/store.js'
+import { learnCheckpoint } from './checkpoint-command.js'
+import { activeWindow } from './checkpoints.js'
+import { planAfter, prepareFlagRemoval, rolloutReachedFull } from './follow-up.js'
+import { type CheckpointDecision, impactRows } from './impact.js'
 import { rehearseSuccess } from './rehearse.js'
 import { checkSuccess } from './success.js'
 
 const USAGE =
-  'wl learn <slug> [--no-wait] [--decision keep|iterate|remove] [--note "<why>"] [--json]'
+  'wl learn <slug> [--no-wait] [--decision continue|keep|iterate|remove] [--note "<why>"] [--json]'
 const REHEARSAL_USAGE = 'wl learn <slug> --rehearse [--json]'
 const METRIC_USAGE =
   'wl learn <slug> [--baseline] [--metric <name> --value "<number or no data>" | --redefine <name> --note "<why>"] [--json]'
-const DECISIONS = ['keep', 'iterate', 'remove'] as const
+const DECISIONS = ['continue', 'keep', 'iterate', 'remove'] as const
 const TIMEOUT_MS = 10 * 60 * 1000
 
 export const learnCommand: Command = {
@@ -96,7 +103,11 @@ export const learnCommand: Command = {
         run.pr ? `wl release ${run.slug}, once the pull request is merged.` : `wl pr ${run.slug}`,
       )
     if (metricOnly) {
+      const window = values.baseline
+        ? {}
+        : activeWindow(store, run, listRuns(store, { repo: root }))
       const metrics = await readMetrics(context, {
+        ...window,
         when: values.baseline ? 'baseline' : 'current',
         cwd: values.baseline ? context.work : root,
         env: io.env,
@@ -116,6 +127,21 @@ export const learnCommand: Command = {
       else io.out(metrics.length ? metricLines(metrics).join('\n') : 'No approved metrics to read.')
       return EXIT.ok
     }
+    const scheduled = learnCheckpoint(
+      context,
+      io,
+      decision as CheckpointDecision | undefined,
+      values,
+    )
+    if (scheduled !== null) return scheduled
+    if (decision === 'continue')
+      throw usageError('Continue needs another scheduled checkpoint.', USAGE)
+    if (decision === 'keep' && run.rollout && !rolloutReachedFull(run))
+      throw new CliError(
+        'Keeping this flagged change needs a verified step at full exposure.',
+        EXIT.refused,
+        `review the recorded rollout with wl rollout ${run.slug}.`,
+      )
     // Checked before the deployment wait and the checks, so a refusal costs nothing (#275).
     const heard = decision ? requireHeard(readRun(store, run.id), root, io.env) : null
     const replaces = decision ? run.learned : null
@@ -132,7 +158,9 @@ export const learnCommand: Command = {
           )
         : null
     const metrics = await readMetrics(context, { when: 'current', cwd: root, env: io.env })
-    const success = await checkSuccess(readRunFile(store, run.id, 'spec.md') ?? '', {
+    const spec =
+      readRunFile(store, run.id, run.kind === 'initiative' ? 'initiative.md' : 'spec.md') ?? ''
+    const success = await checkSuccess(spec, {
       cwd: root,
       env: io.env,
       timeoutMs: TIMEOUT_MS,
@@ -143,12 +171,20 @@ export const learnCommand: Command = {
     else
       appendEvent(store, run.id, root, {
         type: 'learn.recorded',
-        decision: decision as (typeof DECISIONS)[number],
+        decision: decision as Exclude<CheckpointDecision, 'continue'>,
         ...(values.note ? { note: values.note } : {}),
         success,
+        ...(metrics.length
+          ? { impact: impactRows(metrics, readPrdFields(parseSpec(spec).sections).metrics) }
+          : {}),
         ...(deployment ? { deployment } : {}),
         ...(heard ? { heard } : {}),
       })
+    const followUp = decision === 'keep' ? await prepareFlagRemoval(context, io.env) : undefined
+    const follow =
+      (decision === 'iterate' || decision === 'remove') && chainOn(root)
+        ? planAfter(run, decision, skillInvoker(io.env, root))
+        : undefined
     if (values.json) {
       printJson(io, 'wholeloop/learn@1', {
         run: run.id,
@@ -159,6 +195,8 @@ export const learnCommand: Command = {
         ...metricOutput(metrics),
         ...(heard ? { heard } : {}),
         ...(replaces ? { replaces } : {}),
+        ...(followUp ? { followUp } : {}),
+        ...(follow ? { follow } : {}),
         ...(run.merge?.confirmed === undefined ? {} : { confirmed: run.merge.confirmed }),
       })
       return EXIT.ok
@@ -195,8 +233,18 @@ export const learnCommand: Command = {
               ? [`Replaces ${replaces.decision}${replaces.note ? `: ${replaces.note}` : '.'}`]
               : []),
             ...(heard === 'unknown' ? [UNHEARD_LINE] : []),
+            ...(followUp
+              ? [
+                  `Flag removal proposal: ${followUp.file} (${followUp.evidence}).`,
+                  ...(followUp.detail ? [followUp.detail] : []),
+                ]
+              : []),
             // A slice's decision leads to the next slice of its initiative (#140).
-            ...(run.partOf ? [followNext(chainOn(root))] : []),
+            ...(follow
+              ? [`Next: plan it now with ${follow.command}, in this turn, up to its approval.`]
+              : run.partOf
+                ? [followNext(chainOn(root))]
+                : []),
           ].join('\n')
         : `Next: ask the person whether to keep the change, iterate on it or remove it, then run wl learn ${run.slug} --decision <keep|iterate|remove> --note "<why>"`,
     ]

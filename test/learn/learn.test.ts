@@ -154,9 +154,10 @@ describe('wl learn', () => {
     const { io } = await released(SPEC)
     const out = io()
     expect(await run(['learn', SLUG, '--decision', 'iterate'], out)).toBe(0)
-    expect(out.stdout.join('\n')).toBe(
+    expect(out.stdout.join('\n')).toContain(
       'The spec says nothing about how to tell whether the change succeeded.\nRecorded: iterate.',
     )
+    expect(out.stdout.join('\n')).toContain(`Next: plan it now with /wl-plan --after ${SLUG}`)
   })
 
   it('refuses a run that is not released, and an unknown decision', async () => {
@@ -166,6 +167,8 @@ describe('wl learn', () => {
     expect(early.stderr.join('')).toBe(`${SLUG} is not released yet.\nNext: wl pr ${SLUG}`)
     const bad = io()
     expect(await run(['learn', SLUG, '--decision', 'maybe'], bad)).toBe(2)
-    expect(bad.stderr.join('')).toContain('The decision must be one of keep, iterate, remove.')
+    expect(bad.stderr.join('')).toContain(
+      'The decision must be one of continue, keep, iterate, remove.',
+    )
   })
 })

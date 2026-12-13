@@ -3,6 +3,7 @@
 import { CliError, EXIT } from '../cli/errors.js'
 import type { ClientToolBinding } from '../integrations/bindings.js'
 import { readTool, TOOL_UNAVAILABLE, toolKey } from '../integrations/read-tool.js'
+import { toolArguments } from '../integrations/tool-value.js'
 import { previewCommand } from '../learn/success.js'
 import { baselineProvenance } from '../plan/prd-fields.js'
 import { withFailureOutput } from '../shared/evidence.js'
@@ -32,6 +33,7 @@ export interface ReadingOptions {
   env: NodeJS.ProcessEnv
   refresh?: boolean
   period?: string
+  window?: { start: string; end: string }
   preview?: { site: string; origin: string; toolOrigin?: string }
   declaration?: { metric: string; value: string }
   redefine?: { metric: string; note: string }
@@ -157,7 +159,7 @@ async function observe(
   const value = options.declaration?.value
   if (channel === 'person') return personReading(definition, value)
   if (channel === 'client-tool') {
-    const binding = atToolOrigin(definition.binding, options)
+    const binding = toolForReading(definition, definition.binding, options)
     if (!binding)
       return {
         value: null,
@@ -203,7 +205,20 @@ async function observe(
     }
   const result = await runCommand(command, {
     cwd: options.cwd,
-    env: { ...options.env, CI: '1', NO_COLOR: '1', FORCE_COLOR: '0' },
+    env: {
+      ...options.env,
+      ...(options.window
+        ? {
+            WHOLELOOP_CHECKPOINT_FROM: options.window.start,
+            WHOLELOOP_CHECKPOINT_TO: options.window.end,
+            WHOLELOOP_METRIC_WINDOW: definition.window ?? '',
+            WHOLELOOP_METRIC_CLOSING_RULE: definition.closingRule ?? '',
+          }
+        : {}),
+      CI: '1',
+      NO_COLOR: '1',
+      FORCE_COLOR: '0',
+    },
     timeoutMs: 10 * 60 * 1000,
   })
   if (result.timedOut || result.exitCode !== 0)
@@ -227,17 +242,38 @@ async function observe(
   }
 }
 
-function atToolOrigin(
+function toolForReading(
+  definition: MetricDefinition,
   binding: ClientToolBinding,
   options: ReadingOptions,
 ): ClientToolBinding | null {
-  if (!options.preview) return binding
-  const args = previewCommand(
-    binding.tool.args,
-    options.preview.site,
-    options.preview.toolOrigin ?? options.preview.origin,
+  const args = options.preview
+    ? previewCommand(
+        binding.tool.args,
+        options.preview.site,
+        options.preview.toolOrigin ?? options.preview.origin,
+      )
+    : binding.tool.args
+  if (args === null) return null
+  const window = options.window
+  if (!window) return { ...binding, tool: { ...binding.tool, args } }
+  const input = toolArguments(args)
+  const placeholders = {
+    '{window-start}': window.start,
+    '{window-end}': window.end,
+    '{window}': definition.window ?? '',
+    '{closing-rule}': definition.closingRule ?? '',
+  }
+  // Replace within string values so a rule containing quotes cannot change the call's argument shape.
+  const expanded = JSON.stringify(input, (_name, value: unknown) =>
+    typeof value === 'string'
+      ? value.replace(
+          /\{(?:window-start|window-end|window|closing-rule)\}/g,
+          (name) => placeholders[name as keyof typeof placeholders],
+        )
+      : value,
   )
-  return args === null ? null : { ...binding, tool: { ...binding.tool, args } }
+  return { ...binding, tool: { ...binding.tool, args: expanded } }
 }
 
 /** An initiative uses the production baseline already read by a slice for the same definition. */
@@ -322,6 +358,7 @@ export async function readMetrics(
       .find(
         ({ report, at, ...event }) =>
           (event.type !== 'metric.tool-read' || event.key === key) &&
+          (options.period === undefined || event.period === options.period) &&
           report.metric === definition.metric &&
           report.when === options.when &&
           (!pinned || at >= pinned.at),
@@ -377,9 +414,10 @@ export async function readMetrics(
       met:
         options.when === 'baseline' ? null : meetsTarget(observation, baseline, definition.target),
     }
+    const period = options.period ? { period: options.period } : {}
     if (report.channel === 'client-tool')
-      appendEvent(store, run.id, root, { type: 'metric.tool-read', report, key }, now)
-    else appendEvent(store, run.id, root, { type: 'metric.read', report }, now)
+      appendEvent(store, run.id, root, { type: 'metric.tool-read', report, key, ...period }, now)
+    else appendEvent(store, run.id, root, { type: 'metric.read', report, ...period }, now)
     reports.push(report)
   }
   return reports

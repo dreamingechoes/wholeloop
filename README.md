@@ -478,6 +478,34 @@ A binding for `comms.<audience>` can name a repository skill that helps prepare 
 `wl status`, `wl next` and the release notes show the recorded rollout. Use the initiative
 slug for a rollout shared by its slices, after the slices merge.
 
+## Learning at checkpoints
+
+Put `Checkpoints: D+7, D+30` in the approved Measurement plan, above or below the table.
+Set a repository default with `wl config set checkpoints "D+7, D+30"`. An explicit
+`Checkpoints: none` uses the ordinary learn flow. Dates start at the verified step that
+reached full exposure, or the merge without a rollout. Each window ends at its checkpoint
+and starts at the preceding checkpoint or at release for the first one.
+
+`wl next` and `wl status` show the next due date. `wl learn <slug>` reads the due window
+through the pinned bindings. A metric command can use `WHOLELOOP_CHECKPOINT_FROM`,
+`WHOLELOOP_CHECKPOINT_TO`, `WHOLELOOP_METRIC_WINDOW` and `WHOLELOOP_METRIC_CLOSING_RULE`.
+Tool arguments can use `{window-start}`, `{window-end}`, `{window}` and `{closing-rule}`
+in JSON strings. The impact table carries the baseline, value, change, target and evidence.
+An observed zero stays a number. Missing observations show their state, and failed
+guardrails appear first.
+
+After seeing the impact, the person can choose `continue` to wait for the next checkpoint,
+or `keep`, `iterate` or `remove`. A keep after a flagged release prepares `remove-flag.md`
+beside the approved plan. A `tasks.track` command receives the proposal path in
+`WHOLELOOP_TASK_FILE` and a stable `WHOLELOOP_TASK_KEY` to use when creating or finding the
+task. Use a command that keeps one task per key across retries. A tool or repository skill
+binding names the place to take the prepared proposal.
+
+`wl plan start --after <slug>` carries the decision, its reason and the latest impact table
+into the next planning turn. With chaining on, iterate and remove lead to that plan in the
+same turn, up to its approval. The release notes and `wl status --json` carry the recorded
+checkpoint history.
+
 ## Review
 
 The person can ask for an independent review of a build with `/wl-review <slug>` in a new

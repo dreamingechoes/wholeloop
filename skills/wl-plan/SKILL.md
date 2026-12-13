@@ -21,8 +21,8 @@ When `wl` refuses, show its message and `Next:` line and follow it or ask. Never
 
    `wl plan start <slug> --type <type> "<the idea>"`
 
-   Show the person, as printed, its lines on an issue, a slice, an earlier decision or an adopted
-   lesson. Name lessons from earlier builds once, by key and in one line each, such as `first-attempt-criteria: run each criterion command while implementing`. With no checks, ask what proves the work:
+   Show the person the recorded issue, slice, earlier decision and impact, or adopted lesson
+   that `wl` prints. Name lessons from earlier builds once, by key and in one line each, such as `first-attempt-criteria: run each criterion command while implementing`. With no checks, ask what proves the work:
 
    `wl config add-check <name> "<command>"`
 

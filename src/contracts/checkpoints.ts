@@ -1,0 +1,41 @@
+// The same recorded impact appears in learn, status, release notes and the following plan.
+import { metricBaseline } from './metrics.js'
+import { array, boolean, nullable, number, object, oneOf, optional, string } from './schema.js'
+import { rehearsalResult } from './shared.js'
+
+export const checkpointDecision = oneOf('continue', 'keep', 'iterate', 'remove')
+export const impactRow = object({
+  metric: string,
+  kind: oneOf('adoption', 'guardrail'),
+  baseline: nullable(metricBaseline),
+  value: nullable(number),
+  unit: optional(string),
+  state: oneOf('value', 'no data yet', 'unavailable'),
+  change: nullable(number),
+  target: string,
+  met: nullable(boolean),
+  evidence: oneOf('observed', 'declared by the person', 'unavailable'),
+  channel: oneOf('command', 'client-tool', 'person'),
+})
+export const checkpointWindow = object({ start: string, end: string })
+export const checkpoint = object({
+  day: number,
+  due: string,
+  anchor: string,
+  window: checkpointWindow,
+  impact: array(impactRow),
+  success: array(rehearsalResult),
+  recordedAt: string,
+  decision: nullable(checkpointDecision),
+  note: nullable(string),
+})
+export const checkpoints = object({
+  next: nullable(object({ day: number, due: string, ready: boolean })),
+  waitingForExposure: boolean,
+  history: array(checkpoint),
+})
+export const flagRemoval = object({
+  file: string,
+  evidence: oneOf('prepared', 'observed'),
+  detail: optional(string),
+})

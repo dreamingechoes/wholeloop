@@ -1,6 +1,7 @@
 // Public CLI contracts describe the values at the wire boundary (#311). Command and projection
 // types may evolve internally, but an existing schema keeps the meanings already published.
 
+import { checkpoints, flagRemoval, impactRow } from './checkpoints.js'
 import { integrationBinding, recipeProposal } from './integrations.js'
 import { metricBinding, metricReport, toolMetricReport } from './metrics.js'
 import { releaseLaunch, rollout } from './rollout.js'
@@ -444,6 +445,9 @@ export const outputSchemas = {
     }),
     object({
       ...run,
+      checkpoints: optional(checkpoints),
+      followUp: optional(flagRemoval),
+      follow: optional(object({ skill: string, args: string, command: string })),
       confirmed: optional(strings),
       replaces: optional(object({ decision: string, note: nullable(string) })),
       heard: optional(heard),
@@ -570,6 +574,7 @@ export const outputSchemas = {
       after: nullable(
         object({
           note: nullable(string),
+          impact: optional(array(impactRow)),
           run: string,
           slug: string,
           decision: oneOf('iterate', 'remove'),
@@ -646,6 +651,9 @@ export const outputSchemas = {
         verify: nullable(string),
         baseline: nullable(baseline),
         launch: optional(releaseLaunch),
+        impact: optional(array(impactRow)),
+        checkpoints: optional(checkpoints),
+        flagRemoval: optional(flagRemoval),
         rollout: optional(rollout),
         learned: nullable(object({ decision: string, note: nullable(string) })),
         metrics: optional(array(metricReport)),
