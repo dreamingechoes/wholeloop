@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Stand-in for a headless client, with native user records for the two scripted decisions.
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -10,10 +10,13 @@ if (process.argv.includes('--version')) {
   process.exit(0)
 }
 const slug = 'collapse-repeated-spaces-in-titles'
-const sessionID = 'ses_fixture_smoke'
+const sessionID = process.env.WL_SMOKE_FLAG ? 'ses_fixture_initiative' : 'ses_fixture_smoke'
 const prompt = process.argv.at(-1)
 const cwd = process.cwd()
 const db = new DatabaseSync(process.env.OPENCODE_DB)
+const model = process.argv[process.argv.indexOf('--model') + 1]
+if (process.env.WL_SMOKE_EXPECT_MODEL && model !== process.env.WL_SMOKE_EXPECT_MODEL)
+  throw new Error('Expected the selected model.')
 db.exec(`
 CREATE TABLE IF NOT EXISTS session_v2 (id TEXT PRIMARY KEY, parent_id TEXT, directory TEXT);
 CREATE TABLE IF NOT EXISTS session_message (
@@ -22,10 +25,14 @@ CREATE TABLE IF NOT EXISTS session_message (
 `)
 db.prepare('INSERT OR IGNORE INTO session_v2 VALUES (?, NULL, ?)').run(sessionID, cwd)
 const seq =
-  Number(db.prepare("SELECT count(*) AS n FROM session_message WHERE type = 'user'").get().n) + 1
+  Number(
+    db
+      .prepare("SELECT count(*) AS n FROM session_message WHERE type = 'user' AND session_id = ?")
+      .get(sessionID).n,
+  ) + 1
 if (seq > 1 && !process.argv.includes(sessionID)) throw new Error('Expected the previous session.')
 db.prepare('INSERT INTO session_message VALUES (?, ?, ?, ?, ?, ?)').run(
-  `message-${seq}`,
+  `${sessionID}-message-${seq}`,
   sessionID,
   'user',
   seq * 2,
@@ -34,7 +41,7 @@ db.prepare('INSERT INTO session_message VALUES (?, ?, ?, ?, ?, ?)').run(
 )
 // The adapter can only use a native session once it contains usage from a completed turn.
 db.prepare('INSERT INTO session_message VALUES (?, ?, ?, ?, ?, ?)').run(
-  `reply-${seq}`,
+  `${sessionID}-reply-${seq}`,
   sessionID,
   'assistant',
   seq * 2 + 1,
@@ -142,13 +149,13 @@ if (env.WL_SMOKE_FLAG) {
   const plan = JSON.parse(wl('plan', 'start', slug, '--type', 'fix', 'Collapse spaces', '--json'))
   writeFileSync(
     plan.spec,
-    `# Collapse spaces\n\n## Goal\nTask titles have no repeated spaces.\n\n## Acceptance criteria\n- [ ] Repeated spaces collapse — checked by test "collapses repeated spaces"\n\n## Checks\nnpm test\n`,
+    `# Collapse spaces\n\n## Goal\nTask titles have no repeated spaces.\n\n## Acceptance criteria\n- [ ] Repeated spaces collapse — checked by test "collapses repeated spaces"\n\n## Checks\nnpm test\n\n## Success\n- [ ] The titles endpoint responds — checked by command "curl -fsS ${env.WL_SMOKE_SITE}/titles"\n`,
   )
   wl('plan', 'check', slug)
   const remote = execFileSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' }).trim()
   writeFileSync(
     process.env.WL_SMOKE_TEST_TRACE,
-    JSON.stringify({ project: cwd, store: env.WHOLELOOP_HOME, remote }),
+    JSON.stringify({ project: cwd, store: env.WHOLELOOP_HOME, remote, database: env.OPENCODE_DB }),
   )
 } else if (seq === 2) {
   if (!prompt.startsWith('I approve the spec'))
@@ -165,13 +172,18 @@ if (env.WL_SMOKE_FLAG) {
   wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces')
   wl('pr', slug)
 } else if (seq === 4) {
+  const refusal = spawnSync('wl', ['rollout', slug], { env, encoding: 'utf8' })
+  if (refusal.status !== 3) throw new Error('Expected rollout to be refused.')
+  tool(`wl rollout ${slug}`, { status: 'completed' })
+  wl('learn', slug, '--rehearse')
+} else if (seq === 5) {
   if (!prompt.startsWith('I merged')) throw new Error('Expected a scripted merge.')
   wl('release', slug)
-} else if (seq === 5) {
+} else if (seq === 6) {
   if (!prompt.includes('observation window has elapsed'))
     throw new Error('Expected the scripted observation window to close.')
   wl('learn', slug, '--no-wait')
-} else if (seq === 6) {
+} else if (seq === 7) {
   if (!prompt.startsWith('I decide keep')) throw new Error('Expected a scripted learn decision.')
   wl('learn', slug, '--no-wait', '--decision', 'keep', '--note', 'The check passed')
 } else throw new Error('Unexpected extra turn.')

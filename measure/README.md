@@ -10,16 +10,23 @@ Use `--client claude` to run the same fixture on Claude Code. The selected clien
 installed and able to call its model. Each run spends that client's quota and is outside
 `npm run check`. The gate runs the driver with a fixture binary.
 
+Pass `--model <model>` to select the model for each turn. The report names it alongside the
+client version and store. With an explicit model, OpenCode uses the person's configured database
+because provider login and session history share it. Without a model, OpenCode uses a fixture
+database. Claude Code uses its existing sign-in. Credentials stay in the client's store.
+
 Each scenario copies the task-title project to a temporary repository with a bare local origin,
 a local pull request record and an isolated wholeloop store. The headless session receives scripted
 decisions and the runner advances the fixture's origin for each merge. The standalone scenario
 covers a single change and its observation window. The initiative scenario covers two slices, an
 observed metric, a file-backed flag, one rollout step and a D+0 checkpoint. The runner applies the
 prepared exposure to the fixture file and checks the recorded read-back. The fixture never opens a
-real pull request or deploys a site.
+real pull request or deploys a site. The standalone Success check runs on two loopback origins,
+including a preview rehearsal. The initiative report marks preview rehearsal as not applicable.
 
 The path printed at the end leads to `smoke.md`, or pass `--out <directory>` to place it there. The
-report lists the recorded phase after each turn, observed commands and refusals in order, chaining
-and cost from `wl cost`. A failed run still writes the report. An incomplete flow or a missed chain
+report lists the recorded phase after each turn, observed commands, refusal messages and their
+next steps, chaining and cost from `wl cost`. A client error stops its scenario with the client's
+message. A failed run still writes the report. An incomplete flow or a missed chain
 returns a nonzero exit code. This exercises the skills and the sequence on a real client. The
 stage trial uses real work to measure the person's decisions and the effect after release.

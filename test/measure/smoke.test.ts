@@ -1,6 +1,6 @@
 // The smoke harness can run its whole fixture in the gate without spending any client quota.
 import { spawnSync } from 'node:child_process'
-import { chmodSync, copyFileSync, existsSync, readFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { findRun } from '../../src/state/runs.js'
@@ -23,18 +23,25 @@ it('drives a fixture client with a local origin, isolated store and recorded scr
   const out = tempDir()
   const audit = join(out, 'fixture.json')
   const personal = tempDir()
+  const database = join(personal, 'records.db')
   const client = join(bin, 'opencode')
   copyFileSync('test/fixtures/smoke/opencode.mjs', client)
   chmodSync(client, 0o755)
-  const result = spawnSync(process.execPath, [...script, '--confirm', '--out', out], {
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      WHOLELOOP_HOME: personal,
-      PATH: `${bin}${delimiter}${process.env.PATH}`,
-      WL_SMOKE_TEST_TRACE: audit,
+  const result = spawnSync(
+    process.execPath,
+    [...script, '--model', 'test-model', '--confirm', '--out', out],
+    {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        WHOLELOOP_HOME: personal,
+        OPENCODE_DB: database,
+        PATH: `${bin}${delimiter}${process.env.PATH}`,
+        WL_SMOKE_TEST_TRACE: audit,
+        WL_SMOKE_EXPECT_MODEL: 'test-model',
+      },
     },
-  })
+  )
   const file = join(out, 'smoke.md')
   const report = existsSync(file) ? readFileSync(file, 'utf8') : ''
   expect(result.status, `${result.stderr}\n${report}`).toBe(0)
@@ -44,12 +51,20 @@ it('drives a fixture client with a local origin, isolated store and recorded scr
   expect(report).toContain('The answers, review and merge were scripted')
   expect(report).toContain('git status (permission refused)\n- wl plan start')
   expect(report).toContain('Cost from `wl cost`')
+  expect(report).toContain("Model: test-model. Client store: person's configured store.")
+  expect(report).toContain('The approved plan has no rollout.')
+  expect(report).toContain('Next: read the rollout section of the approved plan.')
+  expect(report).toContain('### Rehearse Success')
+  expect(report).toContain('Preview rehearsal: not applicable.')
   expect(existsSync(join(personal, 'runs'))).toBe(false)
-  const { project, store, remote } = JSON.parse(readFileSync(audit, 'utf8'))
+  const { project, store, remote, database: usedDatabase } = JSON.parse(readFileSync(audit, 'utf8'))
+  expect(usedDatabase).toBe(database)
+  expect(existsSync(join(project, '..', 'opencode.db'))).toBe(false)
   const state = findRun(store, project, 'collapse-repeated-spaces-in-titles')
   const events = readRun(store, state?.id ?? '')
   expect(events).toContainEqual(expect.objectContaining({ type: 'plan.approved', heard: 'yes' }))
   expect(events).toContainEqual(expect.objectContaining({ type: 'learn.recorded', heard: 'yes' }))
+  expect(events).toContainEqual(expect.objectContaining({ type: 'success.rehearsed' }))
   expect(run(project, 'git', ['remote', 'get-url', 'origin'])).toBe(remote)
   expect(run(remote, 'git', ['rev-parse', 'main'])).toBe(state?.merge?.commit)
   expect(run(project, 'git', ['rev-parse', 'HEAD'])).toBe(state?.merge?.commit)
@@ -66,3 +81,36 @@ it('drives a fixture client with a local origin, isolated store and recorded scr
     rollout: { steps: [{ exposure: { percent: 100, evidence: 'observed' } }] },
   })
 }, 35_000)
+
+it.each(['claude', 'opencode'])('passes the model to %s and reports the native error', (name) => {
+  const bin = tempDir()
+  const out = tempDir()
+  writeFileSync(
+    join(bin, name),
+    `#!/bin/sh
+if [ "$1" = --version ]; then printf '%s\\n' 'fixture v1'; exit 0; fi
+while [ "$#" -gt 0 ]; do
+  if [ "$1" = --model ] && [ "$2" = test-model ]; then
+    printf '%s\\n' '${name === 'claude' ? '{"type":"result","is_error":true,"errors":["Provider sign-in expired"]}' : '{"type":"error","error":{"data":{"message":"Provider sign-in expired"}}}'}'
+    exit 1
+  fi
+  shift
+done
+exit 2
+`,
+    { mode: 0o755 },
+  )
+  const result = spawnSync(
+    process.execPath,
+    ['scripts/smoke.mjs', '--client', name, '--model', 'test-model', '--confirm', '--out', out],
+    {
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}` },
+    },
+  )
+  expect(result.status).toBe(1)
+  const report = readFileSync(join(out, 'smoke.md'), 'utf8')
+  expect(report).toContain(`Client: ${name} (fixture v1).`)
+  expect(report).toContain('Model: test-model.')
+  expect(report).toContain('Plan: Provider sign-in expired')
+})
