@@ -20,7 +20,7 @@ it('lists the checks and criterion commands without running them', async () => {
   expect(await run(['check', '--list', '--for', SLUG], out)).toBe(0)
   expect(out.stdout.join('\n')).toBe(
     [
-      'test: npm run test',
+      'test: node titles.test.js',
       'Criterion commands:',
       `  ${COMMAND}`,
       `Nothing ran. Run them as one attempt with wl check --for ${SLUG}.`,
@@ -31,7 +31,7 @@ it('lists the checks and criterion commands without running them', async () => {
   expect(JSON.parse(json.stdout.join(''))).toMatchObject({
     schema: 'wholeloop/check-list@1',
     slug: SLUG,
-    checks: [{ name: 'test', command: 'npm run test' }],
+    checks: [{ name: 'test', command: 'node titles.test.js' }],
     criteria: [COMMAND],
   })
   expect(readRun(store, id)).toEqual(before)

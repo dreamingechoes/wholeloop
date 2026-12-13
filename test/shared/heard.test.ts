@@ -10,8 +10,10 @@ import { repoRoot } from '../../src/shared/git.js'
 import { personSpoke, UNHEARD_LINE } from '../../src/shared/heard.js'
 import { findRun } from '../../src/state/runs.js'
 import { readRun } from '../../src/state/store.js'
-import { committedBuild, SLUG } from '../helpers/flow.js'
-import { tempDir } from '../helpers/temp.js'
+import { committedBuild, repeatCommittedBuild, SLUG } from '../helpers/flow.js'
+import { repeatFixture, tempDir } from '../helpers/temp.js'
+
+const freshBuild = repeatCommittedBuild()
 
 const SESSION = 'feed0005-session'
 const MERGED = JSON.stringify({
@@ -46,6 +48,16 @@ No spacing report in the month after release.
 const later = () => new Date(Date.now() + 1000).toISOString()
 const asked = { type: 'user', message: { role: 'user', content: 'Plan it.' } }
 
+const freshRelease = repeatFixture(
+  async () => {
+    const context = await committedBuild()
+    expect(await run(['pr', SLUG], context.io())).toBe(0)
+    expect(await run(['release', SLUG], context.io({ FAKE_GH_VIEW: MERGED }))).toBe(0)
+    return context
+  },
+  ({ repo, remote, store, gh }) => [repo, remote, store, gh.bin],
+)
+
 /** What the person's turn looks like in the client's records, or none at all. */
 const TURNS = {
   'a written message': [{ ...asked, message: { role: 'user', content: 'Keep it.' } }],
@@ -68,7 +80,7 @@ const TURNS = {
 
 /** A run at each decision, in a repository whose client records live in a temporary folder. */
 async function at(step: 'approve' | 'decide' | 'learn') {
-  const context = await committedBuild()
+  const context = await (step === 'learn' ? freshRelease() : freshBuild())
   const config = tempDir()
   const folder = join(config, 'projects', projectFolder(repoRoot(context.repo) ?? context.repo))
   mkdirSync(folder, { recursive: true })
@@ -78,8 +90,6 @@ async function at(step: 'approve' | 'decide' | 'learn') {
   let args: string[]
   let slug = SLUG
   if (step === 'learn') {
-    expect(await run(['pr', SLUG], context.io())).toBe(0)
-    expect(await run(['release', SLUG], context.io({ FAKE_GH_VIEW: MERGED }))).toBe(0)
     args = [
       'learn',
       SLUG,

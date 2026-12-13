@@ -1,6 +1,6 @@
 // Real temporary directories and git repositories for tests, cleaned up after each test file.
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll } from 'vitest'
@@ -35,7 +35,7 @@ export function run(cwd: string, command: string, args: string[]): string {
 /** A git repository on branch main with one commit containing the given files. */
 export function tempRepo(files: Record<string, string> = { 'README.md': '# fixture\n' }): string {
   const dir = tempDir('wl-repo-')
-  run(dir, 'git', ['init', '--quiet', '--initial-branch=main'])
+  run(dir, 'git', ['init', '--quiet', '--template=', '--initial-branch=main'])
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, name)), { recursive: true })
     writeFileSync(join(dir, name), content)
@@ -43,6 +43,29 @@ export function tempRepo(files: Record<string, string> = { 'README.md': '# fixtu
   run(dir, 'git', ['add', '-A'])
   run(dir, 'git', ['commit', '--quiet', '-m', 'initial'])
   return dir
+}
+
+/** Restore a fixture's checkout and records at the same paths before each serial case. */
+export function repeatFixture<T>(prepare: () => Promise<T>, directories: (fixture: T) => string[]) {
+  let seed: { fixture: T; paths: string[]; backup: string } | undefined
+  return async () => {
+    if (!seed) {
+      const fixture = await prepare()
+      const paths = directories(fixture)
+      const backup = tempDir()
+      for (const [index, path] of paths.entries())
+        cpSync(path, join(backup, String(index)), { recursive: true, verbatimSymlinks: true })
+      seed = { fixture, paths, backup }
+    } else {
+      // Records and local remotes contain absolute paths. Restoring whole directories also
+      // clears refs, files and logs left behind by a case.
+      for (const [index, path] of seed.paths.entries()) {
+        rmSync(path, { recursive: true, force: true })
+        cpSync(join(seed.backup, String(index)), path, { recursive: true, verbatimSymlinks: true })
+      }
+    }
+    return seed.fixture
+  }
 }
 
 /**

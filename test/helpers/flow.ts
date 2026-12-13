@@ -4,7 +4,7 @@ import { delimiter, join } from 'node:path'
 import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { isolatedClientEnv, memoryIo } from './io.js'
-import { IN_CHECKOUT, run as sh, tempDir, tempRepo } from './temp.js'
+import { repeatFixture, run as sh, tempDir, tempRepo } from './temp.js'
 
 export const SLUG = 'collapse-spaces-in-titles'
 export const SPEC = `---
@@ -116,24 +116,23 @@ export async function committedBuild(
     bindings?: Record<string, unknown>
   } = {},
 ) {
+  // These cases begin after a real check. The package-manager detection tests have their own
+  // fixtures, so this one declares the single test file and runs it directly.
+  const config = {
+    worktrees: 'off',
+    checks: [{ name: 'test', command: 'node titles.test.js' }],
+    site: options.site,
+    bindings: options.bindings,
+  }
   const repo = tempRepo({
-    ...IN_CHECKOUT,
-    ...(options.site || options.bindings
-      ? {
-          '.wholeloop/config.json': JSON.stringify({
-            worktrees: 'off',
-            site: options.site,
-            bindings: options.bindings,
-          }),
-        }
-      : {}),
-    'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
+    '.wholeloop/config.json': JSON.stringify(config),
+    'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node titles.test.js' } }),
     'titles.js': 'module.exports = (value) => value.trim()\n',
     'titles.test.js': titleTests(),
   })
   const remote = join(tempDir('wl-remote-'), 'origin.git')
   mkdirSync(remote)
-  sh(remote, 'git', ['init', '--quiet', '--bare'])
+  sh(remote, 'git', ['init', '--quiet', '--template=', '--bare'])
   sh(repo, 'git', ['remote', 'add', 'origin', remote])
   const store = tempDir()
   const gh = fakeGh()
@@ -166,3 +165,7 @@ export async function committedBuild(
   if (committed !== 0) throw new Error('fixture build did not commit')
   return { repo, remote, store, gh, io }
 }
+
+/** Keep a real committed build and restore its checkout, origin, records and log per case. */
+export const repeatCommittedBuild = () =>
+  repeatFixture(committedBuild, ({ repo, remote, store, gh }) => [repo, remote, store, gh.bin])
