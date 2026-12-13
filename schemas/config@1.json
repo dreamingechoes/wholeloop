@@ -72,6 +72,25 @@
               "type": "null"
             }
           ]
+        },
+        "bindings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "point": {
+                "type": "string"
+              },
+              "channel": {
+                "enum": ["command", "person"]
+              },
+              "source": {
+                "type": "string"
+              }
+            },
+            "required": ["point", "channel", "source"],
+            "additionalProperties": false
+          }
         }
       },
       "required": ["schema", "file", "settings", "checks", "setup"],

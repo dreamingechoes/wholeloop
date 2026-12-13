@@ -26,8 +26,8 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
    slice and merged count `wl learn` prints.
 
 2. Show the person the results. For each check that is theirs, say what to look at, in the
-   words the spec used. Treat recorded reviewer confirmations as reviewed. If `wl status` reports
-   an invalid event, relay its run and line and weigh the remaining record with the Success checks.
+   words the spec used. Treat reviewer confirmations as reviewed. Show metric baselines, current values
+   and evidence labels. Relay any invalid event's run and line from `wl status` and use the remaining record.
 
 3. Ask the person to decide, with a sentence on why:
    - **keep**: the change did what it was meant to;

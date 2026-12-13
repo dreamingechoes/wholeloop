@@ -43,7 +43,7 @@ describe('the Success section', () => {
       '## Success\n- [ ] More readers — checked by analytics\n\n## Checks',
     )
     expect(approvalProblems(parseSpec(vague))).toEqual([
-      'Success check 1 does not end with a recognised check. End it with — checked by test "<name>", — checked by command "<command>" or — checked by the person.',
+      'Success check 1 does not end with a recognised check. End it with — checked by test "<name>", — checked by command "<command>" or — checked by the person, or — checked by metric "<name>" <target>.',
     ])
   })
 })

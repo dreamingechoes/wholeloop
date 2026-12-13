@@ -1,5 +1,11 @@
 // The event types come from the schema readers and consumers use (#311).
 import type { eventSchema } from '../contracts/events.js'
+import type {
+  metricBaseline,
+  metricDefinition,
+  metricReport,
+  metricWhen,
+} from '../contracts/metrics.js'
 import type { Value } from '../contracts/schema.js'
 import type {
   adoptedLesson,
@@ -35,3 +41,7 @@ export type AdoptedLesson = Value<typeof adoptedLesson>
 export type CriterionStatus = Value<typeof criterionStatus>
 export type CriterionResult = Value<typeof criterionResult>
 export type RehearsalResult = Value<typeof rehearsalResult>
+export type MetricDefinition = Value<typeof metricDefinition>
+export type MetricReport = Value<typeof metricReport>
+export type MetricBaseline = Value<typeof metricBaseline>
+export type MetricWhen = Value<typeof metricWhen>

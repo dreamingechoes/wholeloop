@@ -1396,6 +1396,240 @@
           "additionalProperties": false
         },
         "type": {
+          "const": "metric.defined"
+        },
+        "definition": {
+          "type": "object",
+          "properties": {
+            "metric": {
+              "type": "string"
+            },
+            "binding": {
+              "type": "object",
+              "properties": {
+                "point": {
+                  "type": "string"
+                },
+                "channel": {
+                  "enum": ["command", "person"]
+                },
+                "source": {
+                  "type": "string"
+                }
+              },
+              "required": ["point", "channel", "source"],
+              "additionalProperties": false
+            },
+            "target": {
+              "type": "string"
+            },
+            "window": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "closingRule": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "plannedBaseline": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": ["metric", "binding", "target", "window", "closingRule", "plannedBaseline"],
+          "additionalProperties": false
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "definition"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@1"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "metric.read"
+        },
+        "report": {
+          "type": "object",
+          "properties": {
+            "metric": {
+              "type": "string"
+            },
+            "when": {
+              "enum": ["baseline", "current", "preview"]
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "unit": {
+              "type": "string"
+            },
+            "state": {
+              "enum": ["value", "no data", "failed", "waiting", "not run"]
+            },
+            "evidence": {
+              "enum": ["observed", "declared by the person", "unavailable"]
+            },
+            "channel": {
+              "enum": ["command", "person"]
+            },
+            "detail": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "baseline": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "provenance": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["value", "provenance"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "change": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "met": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "metric",
+            "when",
+            "value",
+            "state",
+            "evidence",
+            "channel",
+            "target",
+            "baseline",
+            "change",
+            "met"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "report"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@1"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
           "const": "success.before-change"
         },
         "tree": {

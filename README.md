@@ -339,6 +339,34 @@ When the work has an issue, `wl plan start --issue <n>` reads it with `gh` and t
 from it: the issue's criteria and wording stay, and any change is listed under
 `## Differences from the issue`, which the pull request repeats.
 
+## Measuring an outcome
+
+Bind the metric named by an approved Measurement plan or Success check. A command binding
+prints a number, with an optional unit, on its last output line. A person binding names where
+they read the value. `wl config show` lists both.
+
+```sh
+wl config bind metric.signup-rate command "node scripts/signup-rate.mjs"
+wl config bind metric.support-requests person "the weekly support report"
+```
+
+A Success line can end with `— checked by metric "signup-rate" up 20%`. Use `at most <n>`,
+`at least <n>`, `down <n>%` or `up <n>%`. The latter two compare with the baseline. Approval
+checks the binding and the target. An exit of zero with no number is **no data**. An unsuccessful
+exit is **failed**, with its output shown. An observed zero remains a number.
+
+`wl pr` reads the before-change metrics. Repeat the reading with `wl learn <slug> --baseline`
+while the change is still unmerged. To supply a value when the channel is the person, run
+`wl learn <slug> --baseline --metric support-requests --value "0"`. Omit `--baseline` to record a
+current value after release. Baselines planned as `none by construction` or `not instrumented`
+keep that provenance. On a rehearsal, a command that names the site reads the preview instead.
+
+The first reading pins the channel, its source, the window and closing rule. To replace the
+definition after an intentional edit, use `wl learn <slug> --redefine <name> --note "<why>"`.
+Add `--baseline` before merge to read a new baseline. A changed source, window or closing rule
+makes the previous baseline unavailable for comparison. `wl learn` and `wl status --json` show
+the latest reading, baseline, target and evidence label.
+
 ## Review
 
 The person can ask for an independent review of a build with `/wl-review <slug>` in a new
