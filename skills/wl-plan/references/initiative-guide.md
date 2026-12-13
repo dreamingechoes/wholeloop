@@ -81,8 +81,8 @@ parts the slice implements.
 Without an `after` clause, a slice waits for the previous one. Use `after none` for an independent
 slice or name the earlier slices it needs. Keep each slice to one spec of three to seven criteria.
 
-Show the PRD to the person for approval. When they approve, or at once with `Approvals: none`,
-run `wl plan approve <slug>`. Fix anything it lists and show what changed before approval.
+Run `wl plan check <slug>` and show the PRD for approval. When the person approves, or at once
+with `Approvals: none`, run `wl plan approve <slug>`. After any edit, check again before approval.
 Follow the printed command for the first slice when chaining is on. `wl next` lists other ready
 slices. A slice starts with `--in <initiative>` and reads the approved Problem, Goal and only its
 covered parts. Write the slice's spec as `spec-guide.md` says. A single change can use the same
@@ -90,7 +90,8 @@ Measurement plan, Rollout and Launch sections in its own spec when needed.
 
 ## Revise an approved PRD
 
-Edit `initiative.md`, show the changes to the person and reapprove with `wl plan approve <slug>`.
+Edit `initiative.md`, run `wl plan check <slug>` to pin the revision and show the changes before
+reapproving. Follow the printed slice or rollout step when it says `in this turn`.
 Add slices or remove and reorder unstarted ones. Keep started slices in order with the dependencies
 they started with. Drop an abandoned slice before removing it, and update any dependencies on it.
 Use `wl next` to see what the revision makes ready. If nothing remains, use `wl drop <initiative>

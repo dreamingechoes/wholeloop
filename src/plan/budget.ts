@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { relative } from 'node:path'
+import { requireActiveRun } from '../build/context.js'
 import { requireRoot } from '../check/command.js'
 import { planBudget, prdBudget, readConfig } from '../check/config.js'
 import { parse } from '../cli/args.js'
@@ -19,7 +20,7 @@ import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { findRun } from '../state/runs.js'
 import { appendEvent, fullEvent, readRunFile } from '../state/store.js'
-import { type Approval, approvalLines, approvalOf } from './approval.js'
+import { type Approval, approvalHash, approvalLines, approvalOf } from './approval.js'
 import { PRD_DRAFT_HASH } from './prd.js'
 import { bodyHash, parseSpec } from './spec.js'
 import { initiativePath, specPath } from './workspace.js'
@@ -120,13 +121,7 @@ export function planCheck(args: string[], io: Io): number {
       EXIT.refused,
       `wl plan start ${slug} "<idea>"`,
     )
-  // Only planning is measured: a check after approval would count a revision as the plan.
-  if (run.phase !== 'planning')
-    throw new CliError(
-      `${slug} is past planning (${run.phase}).`,
-      EXIT.refused,
-      'wl next shows what to do next.',
-    )
+  requireActiveRun(run)
   const file = run.kind === 'initiative' ? 'PRD' : 'spec'
   const path = run.kind === 'initiative' ? initiativePath(root, run.slug) : specPath(root, run.slug)
   const text = existsSync(path) ? readFileSync(path, 'utf8') : null
@@ -135,13 +130,35 @@ export function planCheck(args: string[], io: Io): number {
   const written = text !== null && (seed === null || bodyHash(parseSpec(text)) !== seed)
   const approve: Approval | null =
     written && text !== null ? approvalOf(text, relative(io.cwd, path) || path) : null
+  const request = approve && text !== null ? { approvalHash: approvalHash(text) } : {}
   const pending = (spent: number | null): NewEvent => ({
     type: 'plan.checked',
     spent,
     budget: budgetOf(root, run),
     writeAt: PLAN_WRITE_AT,
     written,
+    ...request,
   })
+  // A revision opens another approval request without adding its spend to the original plan.
+  if (run.phase !== 'planning') {
+    if (!approve)
+      throw new CliError(`The ${file} is missing.`, EXIT.refused, `write it at ${path}.`)
+    const next = `Next: show the person the revised ${file} and ask for approval.`
+    appendEvent(store, run.id, root, pending(null))
+    if (values.json)
+      printJson(io, 'wholeloop/plan-check@1', {
+        run: run.id,
+        slug,
+        spent: null,
+        budget: budgetOf(root, run),
+        standing: 'unknown',
+        approve,
+        ...request,
+        next,
+      })
+    else io.out([...approvalLines(approve), next].join('\n'))
+    return EXIT.ok
+  }
   const result = measurePlan(io, store, root, run, pending(null))
   appendEvent(store, run.id, root, pending(result.spent))
   // Once the file exists, the budget has done its work: what remains is writing (#283).
@@ -157,6 +174,7 @@ export function planCheck(args: string[], io: Io): number {
         standing: standing(split.exploring, result.budget, PLAN_WRITE_AT),
         ...split,
         approve,
+        ...request,
         next,
       })
       return EXIT.ok
@@ -186,6 +204,7 @@ export function planCheck(args: string[], io: Io): number {
       standing: result.standing,
       ...(result.reason ? { reason: result.reason } : {}),
       ...(approve ? { approve } : {}),
+      ...request,
       next,
     })
     return EXIT.ok

@@ -143,6 +143,7 @@ export interface RunState {
   pr: { url: string; number: number; head?: string } | null
   /** The merge of the build's pull request, once wl release recorded it (#89). */
   merge: { commit: string; at: string; confirmed?: string[]; head?: string } | null
+  deploymentPending?: true
   /** The person's decision after release, once wl learn recorded it (#90). */
   learned: { decision: string; note: string | null } | null
   /** Latest measurement and comparable baseline, when a metric was read (#305). */
@@ -234,6 +235,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         if (event.type === 'discover.finished') state.phase = 'briefed'
         break
       case 'plan.checked':
+        if (state.phase !== 'planning') break
         state.planBudget = {
           ...state.planBudget,
           budget: event.budget,
@@ -382,7 +384,19 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       case 'release.launch':
         state.launch = event.launch
         break
+      case 'release.deployment-pending':
+        state.deploymentPending = true
+        break
+      case 'release.deployment-settled':
+      case 'learn.checked':
+        delete state.deploymentPending
+        break
+      case 'learn.slice-completed':
+        delete state.deploymentPending
+        state.phase = 'learned'
+        break
       case 'rollout.updated':
+        heardFrom(state, event.heard)
         state.rollout = event.rollout
         break
       case 'metric.read':
@@ -415,6 +429,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.flagRemoval = event.followUp
         break
       case 'learn.checkpoint':
+        delete state.deploymentPending
         state.checkpoints = {
           next: null,
           waitingForExposure: false,
@@ -428,6 +443,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         }
         break
       case 'learn.recorded':
+        delete state.deploymentPending
         if (event.impact) state.impact = event.impact
         heardFrom(state, event.heard)
         state.learned = { decision: event.decision, note: event.note ?? null }

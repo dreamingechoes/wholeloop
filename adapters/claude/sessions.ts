@@ -46,11 +46,19 @@ export function parseLine(text: string, subagent = false): SessionEntry | null {
   const at = line.timestamp
   if (typeof at !== 'string' || !line.message) return null
   if (line.type === 'assistant') {
-    const content = Array.isArray(line.message.content) ? line.message.content : []
+    const content = Array.isArray(line.message.content)
+      ? (line.message.content as { type?: string; text?: string; name?: string }[])
+      : []
+    const question = content.some(
+      (block) =>
+        (block?.type === 'text' && block.text?.trimEnd().endsWith('?')) ||
+        (block?.type === 'tool_use' && block.name === 'AskUserQuestion'),
+    )
     const usage = line.message.usage ?? {}
     return {
       at,
       role: 'agent',
+      ...(!subagent && question ? { question: true } : {}),
       message: line.message.id ?? at,
       toolCalls: content.filter((block) => (block as { type?: string })?.type === 'tool_use')
         .length,

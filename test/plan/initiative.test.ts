@@ -205,6 +205,26 @@ describe('changing an approved initiative (#178)', () => {
   const independentSignup = signup.replace('(feat)', '(feat, after none)')
   const independentConfirm = confirm.replace('(feat)', '(feat, after none)')
 
+  it.each(['on', 'off'])(
+    'chains an initiative revision and slice approval with chain %s',
+    async (chain) => {
+      const { wl, write, repo } = await approved()
+      expect((await wl('config', 'set', 'chain', chain)).code).toBe(0)
+      expect((await wl('config', 'add-check', 'test', 'npm test')).code).toBe(0)
+      write(initiative([signup, independentWeekly, confirm]))
+      const revised = await wl('plan', 'approve', NAME)
+      expect(revised.code, revised.err).toBe(0)
+      expect(revised.out).toContain('Next: wl plan start signup-form')
+      expect(revised.out.includes('in this turn')).toBe(chain === 'on')
+      expect((await wl('plan', 'start', 'signup-form', '--in', NAME, 'Subscribe')).code).toBe(0)
+      writeFileSync(join(repo, '.wholeloop', 'work', 'signup-form', 'spec.md'), SPEC)
+      const slice = await wl('plan', 'approve', 'signup-form')
+      expect(slice.code, slice.err).toBe(0)
+      expect(slice.out.includes('in this turn')).toBe(chain === 'on')
+      expect((await wl('next')).out.includes('Follow it now.')).toBe(chain === 'on')
+    },
+  )
+
   it.each([
     [
       [signup, confirm, weekly],
@@ -239,7 +259,7 @@ describe('changing an approved initiative (#178)', () => {
         'confirm-email now waits for send-notices (was signup-form).',
         'Moved slice weekly-digest.',
         'Moved slice confirm-email.',
-        'Next: wl next',
+        `Next: wl plan start signup-form --type feat --in ${NAME} "Readers can subscribe from any post.", in this turn.`,
       ].join('\n'),
     )
   })

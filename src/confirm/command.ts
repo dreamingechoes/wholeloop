@@ -69,7 +69,7 @@ export const confirmCommand: Command = {
         EXIT.refused,
         'use the full approved line or the step and criterion shown by wl rollout.',
       )
-    const heard = requireHeard(readRun(store, run.id), root, io.env)
+    const heard = requireHeard(readRun(store, run.id), root, io.env, 'criterion.confirmed')
     const confirmation = {
       criterion: selected[0],
       note,

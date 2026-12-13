@@ -615,6 +615,9 @@
           "required": ["skill", "args", "command"],
           "additionalProperties": false
         },
+        "sliceCompleted": {
+          "type": "string"
+        },
         "confirmed": {
           "type": "array",
           "items": {

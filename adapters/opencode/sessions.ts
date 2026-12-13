@@ -99,6 +99,7 @@ function parseV2(messages: V2Message[], subagent: boolean): SessionEntry[] {
             role: 'agent',
             message: id,
             toolCalls: 1,
+            ...(!subagent && part.name === 'question' ? { question: true } : {}),
             ...(tokens && !counted ? { usage: tokens } : {}),
           })
           counted = true
@@ -110,6 +111,9 @@ function parseV2(messages: V2Message[], subagent: boolean): SessionEntry[] {
             at: partAt,
             role: 'agent',
             message: id,
+            ...(!subagent && part.type === 'text' && text(part.text).trimEnd().endsWith('?')
+              ? { question: true }
+              : {}),
             ...(tokens && !counted ? { usage: tokens } : {}),
           })
           counted = true
@@ -159,6 +163,11 @@ function parseV1(messages: V1Message[], subagent: boolean): SessionEntry[] {
             at: partAt,
             role: 'agent',
             message: id,
+            ...(!subagent &&
+            part.data.type === 'text' &&
+            text(part.data.text).trimEnd().endsWith('?')
+              ? { question: true }
+              : {}),
             ...(tokens && !counted ? { usage: tokens } : {}),
           })
           counted = true
@@ -170,6 +179,7 @@ function parseV1(messages: V1Message[], subagent: boolean): SessionEntry[] {
             role: 'agent',
             message: id,
             toolCalls: 1,
+            ...(!subagent && part.data.tool === 'question' ? { question: true } : {}),
             ...(tokens && !counted ? { usage: tokens } : {}),
           })
           counted = true

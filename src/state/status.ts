@@ -218,7 +218,9 @@ function describeChange(run: StatusRun, runs: readonly RunState[], invoke: Skill
     case 'dropped':
       return run.dropReason ?? 'work dropped'
     case 'learned':
-      return `${run.learned?.decision}${run.learned?.note ? `: ${run.learned.note}` : ''}`
+      return run.learned
+        ? `${run.learned.decision}${run.learned.note ? `: ${run.learned.note}` : ''}`
+        : 'slice complete for initiative rollout'
     case 'missing':
       return 'repository not found'
     case 'done':

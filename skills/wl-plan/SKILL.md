@@ -72,9 +72,9 @@ When `wl` refuses, show its message and `Next:` line and follow it or ask. Never
    to look at, and the decisions they did not take. Point to the spec for its Goal and criteria, without repeating them; apply what they ask and show what changed (skip with `Approvals: none`).
 
 6. When they approve, or at once with `Approvals: none`, run `wl plan approve <slug>`. If it lists
-   problems, fix them, show the person what changed, and run it again. When its `Next:` line says
-   now, or with `Approvals: none`, go on in this turn: build with wl-build, or plan the first slice
-   here. Otherwise tell the person the next step it printed.
+   problems, fix them, run `wl plan check <slug>` again and get approval on the changed file.
+   Follow `Next:` in this turn when it says `now` or `in this turn`, or with `Approvals: none`.
+   Otherwise tell the person the next step it printed.
 
 Edit only the spec or PRD inside the repository. Leave tests and builds to the build step.
 Do not approve on the person's behalf unless the approvals setting is `none`: an approval is only words the person wrote. `wl` refuses one when the person has not written since they were asked; then ask in your reply and wait.

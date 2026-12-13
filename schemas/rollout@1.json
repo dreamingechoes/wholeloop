@@ -80,6 +80,19 @@
           "required": ["percent", "evidence", "channel"],
           "additionalProperties": false
         },
+        "drift": {
+          "type": "object",
+          "properties": {
+            "recorded": {
+              "type": "number"
+            },
+            "observed": {
+              "type": "number"
+            }
+          },
+          "required": ["recorded", "observed"],
+          "additionalProperties": false
+        },
         "criteria": {
           "type": "array",
           "items": {
@@ -137,6 +150,9 @@
                 },
                 "decision": {
                   "enum": ["widen", "rollback"]
+                },
+                "correction": {
+                  "enum": ["adopt", "restore"]
                 },
                 "note": {
                   "type": "string"
@@ -210,6 +226,9 @@
                 },
                 "note": {
                   "type": "string"
+                },
+                "correction": {
+                  "enum": ["adopt", "restore"]
                 }
               },
               "required": ["decision", "note"],
@@ -240,6 +259,9 @@
               },
               "decision": {
                 "enum": ["widen", "rollback"]
+              },
+              "correction": {
+                "enum": ["adopt", "restore"]
               },
               "at": {
                 "type": "string"

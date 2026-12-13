@@ -12,7 +12,13 @@ import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
 import { personCheckLines } from '../confirm/evidence.js'
 import { metricLines, metricOutput, readMetrics } from '../metrics/read.js'
-import { initiativeComplete, sliceLine, sliceOf, sliceRuns } from '../plan/initiative.js'
+import {
+  initiativeComplete,
+  lastRolloutSlice,
+  sliceLine,
+  sliceOf,
+  sliceRuns,
+} from '../plan/initiative.js'
 import { readPrdFields } from '../plan/prd-fields.js'
 import { parseSpec } from '../plan/spec.js'
 import { awaitDeployment, deploymentLine } from '../release/deployment.js'
@@ -132,12 +138,17 @@ export const learnCommand: Command = {
       else io.out(metrics.length ? metricLines(metrics).join('\n') : 'No approved metrics to read.')
       return EXIT.ok
     }
-    const scheduled = learnCheckpoint(
-      context,
-      io,
-      decision as CheckpointDecision | undefined,
-      values,
-    )
+    const runs = run.partOf ? listRuns(store, { repo: root }) : []
+    const rolloutOwner = lastRolloutSlice(run, runs)
+    if (rolloutOwner && decision)
+      throw new CliError(
+        `The learn decision belongs to ${rolloutOwner.slug} after rollout.`,
+        EXIT.refused,
+        `run wl learn ${run.slug} to finish this slice.`,
+      )
+    const scheduled = rolloutOwner
+      ? null
+      : learnCheckpoint(context, io, decision as CheckpointDecision | undefined, values)
     if (scheduled !== null) return scheduled
     if (decision === 'continue')
       throw usageError('Continue needs another scheduled checkpoint.', USAGE)
@@ -148,7 +159,9 @@ export const learnCommand: Command = {
         `review the recorded rollout with wl rollout ${run.slug}.`,
       )
     // Checked before the deployment wait and the checks, so a refusal costs nothing (#275).
-    const heard = decision ? requireHeard(readRun(store, run.id), root, io.env) : null
+    const heard = decision
+      ? requireHeard(readRun(store, run.id), root, io.env, 'learn.recorded')
+      : null
     const replaces = decision ? run.learned : null
     const deployment =
       run.merge && !values['no-wait']
@@ -162,6 +175,32 @@ export const learnCommand: Command = {
             run.merge.at,
           )
         : null
+    if (rolloutOwner) {
+      if (run.phase !== 'learned')
+        appendEvent(store, run.id, root, {
+          type: 'learn.slice-completed',
+          initiative: rolloutOwner.slug,
+        })
+      const follow = skillInvoker(io.env, root)('wl-rollout', rolloutOwner.slug)
+      if (values.json)
+        printJson(io, 'wholeloop/learn@1', {
+          run: run.id,
+          slug: run.slug,
+          success: [],
+          decision: null,
+          note: null,
+          sliceCompleted: rolloutOwner.slug,
+          follow,
+        })
+      else
+        io.out(
+          [
+            `Completed ${run.slug}. The learn decision belongs to ${rolloutOwner.slug} after rollout.`,
+            `Next: ${follow.command}${chainOn(root) ? ', in this turn.' : ''}`,
+          ].join('\n'),
+        )
+      return EXIT.ok
+    }
     const metrics = await readMetrics(context, { when: 'current', cwd: root, env: io.env })
     const spec =
       readRunFile(store, run.id, run.kind === 'initiative' ? 'initiative.md' : 'spec.md') ?? ''
@@ -213,7 +252,6 @@ export const learnCommand: Command = {
       })
       return EXIT.ok
     }
-    const runs = run.partOf ? listRuns(store, { repo: root }) : []
     const slice = sliceOf(run, runs)
     const initiative = runs.find((candidate) => candidate.id === run.partOf?.run)
     const merged = initiative

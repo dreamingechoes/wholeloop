@@ -238,7 +238,12 @@ export const releaseCommand: Command = {
     )
     const clean = repositoryClean(repository)
     const deployment = readDeployment(root, io.env, merge.commit, view.url)
+    if (deployment.state === 'pending' && !run.deploymentPending && run.phase !== 'learned')
+      appendEvent(store, run.id, root, { type: 'release.deployment-pending' })
+    if (deployment.state !== 'pending' && run.deploymentPending)
+      appendEvent(store, run.id, root, { type: 'release.deployment-settled' })
     const invoke = skillInvoker(io.env, root)
+    const chain = chainOn(root)
     const { skill, args: skillArgs } = invoke(rollout ? 'wl-rollout' : 'wl-learn', run.slug)
     const unchecked = launch?.checklist.filter(({ checked }) => !checked) ?? []
     if (values.json)
@@ -284,11 +289,13 @@ export const releaseCommand: Command = {
             : []),
           deploymentLine(deployment),
           ...repositoryLines(repository, merge.commit),
-          rollout
-            ? `Next: inspect the rollout with ${invoke('wl-rollout', run.slug).command}.`
-            : deployment.state === 'pending'
-              ? `Next: run wl learn ${run.slug} once deployment completes.`
-              : nextLine(run, chainOn(root), invoke),
+          deployment.state === 'pending'
+            ? chain
+              ? `Next: run wl learn ${run.slug} in this turn. It waits for the deployment.`
+              : `Next: run wl learn ${run.slug} once deployment completes.`
+            : rollout
+              ? `Next: inspect the rollout with ${invoke('wl-rollout', run.slug).command}.`
+              : nextLine(run, chain, invoke),
         ].join('\n'),
       )
     return EXIT.ok

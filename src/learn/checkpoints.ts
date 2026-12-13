@@ -33,10 +33,10 @@ export function checkpointAnchor(
   hasRollout: boolean,
 ): string | null {
   if (hasRollout || run.rollout) {
-    if (run.rollout?.exposure.percent !== 100) return null
-    return (
-      [...run.rollout.steps].reverse().find(({ exposure }) => exposure.percent === 100)?.at ?? null
-    )
+    if (run.rollout?.exposure.percent !== 100 || run.rollout.drift || run.rollout.pending)
+      return null
+    const step = run.rollout.steps.at(-1)
+    return step?.exposure.percent === 100 ? step.at : null
   }
   if (run.merge) return run.merge.at
   if (run.kind === 'initiative' && initiativeComplete(run, runs))

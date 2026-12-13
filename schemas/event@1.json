@@ -410,6 +410,9 @@
         },
         "written": {
           "type": "boolean"
+        },
+        "approvalHash": {
+          "type": "string"
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "spent", "budget"],
@@ -1453,6 +1456,44 @@
           "additionalProperties": false
         },
         "type": {
+          "const": "learn.slice-completed"
+        },
+        "initiative": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "initiative"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@1"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
           "const": "learn.checkpoint"
         },
         "checkpoint": {
@@ -1816,6 +1857,76 @@
           "additionalProperties": false
         },
         "type": {
+          "const": "release.deployment-pending"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@1"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "release.deployment-settled"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@1"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
           "const": "rollout.updated"
         },
         "rollout": {
@@ -1886,6 +1997,19 @@
               "required": ["percent", "evidence", "channel"],
               "additionalProperties": false
             },
+            "drift": {
+              "type": "object",
+              "properties": {
+                "recorded": {
+                  "type": "number"
+                },
+                "observed": {
+                  "type": "number"
+                }
+              },
+              "required": ["recorded", "observed"],
+              "additionalProperties": false
+            },
             "criteria": {
               "type": "array",
               "items": {
@@ -1943,6 +2067,9 @@
                     },
                     "decision": {
                       "enum": ["widen", "rollback"]
+                    },
+                    "correction": {
+                      "enum": ["adopt", "restore"]
                     },
                     "note": {
                       "type": "string"
@@ -2016,6 +2143,9 @@
                     },
                     "note": {
                       "type": "string"
+                    },
+                    "correction": {
+                      "enum": ["adopt", "restore"]
                     }
                   },
                   "required": ["decision", "note"],
@@ -2046,6 +2176,9 @@
                   },
                   "decision": {
                     "enum": ["widen", "rollback"]
+                  },
+                  "correction": {
+                    "enum": ["adopt", "restore"]
                   },
                   "at": {
                     "type": "string"
@@ -2167,6 +2300,9 @@
             "sent"
           ],
           "additionalProperties": false
+        },
+        "heard": {
+          "enum": ["yes", "unknown", "no session"]
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "rollout"],

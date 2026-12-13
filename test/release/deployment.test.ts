@@ -69,7 +69,7 @@ describe('checking a merge deployment', () => {
     expect(human.stdout.join('\n').split('\n')).toContain(line)
     if (state === 'pending')
       expect(human.stdout.join('\n')).toContain(
-        `Next: run wl learn ${SLUG} once deployment completes.`,
+        `Next: run wl learn ${SLUG} in this turn. It waits for the deployment.`,
       )
     const json = f.io()
     expect(await run(['release', SLUG, '--json'], json)).toBe(0)
@@ -80,6 +80,19 @@ describe('checking a merge deployment', () => {
     })
     expect(f.log()).toContain(`commits/${COMMIT}/status`)
     expect(f.log()).toContain(`commits/${COMMIT}/check-runs`)
+  })
+
+  it.each(['on', 'off'])('follows a pending deployment with chain %s', async (chain) => {
+    const f = fixture(false)
+    expect(await run(['config', 'set', 'chain', chain], f.io())).toBe(0)
+    f.write({ statuses: [pending] })
+    const release = f.io()
+    expect(await run(['release', SLUG], release)).toBe(0)
+    const next = f.io()
+    expect(await run(['next'], next)).toBe(0)
+    expect(next.stdout.join('\n')).toContain(`wl-learn ${SLUG}`)
+    expect(next.stdout.join('\n').includes('Follow it now.')).toBe(chain === 'on')
+    expect(release.stdout.join('\n').includes('in this turn')).toBe(chain === 'on')
   })
 
   it.each(['completed', 'failed', 'timeout'])(

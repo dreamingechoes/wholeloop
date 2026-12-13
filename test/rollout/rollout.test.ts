@@ -304,6 +304,34 @@ it('needs a separate confirmation for the person part and retains its note', asy
   expect((await f.invoke(['release', SLUG])).code).toBe(0)
   writeFileSync(f.exposureFile, '25%\n')
   expect((await f.invoke(decide('widen', 'Review the next step.'))).code).toBe(3)
+  expect((await f.invoke(call)).out.split('\n')[0]).toContain('read 25%, last recorded 0%')
+  expect(findRun(f.store, f.repo, SLUG)?.rollout?.steps).toEqual([])
+  const driftHome = tempDir()
+  mkdirSync(join(driftHome, 'projects', 'example'), { recursive: true })
+  writeFileSync(
+    join(driftHome, 'projects', 'example', 'rollout-drift.jsonl'),
+    '{"type":"user","timestamp":"2026-12-01T00:00:00Z","message":{"content":"An earlier message."}}\n',
+  )
+  expect(
+    await f.invoke(decide('adopt', 'Record existing exposure.'), {
+      CLAUDE_CONFIG_DIR: driftHome,
+      CLAUDE_CODE_SESSION_ID: 'rollout-drift',
+    }),
+  ).toMatchObject({ code: 3, err: expect.stringContaining('The person has not answered') })
+  expect((await f.invoke(decide('restore', 'Return to the recorded flag setting.'))).out).toContain(
+    'Prepared change: printf "%s" "0"',
+  )
+  expect(existsSync(f.touched)).toBe(false)
+  writeFileSync(f.exposureFile, '0%\n')
+  expect((await f.invoke([...call, '--applied'])).code).toBe(0)
+  writeFileSync(f.exposureFile, '25%\n')
+  expect((await f.invoke(decide('adopt', 'I applied the 25% step.'))).code).toBe(0)
+  expect(findRun(f.store, f.repo, SLUG)?.rollout?.steps.at(-1)).toMatchObject({
+    correction: 'adopt',
+    note: 'I applied the 25% step.',
+    exposure: { percent: 25, evidence: 'observed' },
+  })
+  expect((await f.invoke(decide('widen', 'The evidence is still incomplete.'))).code).toBe(3)
   const shown = await f.invoke(call)
   expect(shown.out).toContain('wl confirm')
   const args = [
