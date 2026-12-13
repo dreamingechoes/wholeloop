@@ -170,3 +170,20 @@ it('isolates and reports variables for an added adapter', async () => {
     delete registry[databaseAdapter.id]
   }
 })
+
+it('scopes headless file edits to the current location and reads to the planned evidence', () => {
+  const adapter = ADAPTERS.opencode
+  const result = adapter?.headless.start({
+    prompt: 'Build the checked spec.',
+    cwd: '/fixture/worktree',
+    writes: ['/fixture/worktree/titles.js'],
+    reads: ['/fixture/plans/trim-titles/spec.md'],
+  })
+  expect(JSON.parse(result?.env?.OPENCODE_CONFIG_CONTENT ?? '{}').permissions).toEqual(
+    expect.arrayContaining([
+      { action: '*', resource: '*', effect: 'deny' },
+      { action: 'edit', resource: 'titles.js', effect: 'allow' },
+      { action: 'external_directory', resource: '/fixture/plans/trim-titles/*', effect: 'allow' },
+    ]),
+  )
+})

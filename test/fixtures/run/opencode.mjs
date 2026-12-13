@@ -38,6 +38,8 @@ if (mode === 'permission') {
       },
     }),
   )
+  await new Promise((resolve) => setTimeout(resolve, 750))
+  appendFileSync(env.WL_TEST_RUN_LOG, 'The fixture continued after a permission refusal.\n')
   process.exit(0)
 }
 

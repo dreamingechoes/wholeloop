@@ -1,4 +1,5 @@
 // A scheduled prompt cannot answer for the person, or select a different run or step.
+import { join } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
@@ -7,7 +8,7 @@ import type { headlessStep } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { activePolicy, applyBudget, ask, HEADLESS } from '../policy/policy.js'
 import { ancestorNames } from '../shared/ancestry.js'
-import { mainRoot } from '../shared/git.js'
+import { mainRoot, repoRoot } from '../shared/git.js'
 import { personSpoke } from '../shared/heard.js'
 import type { RunEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
@@ -70,6 +71,8 @@ export function guardHeadless(command: string, args: string[], io: Io) {
       (command === 'check' && sub === '--for' && options.every((option) => option === '--json')))
   const pr = step === 'pull request' && command === 'pr' && sub === run.slug
   if (!plan && !build && !pr) return ask('This command is outside the recorded headless step.')
+  if ((build || pr) && run.worktree && repoRoot(io.cwd) !== join(root, run.worktree))
+    return ask('Continue the headless step from its recorded worktree.')
   const grant = activePolicy(store, root)
   applyBudget(grant, store, io.env, run)
   if (command === 'check' && run.history.length >= grant.attempts)

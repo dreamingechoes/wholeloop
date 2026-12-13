@@ -8,6 +8,7 @@ export function runTurn(
   cwd: string,
   env: NodeJS.ProcessEnv,
   timeout = 15 * 60 * 1000,
+  stopOnLine?: (line: string) => boolean,
 ): Promise<{ output: string; error?: string }> {
   const directory = realpathSync(cwd)
   return new Promise((resolve) => {
@@ -20,8 +21,14 @@ export function runTurn(
     })
     let output = ''
     let error: string | undefined
+    let tail = ''
     child.stdout.setEncoding('utf8').on('data', (data: string) => {
       output += data
+      if (stopOnLine && !error) {
+        const lines = (tail + data).split('\n')
+        tail = lines.pop() ?? ''
+        if (lines.some(stopOnLine)) stop()
+      }
     })
     let stderr = ''
     child.stderr.setEncoding('utf8').on('data', (data: string) => {
