@@ -180,7 +180,12 @@ export const learnCommand: Command = {
         ...(deployment ? { deployment } : {}),
         ...(heard ? { heard } : {}),
       })
-    const followUp = decision === 'keep' ? await prepareFlagRemoval(context, io.env) : undefined
+    const followUp =
+      decision === 'keep'
+        ? await prepareFlagRemoval(context, io.env)
+        : !decision && run.learned?.decision === 'keep' && run.flagRemoval
+          ? await prepareFlagRemoval(context, io.env, true)
+          : undefined
     const follow =
       (decision === 'iterate' || decision === 'remove') && chainOn(root)
         ? planAfter(run, decision, skillInvoker(io.env, root))
@@ -222,6 +227,12 @@ export const learnCommand: Command = {
         ? [deploymentLine(deployment)]
         : []),
       ...metricLines(metrics),
+      ...(!decision && followUp
+        ? [
+            `Flag removal proposal: ${followUp.file} (${followUp.evidence}).`,
+            ...(followUp.detail ? [followUp.detail] : []),
+          ]
+        : []),
       ...(success.length
         ? formatCriteria(success).map((line) => line.replace(/^Criteria:$/, 'Success:'))
         : ['The spec says nothing about how to tell whether the change succeeded.']),

@@ -544,6 +544,29 @@
             "evidence": {
               "enum": ["prepared", "observed"]
             },
+            "call": {
+              "type": "object",
+              "properties": {
+                "session": {
+                  "type": "object",
+                  "properties": {
+                    "client": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["client", "id"],
+                  "additionalProperties": false
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": ["session", "id"],
+              "additionalProperties": false
+            },
             "detail": {
               "type": "string"
             }

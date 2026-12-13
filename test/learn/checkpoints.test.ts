@@ -7,7 +7,7 @@ import { DAY_MS } from '../../src/learn/checkpoints.js'
 import { checkpointDays } from '../../src/plan/checkpoint-days.js'
 import { startingRollout } from '../../src/rollout/state.js'
 import { findRun } from '../../src/state/runs.js'
-import { appendEvent, readRunFile } from '../../src/state/store.js'
+import { appendEvent, readRun, readRunFile } from '../../src/state/store.js'
 import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
 import { run as git, tempDir } from '../helpers/temp.js'
 
@@ -215,11 +215,7 @@ it('uses the repository default and leaves following work for the person with ch
   expect(JSON.parse((await f.invoke(['next', '--json'])).out).followNow).toBe(false)
 })
 
-it('anchors at verified full exposure and tracks a kept flag removal once', async () => {
-  const f = await fixture({ days: 'D+0', flag: true })
-  expect((await f.invoke(learn)).out).toContain(
-    'Waiting for an observed or declared step at full exposure.',
-  )
+function confirmFullExposure(f: Awaited<ReturnType<typeof fixture>>) {
   const id = findRun(f.store, f.repo, SLUG)?.id ?? ''
   const exposure = { percent: 100, channel: 'command' as const, evidence: 'observed' as const }
   const at = date(f.mergedAt, 2)
@@ -243,6 +239,15 @@ it('anchors at verified full exposure and tracks a kept flag removal once', asyn
       ],
     },
   })
+  return { id, at }
+}
+
+it('anchors at verified full exposure and tracks a kept flag removal once', async () => {
+  const f = await fixture({ days: 'D+0', flag: true })
+  expect((await f.invoke(learn)).out).toContain(
+    'Waiting for an observed or declared step at full exposure.',
+  )
+  const { id, at } = confirmFullExposure(f)
   expect(
     JSON.parse((await f.invoke(['status', '--json'])).out).runs[0].checkpoints.next,
   ).toMatchObject({ day: 0, due: at })
@@ -255,6 +260,81 @@ it('anchors at verified full exposure and tracks a kept flag removal once', asyn
   expect(readFileSync(followUp.file, 'utf8')).toContain('Remove flag.checkout')
   expect((await f.invoke(keep)).code).toBe(0)
   expect(readFileSync(f.tracked, 'utf8').trim()).toBe(`${id}:remove-flag|${followUp.file}`)
+})
+
+it('verifies a client-tool tracker call against the prepared flag removal and its stable key', async () => {
+  const f = await fixture({ days: 'D+0', flag: true })
+  const { id } = confirmFullExposure(f)
+  const tracker = await f.invoke([
+    'config',
+    'bind',
+    'tasks.track',
+    'tool',
+    'fixture.track_task',
+    '--args',
+    '{"key":"{task-key}","title":"Remove checkout flag"}',
+    '--value',
+    '$.id',
+  ])
+  expect(tracker.code, tracker.err).toBe(0)
+  expect((await f.invoke(learn)).code).toBe(0)
+  const kept = await f.invoke([
+    ...learn,
+    '--decision',
+    'keep',
+    '--note',
+    'Keep the behavior.',
+    '--json',
+  ])
+  expect(kept.code, kept.err).toBe(0)
+  expect(JSON.parse(kept.out).followUp.evidence).toBe('prepared')
+
+  const home = tempDir()
+  const session = 'track-flag-removal'
+  const env = { CLAUDE_CONFIG_DIR: home, CLAUDE_CODE_SESSION_ID: session }
+  const pending = await f.invoke(learn, env)
+  const args = { key: `${id}:remove-flag`, title: 'Remove checkout flag' }
+  expect(pending.out).toContain(`call fixture.track_task with ${JSON.stringify(args)}`)
+  const requested = readRun(f.store, id).find(({ type }) => type === 'integration.tool-requested')
+  const time = Date.parse(requested?.at ?? '')
+  const folder = join(home, 'projects', 'example')
+  mkdirSync(folder, { recursive: true })
+  const records = [
+    {
+      type: 'assistant',
+      timestamp: new Date(time + 1).toISOString(),
+      message: {
+        content: [
+          { type: 'tool_use', id: 'track-call', name: 'mcp__fixture__track_task', input: args },
+        ],
+      },
+    },
+    {
+      type: 'user',
+      timestamp: new Date(time + 2).toISOString(),
+      message: {
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: 'track-call',
+            content: '{"id":"TASK-42","extra":"unrelated text"}',
+          },
+        ],
+      },
+    },
+  ]
+  writeFileSync(
+    join(folder, `${session}.jsonl`),
+    records.map((entry) => JSON.stringify(entry)).join('\n'),
+  )
+  const recorded = await f.invoke([...learn, '--json'], env)
+  expect(recorded.code, recorded.err).toBe(0)
+  expect(JSON.parse(recorded.out).followUp).toMatchObject({
+    evidence: 'observed',
+    detail: 'TASK-42',
+    call: { id: 'track-call', session: { client: 'claude', id: session } },
+  })
+  expect(JSON.stringify(readRun(f.store, id))).not.toContain('unrelated text')
 })
 
 it.each(['D+7, D+7', 'D+30, D+7', 'D+-1', 'eventually'])(

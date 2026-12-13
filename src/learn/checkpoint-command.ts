@@ -200,9 +200,13 @@ async function runCheckpoint(
     checkpointNotes(progress?.history ?? [checkpoint]),
   )
   const followUp =
-    decision === 'keep' && final === 'keep'
-      ? await prepareFlagRemoval(context, io.env)
-      : actual.flagRemoval
+    final !== 'keep'
+      ? undefined
+      : decision === 'keep'
+        ? await prepareFlagRemoval(context, io.env)
+        : actual.flagRemoval
+          ? await prepareFlagRemoval({ ...context, run: actual }, io.env, true)
+          : undefined
   const follow = final && final !== 'keep' && chainOn(root) ? planAfter(run, final, invoke) : null
   if (options.json)
     printJson(io, 'wholeloop/learn@1', {

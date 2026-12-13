@@ -44,11 +44,14 @@ function atPath(value: unknown, path: string): unknown {
   return value
 }
 
-export function toolValue(result: unknown, selector: string) {
+export function selectedToolResult(result: unknown, selector: string) {
   const found = selector.startsWith(PATTERN)
     ? typeof result === 'string' && new RegExp(selector.slice(PATTERN.length)).exec(result)
     : atPath(result, selector)
-  const value =
-    Array.isArray(found) && selector.startsWith(PATTERN) ? (found[1] ?? found[0]) : found
+  return Array.isArray(found) && selector.startsWith(PATTERN) ? (found[1] ?? found[0]) : found
+}
+
+export function toolValue(result: unknown, selector: string) {
+  const value = selectedToolResult(result, selector)
   return typeof value === 'number' || typeof value === 'string' ? metricValue(String(value)) : null
 }

@@ -49,7 +49,7 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
    in its own session: tell the person their commands rather than starting them too. When it
    lists other sessions' work, leave it there and name it only as `wl next` printed it.
 
-   On continue, show the next due date. On keep, show any flag-removal proposal and tracker result.
+   On continue, show the next due date. On keep, show the flag-removal proposal; make any requested tracker tool call and retry `wl learn`.
    If learn prints `Next: plan it now with`, follow the named plan skill in this turn, up to its
    approval. Carry the earlier impact and reason into the plan linked by `--after <slug>`.
 

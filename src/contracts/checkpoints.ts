@@ -1,7 +1,7 @@
 // The same recorded impact appears in learn, status, release notes and the following plan.
 import { metricBaseline } from './metrics.js'
 import { array, boolean, nullable, number, object, oneOf, optional, string } from './schema.js'
-import { rehearsalResult } from './shared.js'
+import { clientSession, rehearsalResult } from './shared.js'
 
 export const checkpointDecision = oneOf('continue', 'keep', 'iterate', 'remove')
 export const impactRow = object({
@@ -37,5 +37,6 @@ export const checkpoints = object({
 export const flagRemoval = object({
   file: string,
   evidence: oneOf('prepared', 'observed'),
+  call: optional(object({ session: clientSession, id: string })),
   detail: optional(string),
 })

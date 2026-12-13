@@ -498,8 +498,10 @@ After seeing the impact, the person can choose `continue` to wait for the next c
 or `keep`, `iterate` or `remove`. A keep after a flagged release prepares `remove-flag.md`
 beside the approved plan. A `tasks.track` command receives the proposal path in
 `WHOLELOOP_TASK_FILE` and a stable `WHOLELOOP_TASK_KEY` to use when creating or finding the
-task. Use a command that keeps one task per key across retries. A tool or repository skill
-binding names the place to take the prepared proposal.
+task. A tool binding can put `{task-key}`, `{task-file}` and `{task-body}` in its JSON
+arguments and select the task identifier with `--value`. Make the call `wl learn` requests,
+then repeat it to verify the recorded result. Use the same key across retries. A repository
+skill binding can guide the person through taking the proposal to their tracker.
 
 `wl plan start --after <slug>` carries the decision, its reason and the latest impact table
 into the next planning turn. With chaining on, iterate and remove lead to that plan in the
