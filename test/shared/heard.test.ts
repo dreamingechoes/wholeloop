@@ -6,8 +6,10 @@ import { describe, expect, it } from 'vitest'
 import { parseLine, projectFolder } from '../../adapters/claude/sessions.js'
 import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
+import { startingRollout } from '../../src/rollout/state.js'
 import { repoRoot } from '../../src/shared/git.js'
-import { personSpoke, UNHEARD_LINE } from '../../src/shared/heard.js'
+import { personSpoke, requireHeard, UNHEARD_LINE } from '../../src/shared/heard.js'
+import type { NewEvent, RunEvent } from '../../src/state/events.js'
 import { findRun } from '../../src/state/runs.js'
 import { readRun } from '../../src/state/store.js'
 import { committedBuild, repeatCommittedBuild, SLUG } from '../helpers/flow.js'
@@ -47,6 +49,71 @@ No spacing report in the month after release.
 
 const later = () => new Date(Date.now() + 1000).toISOString()
 const asked = { type: 'user', message: { role: 'user', content: 'Plan it.' } }
+
+it.each(['rollout', 'checkpoint', 'metric'] as const)(
+  'moves the boundary only on a changed %s read',
+  (kind) => {
+    const repo = tempDir()
+    const home = tempDir()
+    const dir = join(home, 'projects', projectFolder(repo))
+    mkdirSync(dir, { recursive: true })
+    const stamp = (second: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString()
+    writeFileSync(
+      join(dir, `${SESSION}.jsonl`),
+      `${JSON.stringify({ ...asked, timestamp: stamp(2) })}\n`,
+    )
+    const env = { CLAUDE_CONFIG_DIR: home, CLAUDE_CODE_SESSION_ID: SESSION }
+    const read = (value: number, second: number): RunEvent => {
+      const row = {
+        metric: 'errors',
+        kind: 'guardrail' as const,
+        baseline: null,
+        value,
+        state: 'value' as const,
+        change: null,
+        target: 'at most 5',
+        met: true,
+        evidence: 'observed' as const,
+        channel: 'command' as const,
+      }
+      const event: NewEvent =
+        kind === 'rollout'
+          ? {
+              type: 'rollout.updated',
+              rollout: {
+                ...startingRollout('flag.checkout'),
+                exposure: { percent: value, channel: 'command', evidence: 'observed' },
+              },
+            }
+          : kind === 'checkpoint'
+            ? {
+                type: 'learn.checkpoint',
+                checkpoint: {
+                  day: 0,
+                  due: stamp(0),
+                  anchor: stamp(0),
+                  window: { start: stamp(0), end: stamp(0) },
+                  recordedAt: stamp(second),
+                  impact: [row],
+                  success: [],
+                  decision: null,
+                  note: null,
+                },
+              }
+            : {
+                type: 'learn.checked',
+                observation: [{ name: 'metric errors', value: String(value) }],
+              }
+      return { schema: 'wholeloop/event@1', repo, run: 'change', at: stamp(second), ...event }
+    }
+    const point = kind === 'rollout' ? 'rollout.updated' : 'learn.recorded'
+    expect(personSpoke([read(0, 1), read(0, 3)], repo, env, point)).toBe('yes')
+    expect(personSpoke([read(0, 1), read(1, 3)], repo, env, point)).toBe('no')
+    expect(() => requireHeard([read(0, 1), read(1, 3)], repo, env, point)).toThrow(
+      kind === 'rollout' ? 'exposure read 1% instead of 0%' : 'metric errors read 1',
+    )
+  },
+)
 
 const freshRelease = repeatFixture(
   async () => {

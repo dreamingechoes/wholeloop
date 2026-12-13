@@ -1,0 +1,91 @@
+// Compare the evidence a decision actually sees, independent of read times and call IDs (#336).
+import { createHash } from 'node:crypto'
+import type { Checkpoint, ImpactRow } from '../learn/impact.js'
+import type { RolloutState } from '../rollout/state.js'
+import type { CriterionResult, RunEvent } from '../state/events.js'
+
+export type Observation = { name: string; value: string }[]
+const result = (value: boolean | null) =>
+  value === null ? 'unverified' : value ? 'met' : 'not met'
+
+export function rolloutObservation(state: RolloutState): Observation {
+  return [
+    {
+      name: 'exposure',
+      value: state.exposure.percent === null ? 'unavailable' : `${state.exposure.percent}%`,
+    },
+    { name: 'exposure evidence', value: `${state.exposure.evidence} (${state.exposure.channel})` },
+    { name: 'rollout step', value: state.step === null ? 'none' : String(state.step) },
+    { name: 'next rollout action', value: state.due },
+    { name: 'prepared exposure', value: state.pending ? `${state.pending.percent}%` : 'none' },
+    ...state.criteria.map(({ kind, text, met, value, evidence, note }) => ({
+      name: `${kind} ${text}`,
+      value: [result(met), value, evidence, note].filter(Boolean).join(' · '),
+    })),
+  ]
+}
+
+export function learnObservation(
+  impact: readonly ImpactRow[],
+  success: readonly CriterionResult[],
+): Observation {
+  return [
+    ...impact.map(
+      ({ metric, kind, value, unit, state, target, met, evidence, channel, baseline, change }) => ({
+        name: `metric ${metric}`,
+        value: [
+          value === null ? state : `${value}${unit ?? ''}`,
+          kind,
+          result(met),
+          target,
+          evidence,
+          channel,
+          baseline &&
+            `baseline ${baseline.value ?? 'unavailable'}${baseline.unit ?? ''} (${baseline.provenance})`,
+          change !== null && `change ${change}%`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      }),
+    ),
+    ...success.map(({ text, status, evidence }) => ({
+      name: `check ${text}`,
+      value: `${status} · ${evidence.replace(/\bin \d+(?:\.\d+)?s\b/g, '')}`,
+    })),
+  ]
+}
+
+export const checkpointObservation = (checkpoint: Checkpoint): Observation => [
+  {
+    name: 'checkpoint window',
+    value: `D+${checkpoint.day} (${checkpoint.window.start} to ${checkpoint.window.end})`,
+  },
+  ...learnObservation(checkpoint.impact, checkpoint.success),
+]
+
+export function decisionFingerprint(evidence: Observation): string {
+  const rows = [...evidence].sort(
+    (a, b) => a.name.localeCompare(b.name) || a.value.localeCompare(b.value),
+  )
+  return createHash('sha256')
+    .update(JSON.stringify(rows.map(({ name, value }) => [name, value])))
+    .digest('hex')
+}
+
+export function observationChange(before: Observation, after: Observation): string | undefined {
+  if (decisionFingerprint(before) === decisionFingerprint(after)) return undefined
+  const old = new Map(before.map((row) => [row.name, row.value]))
+  const row = after.find(({ name, value }) => old.get(name) !== value)
+  if (row)
+    return `${row.name} read ${row.value} instead of ${old.get(row.name) ?? 'no recorded value'}`
+  const removed = before.find(({ name }) => !after.some((row) => row.name === name))
+  return removed ? `${removed.name} is no longer shown` : 'the recorded evidence changed'
+}
+
+export function observedDecisionState(event: RunEvent): Observation | undefined {
+  if (event.type === 'rollout.updated' && !event.heard) return rolloutObservation(event.rollout)
+  if (event.type === 'learn.checkpoint' && !event.checkpoint.decision)
+    return checkpointObservation(event.checkpoint)
+  if (event.type === 'learn.checked') return event.observation
+  return undefined
+}

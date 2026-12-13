@@ -13,6 +13,7 @@ import { readPrdFields } from '../plan/prd-fields.js'
 import { parseSpec } from '../plan/spec.js'
 import { awaitDeployment, deploymentLine } from '../release/deployment.js'
 import { writeReleaseSection } from '../release/sections.js'
+import { checkpointObservation, decisionFingerprint } from '../shared/decision-state.js'
 import { requireHeard, UNHEARD_LINE } from '../shared/heard.js'
 import { followNext } from '../state/next.js'
 import { listRuns } from '../state/runs.js'
@@ -122,7 +123,11 @@ async function runCheckpoint(
           event.period === key,
       )
   let deployment: Awaited<ReturnType<typeof awaitDeployment>> | null = null
-  if ((!checkpoint || changedReading) && next?.ready && anchor) {
+  if (
+    (!checkpoint || changedReading || (!decision && checkpoint.decision === null)) &&
+    next?.ready &&
+    anchor
+  ) {
     if (run.merge && !options['no-wait'])
       deployment = await awaitDeployment(
         io,
@@ -163,18 +168,19 @@ async function runCheckpoint(
       decision: null,
       note: null,
     }
-    appendEvent(store, run.id, root, { type: 'learn.checked' })
     appendEvent(store, run.id, root, { type: 'learn.checkpoint', checkpoint })
-  } else if (checkpoint && decision) {
+  }
+  if (checkpoint && decision && (completed || recordedDistance >= 0)) {
     if (continuing && !canContinue)
       throw new CliError(
         'This is the last checkpoint.',
         EXIT.refused,
         'ask the person whether to keep, iterate or remove.',
       )
-    heard = requireHeard(events, root, io.env, 'learn.recorded')
+    heard = requireHeard(readRun(store, run.id), root, io.env, 'learn.recorded')
+    const decisionState = decisionFingerprint(checkpointObservation(checkpoint))
     checkpoint = { ...checkpoint, decision, note: options.note ?? null }
-    appendEvent(store, run.id, root, { type: 'learn.checkpoint', checkpoint })
+    appendEvent(store, run.id, root, { type: 'learn.checkpoint', checkpoint, decisionState })
     if (!continuing)
       appendEvent(store, run.id, root, {
         type: 'learn.recorded',
@@ -182,6 +188,7 @@ async function runCheckpoint(
         note: options.note,
         success: checkpoint.success,
         heard,
+        decisionState,
       })
   }
   if (!checkpoint)

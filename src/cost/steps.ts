@@ -47,6 +47,7 @@ function kindOf(event: RunEvent, current: StepKind | undefined): StepKind {
     case 'pr.merged':
       return 'release'
     case 'learn.checked':
+    case 'learn.checkpoint':
     case 'learn.recorded':
       return 'learn'
     case 'run.dropped':

@@ -75,6 +75,8 @@ export interface RunState {
   frame?: { decision: FrameDecision; note: string }
   /** The latest decision was recorded where the client's records could not be read (#275). */
   unheard?: true
+  /** Fingerprints of the evidence behind the latest rollout and learn decisions (#336). */
+  decisionState?: { rollout?: string; checkpoint?: string; learn?: string }
   /**
    * The framed problem or finished brief this plan starts from, or the brief a frame starts from
    * (#244, #256); a slice inherits its initiative's.
@@ -398,6 +400,8 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       case 'rollout.updated':
         heardFrom(state, event.heard)
         state.rollout = event.rollout
+        if (event.decisionState)
+          state.decisionState = { ...state.decisionState, rollout: event.decisionState }
         break
       case 'metric.read':
         state.metrics = [
@@ -430,6 +434,8 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         break
       case 'learn.checkpoint':
         delete state.deploymentPending
+        if (event.decisionState)
+          state.decisionState = { ...state.decisionState, checkpoint: event.decisionState }
         state.checkpoints = {
           next: null,
           waitingForExposure: false,
@@ -444,6 +450,8 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         break
       case 'learn.recorded':
         delete state.deploymentPending
+        if (event.decisionState)
+          state.decisionState = { ...state.decisionState, learn: event.decisionState }
         if (event.impact) state.impact = event.impact
         heardFrom(state, event.heard)
         state.learned = { decision: event.decision, note: event.note ?? null }
