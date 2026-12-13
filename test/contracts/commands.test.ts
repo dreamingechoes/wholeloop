@@ -10,6 +10,8 @@ import { run } from '../../src/cli/run.js'
 import { outputSchemas } from '../../src/contracts/output.js'
 import type { Schema } from '../../src/contracts/schema.js'
 import { matches } from '../../src/contracts/validate.js'
+import { findRun } from '../../src/state/runs.js'
+import { readRunFile, writeRunFile } from '../../src/state/store.js'
 import { fakeGh, SLUG, SPEC, titleTests } from '../helpers/flow.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 import { prdFields } from '../helpers/prd.js'
@@ -259,6 +261,28 @@ New styles.
   {
     name: name('learn'),
     args: ['learn', SLUG, '--no-wait', '--decision', 'keep', '--note', 'It passed'],
+  },
+  {
+    name: name('rollout'),
+    args: ['rollout', SLUG, '--exposure', '0'],
+    before({ repo, env }) {
+      const store = env.WHOLELOOP_HOME ?? ''
+      const id = findRun(store, repo, SLUG)?.id ?? ''
+      const plan = readRunFile(store, id, 'spec.md') ?? ''
+      writeRunFile(
+        store,
+        id,
+        'spec.md',
+        `${plan}
+## Rollout
+Flag: flag.checkout
+
+| Exposure | Entry | Exit | Rollback |
+| --- | --- | --- | --- |
+| 25% | always | always | none |
+`,
+      )
+    },
   },
   { name: name('lessons-retire'), args: ['lessons', '--retire', SLUG, '--note', 'Fixed'] },
   { name: name('lessons'), args: ['lessons'] },

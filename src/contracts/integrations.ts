@@ -13,6 +13,7 @@ export const integrationBinding = object({
   channel: oneOf('command', 'person', 'client-tool', 'repository-skill', 'none'),
   source: string,
   tool: optional(toolReading),
+  change: optional(string),
 })
 export const recipeProposal = object({
   recipe: string,

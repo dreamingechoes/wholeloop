@@ -29,8 +29,10 @@ separately, with a default of 25,000 output tokens.
   channel is bound. Use `wl config detect` to show the person recipes for unbound
   points. The person chooses whether to apply one.
 - **Rollout.** Start with `Flag: flag.<name>`, then list exposure steps in increasing percentage
-  order, with an entry criterion, exit criterion and rollback rule at each step.
-- **Launch.** Name the audience and the channel where they hear about the change.
+  order, with an entry criterion, exit criterion and rollback rule at each step. Cite bound
+  measurements with `checked by metric "<name>" <target>`. Use `always` or `none` for an
+  unconditional check or an absent rollback trigger.
+- **Launch.** Name the audience and the channel where they hear about the change. Add a Message column when the plan already has the first draft.
 - **Risks.** Explain what could go wrong and how the work handles it.
 - **Out of scope.** State what the initiative leaves for later.
 - **Slices.** List the pieces in the order they should be reviewed and merged.

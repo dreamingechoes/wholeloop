@@ -1,0 +1,42 @@
+---
+name: wl-rollout
+description: Guide a person through an approved wholeloop rollout, prepare exposure changes and message drafts, and record the read-back evidence. Use when the person invokes wl-rollout.
+---
+
+# Guide an approved rollout
+
+The person decides what to expose and carries out every flag change and message.
+`wl` reads exposure and guardrails, prepares the action and records the result.
+
+Run `wl` and the commands it prints as shown: one plain command, no pipes, `cd` or `&&`.
+Do not edit files.
+When a command is refused, ask the person for the exact command, explain why, and wait without
+designing around it or using a local binary, `npx`, `npm exec`, a package script, an interpreter,
+a code-execution tool, a check script, a subagent, a web API or another `wl` call to do the same work.
+When `wl` refuses, show its message and `Next:` line, then do what that line says or ask.
+
+1. Run `wl rollout <slug>`. Show the exposure and how it was read, the current step,
+   the entry and exit criteria, rollback rules and guardrails. If `wl` requests a
+   client-tool reading, make the exact call it prints and repeat its command. If the
+   person reads the flag, ask for the exposure and record it with
+   `wl rollout <slug> --exposure <percent>`.
+
+2. Ask the person for widen, hold or rollback and the reason. For a check assigned
+   to them, have them include what they verified in the reason. When an exit criterion
+   or guardrail blocks a widening, name it. The person can edit the plan and approve
+   it again.
+
+   `wl rollout <slug> --decision <decision> --note "<their reason>"`
+
+   Once the decision is recorded, show the printed flag change and finished drafts.
+   A repository skill can help prepare a draft. Leave the actual change and delivery
+   to the person.
+
+3. When the person says the change is applied, run `wl rollout <slug> --applied`.
+   If the point has no reader, ask them for the new exposure and add
+   `--exposure <percent>`. The step advances once read-back matches the target.
+   Show the new exposure and evidence.
+
+4. When the person confirms sending a message, record their own description of where
+   and when with `wl rollout <slug> --sent <audience> --note "<where and when>"`.
+   The record labels this declared by the person. Show the remaining decision.

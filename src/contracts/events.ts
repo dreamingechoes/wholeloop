@@ -6,6 +6,7 @@ import {
   toolMetricDefinition,
   toolMetricReport,
 } from './metrics.js'
+import { releaseLaunch, rollout } from './rollout.js'
 import type { Shape } from './schema.js'
 import {
   array,
@@ -163,6 +164,8 @@ export const eventSchema = union(
   }),
   // Success checks count in the learn step, even before a decision is given (#153).
   event('learn.checked', {}),
+  event('release.launch', { launch: releaseLaunch }),
+  event('rollout.updated', { rollout }),
   event('metric.defined', { definition: metricDefinition, note: optional(string) }),
   event('metric.read', { report: metricReport }),
   event('metric.tool-defined', { definition: toolMetricDefinition, note: optional(string) }),

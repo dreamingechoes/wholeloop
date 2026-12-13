@@ -1,0 +1,294 @@
+// The PR approves launch copy. A decision prepares a flag change, and read-back records it.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, it } from 'vitest'
+import { run } from '../../src/cli/run.js'
+import { findRun } from '../../src/state/runs.js'
+import { readRun, readRunFile } from '../../src/state/store.js'
+import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
+import { run as git, tempDir } from '../helpers/temp.js'
+
+const pr = 'https://github.com/example/fixture/pull/7'
+const plan = `${SPEC}
+## Success
+- [ ] The checklist looks clear — checked by the person
+
+## Measurement plan
+| Metric | Kind | Baseline | Target | Source | Window | Closing rule |
+| --- | --- | --- | --- | --- | --- | --- |
+| errors | guardrail | unverified — no baseline | at most 5% | metric.errors | one day | close after 100 requests |
+
+## Rollout
+Flag: flag.checkout
+
+| Exposure | Entry | Exit | Rollback |
+| --- | --- | --- | --- |
+| 25% | always | Errors are low — checked by metric "errors" at most 5% | none |
+| 100% | always | always | none |
+
+## Launch
+| Audience | Channel | Message |
+| --- | --- | --- |
+| support | weekly brief | Checkout will reach {percent}% of readers. |
+`
+
+async function fixture(channel: 'command' | 'person' | 'client-tool') {
+  const temp = tempDir()
+  const exposureFile = join(temp, 'exposure')
+  const errorFile = join(temp, 'errors')
+  const touched = join(temp, 'template-ran')
+  writeFileSync(exposureFile, '0%\n')
+  writeFileSync(errorFile, '1%\n')
+  const { repo, gh, store, io } = await committedBuild({
+    spec: plan,
+    bindings: {
+      'flag.checkout': {
+        channel,
+        source:
+          channel === 'command'
+            ? 'cat "$EXPOSURE_FILE"'
+            : channel === 'client-tool'
+              ? 'fixture.exposure'
+              : 'the flag dashboard',
+        ...(channel === 'client-tool'
+          ? { tool: { args: '{"flag":"checkout"}', value: '$.percent' } }
+          : {}),
+        change: 'printf "%s" "{percent}" > "$TEMPLATE_RAN" # {flag}',
+      },
+      'metric.errors': { channel: 'command', source: 'cat "$ERROR_FILE"' },
+      'comms.support': { channel: 'repository-skill', source: 'prepare-brief' },
+    },
+  })
+  let body: string | null = null
+  let mergedAt: string | null = null
+  const head = git(repo, 'git', ['rev-parse', 'HEAD'])
+  const invoke = async (args: string[], extra: NodeJS.ProcessEnv = {}) => {
+    const input = io({
+      EXPOSURE_FILE: exposureFile,
+      ERROR_FILE: errorFile,
+      TEMPLATE_RAN: touched,
+      FAKE_GH_VIEW: JSON.stringify({
+        state: mergedAt ? 'MERGED' : 'OPEN',
+        title: 'The checkout change',
+        url: pr,
+        mergedAt,
+        mergeCommit: { oid: head },
+        body,
+      }),
+      ...extra,
+    })
+    const code = await run(args, input)
+    return { code, out: input.stdout.join('\n'), err: input.stderr.join('\n') }
+  }
+  return {
+    repo,
+    store,
+    gh,
+    exposureFile,
+    errorFile,
+    touched,
+    invoke,
+    merge(edited: string) {
+      body = edited
+      mergedAt = '2026-12-01T10:00:00Z'
+    },
+  }
+}
+
+const call = ['rollout', SLUG]
+const decide = (decision: string, note: string) => [...call, '--decision', decision, '--note', note]
+
+it('takes the merged launch edits and records only exposure read back at each step', async () => {
+  const f = await fixture('command')
+  const refused = await f.invoke(['pr', SLUG])
+  expect(refused.code, refused.err).toBe(3)
+  expect(refused.err).toContain('needs launch.md')
+  expect(existsSync(f.gh.log)).toBe(false)
+  const finish = await f.invoke(['build', 'finish', SLUG, '--json'])
+  expect(finish.code, finish.err).toBe(0)
+  const launch = JSON.parse(finish.out).launchFile
+  expect(readFileSync(launch, 'utf8')).toContain('Checkout will reach {percent}% of readers.')
+  const opened = await f.invoke(['pr', SLUG])
+  expect(opened.code, opened.err).toBe(0)
+  const body = readFileSync(join(f.gh.bin, 'body.md'), 'utf8')
+  expect(body).toContain('## Launch notes')
+  expect(body).toContain('## Before release')
+  expect(body).toContain('- [ ] Set flag.checkout to 25%.')
+  expect(body).toContain('- [ ] Send the launch message to support via weekly brief.')
+  expect(body).toContain('- [ ] The checklist looks clear')
+  f.merge(
+    body
+      .replace('Checkout will reach', 'The approved update reaches')
+      .replace('[ ] Set flag.checkout', '[x] Set flag.checkout'),
+  )
+  const release = await f.invoke(['release', SLUG])
+  expect(release.code, release.err).toBe(0)
+  expect(release.out).toContain('The approved update reaches')
+  expect(release.out).toContain('Warning: before-release items left unchecked:')
+  expect(release.out).toContain('wl-rollout')
+  expect((await f.invoke(['next'])).out).toContain('flag.checkout at unavailable, read exposure')
+  const initial = await f.invoke([...call, '--json'])
+  expect(initial.code, initial.err).toBe(0)
+  expect(JSON.parse(initial.out).rollout).toMatchObject({
+    step: null,
+    exposure: { percent: 0, evidence: 'observed' },
+    due: 'decide',
+    criteria: expect.arrayContaining([
+      expect.objectContaining({ kind: 'guardrail', value: '1 %', met: true }),
+    ]),
+  })
+
+  const widened = await f.invoke(decide('widen', 'The guardrail holds.'))
+  expect(widened.code, widened.err).toBe(0)
+  expect(widened.out).toContain('Prepared change: printf "%s" "25"')
+  expect(widened.out).toContain('prepare with prepare-brief')
+  expect(widened.out).toContain('The approved update reaches 25%')
+  expect(existsSync(f.touched)).toBe(false)
+  expect((await f.invoke([...call, '--applied'])).err).toContain('the read-back was 0%')
+  expect(JSON.parse((await f.invoke(['status', '--json'])).out).runs[0].rollout).toMatchObject({
+    due: 'apply',
+    steps: [],
+    pending: { percent: 25, evidence: 'prepared' },
+  })
+  const sent = await f.invoke([...call, '--sent', 'support', '--note', 'In the weekly brief.'])
+  expect(sent.code, sent.err).toBe(0)
+  expect(sent.out).toContain('declared by the person')
+  writeFileSync(f.exposureFile, '25%\n')
+  const applied = await f.invoke([...call, '--applied', '--json'])
+  expect(applied.code, applied.err).toBe(0)
+  expect(JSON.parse(applied.out).rollout).toMatchObject({
+    step: 1,
+    pending: null,
+    steps: [{ decision: 'widen', exposure: { percent: 25, evidence: 'observed' } }],
+    sent: [{ audience: 'support', evidence: 'declared by the person' }],
+  })
+  writeFileSync(f.errorFile, '8%\n')
+  const failed = await f.invoke(decide('widen', 'It should be fine.'))
+  expect(failed.code).toBe(3)
+  expect(failed.err).toContain('exit: Errors are low')
+  const held = await f.invoke(decide('hold', 'Errors are above the limit.'))
+  expect(held.code, held.err).toBe(0)
+  expect(held.out).toContain('Decision: hold')
+  expect((await f.invoke(['next'])).out).toContain('flag.checkout at 25% (step 1)')
+  const rollback = await f.invoke(decide('rollback', 'The exit criteria failed.'))
+  expect(rollback.code, rollback.err).toBe(0)
+  expect(rollback.out).toContain('Prepared change: printf "%s" "0"')
+  writeFileSync(f.exposureFile, '0%\n')
+  expect((await f.invoke([...call, '--applied'])).code).toBe(0)
+  expect(existsSync(f.touched)).toBe(false)
+  const recorded = findRun(f.store, f.repo, SLUG)
+  const notes = readRunFile(f.store, recorded?.id ?? '', 'release.md') ?? ''
+  expect(notes).toContain('widen to 25% (observed)')
+  expect(notes).toContain('rollback to 0% (observed)')
+  expect(notes).toContain('Sent to support (declared by the person)')
+  expect(notes).toContain('Approvals:')
+})
+
+it('requires the person for a decision and accepts a declared exposure only on the person channel', async () => {
+  const f = await fixture('person')
+  expect((await f.invoke(['build', 'finish', SLUG])).code).toBe(0)
+  expect((await f.invoke(['pr', SLUG])).code).toBe(0)
+  f.merge(readFileSync(join(f.gh.bin, 'body.md'), 'utf8'))
+  expect((await f.invoke(['release', SLUG])).code).toBe(0)
+  const home = tempDir()
+  mkdirSync(join(home, 'projects', 'example'), { recursive: true })
+  writeFileSync(
+    join(home, 'projects', 'example', 'rollout-session.jsonl'),
+    '{"type":"user","timestamp":"2026-12-01T00:00:00Z","message":{"content":"An earlier message."}}\n',
+  )
+  const refused = await f.invoke(decide('hold', 'The session inferred a hold.'), {
+    CLAUDE_CONFIG_DIR: home,
+    CLAUDE_CODE_SESSION_ID: 'rollout-session',
+  })
+  expect(refused.code).toBe(3)
+  expect(refused.err).toContain('The person has not answered')
+  expect((await f.invoke([...call, '--exposure', '0'])).code).toBe(0)
+  expect((await f.invoke(decide('widen', 'I checked the guardrail.'))).code).toBe(0)
+  expect((await f.invoke([...call, '--applied'])).code).toBe(3)
+  const taken = await f.invoke([...call, '--applied', '--exposure', '25%', '--json'])
+  expect(taken.code, taken.err).toBe(0)
+  expect(JSON.parse(taken.out).rollout.steps[0].exposure).toEqual({
+    percent: 25,
+    channel: 'person',
+    evidence: 'declared by the person',
+  })
+})
+
+it('requests the native read-back for a client-tool flag after preparing a change', async () => {
+  const f = await fixture('client-tool')
+  expect((await f.invoke(['build', 'finish', SLUG])).code).toBe(0)
+  expect((await f.invoke(['pr', SLUG])).code).toBe(0)
+  f.merge(readFileSync(join(f.gh.bin, 'body.md'), 'utf8'))
+  expect((await f.invoke(['release', SLUG])).code).toBe(0)
+  expect((await f.invoke(decide('rollback', 'Keep the flag off.'))).code).toBe(0)
+  const home = tempDir()
+  const session = 'read-back'
+  const env = { CLAUDE_CONFIG_DIR: home, CLAUDE_CODE_SESSION_ID: session }
+  const first = await f.invoke([...call, '--applied'], env)
+  expect(first.code, first.err).toBe(3)
+  expect(first.err).toContain('call fixture.exposure with {"flag":"checkout"}')
+  const id = findRun(f.store, f.repo, SLUG)?.id ?? ''
+  const request = readRun(f.store, id).find(({ type }) => type === 'integration.tool-requested')
+  const time = Date.parse(request?.at ?? '')
+  const at = (offset: number) => new Date(time + offset).toISOString()
+  const dir = join(home, 'projects', 'example')
+  mkdirSync(dir, { recursive: true })
+  const records = [
+    {
+      type: 'assistant',
+      timestamp: at(1),
+      message: {
+        content: [
+          {
+            type: 'tool_use',
+            name: 'mcp__fixture__exposure',
+            id: 'tool-call',
+            input: { flag: 'checkout' },
+          },
+        ],
+      },
+    },
+    {
+      type: 'user',
+      timestamp: at(2),
+      message: {
+        content: [{ type: 'tool_result', tool_use_id: 'tool-call', content: '{"percent":0}' }],
+      },
+    },
+  ]
+  writeFileSync(
+    join(dir, `${session}.jsonl`),
+    records.map((entry) => JSON.stringify(entry)).join('\n'),
+  )
+  const recorded = await f.invoke([...call, '--applied', '--json'], env)
+  expect(recorded.code, recorded.out || recorded.err).toBe(0)
+  expect(JSON.parse(recorded.out).rollout).toMatchObject({
+    pending: null,
+    steps: [
+      {
+        decision: 'rollback',
+        exposure: {
+          percent: 0,
+          channel: 'client-tool',
+          evidence: 'observed',
+          call: { id: 'tool-call' },
+        },
+      },
+    ],
+  })
+})
+
+it('stores flag read and template together while rejecting placeholders that cannot be rendered', async () => {
+  const f = await fixture('command')
+  const bind = ['config', 'bind', 'flag.checkout', 'person', 'the flag dashboard', '--change']
+  expect((await f.invoke([...bind, 'Set {percent}%'])).code).toBe(2)
+  const template = 'Set {flag} to {percent}%.'
+  const updated = await f.invoke([...bind, template, '--json'])
+  expect(updated.code, updated.err).toBe(0)
+  expect(JSON.parse(updated.out).integrations).toContainEqual({
+    point: 'flag.checkout',
+    channel: 'person',
+    source: 'the flag dashboard',
+    change: template,
+  })
+})

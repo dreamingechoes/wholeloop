@@ -1,6 +1,8 @@
 // Turns a run's events into its current state. Pure, so phases are easy to test and every reader
 // (terminal, skills, a future app) gets the same answer from the same log.
 import type { WorkType } from '../plan/naming.js'
+import type { ReleaseLaunch } from '../release/launch.js'
+import type { RolloutState } from '../rollout/state.js'
 import type {
   AdoptedLesson,
   AfterRun,
@@ -140,6 +142,8 @@ export interface RunState {
   /** The person's decision after release, once wl learn recorded it (#90). */
   learned: { decision: string; note: string | null } | null
   /** Latest measurement and comparable baseline, when a metric was read (#305). */
+  launch?: ReleaseLaunch
+  rollout?: RolloutState
   metrics?: LegacyMetricReport[]
   toolMetrics?: ToolMetricReport[]
   /** Why the latest rehearsal could not run, until one runs or the run is merged (#257). */
@@ -367,6 +371,12 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.phase = 'released'
         break
       }
+      case 'release.launch':
+        state.launch = event.launch
+        break
+      case 'rollout.updated':
+        state.rollout = event.rollout
+        break
       case 'metric.read':
         state.metrics = [
           ...(state.metrics ?? []).filter(({ metric }) => metric !== event.report.metric),

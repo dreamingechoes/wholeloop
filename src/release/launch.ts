@@ -1,0 +1,121 @@
+// Launch text comes from the approved plan. The merged PR carries the person's final wording.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { CliError, EXIT } from '../cli/errors.js'
+import type { releaseLaunch } from '../contracts/rollout.js'
+import type { Value } from '../contracts/schema.js'
+import { criterionLines, parseSuccessCriterion } from '../plan/criteria.js'
+import { readPrdFields } from '../plan/prd-fields.js'
+import { parseSpec, SUCCESS } from '../plan/spec.js'
+import { WORK_DIR } from '../plan/workspace.js'
+import type { RunState } from '../state/project.js'
+import { listRuns } from '../state/runs.js'
+import { readRunFile } from '../state/store.js'
+
+export type ReleaseLaunch = Value<typeof releaseLaunch>
+const NOTES = 'Launch notes'
+const CHECKLIST = 'Before release'
+
+type PlanScope = { root: string; store: string; run: RunState }
+const file = ({ root, run }: PlanScope) => join(root, WORK_DIR, run.slug, 'launch.md')
+
+export function releasePlan({ root, store, run }: PlanScope) {
+  const name = run.kind === 'initiative' ? 'initiative.md' : 'spec.md'
+  const spec = parseSpec(readRunFile(store, run.id, name) ?? '')
+  const mine = readPrdFields(spec.sections)
+  const parent = run.partOf
+    ? readPrdFields(parseSpec(readRunFile(store, run.partOf.run, 'initiative.md') ?? '').sections)
+    : null
+  const flag =
+    spec.frontMatter.flag ??
+    (run.partOf
+      ? listRuns(store, { repo: root })
+          .find(({ id }) => id === run.partOf?.run)
+          ?.slices?.find(({ slug }) => slug === run.slug)?.covers?.flag
+      : undefined)
+  const inherits =
+    parent?.rollout && (flag === parent.rollout.flag || `flag.${flag}` === parent.rollout.flag)
+  return {
+    spec,
+    inherited: Boolean(inherits && !mine.rollout),
+    rollout: mine.rollout ?? (inherits ? parent.rollout : null),
+    launch: mine.launch.length ? mine.launch : inherits ? parent.launch : [],
+  }
+}
+
+export function prepareLaunch(scope: PlanScope): string | null {
+  const { launch, spec } = releasePlan(scope)
+  if (!launch.length) return null
+  const path = file(scope)
+  if (!existsSync(path)) {
+    const goal = (spec.sections.get('Goal') ?? spec.title).trim()
+    const notes = launch.flatMap(({ audience, channel, message }) => [
+      `### ${audience}`,
+      '',
+      message ?? `${goal}\n\nChannel: ${channel}.`,
+      '',
+    ])
+    writeFileSync(path, ['# Launch notes', '', ...notes].join('\n'))
+  }
+  return path
+}
+
+export function launchForPr(scope: PlanScope): ReleaseLaunch | null {
+  const { launch, rollout, spec } = releasePlan(scope)
+  if (!launch.length && !rollout) return null
+  const path = file(scope)
+  let notes: string | null = null
+  if (launch.length) {
+    if (existsSync(path))
+      notes = readFileSync(path, 'utf8')
+        .replace(/^# Launch notes\s*/, '')
+        .trim()
+    if (!notes)
+      throw new CliError(
+        'The launch plan needs launch.md beside the spec.',
+        EXIT.refused,
+        `run wl build finish ${scope.run.slug}, then review the launch notes before opening the pull request.`,
+      )
+  }
+  const first = rollout?.steps[0]
+  const manual = criterionLines(spec.sections.get(SUCCESS) ?? '').filter((line) =>
+    parseSuccessCriterion(line)?.checks.some(({ kind }) => kind === 'person'),
+  )
+  const items = [
+    ...(rollout && first ? [`Set ${rollout.flag} to ${first.exposure}%.`] : []),
+    ...launch.map(
+      ({ audience, channel }) => `Send the launch message to ${audience} via ${channel}.`,
+    ),
+    ...manual.map((line) => parseSuccessCriterion(line)?.text || line),
+  ]
+  return { notes, checklist: items.map((text) => ({ text, checked: false })) }
+}
+
+export function readLaunch(body: string | null): ReleaseLaunch | null {
+  const { sections } = parseSpec(body ?? '')
+  if (!sections.has(NOTES) && !sections.has(CHECKLIST)) return null
+  const notes = sections.get(NOTES) || null
+  const checklist = (sections.get(CHECKLIST) ?? '').split('\n').flatMap((line) => {
+    const [, mark, text] = /^- \[([ xX])\] (.+)$/.exec(line.trim()) ?? []
+    return text ? [{ text, checked: mark !== ' ' }] : []
+  })
+  return { notes, checklist }
+}
+
+export function launchLines(launch: ReleaseLaunch | null | undefined): string[] {
+  return launch
+    ? [
+        ...(launch.notes ? [`## ${NOTES}`, '', launch.notes, ''] : []),
+        `## ${CHECKLIST}`,
+        '',
+        ...launch.checklist.map(({ text, checked }) => `- [${checked ? 'x' : ' '}] ${text}`),
+        '',
+      ]
+    : []
+}
+
+export function draftFor(notes: string | null | undefined, audience: string): string | null {
+  const blocks = (notes ?? '').split(/^###\s+(.+?)\s*$/m)
+  const index = blocks.findIndex((heading, at) => at % 2 === 1 && heading === audience)
+  return index < 0 ? null : blocks[index + 1]?.trim() || null
+}

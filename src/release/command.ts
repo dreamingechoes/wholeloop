@@ -11,6 +11,7 @@ import { printJson } from '../cli/output.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { sliceOf } from '../plan/initiative.js'
 import { parseSpec } from '../plan/spec.js'
+import { startingRollout } from '../rollout/state.js'
 import { gh, requireGh } from '../shared/gh.js'
 import {
   commitsBehind,
@@ -25,6 +26,7 @@ import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile, writeRunFile } from '../state/store.js'
 import { deploymentLine, readDeployment } from './deployment.js'
+import { readLaunch, releasePlan } from './launch.js'
 import { releaseNotes } from './notes.js'
 import {
   localBranch,
@@ -176,6 +178,25 @@ export const releaseCommand: Command = {
         ...(head ? { head } : {}),
         confirmed,
       })
+    const planned = releasePlan({ root, store, run })
+    const launch = run.launch ?? readLaunch(view.body ?? null)
+    if (launch && !run.launch) appendEvent(store, run.id, root, { type: 'release.launch', launch })
+    const rollout =
+      planned.rollout && !planned.inherited
+        ? (run.rollout ?? startingRollout(planned.rollout.flag))
+        : undefined
+    if (rollout && !run.rollout)
+      appendEvent(store, run.id, root, { type: 'rollout.updated', rollout })
+    const runs = listRuns(store, { repo: root })
+    const parent = run.partOf && runs.find(({ id }) => id === run.partOf?.run)
+    if (parent && !parent.rollout) {
+      const initiative = releasePlan({ root, store, run: parent }).rollout
+      if (initiative)
+        appendEvent(store, parent.id, root, {
+          type: 'rollout.updated',
+          rollout: startingRollout(initiative.flag),
+        })
+    }
     const specText = readRunFile(store, run.id, 'spec.md') ?? ''
     const subject = (sha: string) => {
       try {
@@ -189,12 +210,13 @@ export const releaseCommand: Command = {
       title: view.title,
       spec: parseSpec(specText),
       run,
+      launch,
       url: view.url,
       merge,
       followUps: run.buildCommits.slice(1).map((sha) => ({ sha, subject: subject(sha) })),
       earlier: earlierRelease(store, run),
       reviewed,
-      slice: sliceOf(run, listRuns(store, { repo: root })),
+      slice: sliceOf(run, runs),
     })
     writeRunFile(store, run.id, 'release.md', notes)
     const repository = repositoryState(
@@ -206,7 +228,8 @@ export const releaseCommand: Command = {
     const clean = repositoryClean(repository)
     const deployment = readDeployment(root, io.env, merge.commit, view.url)
     const invoke = skillInvoker(io.env, root)
-    const { skill, args: skillArgs } = invoke('wl-learn', run.slug)
+    const { skill, args: skillArgs } = invoke(rollout ? 'wl-rollout' : 'wl-learn', run.slug)
+    const unchecked = launch?.checklist.filter(({ checked }) => !checked) ?? []
     if (values.json)
       printJson(io, 'wholeloop/release@1', {
         run: run.id,
@@ -214,6 +237,8 @@ export const releaseCommand: Command = {
         url: view.url,
         merge,
         deployment,
+        ...(launch ? { launch } : {}),
+        ...(rollout ? { rollout } : {}),
         confirmed,
         unconfirmed: unconfirmed.map(({ text, reason }) => ({ text, reason: reason ?? null })),
         repository: {
@@ -237,11 +262,21 @@ export const releaseCommand: Command = {
                 `Warning: ${unconfirmed.length === 1 ? '1 criterion was' : `${unconfirmed.length} criteria were`} not confirmed by the reviewer: ${unconfirmed.map((item) => item.text).join('; ')}`,
               ]
             : []),
+          ...(unchecked.length
+            ? [
+                `Warning: before-release items left unchecked: ${unchecked.map(({ text }) => text).join(', ')}`,
+              ]
+            : []),
+          ...(!launch && (planned.launch.length || planned.rollout)
+            ? ['Warning: the merged pull request has no launch notes or release checklist.']
+            : []),
           deploymentLine(deployment),
           ...repositoryLines(repository, merge.commit),
-          deployment.state === 'pending'
-            ? `Next: run wl learn ${run.slug} once deployment completes.`
-            : nextLine(run, chainOn(root), invoke),
+          rollout
+            ? `Next: inspect the rollout with ${invoke('wl-rollout', run.slug).command}.`
+            : deployment.state === 'pending'
+              ? `Next: run wl learn ${run.slug} once deployment completes.`
+              : nextLine(run, chainOn(root), invoke),
         ].join('\n'),
       )
     return EXIT.ok

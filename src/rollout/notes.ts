@@ -1,0 +1,18 @@
+// Release notes name each verified exposure and the person's recorded decisions.
+import type { RolloutState } from './state.js'
+
+export const ROLLOUT_NOTES = 'Rollout progress'
+
+export function rolloutNotes(state: RolloutState | undefined): string[] {
+  if (!state) return []
+  return [
+    ...state.steps.map(
+      ({ exposure, decision, at, note }) =>
+        `- ${at.slice(0, 10)} · ${decision} to ${exposure.percent}% (${exposure.evidence}) · ${note}`,
+    ),
+    ...(state.decision?.decision === 'hold' ? [`- Hold · ${state.decision.note}`] : []),
+    ...state.sent.map(
+      ({ audience, note, evidence }) => `- Sent to ${audience} (${evidence}) · ${note}`,
+    ),
+  ]
+}
