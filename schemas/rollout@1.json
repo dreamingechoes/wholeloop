@@ -104,6 +104,18 @@
               "value": {
                 "type": "string"
               },
+              "note": {
+                "type": "string"
+              },
+              "confirm": {
+                "type": "string"
+              },
+              "reading": {
+                "type": "string"
+              },
+              "blocking": {
+                "type": "boolean"
+              },
               "evidence": {
                 "enum": ["observed", "declared by the person", "unavailable"]
               }

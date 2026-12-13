@@ -54,33 +54,40 @@ export function table(columns: readonly string[], rows: readonly (readonly strin
 }
 
 function tableRows(text: string, columns: readonly string[], section: string, problems: string[]) {
-  const [header, divider, ...rows] = text
-    .trim()
-    .split('\n')
-    .filter((line) => line.trim())
+  const lines = text.split('\n')
   const cells = (line: string | undefined) =>
     line
       ?.trim()
       .replace(/^\||(?<!\\)\|$/g, '')
       .split(/(?<!\\)\|/)
       .map((cell) => cell.trim().replaceAll('\\|', '|')) ?? []
-  const names = cells(header)
-  const separators = cells(divider)
+  const header = lines.findIndex((line) => {
+    const names = cells(line)
+    return (
+      names.length === columns.length &&
+      columns.every((name, index) => name.toLowerCase() === names[index]?.toLowerCase())
+    )
+  })
+  const separators = cells(lines[header + 1])
   if (
-    names.length !== columns.length ||
-    !columns.every((name, index) => name.toLowerCase() === names[index]?.toLowerCase()) ||
+    header < 0 ||
     separators.length !== columns.length ||
     !separators.every((cell) => /^:?-{3,}:?$/.test(cell))
   ) {
     problems.push(`${section} needs a table with columns ${columns.join(', ')}.`)
     return []
   }
+  const rows: string[] = []
+  for (const line of lines.slice(header + 2)) {
+    if (!line.includes('|')) break
+    rows.push(line)
+  }
   if (!rows.length)
     problems.push(`${section} has no rows. Use N/A — <reason> when it does not apply.`)
   return rows.flatMap((line, index) => {
     const row = cells(line)
     if (row.length === columns.length && row.every(Boolean)) return [{ row, index: index + 1 }]
-    problems.push(`${section} row ${index + 1} needs a value for every column.`)
+    problems.push(`${section} row ${index + 1} needs a value for every column: ${line.trim()}`)
     return []
   })
 }
@@ -88,6 +95,7 @@ function tableRows(text: string, columns: readonly string[], section: string, pr
 /** A baseline's label is independent of its value, so an unavailable baseline never means zero. */
 export function baselineProvenance(value: string) {
   const baseline = value.trim().replace(/\)$/, '')
+  if (/^(?:.*[ (])?declared \d{4}-\d{2}-\d{2}\s+·\s+\S.*$/i.test(baseline)) return 'declared'
   if (/^(?:.*[ (])?measured \d{4}-\d{2}-\d{2}\s+·\s+\S.*$/i.test(baseline)) return 'measured'
   if (/^(?:.*[ (])?unverified\s+—\s+\S.*$/i.test(baseline)) return 'unverified'
   if (/^(?:.*[ (])?inherited\s+—\s+\S.*$/i.test(baseline)) return 'inherited'
@@ -95,6 +103,8 @@ export function baselineProvenance(value: string) {
   if (/^not instrumented$/i.test(baseline)) return 'not instrumented'
   return null
 }
+
+export const personSource = (source: string) => /^(?:the )?person(?:\b|$)/i.test(source)
 
 export function readPrdFields(sections: ReadonlyMap<string, string>) {
   const problems: string[] = []
@@ -141,8 +151,8 @@ export function readPrdFields(sections: ReadonlyMap<string, string>) {
       seen.add(metric)
       if (!baselineProvenance(baseline))
         problems.push(`Metric ${metric} needs a baseline provenance label.`)
-      if (!point('metric').test(source))
-        problems.push(`Metric ${metric} needs a metric.<name> source.`)
+      if (!point('metric').test(source) && !personSource(source))
+        problems.push(`Metric ${metric} needs a metric.<name> or person source.`)
       if (kind === 'adoption' || kind === 'guardrail')
         metrics.push({ metric, kind, baseline, target, source, window, closingRule })
       else problems.push(`Metric ${metric} must be adoption or guardrail.`)
@@ -165,10 +175,10 @@ export function readPrdFields(sections: ReadonlyMap<string, string>) {
 }
 
 function parseRollout(content: string, problems: string[]): Rollout | null {
-  const [title = '', ...body] = content.trim().split('\n')
-  const flag = flagLine.exec(title.trim())?.[1]
+  const body = content.split('\n')
+  const flag = body.map((line) => flagLine.exec(line.trim())?.[1]).find(Boolean)
   if (!flag) {
-    problems.push('Rollout must start with Flag: flag.<name>.')
+    problems.push('Rollout needs Flag: flag.<name>.')
     return null
   }
   const steps: Rollout['steps'] = []

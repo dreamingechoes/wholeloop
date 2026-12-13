@@ -24,6 +24,7 @@ import {
   type RolloutState,
   rolloutDue,
   rolloutLine,
+  rolloutPersonPeriod,
   startingRollout,
   stepNumbers,
 } from './state.js'
@@ -48,6 +49,17 @@ function response(io: Io, slug: string, run: string, state: RolloutState, json?:
         ...state.criteria.map(
           ({ kind, text, met, evidence, value }) =>
             `- ${kind}: ${text} · ${met === null ? 'unverified' : met ? 'met' : 'not met'}${value ? ` (${value})` : ''} (${evidence})`,
+        ),
+        ...state.criteria.flatMap(({ confirm, reading, note }) =>
+          confirm
+            ? [
+                `Run wl confirm ${slug} '${confirm.replaceAll("'", "'\\''")}' --note "<what the person saw>".`,
+              ]
+            : reading
+              ? [`Run wl learn ${slug} --metric ${reading} --value "<reading>".`]
+              : note
+                ? [`Checked by the person: ${note}`]
+                : [],
         ),
         ...(state.decision
           ? [`Decision: ${state.decision.decision} · ${state.decision.note}`]
@@ -328,10 +340,11 @@ export const rolloutCommand: Command = {
         : await readMetrics(context, {
             when: 'current',
             period: `rollout:${purpose}`,
+            personPeriod: rolloutPersonPeriod(run),
             cwd: root,
             env: io.env,
           })
-    const criteria = criteriaFor(rollout, step, next, metrics, measurements, decision === 'widen')
+    const criteria = criteriaFor(rollout, step, next, metrics, measurements, run.confirmations)
     const seen = { ...state, step, exposure, criteria }
     if (decision === 'widen' && note) {
       const target = next === null ? undefined : rollout.steps[next - 1]

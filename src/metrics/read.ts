@@ -33,6 +33,7 @@ export interface ReadingOptions {
   env: NodeJS.ProcessEnv
   refresh?: boolean
   period?: string
+  personPeriod?: string
   window?: { start: string; end: string }
   preview?: { site: string; origin: string; toolOrigin?: string }
   declaration?: { metric: string; value: string }
@@ -61,10 +62,16 @@ function comparable(a: MetricDefinition, b: MetricDefinition): boolean {
 function plannedBaseline(planned: string | null): MetricBaseline | null {
   if (!planned) return null
   const label = baselineProvenance(planned)
-  const raw = /^(.+?)\s+\(?(?:measured\s|unverified\s|inherited\s)/i.exec(planned)?.[1]
+  const raw = /^(.+?)\s+\(?(?:measured\s|declared\s|unverified\s|inherited\s)/i.exec(planned)?.[1]
   const measurement =
-    raw && (label === 'measured' || label === 'inherited') ? metricValue(raw) : null
-  return { value: null, ...measurement, provenance: planned }
+    raw && (label === 'measured' || label === 'declared' || label === 'inherited')
+      ? metricValue(raw)
+      : null
+  return {
+    value: null,
+    ...measurement,
+    provenance: label === 'declared' ? `declared by the person · ${planned}` : planned,
+  }
 }
 
 function latestBaseline(definition: MetricDefinition, events: RunEvent[]): MetricBaseline | null {
@@ -353,12 +360,16 @@ export async function readMetrics(
             ]),
           )
         : ''
+    const readingPeriod =
+      definition.binding.channel === 'person'
+        ? (options.personPeriod ?? options.period)
+        : options.period
     const old = readings(history)
       .reverse()
       .find(
         ({ report, at, ...event }) =>
           (event.type !== 'metric.tool-read' || event.key === key) &&
-          (options.period === undefined || event.period === options.period) &&
+          (readingPeriod === undefined || event.period === readingPeriod) &&
           report.metric === definition.metric &&
           report.when === options.when &&
           (!pinned || at >= pinned.at),
@@ -414,7 +425,7 @@ export async function readMetrics(
       met:
         options.when === 'baseline' ? null : meetsTarget(observation, baseline, definition.target),
     }
-    const period = options.period ? { period: options.period } : {}
+    const period = readingPeriod ? { period: readingPeriod } : {}
     if (report.channel === 'client-tool')
       appendEvent(store, run.id, root, { type: 'metric.tool-read', report, key, ...period }, now)
     else appendEvent(store, run.id, root, { type: 'metric.read', report, ...period }, now)

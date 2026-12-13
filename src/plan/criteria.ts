@@ -13,7 +13,7 @@ export interface Criterion {
 }
 
 export type MetricCheck = { kind: 'metric'; name: string; target: string }
-type SuccessCheck = CriterionCheck | MetricCheck
+export type SuccessCheck = CriterionCheck | MetricCheck
 type SuccessCriterion = { text: string; checks: SuccessCheck[] }
 
 export const CHECKED_BY_FORMS =

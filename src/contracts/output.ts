@@ -2,6 +2,7 @@
 // types may evolve internally, but an existing schema keeps the meanings already published.
 
 import { checkpoints, flagRemoval, impactRow } from './checkpoints.js'
+import { personCheck } from './confirm.js'
 import { integrationBinding, recipeProposal } from './integrations.js'
 import { metricBinding, metricReport, toolMetricReport } from './metrics.js'
 import { releaseLaunch, rollout } from './rollout.js'
@@ -309,6 +310,7 @@ export const outputSchemas = {
     dependencies: array(object({ file: string, name: string })),
     proposals: array(recipeProposal),
   }),
+  'wholeloop/confirm@1': object({ ...run, confirmation: personCheck }),
   'wholeloop/cost@1': union(costReport, object({ runs: array(costReport), total: costTotal })),
   'wholeloop/discover-check@1': object({
     ...run,
@@ -445,6 +447,7 @@ export const outputSchemas = {
     }),
     object({
       ...run,
+      confirmations: optional(array(personCheck)),
       checkpoints: optional(checkpoints),
       followUp: optional(flagRemoval),
       follow: optional(object({ skill: string, args: string, command: string })),
@@ -620,6 +623,7 @@ export const outputSchemas = {
       args: optional(string),
       url: string,
       merge: object({ commit: string, at: string }),
+      confirmations: optional(array(personCheck)),
       launch: optional(releaseLaunch),
       rollout: optional(rollout),
       deployment,
@@ -652,6 +656,7 @@ export const outputSchemas = {
         baseline: nullable(baseline),
         launch: optional(releaseLaunch),
         impact: optional(array(impactRow)),
+        confirmations: optional(array(personCheck)),
         checkpoints: optional(checkpoints),
         flagRemoval: optional(flagRemoval),
         rollout: optional(rollout),

@@ -10,11 +10,13 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
+import { personCheckLines } from '../confirm/evidence.js'
 import { metricLines, metricOutput, readMetrics } from '../metrics/read.js'
 import { initiativeComplete, sliceLine, sliceOf, sliceRuns } from '../plan/initiative.js'
 import { readPrdFields } from '../plan/prd-fields.js'
 import { parseSpec } from '../plan/spec.js'
 import { awaitDeployment, deploymentLine } from '../release/deployment.js'
+import { rolloutPersonPeriod } from '../rollout/state.js'
 import { requireHeard, UNHEARD_LINE } from '../shared/heard.js'
 import { followNext } from '../state/next.js'
 import { listRuns } from '../state/runs.js'
@@ -108,6 +110,9 @@ export const learnCommand: Command = {
         : activeWindow(store, run, listRuns(store, { repo: root }))
       const metrics = await readMetrics(context, {
         ...window,
+        ...(!values.baseline && run.rollout && !window.period
+          ? { personPeriod: rolloutPersonPeriod(run) }
+          : {}),
         when: values.baseline ? 'baseline' : 'current',
         cwd: values.baseline ? context.work : root,
         env: io.env,
@@ -165,6 +170,7 @@ export const learnCommand: Command = {
       env: io.env,
       timeoutMs: TIMEOUT_MS,
       metrics,
+      confirmations: run.confirmations,
     })
     // Recorded so the checks count in the learn step when the decision comes in a later turn (#153).
     if (!decision) appendEvent(store, run.id, root, { type: 'learn.checked' })
@@ -202,6 +208,7 @@ export const learnCommand: Command = {
         ...(replaces ? { replaces } : {}),
         ...(followUp ? { followUp } : {}),
         ...(follow ? { follow } : {}),
+        ...(run.confirmations ? { confirmations: run.confirmations } : {}),
         ...(run.merge?.confirmed === undefined ? {} : { confirmed: run.merge.confirmed }),
       })
       return EXIT.ok
@@ -226,6 +233,7 @@ export const learnCommand: Command = {
       ...(deployment?.state === 'failed' || deployment?.state === 'unknown'
         ? [deploymentLine(deployment)]
         : []),
+      ...personCheckLines(run.confirmations),
       ...metricLines(metrics),
       ...(!decision && followUp
         ? [

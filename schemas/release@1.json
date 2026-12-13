@@ -58,6 +58,31 @@
           "required": ["commit", "at"],
           "additionalProperties": false
         },
+        "confirmations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "criterion": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "met": {
+                "type": "boolean"
+              },
+              "evidence": {
+                "const": "checked by the person"
+              },
+              "heard": {
+                "enum": ["yes", "unknown", "no session"]
+              }
+            },
+            "required": ["criterion", "note", "met", "evidence", "heard"],
+            "additionalProperties": false
+          }
+        },
         "launch": {
           "type": "object",
           "properties": {
@@ -182,6 +207,18 @@
                   },
                   "value": {
                     "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "confirm": {
+                    "type": "string"
+                  },
+                  "reading": {
+                    "type": "string"
+                  },
+                  "blocking": {
+                    "type": "boolean"
                   },
                   "evidence": {
                     "enum": ["observed", "declared by the person", "unavailable"]

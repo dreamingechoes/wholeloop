@@ -18,6 +18,8 @@ export function metricValue(line: string): MetricValue | null {
 }
 
 export function parseTarget(text: string): Target | null {
+  const relative = baselineLimit(text)
+  if (relative) return relative
   const match = /^(at most|at least|down|up)\s+(.+)$/i.exec(text.trim())
   if (!match?.[1] || !match[2]) return null
   const amount = metricValue(match[2])
@@ -46,6 +48,14 @@ export function relativeChange(current: MaybeValue, baseline: MaybeValue | null)
 export function meetsTarget(current: MaybeValue, baseline: MaybeValue | null, targetText: string) {
   const target = parseTarget(targetText)
   if (!target || current.value === null) return null
+  if (baselineLimit(targetText)) {
+    const change = relativeChange(current, baseline)
+    return change === null
+      ? null
+      : target.direction === 'at most'
+        ? change <= target.value
+        : change >= target.value
+  }
   if (target.direction === 'at most' || target.direction === 'at least') {
     if (target.unit && target.unit !== current.unit) return null
     return target.direction === 'at most'
@@ -56,4 +66,15 @@ export function meetsTarget(current: MaybeValue, baseline: MaybeValue | null, ta
   if (change === null) return null
   const precise = Number(change.toPrecision(14))
   return target.direction === 'down' ? precise <= -target.value : precise >= target.value
+}
+
+// A cap relative to baseline is different from a target that requires growth.
+function baselineLimit(text: string): Target | null {
+  const match = /^(at most|at least) baseline\s*([+-]\d+(?:\.\d+)?)%$/i.exec(text.trim())
+  if (!match?.[1] || !match[2]) return null
+  return {
+    direction: match[1].toLowerCase() as 'at most' | 'at least',
+    value: Number(match[2]),
+    unit: '%',
+  }
 }

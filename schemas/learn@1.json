@@ -313,6 +313,31 @@
         "slug": {
           "type": "string"
         },
+        "confirmations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "criterion": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "met": {
+                "type": "boolean"
+              },
+              "evidence": {
+                "const": "checked by the person"
+              },
+              "heard": {
+                "enum": ["yes", "unknown", "no session"]
+              }
+            },
+            "required": ["criterion", "note", "met", "evidence", "heard"],
+            "additionalProperties": false
+          }
+        },
         "checkpoints": {
           "type": "object",
           "properties": {

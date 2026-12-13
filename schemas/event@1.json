@@ -1361,6 +1361,63 @@
           "additionalProperties": false
         },
         "type": {
+          "const": "criterion.confirmed"
+        },
+        "confirmation": {
+          "type": "object",
+          "properties": {
+            "criterion": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            },
+            "met": {
+              "type": "boolean"
+            },
+            "evidence": {
+              "const": "checked by the person"
+            },
+            "heard": {
+              "enum": ["yes", "unknown", "no session"]
+            }
+          },
+          "required": ["criterion", "note", "met", "evidence", "heard"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "confirmation"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@1"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
           "const": "learn.checked"
         }
       },
@@ -1852,6 +1909,18 @@
                   },
                   "value": {
                     "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "confirm": {
+                    "type": "string"
+                  },
+                  "reading": {
+                    "type": "string"
+                  },
+                  "blocking": {
+                    "type": "boolean"
                   },
                   "evidence": {
                     "enum": ["observed", "declared by the person", "unavailable"]

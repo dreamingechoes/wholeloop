@@ -1,6 +1,6 @@
 // Measurements come from the approved change or the covered rows of its initiative (#300, #305).
 import { criterionLines, type MetricCheck, parseSuccessCriterion } from '../plan/criteria.js'
-import { readPrdFields } from '../plan/prd-fields.js'
+import { personSource, readPrdFields } from '../plan/prd-fields.js'
 import { parseSpec, type Spec, SUCCESS } from '../plan/spec.js'
 import type { MetricDefinition } from '../state/events.js'
 import type { RunState } from '../state/project.js'
@@ -44,10 +44,14 @@ export function plannedMetrics({ root, store, run }: MetricScope, draft?: Spec) 
   const names = new Set([...measurements.keys(), ...checks.map(({ name }) => metricName(name))])
   if (!names.size) return { definitions: [] as MetricDefinition[], problems: [] as string[] }
   const bindings = new Map(metricBindings(root, store).map((binding) => [binding.point, binding]))
+  const pointFor = (name: string) => {
+    const source = measurements.get(name)?.source
+    return source && !personSource(source) ? source : `metric.${name}`
+  }
   const problems: string[] = []
   for (const { name, target } of checks) {
-    const point = measurements.get(metricName(name))?.source ?? `metric.${metricName(name)}`
-    if (!bindings.has(point))
+    const point = pointFor(metricName(name))
+    if (!bindings.has(point) && !personSource(measurements.get(metricName(name))?.source ?? ''))
       problems.push(`Metric ${point} is unbound. Bind it with wl config bind.`)
     if (!parseTarget(target))
       problems.push(
@@ -56,10 +60,14 @@ export function plannedMetrics({ root, store, run }: MetricScope, draft?: Spec) 
   }
   const definitions: MetricDefinition[] = [...names].map((metric) => {
     const row = measurements.get(metric)
-    const point = row?.source ?? `metric.${metric}`
+    const point = pointFor(metric)
     return {
       metric,
-      binding: bindings.get(point) ?? { point, channel: 'person', source: point },
+      binding: bindings.get(point) ?? {
+        point,
+        channel: 'person',
+        source: row && personSource(row.source) ? row.source : point,
+      },
       target: checks.find(({ name }) => metricName(name) === metric)?.target ?? row?.target ?? '',
       window: row?.window ?? null,
       closingRule: row?.closingRule ?? null,

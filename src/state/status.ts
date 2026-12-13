@@ -9,6 +9,7 @@ import { EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { missingSessionAdapter } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
+import { personCheckLines } from '../confirm/evidence.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
 import { initiativeComplete, needs, problemDone, sliceOf, sliceRuns } from '../plan/initiative.js'
 import { conflictingRuns } from '../pr/conflicts.js'
@@ -127,14 +128,19 @@ export function describe(
 ): string {
   const rollout = rolloutLine(run)
   const checkpoint = checkpointStanding(run.checkpoints)
+  const confirmations = personCheckLines(run.confirmations).join(' · ')
   if (run.kind === 'initiative' && run.phase !== 'dropped') {
     const initiative = describeInitiative(run, runs)
-    return [initiative, rollout && `rollout ${rollout}`, checkpoint].filter(Boolean).join('; ')
+    return [initiative, rollout && `rollout ${rollout}`, checkpoint, confirmations]
+      .filter(Boolean)
+      .join('; ')
   }
   if (run.kind === 'problem') return describeProblem(run, runs)
   if (run.kind === 'question') return describeQuestion(run, runs)
   const change = describeChange(run, runs, invoke)
-  const text = [change, rollout && `rollout ${rollout}`, checkpoint].filter(Boolean).join('; ')
+  const text = [change, rollout && `rollout ${rollout}`, checkpoint, confirmations]
+    .filter(Boolean)
+    .join('; ')
   const slice = sliceOf(run as RunState, runs)
   // Planning and approved lines already name the slice through afterNote.
   return slice && run.phase !== 'planning' && run.phase !== 'approved'

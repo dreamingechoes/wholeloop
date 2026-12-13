@@ -1,4 +1,5 @@
 // The event types come from the schema readers and consumers use (#311).
+import type { personCheck } from '../contracts/confirm.js'
 import type { eventSchema } from '../contracts/events.js'
 import type {
   metricBaseline,
@@ -51,3 +52,5 @@ export type ToolMetricReport = Value<typeof toolMetricReport>
 export type MetricReport = LegacyMetricReport | ToolMetricReport
 export type MetricBaseline = Value<typeof metricBaseline>
 export type MetricWhen = Value<typeof metricWhen>
+
+export type PersonCheck = Value<typeof personCheck>
