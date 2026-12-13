@@ -15,7 +15,7 @@ interface PullRequest {
   isDraft: boolean
 }
 
-export function prepareFixture(repo: string, work: string, client: SmokeClient) {
+export function prepareFixture(repo: string, work: string, client: SmokeClient, model?: string) {
   const project = join(work, 'project')
   const store = join(work, 'store')
   const bin = join(work, 'bin')
@@ -39,7 +39,16 @@ export function prepareFixture(repo: string, work: string, client: SmokeClient) 
   }
   for (const adapter of Object.values(ADAPTERS))
     for (const name of adapter.environment.sessionVariables) delete env[name]
-  for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_CONFIG_PARAMETERS'])
+  for (const name of [
+    'GIT_DIR',
+    'GIT_WORK_TREE',
+    'GIT_INDEX_FILE',
+    'GIT_CONFIG_PARAMETERS',
+    'GH_TOKEN',
+    'GITHUB_TOKEN',
+    'GH_ENTERPRISE_TOKEN',
+    'GITHUB_ENTERPRISE_TOKEN',
+  ])
     delete env[name]
 
   const sh = (command: string, args: string[]) =>
@@ -57,10 +66,14 @@ export function prepareFixture(repo: string, work: string, client: SmokeClient) 
 const { spawnSync } = require('node:child_process')
 const { appendFileSync } = require('node:fs')
 const args = process.argv.slice(2)
-const result = spawnSync(process.execPath, [${JSON.stringify(cli)}, ...args], { stdio: 'inherit' })
+const result = spawnSync(process.execPath, [${JSON.stringify(cli)}, ...args], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
+process.stdout.write(result.stdout || '')
+process.stderr.write(result.stderr || '')
 const code = result.status ?? 4
 if (process.env.WL_SMOKE_COMMAND_LOG) {
-  appendFileSync(process.env.WL_SMOKE_COMMAND_LOG, JSON.stringify({ args, code }) + '\\n')
+  const lines = (result.stderr || result.stdout || '').trim().split(/\\r?\\n/)
+  const message = [...new Set([...lines.slice(0, 3), ...lines.filter(line => line.startsWith('Next:'))])].join('\\n')
+  appendFileSync(process.env.WL_SMOKE_COMMAND_LOG, JSON.stringify({ args, code, message }) + '\\n')
 }
 process.exitCode = code
 `,
@@ -77,7 +90,7 @@ process.exitCode = code
   git('init', '--quiet', '--template=', '--bare', '--initial-branch=main', origin)
   git('remote', 'add', 'origin', origin)
   wl('install', client, '--scope', 'project')
-  configureClient(client, project, work, env)
+  configureClient(client, project, work, env, model)
   git('add', '-A')
   git('commit', '--quiet', '-m', 'chore: prepare the smoke fixture')
   git('push', '--quiet', '-u', 'origin', 'main')
@@ -87,6 +100,8 @@ process.exitCode = code
     project,
     env,
     store,
+    clientStore:
+      client === 'opencode' && !model ? 'isolated fixture database' : "person's configured store",
     wl,
     saveSetup() {
       git('add', '-A')
@@ -128,6 +143,7 @@ function configureClient(
   project: string,
   work: string,
   env: NodeJS.ProcessEnv,
+  model?: string,
 ) {
   if (client === 'claude') {
     writeFileSync(
@@ -140,7 +156,8 @@ function configureClient(
   env.OPENCODE_CONFIG = config
   env.OPENCODE_CONFIG_DIR = join(work, 'opencode-config')
   env.XDG_CONFIG_HOME = join(work, 'config')
-  env.OPENCODE_DB = join(work, 'opencode.db')
+  // This client keeps provider login and session history in the same database.
+  if (!model) env.OPENCODE_DB = join(work, 'opencode.db')
   delete env.OPENCODE_CONFIG_CONTENT
   writeFileSync(
     config,

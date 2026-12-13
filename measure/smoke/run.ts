@@ -17,10 +17,12 @@ import { readRun } from '../../src/state/store.js'
 import { headlessArgs, runTurn, type SmokeClient, trace } from './client.js'
 import { prepareFixture, SLUG } from './fixture.js'
 import { INITIATIVE, initiativeSmoke, SmokeStop } from './initiative.js'
+import { smokeOrigins } from './origins.js'
 
 const IDEA =
   'Collapse repeated spaces in task titles, keep trimming the ends, and leave tabs unchanged.'
-const USAGE = 'npm run smoke -- --client <claude|opencode> --confirm [--out <directory>]'
+const USAGE =
+  'npm run smoke -- --client <claude|opencode> [--model <model>] --confirm [--out <directory>]'
 
 export type Fixture = ReturnType<typeof prepareFixture>
 type Run = NonNullable<ReturnType<Fixture['status']>>
@@ -36,7 +38,12 @@ export interface Step {
 export async function main(argv: string[]): Promise<number> {
   const { values } = parseArgs({
     args: argv,
-    options: { client: { type: 'string' }, confirm: { type: 'boolean' }, out: { type: 'string' } },
+    options: {
+      client: { type: 'string' },
+      model: { type: 'string' },
+      confirm: { type: 'boolean' },
+      out: { type: 'string' },
+    },
   })
   if (!values.confirm) {
     console.error(`Refusing to run the smoke test: it spends client quota. Use ${USAGE}.`)
@@ -53,16 +60,24 @@ export async function main(argv: string[]): Promise<number> {
   let cost: Cost | undefined
   let phase = 'none'
   let stopped: string | undefined
-  let version = client as string
+  let version = 'unknown version'
+  const model = values.model
+  const origins = await smokeOrigins()
+  let clientStore = 'unavailable'
   try {
-    const fixture = prepareFixture(process.cwd(), work, client)
+    const fixture = prepareFixture(process.cwd(), work, client, model)
+    clientStore = fixture.clientStore
+    fixture.env.WL_SMOKE_PREVIEW = origins.preview
+    fixture.env.WL_SMOKE_SITE = origins.site
+    fixture.wl('config', 'set', 'site', origins.site)
+    fixture.saveSetup()
     version = execFileSync(client, ['--version'], {
       cwd: fixture.project,
       env: fixture.env,
       encoding: 'utf8',
     }).trim()
     try {
-      await smoke(client, fixture, work, steps)
+      await smoke(client, fixture, work, steps, model)
     } finally {
       const state = fixture.status()
       phase = state?.phase ?? 'none'
@@ -79,13 +94,13 @@ export async function main(argv: string[]): Promise<number> {
   let initiativeStopped: string | undefined
   try {
     const isolated = join(work, 'initiative')
-    const fixture = prepareFixture(process.cwd(), isolated, client)
+    const fixture = prepareFixture(process.cwd(), isolated, client, model)
     copyFileSync('measure/smoke/initiative.md', join(fixture.project, 'smoke-plan.md'))
     try {
       await initiativeSmoke(
         fixture,
         isolated,
-        sessionTurns(client, fixture, isolated, initiativeSteps),
+        sessionTurns(client, fixture, isolated, initiativeSteps, model),
         initiativeSteps,
       )
     } finally {
@@ -98,16 +113,29 @@ export async function main(argv: string[]): Promise<number> {
       error instanceof SmokeStop ? error.message : 'Initiative fixture setup or inspection failed.'
     if (!(error instanceof SmokeStop))
       console.error(error instanceof Error ? error.message : String(error))
+  } finally {
+    origins.close()
   }
   mkdirSync(out, { recursive: true })
   const path = join(out, 'smoke.md')
   writeFileSync(
     path,
     [
-      report('Standalone', version, steps, phase, cost, stopped),
+      report(
+        'Standalone',
+        `${client} (${version})`,
+        model,
+        clientStore,
+        steps,
+        phase,
+        cost,
+        stopped,
+      ),
       report(
         'Initiative',
-        version,
+        `${client} (${version})`,
+        model,
+        clientStore,
         initiativeSteps,
         initiativePhase,
         initiativeCost,
@@ -125,22 +153,37 @@ export async function main(argv: string[]): Promise<number> {
     : 0
 }
 
-function sessionTurns(client: SmokeClient, fixture: Fixture, work: string, steps: Step[]) {
+function sessionTurns(
+  client: SmokeClient,
+  fixture: Fixture,
+  work: string,
+  steps: Step[],
+  model?: string,
+) {
   let session: string | undefined
   return async (name: string, prompt: string, expected: string, slug = SLUG): Promise<Run> => {
     const log = join(work, `turn-${steps.length + 1}.jsonl`)
     console.error(`Smoke: ${name}`)
-    const result = await runTurn(client, headlessArgs(client, prompt, session), fixture.project, {
-      ...fixture.env,
-      WL_SMOKE_COMMAND_LOG: log,
-    })
+    const result = await runTurn(
+      client,
+      headlessArgs(client, prompt, session, model),
+      fixture.project,
+      {
+        ...fixture.env,
+        WL_SMOKE_COMMAND_LOG: log,
+      },
+    )
     const observed = trace(result.output, client)
     const state = fixture.status(slug)
     session = observed.session ?? session ?? state?.lastSession?.id
     const actions = (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []).map(
       (line) => {
-        const { args, code } = JSON.parse(line) as { args: string[]; code: number }
-        return `wl ${args.join(' ')} (exit ${code}${code === 3 ? ', refused' : ''})`
+        const { args, code, message } = JSON.parse(line) as {
+          args: string[]
+          code: number
+          message?: string
+        }
+        return `wl ${args.join(' ')} (exit ${code}${code === 3 ? ', refused' : ''})${code === 3 && message ? `\n${message}` : ''}`
       },
     )
     steps.push({
@@ -158,7 +201,7 @@ function sessionTurns(client: SmokeClient, fixture: Fixture, work: string, steps
         : actions,
     })
     if (result.error || observed.error)
-      throw new SmokeStop(`${name}: ${result.error ?? observed.error}.`)
+      throw new SmokeStop(`${name}: ${observed.error ?? result.error}`)
     if (!session) throw new SmokeStop(`${name}: the client returned no session ID to resume.`)
     if (!state) throw new SmokeStop(`${name}: no run was recorded. Expected ${expected}.`)
     return state
@@ -167,13 +210,22 @@ function sessionTurns(client: SmokeClient, fixture: Fixture, work: string, steps
 
 export type SmokeTurn = ReturnType<typeof sessionTurns>
 
-async function smoke(client: SmokeClient, fixture: Fixture, work: string, steps: Step[]) {
+async function smoke(
+  client: SmokeClient,
+  fixture: Fixture,
+  work: string,
+  steps: Step[],
+  model?: string,
+) {
   const invoke = (skill: string, args: string) => ADAPTERS[client]?.invoke(skill, args) ?? ''
   const events = (state: Run) => readRun(fixture.store, state.id)
-  const turn = sessionTurns(client, fixture, work, steps)
+  const turn = sessionTurns(client, fixture, work, steps, model)
   let state = await turn(
     'Plan',
-    invoke('wl-plan', `${IDEA} Use the slug ${SLUG}.`),
+    invoke(
+      'wl-plan',
+      `${IDEA} Use the slug ${SLUG}. Include one Success criterion checked by command "curl -fsS ${fixture.env.WL_SMOKE_SITE}/titles".`,
+    ),
     'a plan awaiting approval',
   )
   if (state.phase !== 'planning')
@@ -205,6 +257,20 @@ async function smoke(client: SmokeClient, fixture: Fixture, work: string, steps:
   )
   if (state.phase !== 'in review' || !state.pr)
     throw new SmokeStop('Pull request: expected a recorded draft after the scripted review reply.')
+
+  state = await turn(
+    'Rehearse Success',
+    `Run wl learn ${SLUG} --rehearse on its fixture preview and stop.`,
+    'a recorded preview rehearsal',
+  )
+  if (
+    !events(state).some(
+      (event) =>
+        event.type === 'success.rehearsed' &&
+        event.success.some((check) => check.status === 'passed'),
+    )
+  )
+    throw new SmokeStop('Rehearsal: expected a passing Success check against the fixture preview.')
 
   fixture.merge()
   steps.push({
@@ -245,6 +311,7 @@ async function smoke(client: SmokeClient, fixture: Fixture, work: string, steps:
 
 const inline = (value: string) =>
   value
+    .replace(/(Bearer\s+|[?&](?:token|key)=)\S+/gi, '$1<hidden>')
     .replaceAll(/[\r\n]/g, ' ')
     .replaceAll('`', "'")
     .replace(/(?:\/private)?\/(?:tmp|var|Users|home)\/[^\s"']+/g, '<fixture path>')
@@ -252,6 +319,8 @@ const inline = (value: string) =>
 function report(
   scenario: string,
   version: string,
+  model: string | undefined,
+  clientStore: string,
   steps: Step[],
   phase: string,
   cost?: Cost,
@@ -262,6 +331,12 @@ function report(
     `## ${scenario} smoke run`,
     '',
     `Client: ${inline(version)}. The answers, review and merge were scripted on the fixture project.`,
+    `Model: ${model ? inline(model) : 'client default'}. Client store: ${clientStore}.`,
+    ...(scenario === 'Initiative'
+      ? [
+          'Preview rehearsal: not applicable. The initiative fixture measures a local rollout and has no preview deployment.',
+        ]
+      : []),
     '',
     `Final phase: ${phase}. ${stopped ? `Stopped: ${inline(stopped)}` : 'Reached the recorded learn decision.'}`,
     `Chaining: ${chained.length && chained.every((step) => step.chained) ? (scenario === 'Standalone' ? 'spec approval led straight to the build' : 'slice approvals led to their builds and the last slice led to rollout') : 'see the observed stops below'}.`,
@@ -271,7 +346,10 @@ function report(
       '',
       `Stopped at ${observed}.${stop ? ` ${stop}` : ''}${followed === undefined ? '' : followed ? ' Continued as directed.' : ' Needed another prompt.'}`,
       ...(actions.length
-        ? actions.map((action) => `- ${inline(action)}`)
+        ? actions.flatMap((action) => {
+            const [command, ...message] = action.split('\n')
+            return [`- ${inline(command ?? '')}`, ...message.map((line) => `  - ${inline(line)}`)]
+          })
         : ['- No shell commands observed.']),
       '',
     ]),

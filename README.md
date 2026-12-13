@@ -788,7 +788,8 @@ For serial cases that start from the same real build, the test fixtures restore 
 event log and local origin before each case. The smoke harness test still runs both scenarios
 with a local client fixture. Use `npm test -- --reporter=json --outputFile=/tmp/wholeloop-tests.json`
 for per-file timings.
-See [measurement](measure/README.md) for running a milestone smoke test on the fixture project.
+See [measurement](measure/README.md) for running a milestone smoke test on the fixture project,
+selecting a model and reading the report.
 
 ## License
 
