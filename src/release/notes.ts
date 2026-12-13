@@ -3,7 +3,9 @@
 // Pure, so the text is tested.
 
 import type { Commit } from '../build/changes.js'
+import { personCheckLines } from '../confirm/evidence.js'
 import { CHECKPOINT_NOTES, checkpointNotes } from '../learn/impact.js'
+import { criterionLines, parseSuccessCriterion } from '../plan/criteria.js'
 import { type SliceOf, sliceLine } from '../plan/initiative.js'
 import type { Spec } from '../plan/spec.js'
 import { ROLLOUT_NOTES, rolloutNotes } from '../rollout/notes.js'
@@ -44,7 +46,14 @@ export function releaseNotes({
   const checkpoints = checkpointNotes(run.checkpoints?.history ?? [])
   const criteria = run.lastCheck?.criteria ?? []
   const verified = verifiedLines(criteria)
-  const open = criteria.filter((criterion) => criterion.status !== 'passed')
+  const checked = new Set(
+    criterionLines(spec.sections.get('Acceptance criteria') ?? '')
+      .filter((line) => run.confirmations?.some(({ criterion, met }) => criterion === line && met))
+      .map((line) => parseSuccessCriterion(line)?.text),
+  )
+  const open = criteria.filter(
+    (criterion) => criterion.status !== 'passed' && !checked.has(criterion.text),
+  )
   const confirmed = (text: string) => reviewed.find((item) => item.text === text)
   const yes = open.filter((criterion) => confirmed(criterion.text)?.confirmed)
   const no = open.filter((criterion) => !confirmed(criterion.text)?.confirmed)
@@ -95,6 +104,9 @@ export function releaseNotes({
       : []),
     `Approvals: ${run.approvals ?? 'spec-and-result'}. Verify: ${run.verify ?? 'standard'}.`,
     '',
+    ...(run.confirmations?.length
+      ? ['## Checked by the person', ...personCheckLines(run.confirmations), '']
+      : []),
     ...launchLines(launch),
     ...(steps.length ? [`## ${ROLLOUT_NOTES}`, '', ...steps, ''] : []),
     ...(checkpoints.length ? [`## ${CHECKPOINT_NOTES}`, '', ...checkpoints] : []),

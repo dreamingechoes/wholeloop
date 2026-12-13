@@ -32,7 +32,7 @@ Flag: flag.checkout
 | support | weekly brief | Checkout will reach {percent}% of readers. |
 `
 
-async function fixture(channel: 'command' | 'person' | 'client-tool') {
+async function fixture(channel: 'command' | 'person' | 'client-tool', spec = plan) {
   const temp = tempDir()
   const exposureFile = join(temp, 'exposure')
   const errorFile = join(temp, 'errors')
@@ -40,7 +40,7 @@ async function fixture(channel: 'command' | 'person' | 'client-tool') {
   writeFileSync(exposureFile, '0%\n')
   writeFileSync(errorFile, '1%\n')
   const { repo, gh, store, io } = await committedBuild({
-    spec: plan,
+    spec,
     bindings: {
       'flag.checkout': {
         channel,
@@ -291,4 +291,87 @@ it('stores flag read and template together while rejecting placeholders that can
     source: 'the flag dashboard',
     change: template,
   })
+})
+
+it('needs a separate confirmation for the person part and retains its note', async () => {
+  const f = await fixture(
+    'command',
+    plan.replace('at most 5% | none', 'at most 5% and the person confirms the layout | none'),
+  )
+  expect((await f.invoke(['build', 'finish', SLUG])).code).toBe(0)
+  expect((await f.invoke(['pr', SLUG])).code).toBe(0)
+  f.merge(readFileSync(join(f.gh.bin, 'body.md'), 'utf8'))
+  expect((await f.invoke(['release', SLUG])).code).toBe(0)
+  writeFileSync(f.exposureFile, '25%\n')
+  expect((await f.invoke(decide('widen', 'Review the next step.'))).code).toBe(3)
+  const shown = await f.invoke(call)
+  expect(shown.out).toContain('wl confirm')
+  const args = [
+    'confirm',
+    SLUG,
+    '25% exit: Errors are low — checked by metric "errors" at most 5% and the person confirms the layout',
+    '--note',
+    'The layout fits.',
+  ]
+  const home = tempDir()
+  mkdirSync(join(home, 'projects', 'example'), { recursive: true })
+  writeFileSync(
+    join(home, 'projects', 'example', 'confirm-session.jsonl'),
+    '{"type":"user","timestamp":"2020-01-01T00:00:00Z","message":{"content":"An old reply."}}\n',
+  )
+  expect(
+    (await f.invoke(args, { CLAUDE_CONFIG_DIR: home, CLAUDE_CODE_SESSION_ID: 'confirm-session' }))
+      .code,
+  ).toBe(3)
+  expect((await f.invoke(args)).code).toBe(0)
+  const widened = await f.invoke(decide('widen', 'Both parts are met.'))
+  expect(widened.code, widened.err).toBe(0)
+  expect(widened.out).toContain('Checked by the person: The layout fits.')
+  expect(widened.out).toContain('(observed)')
+  expect((await f.invoke(['status'])).out).toContain('The layout fits.')
+})
+
+it('carries a manual Success confirmation to release and learn', async () => {
+  const f = await fixture('person')
+  expect((await f.invoke(['build', 'finish', SLUG])).code).toBe(0)
+  expect((await f.invoke(['pr', SLUG])).code).toBe(0)
+  expect(
+    (
+      await f.invoke([
+        'confirm',
+        SLUG,
+        'The checklist looks clear',
+        '--note',
+        'All items are legible.',
+      ])
+    ).code,
+  ).toBe(0)
+  f.merge(readFileSync(join(f.gh.bin, 'body.md'), 'utf8'))
+  const release = await f.invoke(['release', SLUG])
+  expect(release.out).toContain('Checked by the person: The checklist looks clear')
+  const learn = await f.invoke(['learn', SLUG, '--no-wait'])
+  expect(learn.out).toContain('checked by the person: All items are legible.')
+})
+
+it('asks for an unbound person metric and retains its declared comparison baseline', async () => {
+  const withBounce = plan.replace(
+    '\n\n## Rollout',
+    '\n| bounce | guardrail | 8% (declared 2026-12-01 · dashboard) | at most 10% | person: dashboard | day | Friday |\n\n## Rollout',
+  )
+  const f = await fixture('command', withBounce)
+  expect((await f.invoke(['build', 'finish', SLUG])).code).toBe(0)
+  expect((await f.invoke(['pr', SLUG])).code).toBe(0)
+  f.merge(readFileSync(join(f.gh.bin, 'body.md'), 'utf8'))
+  expect((await f.invoke(['release', SLUG])).code).toBe(0)
+  expect((await f.invoke(call)).out).toContain(`wl learn ${SLUG} --metric bounce`)
+  const value = await f.invoke(['learn', SLUG, '--metric', 'bounce', '--value', '0%', '--json'])
+  expect(value.code, value.err).toBe(0)
+  expect(JSON.parse(value.out).metrics[0]).toMatchObject({
+    value: 0,
+    evidence: 'declared by the person',
+    baseline: { value: 8, provenance: expect.stringContaining('declared by the person') },
+  })
+  const widened = await f.invoke(decide('widen', 'The readings are within their limits.'))
+  expect(widened.code, widened.err).toBe(0)
+  expect(widened.out).toContain('(declared by the person)')
 })

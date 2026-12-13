@@ -19,7 +19,8 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
    the entry and exit criteria, rollback rules and guardrails. If `wl` requests a
    client-tool reading, make the exact call it prints and repeat its command. If the
    person reads the flag, ask for the exposure and record it with
-   `wl rollout <slug> --exposure <percent>`.
+   `wl rollout <slug> --exposure <percent>`. Record their criterion with the printed
+   `wl confirm` command, and their metrics with the printed `wl learn` command.
 
 2. Ask the person for widen, hold or rollback and the reason. For a check assigned
    to them, have them include what they verified in the reason. When an exit criterion

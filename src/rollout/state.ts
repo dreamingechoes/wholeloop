@@ -50,3 +50,6 @@ export function rolloutLine(run: Pick<RunState, 'rollout'>): string | null {
   }[state.due]
   return `${state.flag} at ${percent}${state.step ? ` (step ${state.step})` : ''}, ${decision}`
 }
+
+export const rolloutPersonPeriod = (run: Pick<RunState, 'rollout'>) =>
+  `rollout-person:${run.rollout?.steps.at(-1)?.id ?? 'start'}`

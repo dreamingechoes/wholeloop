@@ -1,6 +1,7 @@
 // Recorded events are the source of truth for projection. Optional fields keep older logs readable.
 
 import { checkpoint, flagRemoval, impactRow } from './checkpoints.js'
+import { personCheck } from './confirm.js'
 import {
   metricDefinition,
   metricReport,
@@ -164,6 +165,7 @@ export const eventSchema = union(
     confirmed: optional(strings),
   }),
   // Success checks count in the learn step, even before a decision is given (#153).
+  event('criterion.confirmed', { confirmation: personCheck }),
   event('learn.checked', {}),
   event('learn.checkpoint', { checkpoint }),
   event('learn.flag-removal', { followUp: flagRemoval }),

@@ -446,6 +446,20 @@ binding names the production origin in its arguments so `wl` can substitute the 
 `codemode: false` on a server that supplies observed values. This makes its calls direct and
 the client records each tool's own result.
 
+## Recording the person's checks
+
+After the person describes what they checked, run
+`wl confirm <slug> "<criterion>" --note "<what the person saw>"`. For a negative
+result, add `--not-met`. Use the approved criterion text or the label printed by
+rollout. Release, learn and status keep the note under **checked by the person**.
+
+Rollout evaluates metric and person parts separately. Parts joined by `and` must
+all pass, and an `or` can satisfy the criterion through either group. Read the
+printed command for an outstanding confirmation or metric. A Measurement source
+such as `person: dashboard` works without a binding. A baseline can read
+`2% (declared 2026-12-01 · dashboard)`. The measurement and rollout tables can
+have prose above and below them.
+
 ## Releasing in steps
 
 An approved Rollout section names its flag and the ordered exposure steps. Entry and exit

@@ -263,6 +263,24 @@ New styles.
     args: ['learn', SLUG, '--no-wait', '--decision', 'keep', '--note', 'It passed'],
   },
   {
+    name: name('confirm'),
+    args: ['confirm', SLUG, 'The titles look clear', '--note', 'They fit at the supported width.'],
+    before({ repo, env }) {
+      const store = env.WHOLELOOP_HOME ?? ''
+      const id = findRun(store, repo, SLUG)?.id ?? ''
+      const plan = readRunFile(store, id, 'spec.md') ?? ''
+      writeRunFile(
+        store,
+        id,
+        'spec.md',
+        plan.replace(
+          '## Success',
+          '## Success\n- [ ] The titles look clear — checked by the person',
+        ),
+      )
+    },
+  },
+  {
     name: name('rollout'),
     args: ['rollout', SLUG, '--exposure', '0'],
     before({ repo, env }) {

@@ -8,7 +8,12 @@ import { criterionLines, parseSuccessCriterion } from '../plan/criteria.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { withFailureOutput } from '../shared/evidence.js'
 import { runCommand } from '../shared/process.js'
-import type { CriterionResult, MetricReport, RehearsalResult } from '../state/events.js'
+import type {
+  CriterionResult,
+  MetricReport,
+  PersonCheck,
+  RehearsalResult,
+} from '../state/events.js'
 
 function originPattern(site: string): RegExp {
   const escaped = site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -91,6 +96,7 @@ export async function checkSuccess(
     env: NodeJS.ProcessEnv
     timeoutMs: number
     metrics?: readonly MetricReport[]
+    confirmations?: readonly PersonCheck[]
   },
   target?: { site: string; preview?: string },
 ): Promise<RehearsalResult[]> {
@@ -127,6 +133,15 @@ export async function checkSuccess(
             met === null
               ? `metric ${check.name}: ${metric?.state === 'value' ? 'comparison unavailable' : (metric?.state ?? 'not read')}`
               : `metric ${check.name} ${met ? 'met' : 'missed'} its target ${check.target}`,
+        })
+      } else if (
+        check.kind === 'person' &&
+        options.confirmations?.some((item) => item.criterion === line)
+      ) {
+        const confirmed = options.confirmations.find((item) => item.criterion === line)
+        parts.push({
+          status: confirmed?.met ? 'passed' : 'failed',
+          evidence: `checked by the person: ${confirmed?.note}`,
         })
       } else if (check.kind !== 'command' && rehearsal)
         parts.push({

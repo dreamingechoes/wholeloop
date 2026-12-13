@@ -210,3 +210,23 @@ it.each([
 ] as const)('reads provenance from %s', (baseline, label) => {
   expect(baselineProvenance(baseline)).toBe(label)
 })
+
+it('accepts notes outside the tables and quotes an incomplete row', () => {
+  const measurement =
+    'Dashboard readings are reviewed weekly.\n\n| Metric | Kind | Baseline | Target | Source | Window | Closing rule |\n| --- | --- | --- | --- | --- | --- | --- |\n| signups | adoption | 2 (declared 2026-12-01 · dashboard) | at least 3 | person: dashboard | week | Friday |\n\nCheckpoints: D+7, D+30\n\nOnly complete days count.'
+  const rollout =
+    'Apply during business hours.\n\nFlag: flag.signup\n\n| Exposure | Entry | Exit | Rollback |\n| --- | --- | --- | --- |\n| 10% | always | always | none |\n\nWait for the usual review.'
+  const fields = readPrdFields(
+    new Map([
+      ['Measurement plan', measurement],
+      ['Rollout', rollout],
+    ]),
+  )
+  expect(fields.problems).toEqual([])
+  expect(fields.checkpoints).toEqual([7, 30])
+  expect(fields.metrics[0]?.source).toBe('person: dashboard')
+  expect(baselineProvenance(fields.metrics[0]?.baseline ?? '')).toBe('declared')
+  expect(
+    readPrdFields(new Map([['Rollout', rollout.replace('always | none', 'always |')]])).problems[0],
+  ).toContain('| 10% | always | always | |')
+})

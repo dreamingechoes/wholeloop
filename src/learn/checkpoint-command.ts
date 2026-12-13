@@ -1,4 +1,5 @@
 // A checkpoint captures its table once, then records the person's decision against that evidence.
+
 import type { loadRun } from '../build/context.js'
 import { formatCriteria } from '../build/criteria.js'
 import { chainOn } from '../check/config.js'
@@ -6,6 +7,7 @@ import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
+import { personCheckLines } from '../confirm/evidence.js'
 import { metricOutput, readMetrics } from '../metrics/read.js'
 import { readPrdFields } from '../plan/prd-fields.js'
 import { parseSpec } from '../plan/spec.js'
@@ -148,6 +150,7 @@ async function runCheckpoint(
       env: io.env,
       timeoutMs: TIMEOUT_MS,
       metrics,
+      confirmations: run.confirmations,
     })
     checkpoint = {
       day: next.day,
@@ -216,6 +219,7 @@ async function runCheckpoint(
       decision: checkpoint.decision,
       note: checkpoint.note,
       ...metricOutput(metrics),
+      ...(run.confirmations ? { confirmations: run.confirmations } : {}),
       ...(progress ? { checkpoints: progress } : {}),
       ...(followUp ? { followUp } : {}),
       ...(follow ? { follow } : {}),
@@ -225,6 +229,7 @@ async function runCheckpoint(
     io.out(
       [
         ...checkpointLines(checkpoint),
+        ...personCheckLines(run.confirmations),
         ...formatCriteria(checkpoint.success),
         ...(deployment?.state === 'failed' || deployment?.state === 'unknown'
           ? [deploymentLine(deployment)]

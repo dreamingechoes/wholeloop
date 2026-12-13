@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/confirm@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/confirm@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "confirmation": {
+      "type": "object",
+      "properties": {
+        "criterion": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "met": {
+          "type": "boolean"
+        },
+        "evidence": {
+          "const": "checked by the person"
+        },
+        "heard": {
+          "enum": ["yes", "unknown", "no session"]
+        }
+      },
+      "required": ["criterion", "note", "met", "evidence", "heard"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["schema", "run", "slug", "confirmation"],
+  "additionalProperties": false
+}

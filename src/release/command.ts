@@ -9,6 +9,7 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
+import { criterionLines, parseSuccessCriterion } from '../plan/criteria.js'
 import { sliceOf } from '../plan/initiative.js'
 import { parseSpec } from '../plan/spec.js'
 import { startingRollout } from '../rollout/state.js'
@@ -164,7 +165,18 @@ export const releaseCommand: Command = {
       )
     const merge = { commit: view.mergeCommit.oid, at: view.mergedAt }
     const head = view.headRefOid || run.pr.head
-    const open = (run.lastCheck?.criteria ?? []).filter((item) => item.status !== 'passed')
+    const specText = readRunFile(store, run.id, 'spec.md') ?? ''
+    const spec = parseSpec(specText)
+    const checked = new Set(
+      criterionLines(spec.sections.get('Acceptance criteria') ?? '')
+        .filter((line) =>
+          run.confirmations?.some(({ criterion, met }) => criterion === line && met),
+        )
+        .map((line) => parseSuccessCriterion(line)?.text),
+    )
+    const open = (run.lastCheck?.criteria ?? []).filter(
+      (item) => item.status !== 'passed' && !checked.has(item.text),
+    )
     const reviewed = confirmations(open, typeof view.body === 'string' ? view.body : null)
     const confirmed = reviewed.filter((item) => item.confirmed).map((item) => item.text)
     // Recorded once; running it again prints the same notes.
@@ -197,7 +209,6 @@ export const releaseCommand: Command = {
           rollout: startingRollout(initiative.flag),
         })
     }
-    const specText = readRunFile(store, run.id, 'spec.md') ?? ''
     const subject = (sha: string) => {
       try {
         return git(root, ['log', '-1', '--format=%s', sha])
@@ -208,7 +219,7 @@ export const releaseCommand: Command = {
     const unconfirmed = reviewed.filter((item) => !item.confirmed)
     const notes = releaseNotes({
       title: view.title,
-      spec: parseSpec(specText),
+      spec,
       run,
       launch,
       url: view.url,
@@ -240,6 +251,7 @@ export const releaseCommand: Command = {
         ...(launch ? { launch } : {}),
         ...(rollout ? { rollout } : {}),
         confirmed,
+        ...(run.confirmations ? { confirmations: run.confirmations } : {}),
         unconfirmed: unconfirmed.map(({ text, reason }) => ({ text, reason: reason ?? null })),
         repository: {
           onMergedBranch: repository.current === repository.branch,

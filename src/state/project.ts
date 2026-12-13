@@ -16,6 +16,7 @@ import type {
   FrameDecision,
   Heard,
   LegacyMetricReport,
+  PersonCheck,
   RehearsalGap,
   RunEvent,
   Slice,
@@ -145,6 +146,7 @@ export interface RunState {
   /** The person's decision after release, once wl learn recorded it (#90). */
   learned: { decision: string; note: string | null } | null
   /** Latest measurement and comparable baseline, when a metric was read (#305). */
+  confirmations?: PersonCheck[]
   checkpoints?: Checkpoints
   impact?: ImpactRow[]
   flagRemoval?: FlagRemoval
@@ -400,6 +402,14 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         ]
         if (state.metrics)
           state.metrics = state.metrics.filter(({ metric }) => metric !== event.report.metric)
+        break
+      case 'criterion.confirmed':
+        state.confirmations = [
+          ...(state.confirmations ?? []).filter(
+            ({ criterion }) => criterion !== event.confirmation.criterion,
+          ),
+          event.confirmation,
+        ]
         break
       case 'learn.flag-removal':
         state.flagRemoval = event.followUp
