@@ -23,6 +23,11 @@ import { readPrdFields } from '../plan/prd-fields.js'
 import { parseSpec } from '../plan/spec.js'
 import { awaitDeployment, deploymentLine } from '../release/deployment.js'
 import { rolloutPersonPeriod } from '../rollout/state.js'
+import {
+  decisionFingerprint,
+  learnObservation,
+  observationChange,
+} from '../shared/decision-state.js'
 import { requireHeard, UNHEARD_LINE } from '../shared/heard.js'
 import { followNext } from '../state/next.js'
 import { listRuns } from '../state/runs.js'
@@ -159,9 +164,8 @@ export const learnCommand: Command = {
         `review the recorded rollout with wl rollout ${run.slug}.`,
       )
     // Checked before the deployment wait and the checks, so a refusal costs nothing (#275).
-    const heard = decision
-      ? requireHeard(readRun(store, run.id), root, io.env, 'learn.recorded')
-      : null
+    const history = decision ? readRun(store, run.id) : []
+    const heard = decision ? requireHeard(history, root, io.env, 'learn.recorded') : null
     const replaces = decision ? run.learned : null
     const deployment =
       run.merge && !values['no-wait']
@@ -211,17 +215,27 @@ export const learnCommand: Command = {
       metrics,
       confirmations: run.confirmations,
     })
-    // Recorded so the checks count in the learn step when the decision comes in a later turn (#153).
-    if (!decision) appendEvent(store, run.id, root, { type: 'learn.checked' })
-    else
+    const impact = impactRows(metrics, readPrdFields(parseSpec(spec).sections).metrics)
+    const observation = learnObservation(impact, success)
+    const lastRead = history.reverse().find((event) => event.type === 'learn.checked')?.observation
+    const changed = lastRead && observationChange(lastRead, observation)
+    // Keep the new question in the record even when the decision cannot be taken yet.
+    if (!decision || (heard === 'yes' && changed)) {
+      appendEvent(store, run.id, root, { type: 'learn.checked', observation })
+      if (decision && changed)
+        throw new CliError(
+          `The state changed: ${changed}.`,
+          EXIT.refused,
+          `show the updated evidence from wl learn ${run.slug} to the person and ask for their decision again.`,
+        )
+    } else
       appendEvent(store, run.id, root, {
         type: 'learn.recorded',
         decision: decision as Exclude<CheckpointDecision, 'continue'>,
         ...(values.note ? { note: values.note } : {}),
         success,
-        ...(metrics.length
-          ? { impact: impactRows(metrics, readPrdFields(parseSpec(spec).sections).metrics) }
-          : {}),
+        ...(metrics.length ? { impact } : {}),
+        decisionState: decisionFingerprint(observation),
         ...(deployment ? { deployment } : {}),
         ...(heard ? { heard } : {}),
       })

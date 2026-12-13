@@ -254,8 +254,16 @@ it('takes the merged launch edits and records only exposure read back at each st
     ]),
   })
 
+  expect(await f.invoke([...call, '--exposure', '25'])).toMatchObject({
+    code: 3,
+    err: `A command reads this flag.\nNext: record the person's decision with wl rollout ${SLUG} --decision widen --note "<why>", then read the flag back with wl rollout ${SLUG} --applied after they apply the change.`,
+  })
+
   const widened = await f.invoke(decide('widen', 'The guardrail holds.'))
   expect(widened.code, widened.err).toBe(0)
+  expect(
+    JSON.parse((await f.invoke(['status', '--json'])).out).runs[0].decisionState.rollout,
+  ).toMatch(/^[a-f0-9]{64}$/)
   expect(widened.out).toContain('Prepared change: printf "%s" "25"')
   expect(widened.out).toContain('prepare with prepare-brief')
   expect(widened.out).toContain('The approved update reaches 25%')

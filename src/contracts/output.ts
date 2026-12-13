@@ -691,6 +691,13 @@ export const outputSchemas = {
         rollout: optional(rollout),
         deploymentPending: optional(literal(true)),
         learned: nullable(object({ decision: string, note: nullable(string) })),
+        decisionState: optional(
+          object({
+            rollout: optional(string),
+            checkpoint: optional(string),
+            learn: optional(string),
+          }),
+        ),
         metrics: optional(array(metricReport)),
         toolMetrics: optional(array(toolMetricReport)),
         commit: nullable(string),

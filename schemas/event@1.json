@@ -1476,6 +1476,22 @@
         },
         "type": {
           "const": "learn.checked"
+        },
+        "observation": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": ["name", "value"],
+            "additionalProperties": false
+          }
         }
       },
       "required": ["schema", "at", "run", "repo", "type"],
@@ -1735,6 +1751,9 @@
             "note"
           ],
           "additionalProperties": false
+        },
+        "decisionState": {
+          "type": "string"
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "checkpoint"],
@@ -2360,6 +2379,9 @@
         },
         "heard": {
           "enum": ["yes", "unknown", "no session"]
+        },
+        "decisionState": {
+          "type": "string"
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "rollout"],
@@ -3192,6 +3214,9 @@
         },
         "type": {
           "const": "learn.recorded"
+        },
+        "decisionState": {
+          "type": "string"
         },
         "decision": {
           "enum": ["keep", "iterate", "remove"]

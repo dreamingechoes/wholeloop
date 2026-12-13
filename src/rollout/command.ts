@@ -16,8 +16,12 @@ import { initiativeComplete } from '../plan/initiative.js'
 import { readPrdFields } from '../plan/prd-fields.js'
 import { draftFor, releasePlan } from '../release/launch.js'
 import { writeReleaseSection } from '../release/sections.js'
+import {
+  decisionFingerprint,
+  observationChange,
+  rolloutObservation,
+} from '../shared/decision-state.js'
 import { requireHeard } from '../shared/heard.js'
-import type { RunEvent } from '../state/events.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, newRunId, readRun } from '../state/store.js'
 import { proposeFlagBinding } from './binding-proposal.js'
@@ -37,12 +41,6 @@ import {
 const USAGE =
   'wl rollout <slug> [--exposure <percent> | --decision widen|hold|rollback|adopt|restore --note "<why>" | --applied [--exposure <percent>] | --sent <audience> --note "<where and when>" | --decline-binding --note "<why>"] [--json]'
 const DECISIONS = ['widen', 'hold', 'rollback', 'adopt', 'restore'] as const
-const MEASUREMENT_EVENTS = new Set<RunEvent['type']>([
-  'metric.defined',
-  'metric.tool-defined',
-  'metric.read',
-  'metric.tool-read',
-])
 
 function response(
   io: Io,
@@ -229,6 +227,12 @@ export const rolloutCommand: Command = {
     const history = readRun(store, run.id)
     const bindings = resolveBindings(root, store)
     const binding = bindings.find(({ point }) => point === rollout.flag)
+    if (!values.applied && !decision && declared !== null && binding?.channel === 'command')
+      throw new CliError(
+        'A command reads this flag.',
+        EXIT.refused,
+        `record the person's decision with wl rollout ${run.slug} --decision widen --note "<why>", then read the flag back with wl rollout ${run.slug} --applied after they apply the change.`,
+      )
     const proposal =
       !binding && !state.bindingDeclined ? proposeFlagBinding(context, rollout.flag) : null
     if (proposal && !decline && !values.applied && values.sent === undefined) {
@@ -248,15 +252,11 @@ export const rolloutCommand: Command = {
       )
     const heard =
       decision || values.sent || decline
-        ? requireHeard(
-            history.filter(({ type }) => !MEASUREMENT_EVENTS.has(type)),
-            root,
-            io.env,
-            'rollout.updated',
-          )
+        ? requireHeard(history, root, io.env, 'rollout.updated')
         : null
+    let evidence = rolloutObservation(state)
 
-    const record = (next: RolloutState) => {
+    const record = (next: RolloutState, decided = false) => {
       const current = readRun(store, run.id).filter(({ type }) => type === 'rollout.updated').length
       if (current !== history.filter(({ type }) => type === 'rollout.updated').length)
         throw new CliError(
@@ -267,7 +267,7 @@ export const rolloutCommand: Command = {
       appendEvent(store, run.id, root, {
         type: 'rollout.updated',
         rollout: next,
-        ...(heard ? { heard } : {}),
+        ...(decided && heard ? { heard, decisionState: decisionFingerprint(evidence) } : {}),
       })
       writeReleaseSection(
         store,
@@ -299,8 +299,21 @@ export const rolloutCommand: Command = {
       )
     }
     const finish = (next: RolloutState) => {
-      record(next)
+      record(next, Boolean(heard))
       return show(next)
+    }
+    const verifyReading = (seen: RolloutState) => {
+      const observed = rolloutObservation(seen)
+      const changed = run.rollout && observationChange(evidence, observed)
+      if (heard === 'yes' && changed) {
+        record(seen)
+        throw new CliError(
+          `The state changed: ${changed}.`,
+          EXIT.refused,
+          `show the updated rollout to the person and ask for their decision before running wl rollout ${run.slug} again.`,
+        )
+      }
+      evidence = observed
     }
 
     if (decline && note) {
@@ -433,6 +446,8 @@ export const rolloutCommand: Command = {
     if (exposure.percent !== null && exposure.percent !== recorded) {
       const { step, next } = stepNumbers(rollout, exposure.percent)
       const seen = { ...known, exposure, criteria: [] }
+      if (decision === 'restore' || decision === 'adopt')
+        verifyReading({ ...seen, due: 'observe', drift: { recorded, observed: exposure.percent } })
       if (decision === 'restore' && note)
         return prepare(
           seen,
@@ -485,6 +500,7 @@ export const rolloutCommand: Command = {
         EXIT.refused,
         `run wl rollout ${run.slug}.`,
       )
+    if (decision === 'hold' || decision === 'rollback') verifyReading({ ...known, exposure })
     if (decision === 'hold' && note)
       return finish({ ...known, exposure, decision: { decision, note } })
     if (decision === 'rollback' && note) return prepare(known, decision, note, 0, null)
@@ -503,6 +519,7 @@ export const rolloutCommand: Command = {
     const criteria = criteriaFor(rollout, step, next, metrics, measurements, run.confirmations)
     const seen = { ...known, step, exposure, criteria }
     if (decision === 'widen' && note) {
+      verifyReading({ ...seen, due: rolloutDue(seen, next) })
       const target = next === null ? undefined : rollout.steps[next - 1]
       const failed = preventsWidening(criteria)
       if (!target || exposure.percent === null || failed.length) {

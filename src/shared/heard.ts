@@ -6,12 +6,17 @@ import { ADAPTERS } from '../../adapters/index.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import { detectSession } from '../cli/session.js'
 import type { Heard, RunEvent } from '../state/events.js'
+import { type Observation, observationChange, observedDecisionState } from './decision-state.js'
 
 /** Measurements a session takes on its own; they ask the person nothing. */
 const MEASURES: ReadonlySet<RunEvent['type']> = new Set([
   'plan.checked',
   'discover.checked',
   'integration.tool-requested',
+  'metric.defined',
+  'metric.tool-defined',
+  'metric.read',
+  'metric.tool-read',
 ])
 
 const DECISIONS = [
@@ -26,8 +31,35 @@ type Decision = (typeof DECISIONS)[number]
 function decisionBoundary(event: RunEvent, decision?: Decision): boolean {
   if (event.type === 'plan.checked') return Boolean(event.approvalHash)
   if (MEASURES.has(event.type)) return false
+  if (event.type === 'learn.checkpoint' && event.checkpoint.decision)
+    return !decision || decision === 'learn.recorded'
   // Recording a different decision in this same turn does not ask a new question.
   return !decision || !DECISIONS.some((kind) => event.type === kind && kind !== decision)
+}
+
+function latestBoundary(events: readonly RunEvent[], decision?: Decision) {
+  const seen = new Map<string, Observation>()
+  let latest: { at: string; changed?: string } | undefined
+  for (const event of events) {
+    const observed = observedDecisionState(event)
+    if (observed) {
+      const before = seen.get(event.type)
+      seen.set(event.type, observed)
+      const changed = before && observationChange(before, observed)
+      if ((!before || changed) && decisionBoundary(event, decision))
+        latest = { at: event.at, changed }
+    } else if (decisionBoundary(event, decision)) {
+      // Confirmed decisions and state transitions still require a new reply on that point.
+      if (
+        event.type === 'rollout.updated' ||
+        event.type === 'learn.checkpoint' ||
+        event.type === 'learn.recorded'
+      )
+        seen.clear()
+      latest = { at: event.at }
+    }
+  }
+  return latest
 }
 
 export const UNHEARD_LINE = "The client's records could not show that the person answered."
@@ -49,7 +81,7 @@ export function personSpoke(
   const context = { home: env.HOME || homedir(), env, root }
   const entries = ADAPTERS[session.client]?.readSession?.(session.id, context) ?? null
   if (!entries) return 'unknown'
-  const asked = [...events].reverse().find((event) => decisionBoundary(event, decision))
+  const asked = latestBoundary(events, decision)
   const since = entries.reduce(
     (latest, entry) =>
       entry.question && !entry.subagent ? Math.max(Date.parse(entry.at) || 0, latest) : latest,
@@ -71,11 +103,13 @@ export function requireHeard(
   decision?: Decision,
 ) {
   const heard = personSpoke(events, root, env, decision)
-  if (heard === 'no')
+  if (heard === 'no') {
+    const changed = latestBoundary(events, decision)?.changed
     throw new CliError(
-      "The person has not answered since they were asked, so their decision cannot be recorded. A cancelled question, or the session's own reading of an earlier message, is not their answer.",
+      `${changed ? `The state changed: ${changed}. ` : ''}The person has not answered since they were asked, so their decision cannot be recorded. A cancelled question, or the session's own reading of an earlier message, is not their answer.`,
       EXIT.refused,
       'ask the person for the decision in your reply, and wait for their answer before running this again.',
     )
+  }
   return heard
 }

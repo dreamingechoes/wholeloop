@@ -976,6 +976,22 @@
               }
             ]
           },
+          "decisionState": {
+            "type": "object",
+            "properties": {
+              "rollout": {
+                "type": "string"
+              },
+              "checkpoint": {
+                "type": "string"
+              },
+              "learn": {
+                "type": "string"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
           "metrics": {
             "type": "array",
             "items": {

@@ -540,6 +540,10 @@ advances when `--applied` reads the prepared exposure back. If the person reads 
 records an approved exposure that is already applied, or `--decision restore --note` prepares
 the change back to the recorded exposure.
 
+A read of the same exposure, criteria and next step keeps the person's decision. When a value
+changes, `wl rollout` names the change and asks for a fresh answer. The event and `wl status
+--json` retain a fingerprint of the state used for the decision.
+
 When a merged initiative slice has a Success command reading an unbound flag, `wl rollout`
 prints a `wl config bind` command with that reader and a change template. If the person prefers
 to report exposure, record their decline with `--decline-binding --note "<why>"`.
@@ -570,6 +574,9 @@ Tool arguments can use `{window-start}`, `{window-end}`, `{window}` and `{closin
 in JSON strings. The impact table carries the baseline, value, change, target and evidence.
 An observed zero stays a number. Missing observations show their state, and failed
 guardrails appear first.
+
+Reading the same table again keeps an answer the person has already given. A changed value or
+result calls for a fresh decision. Status records a fingerprint of the evidence used.
 
 After seeing the impact, the person can choose `continue` to wait for the next checkpoint,
 or `keep`, `iterate` or `remove`. A keep after a flagged release prepares `remove-flag.md`

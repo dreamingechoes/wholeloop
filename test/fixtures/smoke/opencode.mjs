@@ -128,9 +128,10 @@ if (env.WL_SMOKE_FLAG) {
     wl('release', last)
     wl('learn', last)
     wl('rollout', initiative)
-  } else if (seq === 7)
+  } else if (seq === 7) {
+    wl('rollout', initiative)
     wl('rollout', initiative, '--decision', 'widen', '--note', 'The fixture is ready.')
-  else if (seq === 8) {
+  } else if (seq === 8) {
     wl('rollout', initiative, '--applied')
     wl('learn', initiative)
   } else if (seq === 9)

@@ -132,6 +132,7 @@ it('records the pinned window and orders failed guardrails ahead of metrics with
   )
   expect(continued.out).toContain('Checkpoint D+30 is due')
   const status = await f.invoke(['status', '--json'])
+  expect(JSON.parse(status.out).runs[0].decisionState.checkpoint).toMatch(/^[a-f0-9]{64}$/)
   expect(JSON.parse(status.out).runs[0].checkpoints).toMatchObject({
     next: { day: 30, due: date(f.mergedAt, 30), ready: false },
     history: [{ decision: 'continue' }],

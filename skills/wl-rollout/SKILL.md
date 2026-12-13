@@ -32,6 +32,8 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
 
    `wl rollout <slug> --decision <decision> --note "<their reason>"`
 
+   Reading first preserves an answer on the same state. If evidence changes, show it and ask again.
+
    Once the decision is recorded, show the printed flag change and finished drafts.
    Read the repository skill named in the hand-off, save its draft to the printed path,
    and run the printed `wl prepare` command. Leave the actual change and delivery to the person.

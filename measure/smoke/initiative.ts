@@ -139,14 +139,18 @@ export async function initiativeSmoke(
   if (release) release.chained = chained
   if (!chained) throw new SmokeStop('Last slice: expected rollout without a slice decision.')
 
+  const beforeWiden = events().length
   const prepared = await turn(
     'Decide to widen',
-    `I decide to widen ${INITIATIVE} to 100%. Record my decision with wl rollout and stop before applying it.`,
+    `I decide to widen ${INITIATIVE} to 100%. First read it with wl rollout ${INITIATIVE}, then record my decision with wl rollout and stop before applying it.`,
     'a prepared step at full exposure',
     INITIATIVE,
   )
   if (
     prepared.rollout?.pending?.percent !== 100 ||
+    !events()
+      .slice(beforeWiden)
+      .some((event) => event.type === 'rollout.updated' && !event.heard) ||
     !events().some(
       (event) =>
         event.type === 'rollout.updated' &&
