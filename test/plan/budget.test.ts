@@ -215,15 +215,17 @@ describe('wl plan check', () => {
     expect(result.err).toContain(message)
   })
 
-  it('refuses a plan already approved', async () => {
+  it('requests approval of a revision without counting it against the original plan', async () => {
     const { wl, repo, speak } = project([1000])
     await wl('plan', 'start', SLUG, 'Tidy export titles')
     writeFileSync(specPath(repo, SLUG), SPEC)
     speak()
     expect((await wl('plan', 'approve', SLUG)).code).toBe(0)
+    writeFileSync(specPath(repo, SLUG), `${SPEC}\n## Context\nThe feed also uses titles.\n`)
     const result = await wl('plan', 'check', SLUG)
-    expect(result.code).toBe(3)
-    expect(result.err).toContain(`${SLUG} is past planning (approved).`)
+    expect(result.code, result.err).toBe(0)
+    expect(result.out).toContain('show the person the revised spec')
+    expect(result.out).not.toContain('Spent:')
   })
 })
 

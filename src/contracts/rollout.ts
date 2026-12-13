@@ -24,6 +24,7 @@ export const exposure = object({
   call: optional(object({ session: clientSession, id: string, excerpt: optional(string) })),
 })
 export const rolloutDecision = oneOf('widen', 'hold', 'rollback')
+const correction = optional(oneOf('adopt', 'restore'))
 const draft = object({
   audience: string,
   text: string,
@@ -33,6 +34,7 @@ const draft = object({
 const pending = object({
   id: string,
   decision: oneOf('widen', 'rollback'),
+  correction,
   note: string,
   percent: number,
   step: nullable(number),
@@ -44,6 +46,7 @@ export const rollout = object({
   flag: string,
   step: nullable(number),
   exposure,
+  drift: optional(object({ recorded: number, observed: number })),
   criteria: array(
     object({
       kind: oneOf('entry', 'exit', 'rollback', 'guardrail'),
@@ -59,12 +62,13 @@ export const rollout = object({
   ),
   due: oneOf('observe', 'decide', 'apply', 'complete'),
   pending: nullable(pending),
-  decision: nullable(object({ decision: rolloutDecision, note: string })),
+  decision: nullable(object({ decision: rolloutDecision, note: string, correction })),
   steps: array(
     object({
       id: string,
       step: nullable(number),
       decision: oneOf('widen', 'rollback'),
+      correction,
       at: string,
       note: string,
       exposure,

@@ -27,8 +27,9 @@ export function rolloutReachedFull(run: RunState): boolean {
   return Boolean(
     run.rollout &&
       !run.rollout.pending &&
+      !run.rollout.drift &&
       run.rollout.exposure.percent === 100 &&
-      run.rollout.steps.some(({ exposure }) => exposure.percent === 100),
+      run.rollout.steps.at(-1)?.exposure.percent === 100,
   )
 }
 

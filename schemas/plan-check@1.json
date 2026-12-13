@@ -52,6 +52,9 @@
             }
           ]
         },
+        "approvalHash": {
+          "type": "string"
+        },
         "next": {
           "type": "string"
         },
@@ -137,6 +140,9 @@
           },
           "required": ["file", "goal", "criteria", "assumptions", "questions"],
           "additionalProperties": false
+        },
+        "approvalHash": {
+          "type": "string"
         },
         "reason": {
           "type": "string"

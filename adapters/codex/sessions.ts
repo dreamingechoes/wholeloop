@@ -152,7 +152,14 @@ export function parseRollout(content: string, id: string, subagent = false): Ses
       }
     } else if (type === 'response_item' && item === 'message' && payload.role === 'assistant') {
       const message = text(payload.id)
-      entries.push({ at, role: 'agent', ...(message ? { message: `${id}:item:${message}` } : {}) })
+      entries.push({
+        at,
+        role: 'agent',
+        ...(message ? { message: `${id}:item:${message}` } : {}),
+        ...(!subagent && messageText(payload.content).trimEnd().endsWith('?')
+          ? { question: true }
+          : {}),
+      })
     } else if (
       type === 'response_item' &&
       ['function_call_output', 'custom_tool_call_output'].includes(item)

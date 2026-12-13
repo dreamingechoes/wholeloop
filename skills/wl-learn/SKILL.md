@@ -23,7 +23,7 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
 
    Follow the printed checkpoint date and wait when it is early. Make any exact client-tool call it prints, then retry. It lists checks for the
    person, or says that there are none. For a slice, report its initiative's progress from the
-   slice and merged count `wl learn` prints.
+   slice and merged count `wl learn` prints. When release directs learn in this turn, start it so it can wait for deployment.
 
 2. Show the person the results. For each check that is theirs, say what to look at, in the
    words the spec used and record their check with `wl confirm <slug> "<criterion>" --note "<what the person saw>"`. Treat reviewer confirmations as reviewed. Show metric baselines, current values
@@ -49,7 +49,7 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
    in its own session: tell the person their commands rather than starting them too. When it
    lists other sessions' work, leave it there and name it only as `wl next` printed it.
 
-   On continue, show the next due date. On keep, show the flag-removal proposal; make any requested tracker tool call and retry `wl learn`.
+   On the last slice, follow the rollout step when `wl` records the slice as done. At a checkpoint, show the next date on continue and the flag-removal proposal on keep; make requested tracker calls and retry.
    If learn prints `Next: plan it now with`, follow the named plan skill in this turn, up to its
    approval. Carry the earlier impact and reason into the plan linked by `--after <slug>`.
 

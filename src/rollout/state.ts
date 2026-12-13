@@ -41,6 +41,8 @@ export function rolloutDue(state: RolloutState, next: number | null): RolloutSta
 export function rolloutLine(run: Pick<RunState, 'rollout'>): string | null {
   const state = run.rollout
   if (!state) return null
+  if (state.drift)
+    return `${state.flag} drifted from ${state.drift.recorded}% to ${state.drift.observed}%`
   const percent = state.exposure.percent === null ? 'unavailable' : `${state.exposure.percent}%`
   const decision = {
     observe: 'read exposure',

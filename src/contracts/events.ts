@@ -86,6 +86,7 @@ export const eventSchema = union(
     budget: number,
     writeAt: optional(number),
     written: optional(boolean),
+    approvalHash: optional(string),
   }),
   // A revision confined to Success preserves the in-review build and its proof (#235).
   event('plan.approved', {
@@ -167,10 +168,13 @@ export const eventSchema = union(
   // Success checks count in the learn step, even before a decision is given (#153).
   event('criterion.confirmed', { confirmation: personCheck }),
   event('learn.checked', {}),
+  event('learn.slice-completed', { initiative: string }),
   event('learn.checkpoint', { checkpoint }),
   event('learn.flag-removal', { followUp: flagRemoval }),
   event('release.launch', { launch: releaseLaunch }),
-  event('rollout.updated', { rollout }),
+  event('release.deployment-pending', {}),
+  event('release.deployment-settled', {}),
+  event('rollout.updated', { rollout, heard: optional(heard) }),
   event('metric.defined', { definition: metricDefinition, note: optional(string) }),
   event('metric.read', { report: metricReport, period: optional(string) }),
   event('metric.tool-defined', { definition: toolMetricDefinition, note: optional(string) }),

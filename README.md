@@ -30,7 +30,8 @@ for the current session, or for the only client installed when you run them from
    `wl frame decide` and `wl learn --decision`. Where the records cannot be read, the decision is
    recorded with `heard: unknown`, and `wl status` says it was decided without a check that you
    spoke; outside any client session, in your own terminal, it is recorded as yours. A second
-   frame or learn decision names the one it replaces.
+   frame or learn decision names the one it replaces. One reply can answer different decisions
+   until the session asks a new question.
    A plan has a budget of output tokens, `plan-budget`. Between its steps the agent runs
    `wl plan check <slug>`, which reads what planning spent from the client's records, as
    `wl discover check` does for research, and says to keep going, to write the spec from 50% of
@@ -47,7 +48,9 @@ for the current session, or for the only client installed when you run them from
    agent gives you the path, those assumptions and questions, any criterion worth a look and the
    decisions you did not take, and points to the spec rather than repeating it. Lessons from
    earlier builds are named once, by key, in a line each. For an initiative the check prints its
-   path, Goal, acceptance items, assumptions and open questions.
+   path, Goal, acceptance items, assumptions and open questions. The approval request pins the
+   document's hash. If a spec or PRD changes after that request, run `wl plan check` again and show
+   the revision before asking for approval.
    For a feature, `wl plan start` reminds it to propose a `## Success` section, since a change
    users notice is worth checking after release. Success is a checklist in the same `checked by`
    forms, and when it is not, `wl plan approve` shows a line to copy. When earlier released work
@@ -485,12 +488,17 @@ uses the same options as a metric. The change template is printed for the person
 it and sends the drafts. Widening requires the planned entry and exit criteria and guardrails
 to be met. `hold` records the person's reason, and `rollback` prepares exposure of 0%. A step
 advances when `--applied` reads the prepared exposure back. If the person reads the flag, add
-`--exposure <percent>` to give the value.
+`--exposure <percent>` to give the value. If the read-back differs from the last recorded step,
+`wl rollout` reports the difference first. With the person's decision, `--decision adopt --note`
+records an approved exposure that is already applied, or `--decision restore --note` prepares
+the change back to the recorded exposure.
 
 Record a delivered draft with `wl rollout <slug> --sent <audience> --note "<where and when>"`.
 A binding for `comms.<audience>` can name a repository skill that helps prepare the draft.
 `wl status`, `wl next` and the release notes show the recorded rollout. Use the initiative
-slug for a rollout shared by its slices, after the slices merge.
+slug for a rollout shared by its slices, after the slices merge. Learn records the last slice as
+done and directs the session to rollout. The initiative's checkpoint is where the person
+decides whether to keep, iterate or remove.
 
 ## Learning at checkpoints
 
@@ -606,7 +614,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `setup` | `detect` | The command that installs what the checks need in a new worktree. `detect` uses the lockfile's, `none` runs nothing |
 | `format` | `detect` | The command `wl check --for` runs before the checks, so a commit hook has nothing left to reformat: `detect` uses the package `format` script, `none` runs nothing. It lists the files it changed; `wl doctor` shows it |
 | `worktree-links` | `none` | Ignored files to link, never copy, into a new worktree, such as `.env`, separated by spaces. Only paths git ignores are linked |
-| `chain` | `on` | Whether the loop goes on by itself between decision points: after the spec is approved the build starts in the same turn, after an initiative is approved its first slice is planned, and after a slice is released or decided `wl next` is followed. `off` waits for the person at every step |
+| `chain` | `on` | Whether the loop goes on in the same turn between decisions. A slice approval leads to its build, an initiative approval or revision to a ready slice or rollout, and a pending deployment to `wl learn`, which waits for it. `off` leaves the next command with the person |
 | `site` | Unset | The production HTTP or HTTPS origin to replace when rehearsing Success checks |
 | `preview-header` | `none` | `"<Header-Name>:<ENV_VAR>"`: the header a rehearsal adds to reach a protected preview, its value read from that variable. `wl doctor` says whether the variable is set |
 

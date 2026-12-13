@@ -57,13 +57,93 @@ const wl = (...args) => {
   return output
 }
 
-if (seq === 1) {
+const initiative = 'improve-task-titles'
+const first = 'tidy-title-spaces'
+const last = 'add-title-label'
+
+function planSlice(slice, type, goal, test) {
+  const plan = JSON.parse(
+    wl('plan', 'start', slice, '--type', type, '--in', initiative, goal, '--json'),
+  )
+  writeFileSync(
+    plan.spec,
+    `# ${goal}\n\n## Goal\n${goal}\n\n## Acceptance criteria\n- [ ] ${goal} — checked by test "${test}"\n\n## Checks\nnpm test\n`,
+  )
+  wl('plan', 'check', slice)
+}
+
+function buildSlice(slice, message, edit) {
+  if (!prompt.startsWith(`I approve the spec for ${slice}`))
+    throw new Error('Expected slice approval.')
+  wl('plan', 'approve', slice)
+  const build = JSON.parse(wl('build', 'start', slice, '--json'))
+  edit(build.worktree ? join(cwd, build.worktree) : cwd)
+  wl('check', '--for', slice)
+  wl('build', 'finish', slice)
+  wl('build', 'commit', slice, '--message', message, '--why', 'Exercise the approved slice.')
+  wl('pr', slice)
+}
+
+function editSpaces(worktree) {
+  writeFileSync(
+    join(worktree, 'titles.js'),
+    'module.exports = (value) => value.trim().replace(/ +/g, " ")\n',
+  )
+  const test = join(worktree, 'titles.test.js')
+  writeFileSync(
+    test,
+    `${readFileSync(test, 'utf8')}\ntest('collapses repeated spaces', () => assert.equal(title('a  b'), 'a b'))\n`,
+  )
+}
+
+function editLabel(worktree) {
+  writeFileSync(
+    join(worktree, 'title-label.js'),
+    'module.exports = (title, enabled) => enabled ? ["Task:", title].join(" ") : title\n',
+  )
+  const test = join(worktree, 'titles.test.js')
+  writeFileSync(
+    test,
+    `${readFileSync(test, 'utf8')}\nconst label = require('./title-label')\ntest('adds a label when enabled', () => { assert.equal(label('a', true), 'Task: a'); assert.equal(label('a', false), 'a') })\n`,
+  )
+}
+
+if (env.WL_SMOKE_FLAG) {
+  if (seq === 1) {
+    wl('plan', 'start', initiative, '--type', 'initiative', '--prd', 'smoke-plan.md')
+    wl('plan', 'check', initiative)
+    writeFileSync(
+      `${env.WL_SMOKE_TEST_TRACE}.initiative`,
+      JSON.stringify({ project: cwd, store: env.WHOLELOOP_HOME }),
+    )
+  } else if (seq === 2) {
+    wl('plan', 'approve', initiative)
+    planSlice(first, 'fix', 'Collapse repeated spaces.', 'collapses repeated spaces')
+  } else if (seq === 3) buildSlice(first, 'fix(titles): collapse spaces', editSpaces)
+  else if (seq === 4) {
+    wl('release', first)
+    planSlice(last, 'feat', 'Add a label when enabled.', 'adds a label when enabled')
+  } else if (seq === 5) buildSlice(last, 'feat(titles): add an optional label', editLabel)
+  else if (seq === 6) {
+    wl('release', last)
+    wl('learn', last)
+    wl('rollout', initiative)
+  } else if (seq === 7)
+    wl('rollout', initiative, '--decision', 'widen', '--note', 'The fixture is ready.')
+  else if (seq === 8) {
+    wl('rollout', initiative, '--applied')
+    wl('learn', initiative)
+  } else if (seq === 9)
+    wl('learn', initiative, '--decision', 'keep', '--note', 'The guardrail passed.')
+  else throw new Error('Unexpected extra turn.')
+} else if (seq === 1) {
   tool('git status', { status: 'error', error: 'Permission denied' })
   const plan = JSON.parse(wl('plan', 'start', slug, '--type', 'fix', 'Collapse spaces', '--json'))
   writeFileSync(
     plan.spec,
     `# Collapse spaces\n\n## Goal\nTask titles have no repeated spaces.\n\n## Acceptance criteria\n- [ ] Repeated spaces collapse — checked by test "collapses repeated spaces"\n\n## Checks\nnpm test\n`,
   )
+  wl('plan', 'check', slug)
   const remote = execFileSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' }).trim()
   writeFileSync(
     process.env.WL_SMOKE_TEST_TRACE,
@@ -75,15 +155,7 @@ if (seq === 1) {
   wl('plan', 'approve', slug)
   const build = JSON.parse(wl('build', 'start', slug, '--json'))
   const worktree = build.worktree ? join(cwd, build.worktree) : cwd
-  writeFileSync(
-    join(worktree, 'titles.js'),
-    'module.exports = (value) => value.trim().replace(/ +/g, " ")\n',
-  )
-  const test = join(worktree, 'titles.test.js')
-  writeFileSync(
-    test,
-    `${readFileSync(test, 'utf8')}\ntest('collapses repeated spaces', () => assert.equal(title('a  b'), 'a b'))\n`,
-  )
+  editSpaces(worktree)
   wl('check', '--for', slug)
   wl('build', 'finish', slug)
 } else if (seq === 3) {

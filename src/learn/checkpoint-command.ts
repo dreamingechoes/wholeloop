@@ -172,7 +172,7 @@ async function runCheckpoint(
         EXIT.refused,
         'ask the person whether to keep, iterate or remove.',
       )
-    heard = requireHeard(events, root, io.env)
+    heard = requireHeard(events, root, io.env, 'learn.recorded')
     checkpoint = { ...checkpoint, decision, note: options.note ?? null }
     appendEvent(store, run.id, root, { type: 'learn.checkpoint', checkpoint })
     if (!continuing)

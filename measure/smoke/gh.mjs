@@ -22,8 +22,8 @@ if (command === 'pr') {
       ...(subcommand === 'create'
         ? {
             state: 'OPEN',
-            number: 1,
-            url: 'https://github.com/example/fixture/pull/1',
+            number: (request?.number ?? 0) + 1,
+            url: `https://github.com/example/fixture/pull/${(request?.number ?? 0) + 1}`,
             head: flags('--head'),
             title: flags('--title'),
             isDraft: args.includes('--draft'),

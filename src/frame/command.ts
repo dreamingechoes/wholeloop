@@ -140,7 +140,7 @@ function decide(args: string[], io: Io): number {
       `fix each item in the problem, show the person what changed, then run wl frame decide ${slug} ${decision} --note "<why>".`,
     )
   const chosen = decision as FrameDecision
-  const heard = requireHeard(readRun(store, run.id), root, io.env)
+  const heard = requireHeard(readRun(store, run.id), root, io.env, 'frame.decided')
   const replaces = run.frame ?? null
   appendEvent(store, run.id, root, { type: 'frame.decided', decision: chosen, note, heard })
   // The store keeps the frame the decision was taken on, as it keeps an approved spec.

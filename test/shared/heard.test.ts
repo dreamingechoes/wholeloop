@@ -1,12 +1,13 @@
 // A person's decision is recorded only after the client's records show the person spoke since
 // they were asked, or with heard unknown when the records cannot be read (#274, #275).
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseLine, projectFolder } from '../../adapters/claude/sessions.js'
 import { run } from '../../src/cli/run.js'
+import { specPath } from '../../src/plan/workspace.js'
 import { repoRoot } from '../../src/shared/git.js'
-import { UNHEARD_LINE } from '../../src/shared/heard.js'
+import { personSpoke, UNHEARD_LINE } from '../../src/shared/heard.js'
 import { findRun } from '../../src/state/runs.js'
 import { readRun } from '../../src/state/store.js'
 import { committedBuild, SLUG } from '../helpers/flow.js'
@@ -105,9 +106,8 @@ async function at(step: 'approve' | 'decide' | 'learn') {
     )
     args = ['plan', 'approve', slug]
   }
-  const speak = (turns: readonly object[]) => {
-    for (const turn of turns)
-      appendFileSync(file, `${JSON.stringify({ ...turn, timestamp: later() })}\n`)
+  const speak = (turns: readonly object[], timestamp = later()) => {
+    for (const turn of turns) appendFileSync(file, `${JSON.stringify({ ...turn, timestamp })}\n`)
   }
   const act = async (env: NodeJS.ProcessEnv = session, extra: string[] = []) => {
     const out = context.io(env)
@@ -161,6 +161,66 @@ describe.each(['approve', 'decide', 'learn'] as const)('wl at %s', (step) => {
     expect(result.out).not.toContain(UNHEARD_LINE)
     expect(p.last()).toMatchObject({ type: TYPES[step], heard: 'no session' })
   })
+})
+
+it('binds a first approval and a revised approval to the last document shown', async () => {
+  const p = await at('approve')
+  const file = specPath(p.repo, p.slug)
+  const original = readFileSync(file, 'utf8')
+  const check = () => run(['plan', 'check', p.slug], p.io(p.session))
+  expect(await check()).toBe(0)
+  expect(p.last()).toMatchObject({
+    type: 'plan.checked',
+    approvalHash: expect.stringMatching(/^[a-f0-9]{64}$/),
+  })
+  p.speak(TURNS['a written message'])
+  writeFileSync(file, original.replace('type: fix', 'type: feat'))
+  expect(await p.act()).toMatchObject({
+    code: 3,
+    err: expect.stringContaining(`run wl plan check ${p.slug}`),
+  })
+  expect(await check()).toBe(0)
+  p.speak(TURNS['a written message'])
+  expect((await p.act()).code).toBe(0)
+  writeFileSync(
+    file,
+    `${readFileSync(file, 'utf8')}\n## Context\nThe feed uses these titles too.\n`,
+  )
+  expect(await check()).toBe(0)
+  p.speak(TURNS['a written message'])
+  appendFileSync(file, 'The sidebar also uses them.\n')
+  expect(await p.act()).toMatchObject({
+    code: 3,
+    err: expect.stringContaining('changed since it was shown'),
+  })
+  expect(await check()).toBe(0)
+  p.speak(TURNS['a written message'])
+  expect((await p.act()).code).toBe(0)
+  expect(p.last()).toMatchObject({ type: 'plan.approved', heard: 'yes' })
+})
+
+it('accepts a reply for a different decision until the session asks again', async () => {
+  const p = await at('approve')
+  const start = p.last()
+  if (!start) throw new Error('Expected the recorded plan.')
+  const tick = (offset: number) => new Date(Date.parse(start.at) + offset).toISOString()
+  const approval = { ...start, type: 'plan.approved', hash: 'shown', at: tick(200) } as const
+  const events = [start, approval]
+  p.speak([{ ...asked, message: { content: 'Approve the plan and widen the flag.' } }], tick(100))
+  expect(personSpoke(events, p.repo, p.session, 'rollout.updated')).toBe('yes')
+  expect(personSpoke(events, p.repo, p.session, 'plan.approved')).toBe('no')
+  p.speak(
+    [
+      {
+        type: 'assistant',
+        message: { content: [{ type: 'text', text: 'Should we widen with the new readings?' }] },
+      },
+    ],
+    tick(300),
+  )
+  expect(personSpoke(events, p.repo, p.session, 'rollout.updated')).toBe('no')
+  p.speak(TURNS['a written message'], tick(400))
+  expect(personSpoke(events, p.repo, p.session, 'rollout.updated')).toBe('yes')
 })
 
 describe('a second decision', () => {

@@ -53,4 +53,14 @@ it('drives a fixture client with a local origin, isolated store and recorded scr
   expect(run(project, 'git', ['remote', 'get-url', 'origin'])).toBe(remote)
   expect(run(remote, 'git', ['rev-parse', 'main'])).toBe(state?.merge?.commit)
   expect(run(project, 'git', ['rev-parse', 'HEAD'])).toBe(state?.merge?.commit)
+  expect(report).toContain('Initiative smoke run')
+  expect(report).toContain('the last slice led to rollout')
+  const initiative = JSON.parse(readFileSync(`${audit}.initiative`, 'utf8'))
+  const last = findRun(initiative.store, initiative.project, 'add-title-label')
+  expect(last).toMatchObject({ phase: 'learned', learned: null })
+  const rolledOut = findRun(initiative.store, initiative.project, 'improve-task-titles')
+  expect(rolledOut).toMatchObject({
+    learned: { decision: 'keep' },
+    rollout: { steps: [{ exposure: { percent: 100, evidence: 'observed' } }] },
+  })
 }, 25_000)

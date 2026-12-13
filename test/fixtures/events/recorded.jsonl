@@ -40,3 +40,6 @@
 {"at":"2026-12-01T10:00:00.000Z","schema":"wholeloop/event@1","run":"trim-titles-fixture","repo":"/fixture","type":"learn.checkpoint","checkpoint":{"day":0,"due":"2026-12-01T10:00:00.000Z","anchor":"2026-12-01T10:00:00.000Z","recordedAt":"2026-12-01T10:00:00.000Z","window":{"start":"2026-12-01T10:00:00.000Z","end":"2026-12-01T10:00:00.000Z"},"success":[],"impact":[],"decision":"keep","note":"The check passed."}}
 {"at":"2026-12-01T10:00:00.000Z","schema":"wholeloop/event@1","run":"trim-titles-fixture","repo":"/fixture","type":"learn.flag-removal","followUp":{"file":".wholeloop/work/change/remove-flag.md","evidence":"prepared"}}
 {"at":"2026-12-01T10:00:00.000Z","schema":"wholeloop/event@1","run":"trim-titles-fixture","repo":"/fixture","type":"criterion.confirmed","confirmation":{"criterion":"The titles look clear","note":"They fit.","met":true,"evidence":"checked by the person","heard":"no session"}}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"release.deployment-pending"}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"release.deployment-settled"}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"learn.slice-completed","initiative":"trim-titles"}

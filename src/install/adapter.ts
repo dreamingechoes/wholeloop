@@ -110,6 +110,8 @@ export interface SessionEntry {
    * wl cost keeps counting written messages only, but a decision may rest on it.
    */
   answer?: true
+  /** A question the client records in the main conversation. */
+  question?: true
   /** For agent entries, the response's id: a response split over several entries counts once. */
   message?: string
   /** For agent entries, the tool calls the entry makes. */

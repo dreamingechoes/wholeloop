@@ -38,6 +38,7 @@ import {
   registerRepo,
   writeRunFile,
 } from '../state/store.js'
+import { requireRequestedPlan } from './approval.js'
 import {
   budgetOf,
   CHECK_USAGE,
@@ -50,6 +51,7 @@ import {
   writingMedian,
 } from './budget.js'
 import {
+  initiativeComplete,
   initiativeProblems,
   needs,
   type SliceOf,
@@ -68,6 +70,7 @@ import {
   typeProblem,
 } from './naming.js'
 import { hasPrd, PRD_DRAFT_HASH, prdDraft, prdProblems, slicePrd, slicePrdLines } from './prd.js'
+import { readPrdFields } from './prd-fields.js'
 import { revisionProblems, sliceChanges } from './revise-initiative.js'
 import {
   approvalProblems,
@@ -615,6 +618,9 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
     )
   const text = readFileSync(file, 'utf8')
   const spec = parseSpec(text)
+  const history = readRun(store, run.id)
+  const hash = bodyHash(spec)
+  requireRequestedPlan(history, run.slug, text, run.specHash !== hash)
   const runs = listRuns(store, { repo: root })
   // Its own slices may already exist when an approved initiative is changed and approved again.
   const taken = new Set(
@@ -644,12 +650,24 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
       EXIT.refused,
       `fix each problem in the initiative, show the person what changed, then run wl plan approve ${run.slug}.`,
     )
-  const hash = bodyHash(spec)
   const first = slices[0] as Slice
-  // Chain the first approval as before (#140). A revised initiative can already be in progress.
+  const chain = chainOn(root)
+  const revised = { ...run, slices }
+  const work = sliceRuns(revised, runs)
+  const merged = new Set(work.filter((item) => item.run?.merge).map(({ slice }) => slice.slug))
+  const unplanned = work.find(
+    (item, index) => !item.run && needs(slices, index).every((slug) => merged.has(slug)),
+  )
+  const follow = unplanned
+    ? sliceCommand(run.slug, unplanned.slice)
+    : initiativeComplete(revised, runs) && readPrdFields(spec.sections).rollout
+      ? skillInvoker(io.env, root)('wl-rollout', run.slug).command
+      : null
   const next = run.slices
-    ? 'Next: wl next'
-    : `Next: plan its first slice${chainOn(root) ? ' now' : ''}: ${sliceCommand(run.slug, first)}`
+    ? follow
+      ? `Next: ${follow}${chain ? ', in this turn.' : ''}`
+      : 'Next: wl next'
+    : `Next: plan its first slice${chain ? ' now' : ''}: ${sliceCommand(run.slug, first)}`
   if (run.specHash === hash) {
     const stored = readRunFile(store, run.id, 'initiative.md')
     // The body's hash is already approved. Restore a missing snapshot without a new decision.
@@ -668,7 +686,7 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
   }
   const by = approver(root)
   // Before anything is written, so a refusal leaves the initiative as it was (#275).
-  const heard = by === 'person' ? requireHeard(readRun(store, run.id), root, io.env) : null
+  const heard = by === 'person' ? requireHeard(history, root, io.env, 'plan.approved') : null
   const approvedText = withFrontMatter(text, {
     status: 'approved',
     approved: new Date().toISOString().slice(0, 10),
@@ -697,6 +715,7 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
       hash,
       changed: true,
       slices,
+      ...(run.slices && follow ? { chain, next } : {}),
       approvedBy: by,
       ...(heard ? { heard } : {}),
       ...(spend ? { spent: spend.spent, budget: spend.budget, ...splitFields(split) } : {}),
@@ -844,20 +863,23 @@ async function approve(args: string[], io: Io): Promise<number> {
     )
   const text = readFileSync(file, 'utf8')
   const spec = parseSpec(text)
-  const problems = approvalProblems(spec, hasChecks(root))
-  if (!problems.length) problems.push(...plannedMetrics({ root, store, run }, spec).problems)
-  if (problems.length)
-    throw new CliError(
-      `The spec cannot be approved yet:\n${problems.map((problem) => `- ${problem}`).join('\n')}`,
-      EXIT.refused,
-      `fix each problem in the spec, show the person what changed, then run wl plan approve ${slug}.`,
-    )
   const hash = bodyHash(spec)
   // The front matter is the person's last word on the type and the issue.
   const declaredType = spec.frontMatter.type ?? ''
   const workType = isWorkType(declaredType) ? declaredType : run.workType
   const declaredIssue = spec.frontMatter.issue
   const issue = declaredIssue === undefined ? run.issue : parseIssue(declaredIssue)
+  const history = readRun(store, run.id)
+  const changed = run.specHash !== hash || workType !== run.workType || issue !== run.issue
+  requireRequestedPlan(history, slug, text, changed)
+  const problems = approvalProblems(spec, hasChecks(root))
+  if (!problems.length) problems.push(...plannedMetrics({ root, store, run }, spec).problems)
+  if (problems.length)
+    throw new CliError(
+      `The spec cannot be approved yet:\n${problems.map((problem) => `- ${problem}`).join('\n')}`,
+      EXIT.refused,
+      `fix each problem in the spec, show the person what changed, then run wl plan check ${slug}.`,
+    )
   const priorText = run.phase === 'in review' ? readRunFile(store, run.id, 'spec.md') : null
   const prior = priorText ? parseSpec(priorText) : null
   const successOnly =
@@ -874,9 +896,9 @@ async function approve(args: string[], io: Io): Promise<number> {
   const next = successOnly
     ? retry
     : chain
-      ? `Next: build it now with ${command}.`
+      ? `Next: build it now with ${command}${run.partOf ? ', in this turn' : ''}.`
       : `Next: ${command}`
-  if (run.specHash === hash && workType === run.workType && issue === run.issue) {
+  if (!changed) {
     if (values.json)
       printJson(io, 'wholeloop/plan-approve@1', {
         run: run.id,
@@ -891,7 +913,7 @@ async function approve(args: string[], io: Io): Promise<number> {
   }
   const by = approver(root)
   // Before anything is written, so a refusal leaves the spec as it was (#275).
-  const heard = by === 'person' ? requireHeard(readRun(store, run.id), root, io.env) : null
+  const heard = by === 'person' ? requireHeard(history, root, io.env, 'plan.approved') : null
   const approvedText = withFrontMatter(text, {
     status: 'approved',
     approved: new Date().toISOString().slice(0, 10),

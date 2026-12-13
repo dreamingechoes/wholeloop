@@ -186,6 +186,19 @@ export const initiativeComplete = (initiative: RunState, runs: readonly RunState
   Boolean(initiative.slices?.length) &&
   sliceRuns(initiative, runs).every(({ run }) => run?.merge || run?.phase === 'dropped')
 
+/** The merge that completes a flagged initiative moves it into rollout, including parallel slices. */
+export function lastRolloutSlice(run: RunState, runs: readonly RunState[]): RunState | null {
+  if (!run.merge || !run.partOf) return null
+  const parent = runs.find(({ id }) => id === run.partOf?.run)
+  if (!parent?.rollout || !initiativeComplete(parent, runs)) return null
+  const last = sliceRuns(parent, runs)
+    .map((slice) => slice.run)
+    .filter((slice) => slice?.merge)
+    .sort((a, b) => Date.parse(a?.merge?.at ?? '') - Date.parse(b?.merge?.at ?? ''))
+    .at(-1)
+  return last?.id === run.id ? parent : null
+}
+
 /**
  * A framed problem decided go whose plans are all finished (#259): each merged, a complete
  * initiative, or dropped, with at least one delivered. A dropped plan alone does not solve it.

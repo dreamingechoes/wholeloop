@@ -11,7 +11,7 @@ import { detectSession } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
 import { planAfter } from '../learn/follow-up.js'
-import { initiativeComplete, needs, sliceRuns } from '../plan/initiative.js'
+import { initiativeComplete, lastRolloutSlice, needs, sliceRuns } from '../plan/initiative.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { conflictingRuns } from '../pr/conflicts.js'
 import { rolloutLine } from '../rollout/state.js'
@@ -268,6 +268,25 @@ export function nextAction(
         ),
     },
     {
+      label: 'ready to learn',
+      actions: sorted
+        .filter(
+          (run) =>
+            run.phase === 'released' && (run.deploymentPending || lastRolloutSlice(run, runs)),
+        )
+        .map((run) =>
+          forSession(run, current, {
+            kind: 'learn',
+            slug: run.slug,
+            text: run.deploymentPending
+              ? `${run.slug} is released. Learn waits for its deployment.`
+              : `${run.slug} is the last slice. Learn records it as done so the initiative can start rollout.`,
+            ...invoke('wl-learn', run.slug),
+            ready: true,
+          }),
+        ),
+    },
+    {
       label: 'waiting for rollout',
       actions: sorted
         .filter(
@@ -283,7 +302,8 @@ export function nextAction(
             slug: run.slug,
             text: `${run.slug} rollout: ${rolloutLine(run)}.`,
             ...invoke('wl-rollout', run.slug),
-            ready: false,
+            ready:
+              run.kind === 'initiative' && run.rollout?.due === 'observe' && !run.rollout.drift,
           }),
         ),
     },

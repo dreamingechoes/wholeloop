@@ -22,7 +22,7 @@ export function prepareFixture(repo: string, work: string, client: SmokeClient) 
   const origin = join(work, 'origin.git')
   const pr = join(work, 'pull-request.json')
   const gitConfig = join(work, 'gitconfig')
-  const env = {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     WHOLELOOP_HOME: store,
     WHOLELOOP_LAST_READ_MS: '0',
@@ -37,9 +37,9 @@ export function prepareFixture(repo: string, work: string, client: SmokeClient) 
     WL_SMOKE_PR: pr,
   }
   for (const adapter of Object.values(ADAPTERS))
-    for (const name of adapter.environment.sessionVariables) delete env[name as keyof typeof env]
+    for (const name of adapter.environment.sessionVariables) delete env[name]
   for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_CONFIG_PARAMETERS'])
-    delete env[name as keyof typeof env]
+    delete env[name]
 
   const sh = (command: string, args: string[]) =>
     execFileSync(command, args, { cwd: project, env, encoding: 'utf8', stdio: 'pipe' }).trim()
@@ -86,9 +86,14 @@ process.exitCode = code
     env,
     store,
     wl,
-    status() {
+    saveSetup() {
+      git('add', '-A')
+      git('commit', '--quiet', '-m', 'chore: configure the initiative smoke fixture')
+      git('push', '--quiet', 'origin', 'main')
+    },
+    status(slug = SLUG) {
       const state = JSON.parse(wl('status', '--json')) as JsonOutput<'wholeloop/status@1'>
-      return state.runs.find(({ slug }) => slug === SLUG) ?? state.runs[0]
+      return state.runs.find((run) => run.slug === slug)
     },
     merge() {
       const request = JSON.parse(readFileSync(pr, 'utf8')) as PullRequest
