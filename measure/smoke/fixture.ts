@@ -3,8 +3,9 @@ import { execFileSync } from 'node:child_process'
 import { chmodSync, cpSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
+import { runTurn } from '../../src/shared/headless.js'
 import { findRun } from '../../src/state/runs.js'
-import type { SmokeClient } from './client.js'
+import type { SmokeClient } from './run.js'
 
 export const SLUG = 'collapse-repeated-spaces-in-titles'
 
@@ -110,6 +111,11 @@ process.exitCode = code
     clientStore:
       client === 'opencode' && !model ? 'isolated fixture database' : "person's configured store",
     wl,
+    async command(args: string[]) {
+      const result = await runTurn(process.execPath, [cli, ...args], project, env, 30 * 60 * 1000)
+      return { output: result.output, code: result.error ? 3 : 0 }
+    },
+    head: () => git('rev-parse', 'main'),
     saveSetup() {
       git('add', '-A')
       git('commit', '--quiet', '-m', 'chore: configure the initiative smoke fixture')

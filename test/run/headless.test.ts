@@ -1,0 +1,165 @@
+// Temporary repositories and a native fixture verify the controller through its ordinary commands.
+import { chmodSync, copyFileSync, readFileSync, writeFileSync } from 'node:fs'
+import { delimiter, join, resolve } from 'node:path'
+import { expect, it } from 'vitest'
+import { run } from '../../src/cli/run.js'
+import { findRun } from '../../src/state/runs.js'
+import { readRun } from '../../src/state/store.js'
+import { fakeGh, SPEC, titleTests } from '../helpers/flow.js'
+import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
+import { run as git, tempDir, tempRepo } from '../helpers/temp.js'
+
+const slug = 'trim-task-titles'
+const idea = ['run', '--idea', 'Trim task titles', '--type', 'fix']
+const cli = resolve('dist/wl.mjs')
+
+function fixture(approvals = 'spec') {
+  const root = tempRepo({
+    'package.json': '{"scripts":{"test":"node --test"}}',
+    '.wholeloop/config.json': JSON.stringify({
+      approvals,
+      'run-client': 'opencode',
+      'run-model': 'fixture/local',
+    }),
+    'titles.js': 'module.exports = (value) => value.trim()\n',
+    'titles.test.js': titleTests(),
+  })
+  const remote = tempDir()
+  git(remote, 'git', ['init', '--quiet', '--bare', '--initial-branch=main'])
+  git(root, 'git', ['remote', 'add', 'origin', remote])
+  git(root, 'git', ['push', '--quiet', '-u', 'origin', 'main'])
+  const store = tempDir()
+  const gh = fakeGh()
+  const dir = tempDir()
+  const bin = join(dir, 'opencode')
+  const wl = join(dir, 'wl')
+  const log = join(dir, 'turns.jsonl')
+  writeFileSync(join(dir, 'ps'), '#!/bin/sh\nprintf "1 login\\n"\n', { mode: 0o755 })
+  copyFileSync('test/fixtures/run/opencode.mjs', bin)
+  chmodSync(bin, 0o755)
+  writeFileSync(
+    wl,
+    `#!/usr/bin/env node
+process.exitCode = require('node:child_process').spawnSync(process.execPath, [${JSON.stringify(cli)}, ...process.argv.slice(2)], {stdio:'inherit'}).status ?? 4
+`,
+    { mode: 0o755 },
+  )
+  const invoke = async (args: string[], extra: NodeJS.ProcessEnv = {}) => {
+    const env = isolatedClientEnv()
+    const io = memoryIo(root, {
+      ...env,
+      WHOLELOOP_HOME: store,
+      PATH: [dir, gh.bin, env.PATH].join(delimiter),
+      OPENCODE_DB: join(dir, 'records.db'),
+      WL_TEST_RUN_LOG: log,
+      WL_TEST_RUN_SPEC: SPEC,
+      ...extra,
+    })
+    const code = await run([...args, '--json'], io)
+    const result = JSON.parse(io.stdout.join(''))
+    return { code, result, err: io.stderr.join('\n') }
+  }
+  return { root, remote, store, log, gh, invoke }
+}
+
+it('requires a grant, stops for a spec reply and reaches the configured draft from recorded steps', async () => {
+  const f = fixture('spec-and-result')
+  expect(await f.invoke(idea)).toMatchObject({
+    code: 3,
+    result: { message: expect.stringContaining('no policy') },
+  })
+  expect(
+    (await f.invoke(['policy', 'grant', '--until', 'draft', '--preset', 'overnight'])).code,
+  ).toBe(0)
+  const planned = await f.invoke(idea)
+  expect(planned).toMatchObject({
+    code: 3,
+    result: {
+      client: 'opencode',
+      model: 'fixture/local',
+      endpoint: 'none',
+      stop: { reason: 'person' },
+    },
+  })
+  const name = planned.result.slug
+  const reply = ['run', name, '--reply', 'I approve the spec as written.']
+  expect(await f.invoke(reply, { OPENCODE_SESSION_ID: 'fixture-parent' })).toMatchObject({
+    code: 3,
+    result: { message: expect.stringContaining('your own terminal') },
+  })
+  expect(await f.invoke(['run', name])).toMatchObject({
+    code: 3,
+    result: { stop: { reason: 'person' } },
+  })
+  const built = await f.invoke(reply)
+  expect(built, JSON.stringify(built.result)).toMatchObject({
+    code: 3,
+    result: { stop: { reason: 'person', step: 'build' } },
+  })
+  const finished = await f.invoke(['run', name, '--reply', 'I approve the checked result.'])
+  expect(finished, JSON.stringify(finished.result)).toMatchObject({
+    code: 0,
+    result: {
+      endpoint: 'draft',
+      stop: { reason: 'endpoint' },
+      pullRequest: expect.stringContaining('fixture'),
+      turns: [
+        { step: 'plan', tokens: 4, recorded: ['plan.checked'] },
+        { step: 'plan', tokens: 4, recorded: ['plan.approved'] },
+        { step: 'build', tokens: 4, recorded: expect.arrayContaining(['check.recorded']) },
+        { step: 'build', tokens: 4, recorded: ['build.committed'] },
+        { step: 'pull request', tokens: 4, recorded: expect.arrayContaining(['pr.opened']) },
+      ],
+    },
+  })
+  const state = findRun(f.store, f.root, name)
+  expect(state?.worktree).toBeTruthy()
+  expect(readRun(f.store, state?.id ?? '')).toContainEqual(
+    expect.objectContaining({ type: 'plan.approved', heard: 'yes', by: 'person' }),
+  )
+  expect(readRun(f.store, state?.id ?? '')).toContainEqual(
+    expect.objectContaining({ type: 'build.committed', heard: 'yes' }),
+  )
+  expect(git(f.root, 'git', ['status', '--porcelain', '--untracked-files=no'])).toBe('')
+  expect(git(f.remote, 'git', ['rev-parse', 'main'])).toBe(
+    git(f.root, 'git', ['rev-parse', 'main']),
+  )
+})
+
+it.each([
+  ['refusal', 'refused', 'outside the recorded headless step'],
+  ['permission', 'refused', 'client refused git status'],
+  ['client', 'client', 'Client unavailable'],
+  ['idle', 'person', 'without the required recorded progress'],
+  ['timeout', 'timeout', 'client timed out'],
+])(
+  'stops after one %s turn with a recorded report and next step',
+  async (mode, reason, message) => {
+    const f = fixture()
+    await f.invoke([
+      'policy',
+      'grant',
+      '--until',
+      'planned',
+      '--hours',
+      mode === 'timeout' ? String(2 / 3600) : '0.01',
+    ])
+    const result = await f.invoke(idea, { WL_TEST_RUN_MODE: mode })
+    expect(result, JSON.stringify(result.result)).toMatchObject({
+      code: 3,
+      result: {
+        stop: { reason, message: expect.stringContaining(message), next: expect.any(String) },
+      },
+    })
+    expect(readFileSync(f.log, 'utf8').trim().split('\n')).toHaveLength(1)
+    expect(findRun(f.store, f.root, result.result.slug)?.headless?.stop).toEqual(result.result.stop)
+  },
+)
+
+it('counts prior runs even when they stopped without a delegated decision', async () => {
+  const f = fixture()
+  await f.invoke(['policy', 'grant', '--until', 'planned', '--runs', '1'])
+  await f.invoke(idea)
+  const next = await f.invoke(['run', '--idea', slug, '--type', 'fix'])
+  expect(next).toMatchObject({ code: 3, result: { message: 'The daily run limit is 1.' } })
+})

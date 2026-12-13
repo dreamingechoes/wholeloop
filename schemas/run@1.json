@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/run@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/run@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "endpoint": {
+      "type": "string"
+    },
+    "started": {
+      "type": "string"
+    },
+    "client": {
+      "type": "string"
+    },
+    "model": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "turns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "enum": ["plan", "build", "pull request"]
+          },
+          "at": {
+            "type": "string"
+          },
+          "seconds": {
+            "type": "number"
+          },
+          "tokens": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recorded": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "session": {
+            "type": "object",
+            "properties": {
+              "client": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": ["client", "id"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["step", "at", "seconds", "tokens", "recorded"],
+        "additionalProperties": false
+      }
+    },
+    "stop": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "enum": ["endpoint", "refused", "person", "limit", "client", "timeout"]
+        },
+        "message": {
+          "type": "string"
+        },
+        "next": {
+          "type": "string"
+        },
+        "step": {
+          "enum": ["plan", "build", "pull request"]
+        }
+      },
+      "required": ["reason", "message", "next"],
+      "additionalProperties": false
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "point": {
+            "enum": ["spec", "result", "ready", "integrate"]
+          },
+          "heard": {
+            "const": "policy"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "replaced": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "point", "heard", "evidence", "at"],
+        "additionalProperties": false
+      }
+    },
+    "pullRequest": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "warning": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "run",
+    "slug",
+    "endpoint",
+    "started",
+    "client",
+    "model",
+    "turns",
+    "stop",
+    "decisions",
+    "pullRequest"
+  ],
+  "additionalProperties": false
+}

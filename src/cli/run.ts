@@ -1,4 +1,5 @@
 // Dispatches argv to a command and turns failures into the documented exit codes.
+import { guardHeadless, recordHeadlessRefusal } from '../run/guard.js'
 import { setEventSession } from '../state/store.js'
 import { VERSION } from '../version.js'
 import { COMMANDS, type Command } from './commands.js'
@@ -57,9 +58,11 @@ export async function run(argv: string[], io: Io): Promise<number> {
   }
   try {
     setEventSession(detectSession(io.env))
+    guardHeadless(first, rest, io)
     return await command.run(rest, io)
   } catch (error) {
     if (error instanceof CliError) {
+      if (error.code === EXIT.refused) recordHeadlessRefusal(io, error)
       // With --json a caller reads one object from stdout, so refusals come the same way.
       if (rest.includes('--json'))
         printJson(io, 'wholeloop/error@1', {

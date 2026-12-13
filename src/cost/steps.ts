@@ -63,6 +63,7 @@ export function runSteps(events: readonly RunEvent[]): Step[] {
   let followUps = 0
   let approvals = 0
   for (const event of events) {
+    if (event.type.startsWith('headless.')) continue
     let step = steps.at(-1)
     // A command already in flight can finish after the run was dropped (#177).
     if (step?.kind === 'drop') break

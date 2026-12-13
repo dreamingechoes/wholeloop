@@ -1,8 +1,10 @@
 // OpenCode separates skill and database paths, so the session reader follows the data directory.
+
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { AdapterContext, ClientAdapter } from '../../src/install/adapter.js'
 import { enabledServers, settingsText } from '../mcp-settings.js'
+import { headless } from './headless.js'
 import { hasRule, otherShellEffect, parseSettings } from './rules.js'
 import { canReadStore, findSessions, readSession, readToolCalls } from './sessions.js'
 
@@ -49,6 +51,7 @@ function projectSettings(context: AdapterContext): string[] {
 
 export const opencode: ClientAdapter = {
   id: 'opencode',
+  headless,
   label: 'OpenCode',
   // A person loads a skill by mentioning it in the prompt, with the argument text after it.
   invoke: (skill, args) => `@${skill}${args ? ` ${args}` : ''}`,

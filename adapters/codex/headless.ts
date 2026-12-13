@@ -1,0 +1,39 @@
+// Exec emits the thread identifier and process failures on its JSON stream.
+import type { HeadlessClient, HeadlessTrace } from '../../src/install/adapter.js'
+import { message, object, records, string } from '../headless.js'
+
+export const headless: HeadlessClient = {
+  start({ prompt, session, model }) {
+    const options = ['--json', ...(model ? ['--model', model] : [])]
+    return {
+      args: [
+        '--ask-for-approval',
+        'never',
+        '--sandbox',
+        'workspace-write',
+        '-c',
+        'sandbox_workspace_write.network_access=false',
+        'exec',
+        ...(session ? ['resume', ...options, session] : options),
+        '--',
+        prompt,
+      ],
+    }
+  },
+  trace(output) {
+    const report: HeadlessTrace = { commands: [] }
+    for (const event of records(output)) {
+      report.session ??= string(event.thread_id)
+      const item = object(event.item)
+      const command = string(item?.command)
+      if (event.type === 'item.completed' && command)
+        report.commands.push({
+          command,
+          refused: /denied|permission|rejected/i.test(String(item?.aggregated_output)),
+        })
+      if (event.type === 'error' || event.type === 'turn.failed')
+        report.error = message(event.error ?? event.message) ?? 'client error'
+    }
+    return report
+  },
+}

@@ -8,6 +8,7 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
@@ -101,6 +102,21 @@ export function readRun(store: string, run: string, invalid?: InvalidEvent[]): R
     else invalid?.push({ run, line: index + 1 })
   }
   return events
+}
+
+/** An exclusive directory prevents two unattended controllers from advancing the same run. */
+export function lockRepositoryTask(store: string, root: string, task: string): (() => void) | null {
+  const parent = join(store, 'locks')
+  const key = createHash('sha256').update(root).update('\0').update(task).digest('hex')
+  const path = join(parent, key)
+  mkdirSync(parent, { recursive: true })
+  try {
+    mkdirSync(path)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return null
+    throw error
+  }
+  return () => rmSync(path, { recursive: true })
 }
 
 export function listRunIds(store: string): string[] {

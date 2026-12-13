@@ -741,6 +741,25 @@ its recorded decision, use `wl policy override <slug> <point> --note "<why>"`.
 
 Only your explicit `--comment` grant can allow one tracker comment per item at its stop.
 
+### Run while away
+
+Use `wl run <slug>` to continue a change, or `wl run --idea "<text>" --type fix` to
+start one. Set `run-client` and `run-model` with `wl config set`, or select them for
+one run with `--client` and `--model`. Headless builds use their own worktree. A
+planned endpoint requires an approved spec and a built endpoint requires a checked
+commit. With an initiative, the run selects a slice whose prerequisites are recorded.
+
+Each turn works on one step. The run reads its records to choose the next step.
+It stops at the endpoint, on a refusal or a question, when a limit is reached, or
+when the client fails or times out. The report lists each step, the recorded
+decisions with their evidence, wall time and recorded output tokens. `wl status`
+shows the active or stopped run. An unavailable token cost stops further work.
+
+Answer a stopped plan or build from your own terminal with `wl run <slug> --reply "<answer>"`.
+The reply resumes the native session and is checked against the spec or checked
+result it was asked about. Use `wl run <slug>` again after resolving a stop that
+does not need a reply.
+
 ## Commit hooks
 
 Every commit `wl` makes goes through the repository's `pre-commit` and `commit-msg` hooks, found

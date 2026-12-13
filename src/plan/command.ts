@@ -32,6 +32,7 @@ import {
   rulesLines,
   rulesPayload,
 } from '../rules/inventory.js'
+import { requireHeadlessReply } from '../run/guard.js'
 import { count } from '../shared/count.js'
 import { changedFiles, remoteUrl } from '../shared/git.js'
 import { requireHeard, UNHEARD_LINE } from '../shared/heard.js'
@@ -94,7 +95,7 @@ const START_USAGE =
   'wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--from <problem>|<brief>] [--after <slug>] [--lesson <id>] [--in <initiative>] [--prd <path>] "<idea>" [--json]'
 const USAGE = `${START_USAGE} | ${CHECK_USAGE} | wl plan approve <slug> [--by policy] [--json]`
 
-async function start(args: string[], io: Io): Promise<number> {
+export async function startPlan(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,
     {
@@ -699,7 +700,12 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
   }
   const by = approver(root, io.env)
   // Before anything is written, so a refusal leaves the initiative as it was (#275).
-  const heard = by === 'person' ? requireHeard(history, root, io.env, 'plan.approved') : null
+  const heard =
+    by !== 'person'
+      ? null
+      : io.env[HEADLESS]
+        ? requireHeadlessReply(history, root, io.env, approvalHash(text))
+        : requireHeard(history, root, io.env, 'plan.approved')
   const approvedText = withFrontMatter(text, {
     status: 'approved',
     approved: new Date().toISOString().slice(0, 10),
@@ -879,8 +885,6 @@ async function approve(args: string[], io: Io): Promise<number> {
   const delegated = actor(values.by)
   if ((delegated || io.env[HEADLESS]) && run.kind === 'initiative')
     ask('A policy cannot approve an initiative’s PRD.')
-  if (io.env[HEADLESS] && !delegated)
-    ask('This headless turn needs --by policy to approve the spec.')
   if (run.kind === 'initiative')
     return approveInitiative(store, root, run, io, values.json === true)
   if (!existsSync(file))
@@ -949,7 +953,7 @@ async function approve(args: string[], io: Io): Promise<number> {
         specEvidence(scope, spec, approvalHash(text)),
       )
     : null
-  const by = policy ? undefined : approver(root, io.env)
+  const by = policy ? undefined : io.env[HEADLESS] ? 'person' : approver(root, io.env)
   // Before anything is written, so a refusal leaves the spec as it was (#275).
   const heard = by === 'person' ? requireHeard(history, root, io.env, 'plan.approved') : null
   const approvedText = withFrontMatter(text, {
@@ -1003,7 +1007,7 @@ async function approve(args: string[], io: Io): Promise<number> {
         `Approved ${slug} again during its build. Next: carry on with the build; wl check --for ${slug} checks the new criteria.`,
       )
     else
-      io.out(`${policy ? decisionLine(policy) : approvedLine(by ?? 'person', slug) + '.'} ${next}`)
+      io.out(`${policy ? decisionLine(policy) : `${approvedLine(by ?? 'person', slug)}.`} ${next}`)
     if (heard === 'unknown') io.out(UNHEARD_LINE)
     if (gaps?.length)
       io.out(
@@ -1021,7 +1025,7 @@ export const planCommand: Command = {
   usage: [START_USAGE, CHECK_USAGE, 'wl plan approve <slug> [--by policy] [--json]'],
   async run(args, io) {
     const [sub, ...rest] = args
-    if (sub === 'start') return start(rest, io)
+    if (sub === 'start') return startPlan(rest, io)
     if (sub === 'check') return planCheck(rest, io)
     if (sub === 'approve') return approve(rest, io)
     throw usageError('Choose start, check or approve.', USAGE)

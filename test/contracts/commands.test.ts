@@ -238,6 +238,7 @@ New styles.
     args: ['build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces'],
   },
   { name: name('pr'), args: ['pr', SLUG] },
+  { name: name('run'), args: ['run', SLUG] },
   {
     name: name('pr'),
     args: ['pr', SLUG],

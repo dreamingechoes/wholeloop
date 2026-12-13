@@ -12,9 +12,29 @@ export interface AdapterContext {
   root: string | null
 }
 
+export interface HeadlessTrace {
+  session?: string
+  commands: { command: string; refused: boolean }[]
+  error?: string
+}
+
+export interface HeadlessRequest {
+  prompt: string
+  session?: string
+  model?: string
+  /** Absolute paths within the step's workspace. Omitted for the supervised smoke turns. */
+  writes?: string[]
+}
+
+export interface HeadlessClient {
+  start(request: HeadlessRequest): { args: string[]; env?: NodeJS.ProcessEnv }
+  trace(output: string): HeadlessTrace
+}
+
 export interface ClientAdapter {
   id: string
   label: string
+  headless: HeadlessClient
   /** The prompt a person types to invoke a shared skill, with its argument text (#193). */
   invoke(skill: string, args: string): string
   skillsDir(scope: Scope, context: AdapterContext): string

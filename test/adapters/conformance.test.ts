@@ -83,6 +83,27 @@ describe.each(Object.values(ADAPTERS))('adapter $id', (adapter) => {
     expect(adapter.invoke('wl-plan', 'Trim names')).toContain('wl-plan Trim names')
   })
 
+  it('starts and resumes a native turn with the selected model', () => {
+    const prompt = 'Plan one change.'
+    const model = 'fixture/local'
+    const session = 'fixture-session'
+    const first = adapter.headless.start({ prompt, model })
+    const resumed = adapter.headless.start({ prompt, model, session })
+    expect(first.args).toEqual(expect.arrayContaining([prompt, model]))
+    expect(first.args).not.toContain(session)
+    expect(resumed.args).toEqual(expect.arrayContaining([prompt, model, session]))
+    expect(adapter.headless.trace('malformed output')).toEqual({ commands: [] })
+    const native = {
+      claude: { type: 'result', session_id: session, is_error: true, errors: ['Unavailable'] },
+      codex: { type: 'turn.failed', thread_id: session, error: { message: 'Unavailable' } },
+      opencode: { type: 'error', sessionID: session, error: { message: 'Unavailable' } },
+    }[adapter.id]
+    expect(adapter.headless.trace(JSON.stringify(native))).toMatchObject({
+      session,
+      error: 'Unavailable',
+    })
+  })
+
   it.skipIf(!adapter.findSessions)('finds sessions in the requested time window', () => {
     const f = adapterFixture(adapter)
     expect(adapter.findSessions?.(f.root, time(0), time(10), f.context)).toEqual([f.sessionId])

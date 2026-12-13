@@ -3,6 +3,9 @@ import { spawnSync } from 'node:child_process'
 import { chmodSync, copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { expect, it } from 'vitest'
+import { standaloneRun } from '../../measure/smoke/autonomy.js'
+import { prepareFixture } from '../../measure/smoke/fixture.js'
+import type { Step } from '../../measure/smoke/run.js'
 import { findRun } from '../../src/state/runs.js'
 import { readRun } from '../../src/state/store.js'
 import { run, tempDir, tempRepo } from '../helpers/temp.js'
@@ -116,4 +119,19 @@ exit 2
   expect(report).toContain(`Client: ${name} (fixture v1).`)
   expect(report).toContain('Model: test-model.')
   expect(report).toContain('Plan: Provider sign-in expired')
+})
+
+it('drives the standalone policy scenario through the shared native turns', async () => {
+  const bin = tempDir()
+  const client = join(bin, 'opencode')
+  copyFileSync('test/fixtures/run/opencode.mjs', client)
+  chmodSync(client, 0o755)
+  const fixture = prepareFixture(process.cwd(), tempDir(), 'opencode')
+  fixture.env.PATH = `${bin}${delimiter}${fixture.env.PATH}`
+  fixture.env.WL_TEST_RUN_LOG = join(bin, 'turns')
+  const steps: Step[] = []
+  await standaloneRun(fixture, 'opencode', 'fixture/local', steps)
+  expect(fixture.status()?.headless?.stop).toMatchObject({ reason: 'endpoint' })
+  expect(fixture.pullRequest().isDraft).toBe(true)
+  expect(steps[0]?.phase).toBe('draft')
 })

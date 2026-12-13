@@ -44,6 +44,7 @@ import {
   rulesLines,
   rulesPayload,
 } from '../rules/inventory.js'
+import { requireHeadlessReply } from '../run/guard.js'
 import {
   branchExists,
   commitsBehind,
@@ -57,7 +58,7 @@ import {
 } from '../shared/git.js'
 import { checkedTree, type RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
-import { appendEvent, readRunFile } from '../state/store.js'
+import { appendEvent, readRun, readRunFile } from '../state/store.js'
 import { formatAttention } from './attention.js'
 import { checkBase, describeBaseline } from './baseline.js'
 import { attentionBetween, otherCommits, treeChanges } from './changes.js'
@@ -723,12 +724,15 @@ async function commit(args: string[], io: Io): Promise<number> {
       `wl check --for ${run.slug}`,
     )
   const delegated = actor(values.by)
-  if (io.env[HEADLESS] && run.approvals === 'spec-and-result' && !delegated)
-    ask('The result requires approval before it can be committed.')
+  const heard =
+    io.env[HEADLESS] && run.approvals === 'spec-and-result' && !delegated
+      ? requireHeadlessReply(readRun(store, run.id), context.root, io.env, tree, 'build')
+      : undefined
   const grant =
     delegated || io.env[HEADLESS] ? authorize(context, io, delegated ? 'result' : 'build') : null
   if (grant) checkedDiff(context, io, grant, tree)
   const policy = grant && delegated ? proof(grant, 'result', reviewedTree(run, tree)) : undefined
+  const audit = { ...(policy ? { policy } : {}), ...(heard ? { heard } : {}) }
   // A merge of the base is committed even when its tree is unchanged: the second parent is what
   // makes the pull request mergeable again (#247).
   if (!merging(work) && git(work, ['rev-parse', 'HEAD^{tree}']) === tree) {
@@ -749,7 +753,7 @@ async function commit(args: string[], io: Io): Promise<number> {
       true,
       rules,
       [],
-      policy,
+      audit,
     )
   }
   const message = commitMessage({
@@ -769,7 +773,7 @@ async function commit(args: string[], io: Io): Promise<number> {
   if (grant && activePolicy(store, context.root).id !== grant.id)
     ask('The policy changed before the commit.')
   const sha = commitTree(work, tree, hooked.message)
-  return recordCommit(io, context, sha, why, values.json, false, rules, hooked.hooks, policy)
+  return recordCommit(io, context, sha, why, values.json, false, rules, hooked.hooks, audit)
 }
 
 function recordCommit(
@@ -781,11 +785,12 @@ function recordCommit(
   recovered: boolean,
   rules: RepositoryRule[],
   hooks: HookName[] = [],
-  policy?: PolicyDecision,
+  audit: { policy?: PolicyDecision; heard?: 'yes' } = {},
 ): number {
+  const { policy } = audit
   appendEvent(store, run.id, root, {
     type: 'build.committed',
-    ...(policy ? { policy } : {}),
+    ...audit,
     commit: sha,
     tree: git(root, ['rev-parse', `${sha}^{tree}`]),
     ...(why ? { why } : {}),

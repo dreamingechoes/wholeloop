@@ -140,7 +140,12 @@ export function describe(
   if (run.kind === 'problem') return describeProblem(run, runs)
   if (run.kind === 'question') return describeQuestion(run, runs)
   const change = describeChange(run, runs, invoke)
-  const text = [change, rollout && `rollout ${rollout}`, checkpoint, confirmations]
+  const headless = run.headless
+    ? run.headless.stop
+      ? `headless stopped: ${run.headless.stop.message}`
+      : 'headless run in progress'
+    : null
+  const text = [change, headless, rollout && `rollout ${rollout}`, checkpoint, confirmations]
     .filter(Boolean)
     .join('; ')
   const slice = sliceOf(run as RunState, runs)
