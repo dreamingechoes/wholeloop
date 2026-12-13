@@ -16,7 +16,7 @@ When `wl` refuses, show its message and `Next:` line and follow it or ask. Never
 1. Name the work: a 2 to 5 word English kebab-case slug saying what changes, and its type (feat,
    fix, refactor, perf, docs, test, build, ci or chore). Add `--issue <n>` if the person named one,
    `--from <name>` for a framed problem decided go or a finished brief, `--after <slug>` after a `wl-learn` iterate
-   or remove, `--lesson <id>` to adopt a lesson as a guidance line, or `--in <initiative>` for a
+   or remove, `--lesson <id>` to adopt a lesson in its owning file, or `--in <initiative>` for a
    slice. When the idea needs more than one change, read `references/initiative-guide.md` and complete the initiative's PRD skeleton:
 
    `wl plan start <slug> --type <type> "<the idea>"`
@@ -27,7 +27,7 @@ When `wl` refuses, show its message and `Next:` line and follow it or ask. Never
    `wl config add-check <name> "<command>"`
 
 2. Read `references/spec-guide.md` next to this skill, and the issue file if printed: the spec
-   starts from it. Read the `Rules:` files and matching skills. Apply lessons and follow Visible changes. Read at
+   starts from it. Read `Rules:` in order and follow the marked source when rules disagree. Put the printed lesson file in `## Context`. Follow Visible changes. Read at
    most three source files, except to trace a value a criterion depends on through every function from where it is read to where it is shown. Mark untraced claims as assumptions for the build to check first. Then run `wl plan check <slug>` and do what its `Next:` line says: it measures what planning spent against its budget.
 
 3. Ask questions only when an answer would change the spec: at most three, in one plain message. A question cancelled, timed out or answered empty is not an answer: stop and wait. After the answers, run `wl plan check <slug>`, write the spec at once, then run the check again so it measures the write. Read nothing more unless a criterion needs it.

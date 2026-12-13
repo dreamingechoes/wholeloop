@@ -36,9 +36,57 @@
             "items": {
               "type": "string"
             }
+          },
+          "applies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": ["kind", "file"],
+        "additionalProperties": false
+      }
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "rule": {
+            "type": "string"
+          },
+          "chosen": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": ["file", "value"],
+            "additionalProperties": false
+          },
+          "other": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": ["file", "value"],
+            "additionalProperties": false
+          },
+          "reason": {
+            "enum": ["repository order", "approval guarantee"]
+          }
+        },
+        "required": ["rule", "chosen", "other", "reason"],
         "additionalProperties": false
       }
     },

@@ -1,5 +1,5 @@
 // A lesson becomes a guidance change through a normal run, which records the lesson it adopts (#117).
-import { existsSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
@@ -26,6 +26,7 @@ function noted(store: string, repo: string, slug: string, note: string) {
     limit: 3,
   })
   appendEvent(store, id, repo, { type: 'build.noted', note })
+  return id
 }
 
 function project() {
@@ -38,6 +39,74 @@ function project() {
 }
 
 describe('wl plan start --lesson', () => {
+  it('carries each lesson into its owning file and reads a merged adoption in the next build', async () => {
+    const store = tempDir()
+    const repo = tempRepo({
+      '.wholeloop/config.json': JSON.stringify({
+        worktrees: 'off',
+        checks: [{ name: 'test', command: 'true' }],
+      }),
+      'AGENTS.md': 'Read task notes before editing.\n',
+      'CONTRIBUTING.md': '## Commit messages\nUse the team convention.\n',
+      'docs/CONTRIBUTING.md': '## Pull requests\nFill the team template.\n',
+      '.github/pull_request_template.md': '## Summary\n',
+      'README.md': '## Checks\nRun the test suite.\n',
+    })
+    for (const slug of ['export-csv', 'import-totals']) {
+      const id = noted(store, repo, slug, 'Prices are stored in cents.')
+      appendEvent(store, id, repo, {
+        type: 'check.recorded',
+        attempt: 1,
+        passed: false,
+        tree: 't',
+        checks: ['commitlint', 'test', 'pr-template'].map((name) => ({ name, passed: false })),
+      })
+    }
+    const io = () => memoryIo(repo, { WHOLELOOP_HOME: store })
+    const reported = io()
+    expect(await run(['lessons', '--json'], reported)).toBe(0)
+    const { lessons } = JSON.parse(reported.stdout.join('\n'))
+    for (const [id, file, slug] of [
+      ['first-attempt:commitlint', 'CONTRIBUTING.md', 'document-commit-messages'],
+      ['first-attempt:test', 'README.md', 'document-checks'],
+      ['own-check', 'AGENTS.md', 'document-price-storage'],
+      ['first-attempt:pr-template', 'docs/CONTRIBUTING.md', 'document-pull-requests'],
+    ] as const) {
+      expect(lessons).toContainEqual(expect.objectContaining({ id, file }))
+      const plan = io()
+      expect(
+        await run(['plan', 'start', slug, '--lesson', id, 'Document the convention'], plan),
+      ).toBe(0)
+      expect(plan.stdout.join('\n')).toContain(`Spec context: adopt the lesson in ${file}.`)
+      expect(findRun(store, repo, slug)?.lesson).toMatchObject({ id, file })
+    }
+    const adopted = findRun(store, repo, 'document-checks')
+    expect(adopted).not.toBeNull()
+    appendEvent(store, adopted?.id ?? '', repo, {
+      type: 'pr.merged',
+      url: 'u',
+      number: 9,
+      commit: '1a2b3c4d5e6f',
+      mergedAt: '2026-01-01T00:00:00Z',
+    })
+    const next = 'trim-spaced-titles'
+    expect(await run(['plan', 'start', next, 'Trim spaced titles'], io())).toBe(0)
+    writeFileSync(join(repo, '.wholeloop', 'work', next, 'spec.md'), SPEC)
+    expect(await run(['plan', 'approve', next], io())).toBe(0)
+    const build = io()
+    expect(await run(['build', 'start', next], build), build.stderr.join('\n')).toBe(0)
+    expect(build.stdout.join('\n')).toContain('README.md (applied for adopted lesson)')
+    const tracked = io()
+    expect(await run(['lessons', '--json'], tracked)).toBe(0)
+    expect(JSON.parse(tracked.stdout.join('\n')).adopted).toContainEqual(
+      expect.objectContaining({
+        pattern: 'first-attempt:test',
+        file: 'README.md',
+        since: 3,
+      }),
+    )
+  })
+
   it('records the lesson, as a docs change, in text, JSON and status', async () => {
     const { store, repo, io } = project()
     const out = io()

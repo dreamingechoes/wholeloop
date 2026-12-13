@@ -13,6 +13,7 @@ import { storeRoot } from '../state/location.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent } from '../state/store.js'
 import { adoptedLines, followLessons } from './adopted.js'
+import { withLessonFiles } from './lesson-file.js'
 import { formatLessons, LOOKED_FOR, lessonCounts } from './lessons.js'
 
 const USAGE = 'wl lessons [--all] [--json]'
@@ -76,7 +77,8 @@ export const lessonsCommand: Command = {
     const runs = listRuns(storeRoot(io.env), all || !root ? {} : { repo: root })
     // With --all, an adoption is followed in its own repository, but it hides its pattern from
     // the whole report: the person adopted it, and a recurrence elsewhere is shown once it recurs.
-    const { current: lessons, adopted } = followLessons(runs)
+    const { current, adopted } = followLessons(runs)
+    const lessons = all || !root ? current : withLessonFiles(root, io.env, current)
     const counts = lessonCounts(runs)
     if (values.json)
       printJson(io, 'wholeloop/lessons@1', {

@@ -48,6 +48,9 @@
           },
           "suggestion": {
             "type": "string"
+          },
+          "file": {
+            "type": "string"
           }
         },
         "required": ["id", "pattern", "finding", "runs", "suggestion"],
@@ -63,6 +66,9 @@
             "type": "string"
           },
           "finding": {
+            "type": "string"
+          },
+          "file": {
             "type": "string"
           },
           "run": {

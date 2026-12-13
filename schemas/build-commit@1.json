@@ -42,6 +42,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "applies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": ["kind", "file"],

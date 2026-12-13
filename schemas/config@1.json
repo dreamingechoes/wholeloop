@@ -31,6 +31,9 @@
               },
               "source": {
                 "enum": ["default", "file"]
+              },
+              "sourceFile": {
+                "type": "string"
               }
             },
             "required": ["key", "value", "source"],

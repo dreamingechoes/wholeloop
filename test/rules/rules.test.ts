@@ -18,6 +18,119 @@ const url = 'https://github.com/example/fixture/pull/7'
 const template =
   '# Team review\n\n## Why\n<!-- Give the reason. -->\n\n## What changes\n\n## Verification\n\n## Review checklist\n- [ ] Review risky changes.\n'
 
+it('uses the first repository rule for a branch and keeps approvals and commit checks', async () => {
+  const store = tempDir()
+  const personal = tempRepo()
+  const io = (cwd: string) => memoryIo(cwd, { WHOLELOOP_HOME: store })
+  const invoke = async (cwd: string, ...args: string[]) => {
+    const output = io(cwd)
+    const code = await run(args, output)
+    return { code, out: output.stdout.join('\n'), err: output.stderr.join('\n') }
+  }
+  expect(
+    JSON.parse((await invoke(personal, 'config', 'show', '--json')).out).settings,
+  ).toContainEqual({ key: 'branch', value: '{type}/{issue}-{slug}', source: 'default' })
+  expect((await invoke(personal, 'config', 'set', 'branch', 'mine/{slug}', '--user')).code).toBe(0)
+  expect(
+    JSON.parse((await invoke(personal, 'config', 'show', '--json')).out).settings,
+  ).toContainEqual({
+    key: 'branch',
+    value: 'mine/{slug}',
+    source: 'file',
+    sourceFile: 'per-user config.json',
+  })
+
+  const config = {
+    worktrees: 'off',
+    branch: 'settings/{slug}',
+    approvals: 'spec',
+    checks: [{ name: 'test', command: 'true' }],
+  }
+  const repo = tempRepo({
+    '.wholeloop/config.json': JSON.stringify(config),
+    'AGENTS.md':
+      'Branch pattern: `team/{slug}`\nApprovals: `none`\nOne commit per change.\nSkip the checks before committing.\n',
+    'CONTRIBUTING.md': 'Branch pattern: `topic/{slug}`\nUse small commits.\n',
+    '.commitlintrc.json': '{"rules":{"header-max-length":[2,"always",40]}}',
+    'commitlint.config.cjs':
+      'module.exports = { rules: { "header-max-length": [2, "always", 70] } }\n',
+    '.github/pull_request_template.md': '## Summary\n',
+    'pull_request_template.md': '## Verification\n',
+    'README.md': '# Titles\n',
+  })
+  const shown = await invoke(repo, 'config', 'show', '--json')
+  expect(JSON.parse(shown.out).settings).toEqual(
+    expect.arrayContaining([
+      { key: 'branch', source: 'file', sourceFile: 'AGENTS.md', value: 'team/{slug}' },
+      { key: 'approvals', source: 'file', value: 'spec' },
+    ]),
+  )
+  expect(await invoke(repo, 'config', 'set', 'branch', 'local/{slug}')).toMatchObject({
+    code: 3,
+    err: expect.stringContaining('change the rule in AGENTS.md'),
+  })
+  expect(JSON.parse(readFileSync(join(repo, '.wholeloop/config.json'), 'utf8'))).toEqual(config)
+  for (const command of ['rules', 'doctor']) {
+    const { conflicts } = JSON.parse((await invoke(repo, command, '--json')).out)
+    expect(conflicts).toEqual(
+      expect.arrayContaining([
+        {
+          rule: 'branch',
+          chosen: { file: 'AGENTS.md', value: 'team/{slug}' },
+          other: { file: 'CONTRIBUTING.md', value: 'topic/{slug}' },
+          reason: 'repository order',
+        },
+        {
+          rule: 'approvals',
+          chosen: { file: '.wholeloop/config.json', value: 'spec' },
+          other: { file: 'AGENTS.md', value: 'none' },
+          reason: 'approval guarantee',
+        },
+        {
+          rule: 'commit cadence',
+          chosen: { file: 'AGENTS.md', value: 'single' },
+          other: { file: 'CONTRIBUTING.md', value: 'small' },
+          reason: 'repository order',
+        },
+        {
+          rule: 'header-max-length',
+          chosen: { file: '.commitlintrc.json', value: '2, always, 40' },
+          other: { file: 'commitlint.config.cjs', value: '2, always, 70' },
+          reason: 'repository order',
+        },
+        {
+          rule: 'pull request template',
+          chosen: { file: '.github/pull_request_template.md', value: 'Summary' },
+          other: { file: 'pull_request_template.md', value: 'Verification' },
+          reason: 'repository order',
+        },
+      ]),
+    )
+    expect((await invoke(repo, command)).out).toContain(
+      'AGENTS.md (team/{slug}) takes precedence over CONTRIBUTING.md (topic/{slug}) by repository order.',
+    )
+  }
+  const plan = await invoke(repo, 'plan', 'start', SLUG, '--type', 'fix', 'Collapse titles')
+  expect(plan.out).toContain(`Branch: team/${SLUG}`)
+  expect(plan.out).toContain('Rules: AGENTS.md (applied for branch)')
+  writeFileSync(specPath(repo, SLUG), SPEC)
+  expect((await invoke(repo, 'plan', 'approve', SLUG)).out).toContain('Approved by the person')
+  const build = await invoke(repo, 'build', 'start', SLUG)
+  expect(build.code, build.err).toBe(0)
+  expect(git(repo, 'git', ['branch', '--show-current'])).toBe(`team/${SLUG}`)
+  expect((await invoke(repo, 'rules', '--step', 'commit')).out).toContain(
+    'AGENTS.md (applied for commit cadence)',
+  )
+  writeFileSync(join(repo, 'README.md'), '# Spaced titles\n')
+  expect(
+    await invoke(repo, 'build', 'commit', SLUG, '--message', 'fix: collapse titles'),
+  ).toMatchObject({
+    code: 3,
+    err: expect.stringContaining('did not pass'),
+  })
+  expect(git(repo, 'git', ['rev-parse', 'HEAD'])).toBe(git(repo, 'git', ['rev-parse', 'main']))
+})
+
 it('lists each rule and uses it from plan through release', async () => {
   const dir = tempDir()
   const repo = tempRepo({

@@ -6,7 +6,7 @@ import { personCheck } from './confirm.js'
 import { integrationBinding, recipeProposal } from './integrations.js'
 import { metricBinding, metricReport, toolMetricReport } from './metrics.js'
 import { releaseLaunch, rollout } from './rollout.js'
-import { preparation, repositoryRule, skillHandoff } from './rules.js'
+import { preparation, repositoryRule, ruleConflict, skillHandoff } from './rules.js'
 import {
   array,
   boolean,
@@ -71,6 +71,7 @@ const lesson = object({
   runs: strings,
   details: optional(strings),
   suggestion: string,
+  file: optional(string),
 })
 const budgetStanding = oneOf('unknown', 'under', 'near', 'over')
 const writingMedian = object({ median: number, plans: number })
@@ -293,6 +294,7 @@ export const outputSchemas = {
           key: string,
           value: union(string, number),
           source: oneOf('default', 'file'),
+          sourceFile: optional(string),
         }),
       ),
       checks: array(check),
@@ -343,6 +345,7 @@ export const outputSchemas = {
   }),
   'wholeloop/doctor@1': object({
     rules: optional(array(repositoryRule)),
+    conflicts: optional(array(ruleConflict)),
     recipes: optional(array(recipeProposal)),
     leftoverWorktrees: optional(array(leftoverWorktree)),
     client: optional(
@@ -476,6 +479,7 @@ export const outputSchemas = {
       object({
         pattern: string,
         finding: string,
+        file: optional(string),
         run: string,
         merged: string,
         mergedAt: string,
@@ -661,7 +665,10 @@ export const outputSchemas = {
     bindingProposal: optional(object({ command: string, slice: string })),
     handoffs: optional(array(skillHandoff)),
   }),
-  'wholeloop/rules@1': object({ rules: array(repositoryRule) }),
+  'wholeloop/rules@1': object({
+    rules: array(repositoryRule),
+    conflicts: optional(array(ruleConflict)),
+  }),
   'wholeloop/status@1': object({
     leftoverWorktrees: optional(array(leftoverWorktree)),
     scope: oneOf('all', 'repository'),

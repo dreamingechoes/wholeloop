@@ -54,6 +54,8 @@ it('drives a fixture client with a local origin, isolated store and recorded scr
   expect(run(remote, 'git', ['rev-parse', 'main'])).toBe(state?.merge?.commit)
   expect(run(project, 'git', ['rev-parse', 'HEAD'])).toBe(state?.merge?.commit)
   expect(report).toContain('Initiative smoke run')
+  expect(report).toContain('Verified branch team/tidy-title-spaces against the contribution guide.')
+  expect(report).toContain('Verified branch team/add-title-label against the contribution guide.')
   expect(report).toContain('the last slice led to rollout')
   const initiative = JSON.parse(readFileSync(`${audit}.initiative`, 'utf8'))
   const last = findRun(initiative.store, initiative.project, 'add-title-label')

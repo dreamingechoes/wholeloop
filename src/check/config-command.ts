@@ -17,6 +17,8 @@ import {
 import { APPLY, applyRecipe, DETECT, detectRecipeCommand } from '../integrations/command.js'
 import { isMetricBinding } from '../metrics/bindings.js'
 import { branchName } from '../plan/naming.js'
+import { repositoryPreferences } from '../rules/inventory.js'
+import { APPROVAL_DEFAULT, USER_CONFIG } from '../rules/order.js'
 import { repoRoot, validBranchName } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { readUserConfig, writeUserConfig } from '../state/store.js'
@@ -37,7 +39,7 @@ import {
 } from './config.js'
 
 const ADD_CHECK = 'wl config add-check <name> "<command>" [--replace] [--json]'
-const SET = `wl config set <${SETTING_KEYS.join('|')}> <value> [--json]`
+const SET = `wl config set <${SETTING_KEYS.join('|')}> <value> [--user] [--json]`
 const SHOW = 'wl config show [--json]'
 const COPY = 'wl config copy-checks [--for <slug>] [--json]'
 const BIND = `wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--change "<template>"] [--user] [--json]`
@@ -63,7 +65,18 @@ function show(
   config: Config | null,
   json: boolean | undefined,
 ): number {
-  const settings = settingValues(config)
+  const resolved = root ? repositoryPreferences(root, io.env, config) : null
+  const settings = settingValues(config).map((setting) => {
+    const chosen =
+      setting.key === 'branch'
+        ? resolved?.branch
+        : setting.key === 'approvals'
+          ? resolved?.approvals
+          : undefined
+    return chosen && chosen.file !== CONFIG_PATH && chosen.file !== APPROVAL_DEFAULT
+      ? { ...setting, value: chosen.value, source: 'file' as const, sourceFile: chosen.file }
+      : { ...setting, sourceFile: undefined }
+  })
   const checks = configuredChecks(config) ?? []
   const bindings = effectiveBindings(storeRoot(io.env), config)
   const unbound = FILE_POINTS.filter(
@@ -91,8 +104,8 @@ function show(
     [
       `Settings (${CONFIG_PATH}):`,
       ...settings.map(
-        ({ key, value, source }) =>
-          `  ${key.padEnd(width)}  ${value === '' ? 'unset' : value}${source === 'default' ? '  (default)' : ''}`,
+        ({ key, value, source, sourceFile }) =>
+          `  ${key.padEnd(width)}  ${value === '' ? 'unset' : value}${sourceFile ? `  (${sourceFile})` : source === 'default' ? '  (default)' : ''}`,
       ),
       setup
         ? `Setup for a new worktree: ${setup.command}${setup.source === 'declared' ? '' : `, detected from ${setup.source}`}.`
@@ -189,12 +202,36 @@ async function addCheck(args: string[], io: Io): Promise<number> {
 }
 
 async function set(args: string[], io: Io): Promise<number> {
-  const { values, positionals } = parse(args, { json: { type: 'boolean' } }, SET, true)
+  const { values, positionals } = parse(
+    args,
+    { json: { type: 'boolean' }, user: { type: 'boolean' } },
+    SET,
+    true,
+  )
   const [key, value, ...extra] = positionals
   if (!key || value === undefined || extra.length)
     throw usageError('Name the setting and its value.', SET)
   const root = requireCheckout(io.cwd)
-  const result = withSetting(current(root), key, value)
+  const repository = current(root)
+  const preference = key === 'branch' || key === 'approvals'
+  if (values.user && !preference)
+    throw usageError('--user is available for branch and approvals.', SET)
+  if (preference) {
+    const resolved = repositoryPreferences(root, io.env, repository)[key]
+    if (
+      resolved &&
+      resolved.file !== USER_CONFIG &&
+      resolved.file !== APPROVAL_DEFAULT &&
+      (values.user || resolved.file !== CONFIG_PATH)
+    )
+      throw new CliError(
+        `${key} is set by ${resolved.file}.`,
+        EXIT.refused,
+        `ask the person to change the rule in ${resolved.file}.`,
+      )
+  }
+  const store = storeRoot(io.env)
+  const result = withSetting(values.user ? readUserConfig(store) : repository, key, value)
   if ('problem' in result)
     throw new CliError(
       result.problem,
@@ -212,8 +249,9 @@ async function set(args: string[], io: Io): Promise<number> {
           `run it as ${SET} with a pattern such as {type}/{issue}-{slug}`,
         )
     }
-  writeConfig(root, result.config)
-  return show(io, root, result.config, values.json)
+  if (values.user) writeUserConfig(store, result.config)
+  else writeConfig(root, result.config)
+  return show(io, root, values.user ? repository : result.config, values.json)
 }
 
 async function copyChecks(args: string[], io: Io): Promise<number> {
