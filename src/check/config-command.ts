@@ -7,6 +7,7 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import { bindingFor, metricBindings, withBinding } from '../metrics/bindings.js'
 import { branchName } from '../plan/naming.js'
 import { validBranchName } from '../shared/git.js'
 import { requireRoot } from './command.js'
@@ -27,11 +28,13 @@ import {
 const ADD_CHECK = 'wl config add-check <name> "<command>" [--replace] [--json]'
 const SET = `wl config set <${SETTING_KEYS.join('|')}> <value> [--json]`
 const SHOW = 'wl config show [--json]'
+const BIND = 'wl config bind metric.<name> command|person "<command or source>" [--json]'
 
 function current(root: string): Config | null {
   try {
     const config = readConfig(root)
     configuredChecks(config)
+    metricBindings(config)
     return config
   } catch (error) {
     throw new CliError(
@@ -45,10 +48,17 @@ function current(root: string): Config | null {
 function show(io: Io, root: string, config: Config | null, json: boolean | undefined): number {
   const settings = settingValues(config)
   const checks = configuredChecks(config) ?? []
+  const bindings = metricBindings(config)
   // Shown next to the settings, as detected checks are: what a new worktree would run (#158).
   const setup = setupCommand(config, (file) => existsSync(join(root, file)))
   if (json) {
-    printJson(io, 'wholeloop/config@1', { file: CONFIG_PATH, settings, checks, setup })
+    printJson(io, 'wholeloop/config@1', {
+      file: CONFIG_PATH,
+      settings,
+      checks,
+      setup,
+      ...(bindings.length ? { bindings } : {}),
+    })
     return EXIT.ok
   }
   const width = Math.max(...SETTING_KEYS.map((key) => key.length))
@@ -65,9 +75,30 @@ function show(io: Io, root: string, config: Config | null, json: boolean | undef
       checks.length
         ? `Checks:\n${checks.map((check) => `  ${check.name}: ${check.command}`).join('\n')}`
         : 'Checks: detected from the project; declare them with wl config add-check.',
+      ...(bindings.length
+        ? [
+            'Bindings:',
+            ...bindings.map(({ point, channel, source }) => `  ${point}: ${channel} · ${source}`),
+          ]
+        : []),
     ].join('\n'),
   )
   return EXIT.ok
+}
+
+function bind(args: string[], io: Io): number {
+  const {
+    values,
+    positionals: [point, channel, source, ...extra],
+  } = parse(args, { json: { type: 'boolean' } }, BIND, true)
+  if (!point || !channel || source === undefined || extra.length)
+    throw usageError('Name the point, channel and source.', BIND)
+  const binding = bindingFor(point, channel, source)
+  if (typeof binding === 'string') throw usageError(binding, BIND)
+  const root = requireRoot(io.cwd)
+  const config = withBinding(current(root), binding)
+  writeConfig(root, config)
+  return show(io, root, config, values.json)
 }
 
 async function addCheck(args: string[], io: Io): Promise<number> {
@@ -130,16 +161,20 @@ async function set(args: string[], io: Io): Promise<number> {
 
 export const configCommand: Command = {
   summary: 'Declare the checks and set the preferences for this repository',
-  usage: [ADD_CHECK, SET, SHOW],
+  usage: [ADD_CHECK, SET, SHOW, BIND],
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub === 'add-check') return addCheck(rest, io)
     if (sub === 'set') return set(rest, io)
+    if (sub === 'bind') return bind(rest, io)
     if (sub === 'show') {
       const { values } = parse(rest, { json: { type: 'boolean' } }, SHOW)
       const root = requireRoot(io.cwd)
       return show(io, root, current(root), values.json)
     }
-    throw usageError('Choose add-check, set or show.', [ADD_CHECK, SET, SHOW].join(' | '))
+    throw usageError(
+      'Choose add-check, set, show or bind.',
+      [ADD_CHECK, SET, SHOW, BIND].join(' | '),
+    )
   },
 }

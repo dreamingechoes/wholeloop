@@ -7,6 +7,7 @@ import {
   criterionLines,
   HIDDEN_CHECK,
   parseCriterion,
+  parseSuccessCriterion,
 } from './criteria.js'
 import { parseIssue, typeProblem } from './naming.js'
 import { LAUNCH, MEASUREMENT, ROLLOUT, readPrdFields } from './prd-fields.js'
@@ -169,10 +170,10 @@ export function approvalProblems(spec: Spec, hasChecks = true): string[] {
         'Success must be a checklist, one line per check, such as: - [ ] The new page answers — checked by command "curl -fsSL https://example.com/new-page".',
       )
     lines.forEach((line, index) => {
-      const criterion = parseCriterion(line)
+      const criterion = parseSuccessCriterion(line)
       if (!criterion && !isPlaceholder(line))
         problems.push(
-          `Success check ${index + 1} does not end with a recognised check. End it with ${CHECKED_BY_FORMS}.`,
+          `Success check ${index + 1} does not end with a recognised check. End it with ${CHECKED_BY_FORMS}, or — checked by metric "<name>" <target>.`,
         )
       if (criterion && HIDDEN_CHECK.test(criterion.text))
         problems.push(hiddenCheck(`Success check ${index + 1}`))

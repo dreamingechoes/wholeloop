@@ -14,6 +14,7 @@ import { asRefusal, CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
+import { metricLines, readMetrics } from '../metrics/read.js'
 import { criterionLines } from '../plan/criteria.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { gh, requireGh } from '../shared/gh.js'
@@ -217,7 +218,14 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       io.env,
       values['no-wait'] === true,
     )
-    const observation = beforeChange ? { beforeChange } : {}
+    const metrics =
+      values['no-wait'] || run.merge
+        ? []
+        : await readMetrics(context, { when: 'baseline', cwd: work, env: io.env })
+    const observation = {
+      ...(beforeChange ? { beforeChange } : {}),
+      ...(metrics.length ? { metrics } : {}),
+    }
     if (open) {
       if (!run.pr)
         appendEvent(store, run.id, root, { type: 'pr.opened', url: open.url, number: open.number })
@@ -269,6 +277,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
                 ? `Marked the pull request ready for review: ${open.url}`
                 : `A pull request is already open${draft === false ? ' and ready for review' : draft ? ' as a draft' : ''}: ${open.url}${draft ? `\nTo mark it ready, run wl pr ${run.slug} --ready.` : ''}`,
             ...beforeChangeLines(beforeChange),
+            ...metricLines(metrics),
             rehearsalLine(store, run),
             nextAfterPullRequest(store, root, run.slug, io),
           ]
@@ -325,6 +334,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
           [
             `Opened ${values.ready ? 'a' : 'a draft'} pull request: ${url}`,
             ...beforeChangeLines(beforeChange),
+            ...metricLines(metrics),
             rehearsalLine(store, run),
             nextAfterPullRequest(store, root, run.slug, io),
           ]

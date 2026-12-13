@@ -10,6 +10,7 @@ import type {
   CriterionResult,
   FrameDecision,
   Heard,
+  MetricReport,
   RehearsalGap,
   RunEvent,
   Slice,
@@ -137,6 +138,8 @@ export interface RunState {
   merge: { commit: string; at: string; confirmed?: string[]; head?: string } | null
   /** The person's decision after release, once wl learn recorded it (#90). */
   learned: { decision: string; note: string | null } | null
+  /** Latest measurement and comparable baseline, when a metric was read (#305). */
+  metrics?: MetricReport[]
   /** Why the latest rehearsal could not run, until one runs or the run is merged (#257). */
   unrehearsed?: RehearsalGap
   /** Why the person stopped this run before its merge (#177). */
@@ -362,6 +365,12 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.phase = 'released'
         break
       }
+      case 'metric.read':
+        state.metrics = [
+          ...(state.metrics ?? []).filter(({ metric }) => metric !== event.report.metric),
+          event.report,
+        ]
+        break
       case 'learn.recorded':
         heardFrom(state, event.heard)
         state.learned = { decision: event.decision, note: event.note ?? null }

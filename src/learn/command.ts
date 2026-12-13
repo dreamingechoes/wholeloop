@@ -9,6 +9,7 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
+import { metricLines, readMetrics } from '../metrics/read.js'
 import { initiativeComplete, sliceLine, sliceOf, sliceRuns } from '../plan/initiative.js'
 import { awaitDeployment, deploymentLine } from '../release/deployment.js'
 import { requireHeard, UNHEARD_LINE } from '../shared/heard.js'
@@ -21,12 +22,14 @@ import { checkSuccess } from './success.js'
 const USAGE =
   'wl learn <slug> [--no-wait] [--decision keep|iterate|remove] [--note "<why>"] [--json]'
 const REHEARSAL_USAGE = 'wl learn <slug> --rehearse [--json]'
+const METRIC_USAGE =
+  'wl learn <slug> [--baseline] [--metric <name> --value "<number or no data>" | --redefine <name> --note "<why>"] [--json]'
 const DECISIONS = ['keep', 'iterate', 'remove'] as const
 const TIMEOUT_MS = 10 * 60 * 1000
 
 export const learnCommand: Command = {
   summary: 'Check whether a released change succeeded, and record what the person decided',
-  usage: [USAGE, REHEARSAL_USAGE],
+  usage: [USAGE, REHEARSAL_USAGE, METRIC_USAGE],
   async run(args, io) {
     const { values, positionals } = parse(
       args,
@@ -36,11 +39,36 @@ export const learnCommand: Command = {
         json: { type: 'boolean' },
         'no-wait': { type: 'boolean' },
         rehearse: { type: 'boolean' },
+        baseline: { type: 'boolean' },
+        metric: { type: 'string' },
+        value: { type: 'string' },
+        redefine: { type: 'string' },
       },
       USAGE,
       true,
     )
     const decision = values.decision
+    const declaration =
+      values.metric && values.value !== undefined
+        ? { metric: values.metric, value: values.value }
+        : undefined
+    const redefine =
+      values.redefine && values.note?.trim()
+        ? { metric: values.redefine, note: values.note.trim() }
+        : undefined
+    const metricOnly = values.baseline || declaration || redefine
+    if ((values.metric !== undefined || values.value !== undefined) && !declaration)
+      throw usageError('Give both --metric and --value.', METRIC_USAGE)
+    if (values.redefine !== undefined && !redefine)
+      throw usageError(
+        'Give the reason for changing a metric definition with --note.',
+        METRIC_USAGE,
+      )
+    if ((declaration && redefine) || (metricOnly && (decision !== undefined || values.rehearse)))
+      throw usageError(
+        'Run a metric reading separately from rehearsal or a learn decision.',
+        METRIC_USAGE,
+      )
     if (values.rehearse) {
       if (decision !== undefined || values.note !== undefined || values['no-wait'])
         throw usageError('Rehearsal takes no learn decision, note or --no-wait.', REHEARSAL_USAGE)
@@ -49,13 +77,45 @@ export const learnCommand: Command = {
     }
     if (decision !== undefined && !(DECISIONS as readonly string[]).includes(decision))
       throw usageError(`The decision must be one of ${DECISIONS.join(', ')}.`, USAGE)
-    const { root, store, run } = loadRun(io, positionals[0], USAGE)
-    if (run.phase !== 'released' && run.phase !== 'learned')
+    const context = loadRun(io, positionals[0], USAGE)
+    const { root, store, run } = context
+    const released =
+      run.phase === 'released' ||
+      run.phase === 'learned' ||
+      (run.kind === 'initiative' && initiativeComplete(run, listRuns(store, { repo: root })))
+    if (values.baseline && (released || run.merge))
+      throw new CliError(
+        'A baseline is read before the change merges.',
+        EXIT.refused,
+        `read the current values with wl learn ${run.slug}.`,
+      )
+    if (!values.baseline && !released)
       throw new CliError(
         `${run.slug} is not released yet.`,
         EXIT.refused,
         run.pr ? `wl release ${run.slug}, once the pull request is merged.` : `wl pr ${run.slug}`,
       )
+    if (metricOnly) {
+      const metrics = await readMetrics(context, {
+        when: values.baseline ? 'baseline' : 'current',
+        cwd: values.baseline ? context.work : root,
+        env: io.env,
+        refresh: values.baseline,
+        declaration,
+        redefine,
+      })
+      if (values.json)
+        printJson(io, 'wholeloop/learn@1', {
+          run: run.id,
+          slug: run.slug,
+          success: [],
+          decision: null,
+          note: null,
+          metrics,
+        })
+      else io.out(metrics.length ? metricLines(metrics).join('\n') : 'No approved metrics to read.')
+      return EXIT.ok
+    }
     // Checked before the deployment wait and the checks, so a refusal costs nothing (#275).
     const heard = decision ? requireHeard(readRun(store, run.id), root, io.env) : null
     const replaces = decision ? run.learned : null
@@ -71,10 +131,12 @@ export const learnCommand: Command = {
             run.merge.at,
           )
         : null
+    const metrics = await readMetrics(context, { when: 'current', cwd: root, env: io.env })
     const success = await checkSuccess(readRunFile(store, run.id, 'spec.md') ?? '', {
       cwd: root,
       env: io.env,
       timeoutMs: TIMEOUT_MS,
+      metrics,
     })
     // Recorded so the checks count in the learn step when the decision comes in a later turn (#153).
     if (!decision) appendEvent(store, run.id, root, { type: 'learn.checked' })
@@ -94,6 +156,7 @@ export const learnCommand: Command = {
         success,
         decision: decision ?? null,
         note: values.note ?? null,
+        ...(metrics.length ? { metrics } : {}),
         ...(heard ? { heard } : {}),
         ...(replaces ? { replaces } : {}),
         ...(run.merge?.confirmed === undefined ? {} : { confirmed: run.merge.confirmed }),
@@ -120,6 +183,7 @@ export const learnCommand: Command = {
       ...(deployment?.state === 'failed' || deployment?.state === 'unknown'
         ? [deploymentLine(deployment)]
         : []),
+      ...metricLines(metrics),
       ...(success.length
         ? formatCriteria(success).map((line) => line.replace(/^Criteria:$/, 'Success:'))
         : ['The spec says nothing about how to tell whether the change succeeded.']),

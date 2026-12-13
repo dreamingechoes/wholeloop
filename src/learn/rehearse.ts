@@ -6,7 +6,8 @@ import { previewHeader, readConfig, siteOrigin } from '../check/config.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
-import type { RehearsalGap } from '../state/events.js'
+import { metricLines, readMetrics } from '../metrics/read.js'
+import type { MetricReport, RehearsalGap } from '../state/events.js'
 import type { RunState } from '../state/project.js'
 import { REHEARSAL_GAPS } from '../state/status.js'
 import { appendEvent, readRun, readRunFile } from '../state/store.js'
@@ -100,13 +101,24 @@ export async function rehearseSuccess(
     previewAccess(origin, previewHeader(config?.['preview-header']), io.env, run.slug),
   )
   let success: Awaited<ReturnType<typeof checkSuccess>>
+  let metrics: MetricReport[]
   try {
+    metrics = await readMetrics(
+      { root, store, run },
+      {
+        when: 'preview',
+        cwd,
+        env: io.env,
+        preview: { site, origin: proxy?.origin ?? origin },
+      },
+    )
     success = await checkSuccess(
       specText,
       {
         cwd,
         env: io.env,
         timeoutMs: 10 * 60 * 1000,
+        metrics,
       },
       { site, preview: proxy?.origin ?? origin },
     )
@@ -135,6 +147,7 @@ export async function rehearseSuccess(
       note: null,
       rehearsed: true,
       preview: { head, origin },
+      ...(metrics.length ? { metrics } : {}),
       ...(followUp === null ? {} : { commented: followUp }),
     })
   else
@@ -142,6 +155,7 @@ export async function rehearseSuccess(
       [
         `${rehearsedLine}${proxy ? `, through a loopback proxy adding ${proxy.header}` : ''}.`,
         ...results,
+        ...metricLines(metrics),
         ...(followUp === false
           ? [
               'The result could not be commented on the pull request; tell the person in your reply.',

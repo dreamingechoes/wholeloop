@@ -12,6 +12,10 @@ export interface Criterion {
   checks: CriterionCheck[]
 }
 
+export type MetricCheck = { kind: 'metric'; name: string; target: string }
+type SuccessCheck = CriterionCheck | MetricCheck
+type SuccessCriterion = { text: string; checks: SuccessCheck[] }
+
 export const CHECKED_BY_FORMS =
   '— checked by test "<name>", — checked by command "<command>" or — checked by the person'
 
@@ -26,7 +30,7 @@ export function criterionLines(section: string): string[] {
 // A quoted name or command: "double quotes" or a `code span`.
 const QUOTED = /^(?:"([^"]+)"|`([^`]+)`)/
 // Where one check ends and the next begins: "and", optionally "and by", then a known form.
-const NEXT = /\s+and\s+(?:by\s+)?(?=test\s|command\s|the person\b)/i
+const NEXT = /\s+and\s+(?:by\s+)?(?=test\s|command\s|metric\s|the person\b)/i
 
 /**
  * Parses the checks at the end of a criterion. `checked by X and checked by Y` reads as two
@@ -35,12 +39,24 @@ const NEXT = /\s+and\s+(?:by\s+)?(?=test\s|command\s|the person\b)/i
  * the next by "and", so prose that happens to say "checked by" stays text.
  */
 export function parseCriterion(line: string): Criterion | null {
-  const last = parseChecks(line)
+  const parsed = parseLine(line, false)
+  return (
+    parsed && {
+      text: parsed.text,
+      checks: parsed.checks.filter((check) => check.kind !== 'metric'),
+    }
+  )
+}
+
+export const parseSuccessCriterion = (line: string) => parseLine(line, true)
+
+function parseLine(line: string, metrics: boolean): SuccessCriterion | null {
+  const last = parseChecks(line, metrics)
   if (!last) return null
   let { text, checks } = last
   for (;;) {
     const joined = /\s+and$/i.exec(text)
-    const earlier = joined ? parseChecks(text.slice(0, joined.index)) : null
+    const earlier = joined ? parseChecks(text.slice(0, joined.index), metrics) : null
     if (!earlier) return { text, checks }
     text = earlier.text
     checks = [...earlier.checks, ...checks]
@@ -48,7 +64,7 @@ export function parseCriterion(line: string): Criterion | null {
 }
 
 /** A check written in a criterion's text, where wl would never run it (#268). */
-export const HIDDEN_CHECK = /checked\s+by\s+(?:command|test)\s+["`]/i
+export const HIDDEN_CHECK = /checked\s+by\s+(?:command|test|metric)\s+["`]/i
 
 /**
  * Parses the checks after a line's last "checked by". Returns null when there is no "checked by",
@@ -56,7 +72,7 @@ export const HIDDEN_CHECK = /checked\s+by\s+(?:command|test)\s+["`]/i
  * free text saying what to look at; tests and commands may not, because #38 runs them exactly as
  * written.
  */
-function parseChecks(line: string): Criterion | null {
+function parseChecks(line: string, metrics: boolean): SuccessCriterion | null {
   const at = line.toLowerCase().lastIndexOf('checked by')
   if (at < 0) return null
   const text = line
@@ -64,23 +80,35 @@ function parseChecks(line: string): Criterion | null {
     .replace(/[\s—–-]+$/, '')
     .trim()
   let rest = line.slice(at + 'checked by'.length).trim()
-  const checks: CriterionCheck[] = []
+  const checks: SuccessCheck[] = []
   while (rest) {
     rest = rest.replace(/^by\s+/i, '')
-    const kind = /^(test|command)\s+/i.exec(rest)
+    const kind = /^(test|command|metric)\s+/i.exec(rest)
     if (kind?.[1]) {
       const quoted = QUOTED.exec(rest.slice(kind[0].length))
       const value = quoted?.[1] ?? quoted?.[2]
       if (!quoted || !value?.trim()) return null
-      checks.push(
-        kind[1].toLowerCase() === 'test'
-          ? { kind: 'test', name: value.trim() }
-          : { kind: 'command', command: value.trim() },
-      )
       rest = rest
         .slice(kind[0].length + quoted[0].length)
         .replace(/^[.,;]\s*$/, '')
         .trim()
+      switch (kind[1].toLowerCase()) {
+        case 'test':
+          checks.push({ kind: 'test', name: value.trim() })
+          break
+        case 'command':
+          checks.push({ kind: 'command', command: value.trim() })
+          break
+        case 'metric': {
+          if (!metrics || !rest) return null
+          const next = NEXT.exec(rest)
+          const target = (next ? rest.slice(0, next.index) : rest).replace(/[.;]$/, '').trim()
+          if (!target) return null
+          checks.push({ kind: 'metric', name: value.trim(), target })
+          rest = next ? rest.slice(next.index + next[0].length) : ''
+          continue
+        }
+      }
     } else if (/^the person\b/i.test(rest)) {
       const after = rest.slice('the person'.length)
       const next = NEXT.exec(after)

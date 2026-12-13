@@ -1,5 +1,6 @@
 // Recorded events are the source of truth for projection. Optional fields keep older logs readable.
 
+import { metricDefinition, metricReport } from './metrics.js'
 import type { Shape } from './schema.js'
 import {
   array,
@@ -157,6 +158,8 @@ export const eventSchema = union(
   }),
   // Success checks count in the learn step, even before a decision is given (#153).
   event('learn.checked', {}),
+  event('metric.defined', { definition: metricDefinition, note: optional(string) }),
+  event('metric.read', { report: metricReport }),
   // Keep the production observation keyed to the build and approved check so retries reuse it.
   event('success.before-change', {
     tree: string,

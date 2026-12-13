@@ -2,11 +2,13 @@
 // criteria; the person's checks are listed for them; a test cannot tell what happened after
 // release, so it is reported as such rather than passed.
 import { quoted } from '../build/criteria.js'
-import { criterionLines, parseCriterion } from '../plan/criteria.js'
+import { metricName } from '../metrics/plan.js'
+import { meetsTarget } from '../metrics/value.js'
+import { criterionLines, parseSuccessCriterion } from '../plan/criteria.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { withFailureOutput } from '../shared/evidence.js'
 import { runCommand } from '../shared/process.js'
-import type { CriterionResult, RehearsalResult } from '../state/events.js'
+import type { CriterionResult, MetricReport, RehearsalResult } from '../state/events.js'
 
 function originPattern(site: string): RegExp {
   const escaped = site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -22,7 +24,7 @@ export function previewCommand(command: string, site: string, preview: string): 
 
 export function hasSuccessCommandAtSite(specText: string, site: string): boolean {
   return successLines(specText).some((line) =>
-    parseCriterion(line)?.checks.some(
+    parseSuccessCriterion(line)?.checks.some(
       (check) => check.kind === 'command' && originPattern(site).test(check.command),
     ),
   )
@@ -45,7 +47,7 @@ export interface RehearsalGapLine {
 export function rehearsalGaps(specText: string, site: string): RehearsalGapLine[] {
   const gaps: RehearsalGapLine[] = []
   for (const line of successLines(specText)) {
-    const success = parseCriterion(line)
+    const success = parseSuccessCriterion(line)
     if (!success) {
       gaps.push({ text: line, reasons: ['its "checked by" form is not one wl can read'] })
       continue
@@ -53,11 +55,13 @@ export function rehearsalGaps(specText: string, site: string): RehearsalGapLine[
     const reasons = success.checks.flatMap((check) =>
       check.kind === 'person'
         ? ['checked by the person']
-        : check.kind === 'test'
-          ? ['checked by a test']
-          : previewCommand(check.command, site, 'https://preview.invalid') === null
-            ? [otherOrigin(check.command, site)]
-            : [],
+        : check.kind === 'metric'
+          ? []
+          : check.kind === 'test'
+            ? ['checked by a test']
+            : previewCommand(check.command, site, 'https://preview.invalid') === null
+              ? [otherOrigin(check.command, site)]
+              : [],
     )
     if (reasons.length) gaps.push({ text: success.text, reasons })
   }
@@ -82,7 +86,12 @@ function otherOrigin(command: string, site: string): string {
 
 export async function checkSuccess(
   specText: string,
-  options: { cwd: string; env: NodeJS.ProcessEnv; timeoutMs: number },
+  options: {
+    cwd: string
+    env: NodeJS.ProcessEnv
+    timeoutMs: number
+    metrics?: readonly MetricReport[]
+  },
   target?: { site: string; preview?: string },
 ): Promise<RehearsalResult[]> {
   const rehearsal =
@@ -90,7 +99,7 @@ export async function checkSuccess(
   const beforeChange = target && !rehearsal
   const results: RehearsalResult[] = []
   for (const line of successLines(specText)) {
-    const success = parseCriterion(line)
+    const success = parseSuccessCriterion(line)
     if (!success) {
       if (beforeChange) continue
       results.push({
@@ -109,7 +118,17 @@ export async function checkSuccess(
       : success.checks
     if (!checks.length) continue
     for (const check of checks) {
-      if (check.kind !== 'command' && rehearsal)
+      if (check.kind === 'metric') {
+        const metric = options.metrics?.find(({ metric }) => metric === metricName(check.name))
+        const met = metric ? meetsTarget(metric, metric.baseline, check.target) : null
+        parts.push({
+          status: met === null ? 'unverified' : met ? 'passed' : 'failed',
+          evidence:
+            met === null
+              ? `metric ${check.name}: ${metric?.state === 'value' ? 'comparison unavailable' : (metric?.state ?? 'not read')}`
+              : `metric ${check.name} ${met ? 'met' : 'missed'} its target ${check.target}`,
+        })
+      } else if (check.kind !== 'command' && rehearsal)
         parts.push({
           status: 'not run',
           evidence: `not rehearsable: checked by ${check.kind === 'person' ? 'the person' : 'a test'}`,

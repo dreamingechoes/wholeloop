@@ -20,6 +20,7 @@ import { type FramedProblem, framedLines, framedProblem, goProblem } from '../fr
 import { followLessons } from '../learn/adopted.js'
 import { type Lesson, startLines } from '../learn/lessons.js'
 import { rehearsalGaps } from '../learn/success.js'
+import { plannedMetrics } from '../metrics/plan.js'
 import { count } from '../shared/count.js'
 import { changedFiles, remoteUrl } from '../shared/git.js'
 import { requireHeard, UNHEARD_LINE } from '../shared/heard.js'
@@ -185,6 +186,9 @@ async function start(args: string[], io: Io): Promise<number> {
     ...(fromRun ? { from: { run: fromRun.id, slug: fromRun.slug } } : {}),
     budget,
   })
+  // Keep the approved slice's selected measurement names so later readings know its scope.
+  if (slice?.slice.covers?.metrics.length)
+    writeRunFile(store, run, 'metric-coverage', slice.slice.covers.metrics.join('\n'))
   // Copied next to the spec so the agent reads it like any file of the work, and into the store
   // so the record keeps what the plan started from.
   const read = issue === null ? null : readIssue(root, io.env, issue)
@@ -825,6 +829,7 @@ async function approve(args: string[], io: Io): Promise<number> {
   const text = readFileSync(file, 'utf8')
   const spec = parseSpec(text)
   const problems = approvalProblems(spec, hasChecks(root))
+  if (!problems.length) problems.push(...plannedMetrics({ root, store, run }, spec).problems)
   if (problems.length)
     throw new CliError(
       `The spec cannot be approved yet:\n${problems.map((problem) => `- ${problem}`).join('\n')}`,

@@ -55,6 +55,10 @@ const cases: Case[] = [
   { name: name('config'), args: ['config', 'show'] },
   { name: name('config'), args: ['config', 'add-check', 'test', 'node --test'] },
   { name: name('config'), args: ['config', 'set', 'site', '<site>'] },
+  {
+    name: name('config'),
+    args: ['config', 'bind', 'metric.signups', 'person', 'the weekly report'],
+  },
   { name: name('check-list'), args: ['check', '--list'] },
   { name: name('check'), args: ['check'] },
   {
