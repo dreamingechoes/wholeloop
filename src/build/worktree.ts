@@ -10,10 +10,9 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { type Config, setupCommand, worktreeLinks } from '../check/config.js'
-import { CliError, EXIT } from '../cli/errors.js'
+import { type Config, worktreeLinks } from '../check/config.js'
 import { git } from '../shared/git.js'
-import { runCommand } from '../shared/process.js'
+import type { SetupResult } from './setup.js'
 
 export const WORKTREES_DIR = join('.wholeloop', 'worktrees')
 const WORK_LINK = join('.wholeloop', 'work')
@@ -67,23 +66,14 @@ function linkWorkFolder(root: string, dir: string): void {
 }
 
 export interface Prepared {
-  setup: { command: string; source: string; seconds: number } | null
+  setup: SetupResult | null
   linked: string[]
   /** Listed paths left out, each with the reason. */
   skipped: string[]
 }
 
-/**
- * Gives a new worktree what the checks need but git does not track (#158): the listed ignored
- * files, linked and never copied, so secrets stay in one file, then the setup command. A failing
- * setup refuses the build with its output, for the person to declare the right command.
- */
-export async function prepareWorktree(
-  root: string,
-  dir: string,
-  config: Config | null,
-  env: NodeJS.ProcessEnv,
-): Promise<Prepared> {
+/** Link only ignored files so secrets stay in one place and never enter a commit. */
+export function prepareWorktreeLinks(root: string, dir: string, config: Config | null) {
   const linked: string[] = []
   const skipped: string[] = []
   for (const path of worktreeLinks(config)) {
@@ -97,28 +87,8 @@ export async function prepareWorktree(
       linked.push(path)
     }
   }
-  const setup = setupCommand(config, (file) => existsSync(join(dir, file)))
-  if (!setup) return { setup: null, linked, skipped }
-  const result = await runCommand(setup.command, { cwd: dir, env, timeoutMs: SETUP_TIMEOUT_MS })
-  if (result.exitCode !== 0 || result.timedOut)
-    throw new CliError(
-      [
-        `Setup failed in the build's worktree: ${setup.command} ${result.timedOut ? 'timed out' : `exited with ${result.exitCode}`}.`,
-        result.output.trimEnd().split('\n').slice(-20).join('\n'),
-      ]
-        .filter(Boolean)
-        .join('\n'),
-      EXIT.refused,
-      'ask the person for the command that installs what the checks need, then run wl config set setup "<command>", or wl config set setup none.',
-    )
-  return {
-    setup: { ...setup, seconds: Math.round(result.durationMs / 1000) },
-    linked,
-    skipped,
-  }
+  return { linked, skipped }
 }
-
-const SETUP_TIMEOUT_MS = 15 * 60 * 1000
 
 function ignored(root: string, path: string): boolean {
   try {

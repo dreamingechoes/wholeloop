@@ -3,6 +3,7 @@
     "flag.checkout": {
       "channel": "command",
       "source": "bundle exec rails runner 'puts \"#{Flipper[:checkout].percentage_of_actors_value}%\"'",
+      "value": "re:(\\d+(?:\\.\\d+)?%)",
       "change": "bundle exec rails runner 'Flipper[\"{flag}\"].enable_percentage_of_actors({percent})'"
     }
   },

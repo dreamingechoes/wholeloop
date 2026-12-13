@@ -642,7 +642,11 @@ export const outputSchemas = {
       notes: string,
     }),
   ),
-  'wholeloop/rollout@1': object({ ...run, rollout }),
+  'wholeloop/rollout@1': object({
+    ...run,
+    rollout,
+    bindingProposal: optional(object({ command: string, slice: string })),
+  }),
   'wholeloop/status@1': object({
     leftoverWorktrees: optional(array(leftoverWorktree)),
     scope: oneOf('all', 'repository'),

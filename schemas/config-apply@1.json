@@ -39,6 +39,9 @@
             "required": ["args", "value"],
             "additionalProperties": false
           },
+          "value": {
+            "type": "string"
+          },
           "change": {
             "type": "string"
           }
@@ -73,6 +76,9 @@
             },
             "required": ["args", "value"],
             "additionalProperties": false
+          },
+          "value": {
+            "type": "string"
           },
           "change": {
             "type": "string"

@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process'
 export interface CommandResult {
   exitCode: number | null
   output: string
+  stdout?: string
   timedOut: boolean
   truncated: boolean
   durationMs: number
@@ -17,6 +18,7 @@ export interface CommandOptions {
   /** Time between SIGTERM and SIGKILL when the timeout expires. */
   killGraceMs?: number
   maxBytes?: number
+  captureStdout?: boolean
 }
 
 export function runCommand(command: string, options: CommandOptions): Promise<CommandResult> {
@@ -30,6 +32,8 @@ export function runCommand(command: string, options: CommandOptions): Promise<Co
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     const chunks: Buffer[] = []
+    const stdout: Buffer[] = []
+    let stdoutSize = 0
     let size = 0
     let truncated = false
     const keep = (chunk: Buffer) => {
@@ -41,7 +45,13 @@ export function runCommand(command: string, options: CommandOptions): Promise<Co
         truncated = true
       }
     }
-    child.stdout.on('data', keep)
+    child.stdout.on('data', (chunk: Buffer) => {
+      keep(chunk)
+      if (!options.captureStdout) return
+      stdout.push(chunk)
+      stdoutSize += chunk.length
+      while (stdoutSize > maxBytes && stdout.length > 1) stdoutSize -= stdout.shift()?.length ?? 0
+    })
     child.stderr.on('data', keep)
 
     let timedOut = false
@@ -67,6 +77,7 @@ export function runCommand(command: string, options: CommandOptions): Promise<Co
       resolve({
         exitCode: timedOut ? null : code,
         output: Buffer.concat(chunks).toString('utf8'),
+        ...(options.captureStdout ? { stdout: Buffer.concat(stdout).toString('utf8') } : {}),
         timedOut,
         truncated,
         durationMs: Math.round(performance.now() - started),

@@ -55,3 +55,10 @@ export function toolValue(result: unknown, selector: string) {
   const value = selectedToolResult(result, selector)
   return typeof value === 'number' || typeof value === 'string' ? metricValue(String(value)) : null
 }
+
+/** Without a selector, preserve the line protocol of existing command bindings. */
+export function commandValue(output: string, selector?: string) {
+  return selector
+    ? toolValue(output, selector)
+    : metricValue(output.trimEnd().split('\n').at(-1) ?? '')
+}

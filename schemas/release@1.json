@@ -197,6 +197,9 @@
               "required": ["recorded", "observed"],
               "additionalProperties": false
             },
+            "bindingDeclined": {
+              "type": "string"
+            },
             "criteria": {
               "type": "array",
               "items": {

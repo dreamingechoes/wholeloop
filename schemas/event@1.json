@@ -672,6 +672,57 @@
           "additionalProperties": false
         },
         "type": {
+          "const": "build.setup"
+        },
+        "command": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "manifests": {
+          "type": "string"
+        },
+        "locks": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "command", "manifests", "locks"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@1"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
           "const": "build.started"
         },
         "branch": {
@@ -2010,6 +2061,9 @@
               "required": ["recorded", "observed"],
               "additionalProperties": false
             },
+            "bindingDeclined": {
+              "type": "string"
+            },
             "criteria": {
               "type": "array",
               "items": {
@@ -2388,6 +2442,9 @@
                   "enum": ["command", "person"]
                 },
                 "source": {
+                  "type": "string"
+                },
+                "value": {
                   "type": "string"
                 }
               },

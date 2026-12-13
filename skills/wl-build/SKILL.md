@@ -32,9 +32,9 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    people see, read the component and the design guidance the spec's Context names.
 
 3. Implement the change with your editing tool, as the guide describes, including every test the
-   spec's Checks section asks for. When a criterion command or a script you wrote fails because of
-   the command itself, not the change, fix it and record what the repository does that it did not
-   expect, in one line: `wl build note <slug> "<cause>"`.
+   spec's Checks section asks for. A dependency needs only the manifest edit. The next build start
+   or check runs setup. If a criterion command itself fails, fix it and record what the repository
+   does that it did not expect: `wl build note <slug> "<cause>"`.
 
 4. Run the checks as one attempt:
 

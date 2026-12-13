@@ -47,6 +47,7 @@ export const rollout = object({
   step: nullable(number),
   exposure,
   drift: optional(object({ recorded: number, observed: number })),
+  bindingDeclined: optional(string),
   criteria: array(
     object({
       kind: oneOf('entry', 'exit', 'rollback', 'guardrail'),

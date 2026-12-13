@@ -7,7 +7,7 @@ import { delimiter, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { resolveBindings } from '../../src/integrations/bindings.js'
-import { metricValue } from '../../src/metrics/value.js'
+import { commandValue } from '../../src/integrations/tool-value.js'
 import { runCommand } from '../../src/shared/process.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
@@ -189,7 +189,7 @@ case "$4" in *'Flipper[:checkout].percentage_of_actors_value'*) printf '25%%\\n'
         timeoutMs: 2000,
       })
       expect(result.exitCode, result.output).toBe(0)
-      expect(metricValue(result.output.trim())).toEqual(expected)
+      expect(commandValue(result.output, binding?.value)).toEqual(expected)
       expect(result.output).not.toContain(token)
     }
     expect(analyticsAuthorized).toBe(true)

@@ -86,6 +86,9 @@
               },
               "source": {
                 "type": "string"
+              },
+              "value": {
+                "type": "string"
               }
             },
             "required": ["point", "channel", "source"],
@@ -118,6 +121,9 @@
                 },
                 "required": ["args", "value"],
                 "additionalProperties": false
+              },
+              "value": {
+                "type": "string"
               },
               "change": {
                 "type": "string"
