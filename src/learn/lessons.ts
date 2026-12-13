@@ -24,6 +24,7 @@ export interface Lesson {
   /** Evidence worth reading in full, such as the person's own words after release. */
   details?: string[]
   suggestion: string
+  file?: string
 }
 
 /**
@@ -212,6 +213,7 @@ export function lessonLines(lessons: readonly Lesson[]): string[] {
     `- ${lesson.finding} (${lesson.runs.join(', ')}) [${lesson.id}]`,
     ...(lesson.details ?? []).map((detail) => `  ${detail}`),
     `  Suggestion: ${lesson.suggestion}`,
+    ...(lesson.file ? [`  Owning file: ${lesson.file}.`] : []),
   ])
 }
 

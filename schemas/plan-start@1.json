@@ -44,6 +44,12 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "applies": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               }
             },
             "required": ["kind", "file"],
@@ -252,6 +258,9 @@
                 }
               },
               "suggestion": {
+                "type": "string"
+              },
+              "file": {
                 "type": "string"
               }
             },
@@ -635,6 +644,9 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "file": {
+                  "type": "string"
                 }
               },
               "required": ["id", "finding", "runs"],
@@ -710,6 +722,12 @@
                 "type": "string"
               },
               "clients": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "applies": {
                 "type": "array",
                 "items": {
                   "type": "string"

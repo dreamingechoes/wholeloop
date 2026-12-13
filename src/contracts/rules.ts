@@ -15,6 +15,16 @@ export const repositoryRule = object({
   name: optional(string),
   description: optional(string),
   clients: optional(array(string)),
+  applies: optional(array(string)),
+})
+
+const declaration = object({ file: string, value: string })
+
+export const ruleConflict = object({
+  rule: string,
+  chosen: declaration,
+  other: declaration,
+  reason: oneOf('repository order', 'approval guarantee'),
 })
 
 export const preparation = object({

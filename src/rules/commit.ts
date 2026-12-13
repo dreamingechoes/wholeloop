@@ -30,6 +30,15 @@ function hasCase(text: string, style: string) {
   return undefined
 }
 
+export function commitClauses(config: string) {
+  return RULES.flatMap((name) => {
+    const rule = new RegExp(
+      `['"]?${name}['"]?\\s*:\\s*\\[\\s*([12]),\\s*['"]?(always|never)['"]?\\s*(?:,\\s*(\\[[^\\]]*\\]|[^\\]]+?))?\\s*\\]`,
+    ).exec(config)
+    return rule ? [{ name, rule }] : []
+  })
+}
+
 export function commitProblem(
   root: string,
   header: string,
@@ -45,11 +54,7 @@ export function commitProblem(
   if (conventional && (!type || !subject))
     return quote('@commitlint/config-conventional requires a Conventional Commit subject')
   let declared = conventional
-  for (const name of RULES) {
-    const rule = new RegExp(
-      `['"]?${name}['"]?\\s*:\\s*\\[\\s*([12]),\\s*['"]?(always|never)['"]?\\s*(?:,\\s*(\\[[^\\]]*\\]|[^\\]]+?))?\\s*\\]`,
-    ).exec(config)
-    if (!rule) continue
+  for (const { name, rule } of commitClauses(config)) {
     declared = true
     if (rule[1] !== '2') continue
     const field = name.startsWith('type-') ? type : name.startsWith('scope-') ? scope : subject

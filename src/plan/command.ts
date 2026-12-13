@@ -2,29 +2,34 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
-import { ADAPTERS } from '../../adapters/index.js'
 import { describeBaseline } from '../build/baseline.js'
 import { requireActiveRun } from '../build/context.js'
 import { workingTree } from '../build/tree.js'
 import { NO_CHECKS, requireRoot } from '../check/command.js'
-import { approvalsLevel, branchPattern, chainOn, readConfig, siteOrigin } from '../check/config.js'
+import { approvalsLevel, chainOn, readConfig, siteOrigin } from '../check/config.js'
 import { detectChecks } from '../check/detect.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
-import { detectSession } from '../cli/session.js'
 import { type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { type BriefOrigin, briefLines, briefOrigin, finishedBrief } from '../discover/from-brief.js'
 import { type FramedProblem, framedLines, framedProblem, goProblem } from '../frame/plan-from.js'
 import { handoffLines, repositoryHandoffs } from '../integrations/repository-skill.js'
 import { followLessons } from '../learn/adopted.js'
 import { type ImpactRow, impactTable } from '../learn/impact.js'
+import { withLessonFiles } from '../learn/lesson-file.js'
 import { type Lesson, startLines } from '../learn/lessons.js'
 import { rehearsalGaps } from '../learn/success.js'
 import { plannedMetrics } from '../metrics/plan.js'
-import { rulesFor, rulesLines, rulesPayload } from '../rules/inventory.js'
+import {
+  guidanceFile,
+  repositoryPreferences,
+  rulesFor,
+  rulesLines,
+  rulesPayload,
+} from '../rules/inventory.js'
 import { count } from '../shared/count.js'
 import { changedFiles, remoteUrl } from '../shared/git.js'
 import { requireHeard, UNHEARD_LINE } from '../shared/heard.js'
@@ -171,7 +176,10 @@ async function start(args: string[], io: Io): Promise<number> {
   const here = listRuns(store, { repo: root })
   const lessons = followLessons(here).current
   const { kept, replaced } = keptChecks(store, root, here)
-  const adopted = values.lesson === undefined ? null : currentLesson(lessons, values.lesson)
+  const adopted =
+    values.lesson === undefined
+      ? null
+      : currentLesson(withLessonFiles(root, io.env, lessons), values.lesson)
   workDir(root)
   // Only the folder is reserved: the agent writes the spec in one go from the template in the
   // skill, because a client must read an existing file before replacing it, which costs a call.
@@ -211,10 +219,11 @@ async function start(args: string[], io: Io): Promise<number> {
   let site: string | null = null
   try {
     const config = readConfig(root)
+    const preferences = repositoryPreferences(root, io.env, config)
+    pattern = preferences.branch?.value ?? pattern
+    approvals = preferences.approvals.value
     site = siteOrigin(config?.site)
     checks = detectChecks(root).checks
-    pattern = branchPattern(config) ?? pattern
-    approvals = approvalsLevel(config)
   } catch {
     // A broken config is reported by wl check; planning can still go ahead.
   }
@@ -285,6 +294,7 @@ async function start(args: string[], io: Io): Promise<number> {
           ]
         : []),
       ...(adopted ? [`Adopts lesson: ${adopted.finding} (${adopted.runs.join(', ')})`] : []),
+      ...(adopted?.file ? [`Spec context: adopt the lesson in ${adopted.file}.`] : []),
       ...(prd ? slicePrdLines(prd) : []),
       ...(framed && !prd
         ? framedLines(
@@ -352,20 +362,6 @@ function keptChecks(store: string, root: string, runs: readonly RunState[]) {
     kept,
   }))
   return { kept, replaced }
-}
-
-/** The first guidance file the repository has, AGENTS.md or one a client reads. */
-export function guidanceFile(root: string, env: NodeJS.ProcessEnv): string | null {
-  const session = detectSession(env)
-  const active = session ? ADAPTERS[session.client] : undefined
-  const names = [
-    ...(active?.guidanceOverrides ?? []),
-    'AGENTS.md',
-    ...(active
-      ? active.guidanceFiles
-      : Object.values(ADAPTERS).flatMap((adapter) => adapter.guidanceFiles)),
-  ]
-  return names.find((name) => existsSync(join(root, name))) ?? null
 }
 
 /**
@@ -447,9 +443,11 @@ function approvedSlicePrd(store: string, initiative: RunState, slice: Slice) {
  * plan; at any other level the command stands for the person's own words, and says so, so a run
  * where they never answered shows the step anyway.
  */
-function approver(root: string): 'person' | 'agent' {
+function approver(root: string, env: NodeJS.ProcessEnv): 'person' | 'agent' {
   try {
-    return approvalsLevel(readConfig(root)) === 'none' ? 'agent' : 'person'
+    return repositoryPreferences(root, env, readConfig(root)).approvals.value === 'none'
+      ? 'agent'
+      : 'person'
   } catch {
     // A broken config is reported by wl check; the stricter reading applies meanwhile.
     return 'person'
@@ -571,7 +569,7 @@ function startInitiative(
   let site: string | null = null
   try {
     const config = readConfig(root)
-    approvals = approvalsLevel(config)
+    approvals = repositoryPreferences(root, io.env, config).approvals.value
     site = siteOrigin(config?.site)
   } catch {
     // A broken config is reported by wl check; planning can still go ahead.
@@ -697,7 +695,7 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
     else io.out(`${run.slug} is already approved. ${next}`)
     return EXIT.ok
   }
-  const by = approver(root)
+  const by = approver(root, io.env)
   // Before anything is written, so a refusal leaves the initiative as it was (#275).
   const heard = by === 'person' ? requireHeard(history, root, io.env, 'plan.approved') : null
   const approvedText = withFrontMatter(text, {
@@ -786,7 +784,12 @@ function currentLesson(lessons: readonly Lesson[], id: string): AdoptedLesson {
       EXIT.refused,
       'run wl lessons to see the current ones and their ids, or plan without --lesson.',
     )
-  return { id: lesson.id, finding: lesson.finding, runs: lesson.runs }
+  return {
+    id: lesson.id,
+    finding: lesson.finding,
+    runs: lesson.runs,
+    ...(lesson.file ? { file: lesson.file } : {}),
+  }
 }
 
 /**
@@ -924,7 +927,7 @@ async function approve(args: string[], io: Io): Promise<number> {
     else io.out(`${slug} is already approved. ${next}`)
     return EXIT.ok
   }
-  const by = approver(root)
+  const by = approver(root, io.env)
   // Before anything is written, so a refusal leaves the spec as it was (#275).
   const heard = by === 'person' ? requireHeard(history, root, io.env, 'plan.approved') : null
   const approvedText = withFrontMatter(text, {

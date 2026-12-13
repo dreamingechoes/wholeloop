@@ -11,7 +11,12 @@ export const frameDecision = oneOf('go', 'hold', 'drop')
 export const learnDecision = oneOf('keep', 'iterate', 'remove')
 export const rehearsalGap = oneOf('protected', 'no preview', 'no origin')
 export const afterRun = object({ run: string, slug: string, decision: oneOf('iterate', 'remove') })
-export const adoptedLesson = object({ id: string, finding: string, runs: strings })
+export const adoptedLesson = object({
+  id: string,
+  finding: string,
+  runs: strings,
+  file: optional(string),
+})
 export const checkResult = object({ name: string, passed: boolean })
 export const baselineCheck = object({ name: string, command: string, passed: boolean })
 export const baseline = object({

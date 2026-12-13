@@ -63,14 +63,11 @@ Show each lesson with its evidence and its suggestion, and ask which, if any, th
 on. For each one they choose, say the command or the change it needs, such as a setting or a
 check to declare, and let them decide. Apply nothing yourself.
 
-When a lesson is about something the repository always does, the fix is a line in its guidance:
-the guidance file `wl plan start` reports, or `AGENTS.md` when there is none. The line states
-what the repository does that the work did not expect, such as "prices are stored in cents", not
-the lesson's suggestion, which the process already follows. If the lesson's evidence and the
-builds' notes do not say it, ask the person in one question before proposing anything. Propose
-the exact line and the file. If the person agrees, the next step is a plan that adopts the lesson, named by
-the id in brackets after its builds: use the `wl-plan` skill with `--lesson <id>`, which records the lesson
-and its evidence, and makes the change reviewable and reversible like any other.
+For a recurring repository rule, propose the exact line and the owning file printed by `wl lessons`.
+State what the repository does that the work did not expect, such as "prices are stored in cents".
+If the evidence and build notes leave that unclear, ask the person one question. When they agree,
+use the `wl-plan` skill with `--lesson <id>` from the report. The resulting plan records the file
+and the lesson's evidence, and the change goes through review.
 
 ## Do not
 

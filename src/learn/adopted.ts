@@ -14,6 +14,7 @@ export interface Adopted {
   /** The lesson's id, as --lesson took it. */
   pattern: string
   finding: string
+  file?: string
   /** The run that adopted it, by slug, and its merge. */
   run: string
   merged: string
@@ -65,6 +66,7 @@ export function followLessons(runs: readonly RunState[]): {
     adopted.push({
       pattern: id,
       finding: run.lesson.finding,
+      ...(run.lesson.file ? { file: run.lesson.file } : {}),
       run: run.slug,
       merged: run.merge.commit,
       mergedAt: run.merge.at,
@@ -90,7 +92,7 @@ export function adoptedLines(
   return [
     'Adopted:',
     ...adopted.flatMap((item) => [
-      `- ${item.finding} Adopted in ${item.run}, merged ${item.merged.slice(0, 7)} on ${item.mergedAt.slice(0, 10)}.`,
+      `- ${item.finding} Adopted in ${item.run}, merged ${item.merged.slice(0, 7)} on ${item.mergedAt.slice(0, 10)}.${item.file ? ` Owning file: ${item.file}.` : ''}`,
       `  Since then: ${item.since === 1 ? '1 build' : `${item.since} builds`}, repeated in ${item.repeated.length ? `${item.repeated.length} (${item.repeated.join(', ')})` : 'none'}.`,
       `  ${verdictLine(item, invoke)}`,
     ]),
@@ -99,7 +101,7 @@ export function adoptedLines(
 
 function verdictLine(item: Adopted, invoke: SkillInvoker): string {
   if (item.verdict === 'not-helping')
-    return `It has not helped yet: revise the guidance, or remove it with ${invoke('wl-learn', `${item.run} --decision remove`).command} and a new plan after it.`
+    return `It has not helped yet: revise ${item.file ?? 'the guidance'}, or remove it with ${invoke('wl-learn', `${item.run} --decision remove`).command} and a new plan after it.`
   if (item.verdict === 'early')
     return `Too early to tell: it needs ${ENOUGH} builds since the merge.`
   return 'It is holding: no more than one build since repeated it.'

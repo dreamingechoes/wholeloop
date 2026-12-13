@@ -5,9 +5,7 @@ import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { detectOrRefuse } from '../check/command.js'
 import {
-  approvalsLevel,
   attemptLimit,
-  branchPattern,
   type Check,
   CONFIG_PATH,
   type Config,
@@ -29,7 +27,14 @@ import { parseSpec } from '../plan/spec.js'
 import { specPath } from '../plan/workspace.js'
 import { prepareLaunch } from '../release/launch.js'
 import { commitProblem } from '../rules/commit.js'
-import { type RepositoryRule, rulesFor, rulesLines, rulesPayload } from '../rules/inventory.js'
+import { repositoryFile } from '../rules/files.js'
+import {
+  type RepositoryRule,
+  repositoryPreferences,
+  rulesFor,
+  rulesLines,
+  rulesPayload,
+} from '../rules/inventory.js'
 import {
   branchExists,
   commitsBehind,
@@ -110,20 +115,21 @@ async function start(args: string[], io: Io): Promise<number> {
     (run.phase === 'approved' && run.commit !== null)
   requireApprovedSpec(context)
   const settings = configOrNull(root)
+  const preferences = repositoryPreferences(root, io.env, settings)
   // A follow-up is new work, so its attempts and its limit start afresh (#83).
   const limit =
     values.limit === undefined
       ? ((reopening ? null : run.limit) ?? attemptLimit(settings) ?? DEFAULT_LIMIT)
       : Number(values.limit)
   const attemptsUsed = reopening ? 0 : run.attempts
-  const approvals = run.approvals ?? approvalsLevel(settings)
+  const approvals = run.approvals ?? preferences.approvals.value
   const verify = run.verify ?? verifyLevel(settings)
   if (!Number.isInteger(limit) || limit < 1)
     throw usageError('--limit needs a whole number of attempts, 1 or more.', START_USAGE)
   if (values.update) return startUpdate(context, { reopening, limit }, values.json === true, io)
 
   const recovered = run.preparing ? clearPreparation(context, run.preparing, false) : false
-  const branch = run.branch ?? newBranch(root, run)
+  const branch = run.branch ?? newBranch(root, run, preferences.branch)
   if (!run.branch) refuseTakenBranch(context, branch)
   const base = defaultBranch(root)
   // A new build runs in its own worktree unless the repository turned that off; a build already
@@ -412,12 +418,21 @@ function reportStart(
   const { context, branch, limit, attemptsUsed, reopening, approvals, verify, checks } = started
   const { root, store, run } = context
   const { configCommit, baseCheck, worktree, prepared } = started
+  const checkout = worktree ? join(root, worktree) : root
   const rules = rulesFor(
-    worktree ? join(root, worktree) : root,
+    checkout,
     io.env,
     'build',
     readRunFile(store, run.id, 'spec.md') ?? run.slug,
   )
+  const lessons = followLessons(listRuns(store, { repo: root }))
+  const files = new Set(lessons.adopted.flatMap(({ file }) => (file ? [file] : [])))
+  for (const file of files) {
+    if (repositoryFile(checkout, file) === null) continue
+    const source = rules.find((rule) => rule.file === file)
+    if (source) source.applies = [...(source.applies ?? []), 'adopted lesson']
+    else rules.push({ kind: 'guidance', file, applies: ['adopted lesson'] })
+  }
   const shared = configCommit
     ? sharedSettings(root, run, configCommit, listRuns(store, { repo: root }))
     : []
@@ -438,7 +453,7 @@ function reportStart(
     approvals,
     verify,
     baseline: baseCheck?.baseline ?? null,
-    lessons: followLessons(listRuns(store, { repo: root })).current,
+    lessons: lessons.current,
     ...rulesPayload(rules),
   }
   if (json) printJson(io, 'wholeloop/build-start@1', payload)
@@ -503,20 +518,19 @@ function configOrNull(root: string): Config | null {
 }
 
 /** The branch for a new build, from the project's pattern; refuses a name git would reject. */
-function newBranch(root: string, run: RunState): string {
-  let pattern = DEFAULT_BRANCH_PATTERN
-  try {
-    pattern = branchPattern(readConfig(root)) ?? pattern
-  } catch {
-    // An unreadable config is reported by check detection, with the same message as wl check.
-  }
+function newBranch(
+  root: string,
+  run: RunState,
+  rule: { value: string; file: string } | undefined,
+): string {
+  const pattern = rule?.value ?? DEFAULT_BRANCH_PATTERN
   const name = branchName(pattern, { slug: run.slug, type: run.workType, issue: run.issue })
   const valid = validBranchName(root, name)
   if (!valid)
     throw new CliError(
       `The branch pattern "${pattern}" gives "${name}", which is not a valid branch name.`,
       EXIT.refused,
-      `ask the person to fix "branch" in ${CONFIG_PATH}.`,
+      `ask the person to fix "branch" in ${rule?.file ?? CONFIG_PATH}.`,
     )
   return valid
 }
@@ -573,7 +587,7 @@ async function finish(args: string[], io: Io): Promise<number> {
   const diffFile = writeChange(root, work, run.slug, from, to)
   const passed = Boolean(last?.passed) && !changedSince
   const launch = passed || committed ? prepareLaunch({ root, store, run }) : null
-  const approvals = run.approvals ?? approvalsLevel(configOrNull(root))
+  const approvals = run.approvals ?? repositoryPreferences(root, io.env).approvals.value
   const next = !passed || committed ? null : approvals === 'spec-and-result' ? 'approve' : 'commit'
   const review = skillInvoker(io.env, root)('wl-review', run.slug)
   // A file that appeared after the last check, such as a temporary fixture left in the project's

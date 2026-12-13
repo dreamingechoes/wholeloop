@@ -3,12 +3,16 @@ import { homedir } from 'node:os'
 import { join, relative } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import { findHook, type HookName } from '../build/hooks.js'
+import { CONFIG_PATH, type Config, readConfig } from '../check/config.js'
 import { detectSession } from '../cli/session.js'
 import type { repositoryRule } from '../contracts/rules.js'
 import type { Value } from '../contracts/schema.js'
 import { RECORD, sha256 } from '../install/files.js'
 import { mainRoot } from '../shared/git.js'
+import { markdownHeadings } from '../shared/markdown-headings.js'
+import { commitClauses } from './commit.js'
 import { inside, repositoryEntries, repositoryFile } from './files.js'
+import { conflictsFor, resolveRules } from './order.js'
 
 export type RepositoryRule = Value<typeof repositoryRule>
 export const STEPS = ['plan', 'build', 'commit', 'pr', 'release'] as const
@@ -42,6 +46,21 @@ export function guidanceRules(root: string): RepositoryRule[] {
     })),
   ]
 }
+
+function orderedGuidance(root: string, env: NodeJS.ProcessEnv, onlyActive = true) {
+  const active = detectSession(env)?.client
+  const overrides = active ? (ADAPTERS[active]?.guidanceOverrides ?? []) : []
+  const rules = guidanceRules(root).filter(
+    (rule) => !onlyActive || !active || !rule.clients || rule.clients.includes(active),
+  )
+  return [
+    ...rules.filter(({ file }) => overrides.includes(file)),
+    ...rules.filter(({ file }) => !overrides.includes(file)),
+  ]
+}
+
+export const guidanceFile = (root: string, env: NodeJS.ProcessEnv) =>
+  orderedGuidance(root, env)[0]?.file ?? null
 
 export function repositorySkills(root: string, env: NodeJS.ProcessEnv): RepositoryRule[] {
   const context = { root, env, home: env.HOME || homedir() }
@@ -114,7 +133,7 @@ export function commitSources(root: string): RepositoryRule[] {
   return [...config, ...hooks]
 }
 
-function templates(root: string) {
+export function templates(root: string) {
   const direct = found(
     root,
     'template',
@@ -149,13 +168,89 @@ const ownership = (root: string) =>
   found(root, 'ownership', ['.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS'])
 
 export function repositoryRules(root: string, env: NodeJS.ProcessEnv): RepositoryRule[] {
+  const config = localConfig(root)
+  const settings: RepositoryRule[] =
+    config && ('branch' in config || 'approvals' in config)
+      ? [{ kind: 'guidance', file: CONFIG_PATH, name: 'settings' }]
+      : []
   return [
-    ...guidanceRules(root),
+    ...orderedGuidance(root, env, false),
     ...contributions(root),
+    ...settings,
     ...templates(root),
     ...commitSources(root),
     ...ownership(root),
     ...repositorySkills(root, env),
+  ]
+}
+
+export function ruleDocuments(root: string, env: NodeJS.ProcessEnv): RepositoryRule[] {
+  return [...orderedGuidance(root, env), ...contributions(root)]
+}
+
+function localConfig(root: string): Config | null {
+  try {
+    return readConfig(root)
+  } catch {
+    // The configuration command reports malformed configuration. Rules can still list sources.
+    return null
+  }
+}
+
+export function repositoryPreferences(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  config = localConfig(root),
+) {
+  const documents = ruleDocuments(root, env)
+  return resolveRules(
+    root,
+    env,
+    documents.map(({ file }) => file),
+    config,
+  )
+}
+
+export function repositoryConflicts(root: string, env: NodeJS.ProcessEnv, rules: RepositoryRule[]) {
+  const { conflicts } = repositoryPreferences(root, env)
+  const convention = rules.filter(({ kind }) => kind === 'commit convention')
+  const headers = ({ file }: RepositoryRule) =>
+    commitClauses(repositoryFile(root, file) ?? '').map(({ name, rule }) => ({
+      name,
+      file,
+      value: rule
+        .slice(1)
+        .map((part) => part?.replace(/[\s'"]/g, ''))
+        .filter(Boolean)
+        .join(', '),
+    }))
+  const [first, ...others] = convention
+  const otherHeaders = others.flatMap(headers)
+  const commitConflicts = first
+    ? headers(first).flatMap(({ name, ...chosen }) =>
+        conflictsFor(
+          name,
+          chosen,
+          otherHeaders
+            .filter((rule) => rule.name === name)
+            .map(({ file, value }) => ({ file, value })),
+        ),
+      )
+    : []
+  const [template, ...alternativeTemplates] = rules.filter(({ kind }) => kind === 'template')
+  const shape = ({ file }: RepositoryRule) => ({
+    file,
+    value:
+      markdownHeadings(repositoryFile(root, file) ?? '')
+        .map(({ title }) => title)
+        .join(', ') || 'no headings',
+  })
+  return [
+    ...conflicts,
+    ...commitConflicts,
+    ...(template
+      ? conflictsFor('pull request template', shape(template), alternativeTemplates.map(shape))
+      : []),
   ]
 }
 
@@ -204,14 +299,45 @@ export function rulesFor(root: string, env: NodeJS.ProcessEnv, step: RuleStep, d
   const applies = (rule: RepositoryRule) =>
     !active || !rule.clients || rule.clients.includes(active)
   const context = words(`${step} ${description}`)
-  const guidance = guidanceRules(root).filter(applies)
-  const overrides = active ? ADAPTERS[active]?.guidanceOverrides : undefined
-  const replacesShared = guidance.some(({ file }) => overrides?.includes(file))
+  const docs = ruleDocuments(root, env)
+  const { branch, approvals, cadence, conflicts } = resolveRules(
+    root,
+    env,
+    docs.map(({ file }) => file),
+    localConfig(root),
+  )
+  const used = [
+    ...(step === 'plan' || step === 'build'
+      ? [
+          { rule: 'branch', source: branch },
+          { rule: 'approvals', source: approvals },
+        ]
+      : []),
+    ...(step === 'commit' ? [{ rule: 'commit cadence', source: cadence }] : []),
+  ]
+  const conventions = step === 'commit' ? commitSources(root) : []
+  const [convention] = conventions.filter(({ kind }) => kind === 'commit convention')
+  const [template] = step === 'pr' ? templates(root) : []
+  const configured = used.filter(
+    ({ rule, source }) =>
+      source?.file === CONFIG_PATH && conflicts.some((conflict) => conflict.rule === rule),
+  )
+  const configRule: RepositoryRule[] = configured.length
+    ? [{ kind: 'guidance', file: CONFIG_PATH, applies: configured.map(({ rule }) => rule) }]
+    : []
   return [
-    ...guidance.filter(({ file }) => !replacesShared || file !== 'AGENTS.md'),
-    ...contributions(root).slice(0, 1),
-    ...(step === 'commit' ? commitSources(root) : []),
-    ...(step === 'pr' ? [...templates(root).slice(0, 1), ...ownership(root).slice(0, 1)] : []),
+    ...docs.map((source) => {
+      const selected = used
+        .filter((item) => item.source?.file === source.file)
+        .map(({ rule }) => rule)
+      return selected.length ? { ...source, applies: selected } : source
+    }),
+    ...configRule,
+    ...conventions.map((rule) =>
+      rule === convention ? { ...rule, applies: ['commit convention'] } : rule,
+    ),
+    ...(template ? [{ ...template, applies: ['pull request template'] }] : []),
+    ...(step === 'pr' ? ownership(root).slice(0, 1) : []),
     ...repositorySkills(root, env).filter((rule) => applies(rule) && matchesSkill(rule, context)),
   ]
 }
@@ -220,7 +346,13 @@ export const rulesPayload = (rules: RepositoryRule[]) => (rules.length ? { rules
 
 export function rulesLines(rules: RepositoryRule[]): string[] {
   if (!rules.length) return []
-  const paths = rules.map(({ file, kind, name }) => (kind === 'skill' ? `${name} (${file})` : file))
+  const paths = rules.map(({ file, kind, name, applies }) =>
+    kind === 'skill'
+      ? `${name} (${file})`
+      : applies?.length
+        ? `${file} (applied for ${applies.join(', ')})`
+        : file,
+  )
   const skills = rules.filter(({ kind }) => kind === 'skill').map(({ file }) => file)
   return [
     `Rules: ${paths.join(', ')}`,

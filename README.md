@@ -354,9 +354,39 @@ and descriptions are matched against the work. `wl build commit` checks conventi
 and static commitlint header rules before its hooks. The refusal quotes the declared rule.
 Hooks still run for policies the core cannot read as data.
 
+When rules disagree, use this order:
+
+1. **Guarantees.** The person's decisions and required approvals stand. A command commits
+   only the tree that passed, even if a guide says to skip the checks. Work stays in the files
+   for that step.
+2. **Repository rules.** Follow the order from `wl rules`. The active client's override, when
+   present, comes before shared guidance, then the contribution guides. For example, a guide
+   containing `` Branch pattern: `team/{slug}` `` wins over `branch` in `.wholeloop/config.json`.
+3. **Per-user preferences.** A personal branch pattern or approvals level fills a gap in the
+   repository's settings. Set it with `wl config set branch "mine/{slug}" --user` or use
+   `--user` with `approvals`.
+4. **Defaults.** With no branch rule or setting, use `{type}/{issue}-{slug}`.
+
+Use `` Approvals: `spec-and-result` `` in a guide to require review of both the spec and result.
+A guide can add an approval. Skipping one requires an explicit approvals preference from the
+person. Use `` Commit cadence: `single` `` or `` Commit cadence: `small` `` to describe how to
+group work. Every commit still needs the checks and approval that apply to it.
+
+`wl rules` and `wl doctor` report conflicting declarations and the source that takes precedence.
+`Rules:` marks the source applied to each decision. `wl config show` names the source of a
+repository-controlled setting, and `wl config set` points to the rule when it owns the value.
+
 `wl pr` uses the repository's template headings and puts unmatched content under **wholeloop**.
 Without a template it uses the usual description. It suggests reviewers from CODEOWNERS for
 the changed paths. The person chooses whom to ask.
+
+`wl lessons` suggests an owning file for a repository lesson. A commit message lesson goes to
+the commit guide, a check lesson to the documented checks, and building and reviewing lessons
+to the active guidance. A pull request lesson goes to the guide's pull request section, or to
+the template when it is the only source. Without a section for a commit or check lesson, the
+contribution guide or repository guidance is the starting point. `wl plan start --lesson <id>`
+names the file for the spec's Context and records it. After the adoption merges, builds read
+the file with their other rules and `wl lessons` follows whether the pattern recurs.
 
 ## Connecting project tools
 

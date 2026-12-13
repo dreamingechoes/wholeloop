@@ -320,6 +320,9 @@
               "items": {
                 "type": "string"
               }
+            },
+            "file": {
+              "type": "string"
             }
           },
           "required": ["id", "finding", "runs"],

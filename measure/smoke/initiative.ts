@@ -1,6 +1,7 @@
 // Exercise the initiative path without relying on a hosted repository, a flag service or a clock.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { RuleConflict } from '../../src/rules/order.js'
 import { readRun } from '../../src/state/store.js'
 import type { Fixture, SmokeTurn, Step } from './run.js'
 
@@ -21,6 +22,7 @@ export async function initiativeSmoke(
   fixture.wl('config', 'bind', 'flag.title-label', 'command', 'cat "$WL_SMOKE_FLAG"')
   fixture.wl('config', 'bind', 'metric.title-errors', 'command', 'printf "1\\n"')
   fixture.wl('config', 'set', 'approvals', 'spec')
+  fixture.wl('config', 'set', 'branch', 'settings/{slug}')
   mkdirSync(join(fixture.project, '.github'), { recursive: true })
   writeFileSync(
     join(fixture.project, '.github', 'pull_request_template.md'),
@@ -28,9 +30,19 @@ export async function initiativeSmoke(
   )
   writeFileSync(
     join(fixture.project, 'CONTRIBUTING.md'),
-    'Use the pull request template and include the result of the repository checks.\n',
+    'Branch pattern: `team/{slug}`\n\nUse the pull request template and include the result of the repository checks.\n',
   )
   fixture.saveSetup()
+  const { conflicts }: { conflicts?: RuleConflict[] } = JSON.parse(fixture.wl('rules', '--json'))
+  if (
+    !conflicts?.some(
+      ({ rule, chosen, other }) =>
+        rule === 'branch' &&
+        chosen.file === 'CONTRIBUTING.md' &&
+        other.file === '.wholeloop/config.json',
+    )
+  )
+    throw new SmokeStop('Initiative setup: the branch rule conflict was not reported.')
 
   const first = SLICES[0]
   const last = SLICES[1]
@@ -76,6 +88,8 @@ export async function initiativeSmoke(
     const step = steps.at(-1)
     if (step) step.chained = chained
     if (!chained) throw new SmokeStop(`${slug}: slice approval did not reach a draft pull request.`)
+    if (built.branch !== `team/${slug}`)
+      throw new SmokeStop(`${slug}: the build did not use the contribution guide's branch pattern.`)
     const body = fixture.pullRequest().body
     if (
       !/^## Summary\n\n\S/m.test(body) ||
@@ -87,7 +101,10 @@ export async function initiativeSmoke(
     steps.push({
       name: `Script the merge of ${slug}`,
       phase: 'in review',
-      actions: ['Verified the team template and merged the build into the local origin.'],
+      actions: [
+        `Verified branch team/${slug} against the contribution guide.`,
+        'Verified the team template and merged the build into the local origin.',
+      ],
     })
     if (slug === first) {
       await turn(
