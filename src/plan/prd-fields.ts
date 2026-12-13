@@ -32,6 +32,7 @@ export interface Rollout {
 export interface LaunchAudience {
   audience: string
   channel: string
+  message?: string
 }
 
 export const notApplicable = (text: string) => /^N\/A\s+—\s+\S.*$/i.test(text.trim())
@@ -136,9 +137,16 @@ export function readPrdFields(sections: ReadonlyMap<string, string>) {
     }
   }
   const flags: Rollout | null = rollout ? parseRollout(rollout, problems) : null
+  const launchColumns = /\|\s*Message\s*\|?\s*$/i.test(launch.trim().split('\n')[0] ?? '')
+    ? [...LAUNCH_COLUMNS, 'Message']
+    : LAUNCH_COLUMNS
   const audiences: LaunchAudience[] = launch
-    ? tableRows(launch, LAUNCH_COLUMNS, LAUNCH, problems).map(
-        ({ row: [audience = '', channel = ''] }) => ({ audience, channel }),
+    ? tableRows(launch, launchColumns, LAUNCH, problems).map(
+        ({ row: [audience = '', channel = '', message] }) => ({
+          audience,
+          channel,
+          ...(message ? { message } : {}),
+        }),
       )
     : []
   return { metrics, rollout: flags, launch: audiences, problems }

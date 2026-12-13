@@ -1,0 +1,356 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/rollout@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/rollout@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "rollout": {
+      "type": "object",
+      "properties": {
+        "flag": {
+          "type": "string"
+        },
+        "step": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "exposure": {
+          "type": "object",
+          "properties": {
+            "percent": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "evidence": {
+              "enum": ["observed", "declared by the person", "unavailable"]
+            },
+            "channel": {
+              "enum": ["command", "client-tool", "person"]
+            },
+            "detail": {
+              "type": "string"
+            },
+            "call": {
+              "type": "object",
+              "properties": {
+                "session": {
+                  "type": "object",
+                  "properties": {
+                    "client": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["client", "id"],
+                  "additionalProperties": false
+                },
+                "id": {
+                  "type": "string"
+                },
+                "excerpt": {
+                  "type": "string"
+                }
+              },
+              "required": ["session", "id"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["percent", "evidence", "channel"],
+          "additionalProperties": false
+        },
+        "criteria": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": ["entry", "exit", "rollback", "guardrail"]
+              },
+              "text": {
+                "type": "string"
+              },
+              "met": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "value": {
+                "type": "string"
+              },
+              "evidence": {
+                "enum": ["observed", "declared by the person", "unavailable"]
+              }
+            },
+            "required": ["kind", "text", "met", "evidence"],
+            "additionalProperties": false
+          }
+        },
+        "due": {
+          "enum": ["observe", "decide", "apply", "complete"]
+        },
+        "pending": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "decision": {
+                  "enum": ["widen", "rollback"]
+                },
+                "note": {
+                  "type": "string"
+                },
+                "percent": {
+                  "type": "number"
+                },
+                "step": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "change": {
+                  "type": "string"
+                },
+                "messages": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "audience": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "type": "string"
+                      },
+                      "skill": {
+                        "type": "string"
+                      },
+                      "evidence": {
+                        "const": "prepared"
+                      }
+                    },
+                    "required": ["audience", "text", "evidence"],
+                    "additionalProperties": false
+                  }
+                },
+                "evidence": {
+                  "const": "prepared"
+                }
+              },
+              "required": [
+                "id",
+                "decision",
+                "note",
+                "percent",
+                "step",
+                "change",
+                "messages",
+                "evidence"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decision": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "decision": {
+                  "enum": ["widen", "hold", "rollback"]
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": ["decision", "note"],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "step": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "decision": {
+                "enum": ["widen", "rollback"]
+              },
+              "at": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "exposure": {
+                "type": "object",
+                "properties": {
+                  "percent": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "evidence": {
+                    "enum": ["observed", "declared by the person", "unavailable"]
+                  },
+                  "channel": {
+                    "enum": ["command", "client-tool", "person"]
+                  },
+                  "detail": {
+                    "type": "string"
+                  },
+                  "call": {
+                    "type": "object",
+                    "properties": {
+                      "session": {
+                        "type": "object",
+                        "properties": {
+                          "client": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["client", "id"],
+                        "additionalProperties": false
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "excerpt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["session", "id"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["percent", "evidence", "channel"],
+                "additionalProperties": false
+              },
+              "messages": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "audience": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "skill": {
+                      "type": "string"
+                    },
+                    "evidence": {
+                      "const": "prepared"
+                    }
+                  },
+                  "required": ["audience", "text", "evidence"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["id", "step", "decision", "at", "note", "exposure", "messages"],
+            "additionalProperties": false
+          }
+        },
+        "sent": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "activity": {
+                "type": "string"
+              },
+              "audience": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "evidence": {
+                "const": "declared by the person"
+              }
+            },
+            "required": ["activity", "audience", "note", "evidence"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "flag",
+        "step",
+        "exposure",
+        "criteria",
+        "due",
+        "pending",
+        "decision",
+        "steps",
+        "sent"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": ["schema", "run", "slug", "rollout"],
+  "additionalProperties": false
+}

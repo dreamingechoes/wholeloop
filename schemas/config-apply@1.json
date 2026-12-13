@@ -38,6 +38,9 @@
             },
             "required": ["args", "value"],
             "additionalProperties": false
+          },
+          "change": {
+            "type": "string"
           }
         },
         "required": ["point", "channel", "source"],
@@ -70,6 +73,9 @@
             },
             "required": ["args", "value"],
             "additionalProperties": false
+          },
+          "change": {
+            "type": "string"
           }
         },
         "required": ["point", "channel", "source"],

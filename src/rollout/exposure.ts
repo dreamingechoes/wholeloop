@@ -1,0 +1,97 @@
+// Flag reads can observe production. Their separate change templates are only rendered as text.
+import { CliError, EXIT } from '../cli/errors.js'
+import type { exposure } from '../contracts/rollout.js'
+import type { Value } from '../contracts/schema.js'
+import { type Binding, isToolBinding } from '../integrations/bindings.js'
+import { readTool, toolKey } from '../integrations/read-tool.js'
+import { metricValue } from '../metrics/value.js'
+import { withFailureOutput } from '../shared/evidence.js'
+import { requireHeard } from '../shared/heard.js'
+import { runCommand } from '../shared/process.js'
+import type { RunEvent } from '../state/events.js'
+
+export type Exposure = Value<typeof exposure>
+export const unknownExposure = (detail = 'Ask the person for the flag exposure.'): Exposure => ({
+  percent: null,
+  channel: 'person',
+  evidence: 'unavailable',
+  detail,
+})
+
+export function percentOf(text: string | undefined): number | null {
+  const reading = text === undefined ? null : metricValue(text)
+  return reading &&
+    (!reading.unit || reading.unit === '%') &&
+    reading.value >= 0 &&
+    reading.value <= 100
+    ? reading.value
+    : null
+}
+
+type ReadScope = { root: string; store: string; run: { id: string } }
+export async function readExposure(
+  scope: ReadScope,
+  binding: Binding | undefined,
+  history: RunEvent[],
+  env: NodeJS.ProcessEnv,
+  purpose: string,
+  declared?: number,
+): Promise<Exposure> {
+  const { root } = scope
+  if (binding?.channel === 'command') {
+    if (declared !== undefined)
+      throw new CliError(
+        'A command reads this flag.',
+        EXIT.refused,
+        'repeat without --exposure to read it back.',
+      )
+    const result = await runCommand(binding.source, {
+      cwd: root,
+      env: { ...env, NO_COLOR: '1', CI: '1' },
+      timeoutMs: 120000,
+    })
+    if (result.timedOut || result.exitCode !== 0)
+      return {
+        channel: 'command',
+        percent: null,
+        evidence: 'unavailable',
+        detail: withFailureOutput(
+          result.timedOut ? 'command timed out' : `command exited ${result.exitCode}`,
+          result.output,
+        ),
+      }
+    const percent = percentOf(result.output.trimEnd().split('\n').at(-1))
+    return { channel: 'command', percent, evidence: percent === null ? 'unavailable' : 'observed' }
+  }
+  if (binding && isToolBinding(binding)) {
+    const reading = readTool(scope, binding, toolKey(binding, purpose), env, history)
+    if (reading) {
+      if (declared !== undefined)
+        throw new CliError(
+          'A client tool reads this flag.',
+          EXIT.refused,
+          'repeat without --exposure to read it back.',
+        )
+      const percent = percentOf(
+        reading.value ? `${reading.value.value}${reading.value.unit ?? ''}` : undefined,
+      )
+      return {
+        channel: 'client-tool',
+        percent,
+        evidence: percent === null ? 'unavailable' : 'observed',
+        call: reading.call,
+      }
+    }
+  }
+  if (declared === undefined)
+    return unknownExposure(binding?.channel === 'person' ? binding.source : undefined)
+  requireHeard(history, root, env)
+  return { percent: declared, channel: 'person', evidence: 'declared by the person' }
+}
+
+export function flagChange(flag: string, percent: number, binding: Binding | undefined): string {
+  const template = binding?.change ?? 'In the flag dashboard, set {flag} to {percent}%.'
+  return template
+    .replaceAll('{flag}', flag.slice('flag.'.length))
+    .replaceAll('{percent}', String(percent))
+}

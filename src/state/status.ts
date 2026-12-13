@@ -11,6 +11,7 @@ import { missingSessionAdapter } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { initiativeComplete, needs, problemDone, sliceOf, sliceRuns } from '../plan/initiative.js'
 import { conflictingRuns } from '../pr/conflicts.js'
+import { rolloutLine } from '../rollout/state.js'
 import { count } from '../shared/count.js'
 import { mainRoot } from '../shared/git.js'
 import { leftoverWorktrees, statusLeftoverLine } from './leftover-worktrees.js'
@@ -123,10 +124,15 @@ export function describe(
   runs: readonly RunState[] = [],
   invoke: SkillInvoker = defaultSkillInvoker,
 ): string {
-  if (run.kind === 'initiative' && run.phase !== 'dropped') return describeInitiative(run, runs)
+  const rollout = rolloutLine(run)
+  if (run.kind === 'initiative' && run.phase !== 'dropped') {
+    const initiative = describeInitiative(run, runs)
+    return rollout ? `${initiative}; rollout ${rollout}` : initiative
+  }
   if (run.kind === 'problem') return describeProblem(run, runs)
   if (run.kind === 'question') return describeQuestion(run, runs)
-  const text = describeChange(run, runs, invoke)
+  const change = describeChange(run, runs, invoke)
+  const text = rollout ? `${change}; rollout ${rollout}` : change
   const slice = sliceOf(run as RunState, runs)
   // Planning and approved lines already name the slice through afterNote.
   return slice && run.phase !== 'planning' && run.phase !== 'approved'

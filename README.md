@@ -446,6 +446,38 @@ binding names the production origin in its arguments so `wl` can substitute the 
 `codemode: false` on a server that supplies observed values. This makes its calls direct and
 the client records each tool's own result.
 
+## Releasing in steps
+
+An approved Rollout section names its flag and the ordered exposure steps. Entry and exit
+criteria and rollback rules can refer to a measurement with `checked by metric "<name>"
+<target>`. Use `always` for an unconditional criterion and `none` when there is no rollback
+trigger. Qualitative criteria are checked by the person and recorded with their decision.
+
+An approved Launch section names its audiences and channels. Add a `Message` column to supply
+the first drafts. `wl build finish` writes `launch.md` beside the spec. The pull request
+carries the drafts and a **Before release** checklist covering first exposure, messages and
+manual Success checks. The reviewer can edit them there. `wl release` reads the merged text
+and reports unchecked boxes.
+
+```sh
+wl config bind flag.checkout command "bin/read-exposure checkout" --change "Set {flag} to {percent}% in the flag dashboard"
+wl rollout <slug>
+wl rollout <slug> --decision widen --note "<why>"
+wl rollout <slug> --applied
+```
+
+A flag reader returns a percentage, with an optional percent sign. A client-tool reader
+uses the same options as a metric. The change template is printed for the person, who applies
+it and sends the drafts. Widening requires the planned entry and exit criteria and guardrails
+to be met. `hold` records the person's reason, and `rollback` prepares exposure of 0%. A step
+advances when `--applied` reads the prepared exposure back. If the person reads the flag, add
+`--exposure <percent>` to give the value.
+
+Record a delivered draft with `wl rollout <slug> --sent <audience> --note "<where and when>"`.
+A binding for `comms.<audience>` can name a repository skill that helps prepare the draft.
+`wl status`, `wl next` and the release notes show the recorded rollout. Use the initiative
+slug for a rollout shared by its slices, after the slices merge.
+
 ## Review
 
 The person can ask for an independent review of a build with `/wl-review <slug>` in a new

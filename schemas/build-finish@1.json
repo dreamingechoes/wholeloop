@@ -223,6 +223,9 @@
         "required": ["sha", "subject"],
         "additionalProperties": false
       }
+    },
+    "launchFile": {
+      "type": "string"
     }
   },
   "required": [

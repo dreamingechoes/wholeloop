@@ -1,0 +1,354 @@
+// Rollout prepares what the person will do. Only an observed or declared read-back advances it.
+import { loadRun } from '../build/context.js'
+import { parse } from '../cli/args.js'
+import type { Command } from '../cli/commands.js'
+import { CliError, EXIT, usageError } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
+import { printJson } from '../cli/output.js'
+import { type Binding, resolveBindings } from '../integrations/bindings.js'
+import { readMetrics } from '../metrics/read.js'
+import { initiativeComplete } from '../plan/initiative.js'
+import { readPrdFields } from '../plan/prd-fields.js'
+import { draftFor, releasePlan } from '../release/launch.js'
+import { writeReleaseSection } from '../release/sections.js'
+import { requireHeard } from '../shared/heard.js'
+import type { RunEvent } from '../state/events.js'
+import { listRuns } from '../state/runs.js'
+import { appendEvent, newRunId, readRun } from '../state/store.js'
+import { criteriaFor, preventsWidening } from './criteria.js'
+import { flagChange, percentOf, readExposure } from './exposure.js'
+import { ROLLOUT_NOTES, rolloutNotes } from './notes.js'
+import {
+  type PendingRollout,
+  type RolloutDecision,
+  type RolloutState,
+  rolloutDue,
+  rolloutLine,
+  startingRollout,
+  stepNumbers,
+} from './state.js'
+
+const USAGE =
+  'wl rollout <slug> [--exposure <percent> | --decision widen|hold|rollback --note "<why>" | --applied [--exposure <percent>] | --sent <audience> --note "<where and when>"] [--json]'
+const DECISIONS: readonly string[] = ['widen', 'hold', 'rollback']
+const MEASUREMENT_EVENTS = new Set<RunEvent['type']>([
+  'metric.defined',
+  'metric.tool-defined',
+  'metric.read',
+  'metric.tool-read',
+])
+
+function response(io: Io, slug: string, run: string, state: RolloutState, json?: boolean) {
+  if (json) printJson(io, 'wholeloop/rollout@1', { run, slug, rollout: state })
+  else
+    io.out(
+      [
+        `Rollout: ${rolloutLine({ rollout: state })} (${state.exposure.evidence}).`,
+        ...(state.exposure.detail ? [state.exposure.detail] : []),
+        ...state.criteria.map(
+          ({ kind, text, met, evidence, value }) =>
+            `- ${kind}: ${text} · ${met === null ? 'unverified' : met ? 'met' : 'not met'}${value ? ` (${value})` : ''} (${evidence})`,
+        ),
+        ...(state.decision
+          ? [`Decision: ${state.decision.decision} · ${state.decision.note}`]
+          : []),
+        ...(state.pending
+          ? [
+              `Prepared change: ${state.pending.change}`,
+              ...state.pending.messages.flatMap(({ audience, text, skill }) => [
+                `Draft for ${audience}${skill ? ` (prepare with ${skill})` : ''}:`,
+                text,
+              ]),
+              `Next: run wl rollout ${slug} --applied after the person applies the change.`,
+            ]
+          : state.due === 'observe' && state.exposure.channel === 'person'
+            ? [
+                `Next: ask the person for the exposure, then run wl rollout ${slug} --exposure <percent>.`,
+              ]
+            : []),
+        ...state.sent.map(
+          ({ audience, note, evidence }) => `Sent to ${audience}: ${note} (${evidence}).`,
+        ),
+      ].join('\n'),
+    )
+  return EXIT.ok
+}
+
+type Scope = ReturnType<typeof loadRun>
+
+function messagesFor(
+  scope: Scope,
+  plan: ReturnType<typeof releasePlan>,
+  bindings: Binding[],
+  percent: number,
+) {
+  const { root, store, run } = scope
+  const notes =
+    run.launch?.notes ??
+    (run.kind === 'initiative'
+      ? listRuns(store, { repo: root }).find(
+          ({ partOf, launch }) => partOf?.run === run.id && launch?.notes,
+        )?.launch?.notes
+      : null)
+  return plan.launch.flatMap(({ audience, channel, message }) => {
+    const target = bindings.find(({ point }) => point === `comms.${audience}`)
+    if (target?.channel === 'none') return []
+    const hasPercent = (text: string) => text.includes('{percent}')
+    const draft =
+      draftFor(notes, audience) ?? message ?? plan.spec.sections.get('Goal') ?? plan.spec.title
+    const text = `${draft.replaceAll('{flag}', plan.rollout?.flag ?? '').replaceAll('{percent}', String(percent))}${
+      hasPercent(draft) ? '' : `\n\n${plan.rollout?.flag ?? 'Flag'} exposure: ${percent}%.`
+    }${target?.channel === 'person' && target.source !== channel ? `\n\nChannel: ${target.source}.` : ''}`
+    return {
+      audience,
+      text,
+      evidence: 'prepared' as const,
+      ...(target?.channel === 'repository-skill' ? { skill: target.source } : {}),
+    }
+  })
+}
+
+export const rolloutCommand: Command = {
+  summary: 'Read flag exposure and prepare the next rollout step',
+  usage: [USAGE],
+  async run(args, io) {
+    const {
+      values,
+      positionals: [slug, ...extra],
+    } = parse(
+      args,
+      {
+        decision: { type: 'string' },
+        note: { type: 'string' },
+        applied: { type: 'boolean' },
+        exposure: { type: 'string' },
+        sent: { type: 'string' },
+        json: { type: 'boolean' },
+      },
+      USAGE,
+      true,
+    )
+    const note = values.note?.trim()
+    const decision = values.decision as RolloutDecision | undefined
+    const declared = percentOf(values.exposure)
+    if (
+      extra.length ||
+      (decision !== undefined && !DECISIONS.includes(decision)) ||
+      (values.exposure !== undefined && declared === null) ||
+      [decision !== undefined, values.applied === true, values.sent !== undefined].filter(Boolean)
+        .length > 1 ||
+      Boolean(decision || values.sent) !== Boolean(note) ||
+      ((decision || values.sent) && declared !== null)
+    )
+      throw usageError(
+        'Choose one rollout action, give its note when needed, and use exposure between 0 and 100.',
+        USAGE,
+      )
+    const context = loadRun(io, slug, USAGE)
+    const { root, store, run } = context
+    const plan = releasePlan(context)
+    const rollout = plan.rollout
+    if (!rollout)
+      throw new CliError(
+        'The approved plan has no rollout.',
+        EXIT.refused,
+        'read the rollout section of the approved plan.',
+      )
+    if (plan.inherited && run.partOf)
+      throw new CliError(
+        `The rollout belongs to ${run.partOf.slug}.`,
+        EXIT.refused,
+        `run wl rollout ${run.partOf.slug}.`,
+      )
+    if (
+      !run.merge &&
+      !(run.kind === 'initiative' && initiativeComplete(run, listRuns(store, { repo: root })))
+    )
+      throw new CliError(
+        'The rollout starts after the change merges.',
+        EXIT.refused,
+        run.kind === 'initiative'
+          ? 'record the merges of the initiative slices.'
+          : `run wl release ${run.slug} after merging.`,
+      )
+    const state = run.rollout ?? startingRollout(rollout.flag)
+    const history = readRun(store, run.id)
+    const bindings = resolveBindings(root, store)
+    const binding = bindings.find(({ point }) => point === rollout.flag)
+
+    const record = (next: RolloutState) => {
+      const current = readRun(store, run.id).filter(({ type }) => type === 'rollout.updated').length
+      if (current !== history.filter(({ type }) => type === 'rollout.updated').length)
+        throw new CliError(
+          'The recorded rollout changed while reading it.',
+          EXIT.refused,
+          `run wl rollout ${run.slug} again.`,
+        )
+      appendEvent(store, run.id, root, { type: 'rollout.updated', rollout: next })
+      writeReleaseSection(
+        store,
+        run.id,
+        plan.spec.title || run.slug,
+        ROLLOUT_NOTES,
+        rolloutNotes(next),
+      )
+    }
+    const finish = (next: RolloutState) => {
+      record(next)
+      return response(io, run.slug, run.id, next, values.json)
+    }
+
+    if (decision || values.sent)
+      requireHeard(
+        history.filter(({ type }) => !MEASUREMENT_EVENTS.has(type)),
+        root,
+        io.env,
+      )
+
+    if (values.sent !== undefined) {
+      const action = state.pending ?? state.steps.at(-1)
+      const activity = action?.id ?? 'release'
+      const audience = values.sent
+      const known =
+        action?.messages.some((message) => message.audience === audience) ??
+        plan.launch.some((item) => item.audience === audience)
+      if (!known || !note)
+        throw new CliError(
+          `No prepared message for ${audience}.`,
+          EXIT.refused,
+          'choose an audience from the release or rollout drafts.',
+        )
+      const sent = { activity, audience, note, evidence: 'declared by the person' as const }
+      return finish({
+        ...state,
+        sent: [
+          ...state.sent.filter((item) => item.activity !== activity || item.audience !== audience),
+          sent,
+        ],
+      })
+    }
+
+    if (values.applied) {
+      const pending = state.pending
+      if (!pending)
+        throw new CliError(
+          'No rollout change is prepared.',
+          EXIT.refused,
+          `run wl rollout ${run.slug} first.`,
+        )
+      const exposure = await readExposure(
+        context,
+        binding,
+        history,
+        io.env,
+        pending.id,
+        declared ?? undefined,
+      )
+      if (exposure.percent !== pending.percent)
+        throw new CliError(
+          `The prepared step needs ${pending.percent}%, and the read-back was ${exposure.percent === null ? 'unavailable' : `${exposure.percent}%`}.`,
+          EXIT.refused,
+          exposure.channel === 'person'
+            ? `ask the person to confirm the flag setting, then run wl rollout ${run.slug} --applied --exposure <percent>.`
+            : `confirm the flag setting and run wl rollout ${run.slug} --applied again.`,
+        )
+      const steps = [
+        ...state.steps,
+        {
+          id: pending.id,
+          step: pending.step,
+          decision: pending.decision,
+          at: new Date().toISOString(),
+          note: pending.note,
+          exposure,
+          messages: pending.messages,
+        },
+      ]
+      const step = pending.step
+      const next = { ...state, exposure, pending: null, step, steps, criteria: [] }
+      return finish({ ...next, due: rolloutDue(next, stepNumbers(rollout, exposure.percent).next) })
+    }
+
+    if (decision === 'hold' && note) return finish({ ...state, decision: { decision, note } })
+    if (decision === 'widen' && state.pending)
+      throw new CliError(
+        'A change is already prepared.',
+        EXIT.refused,
+        `read it back with wl rollout ${run.slug} --applied.`,
+      )
+
+    const prepare = (
+      current: RolloutState,
+      action: 'widen' | 'rollback',
+      why: string,
+      percent: number,
+      step: number | null,
+    ) => {
+      const pending: PendingRollout = {
+        id: newRunId('rollout'),
+        step,
+        decision: action,
+        note: why,
+        percent,
+        change: flagChange(rollout.flag, percent, binding),
+        messages: messagesFor(context, plan, bindings, percent),
+        evidence: 'prepared',
+      }
+      return finish({
+        ...current,
+        due: 'apply',
+        pending,
+        decision: { decision: action, note: why },
+      })
+    }
+    if (decision === 'rollback' && note) return prepare(state, decision, note, 0, null)
+    if (state.pending) return response(io, run.slug, run.id, state, values.json)
+
+    const purpose = `${decision === 'widen' ? 'widen' : 'observe'}:${state.steps.at(-1)?.id ?? 'start'}`
+    const reading = await readExposure(
+      context,
+      binding,
+      history,
+      io.env,
+      purpose,
+      declared ?? undefined,
+    )
+    const exposure =
+      reading.channel === 'person' &&
+      reading.percent === null &&
+      state.exposure.channel === 'person' &&
+      state.exposure.percent !== null
+        ? state.exposure
+        : reading
+    const { step, next } = stepNumbers(rollout, exposure.percent)
+    const measurements = readPrdFields(plan.spec.sections).metrics
+    const metrics =
+      exposure.percent === null
+        ? []
+        : await readMetrics(context, {
+            when: 'current',
+            period: `rollout:${purpose}`,
+            cwd: root,
+            env: io.env,
+          })
+    const criteria = criteriaFor(rollout, step, next, metrics, measurements, decision === 'widen')
+    const seen = { ...state, step, exposure, criteria }
+    if (decision === 'widen' && note) {
+      const target = next === null ? undefined : rollout.steps[next - 1]
+      const failed = preventsWidening(criteria)
+      if (!target || exposure.percent === null || failed.length) {
+        record({ ...seen, due: rolloutDue(seen, next) })
+        const reason = !target
+          ? 'Exposure does not have a next approved step.'
+          : failed.map(({ kind, text }) => `${kind}: ${text}`).join(', ')
+        throw new CliError(
+          `Cannot widen. ${reason}`,
+          EXIT.refused,
+          `review the recorded exposure and criteria with wl rollout ${run.slug}.`,
+        )
+      }
+      return prepare(seen, decision, note, target.exposure, next)
+    }
+    return finish({ ...seen, due: rolloutDue(seen, next) })
+  },
+}

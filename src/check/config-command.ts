@@ -38,7 +38,7 @@ import {
 const ADD_CHECK = 'wl config add-check <name> "<command>" [--replace] [--json]'
 const SET = `wl config set <${SETTING_KEYS.join('|')}> <value> [--json]`
 const SHOW = 'wl config show [--json]'
-const BIND = `wl config bind <point> <channel> ["<source>"] [--args '<json>' --value "<path>"] [--user] [--json]`
+const BIND = `wl config bind <point> <channel> ["<source>"] [--args '<json>' --value "<path>"] [--change "<template>"] [--user] [--json]`
 
 function current(root: string): Config | null {
   try {
@@ -102,8 +102,8 @@ function show(
         ? [
             'Bindings:',
             ...bindings.map(
-              ({ point, channel, source }) =>
-                `  ${point}: ${channel}${source ? ` · ${source}` : ''}`,
+              ({ point, channel, source, change }) =>
+                `  ${point}: ${channel}${source ? ` · ${source}` : ''}${change ? ` · prepares ${change}` : ''}`,
             ),
             ...unbound.map((point) => `  ${point}: unbound`),
           ]
@@ -124,6 +124,7 @@ function bind(args: string[], io: Io): number {
       user: { type: 'boolean' },
       args: { type: 'string' },
       value: { type: 'string' },
+      change: { type: 'string' },
     },
     BIND,
     true,
@@ -134,7 +135,7 @@ function bind(args: string[], io: Io): number {
     values.args !== undefined || values.value !== undefined
       ? { args: values.args ?? '', value: values.value ?? '' }
       : undefined
-  const binding = bindingFor(point, channel, source, tool)
+  const binding = bindingFor(point, channel, source, tool, values.change)
   if (typeof binding === 'string') throw usageError(binding, BIND)
   if (values.user) {
     const store = storeRoot(io.env)

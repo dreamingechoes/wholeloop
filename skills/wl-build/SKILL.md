@@ -60,12 +60,12 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
    `wl build commit <slug> --message "<type>(<scope>): <description>" --why "<paragraph>"`
 
-   With `Approvals: spec` or `none`, run `wl pr <slug>`. Otherwise offer it, with `--ready` if asked.
+   If finish prints a launch file, review its drafts with the person. With `Approvals: spec` or `none`, run `wl pr <slug>`. Otherwise offer it, with `--ready` if asked.
    Show the PR, then run `wl learn <slug> --rehearse` when it has Success checks. For a requested client-tool reading, make the exact call `wl` prints, then retry its command.
    Before-change Success failures may be expected. Read the output for a broken check. Let rehearsal wait, show failed spec lines, then after approval edit, run `wl plan approve <slug>` and rehearse again. Give the rehearsal result and end with the line `wl` quoted when it gives one.
    Relay any `wl next` output that `wl pr` points to, and offer `wl-review` in a new session.
 
-Once the person merges the pull request, `wl release <slug>` records the merge and prints the notes. Pass on all cleanup commands and its `Next:` line. Leave post-release checks to learn.
+Once the person merges the pull request, `wl release <slug>` records the merge and prints the notes. Pass on the approved launch text, unticked items, cleanup commands and its `Next:` line.
 Run `wl clean <slug>` only when the person asks to clean up. Ask before adding `--discard`.
 
 To follow up a committed build, such as after a review, run `wl build start <slug>` again: it

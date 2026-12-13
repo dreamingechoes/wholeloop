@@ -20,14 +20,23 @@ export function bindingFor(
   channel: string,
   source: string,
   tool?: ToolReading,
+  change?: string,
 ): Binding | string {
   const match = /^(metric|flag|comms)\.(.+)$/.exec(point)
   if (!(FILE_POINTS as readonly string[]).includes(point) && !NAME.test(match?.[2] ?? ''))
     return 'Use an integration point such as metric.signup-rate, flag.checkout or prd.import.'
+  if (
+    change !== undefined &&
+    (match?.[1] !== 'flag' || !change.includes('{flag}') || !change.includes('{percent}'))
+  )
+    return 'A flag change template needs {flag} and {percent}.'
+  const template = change === undefined ? {} : { change: change.trim() }
   if (channel === 'tool') channel = 'client-tool'
   if (tool && channel !== 'client-tool') return '--args and --value belong to the tool channel.'
   if (channel === 'none')
-    return source.trim() ? 'The none channel takes no source.' : { point, channel, source: '' }
+    return source.trim()
+      ? 'The none channel takes no source.'
+      : { point, channel, source: '', ...template }
   if (
     channel !== 'command' &&
     channel !== 'person' &&
@@ -46,9 +55,10 @@ export function bindingFor(
       channel,
       source: source.trim(),
       tool: { args: JSON.stringify(args), value: tool.value },
+      ...template,
     }
   }
-  return { point, channel, source: source.trim() }
+  return { point, channel, source: source.trim(), ...template }
 }
 
 export function bindingsIn(config: Config | null): Binding[] {
@@ -67,6 +77,11 @@ export function bindingsIn(config: Config | null): Binding[] {
             args: typeof entry?.tool?.args === 'string' ? entry.tool.args : '',
             value: typeof entry?.tool?.value === 'string' ? entry.tool.value : '',
           },
+      entry?.change === undefined
+        ? undefined
+        : typeof entry.change === 'string'
+          ? entry.change
+          : '',
     )
     if (typeof binding === 'string') throw new Error(`${point}: ${binding}`)
     return binding

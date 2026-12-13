@@ -1,11 +1,14 @@
 // Release notes built only from what wl recorded (#89): the why, the goal, what was verified and
 // what the reviewer confirmed in the pull request (#98), never a summary written from memory.
 // Pure, so the text is tested.
+
 import type { Commit } from '../build/changes.js'
 import { type SliceOf, sliceLine } from '../plan/initiative.js'
 import type { Spec } from '../plan/spec.js'
+import { ROLLOUT_NOTES, rolloutNotes } from '../rollout/notes.js'
 import { unwrap } from '../shared/text.js'
 import type { RunState } from '../state/project.js'
+import { launchLines, type ReleaseLaunch } from './launch.js'
 import { type Confirmation, readableEvidence, verifiedLines } from './review.js'
 
 export interface ReleaseInput {
@@ -15,6 +18,7 @@ export interface ReleaseInput {
   url: string
   merge: { commit: string; at: string }
   followUps: Commit[]
+  launch?: ReleaseLaunch | null
   /** The released change this one iterates on or removes (#97), as its own notes named it. */
   earlier?: { title: string; commit: string | null; decision: 'iterate' | 'remove' } | null
   /** The reviewer's boxes for the criteria wl did not verify; without them none is confirmed. */
@@ -30,10 +34,12 @@ export function releaseNotes({
   url,
   merge,
   followUps,
+  launch,
   earlier,
   reviewed = [],
   slice = null,
 }: ReleaseInput): string {
+  const steps = rolloutNotes(run.rollout)
   const criteria = run.lastCheck?.criteria ?? []
   const verified = verifiedLines(criteria)
   const open = criteria.filter((criterion) => criterion.status !== 'passed')
@@ -87,5 +93,7 @@ export function releaseNotes({
       : []),
     `Approvals: ${run.approvals ?? 'spec-and-result'}. Verify: ${run.verify ?? 'standard'}.`,
     '',
+    ...launchLines(launch),
+    ...(steps.length ? [`## ${ROLLOUT_NOTES}`, '', ...steps, ''] : []),
   ].join('\n')
 }

@@ -6,6 +6,7 @@ import type { Commit, FileChange } from '../build/changes.js'
 import { formatCriteria } from '../build/criteria.js'
 import { checkedByPerson, criterionLines, parseCriterion } from '../plan/criteria.js'
 import { type Spec, SUCCESS } from '../plan/spec.js'
+import { launchLines, type ReleaseLaunch } from '../release/launch.js'
 import { unwrap } from '../shared/text.js'
 import type { RehearsalResult } from '../state/events.js'
 import type { RunState } from '../state/project.js'
@@ -25,6 +26,7 @@ export interface PullRequest {
   /** Follow-up commits after the first build commit, oldest first (#76, #82). */
   followUps?: Commit[]
   beforeChange?: RehearsalResult[]
+  launch?: ReleaseLaunch | null
 }
 
 const STATUS: Record<string, string> = {
@@ -172,6 +174,7 @@ export function pullRequestBody({
   shared = [],
   followUps = [],
   beforeChange,
+  launch,
 }: PullRequest): string {
   const checks = run.lastCheck?.checks ?? []
   const differences = spec.sections.get(DIFFERENCES)?.trim()
@@ -211,6 +214,7 @@ export function pullRequestBody({
           '',
         ]
       : []),
+    ...launchLines(launch),
     ...(followUps.length
       ? [
           '## Follow-ups',

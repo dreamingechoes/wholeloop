@@ -1,7 +1,9 @@
 // Public CLI contracts describe the values at the wire boundary (#311). Command and projection
 // types may evolve internally, but an existing schema keeps the meanings already published.
+
 import { integrationBinding, recipeProposal } from './integrations.js'
 import { metricBinding, metricReport, toolMetricReport } from './metrics.js'
+import { releaseLaunch, rollout } from './rollout.js'
 import {
   array,
   boolean,
@@ -205,6 +207,7 @@ export const outputSchemas = {
     ),
     attention: array(object({ path: string, reason: string })),
     otherCommits: array(object({ sha: string, subject: string })),
+    launchFile: optional(string),
   }),
   'wholeloop/build-note@1': object({ ...run, note: string }),
   'wholeloop/build-remove@1': object({
@@ -612,6 +615,8 @@ export const outputSchemas = {
       args: optional(string),
       url: string,
       merge: object({ commit: string, at: string }),
+      launch: optional(releaseLaunch),
+      rollout: optional(rollout),
       deployment,
       confirmed: strings,
       unconfirmed: array(object({ text: string, reason: nullable(string) })),
@@ -625,6 +630,7 @@ export const outputSchemas = {
       notes: string,
     }),
   ),
+  'wholeloop/rollout@1': object({ ...run, rollout }),
   'wholeloop/status@1': object({
     leftoverWorktrees: optional(array(leftoverWorktree)),
     scope: oneOf('all', 'repository'),
@@ -639,6 +645,8 @@ export const outputSchemas = {
         approvals: nullable(string),
         verify: nullable(string),
         baseline: nullable(baseline),
+        launch: optional(releaseLaunch),
+        rollout: optional(rollout),
         learned: nullable(object({ decision: string, note: nullable(string) })),
         metrics: optional(array(metricReport)),
         toolMetrics: optional(array(toolMetricReport)),

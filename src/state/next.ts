@@ -9,9 +9,10 @@ import { EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { detectSession } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
-import { needs, sliceRuns } from '../plan/initiative.js'
+import { initiativeComplete, needs, sliceRuns } from '../plan/initiative.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { conflictingRuns } from '../pr/conflicts.js'
+import { rolloutLine } from '../rollout/state.js'
 import type { ClientSession } from './events.js'
 import { storeRoot } from './location.js'
 import type { RunState } from './project.js'
@@ -265,9 +266,34 @@ export function nextAction(
         ),
     },
     {
+      label: 'waiting for rollout',
+      actions: sorted
+        .filter(
+          (run) =>
+            run.rollout &&
+            run.rollout.due !== 'complete' &&
+            (run.phase === 'released' ||
+              (run.kind === 'initiative' && initiativeComplete(run, runs))),
+        )
+        .map((run) =>
+          forSession(run, current, {
+            kind: 'release',
+            slug: run.slug,
+            text: `${run.slug} rollout: ${rolloutLine(run)}.`,
+            ...invoke('wl-rollout', run.slug),
+            ready: false,
+          }),
+        ),
+    },
+    {
       label: 'waiting for a decision',
       actions: sorted
-        .filter((run) => run.phase === 'released' && hasSuccess(run))
+        .filter(
+          (run) =>
+            run.phase === 'released' &&
+            hasSuccess(run) &&
+            (!run.rollout || run.rollout.due === 'complete'),
+        )
         .map((run) =>
           forSession(run, current, {
             kind: 'learn',

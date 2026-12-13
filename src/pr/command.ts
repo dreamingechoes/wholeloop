@@ -1,5 +1,6 @@
 // wl pr <slug>: push the build branch and open a draft pull request, only when the person asks
 // (#11). gh and git run through execFile with explicit arguments; the body goes through a file.
+
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -17,6 +18,7 @@ import { skillInvoker } from '../cli/skill.js'
 import { metricLines, metricOutput, readMetrics } from '../metrics/read.js'
 import { criterionLines } from '../plan/criteria.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
+import { launchForPr, type ReleaseLaunch, readLaunch } from '../release/launch.js'
 import { gh, requireGh } from '../shared/gh.js'
 import { defaultBranch, git, isClean, remoteUrl } from '../shared/git.js'
 import type { RehearsalResult } from '../state/events.js'
@@ -67,6 +69,7 @@ function buildBody(
   run: RunState,
   head: string,
   beforeChange: RehearsalResult[] | undefined,
+  launch: ReleaseLaunch | null,
 ): string {
   const specText = readRunFile(store, run.id, 'spec.md') ?? ''
   const first = run.buildCommits[0] ?? head
@@ -77,6 +80,7 @@ function buildBody(
     specText,
     run: build,
     beforeChange,
+    launch,
     files: treeChanges(root, `${first}^`, head).files,
     others: otherCommits(root, build, head),
     attention: attentionBetween(root, `${first}^`, head, specText),
@@ -93,14 +97,18 @@ function refreshBody(
   store: string,
   run: RunState,
   head: string,
-  open: { url: string; number: number },
+  open: { url: string; number: number; body?: string },
   io: Io,
   beforeChange: RehearsalResult[] | undefined,
+  launch: ReleaseLaunch | null,
 ): void {
   const dir = mkdtempSync(join(tmpdir(), 'wl-pr-'))
   try {
     const bodyFile = join(dir, 'body.md')
-    writeFileSync(bodyFile, buildBody(root, store, run, head, beforeChange))
+    writeFileSync(
+      bodyFile,
+      buildBody(root, store, run, head, beforeChange, readLaunch(open.body ?? null) ?? launch),
+    )
     gh(root, io.env, ['pr', 'edit', String(open.number), '--body-file', bodyFile])
   } catch (error) {
     const detail = String((error as { stderr?: unknown }).stderr ?? '').trim()
@@ -187,6 +195,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
         EXIT.refused,
         'ask the person to add an origin remote.',
       )
+    const launch = launchForPr(context)
     requireGh(root, io.env)
     if (head !== run.commit)
       appendEvent(store, run.id, root, {
@@ -205,9 +214,9 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
         '--state',
         'open',
         '--json',
-        'url,number,isDraft',
+        'url,number,isDraft,body',
       ]) || '[]',
-    ) as { url: string; number: number; isDraft?: boolean }[]
+    ) as { url: string; number: number; isDraft?: boolean; body?: string }[]
     const open = existing[0]
     // A follow-up commit goes to the same pull request (#76). A rejected push does not run checks.
     const followUp = Boolean(open && run.phase === 'committed' && run.pr !== null)
@@ -240,7 +249,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       // Once a build has follow-ups, the description is rebuilt so it describes the build as it
       // now stands. Running wl pr again retries it after a failure (#82).
       if (run.buildCommits.length > 1 || beforeChange)
-        refreshBody(root, store, run, head, open, io, beforeChange)
+        refreshBody(root, store, run, head, open, io, beforeChange, launch)
       // --ready also applies to the build's own draft once it exists, so marking it ready never
       // needs gh directly (#54). On a pull request that is already ready it changes nothing.
       const marked = values.ready === true && open.isDraft === true
@@ -290,7 +299,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
     const dir = mkdtempSync(join(tmpdir(), 'wl-pr-'))
     try {
       const bodyFile = join(dir, 'body.md')
-      writeFileSync(bodyFile, buildBody(root, store, run, head, beforeChange))
+      writeFileSync(bodyFile, buildBody(root, store, run, head, beforeChange, launch))
       let created: string
       try {
         created = gh(root, io.env, [

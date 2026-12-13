@@ -27,6 +27,7 @@ import { startLines } from '../learn/lessons.js'
 import { branchName, DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
 import { parseSpec } from '../plan/spec.js'
 import { specPath } from '../plan/workspace.js'
+import { prepareLaunch } from '../release/launch.js'
 import {
   branchExists,
   commitsBehind,
@@ -551,6 +552,7 @@ async function finish(args: string[], io: Io): Promise<number> {
   // committed.
   const diffFile = writeChange(root, work, run.slug, from, to)
   const passed = Boolean(last?.passed) && !changedSince
+  const launch = passed || committed ? prepareLaunch({ root, store, run }) : null
   const approvals = run.approvals ?? approvalsLevel(configOrNull(root))
   const next = !passed || committed ? null : approvals === 'spec-and-result' ? 'approve' : 'commit'
   const review = skillInvoker(io.env, root)('wl-review', run.slug)
@@ -576,6 +578,7 @@ async function finish(args: string[], io: Io): Promise<number> {
       criteria: last?.criteria ?? [],
       diffStat: changes.stat,
       changeFile: diffFile,
+      ...(launch ? { launchFile: launch } : {}),
       committed,
       files: changes.files,
       attention,
@@ -605,6 +608,7 @@ async function finish(args: string[], io: Io): Promise<number> {
       : []),
     changes.stat || (committed ? 'The build commit changes nothing.' : 'No changes to commit.'),
     ...formatAttention(attention),
+    ...(launch ? [`Review the launch drafts in ${launch} before opening the pull request.`] : []),
     ...(others.length
       ? [
           'Also on this branch, not made by wl:',
