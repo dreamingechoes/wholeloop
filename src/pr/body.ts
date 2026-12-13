@@ -6,6 +6,7 @@ import type { Commit, FileChange } from '../build/changes.js'
 import { formatCriteria } from '../build/criteria.js'
 import { checkedByPerson, criterionLines, parseCriterion } from '../plan/criteria.js'
 import { type Spec, SUCCESS } from '../plan/spec.js'
+import { decisionLine } from '../policy/decision.js'
 import { launchLines, type ReleaseLaunch } from '../release/launch.js'
 import { unwrap } from '../shared/text.js'
 import type { RehearsalResult } from '../state/events.js'
@@ -245,7 +246,17 @@ export function pullRequestBody({
           '',
         ]
       : []),
-    `**Approvals:** ${APPROVALS[run.approvals ?? 'spec-and-result'] ?? APPROVALS['spec-and-result']}`,
+    ...(run.policyDecisions?.length
+      ? [
+          '## Policy decisions',
+          ...run.policyDecisions.map(
+            (record) =>
+              `- ${decisionLine(record)}${record.replaced ? ` Replaced by the person: ${record.replaced}` : ''}`,
+          ),
+        ]
+      : [
+          `**Approvals:** ${APPROVALS[run.approvals ?? 'spec-and-result'] ?? APPROVALS['spec-and-result']}`,
+        ]),
     '',
     ...(run.verify && VERIFIED[run.verify] ? [`**Verify:** ${VERIFIED[run.verify]}`, ''] : []),
     '<details><summary>Full spec</summary>',

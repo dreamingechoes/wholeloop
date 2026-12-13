@@ -8,6 +8,7 @@ import {
   toolMetricDefinition,
   toolMetricReport,
 } from './metrics.js'
+import { policyDecision, policyPoint, reviewEvidence, trackerItem } from './policy.js'
 import { releaseLaunch, rollout } from './rollout.js'
 import { preparation } from './rules.js'
 import type { Shape } from './schema.js'
@@ -70,6 +71,7 @@ export const eventSchema = union(
   }),
   // Older plans recorded only the slug. Naming, links and budgets were added later.
   event('plan.started', {
+    tracker: optional(trackerItem),
     slug: string,
     idea: optional(string),
     workType: optional(workType),
@@ -91,6 +93,7 @@ export const eventSchema = union(
   }),
   // A revision confined to Success preserves the in-review build and its proof (#235).
   event('plan.approved', {
+    policy: optional(policyDecision),
     hash: string,
     workType: optional(workType),
     issue: optional(nullable(number)),
@@ -141,6 +144,7 @@ export const eventSchema = union(
   }),
   // A reworded commit keeps its tree, which is what identifies the checked build (#31).
   event('build.committed', {
+    policy: optional(policyDecision),
     commit: string,
     tree: optional(string),
     reworded: optional(boolean),
@@ -149,8 +153,11 @@ export const eventSchema = union(
   }),
   event('build.noted', { note: string }),
   event('notes.retired', { reason: string }),
-  event('pr.opened', { url: string, number: number }),
-  event('pr.ready', { url: string, number: number }),
+  event('pr.opened', { url: string, number: number, policy: optional(policyDecision) }),
+  event('pr.ready', { url: string, number: number, policy: optional(policyDecision) }),
+  event('policy.reviewed', { review: reviewEvidence }),
+  event('policy.overridden', { point: policyPoint, note: string }),
+  event('policy.integrated', { branch: string, commit: string, policy: policyDecision }),
   // Follow-ups count their attempts afresh (#83).
   event('build.reopened', { limit: optional(number), update: optional(literal(true)) }),
   // The merge stays uncommitted until the build checks its result (#247).

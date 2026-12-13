@@ -13,6 +13,7 @@ import { resolveSession } from '../cli/session.js'
 import { skillInvoker } from '../cli/skill.js'
 import { resolveBindings } from '../integrations/bindings.js'
 import { detectRecipes, proposalLine } from '../integrations/recipes.js'
+import { restrictionLines } from '../policy/policy.js'
 import { repositoryConflicts, repositoryRules } from '../rules/inventory.js'
 import { conflictLine } from '../rules/order.js'
 import { repoRoot } from '../shared/git.js'
@@ -351,12 +352,14 @@ export const doctorCommand: Command = {
     const checkout = repoRoot(io.cwd)
     const rules = checkout ? repositoryRules(checkout, io.env) : []
     const conflicts = checkout ? repositoryConflicts(checkout, io.env, rules) : []
+    const policyRestrictions = checkout ? restrictionLines(checkout, io) : []
     if (values.json)
       printJson(io, 'wholeloop/doctor@1', {
         ok,
         findings,
         ...(checkout ? { rules } : {}),
         ...(conflicts.length ? { conflicts } : {}),
+        ...(policyRestrictions.length ? { policyRestrictions } : {}),
         ...(proposals.length ? { recipes: proposals } : {}),
         ...(invalidEvents.length ? { invalidEvents } : {}),
         ...(session && !selected ? { session } : {}),
@@ -387,6 +390,7 @@ export const doctorCommand: Command = {
             : []),
           ...leftovers.map(leftoverLine),
           ...conflicts.map(conflictLine),
+          ...policyRestrictions,
           ...(session && !selected
             ? [
                 `Session: ${session.client ? `${session.client} ${session.id}` : 'unknown'} (${session.reason})`,

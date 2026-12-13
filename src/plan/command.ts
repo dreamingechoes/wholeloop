@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { describeBaseline } from '../build/baseline.js'
-import { requireActiveRun } from '../build/context.js'
+import { loadRun, requireActiveRun } from '../build/context.js'
 import { workingTree } from '../build/tree.js'
 import { NO_CHECKS, requireRoot } from '../check/command.js'
 import { approvalsLevel, chainOn, readConfig, siteOrigin } from '../check/config.js'
@@ -23,6 +23,8 @@ import { withLessonFiles } from '../learn/lesson-file.js'
 import { type Lesson, startLines } from '../learn/lessons.js'
 import { rehearsalGaps } from '../learn/success.js'
 import { plannedMetrics } from '../metrics/plan.js'
+import { actor, authorize, decisionLine, proof, specEvidence } from '../policy/decision.js'
+import { ask, HEADLESS } from '../policy/policy.js'
 import {
   guidanceFile,
   repositoryPreferences,
@@ -45,7 +47,7 @@ import {
   registerRepo,
   writeRunFile,
 } from '../state/store.js'
-import { requireRequestedPlan } from './approval.js'
+import { approvalHash, requireRequestedPlan } from './approval.js'
 import {
   budgetOf,
   CHECK_USAGE,
@@ -90,7 +92,7 @@ import { initiativePath, specPath, WORK_DIR, workDir } from './workspace.js'
 
 const START_USAGE =
   'wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--from <problem>|<brief>] [--after <slug>] [--lesson <id>] [--in <initiative>] [--prd <path>] "<idea>" [--json]'
-const USAGE = `${START_USAGE} | ${CHECK_USAGE} | wl plan approve <slug> [--json]`
+const USAGE = `${START_USAGE} | ${CHECK_USAGE} | wl plan approve <slug> [--by policy] [--json]`
 
 async function start(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
@@ -842,10 +844,15 @@ function hasChecks(root: string): boolean {
 }
 
 async function approve(args: string[], io: Io): Promise<number> {
-  const { values, positionals } = parse(args, { json: { type: 'boolean' } }, USAGE, true)
+  const { values, positionals } = parse(
+    args,
+    { json: { type: 'boolean' }, by: { type: 'string' } },
+    USAGE,
+    true,
+  )
   const slug = positionals[0]
   if (!slug || positionals.length > 1)
-    throw usageError('Name one spec.', 'wl plan approve <slug> [--json]')
+    throw usageError('Name one spec.', 'wl plan approve <slug> [--by policy] [--json]')
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
   const run = findRun(store, root, slug)
@@ -869,6 +876,11 @@ async function approve(args: string[], io: Io): Promise<number> {
       `wl discover finish ${slug}`,
     )
   requireActiveRun(run)
+  const delegated = actor(values.by)
+  if ((delegated || io.env[HEADLESS]) && run.kind === 'initiative')
+    ask('A policy cannot approve an initiative’s PRD.')
+  if (io.env[HEADLESS] && !delegated)
+    ask('This headless turn needs --by policy to approve the spec.')
   if (run.kind === 'initiative')
     return approveInitiative(store, root, run, io, values.json === true)
   if (!existsSync(file))
@@ -927,7 +939,17 @@ async function approve(args: string[], io: Io): Promise<number> {
     else io.out(`${slug} is already approved. ${next}`)
     return EXIT.ok
   }
-  const by = approver(root, io.env)
+  if (delegated && (workType !== run.workType || issue !== run.issue))
+    ask('The tracker item and type must stay as recorded.')
+  const scope = delegated ? loadRun(io, slug, USAGE) : null
+  const policy = scope
+    ? proof(
+        authorize({ ...scope, run: { ...run, workType } }, io, 'spec'),
+        'spec',
+        specEvidence(scope, spec, approvalHash(text)),
+      )
+    : null
+  const by = policy ? undefined : approver(root, io.env)
   // Before anything is written, so a refusal leaves the spec as it was (#275).
   const heard = by === 'person' ? requireHeard(history, root, io.env, 'plan.approved') : null
   const approvedText = withFrontMatter(text, {
@@ -942,7 +964,8 @@ async function approve(args: string[], io: Io): Promise<number> {
     hash,
     workType,
     issue,
-    by,
+    ...(by ? { by } : {}),
+    ...(policy ? { policy } : {}),
     ...(heard ? { heard } : {}),
     ...(successOnly ? { successOnly } : {}),
     ...(first ? { spent, budget: budgetOf(root, run), ...splitFields(split) } : {}),
@@ -961,7 +984,8 @@ async function approve(args: string[], io: Io): Promise<number> {
       hash,
       changed: true,
       chain,
-      approvedBy: by,
+      ...(by ? { approvedBy: by } : {}),
+      ...(policy ? { policy } : {}),
       ...(heard ? { heard } : {}),
       ...(spend ? { spent: spend.spent, budget: spend.budget, ...splitFields(split) } : {}),
       ...(gaps ? { notRehearsed: gaps } : {}),
@@ -978,7 +1002,8 @@ async function approve(args: string[], io: Io): Promise<number> {
       io.out(
         `Approved ${slug} again during its build. Next: carry on with the build; wl check --for ${slug} checks the new criteria.`,
       )
-    else io.out(`${approvedLine(by, slug)}. ${next}`)
+    else
+      io.out(`${policy ? decisionLine(policy) : approvedLine(by ?? 'person', slug) + '.'} ${next}`)
     if (heard === 'unknown') io.out(UNHEARD_LINE)
     if (gaps?.length)
       io.out(
@@ -993,7 +1018,7 @@ async function approve(args: string[], io: Io): Promise<number> {
 
 export const planCommand: Command = {
   summary: 'Start a spec for an idea, check what planning spent, or approve it',
-  usage: [START_USAGE, CHECK_USAGE, 'wl plan approve <slug> [--json]'],
+  usage: [START_USAGE, CHECK_USAGE, 'wl plan approve <slug> [--by policy] [--json]'],
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub === 'start') return start(rest, io)

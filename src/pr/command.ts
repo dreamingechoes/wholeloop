@@ -18,6 +18,15 @@ import { skillInvoker } from '../cli/skill.js'
 import { metricLines, metricOutput, readMetrics } from '../metrics/read.js'
 import { criterionLines } from '../plan/criteria.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
+import {
+  actor,
+  authorize,
+  checkedDiff,
+  decisionLine,
+  proof,
+  reviewedTree,
+} from '../policy/decision.js'
+import { activePolicy, ask, HEADLESS } from '../policy/policy.js'
 import { launchForPr, type ReleaseLaunch, readLaunch } from '../release/launch.js'
 import { repositoryFile } from '../rules/files.js'
 import { rulesFor, rulesLines, rulesPayload } from '../rules/inventory.js'
@@ -33,7 +42,7 @@ import { observeBeforeChange } from './before-change.js'
 import { pullRequestBody } from './body.js'
 import { fillTemplate } from './template.js'
 
-const USAGE = 'wl pr <slug> [--ready] [--no-wait] [--json]'
+const USAGE = 'wl pr <slug> [--ready [--by policy]] [--no-wait] [--json]'
 
 const beforeChangeLines = (success: RehearsalResult[] | undefined) =>
   success?.length ? ['Success checks before the change:', ...formatCriteria(success).slice(1)] : []
@@ -166,7 +175,12 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
   {
     const { values, positionals } = parse(
       args,
-      { ready: { type: 'boolean' }, 'no-wait': { type: 'boolean' }, json: { type: 'boolean' } },
+      {
+        ready: { type: 'boolean' },
+        by: { type: 'string' },
+        'no-wait': { type: 'boolean' },
+        json: { type: 'boolean' },
+      },
       USAGE,
       true,
     )
@@ -178,8 +192,12 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
         EXIT.refused,
         `ask the person to finish the build with ${skillInvoker(io.env, root)('wl-build', run.slug).command}.`,
       )
+    const delegated = actor(values.by)
+    if (delegated && !values.ready) ask('The policy decision applies to --ready.')
+    if (io.env[HEADLESS] && values.ready && !delegated)
+      ask('Marking a pull request ready needs a policy decision.')
     // Without any approval, a person still reviews before anything merges (#55).
-    if (run.approvals === 'none' && values.ready)
+    if (run.approvals === 'none' && values.ready && !delegated)
       throw new CliError(
         "This repository's approvals setting is none, so the pull request stays a draft until a person reviews it.",
         EXIT.refused,
@@ -210,6 +228,24 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
         EXIT.refused,
         'ask the person to add an origin remote.',
       )
+    const grant =
+      delegated || io.env[HEADLESS] ? authorize(context, io, delegated ? 'ready' : 'draft') : null
+    if (grant) checkedDiff(context, io, grant, committedTree)
+    const policy =
+      grant && delegated ? proof(grant, 'ready', reviewedTree(run, committedTree)) : undefined
+    const assertGrant = () => {
+      if (grant && activePolicy(store, root).id !== grant.id)
+        ask('The policy changed before publication.')
+    }
+    const withDecision = policy
+      ? {
+          ...run,
+          policyDecisions: [
+            ...(run.policyDecisions ?? []),
+            { ...policy, at: new Date().toISOString() },
+          ],
+        }
+      : run
     const launch = launchForPr(context)
     const rules = rulesFor(work, io.env, 'pr', readRunFile(store, run.id, 'spec.md') ?? run.slug)
     const templateFile = rules.find(({ kind }) => kind === 'template')?.file
@@ -249,6 +285,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
     const open = existing[0]
     // A follow-up commit goes to the same pull request (#76). A rejected push does not run checks.
     const followUp = Boolean(open && run.phase === 'committed' && run.pr !== null)
+    assertGrant()
     if (!open || followUp) pushBranch(root, branch)
     const beforeChange = await observeBeforeChange(
       context,
@@ -261,6 +298,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
         ? []
         : await readMetrics(context, { when: 'baseline', cwd: work, env: io.env })
     const observation = {
+      ...(policy ? { policy } : {}),
       ...(beforeChange ? { beforeChange } : {}),
       ...metricOutput(metrics),
       ...rulesPayload(rules),
@@ -286,6 +324,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       const marked = values.ready === true && open.isDraft === true
       if (marked) {
         try {
+          assertGrant()
           gh(root, io.env, ['pr', 'ready', String(open.number)])
         } catch (error) {
           const detail = String((error as { stderr?: unknown }).stderr ?? '').trim()
@@ -295,7 +334,14 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
             `wl pr ${run.slug} --ready, once the cause is fixed.`,
           )
         }
-        appendEvent(store, run.id, root, { type: 'pr.ready', url: open.url, number: open.number })
+        appendEvent(store, run.id, root, {
+          type: 'pr.ready',
+          url: open.url,
+          number: open.number,
+          ...(policy ? { policy } : {}),
+        })
+        if (policy)
+          refreshBody(root, store, withDecision, head, open, io, beforeChange, launch, template)
       }
       const draft = marked ? false : (open.isDraft ?? null)
       if (values.json)
@@ -318,6 +364,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
                 : `A pull request is already open${draft === false ? ' and ready for review' : draft ? ' as a draft' : ''}: ${open.url}${draft ? `\nTo mark it ready, run wl pr ${run.slug} --ready.` : ''}`,
             ...beforeChangeLines(beforeChange),
             ...rulesLines(rules),
+            ...(policy ? [decisionLine(policy)] : []),
             ...reviewerLines,
             ...metricLines(metrics),
             rehearsalLine(store, run),
@@ -332,8 +379,12 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
     const dir = mkdtempSync(join(tmpdir(), 'wl-pr-'))
     try {
       const bodyFile = join(dir, 'body.md')
-      writeFileSync(bodyFile, buildBody(root, store, run, head, beforeChange, launch, template))
+      writeFileSync(
+        bodyFile,
+        buildBody(root, store, withDecision, head, beforeChange, launch, template),
+      )
       let created: string
+      assertGrant()
       try {
         created = gh(root, io.env, [
           'pr',
@@ -361,7 +412,12 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       }
       const url = created.split('\n').at(-1) as string
       const number = Number(/\/pull\/(\d+)/.exec(url)?.[1] ?? 0)
-      appendEvent(store, run.id, root, { type: 'pr.opened', url, number })
+      appendEvent(store, run.id, root, {
+        type: 'pr.opened',
+        url,
+        number,
+        ...(policy ? { policy } : {}),
+      })
       if (values.json)
         printJson(io, 'wholeloop/pr@1', {
           url,
@@ -376,6 +432,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
           [
             `Opened ${values.ready ? 'a' : 'a draft'} pull request: ${url}`,
             ...rulesLines(rules),
+            ...(policy ? [decisionLine(policy)] : []),
             ...reviewerLines,
             ...beforeChangeLines(beforeChange),
             ...metricLines(metrics),

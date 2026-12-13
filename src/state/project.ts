@@ -1,6 +1,8 @@
 // Turns a run's events into its current state. Pure, so phases are easy to test and every reader
 // (terminal, skills, a future app) gets the same answer from the same log.
 
+import type { policyRecord, reviewEvidence, trackerItem } from '../contracts/policy.js'
+import type { Value } from '../contracts/schema.js'
 import type { FlagRemoval } from '../learn/follow-up.js'
 import type { Checkpoints, ImpactRow } from '../learn/impact.js'
 import type { WorkType } from '../plan/naming.js'
@@ -49,6 +51,11 @@ export interface RunState {
   slug: string
   workType: WorkType
   issue: number | null
+  tracker?: Value<typeof trackerItem>
+  policyDecisions?: Value<typeof policyRecord>[]
+  review?: Value<typeof reviewEvidence>
+  integrated?: { branch: string; commit: string }
+  ready?: true
   /** The released run this one iterates on or removes (#97); null for new work. */
   after: AfterRun | null
   /** The lesson the run adopts into the repository's guidance (#117). */
@@ -188,6 +195,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     slug: first.slug,
     workType: plan?.workType ?? 'feat',
     issue: plan?.issue ?? null,
+    ...(plan?.tracker ? { tracker: plan.tracker } : {}),
     after: plan?.after ?? null,
     lesson: plan?.lesson ?? null,
     kind: plan ? (plan.kind ?? 'change') : question ? 'question' : 'problem',
@@ -229,7 +237,25 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
   for (const event of events) {
     state.updatedAt = event.at
     state.lastSession = event.session ?? null
+    if ('policy' in event && event.policy)
+      state.policyDecisions = [...(state.policyDecisions ?? []), { ...event.policy, at: event.at }]
     switch (event.type) {
+      case 'policy.reviewed':
+        state.review = event.review
+        break
+      case 'policy.overridden':
+        state.policyDecisions = state.policyDecisions?.map((decision) =>
+          decision.point === event.point && !decision.replaced
+            ? { ...decision, replaced: event.note }
+            : decision,
+        )
+        break
+      case 'policy.integrated':
+        state.integrated = { branch: event.branch, commit: event.commit }
+        break
+      case 'pr.ready':
+        state.ready = true
+        break
       case 'discover.checked':
       case 'discover.finished':
         if (state.research)
@@ -470,6 +496,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           ...(state.commit ? { head: state.commit } : {}),
         }
         state.phase = 'in review'
+        if (event.policy?.point === 'ready') state.ready = true
         break
     }
   }

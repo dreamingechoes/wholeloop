@@ -369,7 +369,7 @@ export function formatCost(
 
 const stepName = ({ step, number }: StepCost) => (number === undefined ? step : `${step} ${number}`)
 
-function costReport(run: RunState, context: AdapterContext, all: Map<string, Step[]>) {
+export function costReport(run: RunState, context: AdapterContext, all: Map<string, Step[]>) {
   const steps = all.get(run.id) ?? []
   const others = [...all].flatMap(([id, found]) =>
     id === run.id

@@ -6,6 +6,158 @@
     "schema": {
       "const": "wholeloop/status@1"
     },
+    "policy": {
+      "type": "object",
+      "properties": {
+        "policy": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "root": {
+                  "type": "string"
+                },
+                "grantedAt": {
+                  "type": "string"
+                },
+                "changedAt": {
+                  "type": "string"
+                },
+                "expiresAt": {
+                  "type": "string"
+                },
+                "revoked": {
+                  "type": "boolean"
+                },
+                "until": {
+                  "enum": ["planned", "built", "draft", "ready", "integrated"]
+                },
+                "integration": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "points": {
+                  "type": "array",
+                  "items": {
+                    "enum": ["spec", "result", "ready", "integrate"]
+                  }
+                },
+                "kinds": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "feat",
+                      "fix",
+                      "refactor",
+                      "perf",
+                      "docs",
+                      "test",
+                      "build",
+                      "ci",
+                      "chore"
+                    ]
+                  }
+                },
+                "paths": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "forbid": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "attempts": {
+                  "type": "number"
+                },
+                "maxDiff": {
+                  "type": "number"
+                },
+                "runs": {
+                  "type": "number"
+                },
+                "tokens": {
+                  "type": "object",
+                  "properties": {
+                    "run": {
+                      "type": "number"
+                    },
+                    "day": {
+                      "type": "number"
+                    }
+                  },
+                  "required": ["run", "day"],
+                  "additionalProperties": false
+                },
+                "seconds": {
+                  "type": "object",
+                  "properties": {
+                    "run": {
+                      "type": "number"
+                    },
+                    "day": {
+                      "type": "number"
+                    }
+                  },
+                  "required": ["run", "day"],
+                  "additionalProperties": false
+                },
+                "comment": {
+                  "type": "boolean"
+                },
+                "queue": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "root",
+                "grantedAt",
+                "changedAt",
+                "expiresAt",
+                "revoked",
+                "until",
+                "integration",
+                "points",
+                "kinds",
+                "paths",
+                "forbid",
+                "attempts",
+                "maxDiff",
+                "runs",
+                "tokens",
+                "seconds",
+                "comment"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "warning": {
+          "type": "string"
+        }
+      },
+      "required": ["policy", "active"],
+      "additionalProperties": false
+    },
     "leftoverWorktrees": {
       "type": "array",
       "items": {
@@ -975,6 +1127,88 @@
                 "type": "null"
               }
             ]
+          },
+          "tracker": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "title", "body", "url"],
+            "additionalProperties": false
+          },
+          "policyDecisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "point": {
+                  "enum": ["spec", "result", "ready", "integrate"]
+                },
+                "heard": {
+                  "const": "policy"
+                },
+                "evidence": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "replaced": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "point", "heard", "evidence", "at"],
+              "additionalProperties": false
+            }
+          },
+          "review": {
+            "type": "object",
+            "properties": {
+              "tree": {
+                "type": "string"
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "heard": {
+                "enum": ["yes", "no session"]
+              }
+            },
+            "required": ["tree", "findings", "heard"],
+            "additionalProperties": false
+          },
+          "integrated": {
+            "type": "object",
+            "properties": {
+              "branch": {
+                "type": "string"
+              },
+              "commit": {
+                "type": "string"
+              }
+            },
+            "required": ["branch", "commit"],
+            "additionalProperties": false
+          },
+          "ready": {
+            "const": true
           },
           "decisionState": {
             "type": "object",

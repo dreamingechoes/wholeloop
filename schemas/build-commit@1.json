@@ -12,6 +12,25 @@
     "slug": {
       "type": "string"
     },
+    "policy": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "point": {
+          "enum": ["spec", "result", "ready", "integrate"]
+        },
+        "heard": {
+          "const": "policy"
+        },
+        "evidence": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "point", "heard", "evidence"],
+      "additionalProperties": false
+    },
     "rules": {
       "type": "array",
       "items": {

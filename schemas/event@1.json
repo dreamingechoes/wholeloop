@@ -271,6 +271,25 @@
         "type": {
           "const": "plan.started"
         },
+        "tracker": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "body": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "required": ["id", "title", "body", "url"],
+          "additionalProperties": false
+        },
         "slug": {
           "type": "string"
         },
@@ -451,6 +470,25 @@
         },
         "type": {
           "const": "plan.approved"
+        },
+        "policy": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "point": {
+              "enum": ["spec", "result", "ready", "integrate"]
+            },
+            "heard": {
+              "const": "policy"
+            },
+            "evidence": {
+              "type": "string"
+            }
+          },
+          "required": ["id", "point", "heard", "evidence"],
+          "additionalProperties": false
         },
         "hash": {
           "type": "string"
@@ -945,6 +983,25 @@
         "type": {
           "const": "build.committed"
         },
+        "policy": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "point": {
+              "enum": ["spec", "result", "ready", "integrate"]
+            },
+            "heard": {
+              "const": "policy"
+            },
+            "evidence": {
+              "type": "string"
+            }
+          },
+          "required": ["id", "point", "heard", "evidence"],
+          "additionalProperties": false
+        },
         "commit": {
           "type": "string"
         },
@@ -1079,6 +1136,25 @@
         },
         "number": {
           "type": "number"
+        },
+        "policy": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "point": {
+              "enum": ["spec", "result", "ready", "integrate"]
+            },
+            "heard": {
+              "const": "policy"
+            },
+            "evidence": {
+              "type": "string"
+            }
+          },
+          "required": ["id", "point", "heard", "evidence"],
+          "additionalProperties": false
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "url", "number"],
@@ -1120,9 +1196,183 @@
         },
         "number": {
           "type": "number"
+        },
+        "policy": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "point": {
+              "enum": ["spec", "result", "ready", "integrate"]
+            },
+            "heard": {
+              "const": "policy"
+            },
+            "evidence": {
+              "type": "string"
+            }
+          },
+          "required": ["id", "point", "heard", "evidence"],
+          "additionalProperties": false
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "url", "number"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@1"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "policy.reviewed"
+        },
+        "review": {
+          "type": "object",
+          "properties": {
+            "tree": {
+              "type": "string"
+            },
+            "findings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "heard": {
+              "enum": ["yes", "no session"]
+            }
+          },
+          "required": ["tree", "findings", "heard"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "review"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@1"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "policy.overridden"
+        },
+        "point": {
+          "enum": ["spec", "result", "ready", "integrate"]
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "point", "note"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@1"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "policy.integrated"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "policy": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "point": {
+              "enum": ["spec", "result", "ready", "integrate"]
+            },
+            "heard": {
+              "const": "policy"
+            },
+            "evidence": {
+              "type": "string"
+            }
+          },
+          "required": ["id", "point", "heard", "evidence"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "branch", "commit", "policy"],
       "additionalProperties": false
     },
     {

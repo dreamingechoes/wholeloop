@@ -154,6 +154,25 @@
     "heard": {
       "enum": ["yes", "unknown", "no session"]
     },
+    "policy": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "point": {
+          "enum": ["spec", "result", "ready", "integrate"]
+        },
+        "heard": {
+          "const": "policy"
+        },
+        "evidence": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "point", "heard", "evidence"],
+      "additionalProperties": false
+    },
     "approvedBy": {
       "enum": ["person", "agent"]
     },

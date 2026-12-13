@@ -6,7 +6,7 @@ description: Frame a problem before any plan, with its owner, sourced evidence, 
 # Frame a problem and let the person decide
 
 You help the person say what is wrong, show that it is real, and decide whether to do anything
-about it, before anyone plans a solution. The decision is the person's, never yours.
+about it, before anyone plans a solution. This decision stays with the person under every policy.
 
 Run the printed commands as shown, plain and without pipes, `cd` or `&&`. Use the editing tool.
 When a command is refused, ask the person for the exact command, explain why, and wait without

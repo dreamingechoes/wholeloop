@@ -707,6 +707,40 @@ after release stay with the person, and the approvals level still decides where 
 Guarantees are not settings: the commit holds exactly the tree that passed, the base is checked
 first, the repository's commit hooks run, and every step is recorded.
 
+## Autonomy
+
+Grant a repository policy from your terminal or after answering in the current client session.
+It belongs to your per-user store and expires after seven days by default, with a maximum of
+thirty. `wl policy show` shows its rules, limits and usage. `wl policy extend --expires 7` renews
+it with your consent, and `wl policy revoke` ends it at the next decision.
+
+```sh
+wl policy grant --preset overnight --until draft --points spec,result --kinds fix --paths src,test
+wl policy show
+wl policy report --since 2026-01-01
+```
+
+The named points are `spec`, `result`, `ready` and `integrate`. The available endpoints are
+`planned`, `built`, `draft`, `ready` and `integrated`. The last needs `--integration <branch>`
+and the branch must differ from the default. Choose each point explicitly. The `overnight`
+and `week` presets fill the limits. Without a preset, recorded costs can supply twice the
+median tokens and time for a change of the allowed kind. Supply `--tokens <run,day>` and
+`--hours <run,day>` to choose both, and `--runs` for the daily intake. `--attempts` limits the
+build's checks and `--max-diff` counts added and deleted lines. Paths are repository-relative
+files or directory prefixes, with `.` for the repository. Use `--forbid` to exclude paths.
+A repository can require the person's approval or add `Policy forbidden paths` in its guide
+with a backticked list of paths. `wl rules` and `wl doctor` show those restrictions.
+
+`wl plan approve --by policy` requires a checked spec that preserves the written criteria of
+its authorized tracker item. A PRD, frame, release, rollout, learn decision and manual evidence
+stay with the person. For a build, `wl policy review <slug>` records the person's review on the
+checked tree. Use `--finding "<open finding>"` to keep a finding open. `wl build commit --by policy`
+and `wl pr --ready --by policy` require passing checks and a clear review of that exact tree.
+Status, the pull request and `wl policy report` identify the policy and its evidence. To replace
+its recorded decision, use `wl policy override <slug> <point> --note "<why>"`.
+
+Only your explicit `--comment` grant can allow one tracker comment per item at its stop.
+
 ## Commit hooks
 
 Every commit `wl` makes goes through the repository's `pre-commit` and `commit-msg` hooks, found

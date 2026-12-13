@@ -5,6 +5,16 @@ import { checkpoints, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
 import { integrationBinding, recipeProposal } from './integrations.js'
 import { metricBinding, metricReport, toolMetricReport } from './metrics.js'
+import {
+  policyDecision,
+  policyRecord,
+  policyRecordFields,
+  policySummary,
+  policySummaryFields,
+  policyUsage,
+  reviewEvidence,
+  trackerItem,
+} from './policy.js'
 import { releaseLaunch, rollout } from './rollout.js'
 import { preparation, repositoryRule, ruleConflict, skillHandoff } from './rules.js'
 import {
@@ -184,6 +194,7 @@ const nextAction = object({
 export const outputSchemas = {
   'wholeloop/build-commit@1': object({
     ...run,
+    policy: optional(policyDecision),
     rules: optional(array(repositoryRule)),
     commit: string,
     recovered: boolean,
@@ -344,6 +355,7 @@ export const outputSchemas = {
     guidance: nullable(string),
   }),
   'wholeloop/doctor@1': object({
+    policyRestrictions: optional(strings),
     rules: optional(array(repositoryRule)),
     conflicts: optional(array(ruleConflict)),
     recipes: optional(array(recipeProposal)),
@@ -524,6 +536,7 @@ export const outputSchemas = {
     spent: optional(nullable(number)),
     budget: optional(number),
     heard: optional(heard),
+    policy: optional(policyDecision),
     approvedBy: optional(oneOf('person', 'agent')),
     successOnly: optional(literal(true)),
     next: optional(string),
@@ -607,6 +620,7 @@ export const outputSchemas = {
   ),
   'wholeloop/pr@1': union(
     object({
+      policy: optional(policyDecision),
       rules: optional(array(repositoryRule)),
       reviewers: optional(strings),
       url: string,
@@ -620,6 +634,7 @@ export const outputSchemas = {
       toolMetrics: optional(array(toolMetricReport)),
     }),
     object({
+      policy: optional(policyDecision),
       rules: optional(array(repositoryRule)),
       reviewers: optional(strings),
       url: string,
@@ -666,10 +681,18 @@ export const outputSchemas = {
     handoffs: optional(array(skillHandoff)),
   }),
   'wholeloop/rules@1': object({
+    policyRestrictions: optional(strings),
     rules: array(repositoryRule),
     conflicts: optional(array(ruleConflict)),
   }),
+  'wholeloop/policy@1': object({ ...policySummaryFields, usage: policyUsage }),
+  'wholeloop/policy-report@1': object({
+    ...policySummaryFields,
+    decisions: array(object({ slug: string, ...policyRecordFields })),
+  }),
+  'wholeloop/policy-review@1': object({ ...run, review: reviewEvidence }),
   'wholeloop/status@1': object({
+    policy: optional(policySummary),
     leftoverWorktrees: optional(array(leftoverWorktree)),
     scope: oneOf('all', 'repository'),
     runs: array(
@@ -691,6 +714,11 @@ export const outputSchemas = {
         rollout: optional(rollout),
         deploymentPending: optional(literal(true)),
         learned: nullable(object({ decision: string, note: nullable(string) })),
+        tracker: optional(trackerItem),
+        policyDecisions: optional(array(policyRecord)),
+        review: optional(reviewEvidence),
+        integrated: optional(object({ branch: string, commit: string })),
+        ready: optional(literal(true)),
         decisionState: optional(
           object({
             rollout: optional(string),

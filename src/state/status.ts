@@ -12,6 +12,8 @@ import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/ski
 import { personCheckLines } from '../confirm/evidence.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
 import { initiativeComplete, needs, problemDone, sliceOf, sliceRuns } from '../plan/initiative.js'
+import { decisionLine } from '../policy/decision.js'
+import { policySummary } from '../policy/policy.js'
 import { conflictingRuns } from '../pr/conflicts.js'
 import { rolloutLine } from '../rollout/state.js'
 import { count } from '../shared/count.js'
@@ -277,8 +279,10 @@ export const statusCommand: Command = {
     const leftovers = [...roots].flatMap((repo) =>
       leftoverWorktrees(repo, recorded, io.cwd).map((worktree) => ({ repo, worktree })),
     )
+    const policy = root ? policySummary(store, root) : null
     if (values.json) {
       printJson(io, 'wholeloop/status@1', {
+        ...(policy?.policy ? { policy } : {}),
         scope: all ? 'all' : 'repository',
         runs,
         ...(invalidEvents.length ? { invalidEvents } : {}),
@@ -307,6 +311,12 @@ export const statusCommand: Command = {
       if (!values.all && root === null) io.out('Not inside a git repository; showing all work.\n')
       io.out(formatRuns(shown, all, invoke))
     }
+    for (const run of shown)
+      for (const decision of run.policyDecisions ?? [])
+        io.out(
+          `${run.slug}: ${decisionLine(decision)}${decision.replaced ? ` Replaced by the person: ${decision.replaced}` : ''}`,
+        )
+    if (policy?.warning) io.out(policy.warning)
     for (const { repo, worktree } of leftovers)
       io.out(statusLeftoverLine(worktree, repo === root ? undefined : repo))
     if (replaced)

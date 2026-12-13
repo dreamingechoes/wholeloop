@@ -56,6 +56,8 @@ const cases: Case[] = [
   { name: name('uninstall'), args: ['uninstall', client] },
   { name: name('config'), args: ['config', 'show'] },
   { name: name('rules'), args: ['rules'] },
+  { name: name('policy'), args: ['policy', 'grant'] },
+  { name: name('policy-report'), args: ['policy', 'report'] },
   {
     name: name('config'),
     args: ['config', 'bind', 'comms.readers', 'repository-skill', 'reader-notes', '--user'],
@@ -230,6 +232,7 @@ New styles.
     },
   },
   { name: name('build-finish'), args: ['build', 'finish', SLUG] },
+  { name: name('policy-review'), args: ['policy', 'review', SLUG] },
   {
     name: name('build-commit'),
     args: ['build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces'],
