@@ -5,7 +5,7 @@ import { delimiter, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { findRun } from '../../src/state/runs.js'
 import { readRun } from '../../src/state/store.js'
-import { run, tempDir } from '../helpers/temp.js'
+import { run, tempDir, tempRepo } from '../helpers/temp.js'
 
 const script = ['scripts/smoke.mjs', '--client', 'opencode']
 
@@ -23,6 +23,7 @@ it('drives a fixture client with a local origin, isolated store and recorded scr
   const out = tempDir()
   const audit = join(out, 'fixture.json')
   const personal = tempDir()
+  const unrelated = tempRepo()
   const database = join(personal, 'records.db')
   const client = join(bin, 'opencode')
   copyFileSync('test/fixtures/smoke/opencode.mjs', client)
@@ -39,6 +40,7 @@ it('drives a fixture client with a local origin, isolated store and recorded scr
         PATH: `${bin}${delimiter}${process.env.PATH}`,
         WL_SMOKE_TEST_TRACE: audit,
         WL_SMOKE_EXPECT_MODEL: 'test-model',
+        WL_SMOKE_TEST_OUTSIDE: unrelated,
       },
     },
   )
@@ -57,6 +59,7 @@ it('drives a fixture client with a local origin, isolated store and recorded scr
   expect(report).toContain('### Rehearse Success')
   expect(report).toContain('Preview rehearsal: not applicable.')
   expect(existsSync(join(personal, 'runs'))).toBe(false)
+  expect(existsSync(join(unrelated, '.wholeloop', 'config.json'))).toBe(false)
   const { project, store, remote, database: usedDatabase } = JSON.parse(readFileSync(audit, 'utf8'))
   expect(usedDatabase).toBe(database)
   expect(existsSync(join(project, '..', 'opencode.db'))).toBe(false)

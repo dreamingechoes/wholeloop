@@ -58,13 +58,21 @@ export function prepareFixture(repo: string, work: string, client: SmokeClient, 
 
   cpSync(join(repo, 'measure', 'fixture'), project, { recursive: true })
   mkdirSync(bin)
+  const repoRoot = realpathSync(project)
   writeFileSync(gitConfig, '')
   execFileSync(process.execPath, ['scripts/build.mjs', '--outfile', cli], { cwd: repo })
   writeFileSync(
     join(bin, 'wl'),
     `#!/usr/bin/env node
 const { spawnSync } = require('node:child_process')
-const { appendFileSync } = require('node:fs')
+const { appendFileSync, realpathSync } = require('node:fs')
+const { relative, isAbsolute, sep } = require('node:path')
+const cwd = realpathSync(process.cwd())
+const path = relative(${JSON.stringify(repoRoot)}, cwd)
+if (isAbsolute(path) || path === '..' || path.startsWith('..' + sep)) {
+  process.stderr.write('Smoke commands must stay in the fixture checkout.\\n')
+  process.exit(3)
+}
 const args = process.argv.slice(2)
 const result = spawnSync(process.execPath, [${JSON.stringify(cli)}, ...args], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
 process.stdout.write(result.stdout || '')
@@ -94,7 +102,6 @@ process.exitCode = code
   git('add', '-A')
   git('commit', '--quiet', '-m', 'chore: prepare the smoke fixture')
   git('push', '--quiet', '-u', 'origin', 'main')
-  const repoRoot = realpathSync(project)
 
   return {
     project,

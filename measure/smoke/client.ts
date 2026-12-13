@@ -1,5 +1,6 @@
 // Headless turns keep native session records so scripted replies pass the same check as real ones.
 import { spawn } from 'node:child_process'
+import { realpathSync } from 'node:fs'
 
 export type SmokeClient = 'claude' | 'opencode'
 
@@ -113,10 +114,12 @@ export function runTurn(
   cwd: string,
   env: NodeJS.ProcessEnv,
 ): Promise<{ output: string; error?: string }> {
+  const directory = realpathSync(cwd)
   return new Promise((resolve) => {
     const child = spawn(client, args, {
-      cwd,
-      env,
+      cwd: directory,
+      // The client may select a workspace from the inherited shell directory.
+      env: { ...env, PWD: directory, INIT_CWD: directory },
       detached: true,
       stdio: ['ignore', 'pipe', 'pipe'],
     })

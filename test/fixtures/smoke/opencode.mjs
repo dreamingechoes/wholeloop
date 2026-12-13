@@ -13,6 +13,18 @@ const slug = 'collapse-repeated-spaces-in-titles'
 const sessionID = process.env.WL_SMOKE_FLAG ? 'ses_fixture_initiative' : 'ses_fixture_smoke'
 const prompt = process.argv.at(-1)
 const cwd = process.cwd()
+if (process.env.PWD !== cwd || process.env.INIT_CWD !== cwd)
+  throw new Error('The launch must replace the inherited shell directory.')
+if (process.env.WL_SMOKE_TEST_OUTSIDE && prompt?.startsWith('@wl-plan')) {
+  const misplaced = spawnSync('wl', ['config', 'set', 'chain', 'off'], {
+    cwd: process.env.WL_SMOKE_TEST_OUTSIDE,
+    env: process.env,
+    encoding: 'utf8',
+  })
+  if (misplaced.status !== 3 || !misplaced.stderr.includes('fixture checkout'))
+    throw new Error('A smoke command ran outside its checkout.')
+}
+
 const db = new DatabaseSync(process.env.OPENCODE_DB)
 const model = process.argv[process.argv.indexOf('--model') + 1]
 if (process.env.WL_SMOKE_EXPECT_MODEL && model !== process.env.WL_SMOKE_EXPECT_MODEL)

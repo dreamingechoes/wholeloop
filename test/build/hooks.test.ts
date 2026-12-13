@@ -1,7 +1,8 @@
 // The repository's commit hooks run on every commit wl makes (#51), with fixture hooks written in
 // Node so they behave the same on every platform.
+import { spawnSync } from 'node:child_process'
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
@@ -228,4 +229,30 @@ if (!text.startsWith('{ ')) fs.writeFileSync(file, '{ ' + text.slice(1))`,
       'chore(wholeloop): declare the checks for this project\n\n.wholeloop/config.json',
     )
   })
+})
+
+it('runs the pre-push gate without the calling worktree’s Git variables', () => {
+  const bin = tempDir()
+  hook(
+    bin,
+    'npm',
+    `
+if (['GIT_DIR', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE'].some((key) => key in process.env))
+  process.exit(1)
+console.log(args.join(' '))
+  `,
+  )
+  const result = spawnSync('.githooks/pre-push', {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PATH: `${bin}${delimiter}${process.env.PATH}`,
+      GIT_DIR: bin,
+      GIT_COMMON_DIR: bin,
+      GIT_INDEX_FILE: join(bin, 'index'),
+      GIT_WORK_TREE: bin,
+    },
+  })
+  expect(result.status, result.stderr).toBe(0)
+  expect(result.stdout.trim()).toBe('run check --silent')
 })

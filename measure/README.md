@@ -16,7 +16,9 @@ because provider login and session history share it. Without a model, OpenCode u
 database. Claude Code uses its existing sign-in. Credentials stay in the client's store.
 
 Each scenario copies the task-title project to a temporary repository with a bare local origin,
-a local pull request record and an isolated wholeloop store. The headless session receives scripted
+a local pull request record and an isolated wholeloop store. The runner sets the shell directory to
+the fixture before launching the client. The fixture command refuses calls outside that checkout.
+The headless session receives scripted
 decisions and the runner advances the fixture's origin for each merge. The standalone scenario
 covers a single change and its observation window. The initiative scenario covers two slices, an
 observed metric, a file-backed flag, one rollout step and a D+0 checkpoint. The runner applies the
