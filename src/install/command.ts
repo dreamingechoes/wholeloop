@@ -1,28 +1,19 @@
 // wl install | uninstall <client> and wl doctor (#12, #16). Installation is two terminal steps:
 // npm install -g wholeloop, then wl install <client>. Client settings are never written.
-import {
-  accessSync,
-  constants,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs'
-import { homedir } from 'node:os'
-import { delimiter, join, relative } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import { previewHeader, readConfig } from '../check/config.js'
 import { formatCommand } from '../check/detect.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { resolveSession } from '../cli/session.js'
 import { skillInvoker } from '../cli/skill.js'
-import { mainRoot } from '../shared/git.js'
+import { resolveBindings } from '../integrations/bindings.js'
+import { detectRecipes, proposalLine } from '../integrations/recipes.js'
+import { findOnPath } from '../shared/path-command.js'
 import { leftoverLine, leftoverWorktrees } from '../state/leftover-worktrees.js'
 import { storeRoot } from '../state/location.js'
 import { listRuns } from '../state/runs.js'
@@ -30,6 +21,7 @@ import { type InvalidEvent, invalidEventLine } from '../state/store.js'
 import { VERSION } from '../version.js'
 import type { AdapterContext, ClientAdapter, Scope } from './adapter.js'
 import { clientStatus } from './client-status.js'
+import { adapterContext } from './context.js'
 import { installFiles, readRecord, sha256, uninstallFiles } from './files.js'
 import { SKILLS } from './skills.js'
 
@@ -44,10 +36,6 @@ const skillNames = () => Object.keys(SKILLS).sort()
 /** "a", "a and b", "a, b and c". */
 export const englishList = (items: string[]) =>
   items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : (items[0] ?? '')
-
-function context(io: Io): AdapterContext {
-  return { home: io.env.HOME || homedir(), env: io.env, root: mainRoot(io.cwd), cwd: io.cwd }
-}
 
 function ruleFile(
   adapter: ClientAdapter,
@@ -91,20 +79,6 @@ function scopeOf(value: string | undefined, ctx: AdapterContext): Scope {
   return scope
 }
 
-export function findOnPath(name: string, env: NodeJS.ProcessEnv): string | null {
-  for (const dir of (env.PATH ?? '').split(delimiter)) {
-    if (!dir) continue
-    const file = join(dir, name)
-    try {
-      accessSync(file, constants.X_OK)
-      return file
-    } catch {
-      // Not here.
-    }
-  }
-  return null
-}
-
 const INSTALL_USAGE = 'wl install <client> [--scope user|project] [--json]'
 const UNINSTALL_USAGE = 'wl uninstall <client> [--scope user|project] [--json]'
 const DOCTOR_USAGE = 'wl doctor [<client>] [--json]'
@@ -120,7 +94,7 @@ export const installCommand: Command = {
       true,
     )
     const adapter = adapterFor(positionals[0], INSTALL_USAGE)
-    const ctx = context(io)
+    const ctx = adapterContext(io)
     const scope = scopeOf(values.scope, ctx)
     const dir = adapter.skillsDir(scope, ctx)
     const result = installFiles(dir, adapter.id, VERSION, skillFiles())
@@ -199,7 +173,7 @@ export const uninstallCommand: Command = {
       true,
     )
     const adapter = adapterFor(positionals[0], UNINSTALL_USAGE)
-    const ctx = context(io)
+    const ctx = adapterContext(io)
     const scope = scopeOf(values.scope, ctx)
     const dir = adapter.skillsDir(scope, ctx)
     const result = uninstallFiles(dir)
@@ -240,7 +214,7 @@ export const doctorCommand: Command = {
     const { values, positionals } = parse(args, { json: { type: 'boolean' } }, DOCTOR_USAGE, true)
     if (positionals.length > 1) throw usageError('Name at most one client.', DOCTOR_USAGE)
     const selected = positionals.length ? adapterFor(positionals[0], DOCTOR_USAGE) : null
-    const ctx = context(io)
+    const ctx = adapterContext(io)
     const findings: Finding[] = []
     const [major = 0, minor = 0] = process.versions.node.split('.').map(Number)
     if (major < 22 || (major === 22 && minor < 13))
@@ -358,11 +332,24 @@ export const doctorCommand: Command = {
     }
     for (const invalid of invalidEvents)
       findings.push({ name: 'store event', ok: false, detail: invalidEventLine(invalid) })
+    let proposals: ReturnType<typeof detectRecipes>['proposals'] = []
+    if (ctx.root) {
+      try {
+        proposals = detectRecipes(
+          ctx,
+          resolveBindings(ctx.root, store),
+          selected ? [selected] : undefined,
+        ).proposals
+      } catch {
+        // Recipe suggestions remain optional when config or a catalog needs repair.
+      }
+    }
     const ok = findings.every((finding) => finding.ok)
     if (values.json)
       printJson(io, 'wholeloop/doctor@1', {
         ok,
         findings,
+        ...(proposals.length ? { recipes: proposals } : {}),
         ...(invalidEvents.length ? { invalidEvents } : {}),
         ...(session && !selected ? { session } : {}),
         ...(targeted
@@ -401,6 +388,7 @@ export const doctorCommand: Command = {
           ok
             ? 'Everything is in place.'
             : `Fix the items marked ✗, then run wl doctor${selected ? ` ${selected.id}` : ''} again.`,
+          ...proposals.map(proposalLine),
         ].join('\n'),
       )
     }

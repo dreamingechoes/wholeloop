@@ -34,7 +34,7 @@ When `wl` refuses, show its message and `Next:` line and follow it or ask. Never
 
 4. Create the spec at the printed path in one write, with these sections, plus `## Differences
    from the issue` when the guide calls for it. Drop `## Success` only where the guide allows:
-   Use `Site:` for Success commands when set. For a metric, use a bound point and a target such as `up 20%`.
+   Use `Site:` for Success commands when set. Name metric targets such as `up 20%`; if a point is unbound, show the person any match from `wl config detect`.
 
    ```markdown
    ---

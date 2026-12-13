@@ -76,6 +76,10 @@ describe('wl config set and show', () => {
         '  worktree-links   none  (default)',
         'Setup for a new worktree: none.',
         'Checks: detected from the project; declare them with wl config add-check.',
+        'Bindings:',
+        '  prd.import: unbound',
+        '  prd.publish: unbound',
+        '  tasks.track: unbound',
       ].join('\n'),
     )
     const set = io()

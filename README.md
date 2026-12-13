@@ -339,6 +339,63 @@ When the work has an issue, `wl plan start --issue <n>` reads it with `gh` and t
 from it: the issue's criteria and wording stay, and any change is listed under
 `## Differences from the issue`, which the pull request repeats.
 
+## Connecting project tools
+
+Run `wl config detect` to see recipes that match configured MCP servers, installed commands or
+dependencies in the project's package, Ruby, Python and Go manifests. `wl doctor` ends with
+the same suggestions for unbound points. Review the recipe, then run its apply command.
+
+```sh
+wl config apply http-page-weight
+wl config show
+```
+
+Applying a recipe records the sources in `.wholeloop/config.json` and lists what it added or
+kept. Add `--user` to write the per-user layer. Both forms keep existing bindings at their
+destination and keep repository choices. Use `wl config bind <point> <channel> "<source>" --user`
+to change an effective binding for yourself. `wl config show` lists the effective points.
+
+| Point | What its source needs |
+| --- | --- |
+| `metric.<name>` | A command whose last line is a number with an optional unit, or where the person reads it |
+| `flag.<name>` | A reader for exposure and, when available, the team's way to prepare a change |
+| `comms.<audience>` | Where the team prepares a message for that audience |
+| `prd.import`, `prd.publish` | Where a document is read or prepared for publication |
+| `tasks.track` | Where slices are created and followed |
+
+A `command` names a read command, `person` names its source or handoff, `client-tool` names a
+tool, `repository-skill` names a repository skill, and `none` skips the point. Applying a
+binding stores the declaration. Each step uses the channels it can verify.
+
+The shipped examples read a page size with `curl` and `WHOLELOOP_PAGE_URL`, a seven-day
+PostHog signup count with `POSTHOG_HOST` and `POSTHOG_PROJECT_ID`, and the `checkout` flag's
+percentage of actors through Flipper in a Rails app. The analytics command reads
+`POSTHOG_API_KEY` from its environment. Keep credential values in the existing login, keyring
+or environment. Recipe files contain command and tool names, with environment references when
+needed.
+
+To add a recipe, put `recipe.json` under `recipes/<name>/` in the repository. Add a short
+`SKILL.md` there if the team's channel needs instructions. A match on any declared indicator
+can suggest the recipe.
+
+```json
+{
+  "bindings": {
+    "metric.signup-rate": {
+      "channel": "command",
+      "source": "node scripts/signup-rate.mjs"
+    }
+  },
+  "detect": {
+    "mcp": ["analytics"],
+    "cli": ["analytics"],
+    "dependencies": {
+      "package.json": ["@team/analytics"]
+    }
+  }
+}
+```
+
 ## Measuring an outcome
 
 Bind the metric named by an approved Measurement plan or Success check. A command binding

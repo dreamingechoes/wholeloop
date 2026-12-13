@@ -14,7 +14,8 @@
     "dist",
     "skills",
     "adapters",
-    "schemas"
+    "schemas",
+    "recipes"
   ],
   "engines": {
     "node": ">=22.13"

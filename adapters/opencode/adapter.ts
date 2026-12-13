@@ -2,7 +2,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { AdapterContext, ClientAdapter } from '../../src/install/adapter.js'
-import { hasRule, otherShellEffect } from './rules.js'
+import { enabledServers, settingsText } from '../mcp-settings.js'
+import { hasRule, otherShellEffect, parseSettings } from './rules.js'
 import { canReadStore, findSessions, readSession } from './sessions.js'
 
 const configDir = ({ env, home }: AdapterContext) =>
@@ -76,6 +77,7 @@ export const opencode: ClientAdapter = {
     configVariables: [
       'OPENCODE_CONFIG_DIR',
       'OPENCODE_CONFIG',
+      'OPENCODE_CONFIG_CONTENT',
       'XDG_CONFIG_HOME',
       'XDG_DATA_HOME',
       'OPENCODE_DB',
@@ -86,6 +88,19 @@ export const opencode: ClientAdapter = {
   canReadStore: (context) => canReadStore(dbPath(context)),
   doctorFindings: (context) => [otherShellFinding(context), SERVICE_FINDING],
   findSessions: (root, from, to, context) => findSessions(dbPath(context), root, from, to),
+  mcpServers(context) {
+    const custom = customSettings(context)
+    const files = [
+      ...settingsIn(configDir(context)),
+      ...(custom ? [custom] : []),
+      ...(context.root ? projectSettings(context) : []),
+    ]
+    return enabledServers(
+      [...files.map(settingsText), context.env.OPENCODE_CONFIG_CONTENT ?? ''].flatMap(
+        opencodeServers,
+      ),
+    )
+  },
   hasRule,
 }
 
@@ -118,4 +133,18 @@ const SERVICE_FINDING = {
   ok: true,
   detail:
     'A running OpenCode service keeps the configuration it read at start. After changing permissions, restart it, or run opencode run --standalone.',
+}
+
+function opencodeServers(text: string): [string, boolean][] {
+  try {
+    const mcp = parseSettings(text)?.mcp
+    const servers: Record<string, { enabled?: boolean; disabled?: boolean } | null> =
+      mcp?.servers ?? mcp ?? {}
+    return Object.entries(servers).map(([name, server]) => [
+      name,
+      Boolean(server && server.enabled !== false && server.disabled !== true),
+    ])
+  } catch {
+    return []
+  }
 }

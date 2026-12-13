@@ -7,9 +7,19 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
-import { bindingFor, metricBindings, withBinding } from '../metrics/bindings.js'
+import {
+  bindingFor,
+  bindingsIn,
+  effectiveBindings,
+  FILE_POINTS,
+  withBinding,
+} from '../integrations/bindings.js'
+import { APPLY, applyRecipe, DETECT, detectRecipeCommand } from '../integrations/command.js'
+import { isMetricBinding } from '../metrics/bindings.js'
 import { branchName } from '../plan/naming.js'
-import { validBranchName } from '../shared/git.js'
+import { mainRoot, validBranchName } from '../shared/git.js'
+import { storeRoot } from '../state/location.js'
+import { readUserConfig, writeUserConfig } from '../state/store.js'
 import { requireRoot } from './command.js'
 import {
   CONFIG_PATH,
@@ -28,13 +38,13 @@ import {
 const ADD_CHECK = 'wl config add-check <name> "<command>" [--replace] [--json]'
 const SET = `wl config set <${SETTING_KEYS.join('|')}> <value> [--json]`
 const SHOW = 'wl config show [--json]'
-const BIND = 'wl config bind metric.<name> command|person "<command or source>" [--json]'
+const BIND = 'wl config bind <point> <channel> ["<source>"] [--user] [--json]'
 
 function current(root: string): Config | null {
   try {
     const config = readConfig(root)
     configuredChecks(config)
-    metricBindings(config)
+    bindingsIn(config)
     return config
   } catch (error) {
     throw new CliError(
@@ -45,19 +55,32 @@ function current(root: string): Config | null {
   }
 }
 
-function show(io: Io, root: string, config: Config | null, json: boolean | undefined): number {
+function show(
+  io: Io,
+  root: string | null,
+  config: Config | null,
+  json: boolean | undefined,
+): number {
   const settings = settingValues(config)
   const checks = configuredChecks(config) ?? []
-  const bindings = metricBindings(config)
+  const bindings = effectiveBindings(storeRoot(io.env), config)
+  const unbound = FILE_POINTS.filter(
+    (point) => !bindings.some((binding) => binding.point === point),
+  )
   // Shown next to the settings, as detected checks are: what a new worktree would run (#158).
-  const setup = setupCommand(config, (file) => existsSync(join(root, file)))
+  const setup = setupCommand(config, (file) => root !== null && existsSync(join(root, file)))
   if (json) {
+    // Consumers of config@1 still see the original metric fields and channel values.
+    const metrics = bindings.filter(isMetricBinding)
+    const integrations = bindings.filter((binding) => !isMetricBinding(binding))
     printJson(io, 'wholeloop/config@1', {
       file: CONFIG_PATH,
       settings,
       checks,
       setup,
-      ...(bindings.length ? { bindings } : {}),
+      ...(metrics.length ? { bindings: metrics } : {}),
+      ...(integrations.length ? { integrations } : {}),
+      ...(unbound.length ? { unbound } : {}),
     })
     return EXIT.ok
   }
@@ -75,10 +98,14 @@ function show(io: Io, root: string, config: Config | null, json: boolean | undef
       checks.length
         ? `Checks:\n${checks.map((check) => `  ${check.name}: ${check.command}`).join('\n')}`
         : 'Checks: detected from the project; declare them with wl config add-check.',
-      ...(bindings.length
+      ...(bindings.length || unbound.length
         ? [
             'Bindings:',
-            ...bindings.map(({ point, channel, source }) => `  ${point}: ${channel} · ${source}`),
+            ...bindings.map(
+              ({ point, channel, source }) =>
+                `  ${point}: ${channel}${source ? ` · ${source}` : ''}`,
+            ),
+            ...unbound.map((point) => `  ${point}: unbound`),
           ]
         : []),
     ].join('\n'),
@@ -89,12 +116,20 @@ function show(io: Io, root: string, config: Config | null, json: boolean | undef
 function bind(args: string[], io: Io): number {
   const {
     values,
-    positionals: [point, channel, source, ...extra],
-  } = parse(args, { json: { type: 'boolean' } }, BIND, true)
-  if (!point || !channel || source === undefined || extra.length)
+    positionals: [point, channel, source = '', ...extra],
+  } = parse(args, { json: { type: 'boolean' }, user: { type: 'boolean' } }, BIND, true)
+  if (!point || !channel || extra.length)
     throw usageError('Name the point, channel and source.', BIND)
   const binding = bindingFor(point, channel, source)
   if (typeof binding === 'string') throw usageError(binding, BIND)
+  if (values.user) {
+    const store = storeRoot(io.env)
+    const user = readUserConfig(store)
+    bindingsIn(user)
+    writeUserConfig(store, withBinding(user, binding))
+    const root = mainRoot(io.cwd)
+    return show(io, root, root ? current(root) : null, values.json)
+  }
   const root = requireRoot(io.cwd)
   const config = withBinding(current(root), binding)
   writeConfig(root, config)
@@ -161,20 +196,22 @@ async function set(args: string[], io: Io): Promise<number> {
 
 export const configCommand: Command = {
   summary: 'Declare the checks and set the preferences for this repository',
-  usage: [ADD_CHECK, SET, SHOW, BIND],
+  usage: [ADD_CHECK, SET, SHOW, BIND, APPLY, DETECT],
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub === 'add-check') return addCheck(rest, io)
     if (sub === 'set') return set(rest, io)
     if (sub === 'bind') return bind(rest, io)
+    if (sub === 'apply') return applyRecipe(rest, io)
+    if (sub === 'detect') return detectRecipeCommand(rest, io)
     if (sub === 'show') {
       const { values } = parse(rest, { json: { type: 'boolean' } }, SHOW)
       const root = requireRoot(io.cwd)
       return show(io, root, current(root), values.json)
     }
     throw usageError(
-      'Choose add-check, set, show or bind.',
-      [ADD_CHECK, SET, SHOW, BIND].join(' | '),
+      'Choose add-check, set, show, bind, apply or detect.',
+      [ADD_CHECK, SET, SHOW, BIND, APPLY, DETECT].join(' | '),
     )
   },
 }

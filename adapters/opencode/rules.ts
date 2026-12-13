@@ -9,13 +9,18 @@ interface Rule {
   effect?: unknown
 }
 
+export function parseSettings(text: string) {
+  return JSON.parse(
+    text
+      .replace(comments, (token) => (token.startsWith('"') ? token : ' '))
+      .replace(commas, (token) => (token.startsWith('"') ? token : '')),
+  )
+}
+
 /** The shell rules in order, from the permissions list or the older bash map; null when invalid. */
 function shellRules(settingsText: string): { resource: string; effect: unknown }[] | null {
   try {
-    const source = settingsText
-      .replace(comments, (token) => (token.startsWith('"') ? token : ' '))
-      .replace(commas, (token) => (token.startsWith('"') ? token : ''))
-    const settings = JSON.parse(source)
+    const settings = parseSettings(settingsText)
     const rules: Rule[] = Array.isArray(settings?.permissions)
       ? settings.permissions
       : Object.entries(settings?.permission?.bash ?? {}).map(([resource, effect]) => ({
