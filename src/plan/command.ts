@@ -1,4 +1,5 @@
 // wl plan start | approve: create a spec for an idea and record the person's approval (#9).
+
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
@@ -18,6 +19,7 @@ import { type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { type BriefOrigin, briefLines, briefOrigin, finishedBrief } from '../discover/from-brief.js'
 import { type FramedProblem, framedLines, framedProblem, goProblem } from '../frame/plan-from.js'
 import { followLessons } from '../learn/adopted.js'
+import { type ImpactRow, impactTable } from '../learn/impact.js'
 import { type Lesson, startLines } from '../learn/lessons.js'
 import { rehearsalGaps } from '../learn/success.js'
 import { plannedMetrics } from '../metrics/plan.js'
@@ -235,7 +237,13 @@ async function start(args: string[], io: Io): Promise<number> {
       approvals,
       issueFile,
       issueProblem: read && 'problem' in read ? read.problem : null,
-      after: earlier ? { ...earlier.after, note: earlier.note } : null,
+      after: earlier
+        ? {
+            ...earlier.after,
+            note: earlier.note,
+            ...(earlier.impact ? { impact: earlier.impact } : {}),
+          }
+        : null,
       lesson: adopted,
       ...(prd ? { prd } : fromPayload(framed, brief)),
       proposeSuccess: workType === 'feat' || framed !== null,
@@ -261,7 +269,14 @@ async function start(args: string[], io: Io): Promise<number> {
       ...(read && 'text' in read && issueFile
         ? [`Issue: ${relative(io.cwd, issueFile) || issueFile} (#${issue}, ${read.title})`]
         : []),
-      ...(earlier ? [describeAfter(earlier.after, earlier.note)] : []),
+      ...(earlier
+        ? [
+            describeAfter(earlier.after, earlier.note),
+            ...(earlier.impact
+              ? ['', 'Impact recorded in the earlier run', impactTable(earlier.impact), '']
+              : []),
+          ]
+        : []),
       ...(adopted ? [`Adopts lesson: ${adopted.finding} (${adopted.runs.join(', ')})`] : []),
       ...(prd ? slicePrdLines(prd) : []),
       ...(framed && !prd
@@ -751,7 +766,7 @@ function earlierRun(
   root: string,
   slug: string,
   invoke: SkillInvoker,
-): { after: AfterRun; note: string | null } {
+): { after: AfterRun; note: string | null; impact?: ImpactRow[] } {
   const earlier = findRun(store, root, slug)
   if (!earlier)
     throw new CliError(
@@ -773,6 +788,7 @@ function earlierRun(
   return {
     after: { run: earlier.id, slug, decision },
     note: earlier.learned?.note ?? null,
+    impact: earlier.checkpoints?.history.at(-1)?.impact ?? earlier.impact,
   }
 }
 

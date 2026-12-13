@@ -1,0 +1,259 @@
+// A checkpoint captures its table once, then records the person's decision against that evidence.
+import type { loadRun } from '../build/context.js'
+import { formatCriteria } from '../build/criteria.js'
+import { chainOn } from '../check/config.js'
+import { CliError, EXIT } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
+import { printJson } from '../cli/output.js'
+import { skillInvoker } from '../cli/skill.js'
+import { metricOutput, readMetrics } from '../metrics/read.js'
+import { readPrdFields } from '../plan/prd-fields.js'
+import { parseSpec } from '../plan/spec.js'
+import { awaitDeployment, deploymentLine } from '../release/deployment.js'
+import { writeReleaseSection } from '../release/sections.js'
+import { requireHeard, UNHEARD_LINE } from '../shared/heard.js'
+import { followNext } from '../state/next.js'
+import { listRuns } from '../state/runs.js'
+import { appendEvent, readRun, readRunFile } from '../state/store.js'
+import {
+  checkpointAnchor,
+  checkpointPlan,
+  checkpointProgress,
+  checkpointStanding,
+  checkpointWindow,
+} from './checkpoints.js'
+import { planAfter, prepareFlagRemoval } from './follow-up.js'
+import {
+  CHECKPOINT_NOTES,
+  type CheckpointDecision,
+  checkpointLines,
+  checkpointNotes,
+  impactRows,
+} from './impact.js'
+import { checkSuccess } from './success.js'
+
+type Context = ReturnType<typeof loadRun>
+type Options = { json?: boolean; note?: string; 'no-wait'?: boolean }
+const TIMEOUT_MS = 10 * 60 * 1000
+
+export function learnCheckpoint(
+  context: Context,
+  io: Io,
+  decision: CheckpointDecision | undefined,
+  options: Options,
+): Promise<number> | null {
+  const { store, run } = context
+  const schedule = checkpointPlan(store, run)
+  if (!schedule.days.length || (run.learned && !run.checkpoints?.history.length)) return null
+  return runCheckpoint(context, io, decision, options, schedule)
+}
+
+async function runCheckpoint(
+  context: Context,
+  io: Io,
+  decision: CheckpointDecision | undefined,
+  options: Options,
+  { days, plan, text }: ReturnType<typeof checkpointPlan>,
+): Promise<number> {
+  const { root, store, run } = context
+  const runs = listRuns(store, { repo: root })
+  const standing = checkpointProgress(store, run, runs)
+  const anchor = checkpointAnchor(run, runs, Boolean(plan.rollout))
+  const next = standing?.next
+  const history = standing?.history ?? []
+  const invoke = skillInvoker(io.env, root)
+  const key = next ? `${anchor}:D+${next.day}` : ''
+
+  const completed = run.learned ? history.at(-1) : undefined
+  if (completed && decision === 'continue')
+    throw new CliError(
+      'The last checkpoint already has a final decision.',
+      EXIT.refused,
+      `read it with wl learn ${run.slug}.`,
+    )
+  if ((!next?.ready || !anchor) && !completed) {
+    const message = checkpointStanding(standing) ?? 'All planned checkpoints are recorded.'
+    if (decision)
+      throw new CliError(
+        message,
+        EXIT.refused,
+        standing?.waitingForExposure
+          ? `run wl rollout ${run.slug} to read exposure.`
+          : `run wl learn ${run.slug} when the checkpoint is due.`,
+      )
+    if (options.json)
+      printJson(io, 'wholeloop/learn@1', {
+        run: run.id,
+        slug: run.slug,
+        success: [],
+        decision: null,
+        note: null,
+        ...(standing ? { checkpoints: standing } : {}),
+      })
+    else io.out(message)
+    return EXIT.ok
+  }
+
+  let checkpoint =
+    completed ?? history.find(({ day, anchor: from }) => day === next?.day && from === anchor)
+  const continuing = decision === 'continue'
+  const canContinue = Boolean(next && days.some((day) => day > next.day))
+  let metrics: Awaited<ReturnType<typeof readMetrics>> = []
+  let heard: ReturnType<typeof requireHeard> | null = null
+  const events = readRun(store, run.id)
+  const recordedDistance = [...events]
+    .reverse()
+    .findIndex(
+      (event) =>
+        event.type === 'learn.checkpoint' &&
+        event.checkpoint.anchor === anchor &&
+        event.checkpoint.day === next?.day,
+    )
+  const changedReading =
+    checkpoint?.decision === null &&
+    recordedDistance > 0 &&
+    events
+      .slice(events.length - recordedDistance)
+      .some(
+        (event) =>
+          (event.type === 'metric.read' || event.type === 'metric.tool-read') &&
+          event.period === key,
+      )
+  let deployment: Awaited<ReturnType<typeof awaitDeployment>> | null = null
+  if ((!checkpoint || changedReading) && next?.ready && anchor) {
+    if (run.merge && !options['no-wait'])
+      deployment = await awaitDeployment(
+        io,
+        root,
+        run.merge.commit,
+        run.pr?.url,
+        run.slug,
+        Boolean(options.json),
+        run.merge.at,
+      )
+    const window = checkpointWindow(anchor, next, history)
+    metrics = await readMetrics(context, {
+      when: 'current',
+      period: key,
+      window,
+      cwd: root,
+      env: io.env,
+    })
+    const parent = run.partOf
+      ? readPrdFields(parseSpec(readRunFile(store, run.partOf.run, 'initiative.md') ?? '').sections)
+          .metrics
+      : []
+    const success = await checkSuccess(text, {
+      cwd: root,
+      env: io.env,
+      timeoutMs: TIMEOUT_MS,
+      metrics,
+    })
+    checkpoint = {
+      day: next.day,
+      due: next.due,
+      anchor,
+      window,
+      impact: impactRows(metrics, [...parent, ...plan.metrics]),
+      success,
+      recordedAt: new Date().toISOString(),
+      decision: null,
+      note: null,
+    }
+    appendEvent(store, run.id, root, { type: 'learn.checked' })
+    appendEvent(store, run.id, root, { type: 'learn.checkpoint', checkpoint })
+  } else if (checkpoint && decision) {
+    if (continuing && !canContinue)
+      throw new CliError(
+        'This is the last checkpoint.',
+        EXIT.refused,
+        'ask the person whether to keep, iterate or remove.',
+      )
+    heard = requireHeard(events, root, io.env)
+    checkpoint = { ...checkpoint, decision, note: options.note ?? null }
+    appendEvent(store, run.id, root, { type: 'learn.checkpoint', checkpoint })
+    if (!continuing)
+      appendEvent(store, run.id, root, {
+        type: 'learn.recorded',
+        decision,
+        note: options.note,
+        success: checkpoint.success,
+        heard,
+      })
+  }
+  if (!checkpoint)
+    throw new CliError(
+      'The checkpoint is no longer due.',
+      EXIT.refused,
+      `read the current checkpoint with wl learn ${run.slug}.`,
+    )
+  const final =
+    checkpoint.decision && checkpoint.decision !== 'continue' ? checkpoint.decision : null
+  const rerun = listRuns(store, { repo: root })
+  const actual = rerun.find(({ id }) => id === run.id) ?? run
+  const progress = checkpointProgress(store, actual, rerun)
+  writeReleaseSection(
+    store,
+    run.id,
+    parseSpec(text).title || run.slug,
+    CHECKPOINT_NOTES,
+    checkpointNotes(progress?.history ?? [checkpoint]),
+  )
+  const followUp =
+    final !== 'keep'
+      ? undefined
+      : decision === 'keep'
+        ? await prepareFlagRemoval(context, io.env)
+        : actual.flagRemoval
+          ? await prepareFlagRemoval({ ...context, run: actual }, io.env, true)
+          : undefined
+  const follow = final && final !== 'keep' && chainOn(root) ? planAfter(run, final, invoke) : null
+  if (options.json)
+    printJson(io, 'wholeloop/learn@1', {
+      run: run.id,
+      slug: run.slug,
+      success: checkpoint.success,
+      decision: checkpoint.decision,
+      note: checkpoint.note,
+      ...metricOutput(metrics),
+      ...(progress ? { checkpoints: progress } : {}),
+      ...(followUp ? { followUp } : {}),
+      ...(follow ? { follow } : {}),
+      ...(heard ? { heard } : {}),
+    })
+  else
+    io.out(
+      [
+        ...checkpointLines(checkpoint),
+        ...formatCriteria(checkpoint.success),
+        ...(deployment?.state === 'failed' || deployment?.state === 'unknown'
+          ? [deploymentLine(deployment)]
+          : []),
+        ...checkpoint.impact
+          .filter(({ state, channel }) => state === 'unavailable' && channel === 'person')
+          .map(
+            ({ metric }) =>
+              `Ask the person for ${metric}, then run wl learn ${run.slug} --metric ${metric} --value "<reading>".`,
+          ),
+        ...(heard === 'unknown' ? [UNHEARD_LINE] : []),
+        ...(followUp
+          ? [
+              `Flag removal proposal: ${followUp.file} (${followUp.evidence}).`,
+              ...(followUp.detail ? [followUp.detail] : []),
+            ]
+          : []),
+        ...(follow
+          ? [`Next: plan it now with ${follow.command}, in this turn, up to its approval.`]
+          : final && run.partOf
+            ? [followNext(chainOn(root))]
+            : checkpoint.decision === 'continue'
+              ? [checkpointStanding(progress) ?? 'All checkpoints are recorded.']
+              : checkpoint.decision === null
+                ? [
+                    `Next: ask the person for ${canContinue ? 'continue, keep, iterate or remove' : 'keep, iterate or remove'}, then record the decision with wl learn ${run.slug} --decision <decision> --note "<why>".`,
+                  ]
+                : []),
+      ].join('\n'),
+    )
+  return EXIT.ok
+}

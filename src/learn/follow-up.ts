@@ -1,0 +1,139 @@
+// An explicit keep can propose flag removal. Tracking key stays stable across retries.
+
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { CliError } from '../cli/errors.js'
+import type { SkillInvoker } from '../cli/skill.js'
+import type { flagRemoval } from '../contracts/checkpoints.js'
+import type { Value } from '../contracts/schema.js'
+import { type ClientToolBinding, isToolBinding, resolveBindings } from '../integrations/bindings.js'
+import { observedToolCall, toolKey } from '../integrations/read-tool.js'
+import { selectedToolResult, toolArguments } from '../integrations/tool-value.js'
+import { WORK_DIR } from '../plan/workspace.js'
+import { runCommand } from '../shared/process.js'
+import type { RunState } from '../state/project.js'
+import { appendEvent, readRun } from '../state/store.js'
+
+export type FlagRemoval = Value<typeof flagRemoval>
+
+type Scope = { root: string; store: string; run: RunState }
+
+export function planAfter(run: RunState, decision: 'iterate' | 'remove', invoke: SkillInvoker) {
+  const idea = decision === 'iterate' ? `Iterate on ${run.slug}` : `Remove ${run.slug}`
+  return invoke('wl-plan', `--after ${run.slug} ${idea}`)
+}
+
+export function rolloutReachedFull(run: RunState): boolean {
+  return Boolean(
+    run.rollout &&
+      !run.rollout.pending &&
+      run.rollout.exposure.percent === 100 &&
+      run.rollout.steps.some(({ exposure }) => exposure.percent === 100),
+  )
+}
+
+export async function prepareFlagRemoval(
+  scope: Scope,
+  env: NodeJS.ProcessEnv,
+  resumeToolOnly = false,
+): Promise<FlagRemoval | undefined> {
+  const { root, run, store } = scope
+  const flag = run.rollout?.flag
+  if (!flag || !rolloutReachedFull(run)) return undefined
+  if (run.flagRemoval?.evidence === 'observed') return run.flagRemoval
+  const tracker = resolveBindings(root, store).find(({ point }) => point === 'tasks.track')
+  if (resumeToolOnly && (!run.flagRemoval || !tracker || !isToolBinding(tracker)))
+    return run.flagRemoval
+  const file = join(root, WORK_DIR, run.slug, 'remove-flag.md')
+  mkdirSync(dirname(file), { recursive: true })
+  if (!existsSync(file))
+    writeFileSync(
+      file,
+      [
+        `# Remove ${flag}`,
+        '',
+        `Follow-up to ${run.slug}. The person decided to keep the released behavior.`,
+        '',
+        '## Goal',
+        `Make the kept behavior permanent and remove the ${flag} check and its configuration.`,
+        '',
+        '## Acceptance criteria',
+        '- The kept behavior passes the same checks after the flag is removed.',
+        '- The flag and its obsolete paths are gone.',
+        '',
+      ].join('\n'),
+    )
+
+  let proposal: FlagRemoval = { file, evidence: 'prepared' }
+  if (tracker?.channel === 'command') {
+    const result = await runCommand(tracker.source, {
+      cwd: root,
+      env: { ...env, WHOLELOOP_TASK_FILE: file, WHOLELOOP_TASK_KEY: `${run.id}:remove-flag` },
+      timeoutMs: 120000,
+    })
+    if (!result.timedOut && result.exitCode === 0) {
+      proposal.evidence = 'observed'
+      proposal.detail =
+        result.output.trimEnd().split('\n').at(-1)?.slice(0, 1000) ||
+        'The tracker command completed.'
+    } else proposal.detail = 'The tracker command did not complete. The proposal is ready to retry.'
+  } else if (tracker && isToolBinding(tracker)) {
+    proposal = trackThroughClient(scope, env, tracker, file)
+  } else if (tracker?.channel === 'repository-skill')
+    proposal.detail = `Track the proposal with ${tracker.source}.`
+  else if (tracker?.channel === 'client-tool')
+    proposal.detail = `Bind the arguments and result selector for ${tracker.source} to track the proposal.`
+  else if (tracker?.channel === 'person')
+    proposal.detail = `Track the proposal through ${tracker.source}.`
+  appendEvent(store, run.id, root, { type: 'learn.flag-removal', followUp: proposal })
+  return proposal
+}
+
+function trackThroughClient(
+  scope: Scope,
+  env: NodeJS.ProcessEnv,
+  binding: ClientToolBinding,
+  file: string,
+): FlagRemoval {
+  const taskKey = `${scope.run.id}:remove-flag`
+  const placeholders = {
+    '{task-key}': taskKey,
+    '{task-file}': file,
+    '{task-body}': readFileSync(file, 'utf8'),
+  }
+  const args = JSON.stringify(toolArguments(binding.tool.args), (_key, value: unknown) =>
+    typeof value === 'string'
+      ? value.replace(
+          /\{task-(?:key|file|body)\}/g,
+          (name) => placeholders[name as keyof typeof placeholders],
+        )
+      : value,
+  )
+  const task = { ...binding, tool: { ...binding.tool, args } }
+  try {
+    const call = observedToolCall(
+      scope,
+      task,
+      toolKey(task, taskKey),
+      env,
+      readRun(scope.store, scope.run.id),
+    )
+    if (call) {
+      const identifier = selectedToolResult(call.result, binding.tool.value)
+      const detail =
+        typeof identifier === 'string' || typeof identifier === 'number'
+          ? String(identifier).trim().split('\n')[0]?.slice(0, 1000) ||
+            'The tracking call completed.'
+          : 'The tracking call completed.'
+      return { file, detail, evidence: 'observed', call: call.call }
+    }
+    return {
+      file,
+      evidence: 'prepared',
+      detail: `Open a session that keeps native results for ${binding.source} and run wl learn ${scope.run.slug} there.`,
+    }
+  } catch (error) {
+    if (!(error instanceof CliError)) throw error
+    return { file, evidence: 'prepared', detail: `${error.message} Next: ${error.next}` }
+  }
+}

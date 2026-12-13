@@ -1,5 +1,8 @@
 // Turns a run's events into its current state. Pure, so phases are easy to test and every reader
 // (terminal, skills, a future app) gets the same answer from the same log.
+
+import type { FlagRemoval } from '../learn/follow-up.js'
+import type { Checkpoints, ImpactRow } from '../learn/impact.js'
 import type { WorkType } from '../plan/naming.js'
 import type { ReleaseLaunch } from '../release/launch.js'
 import type { RolloutState } from '../rollout/state.js'
@@ -142,6 +145,9 @@ export interface RunState {
   /** The person's decision after release, once wl learn recorded it (#90). */
   learned: { decision: string; note: string | null } | null
   /** Latest measurement and comparable baseline, when a metric was read (#305). */
+  checkpoints?: Checkpoints
+  impact?: ImpactRow[]
+  flagRemoval?: FlagRemoval
   launch?: ReleaseLaunch
   rollout?: RolloutState
   metrics?: LegacyMetricReport[]
@@ -395,7 +401,24 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         if (state.metrics)
           state.metrics = state.metrics.filter(({ metric }) => metric !== event.report.metric)
         break
+      case 'learn.flag-removal':
+        state.flagRemoval = event.followUp
+        break
+      case 'learn.checkpoint':
+        state.checkpoints = {
+          next: null,
+          waitingForExposure: false,
+          history: [
+            ...(state.checkpoints?.history ?? []).filter(
+              ({ anchor, day }) =>
+                anchor !== event.checkpoint.anchor || day !== event.checkpoint.day,
+            ),
+            event.checkpoint,
+          ],
+        }
+        break
       case 'learn.recorded':
+        if (event.impact) state.impact = event.impact
         heardFrom(state, event.heard)
         state.learned = { decision: event.decision, note: event.note ?? null }
         state.phase = 'learned'

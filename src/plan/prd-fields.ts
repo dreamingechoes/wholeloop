@@ -1,4 +1,6 @@
 // Initiatives and single changes share these sections so later steps read the same definitions.
+import { checkpointDays } from './checkpoint-days.js'
+
 export const MEASUREMENT = 'Measurement plan'
 export const ROLLOUT = 'Rollout'
 export const LAUNCH = 'Launch'
@@ -100,7 +102,17 @@ export function readPrdFields(sections: ReadonlyMap<string, string>) {
     const text = sections.get(name) ?? ''
     return notApplicable(text) ? '' : text
   }
-  const measurement = content(MEASUREMENT)
+  const measurementLines = content(MEASUREMENT).split('\n')
+  const schedule = measurementLines.filter((line) => /^Checkpoints:/i.test(line.trim()))
+  const checkpoints = schedule.length
+    ? checkpointDays(schedule[0]?.split(':').slice(1).join(':') ?? '')
+    : null
+  if (schedule.length && (!checkpoints || schedule.length > 1))
+    problems.push('Use one Checkpoints: line with increasing days, such as D+7, D+30, or none.')
+  const measurement = measurementLines
+    .filter((line) => !/^Checkpoints:/i.test(line.trim()))
+    .join('\n')
+    .trim()
   const rollout = content(ROLLOUT)
   const launch = content(LAUNCH)
   const metrics: Measurement[] = []
@@ -149,7 +161,7 @@ export function readPrdFields(sections: ReadonlyMap<string, string>) {
         }),
       )
     : []
-  return { metrics, rollout: flags, launch: audiences, problems }
+  return { metrics, checkpoints, rollout: flags, launch: audiences, problems }
 }
 
 function parseRollout(content: string, problems: string[]): Rollout | null {

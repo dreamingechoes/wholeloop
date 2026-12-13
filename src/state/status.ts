@@ -9,6 +9,7 @@ import { EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { missingSessionAdapter } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
+import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
 import { initiativeComplete, needs, problemDone, sliceOf, sliceRuns } from '../plan/initiative.js'
 import { conflictingRuns } from '../pr/conflicts.js'
 import { rolloutLine } from '../rollout/state.js'
@@ -125,14 +126,15 @@ export function describe(
   invoke: SkillInvoker = defaultSkillInvoker,
 ): string {
   const rollout = rolloutLine(run)
+  const checkpoint = checkpointStanding(run.checkpoints)
   if (run.kind === 'initiative' && run.phase !== 'dropped') {
     const initiative = describeInitiative(run, runs)
-    return rollout ? `${initiative}; rollout ${rollout}` : initiative
+    return [initiative, rollout && `rollout ${rollout}`, checkpoint].filter(Boolean).join('; ')
   }
   if (run.kind === 'problem') return describeProblem(run, runs)
   if (run.kind === 'question') return describeQuestion(run, runs)
   const change = describeChange(run, runs, invoke)
-  const text = rollout ? `${change}; rollout ${rollout}` : change
+  const text = [change, rollout && `rollout ${rollout}`, checkpoint].filter(Boolean).join('; ')
   const slice = sliceOf(run as RunState, runs)
   // Planning and approved lines already name the slice through afterNote.
   return slice && run.phase !== 'planning' && run.phase !== 'approved'
@@ -259,7 +261,7 @@ export const statusCommand: Command = {
     const invalidEvents: InvalidEvent[] = []
     const recorded = listRuns(store, { repo: all ? undefined : (root ?? ''), invalidEvents })
     const conflicting = conflictingRuns(root ?? io.cwd, io.env, recorded)
-    const runs = statusRuns(recorded, existsSync).map((run) =>
+    const runs = statusRuns(addCheckpointProgress(store, recorded), existsSync).map((run) =>
       conflicting.has(run.id) ? { ...run, conflicting: true as const } : run,
     )
     const roots = new Set(root ? [root] : [])

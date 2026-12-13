@@ -263,6 +263,39 @@ it('requests the preview origin and keeps its observation separate from producti
   expect((await f.invoke(baseline)).err).toContain(`call ${tool} with {"scope":"${site}"}`)
 })
 
+it('expands window placeholders within the exact requested MCP arguments', async () => {
+  const f = await fixture('codex')
+  const window = { start: '2026-12-01T10:00:00Z', end: '2026-12-02T10:00:00Z' }
+  const bind = await f.invoke([
+    'config',
+    'bind',
+    'metric.signups',
+    'tool',
+    tool,
+    '--args',
+    JSON.stringify({ scope: '{window-end}', start: '{window-start}' }),
+    '--value',
+    '$.count',
+  ])
+  expect(bind.code, bind.err).toBe(0)
+  const state = findRun(f.store, f.repo, SLUG)
+  if (!state) throw new Error('Expected the approved run.')
+  const read = () =>
+    readMetrics(
+      { root: f.repo, store: f.store, run: state },
+      {
+        when: 'current',
+        cwd: f.repo,
+        env: f.env,
+        period: 'checkpoint-one',
+        window,
+      },
+    )
+  await expect(read()).rejects.toMatchObject({
+    next: `call ${tool} with ${JSON.stringify({ scope: window.end, start: window.start })}, then run the same wl command again.`,
+  })
+})
+
 it('identifies Code Mode as unavailable and labels a declaration as the person', async () => {
   const f = await fixture('opencode')
   writeFileSync(

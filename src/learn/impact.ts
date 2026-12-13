@@ -1,0 +1,80 @@
+// Retain the number, its evidence and its comparison. Format the same table wherever it follows.
+import type { checkpoint, checkpoints, impactRow } from '../contracts/checkpoints.js'
+import type { Value } from '../contracts/schema.js'
+import { type Measurement, table } from '../plan/prd-fields.js'
+import type { MetricReport } from '../state/events.js'
+
+export type Checkpoint = Value<typeof checkpoint>
+export type Checkpoints = Value<typeof checkpoints>
+export type ImpactRow = Value<typeof impactRow>
+export type CheckpointDecision = NonNullable<Checkpoint['decision']>
+export const CHECKPOINT_NOTES = 'Outcome checkpoints'
+
+export function impactRows(reports: MetricReport[], measurements: Measurement[]): ImpactRow[] {
+  const planned = new Map(measurements.map(({ metric, kind }) => [metric, kind]))
+  const rows = reports.map(
+    (report): ImpactRow => ({
+      metric: report.metric,
+      kind: planned.get(report.metric) ?? 'adoption',
+      value: report.value,
+      state:
+        report.value !== null
+          ? 'value'
+          : report.state === 'no data'
+            ? 'no data yet'
+            : 'unavailable',
+      ...(report.unit ? { unit: report.unit } : {}),
+      baseline: report.baseline,
+      target: report.target,
+      met: report.met,
+      change: report.change,
+      evidence: report.evidence,
+      channel: report.channel,
+    }),
+  )
+  const priority = ({ kind, met }: ImpactRow) => (kind === 'guardrail' && met === false ? 0 : 1)
+  return rows.sort((a, b) => priority(a) - priority(b))
+}
+
+function numberLine(value: number | null, unit?: string) {
+  return value === null ? 'unavailable' : `${value}${unit === '%' ? '%' : unit ? ` ${unit}` : ''}`
+}
+
+export function impactTable(rows: ImpactRow[]): string {
+  return table(
+    ['Metric', 'Kind', 'Baseline', 'Value', 'Change', 'Target', 'Met', 'Evidence'],
+    rows.map(
+      ({ metric, kind, baseline, value, unit, state, change, target, met, evidence, channel }) => [
+        metric,
+        kind,
+        baseline
+          ? `${numberLine(baseline.value, baseline.unit)} (${baseline.provenance})`
+          : 'unavailable',
+        state === 'value' ? numberLine(value, unit) : state,
+        change === null ? '—' : `${Number(change.toPrecision(4))}%`,
+        target || '—',
+        met === null ? '—' : met ? 'yes' : 'no',
+        `${evidence} · ${channel === 'client-tool' ? 'client tool' : channel}`,
+      ],
+    ),
+  )
+}
+
+export function checkpointLines(checkpoint: Checkpoint): string[] {
+  return [
+    `D+${checkpoint.day} · due ${checkpoint.due.slice(0, 10)}`,
+    impactTable(checkpoint.impact),
+    ...(checkpoint.decision
+      ? [`Recorded: ${checkpoint.decision}.${checkpoint.note ? ` Reason: ${checkpoint.note}` : ''}`]
+      : []),
+  ]
+}
+
+export function checkpointNotes(history: Checkpoint[]): string[] {
+  return history.flatMap((checkpoint) => [
+    `### D+${checkpoint.day} · ${checkpoint.due.slice(0, 10)}`,
+    '',
+    ...checkpointLines(checkpoint).slice(1),
+    '',
+  ])
+}

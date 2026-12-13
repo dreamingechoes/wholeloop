@@ -38,7 +38,7 @@ function differences(expected: Record<string, unknown>, actual: unknown): string
   return labels.length ? labels.join(', ') : 'the argument object differs'
 }
 
-export function readTool(
+export function observedToolCall(
   { root, store, run }: ToolScope,
   binding: ClientToolBinding,
   key: string,
@@ -100,11 +100,21 @@ export function readTool(
     )
   if (latest.failed)
     throw new CliError(`The recorded call to ${binding.source} failed.`, EXIT.refused, next)
-  const value = toolValue(latest.result, binding.tool.value)
+  return { result: latest.result, call: { session, id: latest.id } }
+}
+
+export function readTool(
+  scope: ToolScope,
+  binding: ClientToolBinding,
+  key: string,
+  env: NodeJS.ProcessEnv,
+  history: RunEvent[],
+  after = 0,
+) {
+  const match = observedToolCall(scope, binding, key, env, history, after)
+  if (!match) return null
+  const value = toolValue(match.result, binding.tool.value)
   // The number and its unit are enough to inspect this reading. Other response fields stay in the client.
   const excerpt = value && `${value.value}${value.unit ? ` ${value.unit}` : ''}`.slice(0, 1000)
-  return {
-    value,
-    call: { session, id: latest.id, ...(excerpt ? { excerpt } : {}) },
-  }
+  return { value, call: { ...match.call, ...(excerpt ? { excerpt } : {}) } }
 }

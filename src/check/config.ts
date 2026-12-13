@@ -4,6 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
 import { outputTokens } from '../cost/budget.js'
+import { checkpointDays } from '../plan/checkpoint-days.js'
 import { DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
 import { webUrl } from '../shared/web-url.js'
 
@@ -179,6 +180,16 @@ export const SETTINGS = {
       (CHAIN as readonly string[]).includes(value)
         ? { value }
         : { problem: `chain must be one of ${CHAIN.join(', ')}.` },
+  },
+  checkpoints: {
+    default: 'none',
+    help: 'the post-release observation days, such as D+7, D+30, or none',
+    parse: (value: string): Parsed => {
+      const days = checkpointDays(value)
+      return days
+        ? { value: days.length ? days.map((day) => `D+${day}`).join(', ') : 'none' }
+        : { problem: 'checkpoints takes increasing days, such as D+7, D+30, or none.' }
+    },
   },
   site: {
     default: '',
