@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/prepare@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/prepare@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "handoff": {
+      "type": "object",
+      "properties": {
+        "point": {
+          "type": "string"
+        },
+        "skill": {
+          "type": "string"
+        },
+        "instructions": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "record": {
+          "type": "string"
+        }
+      },
+      "required": ["point", "skill", "instructions", "file", "record"],
+      "additionalProperties": false
+    },
+    "prepared": {
+      "type": "object",
+      "properties": {
+        "point": {
+          "type": "string"
+        },
+        "skill": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "evidence": {
+          "const": "prepared by repository skill"
+        }
+      },
+      "required": ["point", "skill", "file", "hash", "evidence"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["schema", "run", "slug", "handoff"],
+  "additionalProperties": false
+}

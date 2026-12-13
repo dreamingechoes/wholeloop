@@ -13,6 +13,8 @@ import { resolveSession } from '../cli/session.js'
 import { skillInvoker } from '../cli/skill.js'
 import { resolveBindings } from '../integrations/bindings.js'
 import { detectRecipes, proposalLine } from '../integrations/recipes.js'
+import { repositoryRules } from '../rules/inventory.js'
+import { repoRoot } from '../shared/git.js'
 import { findOnPath } from '../shared/path-command.js'
 import { leftoverLine, leftoverWorktrees } from '../state/leftover-worktrees.js'
 import { storeRoot } from '../state/location.js'
@@ -345,10 +347,13 @@ export const doctorCommand: Command = {
       }
     }
     const ok = findings.every((finding) => finding.ok)
+    const checkout = repoRoot(io.cwd)
+    const rules = checkout ? repositoryRules(checkout, io.env) : []
     if (values.json)
       printJson(io, 'wholeloop/doctor@1', {
         ok,
         findings,
+        ...(checkout ? { rules } : {}),
         ...(proposals.length ? { recipes: proposals } : {}),
         ...(invalidEvents.length ? { invalidEvents } : {}),
         ...(session && !selected ? { session } : {}),
@@ -372,6 +377,11 @@ export const doctorCommand: Command = {
             (finding) =>
               `${finding.ok ? '✓' : '✗'} ${finding.name.padEnd(width)}  ${finding.detail}`,
           ),
+          ...(checkout
+            ? [
+                `Rules: ${rules.length} ${rules.length === 1 ? 'source' : 'sources'} in the repository. Run wl rules to list them.`,
+              ]
+            : []),
           ...leftovers.map(leftoverLine),
           ...(session && !selected
             ? [

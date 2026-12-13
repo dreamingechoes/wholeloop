@@ -8,6 +8,48 @@
         "schema": {
           "const": "wholeloop/pr@1"
         },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "guidance",
+                  "contribution",
+                  "template",
+                  "commit convention",
+                  "commit hook",
+                  "ownership",
+                  "skill"
+                ]
+              },
+              "file": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "clients": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": ["kind", "file"],
+            "additionalProperties": false
+          }
+        },
+        "reviewers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "url": {
           "type": "string"
         },
@@ -307,6 +349,48 @@
       "properties": {
         "schema": {
           "const": "wholeloop/pr@1"
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "guidance",
+                  "contribution",
+                  "template",
+                  "commit convention",
+                  "commit hook",
+                  "ownership",
+                  "skill"
+                ]
+              },
+              "file": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "clients": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": ["kind", "file"],
+            "additionalProperties": false
+          }
+        },
+        "reviewers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "url": {
           "type": "string"

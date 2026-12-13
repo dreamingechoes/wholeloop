@@ -81,6 +81,7 @@ parts the slice implements.
 Without an `after` clause, a slice waits for the previous one. Use `after none` for an independent
 slice or name the earlier slices it needs. Keep each slice to one spec of three to seven criteria.
 
+Read the `Rules:` files before planning and use a printed import or publication hand-off for its draft.
 Run `wl plan check <slug>` and show the PRD for approval. When the person approves, or at once
 with `Approvals: none`, run `wl plan approve <slug>`. After any edit, check again before approval.
 Follow the printed command for the first slice when chaining is on. `wl next` lists other ready

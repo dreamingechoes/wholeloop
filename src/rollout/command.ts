@@ -6,6 +6,11 @@ import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { type Binding, resolveBindings } from '../integrations/bindings.js'
+import {
+  preparationLines,
+  repositoryHandoffs,
+  type SkillHandoff,
+} from '../integrations/repository-skill.js'
 import { readMetrics } from '../metrics/read.js'
 import { initiativeComplete } from '../plan/initiative.js'
 import { readPrdFields } from '../plan/prd-fields.js'
@@ -46,6 +51,8 @@ function response(
   state: RolloutState,
   json?: boolean,
   proposal?: NonNullable<ReturnType<typeof proposeFlagBinding>>,
+  handoffs: SkillHandoff[] = [],
+  preparedLines: string[] = [],
 ) {
   if (json)
     printJson(io, 'wholeloop/rollout@1', {
@@ -53,6 +60,7 @@ function response(
       slug,
       rollout: state,
       ...(proposal ? { bindingProposal: proposal } : {}),
+      ...(handoffs.length ? { handoffs } : {}),
     })
   else if (proposal)
     io.out(
@@ -73,6 +81,7 @@ function response(
           : []),
         `Rollout: ${rolloutLine({ rollout: state })} (${state.exposure.evidence}).`,
         ...(state.exposure.detail ? [state.exposure.detail] : []),
+        ...preparedLines,
         ...state.criteria.map(
           ({ kind, text, met, evidence, value }) =>
             `- ${kind}: ${text} · ${met === null ? 'unverified' : met ? 'met' : 'not met'}${value ? ` (${value})` : ''} (${evidence})`,
@@ -268,9 +277,30 @@ export const rolloutCommand: Command = {
         rolloutNotes(next),
       )
     }
+    const show = (next: RolloutState) => {
+      const action = next.pending ?? next.steps.at(-1)
+      const handoffs = action
+        ? repositoryHandoffs(
+            context,
+            action.messages.map(({ audience }) => `comms.${audience}`),
+            io.env,
+            action.id,
+          )
+        : []
+      return response(
+        io,
+        run.slug,
+        run.id,
+        next,
+        values.json,
+        undefined,
+        handoffs,
+        values.json ? [] : handoffs.flatMap((handoff) => preparationLines(context, handoff)),
+      )
+    }
     const finish = (next: RolloutState) => {
       record(next)
-      return response(io, run.slug, run.id, next, values.json)
+      return show(next)
     }
 
     if (decline && note) {
@@ -379,7 +409,7 @@ export const rolloutCommand: Command = {
     if (state.pending) {
       if (decision === 'hold' && note) return finish({ ...state, decision: { decision, note } })
       if (decision === 'rollback' && note) return prepare(state, decision, note, 0, null)
-      return response(io, run.slug, run.id, state, values.json)
+      return show(state)
     }
 
     const purpose = `${decision === 'widen' ? 'widen' : 'observe'}:${state.steps.at(-1)?.id ?? 'start'}`

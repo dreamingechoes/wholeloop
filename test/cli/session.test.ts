@@ -62,7 +62,7 @@ describe('the client session on events', () => {
     })
     const out = memoryIo(repo, { WHOLELOOP_HOME: tempDir(), CODEX_THREAD_ID: 'thread-1' })
     expect(await run(['plan', 'start', 'trim-names', 'Trim names'], out)).toBe(0)
-    expect(out.stdout.join('\n')).toContain('Guidance: AGENTS.override.md')
+    expect(out.stdout.join('\n')).toContain('Rules: AGENTS.override.md')
   })
 })
 

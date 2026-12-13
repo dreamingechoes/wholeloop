@@ -6,6 +6,7 @@ import { personCheck } from './confirm.js'
 import { integrationBinding, recipeProposal } from './integrations.js'
 import { metricBinding, metricReport, toolMetricReport } from './metrics.js'
 import { releaseLaunch, rollout } from './rollout.js'
+import { preparation, repositoryRule, skillHandoff } from './rules.js'
 import {
   array,
   boolean,
@@ -130,6 +131,8 @@ const frameOrigin = object({
 })
 const planStart = {
   ...run,
+  rules: optional(array(repositoryRule)),
+  handoffs: optional(array(skillHandoff)),
   site: optional(string),
   from: optional(union(frameOrigin, briefOrigin)),
   budget: number,
@@ -180,6 +183,7 @@ const nextAction = object({
 export const outputSchemas = {
   'wholeloop/build-commit@1': object({
     ...run,
+    rules: optional(array(repositoryRule)),
     commit: string,
     recovered: boolean,
     hooks: array(oneOf('pre-commit', 'commit-msg')),
@@ -219,6 +223,7 @@ export const outputSchemas = {
   }),
   'wholeloop/build-start@1': object({
     ...run,
+    rules: optional(array(repositoryRule)),
     setup: nullable(object({ command: string, source: string, seconds: number })),
     linked: strings,
     approvals: string,
@@ -337,6 +342,7 @@ export const outputSchemas = {
     guidance: nullable(string),
   }),
   'wholeloop/doctor@1': object({
+    rules: optional(array(repositoryRule)),
     recipes: optional(array(recipeProposal)),
     leftoverWorktrees: optional(array(leftoverWorktree)),
     client: optional(
@@ -597,6 +603,8 @@ export const outputSchemas = {
   ),
   'wholeloop/pr@1': union(
     object({
+      rules: optional(array(repositoryRule)),
+      reviewers: optional(strings),
       url: string,
       number: number,
       draft: nullable(boolean),
@@ -608,6 +616,8 @@ export const outputSchemas = {
       toolMetrics: optional(array(toolMetricReport)),
     }),
     object({
+      rules: optional(array(repositoryRule)),
+      reviewers: optional(strings),
       url: string,
       number: number,
       draft: boolean,
@@ -618,10 +628,13 @@ export const outputSchemas = {
       toolMetrics: optional(array(toolMetricReport)),
     }),
   ),
+  'wholeloop/prepare@1': object({ ...run, handoff: skillHandoff, prepared: optional(preparation) }),
   'wholeloop/release@1': union(
     object({ ...run, url: string, closed: literal(true) }),
     object({
       ...run,
+      rules: optional(array(repositoryRule)),
+      handoffs: optional(array(skillHandoff)),
       skill: optional(string),
       args: optional(string),
       url: string,
@@ -646,7 +659,9 @@ export const outputSchemas = {
     ...run,
     rollout,
     bindingProposal: optional(object({ command: string, slice: string })),
+    handoffs: optional(array(skillHandoff)),
   }),
+  'wholeloop/rules@1': object({ rules: array(repositoryRule) }),
   'wholeloop/status@1': object({
     leftoverWorktrees: optional(array(leftoverWorktree)),
     scope: oneOf('all', 'repository'),

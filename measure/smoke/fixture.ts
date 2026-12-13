@@ -9,6 +9,7 @@ import type { SmokeClient } from './client.js'
 export const SLUG = 'collapse-repeated-spaces-in-titles'
 
 interface PullRequest {
+  body: string
   head: string
   state: 'OPEN' | 'MERGED'
   isDraft: boolean
@@ -95,6 +96,9 @@ process.exitCode = code
     status(slug = SLUG) {
       // The script needs the recorded phase, without repeating the conflict probes in wl status.
       return findRun(store, repoRoot, slug)
+    },
+    pullRequest() {
+      return JSON.parse(readFileSync(pr, 'utf8')) as PullRequest
     },
     merge() {
       const request = JSON.parse(readFileSync(pr, 'utf8')) as PullRequest

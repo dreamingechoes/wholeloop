@@ -19,6 +19,9 @@ import { metricLines, metricOutput, readMetrics } from '../metrics/read.js'
 import { criterionLines } from '../plan/criteria.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { launchForPr, type ReleaseLaunch, readLaunch } from '../release/launch.js'
+import { repositoryFile } from '../rules/files.js'
+import { rulesFor, rulesLines, rulesPayload } from '../rules/inventory.js'
+import { suggestedReviewers } from '../rules/ownership.js'
 import { gh, requireGh } from '../shared/gh.js'
 import { defaultBranch, git, isClean, remoteUrl } from '../shared/git.js'
 import type { RehearsalResult } from '../state/events.js'
@@ -28,6 +31,7 @@ import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { observeBeforeChange } from './before-change.js'
 import { pullRequestBody } from './body.js'
+import { fillTemplate } from './template.js'
 
 const USAGE = 'wl pr <slug> [--ready] [--no-wait] [--json]'
 
@@ -70,12 +74,13 @@ function buildBody(
   head: string,
   beforeChange: RehearsalResult[] | undefined,
   launch: ReleaseLaunch | null,
+  template: string | null,
 ): string {
   const specText = readRunFile(store, run.id, 'spec.md') ?? ''
   const first = run.buildCommits[0] ?? head
   const build = { ...run, commit: head }
   const subject = (sha: string) => git(root, ['log', '-1', '--format=%s', sha])
-  return pullRequestBody({
+  const body = pullRequestBody({
     spec: parseSpec(specText),
     specText,
     run: build,
@@ -90,6 +95,7 @@ function buildBody(
     ),
     followUps: run.buildCommits.slice(1).map((sha) => ({ sha, subject: subject(sha) })),
   })
+  return template ? fillTemplate(template, body) : body
 }
 
 function refreshBody(
@@ -101,13 +107,22 @@ function refreshBody(
   io: Io,
   beforeChange: RehearsalResult[] | undefined,
   launch: ReleaseLaunch | null,
+  template: string | null,
 ): void {
   const dir = mkdtempSync(join(tmpdir(), 'wl-pr-'))
   try {
     const bodyFile = join(dir, 'body.md')
     writeFileSync(
       bodyFile,
-      buildBody(root, store, run, head, beforeChange, readLaunch(open.body ?? null) ?? launch),
+      buildBody(
+        root,
+        store,
+        run,
+        head,
+        beforeChange,
+        readLaunch(open.body ?? null) ?? launch,
+        template,
+      ),
     )
     gh(root, io.env, ['pr', 'edit', String(open.number), '--body-file', bodyFile])
   } catch (error) {
@@ -196,6 +211,20 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
         'ask the person to add an origin remote.',
       )
     const launch = launchForPr(context)
+    const rules = rulesFor(work, io.env, 'pr', readRunFile(store, run.id, 'spec.md') ?? run.slug)
+    const templateFile = rules.find(({ kind }) => kind === 'template')?.file
+    const template = templateFile ? repositoryFile(work, templateFile) : null
+    const ownersFile = rules.find(({ kind }) => kind === 'ownership')?.file
+    const owners = ownersFile ? repositoryFile(work, ownersFile) : null
+    const reviewers = owners
+      ? suggestedReviewers(
+          owners,
+          treeChanges(work, `${run.buildCommits[0] ?? head}^`, head).files.map(({ path }) => path),
+        )
+      : []
+    const reviewerLines = reviewers.length
+      ? [`Suggested reviewers: ${reviewers.join(', ')} (${ownersFile}).`]
+      : []
     requireGh(root, io.env)
     if (head !== run.commit)
       appendEvent(store, run.id, root, {
@@ -234,6 +263,8 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
     const observation = {
       ...(beforeChange ? { beforeChange } : {}),
       ...metricOutput(metrics),
+      ...rulesPayload(rules),
+      ...(reviewers.length ? { reviewers } : {}),
     }
     if (open) {
       if (!run.pr)
@@ -249,7 +280,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       // Once a build has follow-ups, the description is rebuilt so it describes the build as it
       // now stands. Running wl pr again retries it after a failure (#82).
       if (run.buildCommits.length > 1 || beforeChange)
-        refreshBody(root, store, run, head, open, io, beforeChange, launch)
+        refreshBody(root, store, run, head, open, io, beforeChange, launch, template)
       // --ready also applies to the build's own draft once it exists, so marking it ready never
       // needs gh directly (#54). On a pull request that is already ready it changes nothing.
       const marked = values.ready === true && open.isDraft === true
@@ -286,6 +317,8 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
                 ? `Marked the pull request ready for review: ${open.url}`
                 : `A pull request is already open${draft === false ? ' and ready for review' : draft ? ' as a draft' : ''}: ${open.url}${draft ? `\nTo mark it ready, run wl pr ${run.slug} --ready.` : ''}`,
             ...beforeChangeLines(beforeChange),
+            ...rulesLines(rules),
+            ...reviewerLines,
             ...metricLines(metrics),
             rehearsalLine(store, run),
             nextAfterPullRequest(store, root, run.slug, io),
@@ -299,7 +332,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
     const dir = mkdtempSync(join(tmpdir(), 'wl-pr-'))
     try {
       const bodyFile = join(dir, 'body.md')
-      writeFileSync(bodyFile, buildBody(root, store, run, head, beforeChange, launch))
+      writeFileSync(bodyFile, buildBody(root, store, run, head, beforeChange, launch, template))
       let created: string
       try {
         created = gh(root, io.env, [
@@ -342,6 +375,8 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
         io.out(
           [
             `Opened ${values.ready ? 'a' : 'a draft'} pull request: ${url}`,
+            ...rulesLines(rules),
+            ...reviewerLines,
             ...beforeChangeLines(beforeChange),
             ...metricLines(metrics),
             rehearsalLine(store, run),

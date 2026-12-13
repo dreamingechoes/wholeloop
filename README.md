@@ -342,6 +342,22 @@ When the work has an issue, `wl plan start --issue <n>` reads it with `gh` and t
 from it: the issue's criteria and wording stay, and any change is listed under
 `## Differences from the issue`, which the pull request repeats.
 
+## Repository rules
+
+`wl rules` lists guidance, contribution guides, pull request templates, commit conventions and
+hooks, ownership files and repository skills. Each entry names its source. `wl doctor` summarises
+the inventory and returns it in JSON. Use `wl rules --step build --for <slug>` to see the rules
+relevant to one step. The steps are `plan`, `build`, `commit`, `pr` and `release`.
+
+Read the files and any applicable skill named in `Rules:` before doing the step. Skill names
+and descriptions are matched against the work. `wl build commit` checks conventional subjects
+and static commitlint header rules before its hooks. The refusal quotes the declared rule.
+Hooks still run for policies the core cannot read as data.
+
+`wl pr` uses the repository's template headings and puts unmatched content under **wholeloop**.
+Without a template it uses the usual description. It suggests reviewers from CODEOWNERS for
+the changed paths. The person chooses whom to ask.
+
 ## Connecting project tools
 
 Run `wl config detect` to see recipes that match configured MCP servers, installed commands or
@@ -499,7 +515,11 @@ prints a `wl config bind` command with that reader and a change template. If the
 to report exposure, record their decline with `--decline-binding --note "<why>"`.
 
 Record a delivered draft with `wl rollout <slug> --sent <audience> --note "<where and when>"`.
-A binding for `comms.<audience>` can name a repository skill that helps prepare the draft.
+A binding such as `wl config bind comms.readers repository-skill reader-notes` hands preparation
+to that repository skill. Read the indicated skill, write its draft to the printed path and run
+the printed `wl prepare` command. The recorded draft carries the skill name and the evidence
+label **prepared by repository skill**. Applying a flag change or delivering a message is the
+person's step.
 `wl status`, `wl next` and the release notes show the recorded rollout. Use the initiative
 slug for a rollout shared by its slices, after the slices merge. Learn records the last slice as
 done and directs the session to rollout. The initiative's checkpoint is where the person

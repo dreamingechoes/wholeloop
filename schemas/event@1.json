@@ -2951,6 +2951,63 @@
           "additionalProperties": false
         },
         "type": {
+          "const": "integration.prepared"
+        },
+        "preparation": {
+          "type": "object",
+          "properties": {
+            "point": {
+              "type": "string"
+            },
+            "skill": {
+              "type": "string"
+            },
+            "file": {
+              "type": "string"
+            },
+            "hash": {
+              "type": "string"
+            },
+            "evidence": {
+              "const": "prepared by repository skill"
+            }
+          },
+          "required": ["point", "skill", "file", "hash", "evidence"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "preparation"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@1"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
           "const": "success.before-change"
         },
         "tree": {

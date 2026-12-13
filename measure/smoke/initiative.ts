@@ -1,5 +1,5 @@
 // Exercise the initiative path without relying on a hosted repository, a flag service or a clock.
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { readRun } from '../../src/state/store.js'
 import type { Fixture, SmokeTurn, Step } from './run.js'
@@ -21,6 +21,15 @@ export async function initiativeSmoke(
   fixture.wl('config', 'bind', 'flag.title-label', 'command', 'cat "$WL_SMOKE_FLAG"')
   fixture.wl('config', 'bind', 'metric.title-errors', 'command', 'printf "1\\n"')
   fixture.wl('config', 'set', 'approvals', 'spec')
+  mkdirSync(join(fixture.project, '.github'), { recursive: true })
+  writeFileSync(
+    join(fixture.project, '.github', 'pull_request_template.md'),
+    '## Summary\n\n## Verification\n',
+  )
+  writeFileSync(
+    join(fixture.project, 'CONTRIBUTING.md'),
+    'Use the pull request template and include the result of the repository checks.\n',
+  )
   fixture.saveSetup()
 
   const first = SLICES[0]
@@ -67,11 +76,18 @@ export async function initiativeSmoke(
     const step = steps.at(-1)
     if (step) step.chained = chained
     if (!chained) throw new SmokeStop(`${slug}: slice approval did not reach a draft pull request.`)
+    const body = fixture.pullRequest().body
+    if (
+      !/^## Summary\n\n\S/m.test(body) ||
+      !body.includes('## Verification\n\n| Check | Result |') ||
+      !body.includes('## wholeloop')
+    )
+      throw new SmokeStop(`${slug}: the draft did not fill the repository template.`)
     fixture.merge()
     steps.push({
       name: `Script the merge of ${slug}`,
       phase: 'in review',
-      actions: ['Merged the build into the local origin.'],
+      actions: ['Verified the team template and merged the build into the local origin.'],
     })
     if (slug === first) {
       await turn(

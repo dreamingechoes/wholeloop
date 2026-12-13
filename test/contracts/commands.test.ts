@@ -55,6 +55,11 @@ const cases: Case[] = [
   { name: name('uninstall'), args: ['uninstall', client] },
   { name: name('uninstall'), args: ['uninstall', client] },
   { name: name('config'), args: ['config', 'show'] },
+  { name: name('rules'), args: ['rules'] },
+  {
+    name: name('config'),
+    args: ['config', 'bind', 'comms.readers', 'repository-skill', 'reader-notes', '--user'],
+  },
   { name: name('config-detect'), args: ['config', 'detect'] },
   { name: name('config-apply'), args: ['config', 'apply', 'http-page-weight'] },
   { name: name('config'), args: ['config', 'add-check', 'test', 'node --test'] },
@@ -190,6 +195,7 @@ New styles.
     },
   },
   { name: name('plan-approve'), args: ['plan', 'approve', SLUG] },
+  { name: name('prepare'), args: ['prepare', SLUG, 'comms.readers'] },
   { name: name('next'), args: ['next'] },
   {
     name: name('build-start'),
@@ -324,6 +330,8 @@ beforeAll(async () => {
     'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
     'titles.js': 'module.exports = (value) => value.trim()\n',
     'titles.test.js': titleTests(),
+    '.opencode/skills/reader-notes/SKILL.md':
+      '---\nname: reader-notes\ndescription: Prepare a reader update.\n---\nWrite the draft.\n',
   })
   const remote = join(tempDir('wl-json-remote-'), 'origin.git')
   mkdirSync(remote)

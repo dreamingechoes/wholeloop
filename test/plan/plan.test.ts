@@ -110,7 +110,7 @@ describe('wl plan start', () => {
       'Spec: .wholeloop/work/collapse-spaces-in-titles/spec.md',
       'Branch: feat/collapse-spaces-in-titles',
       'Checks: test (npm run test)',
-      'Guidance: AGENTS.md',
+      'Rules: AGENTS.md',
       'Success: a feature is a change users notice, so propose a ## Success section saying how to tell after release whether it worked.',
       'Approvals: spec-and-result',
       'Budget: 10.0k output tokens; check with wl plan check collapse-spaces-in-titles',

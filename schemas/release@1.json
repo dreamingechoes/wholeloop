@@ -36,6 +36,67 @@
         "slug": {
           "type": "string"
         },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "guidance",
+                  "contribution",
+                  "template",
+                  "commit convention",
+                  "commit hook",
+                  "ownership",
+                  "skill"
+                ]
+              },
+              "file": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "clients": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": ["kind", "file"],
+            "additionalProperties": false
+          }
+        },
+        "handoffs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "point": {
+                "type": "string"
+              },
+              "skill": {
+                "type": "string"
+              },
+              "instructions": {
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              },
+              "record": {
+                "type": "string"
+              }
+            },
+            "required": ["point", "skill", "instructions", "file", "record"],
+            "additionalProperties": false
+          }
+        },
         "skill": {
           "type": "string"
         },

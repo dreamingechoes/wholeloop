@@ -18,11 +18,13 @@ import { detectSession } from '../cli/session.js'
 import { type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { type BriefOrigin, briefLines, briefOrigin, finishedBrief } from '../discover/from-brief.js'
 import { type FramedProblem, framedLines, framedProblem, goProblem } from '../frame/plan-from.js'
+import { handoffLines, repositoryHandoffs } from '../integrations/repository-skill.js'
 import { followLessons } from '../learn/adopted.js'
 import { type ImpactRow, impactTable } from '../learn/impact.js'
 import { type Lesson, startLines } from '../learn/lessons.js'
 import { rehearsalGaps } from '../learn/success.js'
 import { plannedMetrics } from '../metrics/plan.js'
+import { rulesFor, rulesLines, rulesPayload } from '../rules/inventory.js'
 import { count } from '../shared/count.js'
 import { changedFiles, remoteUrl } from '../shared/git.js'
 import { requireHeard, UNHEARD_LINE } from '../shared/heard.js'
@@ -218,6 +220,7 @@ async function start(args: string[], io: Io): Promise<number> {
   }
   const branch = branchName(pattern, { slug, type: workType, issue })
   const guidance = guidanceFile(root, io.env)
+  const rules = rulesFor(root, io.env, 'plan', `${slug} ${idea}`)
   // Planning runs no checks, but a base check already recorded for this exact tree is worth
   // knowing. The tree is only computed when the repository has a recorded base check at all.
   const baseline = latestBaseline(store, root)
@@ -235,6 +238,7 @@ async function start(args: string[], io: Io): Promise<number> {
       spec: file,
       checks,
       guidance,
+      ...rulesPayload(rules),
       ...(site ? { site } : {}),
       baseline,
       approvals,
@@ -268,7 +272,7 @@ async function start(args: string[], io: Io): Promise<number> {
         : NO_CHECKS,
       ...(baseline ? [describeBaseline(baseline, true)] : []),
       ...(site ? [`Site: ${site}`] : []),
-      ...(guidance ? [`Guidance: ${guidance}`] : []),
+      ...rulesLines(rules),
       ...(read && 'text' in read && issueFile
         ? [`Issue: ${relative(io.cwd, issueFile) || issueFile} (#${issue}, ${read.title})`]
         : []),
@@ -573,6 +577,12 @@ function startInitiative(
     // A broken config is reported by wl check; planning can still go ahead.
   }
   const guidance = guidanceFile(root, io.env)
+  const rules = rulesFor(root, io.env, 'plan', spec.body)
+  const handoffs = repositoryHandoffs(
+    { root, store, run: { id: run, slug } },
+    ['prd.import', 'prd.publish'],
+    io.env,
+  )
   if (values.json) {
     printJson(io, 'wholeloop/plan-start@1', {
       run,
@@ -581,6 +591,8 @@ function startInitiative(
       issue,
       initiative: file,
       guidance,
+      ...rulesPayload(rules),
+      ...(handoffs.length ? { handoffs } : {}),
       ...(site ? { site } : {}),
       approvals,
       budget,
@@ -595,7 +607,8 @@ function startInitiative(
       `Initiative: ${relative(io.cwd, file) || file}`,
       ...(draft.missing?.length ? [`PRD sections to complete: ${draft.missing.join(', ')}`] : []),
       ...(site ? [`Site: ${site}`] : []),
-      ...(guidance ? [`Guidance: ${guidance}`] : []),
+      ...rulesLines(rules),
+      ...handoffs.flatMap(handoffLines),
       ...(framed ? framedLines(framed, 'initiative') : []),
       ...(brief ? briefLines(brief, 'initiative') : []),
       `Approvals: ${approvals}`,

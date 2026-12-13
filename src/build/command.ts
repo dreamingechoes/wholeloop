@@ -28,6 +28,8 @@ import { branchName, DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
 import { parseSpec } from '../plan/spec.js'
 import { specPath } from '../plan/workspace.js'
 import { prepareLaunch } from '../release/launch.js'
+import { commitProblem } from '../rules/commit.js'
+import { type RepositoryRule, rulesFor, rulesLines, rulesPayload } from '../rules/inventory.js'
 import {
   branchExists,
   commitsBehind,
@@ -48,7 +50,7 @@ import { attentionBetween, otherCommits, treeChanges } from './changes.js'
 import { loadRun, type RunContext, requireApprovedSpec } from './context.js'
 import { formatCriteria } from './criteria.js'
 import { type HookName, runCommitHooks } from './hooks.js'
-import { commitMessage, plain, subjectProblem } from './message.js'
+import { commitMessage, plain } from './message.js'
 import { clearPreparation } from './preparation.js'
 import { REMOVE_USAGE, remove } from './remove.js'
 import { settingsCommitMessage } from './settings-commit.js'
@@ -410,6 +412,12 @@ function reportStart(
   const { context, branch, limit, attemptsUsed, reopening, approvals, verify, checks } = started
   const { root, store, run } = context
   const { configCommit, baseCheck, worktree, prepared } = started
+  const rules = rulesFor(
+    worktree ? join(root, worktree) : root,
+    io.env,
+    'build',
+    readRunFile(store, run.id, 'spec.md') ?? run.slug,
+  )
   const shared = configCommit
     ? sharedSettings(root, run, configCommit, listRuns(store, { repo: root }))
     : []
@@ -431,6 +439,7 @@ function reportStart(
     verify,
     baseline: baseCheck?.baseline ?? null,
     lessons: followLessons(listRuns(store, { repo: root })).current,
+    ...rulesPayload(rules),
   }
   if (json) printJson(io, 'wholeloop/build-start@1', payload)
   else
@@ -454,6 +463,7 @@ function reportStart(
             `The same settings are committed on ${other}; both pull requests show them until one merges.`,
         ),
         `Spec: .wholeloop/work/${run.slug}/spec.md`,
+        ...rulesLines(rules),
         `Checks: ${checks.map((check) => check.name).join(', ')}`,
         ...(baseCheck ? [describeBaseline(baseCheck.baseline, baseCheck.reused)] : []),
         `Attempts: ${attemptsUsed} of ${limit} used${reopening ? ' for this follow-up' : ''}. Check with wl check --for ${run.slug}.`,
@@ -648,10 +658,12 @@ async function commit(args: string[], io: Io): Promise<number> {
   const { store, run, work } = context
   const subject = values.message?.trim() ?? ''
   const why = plain(values.why ?? '') || null
-  const problem = subjectProblem(subject)
+  const spec = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '')
+  const rules = rulesFor(work, io.env, 'commit', spec.body)
+  const problem = commitProblem(work, subject, rules)
   if (problem)
     throw new CliError(
-      problem,
+      [...rulesLines(rules), problem].join('\n'),
       EXIT.refused,
       `wl build commit ${run.slug} --message "<type>(<scope>): <description>" --why "<paragraph>"`,
     )
@@ -693,9 +705,16 @@ async function commit(args: string[], io: Io): Promise<number> {
         EXIT.refused,
         'ask the person whether the build still needs a change.',
       )
-    return recordCommit(io, context, git(work, ['rev-parse', 'HEAD']), why, values.json, true)
+    return recordCommit(
+      io,
+      context,
+      git(work, ['rev-parse', 'HEAD']),
+      why,
+      values.json,
+      true,
+      rules,
+    )
   }
-  const spec = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '')
   const message = commitMessage({
     subject,
     why: why ?? spec.sections.get('Goal') ?? '',
@@ -711,7 +730,7 @@ async function commit(args: string[], io: Io): Promise<number> {
     message: `wl build commit ${run.slug} --message "<a subject the hook accepts>" --why "<paragraph>"`,
   })
   const sha = commitTree(work, tree, hooked.message)
-  return recordCommit(io, context, sha, why, values.json, false, hooked.hooks)
+  return recordCommit(io, context, sha, why, values.json, false, rules, hooked.hooks)
 }
 
 function recordCommit(
@@ -721,6 +740,7 @@ function recordCommit(
   why: string | null,
   json: boolean | undefined,
   recovered: boolean,
+  rules: RepositoryRule[],
   hooks: HookName[] = [],
 ): number {
   appendEvent(store, run.id, root, {
@@ -737,11 +757,13 @@ function recordCommit(
       commit: sha,
       recovered,
       hooks,
+      ...rulesPayload(rules),
     })
   else
     io.out(
       [
         `${recovered ? 'Recorded the existing commit' : 'Committed'} ${sha.slice(0, 7)} on ${run.branch}. Open a pull request with wl pr ${run.slug}.`,
+        ...rulesLines(rules),
         ...(hooks.length
           ? [`The repository's ${hooks.join(' and ')} hook${hooks.length > 1 ? 's' : ''} passed.`]
           : []),
