@@ -3,6 +3,7 @@
 
 import { checkpoints, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
+import { headlessReport, headlessState } from './headless.js'
 import { integrationBinding, recipeProposal } from './integrations.js'
 import { metricBinding, metricReport, toolMetricReport } from './metrics.js'
 import {
@@ -685,6 +686,7 @@ export const outputSchemas = {
     rules: array(repositoryRule),
     conflicts: optional(array(ruleConflict)),
   }),
+  'wholeloop/run@1': headlessReport,
   'wholeloop/policy@1': object({ ...policySummaryFields, usage: policyUsage }),
   'wholeloop/policy-report@1': object({
     ...policySummaryFields,
@@ -797,6 +799,7 @@ export const outputSchemas = {
         dropReason: optional(string),
         buildStartedAt: nullable(string),
         lastSession: nullable(clientSession),
+        headless: optional(headlessState),
         updatedAt: string,
         phase: oneOf(
           'go',

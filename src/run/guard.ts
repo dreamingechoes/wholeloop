@@ -1,0 +1,119 @@
+// A scheduled prompt cannot answer for the person, or select a different run or step.
+import { ADAPTERS } from '../../adapters/index.js'
+import { CliError, EXIT } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
+import { detectSession, resolveSession } from '../cli/session.js'
+import type { headlessStep } from '../contracts/headless.js'
+import type { Value } from '../contracts/schema.js'
+import { activePolicy, applyBudget, ask, HEADLESS } from '../policy/policy.js'
+import { ancestorNames } from '../shared/ancestry.js'
+import { mainRoot } from '../shared/git.js'
+import { personSpoke } from '../shared/heard.js'
+import type { RunEvent } from '../state/events.js'
+import { storeRoot } from '../state/location.js'
+import { projectRun } from '../state/project.js'
+import { appendEvent, readRun } from '../state/store.js'
+
+export type HeadlessStep = Value<typeof headlessStep>
+export const STEP = 'WHOLELOOP_HEADLESS_STEP'
+export const REPLY = 'WHOLELOOP_HEADLESS_REPLY'
+
+const inspect = new Set(['status', 'rules', 'next', 'cost', 'doctor'])
+
+export function ownTerminal(env: NodeJS.ProcessEnv) {
+  if (
+    env[HEADLESS] ||
+    resolveSession(env) ||
+    [...ancestorNames(env)].some((name) =>
+      Object.values(ADAPTERS).some((adapter) => adapter.processNames.includes(name)),
+    )
+  )
+    return ask('Answer a stopped run from your own terminal.')
+}
+
+function scopedRun(io: Io) {
+  const id = io.env[HEADLESS]
+  if (!id || !/^[a-z0-9-]+$/.test(id)) return null
+  const root = mainRoot(io.cwd)
+  if (!root) return null
+  const store = storeRoot(io.env)
+  const events = readRun(store, id)
+  const run = projectRun(events)
+  if (run?.repo !== root || !run.headless || run.headless.stop) return null
+  return { root, store, id, events, run }
+}
+
+export function guardHeadless(command: string, args: string[], io: Io) {
+  if (!io.env[HEADLESS]) return
+  const scope = scopedRun(io) ?? ask('There is no active headless turn for this repository.')
+  const [sub, target, ...options] = args
+  const step = io.env[STEP]
+  const { root, store, run, events } = scope
+  if (
+    events
+      .slice(events.map(({ type }) => type).lastIndexOf('headless.started'))
+      .some(({ type }) => type === 'headless.refused')
+  )
+    return ask('A command in this run was refused. Stop the turn.')
+  if (inspect.has(command) || (command === 'policy' && sub === 'show')) return
+  const plan =
+    step === 'plan' &&
+    command === 'plan' &&
+    target === run.slug &&
+    (sub === 'check' || sub === 'approve')
+  const build =
+    step === 'build' &&
+    target === run.slug &&
+    ((command === 'build' &&
+      (['finish', 'note', 'commit', 'remove'].includes(sub ?? '') ||
+        (sub === 'start' && options.every((option) => option === '--json')))) ||
+      (command === 'check' && sub === '--for' && options.every((option) => option === '--json')))
+  const pr = step === 'pull request' && command === 'pr' && sub === run.slug
+  if (!plan && !build && !pr) return ask('This command is outside the recorded headless step.')
+  const grant = activePolicy(store, root)
+  applyBudget(grant, store, io.env, run)
+  if (command === 'check' && run.history.length >= grant.attempts)
+    return ask(`The policy allows ${grant.attempts} attempts.`)
+}
+
+export function recordHeadlessRefusal(io: Io, error: CliError) {
+  const step = io.env[STEP]
+  if (!io.env[HEADLESS] || (step !== 'plan' && step !== 'build' && step !== 'pull request')) return
+  const scope = scopedRun(io)
+  if (scope)
+    appendEvent(scope.store, scope.id, scope.root, {
+      type: 'headless.refused',
+      step,
+      message: error.message,
+      next: error.next,
+    })
+}
+
+export function requireHeadlessReply(
+  events: RunEvent[],
+  root: string,
+  env: NodeJS.ProcessEnv,
+  fingerprint: string,
+  step: 'plan' | 'build' = 'plan',
+) {
+  const recorded = events
+    .slice()
+    .reverse()
+    .find((event) => event.type === 'headless.replied')
+  const session = detectSession(env)
+  if (
+    recorded?.type !== 'headless.replied' ||
+    recorded.id !== env[REPLY] ||
+    env[STEP] !== step ||
+    recorded.fingerprint !== fingerprint ||
+    session?.client !== recorded.conversation.client ||
+    session?.id !== recorded.conversation.id ||
+    personSpoke(events, root, env, step === 'plan' ? 'plan.approved' : undefined) !== 'yes'
+  )
+    throw new CliError(
+      `This headless turn has no verified reply for the current ${step === 'plan' ? 'spec' : 'checked result'}.`,
+      EXIT.refused,
+      'show the current evidence to the person and wait for their reply.',
+    )
+  return 'yes' as const
+}

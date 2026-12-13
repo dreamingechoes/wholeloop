@@ -1,8 +1,10 @@
 // Codex discovers skills separately from its configuration and rollout files (#191, #192).
+
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AdapterContext, ClientAdapter } from '../../src/install/adapter.js'
 import { enabledServers, settingsText } from '../mcp-settings.js'
+import { headless } from './headless.js'
 import { findSessions, readSession, readToolCalls } from './sessions.js'
 
 const configDir = ({ env, home }: AdapterContext) => env.CODEX_HOME || join(home, '.codex')
@@ -17,6 +19,7 @@ const rulesDir = (scope: 'user' | 'project', context: AdapterContext) =>
 
 export const codex: ClientAdapter = {
   id: 'codex',
+  headless,
   label: 'Codex',
   invoke: (skill, args) => `$${skill}${args ? ` ${args}` : ''}`,
   skillsDir: (scope, context) =>

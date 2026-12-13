@@ -19,6 +19,7 @@ import { prCommand } from '../pr/command.js'
 import { releaseCommand } from '../release/command.js'
 import { rolloutCommand } from '../rollout/command.js'
 import { rulesCommand } from '../rules/command.js'
+import { runCommand } from '../run/command.js'
 import { nextCommand } from '../state/next.js'
 import { statusCommand } from '../state/status.js'
 import type { Io } from './io.js'
@@ -53,6 +54,7 @@ export const COMMANDS: Record<string, Command> = {
   release: releaseCommand,
   rollout: rolloutCommand,
   rules: rulesCommand,
+  run: runCommand,
   status: statusCommand,
   uninstall: uninstallCommand,
 }

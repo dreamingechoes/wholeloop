@@ -68,16 +68,29 @@ export function projectCosts(
       const log = events.get(run.id) ?? []
       const report = costReport(run, context, steps)
       const stepsMeasured = report.steps.every(({ tokens, sessions }) => tokens || !sessions.length)
-      const output =
+      const measuredOutput =
         stepsMeasured && (report.total.tokens || !log.some(({ session }) => session))
           ? (report.total.tokens?.output ?? 0)
           : null
+      const turns = run.headless?.turns ?? []
+      const turnOutput = turns.reduce((sum, { tokens }) => sum + (tokens ?? 0), 0)
+      const output = turns.some(({ tokens }) => tokens === null)
+        ? null
+        : measuredOutput === null && log.some(({ session }) => session)
+          ? null
+          : Math.max(measuredOutput ?? 0, turnOutput)
+      const turnSeconds = turns.reduce((sum, { seconds }) => sum + seconds, 0)
       const opened = log[0]?.at ?? run.updatedAt
       const elapsed = Math.max(
         0,
         Math.ceil((Date.parse(run.updatedAt) - Date.parse(opened)) / 1000),
       )
-      return { run, opened, output, seconds: Math.max(elapsed, report.total.seconds) }
+      return {
+        run,
+        opened,
+        output: turns.length ? output : measuredOutput,
+        seconds: run.headless ? turnSeconds : Math.max(elapsed, report.total.seconds),
+      }
     })
 }
 
@@ -128,7 +141,11 @@ export function usageFor(
 ) {
   const date = today()
   const roster = listRuns(store, { repo: policy.root }).filter(
-    (run) => run.id === current?.id || run.policyDecisions?.some(({ at }) => at.startsWith(date)),
+    (run) =>
+      run.id === current?.id ||
+      run.headless?.started.startsWith(date) ||
+      run.headless?.turns.some(({ at }) => at.startsWith(date)) ||
+      run.policyDecisions?.some(({ at }) => at.startsWith(date)),
   )
   const items = projectCosts(policy.root, store, env, new Set(roster.map(({ id }) => id)))
   const currentCost = items.find(({ run }) => run.id === current?.id)

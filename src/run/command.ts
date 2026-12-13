@@ -1,0 +1,452 @@
+// The controller advances from recorded state. Native summaries never stand in for a step.
+import { ADAPTERS, DEFAULT_ADAPTER } from '../../adapters/index.js'
+import { buildCommand } from '../build/command.js'
+import { loadRun, type RunContext } from '../build/context.js'
+import { workingTree } from '../build/tree.js'
+import { requireRoot } from '../check/command.js'
+import { readConfig, worktreesOn } from '../check/config.js'
+import { parse } from '../cli/args.js'
+import type { Command } from '../cli/commands.js'
+import { CliError, EXIT, usageError } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
+import { printJson } from '../cli/output.js'
+import { detectSession } from '../cli/session.js'
+import type { headlessReport, headlessStop } from '../contracts/headless.js'
+import type { Value } from '../contracts/schema.js'
+import { startPlan } from '../plan/command.js'
+import { needs, sliceRuns } from '../plan/initiative.js'
+import { isWorkType } from '../plan/naming.js'
+import { decisionLine } from '../policy/decision.js'
+import {
+  activePolicy,
+  applyBudget,
+  ask,
+  budgetProblem,
+  type Policy,
+  policySummary,
+  usageFor,
+} from '../policy/policy.js'
+import { storeRoot } from '../state/location.js'
+import { checkedTree } from '../state/project.js'
+import { findRun, listRuns } from '../state/runs.js'
+import {
+  appendEvent,
+  lockRepositoryTask,
+  newRunId,
+  readRun,
+  readUserConfig,
+} from '../state/store.js'
+import { type HeadlessStep, ownTerminal } from './guard.js'
+import { takeTurn } from './turn.js'
+
+const USAGE = 'wl run <slug> [--reply "<answer>"] [--client <id>] [--model <id>] [--json]'
+const IDEA = 'wl run --idea "<text>" --type <kind> [--client <id>] [--model <id>] [--json]'
+export type HeadlessReport = Value<typeof headlessReport>
+type Stop = Value<typeof headlessStop>
+
+function stop(reason: Stop['reason'], message: string, next: string, step?: HeadlessStep): Stop {
+  return { reason, message, next, ...(step ? { step } : {}) }
+}
+
+function needsPerson(slug: string, step: HeadlessStep, message: string, next?: string) {
+  return stop('person', message, next ?? `wl run ${slug} --reply "<answer>"`, step)
+}
+
+export function endpoint(context: RunContext): Policy['until'] | 'none' {
+  const { run } = context
+  if (run.integrated) return 'integrated'
+  if (run.ready) return 'ready'
+  if (run.pr) return 'draft'
+  if (run.commit) return 'built'
+  return run.specHash ? 'planned' : 'none'
+}
+
+const endpoints = ['none', 'planned', 'built', 'draft', 'ready', 'integrated']
+function nextStep(context: RunContext, grant: Policy, reply: boolean): HeadlessStep | Stop {
+  const { run, store, work } = context
+  if (endpoints.indexOf(endpoint(context)) >= endpoints.indexOf(grant.until))
+    return stop('endpoint', `Reached ${grant.until}.`, 'Review the recorded work.')
+  if (!run.specHash) {
+    const checked = readRun(store, run.id)
+      .slice()
+      .reverse()
+      .find((event) => event.type === 'plan.checked')
+    if (
+      !reply &&
+      checked?.type === 'plan.checked' &&
+      checked.approvalHash &&
+      (!run.tracker || !grant.points.includes('spec'))
+    )
+      return needsPerson(run.slug, 'plan', 'The checked spec needs the person’s approval.')
+    return 'plan'
+  }
+  if (!run.commit) {
+    if (run.phase === 'blocked' || (run.history.length >= grant.attempts && !run.lastCheck?.passed))
+      return stop(
+        'limit',
+        `The build reached its ${Math.min(grant.attempts, run.limit ?? grant.attempts)} attempts.`,
+        `Review the failed checks with wl build finish ${run.slug}.`,
+      )
+    if (
+      !reply &&
+      run.approvals === 'spec-and-result' &&
+      run.lastCheck?.passed &&
+      checkedTree(run.lastCheck, workingTree(work)) &&
+      (!grant.points.includes('result') ||
+        !run.review ||
+        run.review.findings.length ||
+        !checkedTree(run.lastCheck, run.review.tree))
+    )
+      return needsPerson(
+        run.slug,
+        'build',
+        'The result needs a person’s review or approval.',
+        `Review with wl build finish ${run.slug}, then answer with wl run ${run.slug} --reply "<answer>".`,
+      )
+    return 'build'
+  }
+  if (!run.pr) return 'pull request'
+  if (run.ready)
+    return needsPerson(
+      run.slug,
+      'pull request',
+      'The integration branch has not received the reviewed pull request.',
+      'Use the factory to integrate reviewed work under an integration policy.',
+    )
+  if (
+    !grant.points.includes('ready') ||
+    !run.review ||
+    run.review.findings.length ||
+    run.review.tree !== run.committedTree
+  )
+    return needsPerson(
+      run.slug,
+      'pull request',
+      'Marking the pull request ready needs a clear review and authorization.',
+      'Review the committed tree and record the review or mark the pull request ready yourself.',
+    )
+  return 'pull request'
+}
+
+interface Options {
+  client?: string
+  model?: string
+  reply?: string
+}
+
+export async function drive(slug: string, io: Io, options: Options): Promise<HeadlessReport> {
+  const initial = loadRun(io, slug, USAGE)
+  const { root, store, run } = initial
+  const grant = activePolicy(store, root)
+  if (run.kind !== 'change' || !grant.kinds.includes(run.workType))
+    return ask(`The policy does not cover ${run.workType} ${run.kind} work.`)
+  if (
+    endpoints.indexOf(endpoint(initial)) < endpoints.indexOf(grant.until) &&
+    (!worktreesOn(readConfig(root)) || (run.branch && initial.work === root))
+  )
+    return ask(
+      'Headless builds need an available worktree and the repository’s worktree setting on.',
+    )
+  const last = run.headless?.turns.at(-1)
+  const priorStop = run.headless?.stop
+  const events = readRun(store, run.id)
+  if (options.reply !== undefined) ownTerminal(io.env)
+  const repository = readConfig(root)
+  const user = readUserConfig(store)
+  const preferred = (key: string) => String(repository?.[key] ?? user?.[key] ?? '') || undefined
+  const client =
+    options.client ||
+    run.headless?.client ||
+    preferred('run-client') ||
+    detectSession(io.env)?.client ||
+    DEFAULT_ADAPTER.id
+  const model = options.model ?? run.headless?.model ?? preferred('run-model')
+  const adapter = Object.hasOwn(ADAPTERS, client) ? ADAPTERS[client] : undefined
+  if (!adapter) throw usageError(`Name a client: ${Object.keys(ADAPTERS).join(', ')}.`, USAGE)
+  const format = (state: RunContext, outcome: Stop): HeadlessReport => {
+    const { run } = state
+    const warning = policySummary(store, root).warning
+    return {
+      run: run.id,
+      slug: run.slug,
+      endpoint: endpoint(state),
+      started: run.headless?.started ?? new Date().toISOString(),
+      client,
+      model: model ?? null,
+      turns: run.headless?.turns ?? [],
+      stop: outcome,
+      decisions: run.policyDecisions ?? [],
+      pullRequest: run.pr?.url ?? null,
+      ...(warning ? { warning } : {}),
+    }
+  }
+  const lookup = () => loadRun(io, slug, USAGE)
+  const hasWorkSinceStop = events
+    .slice(events.map(({ type }) => type).lastIndexOf('headless.stopped') + 1)
+    .some(({ type }) => !type.startsWith('headless.'))
+  if (
+    options.reply &&
+    (priorStop?.reason !== 'person' ||
+      (priorStop.step !== 'plan' && priorStop.step !== 'build') ||
+      !last?.session ||
+      last.session.client !== client ||
+      (model ?? null) !== run.headless?.model ||
+      hasWorkSinceStop)
+  )
+    return ask('There is no unchanged step waiting for a reply in this session.')
+  if (!options.reply && priorStop?.reason === 'person' && !hasWorkSinceStop)
+    return format(initial, priorStop)
+  const unlock =
+    lockRepositoryTask(store, root, run.id) ??
+    ask('A controller already holds this run. Check whether it is still running.')
+  const record = (event: Parameters<typeof appendEvent>[3]) =>
+    appendEvent(store, run.id, root, event)
+  const finish = (outcome: Stop) => {
+    record({ type: 'headless.stopped', stop: outcome })
+    return format(lookup(), outcome)
+  }
+  try {
+    const admit =
+      lockRepositoryTask(store, root, 'headless admission') ??
+      ask('Another run is being admitted. Try again.')
+    try {
+      record({ type: 'headless.started', client, model: model ?? null })
+    } finally {
+      admit()
+    }
+    let session = last?.session?.client === client ? last.session : undefined
+    let conversationStep = last?.step
+    let reply: { id: string; text: string } | undefined
+    if (options.reply && session) {
+      const shown = events
+        .slice()
+        .reverse()
+        .find((event) => event.type === 'plan.checked')
+      const fingerprint =
+        priorStop?.step === 'build'
+          ? (run.lastCheck?.after ?? run.lastCheck?.tree)
+          : shown?.type === 'plan.checked'
+            ? shown.approvalHash
+            : undefined
+      reply = { id: newRunId('reply'), text: options.reply }
+      record({
+        type: 'headless.replied',
+        id: reply.id,
+        conversation: session,
+        ...(fingerprint ? { fingerprint } : {}),
+      })
+    }
+    for (;;) {
+      let context = lookup()
+      let current: Policy
+      try {
+        current = activePolicy(store, root)
+      } catch (error) {
+        if (!(error instanceof CliError)) throw error
+        return finish(stop('refused', error.message, error.next))
+      }
+      if (current.id !== grant.id)
+        return finish(
+          stop(
+            'refused',
+            'The repository policy changed during the run.',
+            'Review the new policy and resume.',
+          ),
+        )
+      const usage = usageFor(current, store, io.env, context.run)
+      const problem = budgetProblem(current, usage, false)
+      if (problem) return finish(stop('limit', problem, 'Review wl policy show and the run cost.'))
+      const step = nextStep(context, current, Boolean(reply))
+      if (typeof step !== 'string') return finish(step)
+      if (step === 'build' && !context.run.branch) {
+        try {
+          await buildCommand.run(
+            [
+              'start',
+              slug,
+              '--limit',
+              String(
+                Math.min(
+                  current.attempts,
+                  context.run.limit ?? Number(readConfig(root)?.limit ?? 3),
+                ),
+              ),
+            ],
+            { ...io, out() {}, err() {} },
+          )
+          context = lookup()
+        } catch (error) {
+          if (!(error instanceof CliError)) throw error
+          return finish(stop('refused', error.message, error.next, step))
+        }
+      }
+      const seconds = Math.min(
+        current.seconds.run - usage.current.seconds,
+        current.seconds.day - usage.day.seconds,
+      )
+      if (step !== conversationStep) session = undefined
+      const result = await takeTurn(
+        { adapter, model, session, reply, seconds, step, policy: current, context },
+        io,
+      )
+      conversationStep = step
+      record({ type: 'headless.turn', turn: result.report })
+      session = result.report.session ?? session
+      reply = undefined
+      if (result.refusal?.type === 'headless.refused')
+        return finish(stop('refused', result.refusal.message, result.refusal.next, step))
+      if (result.denied)
+        return finish(
+          stop(
+            'refused',
+            `The client refused ${result.denied}.`,
+            'Review the blocked step with the person.',
+            step,
+          ),
+        )
+      if (result.changedCheckout)
+        return finish(
+          stop(
+            'refused',
+            'The plan turn changed files outside the spec.',
+            'Review the checkout before resuming.',
+            step,
+          ),
+        )
+      if (result.error)
+        return finish(
+          stop(
+            result.timeout ? 'timeout' : 'client',
+            result.error,
+            'Review the client error and resume when it is resolved.',
+            step,
+          ),
+        )
+      if (!session)
+        return finish(
+          stop(
+            'client',
+            'The client returned no session ID.',
+            'Check the client’s headless configuration.',
+            step,
+          ),
+        )
+      const after = lookup()
+      const progress =
+        step === 'plan'
+          ? after.run.specHash !== context.run.specHash
+          : step === 'build'
+            ? after.run.commit !== context.run.commit
+            : after.run.pr?.url !== context.run.pr?.url || after.run.ready !== context.run.ready
+      if (!progress) {
+        const observed = nextStep(after, current, false)
+        if (typeof observed !== 'string') return finish(observed)
+        return finish(
+          needsPerson(
+            slug,
+            step,
+            `The ${step} turn ended without the required recorded progress.`,
+            step !== 'pull request'
+              ? undefined
+              : `Review the recorded state with wl status, then continue ${slug}.`,
+          ),
+        )
+      }
+    }
+  } finally {
+    unlock()
+  }
+}
+
+export function reportLines(report: HeadlessReport) {
+  return [
+    `${report.slug}: ${report.endpoint}.`,
+    ...report.turns.map(
+      (turn) =>
+        `- ${turn.step}: ${turn.recorded.join(', ') || 'no recorded step'} (${turn.seconds}s, ${turn.tokens ?? 'unknown'} output tokens).`,
+    ),
+    ...report.decisions.map((decision) => `- ${decisionLine(decision)}`),
+    ...(report.pullRequest ? [report.pullRequest] : []),
+    ...(report.stop ? [report.stop.message, `Next: ${report.stop.next}`] : []),
+    ...(report.warning ? [report.warning] : []),
+  ]
+}
+
+function ideaSlug(text: string) {
+  const words = text.toLowerCase().match(/[a-z0-9]+/g) ?? []
+  const stem = words.slice(0, 4).join('-').slice(0, 33).replace(/-+$/, '') || 'new'
+  return newRunId(stem)
+}
+
+async function initiativeSlug(io: Io, context: RunContext) {
+  const { root, store, run } = context
+  if (!run.slices || !run.specHash) return ask('The initiative needs the person’s approved PRD.')
+  const slices = sliceRuns(run, listRuns(store, { repo: root }))
+  const ready = slices.find(
+    ({ run: current }, index) =>
+      !current?.merge &&
+      !current?.integrated &&
+      needs(run.slices ?? [], index).every((slug) =>
+        slices.some(
+          ({ slice: prior, run: done }) => prior.slug === slug && (done?.merge || done?.integrated),
+        ),
+      ),
+  )
+  if (!ready) return ask('The initiative has no next slice with all prerequisites recorded.')
+  if (!ready.run)
+    await startPlan(['--in', run.slug, '--', ready.slice.slug, ready.slice.delivers], io)
+  return ready.slice.slug
+}
+
+export const runCommand: Command = {
+  summary: 'Advance a run under the repository’s policy',
+  usage: [USAGE, IDEA],
+  async run(args, io) {
+    const {
+      values,
+      positionals: [named, ...extra],
+    } = parse(
+      args,
+      {
+        idea: { type: 'string' },
+        type: { type: 'string' },
+        reply: { type: 'string' },
+        client: { type: 'string' },
+        model: { type: 'string' },
+        json: { type: 'boolean' },
+      },
+      USAGE,
+      true,
+    )
+    const idea = values.idea?.trim()
+    if (
+      extra.length ||
+      Boolean(named) === Boolean(idea) ||
+      (idea && values.reply !== undefined) ||
+      (!idea && values.type) ||
+      (values.reply !== undefined && !values.reply.trim())
+    )
+      throw usageError('Name one slug or describe one new idea with its type.', USAGE)
+    if (values.reply !== undefined) ownTerminal(io.env)
+    const root = requireRoot(io.cwd)
+    const store = storeRoot(io.env)
+    const grant = activePolicy(store, root)
+    const quiet = { ...io, out() {}, err() {} }
+    let slug = named ?? ideaSlug(idea ?? '')
+    if (idea) {
+      if (!values.type || !isWorkType(values.type))
+        throw usageError('A new idea needs its work type.', IDEA)
+      if (!grant.kinds.includes(values.type))
+        return ask(`The policy does not cover ${values.type} work.`)
+      applyBudget(grant, store, io.env)
+      await startPlan(['--type', values.type, '--', slug, idea], quiet)
+    } else if (findRun(store, root, slug)?.kind === 'initiative') {
+      applyBudget(grant, store, io.env)
+      slug = await initiativeSlug(quiet, loadRun(io, slug, USAGE))
+    }
+    const report = await drive(slug, io, values)
+    if (values.json) printJson(io, 'wholeloop/run@1', report)
+    else io.out(reportLines(report).join('\n'))
+    return report.stop?.reason === 'endpoint' ? EXIT.ok : EXIT.refused
+  },
+}

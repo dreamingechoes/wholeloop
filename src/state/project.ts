@@ -1,6 +1,7 @@
 // Turns a run's events into its current state. Pure, so phases are easy to test and every reader
 // (terminal, skills, a future app) gets the same answer from the same log.
 
+import type { headlessState } from '../contracts/headless.js'
 import type { policyRecord, reviewEvidence, trackerItem } from '../contracts/policy.js'
 import type { Value } from '../contracts/schema.js'
 import type { FlagRemoval } from '../learn/follow-up.js'
@@ -52,6 +53,7 @@ export interface RunState {
   workType: WorkType
   issue: number | null
   tracker?: Value<typeof trackerItem>
+  headless?: Value<typeof headlessState>
   policyDecisions?: Value<typeof policyRecord>[]
   review?: Value<typeof reviewEvidence>
   integrated?: { branch: string; commit: string }
@@ -236,10 +238,24 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
   }
   for (const event of events) {
     state.updatedAt = event.at
-    state.lastSession = event.session ?? null
+    if (!event.type.startsWith('headless.')) state.lastSession = event.session ?? null
     if ('policy' in event && event.policy)
       state.policyDecisions = [...(state.policyDecisions ?? []), { ...event.policy, at: event.at }]
     switch (event.type) {
+      case 'headless.started':
+        state.headless = {
+          started: event.at,
+          client: event.client,
+          model: event.model,
+          turns: state.headless?.turns ?? [],
+        }
+        break
+      case 'headless.turn':
+        state.headless?.turns.push(event.turn)
+        break
+      case 'headless.stopped':
+        if (state.headless) state.headless.stop = event.stop
+        break
       case 'policy.reviewed':
         state.review = event.review
         break

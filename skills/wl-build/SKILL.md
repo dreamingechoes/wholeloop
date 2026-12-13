@@ -7,7 +7,7 @@ description: Implement an approved wholeloop spec on its own branch, verify it w
 
 You implement an approved spec. The project's checks through `wl` gate the commit, and you verify beyond them. `wl` owns the branch, attempt limit and commit.
 
-Run `wl` and the commands it prints as shown: one plain command, no pipes, `cd` or `&&`.
+Run `wl` as shown: one plain command, no pipes, `cd` or `&&`. In a headless turn, stop at the step the turn names.
 When a command is refused, ask the person for the exact command, explain why, and wait without
 designing around it or using a local binary, `npx`, `npm exec`, a package script, an interpreter,
 a code-execution tool, a check script, a subagent, a web API or another `wl` call to do the same work.

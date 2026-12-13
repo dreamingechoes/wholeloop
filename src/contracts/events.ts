@@ -2,6 +2,7 @@
 
 import { checkpoint, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
+import { headlessStep, headlessStop, headlessTurn } from './headless.js'
 import {
   metricDefinition,
   metricReport,
@@ -145,6 +146,7 @@ export const eventSchema = union(
   // A reworded commit keeps its tree, which is what identifies the checked build (#31).
   event('build.committed', {
     policy: optional(policyDecision),
+    heard: optional(literal('yes')),
     commit: string,
     tree: optional(string),
     reworded: optional(boolean),
@@ -155,6 +157,15 @@ export const eventSchema = union(
   event('notes.retired', { reason: string }),
   event('pr.opened', { url: string, number: number, policy: optional(policyDecision) }),
   event('pr.ready', { url: string, number: number, policy: optional(policyDecision) }),
+  event('headless.started', { client: string, model: nullable(string) }),
+  event('headless.turn', { turn: headlessTurn }),
+  event('headless.stopped', { stop: headlessStop }),
+  event('headless.refused', { step: headlessStep, message: string, next: string }),
+  event('headless.replied', {
+    id: string,
+    fingerprint: optional(string),
+    conversation: clientSession,
+  }),
   event('policy.reviewed', { review: reviewEvidence }),
   event('policy.overridden', { point: policyPoint, note: string }),
   event('policy.integrated', { branch: string, commit: string, policy: policyDecision }),

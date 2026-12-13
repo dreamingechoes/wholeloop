@@ -26,6 +26,10 @@ prepared exposure to the fixture file and checks the recorded read-back. The fix
 real pull request or deploys a site. The standalone Success check runs on two loopback origins,
 including a preview rehearsal. The initiative report marks preview rehearsal as not applicable.
 
+With `--autonomy`, the standalone scenario begins with a scripted spec approval
+and runs `wl run` under a policy that ends at a draft pull request. The initiative
+scenario still exercises both slices and the observation window.
+
 The path printed at the end leads to `smoke.md`, or pass `--out <directory>` to place it there. The
 report lists the recorded phase after each turn, observed commands, refusal messages and their
 next steps, chaining and cost from `wl cost`. A client error stops its scenario with the client's

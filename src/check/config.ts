@@ -218,6 +218,20 @@ export const SETTINGS = {
               'preview-header takes none or "<Header-Name>:<ENV_VAR>", such as "x-preview-bypass:PREVIEW_SECRET". The secret stays in the environment.',
           },
   },
+  'run-client': {
+    default: '',
+    help: 'the installed client to use for headless runs',
+    parse: (value: string): Parsed =>
+      /^[a-z][a-z0-9-]*$/.test(value) ? { value } : { problem: 'Name a client by its id.' },
+  },
+  'run-model': {
+    default: '',
+    help: 'the model to use for headless runs',
+    parse: (value: string): Parsed =>
+      value.trim()
+        ? { value }
+        : { problem: 'Name a model or omit --model to use the client default.' },
+  },
   worktrees: {
     default: 'on',
     help: `one of ${WORKTREES.join(', ')}`,

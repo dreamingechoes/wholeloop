@@ -13,8 +13,9 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { ADAPTERS } from '../../adapters/index.js'
 import type { JsonOutput } from '../../src/contracts/output.js'
+import { runTurn } from '../../src/shared/headless.js'
 import { readRun } from '../../src/state/store.js'
-import { headlessArgs, runTurn, type SmokeClient, trace } from './client.js'
+import { standaloneRun } from './autonomy.js'
 import { prepareFixture, SLUG } from './fixture.js'
 import { INITIATIVE, initiativeSmoke, SmokeStop } from './initiative.js'
 import { smokeOrigins } from './origins.js'
@@ -22,8 +23,9 @@ import { smokeOrigins } from './origins.js'
 const IDEA =
   'Collapse repeated spaces in task titles, keep trimming the ends, and leave tabs unchanged.'
 const USAGE =
-  'npm run smoke -- --client <claude|opencode> [--model <model>] --confirm [--out <directory>]'
+  'npm run smoke -- --client <claude|opencode> [--model <model>] [--autonomy] --confirm [--out <directory>]'
 
+export type SmokeClient = 'claude' | 'opencode'
 export type Fixture = ReturnType<typeof prepareFixture>
 type Run = NonNullable<ReturnType<Fixture['status']>>
 type Cost = Extract<JsonOutput<'wholeloop/cost@1'>, { slug: string }>
@@ -42,6 +44,7 @@ export async function main(argv: string[]): Promise<number> {
       client: { type: 'string' },
       model: { type: 'string' },
       confirm: { type: 'boolean' },
+      autonomy: { type: 'boolean' },
       out: { type: 'string' },
     },
   })
@@ -77,7 +80,8 @@ export async function main(argv: string[]): Promise<number> {
       encoding: 'utf8',
     }).trim()
     try {
-      await smoke(client, fixture, work, steps, model)
+      if (values.autonomy) await standaloneRun(fixture, client, model, steps)
+      else await smoke(client, fixture, work, steps, model)
     } finally {
       const state = fixture.status()
       phase = state?.phase ?? 'none'
@@ -130,6 +134,7 @@ export async function main(argv: string[]): Promise<number> {
         phase,
         cost,
         stopped,
+        values.autonomy ? 'Reached the policy endpoint at a draft pull request.' : undefined,
       ),
       report(
         'Initiative',
@@ -146,7 +151,7 @@ export async function main(argv: string[]): Promise<number> {
   console.log(`Smoke report: ${path}`)
   return stopped ||
     initiativeStopped ||
-    phase !== 'learned' ||
+    phase !== (values.autonomy ? 'in review' : 'learned') ||
     initiativePhase !== 'learned' ||
     [...steps, ...initiativeSteps].some((step) => step.chained === false)
     ? 1
@@ -164,16 +169,15 @@ function sessionTurns(
   return async (name: string, prompt: string, expected: string, slug = SLUG): Promise<Run> => {
     const log = join(work, `turn-${steps.length + 1}.jsonl`)
     console.error(`Smoke: ${name}`)
-    const result = await runTurn(
-      client,
-      headlessArgs(client, prompt, session, model),
-      fixture.project,
-      {
-        ...fixture.env,
-        WL_SMOKE_COMMAND_LOG: log,
-      },
-    )
-    const observed = trace(result.output, client)
+    const adapter = ADAPTERS[client]
+    if (!adapter) throw new SmokeStop(`No adapter for ${client}.`)
+    const invocation = adapter.headless.start({ prompt, session, model })
+    const result = await runTurn(client, invocation.args, fixture.project, {
+      ...fixture.env,
+      ...invocation.env,
+      WL_SMOKE_COMMAND_LOG: log,
+    })
+    const observed = adapter.headless.trace(result.output)
     const state = fixture.status(slug)
     session = observed.session ?? session ?? state?.lastSession?.id
     const actions = (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []).map(
@@ -325,6 +329,7 @@ function report(
   phase: string,
   cost?: Cost,
   stopped?: string,
+  success = 'Reached the recorded learn decision.',
 ) {
   const chained = steps.filter((step) => step.chained !== undefined)
   return [
@@ -338,7 +343,7 @@ function report(
         ]
       : []),
     '',
-    `Final phase: ${phase}. ${stopped ? `Stopped: ${inline(stopped)}` : 'Reached the recorded learn decision.'}`,
+    `Final phase: ${phase}. ${stopped ? `Stopped: ${inline(stopped)}` : success}`,
     `Chaining: ${chained.length && chained.every((step) => step.chained) ? (scenario === 'Standalone' ? 'spec approval led straight to the build' : 'slice approvals led to their builds and the last slice led to rollout') : 'see the observed stops below'}.`,
     '',
     ...steps.flatMap(({ name, phase: observed, actions, chained: followed, stop }) => [
