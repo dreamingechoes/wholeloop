@@ -1,0 +1,35 @@
+// A queued plan reads code on a detached worktree. Only an approved plan opens its build branch.
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import type { RunContext } from '../build/context.js'
+import { openWorktree, worktreePath } from '../build/worktree.js'
+import { asRefusal } from '../cli/errors.js'
+import { ask } from '../policy/policy.js'
+import { defaultBranch, git } from '../shared/git.js'
+import { appendEvent } from '../state/store.js'
+
+export function openPlanWorktree(context: RunContext): string {
+  const { root, store, run } = context
+  const slug = `${run.slug}-plan`
+  const path = run.planningWorktree ?? worktreePath(slug)
+  const directory = join(root, path)
+  if (run.planningWorktree && existsSync(directory)) return directory
+  if (existsSync(directory)) return ask(`Inspect the existing planning worktree for ${run.slug}.`)
+  try {
+    openWorktree(root, slug, null, run.integrationBase ?? defaultBranch(root))
+  } catch (error) {
+    throw asRefusal(error, `inspect the worktree for ${run.slug} before continuing.`)
+  }
+  appendEvent(store, run.id, root, { type: 'factory.worktree', path })
+  return directory
+}
+
+export function removePlanWorktree({ root, run }: RunContext) {
+  const path = run.planningWorktree && join(root, run.planningWorktree)
+  if (!path || !existsSync(path)) return
+  try {
+    git(root, ['worktree', 'remove', path])
+  } catch (error) {
+    throw asRefusal(error, `inspect ${run.planningWorktree} before building ${run.slug}.`)
+  }
+}

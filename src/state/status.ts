@@ -18,6 +18,7 @@ import { conflictingRuns } from '../pr/conflicts.js'
 import { rolloutLine } from '../rollout/state.js'
 import { count } from '../shared/count.js'
 import { mainRoot } from '../shared/git.js'
+import { readFactory } from './factory.js'
 import { leftoverWorktrees, statusLeftoverLine } from './leftover-worktrees.js'
 import { storeRoot } from './location.js'
 import type { Phase, RunState } from './project.js'
@@ -285,9 +286,11 @@ export const statusCommand: Command = {
       leftoverWorktrees(repo, recorded, io.cwd).map((worktree) => ({ repo, worktree })),
     )
     const policy = root ? policySummary(store, root) : null
+    const factory = root ? readFactory(store, root) : null
     if (values.json) {
       printJson(io, 'wholeloop/status@1', {
         ...(policy?.policy ? { policy } : {}),
+        ...(factory ? { factory } : {}),
         scope: all ? 'all' : 'repository',
         runs,
         ...(invalidEvents.length ? { invalidEvents } : {}),
@@ -322,6 +325,7 @@ export const statusCommand: Command = {
           `${run.slug}: ${decisionLine(decision)}${decision.replaced ? ` Replaced by the person: ${decision.replaced}` : ''}`,
         )
     if (policy?.warning) io.out(policy.warning)
+    if (factory) io.out(`Factory ${factory.phase}.${factory.message ? ` ${factory.message}` : ''}`)
     for (const { repo, worktree } of leftovers)
       io.out(statusLeftoverLine(worktree, repo === root ? undefined : repo))
     if (replaced)

@@ -30,7 +30,12 @@ type Decision = (typeof DECISIONS)[number]
 
 function decisionBoundary(event: RunEvent, decision?: Decision): boolean {
   if (event.type === 'plan.checked') return Boolean(event.approvalHash)
-  if (MEASURES.has(event.type) || event.type.startsWith('headless.')) return false
+  if (
+    MEASURES.has(event.type) ||
+    event.type.startsWith('headless.') ||
+    event.type.startsWith('factory.')
+  )
+    return false
   if (event.type === 'learn.checkpoint' && event.checkpoint.decision)
     return !decision || decision === 'learn.recorded'
   // Recording a different decision in this same turn does not ask a new question.

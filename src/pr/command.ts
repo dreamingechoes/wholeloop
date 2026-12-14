@@ -391,7 +391,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
           'create',
           ...(values.ready ? [] : ['--draft']),
           '--base',
-          defaultBranch(root),
+          run.integrationBase ?? defaultBranch(root),
           '--head',
           branch,
           '--title',

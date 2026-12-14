@@ -53,3 +53,6 @@
 {"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"headless.stopped","stop":{"reason":"person","message":"The spec needs approval.","next":"Ask the person.","step":"plan"}}
 {"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"headless.refused","step":"plan","message":"The policy was revoked.","next":"Ask the person."}
 {"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"headless.replied","id":"reply-fixture","fingerprint":"plan-fingerprint","conversation":{"client":"codex","id":"fixture"}}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"factory.worktree","path":".wholeloop/worktrees/trim-titles-plan"}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"factory.stopped","stop":{"reason":"refused","message":"The integration branch changed.","next":"Inspect the branch."}}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"factory.commented","state":"sent"}

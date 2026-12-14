@@ -12,7 +12,13 @@ export type ClientToolBinding = Value<typeof clientToolBinding>
 export function isToolBinding(binding: Binding): binding is ClientToolBinding {
   return binding.channel === 'client-tool' && binding.tool !== undefined
 }
-export const FILE_POINTS = ['prd.import', 'prd.publish', 'tasks.track'] as const
+export const FILE_POINTS = [
+  'prd.import',
+  'prd.publish',
+  'tasks.track',
+  'tasks.queue',
+  'tasks.comment',
+] as const
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
 export function bindingFor(
@@ -52,6 +58,8 @@ export function bindingFor(
     channel !== 'repository-skill'
   )
     return 'The channel must be command, person, client-tool, repository-skill or none.'
+  if ((point === 'tasks.queue' || point === 'tasks.comment') && channel !== 'command')
+    return 'Use a command binding for the task queue and tracker comments.'
   if (!source.trim()) return 'Give the command, tool or source for the channel.'
   if (channel === 'client-tool' && (tool || match?.[1] === 'metric' || match?.[1] === 'flag')) {
     if (!TOOL_NAME.test(source.trim())) return 'Name the tool as server.tool.'

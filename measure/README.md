@@ -28,7 +28,8 @@ including a preview rehearsal. The initiative report marks preview rehearsal as 
 
 With `--autonomy`, the standalone scenario begins with a scripted spec approval
 and runs `wl run` under a policy that ends at a draft pull request. The initiative
-scenario still exercises both slices and the observation window.
+scenario still exercises both slices and the observation window. With `--factory`, the first
+scenario keeps two labelled tracker items and opens their drafts through `wl factory`.
 
 The path printed at the end leads to `smoke.md`, or pass `--out <directory>` to place it there. The
 report lists the recorded phase after each turn, observed commands, refusal messages and their

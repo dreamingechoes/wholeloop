@@ -1,0 +1,252 @@
+// Exercise intake and publication on disposable repositories, native records and a fixture tracker.
+import { chmodSync, copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { delimiter, join } from 'node:path'
+import { expect, it } from 'vitest'
+import { configureFactory, factorySmoke, QUEUE } from '../../measure/smoke/factory.js'
+import { prepareFixture } from '../../measure/smoke/fixture.js'
+import type { Step } from '../../measure/smoke/run.js'
+import { storedPolicy } from '../../src/policy/policy.js'
+import { listRuns } from '../../src/state/runs.js'
+import { appendEvent, writeRepositoryState } from '../../src/state/store.js'
+import { tempDir } from '../helpers/temp.js'
+
+function fixture() {
+  const bin = tempDir()
+  const binary = join(bin, 'opencode')
+  copyFileSync('test/fixtures/run/opencode.mjs', binary)
+  chmodSync(binary, 0o755)
+  const project = prepareFixture(process.cwd(), tempDir(), 'opencode')
+  const log = join(bin, 'turns')
+  project.env.PATH = `${bin}${delimiter}${project.env.PATH}`
+  project.env.WL_TEST_RUN_LOG = log
+  return { ...project, log }
+}
+
+const [firstTask, secondTask] = QUEUE
+const replies = (f: ReturnType<typeof fixture>) =>
+  listRuns(f.store, { repo: f.project }).filter(({ tracker }) => tracker)
+
+it('takes two labelled items to separate drafts without writing tracker comments', async () => {
+  const f = fixture()
+  const steps: Step[] = []
+  await factorySmoke(f, 'opencode', 'fixture/local', steps)
+  expect(f.pullRequests().every(({ isDraft }) => isDraft)).toBe(true)
+  expect(steps[0]?.phase).toBe('draft')
+  const runs = replies(f)
+  expect(new Set(runs.map(({ worktree }) => worktree)).size).toBe(2)
+  expect(runs.map(({ tracker }) => tracker?.id).sort()).toEqual(['31', '32'])
+  expect(runs.every(({ policyDecisions }) => policyDecisions?.[0]?.point === 'spec')).toBe(true)
+  expect(existsSync(`${f.env.WL_SMOKE_TASKS}.comments`)).toBe(false)
+  const restarted = JSON.parse((await f.command(['factory', '--json'])).output)
+  expect(restarted.items).toEqual([])
+  expect(restarted.factory.reason).toBe('empty')
+  expect(replies(f)).toHaveLength(2)
+}, 30_000)
+
+it('runs a second item while one waits for the person, and honors daily intake and comments', async () => {
+  const f = fixture()
+  const queue = configureFactory(f, [
+    { ...firstTask, body: `fixture question\n${firstTask.body}` },
+    secondTask,
+    { ...firstTask, number: 34, url: 'https://github.com/example/fixture/issues/34' },
+  ])
+  f.env.WL_TEST_RUN_WAVE = '2'
+  f.wl('policy', 'grant', '--points', 'spec', '--runs', '2', '--comment')
+  const result = await f.command(['factory', '--parallel', '2', '--client', 'opencode', '--json'])
+  const report = JSON.parse(result.output)
+  expect(result.code, result.output).toBe(0)
+  expect(report.factory).toMatchObject({
+    phase: 'stopped',
+    reason: 'limit',
+    message: 'The daily run limit is 2.',
+  })
+  expect(report.items).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: '31',
+        endpoint: 'none',
+        stop: expect.objectContaining({ reason: 'person' }),
+        comment: 'sent',
+      }),
+      expect.objectContaining({ id: '32', endpoint: 'draft', comment: 'sent' }),
+    ]),
+  )
+  const runs = replies(f)
+  expect(runs.find(({ tracker }) => tracker?.id === '31')?.planningWorktree).toBeTruthy()
+  expect(runs.find(({ tracker }) => tracker?.id === '32')?.worktree).toBeTruthy()
+  const comments = readFileSync(`${queue}.comments`, 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+  expect(comments).toHaveLength(2)
+  expect(comments).toContainEqual({ id: '31', body: expect.stringContaining('--reply') })
+  expect(comments).toContainEqual({ id: '32', body: expect.stringContaining('Pull request:') })
+  await f.command(['factory', '--parallel', '2', '--client', 'opencode'])
+  expect(readFileSync(`${queue}.comments`, 'utf8').trim().split('\n')).toHaveLength(2)
+  expect(f.wl('factory', 'report', '--since', '2099-01-01')).toBe(
+    'Factory stopped. The daily run limit is 2.\nTotal: 0s, 0 output tokens.',
+  )
+  expect(f.wl('factory', 'report')).toContain('spec decided by policy')
+  expect(JSON.parse(f.wl('status', '--json')).factory.phase).toBe('stopped')
+}, 30_000)
+
+it.each(['requested', 'revoked', 'expired'] as const)(
+  'closes intake when %s while reading the queue',
+  async (kind) => {
+    const f = fixture()
+    const file = configureFactory(f)
+    const active = join(f.project, '..', 'queue-active')
+    f.env.WL_SMOKE_TASK_SIGNAL = active
+    f.wl('policy', 'grant', '--points', 'spec')
+    const completion = f.command(['factory', '--client', 'opencode', '--json'])
+    const until = Date.now() + 4000
+    while (!existsSync(active) && Date.now() < until)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(existsSync(active)).toBe(true)
+    if (kind === 'requested') f.wl('factory', 'stop')
+    else if (kind === 'revoked') f.wl('policy', 'revoke')
+    else {
+      const policy = storedPolicy(f.store, f.project)
+      writeRepositoryState(f.store, 'policy', f.project, {
+        ...policy,
+        expiresAt: '2020-01-01T00:00:00Z',
+      })
+    }
+    writeFileSync(`${active}.continue`, file)
+    const completed = JSON.parse((await completion).output)
+    expect(completed.factory).toMatchObject({
+      phase: 'stopped',
+      reason: kind === 'requested' ? 'requested' : 'policy',
+    })
+    expect(completed.items).toEqual([])
+    expect(replies(f)).toHaveLength(0)
+  },
+)
+
+it.each([
+  { flag: '--tokens', value: '4,4', tokens: 4, seconds: 1, reason: '4 output token' },
+  { flag: '--hours', value: String(2 / 3600), tokens: 1, seconds: 2, reason: '2s time' },
+])('stops intake at the daily $reason limit', async ({ flag, value, tokens, seconds, reason }) => {
+  const f = fixture()
+  configureFactory(f)
+  f.wl('policy', 'grant', '--points', 'spec', flag, value)
+  const id = 'previous-work-fixture'
+  appendEvent(f.store, id, f.project, {
+    type: 'plan.started',
+    slug: 'previous-work',
+    workType: 'fix',
+    idea: 'Previous work',
+    issue: null,
+  })
+  appendEvent(f.store, id, f.project, { type: 'headless.started', client: 'opencode', model: null })
+  appendEvent(f.store, id, f.project, {
+    type: 'headless.turn',
+    turn: {
+      step: 'plan',
+      at: new Date().toISOString(),
+      seconds,
+      tokens,
+      recorded: [],
+    },
+  })
+  const completed = JSON.parse(
+    (await f.command(['factory', '--client', 'opencode', '--json'])).output,
+  )
+  expect(completed.factory).toMatchObject({
+    reason: 'limit',
+    message: expect.stringContaining(reason),
+  })
+  expect(replies(f)).toHaveLength(0)
+})
+
+it('fast-forwards the reviewed integration branch and unblocks its dependent slice', async () => {
+  const f = fixture()
+  const root = f.project
+  const queue = configureFactory(f, [
+    {
+      ...firstTask,
+      body: `Initiative: title-cleanup\nSlice: tidy-title-spaces\n${firstTask.body}`,
+    },
+  ])
+  const base = f.head()
+  const initiative = 'title-cleanup-fixture'
+  appendEvent(f.store, initiative, root, {
+    type: 'plan.started',
+    kind: 'initiative',
+    slug: 'title-cleanup',
+    workType: 'feat',
+    idea: 'Tidy titles',
+    issue: null,
+  })
+  appendEvent(f.store, initiative, root, {
+    type: 'plan.approved',
+    hash: 'checked-prd',
+    workType: 'feat',
+    issue: null,
+    by: 'person',
+    slices: [
+      { slug: 'tidy-title-spaces', type: 'fix', delivers: 'Collapse repeated spaces' },
+      { slug: 'default-empty-title', type: 'fix', delivers: 'Normalize empty titles' },
+    ],
+  })
+  f.wl(
+    'policy',
+    'grant',
+    '--until',
+    'integrated',
+    '--integration',
+    'review/queue',
+    '--points',
+    'spec,ready,integrate',
+    '--runs',
+    '3',
+  )
+  const args = ['factory', '--client', 'opencode', '--json']
+  const pending = await f.command(args)
+  expect(pending.code, pending.output).toBe(0)
+  expect(JSON.parse(pending.output).items).toContainEqual(
+    expect.objectContaining({
+      slug: 'tidy-title-spaces',
+      endpoint: 'draft',
+    }),
+  )
+  f.wl('policy', 'review', 'tidy-title-spaces')
+  const merged = await f.command(args)
+  expect(merged.code, merged.output).toBe(0)
+  expect(JSON.parse(merged.output).items).toContainEqual(
+    expect.objectContaining({
+      slug: 'tidy-title-spaces',
+      endpoint: 'integrated',
+      decisions: expect.arrayContaining([
+        expect.objectContaining({ point: 'integrate', heard: 'policy' }),
+      ]),
+    }),
+  )
+  const first = replies(f).find(({ tracker }) => tracker?.id === '31')
+  expect(f.git('rev-parse', 'review/queue')).toBe(first?.commit)
+  expect(f.head()).toBe(base)
+  expect(f.git('rev-parse', 'origin/main')).toBe(base)
+  writeFileSync(
+    queue,
+    JSON.stringify([
+      {
+        ...secondTask,
+        body: `Initiative: title-cleanup\nSlice: default-empty-title\n${secondTask.body}`,
+      },
+    ]),
+  )
+  const next = await f.command(args)
+  expect(next.code, next.output).toBe(0)
+  const dependent = replies(f).find(({ tracker }) => tracker?.id === '32')
+  expect(dependent).toMatchObject({
+    slug: 'default-empty-title',
+    base: first?.commit,
+    partOf: { run: initiative },
+    phase: 'in review',
+  })
+  const waiting = f.pullRequests().filter(({ head }) => head === 'review/queue')
+  expect(waiting).toHaveLength(1)
+  expect(waiting[0]).toMatchObject({ baseRefName: 'main', isDraft: true })
+  expect(waiting[0]?.body).toContain('Collapse repeated spaces')
+  expect(f.git('rev-parse', 'origin/main')).toBe(base)
+}, 40_000)

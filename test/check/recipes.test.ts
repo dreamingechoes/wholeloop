@@ -60,7 +60,7 @@ it('keeps repository choices, fills the user layer separately and reads explicit
   await invoke('config', 'bind', 'metric.page-weight', 'command', 'printf 42', '--user')
   const shown = await invoke('config', 'show', '--json')
   expect(JSON.parse(shown.out)).toMatchObject({
-    unbound: ['prd.import', 'prd.publish', 'tasks.track'],
+    unbound: ['prd.import', 'prd.publish', 'tasks.track', 'tasks.queue', 'tasks.comment'],
     bindings: [{ point: 'metric.page-weight', source: 'printf 42' }],
     integrations: [{ point: 'flag.checkout' }],
   })
@@ -86,13 +86,14 @@ it('proposes from native MCP settings, a PATH executable and four manifest forma
     '[mcp_servers.posthog]\ncommand = "read-analytics"\n[mcp_servers.off]\nenabled = false\n',
   )
   writeFileSync(join(bin, 'curl'), '#!/bin/sh\nexit 99\n', { mode: 0o755 })
+  writeFileSync(join(bin, 'gh'), '#!/bin/sh\nexit 99\n', { mode: 0o755 })
   const detected = await invoke('config', 'detect', '--json')
   expect(detected.code, detected.err).toBe(0)
   const { mcp, cli, dependencies, proposals } = JSON.parse(detected.out)
   expect(mcp).toEqual(
     ['claude', 'codex', 'opencode'].map((client) => ({ client, server: 'posthog' })),
   )
-  expect(cli).toEqual(['curl'])
+  expect(cli).toEqual(['curl', 'gh'])
   expect(dependencies).toEqual(
     expect.arrayContaining([
       { file: 'package.json', name: 'posthog-js' },
@@ -103,6 +104,7 @@ it('proposes from native MCP settings, a PATH executable and four manifest forma
   )
   expect(proposals.map(({ command }: { command: string }) => command)).toEqual([
     'wl config apply flipper-exposure',
+    'wl config apply github-issues',
     'wl config apply http-page-weight',
     'wl config apply posthog-signups',
   ])

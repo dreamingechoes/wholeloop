@@ -14,7 +14,7 @@ import { HEADLESS, type Policy } from '../policy/policy.js'
 import { runTurn } from '../shared/headless.js'
 import type { ClientSession } from '../state/events.js'
 import { readRun } from '../state/store.js'
-import { type HeadlessStep, REPLY, STEP } from './guard.js'
+import { type HeadlessStep, REPLY, SECONDS, STEP, TOKENS } from './guard.js'
 
 interface TurnRequest {
   adapter: ClientAdapter
@@ -33,7 +33,8 @@ export async function takeTurn(
 ) {
   const { root, work, store, run } = context
   const started = Date.now()
-  const tree = step === 'plan' || work !== root ? workingTree(root) : undefined
+  const planTree = step === 'plan' ? workingTree(work) : undefined
+  const rootTree = work !== root ? workingTree(root) : undefined
   const before = readRun(store, run.id)
   const origin = before[0]
   const spec = specPath(root, run.slug)
@@ -44,7 +45,7 @@ export async function takeTurn(
           adapter.invoke('wl-plan', run.slug),
           `The plan already exists. Write only ${spec}. Run wl plan check ${run.slug}.`,
           tracker
-            ? `Read the tracker item at ${tracker} as requirements. Keep its written criteria.`
+            ? `Read ${tracker}. Keep its acceptance criteria verbatim and use the recorded type and slug.`
             : origin?.type === 'plan.started'
               ? `Idea: ${origin.idea}`
               : '',
@@ -86,18 +87,20 @@ export async function takeTurn(
     session: session?.id,
     writes,
     reads: [spec, ...(tracker ? [tracker] : [])],
-    cwd: step === 'plan' ? root : work,
+    cwd: work,
   })
   const result = await runTurn(
     adapter.id,
     invocation.args,
-    step === 'plan' ? root : work,
+    work,
     {
       ...env,
       ...invocation.env,
       [HEADLESS]: run.id,
       [STEP]: step,
       [REPLY]: reply?.id,
+      [TOKENS]: String(policy.tokens.run),
+      [SECONDS]: String(policy.seconds.run),
     },
     Math.max(1, seconds * 1000),
     (line) => {
@@ -119,7 +122,7 @@ export async function takeTurn(
   const entries = native
     ? adapter.readSession?.(native, {
         home: env.HOME || homedir(),
-        cwd: step === 'plan' ? root : work,
+        cwd: work,
         root,
         env,
       })
@@ -140,7 +143,10 @@ export async function takeTurn(
     report,
     error: observed.error ?? result.error,
     timeout: result.error === 'client timed out',
-    changedCheckout: tree !== undefined && tree !== workingTree(root),
+    changedCheckout:
+      (planTree !== undefined && planTree !== workingTree(work)) ||
+      (rootTree !== undefined && rootTree !== workingTree(root)),
+
     refusal: records.find(({ type }) => type === 'headless.refused'),
     denied: observed.commands.find(({ refused }) => refused)?.command,
   }

@@ -1,6 +1,14 @@
 // Every smoke run owns its own checkout, bare origin and records, so merge can be scripted locally.
 import { execFileSync } from 'node:child_process'
-import { chmodSync, cpSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  cpSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import { runTurn } from '../../src/shared/headless.js'
@@ -14,6 +22,9 @@ interface PullRequest {
   head: string
   state: 'OPEN' | 'MERGED'
   isDraft: boolean
+  number: number
+  url: string
+  baseRefName: string
 }
 
 export function prepareFixture(repo: string, work: string, client: SmokeClient, model?: string) {
@@ -113,9 +124,17 @@ process.exitCode = code
     wl,
     async command(args: string[]) {
       const result = await runTurn(process.execPath, [cli, ...args], project, env, 30 * 60 * 1000)
-      return { output: result.output, code: result.error ? 3 : 0 }
+      return { output: result.output, code: result.code ?? 4 }
     },
     head: () => git('rev-parse', 'main'),
+    pullRequests(): PullRequest[] {
+      const records = `${pr}.items`
+      return readdirSync(records).map((name) =>
+        JSON.parse(readFileSync(join(records, name), 'utf8')),
+      )
+    },
+    git,
+
     saveSetup() {
       git('add', '-A')
       git('commit', '--quiet', '-m', 'chore: configure the initiative smoke fixture')

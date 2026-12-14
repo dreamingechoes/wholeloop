@@ -1,0 +1,85 @@
+// The factory reports only tracker items with a recorded run and the evidence those runs kept.
+import type { Io } from '../cli/io.js'
+import { printJson } from '../cli/output.js'
+import type { factoryReport } from '../contracts/factory.js'
+import type { Value } from '../contracts/schema.js'
+import { decisionLine } from '../policy/decision.js'
+import { policySummary, projectCosts } from '../policy/policy.js'
+import { endpoint } from '../run/command.js'
+import { readFactory } from '../state/factory.js'
+import { listRuns } from '../state/runs.js'
+
+export function factoryReportFor(
+  root: string,
+  store: string,
+  io: Io,
+  since = 0,
+): Value<typeof factoryReport> {
+  const claimed = listRuns(store, { repo: root }).filter(
+    ({ tracker, updatedAt }) => tracker && Date.parse(updatedAt) >= since,
+  )
+  const items = projectCosts(root, store, io.env, new Set(claimed.map(({ id }) => id))).flatMap(
+    ({ run, output, seconds }) => {
+      if (!run.tracker) return []
+      const stop = run.factoryStop ?? run.headless?.stop
+      return [
+        {
+          ...run.tracker,
+          run: run.id,
+          slug: run.slug,
+          endpoint: endpoint(run),
+          pullRequest: run.pr?.url ?? null,
+          decisions: run.policyDecisions ?? [],
+          ...(stop ? { stop } : {}),
+          cost: { tokens: output, seconds },
+          ...(run.trackerComment ? { comment: run.trackerComment } : {}),
+        },
+      ]
+    },
+  )
+  const warning = policySummary(store, root).warning
+  return {
+    factory: readFactory(store, root),
+    items,
+    total: {
+      seconds: items.reduce((sum, item) => sum + item.cost.seconds, 0),
+      tokens: items.some(({ cost }) => cost.tokens === null)
+        ? null
+        : items.reduce((sum, item) => sum + (item.cost.tokens ?? 0), 0),
+    },
+    ...(warning ? { warning } : {}),
+  }
+}
+
+export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>, json?: boolean) {
+  if (json) {
+    printJson(io, 'wholeloop/factory@1', report)
+    return
+  }
+  const { factory, items, total, warning } = report
+  io.out(
+    [
+      factory
+        ? `Factory ${factory.phase}.${factory.message ? ` ${factory.message}` : ''}`
+        : 'No factory run recorded.',
+      ...items.flatMap((item) => [
+        `- ${item.id} ${item.title}: ${item.endpoint} (${item.cost.seconds}s, ${item.cost.tokens ?? 'unknown'} output tokens).`,
+        ...(item.pullRequest ? [`  Pull request: ${item.pullRequest}`] : []),
+        ...item.decisions.map(
+          (record) =>
+            `  ${decisionLine(record)}${record.replaced ? ` Replaced by the person: ${record.replaced}` : ''}`,
+        ),
+        ...(item.stop && item.stop.reason !== 'endpoint'
+          ? [`  ${item.stop.message} Next: ${item.stop.next}`]
+          : []),
+        ...(item.comment ? [`  Tracker comment: ${item.comment}.`] : []),
+      ]),
+      ...(factory?.notes ?? []),
+      ...(factory?.integrationPullRequest
+        ? [`Integration pull request: ${factory.integrationPullRequest}`]
+        : []),
+      `Total: ${total.seconds}s, ${total.tokens ?? 'unknown'} output tokens.`,
+      ...(warning ? [warning] : []),
+    ].join('\n'),
+  )
+}

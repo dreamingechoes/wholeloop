@@ -31,6 +31,8 @@ export function leftoverWorktrees(
     // A worktree path can be reused. Match the branch as well so an unrelated checkout does not
     // look active just because a run once recorded the same folder.
     if (active.some((run) => run.worktree === name && run.branch === branch)) return []
+    if (!branch && here.some((run) => !FINISHED.has(run.phase) && run.planningWorktree === name))
+      return []
     const shown = cwd === root ? name : path
     const uncommitted = [...new Set(uncommittedPaths(path))]
     // The command resolves the latest run for its slug. A replaced run cannot own the offer.

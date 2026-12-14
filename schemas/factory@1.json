@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/factory@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/factory@1"
+    },
+    "factory": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "phase": {
+              "enum": ["running", "stopping", "stopped"]
+            },
+            "started": {
+              "type": "string"
+            },
+            "reason": {
+              "enum": ["empty", "limit", "policy", "requested", "queue", "integration"]
+            },
+            "message": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "integrationPullRequest": {
+              "type": "string"
+            }
+          },
+          "required": ["phase", "started"],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "run": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "pullRequest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "point": {
+                  "enum": ["spec", "result", "ready", "integrate"]
+                },
+                "heard": {
+                  "const": "policy"
+                },
+                "evidence": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "replaced": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "point", "heard", "evidence", "at"],
+              "additionalProperties": false
+            }
+          },
+          "stop": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "enum": ["endpoint", "refused", "person", "limit", "client", "timeout"]
+              },
+              "message": {
+                "type": "string"
+              },
+              "next": {
+                "type": "string"
+              },
+              "step": {
+                "enum": ["plan", "build", "pull request"]
+              }
+            },
+            "required": ["reason", "message", "next"],
+            "additionalProperties": false
+          },
+          "cost": {
+            "type": "object",
+            "properties": {
+              "seconds": {
+                "type": "number"
+              },
+              "tokens": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["seconds", "tokens"],
+            "additionalProperties": false
+          },
+          "comment": {
+            "enum": ["attempted", "sent", "unconfirmed"]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "body",
+          "url",
+          "run",
+          "slug",
+          "endpoint",
+          "pullRequest",
+          "decisions",
+          "cost"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "total": {
+      "type": "object",
+      "properties": {
+        "seconds": {
+          "type": "number"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": ["seconds", "tokens"],
+      "additionalProperties": false
+    },
+    "warning": {
+      "type": "string"
+    }
+  },
+  "required": ["schema", "factory", "items", "total"],
+  "additionalProperties": false
+}

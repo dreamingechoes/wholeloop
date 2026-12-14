@@ -290,6 +290,9 @@
           "required": ["id", "title", "body", "url"],
           "additionalProperties": false
         },
+        "integrationBase": {
+          "type": "string"
+        },
         "slug": {
           "type": "string"
         },
@@ -1221,6 +1224,136 @@
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "url", "number"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@1"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "factory.worktree"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "path"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@1"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "factory.stopped"
+        },
+        "stop": {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "enum": ["endpoint", "refused", "person", "limit", "client", "timeout"]
+            },
+            "message": {
+              "type": "string"
+            },
+            "next": {
+              "type": "string"
+            },
+            "step": {
+              "enum": ["plan", "build", "pull request"]
+            }
+          },
+          "required": ["reason", "message", "next"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "stop"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@1"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "factory.commented"
+        },
+        "state": {
+          "enum": ["attempted", "sent", "unconfirmed"]
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "state"],
       "additionalProperties": false
     },
     {

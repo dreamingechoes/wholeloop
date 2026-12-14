@@ -3,7 +3,8 @@
 
 import { checkpoints, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
-import { headlessReport, headlessState } from './headless.js'
+import { factoryReport, factoryState } from './factory.js'
+import { headlessReport, headlessState, headlessStop } from './headless.js'
 import { integrationBinding, recipeProposal } from './integrations.js'
 import { metricBinding, metricReport, toolMetricReport } from './metrics.js'
 import {
@@ -687,6 +688,7 @@ export const outputSchemas = {
     conflicts: optional(array(ruleConflict)),
   }),
   'wholeloop/run@1': headlessReport,
+  'wholeloop/factory@1': factoryReport,
   'wholeloop/policy@1': object({ ...policySummaryFields, usage: policyUsage }),
   'wholeloop/policy-report@1': object({
     ...policySummaryFields,
@@ -694,6 +696,7 @@ export const outputSchemas = {
   }),
   'wholeloop/policy-review@1': object({ ...run, review: reviewEvidence }),
   'wholeloop/status@1': object({
+    factory: optional(factoryState),
     policy: optional(policySummary),
     leftoverWorktrees: optional(array(leftoverWorktree)),
     scope: oneOf('all', 'repository'),
@@ -800,6 +803,10 @@ export const outputSchemas = {
         buildStartedAt: nullable(string),
         lastSession: nullable(clientSession),
         headless: optional(headlessState),
+        factoryStop: optional(headlessStop),
+        planningWorktree: optional(string),
+        integrationBase: optional(string),
+        trackerComment: optional(oneOf('attempted', 'sent', 'unconfirmed')),
         updatedAt: string,
         phase: oneOf(
           'go',

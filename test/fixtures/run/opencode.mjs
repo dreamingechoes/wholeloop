@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Emits native records and uses the real CLI so the controller has to observe each recorded step.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { appendFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
@@ -20,6 +20,17 @@ appendFileSync(
   env.WL_TEST_RUN_LOG,
   JSON.stringify({ step, prompt, argv, cwd: process.cwd() }) + '\n',
 )
+if (step === 'plan' && env.WL_TEST_RUN_WAVE) {
+  const count = () =>
+    readFileSync(env.WL_TEST_RUN_LOG, 'utf8')
+      .trim()
+      .split('\n')
+      .filter((line) => JSON.parse(line).step === 'plan').length
+  const until = Date.now() + 3000
+  while (count() < Number(env.WL_TEST_RUN_WAVE) && Date.now() < until)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  if (count() < Number(env.WL_TEST_RUN_WAVE)) throw new Error('Expected concurrent plan turns.')
+}
 if (mode === 'timeout') await new Promise((resolve) => setTimeout(resolve, 10_000))
 if (mode === 'client') {
   console.log(
@@ -45,6 +56,7 @@ if (mode === 'permission') {
 
 const db = new DatabaseSync(env.OPENCODE_DB)
 db.exec(`
+PRAGMA busy_timeout = 3000;
 CREATE TABLE IF NOT EXISTS session_v2 (id TEXT PRIMARY KEY, parent_id TEXT, directory TEXT);
 CREATE TABLE IF NOT EXISTS session_message (
   id TEXT PRIMARY KEY, session_id TEXT, type TEXT, seq INTEGER, time_created INTEGER, data TEXT
@@ -71,7 +83,7 @@ console.log(JSON.stringify({ type: 'step_finish', sessionID: session }))
 if (mode === 'idle') process.exit(0)
 const wl = (...args) => execFileSync('wl', args, { env, encoding: 'utf8' })
 const { runs } = JSON.parse(wl('status', '--json'))
-const run = runs.find((row) => row.headless && !row.headless.stop)
+const run = runs.find((row) => row.id === env.WHOLELOOP_HEADLESS)
 const slug = run.slug
 if (mode === 'refusal') {
   const denied = spawnSync('wl', ['release', slug], { env, encoding: 'utf8' })
@@ -79,8 +91,17 @@ if (mode === 'refusal') {
   const retry = spawnSync('wl', ['plan', 'check', slug], { env, encoding: 'utf8' })
   if (retry.status !== 3) throw new Error('The caller retried after refusal.')
 } else if (step === 'plan' && !resumed) {
-  writeFileSync(join(process.cwd(), '.wholeloop', 'work', slug, 'spec.md'), env.WL_TEST_RUN_SPEC)
+  const spec =
+    /Write only (.+?)\. Run wl plan check/.exec(prompt)?.[1] ??
+    join(process.cwd(), '.wholeloop', 'work', slug, 'spec.md')
+  const criteria = run.tracker?.body.split('## Acceptance criteria\n').at(1)
+  const text = criteria
+    ? `# ${run.tracker.title}\n\n## Goal\n${run.tracker.title}.\n\n## Acceptance criteria\n${criteria}\n\n## Checks\nnpm test\n\n## Open questions\n`
+    : env.WL_TEST_RUN_SPEC
+  writeFileSync(spec, text)
   wl('plan', 'check', slug)
+  if (run.tracker && !run.tracker.body.includes('fixture question'))
+    wl('plan', 'approve', slug, '--by', 'policy')
 } else if (step === 'plan' && resumed) {
   if (prompt !== 'I approve the spec as written.')
     throw new Error('Expected the person’s exact reply.')
@@ -92,19 +113,26 @@ if (mode === 'refusal') {
     wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces')
     process.exit(0)
   }
-  writeFileSync('titles.js', "module.exports = (value) => value.trim().replace(/ +/g, ' ')\n")
-  const criterion =
+  const defaultsEmpty = run.tracker?.id === '32'
+  writeFileSync(
+    'titles.js',
+    defaultsEmpty
+      ? "module.exports = (value) => value.trim().replace(/ +/g, ' ') || 'Untitled'\n"
+      : "module.exports = (value) => value.trim().replace(/ +/g, ' ')\n",
+  )
+  const fallback =
     slug === 'collapse-repeated-spaces-in-titles' ? 'collapses repeated spaces' : 'collapses spaces'
+  const criterion = /checked by test "([^"]+)"/.exec(run.tracker?.body ?? '')?.[1] ?? fallback
   writeFileSync(
     'titles.test.js',
     "const { test } = require('node:test')\n" +
       "const assert = require('node:assert/strict')\n" +
       "const titles = require('./titles.js')\n" +
-      `test('${criterion}', () => assert.equal(titles('a  b'), 'a b'))\n`,
+      `test('${criterion}', () => assert.equal(${defaultsEmpty ? "titles(' '), 'Untitled'" : "titles('a  b'), 'a b'"}))\n`,
   )
   wl('check', '--for', slug)
   if (run.approvals === 'spec-and-result') process.exit(0)
   wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces')
 } else if (step === 'pull request') {
-  wl('pr', slug, '--no-wait')
+  wl('pr', slug, '--no-wait', ...(run.pr ? ['--ready', '--by', 'policy'] : []))
 }
