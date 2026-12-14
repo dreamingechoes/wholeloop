@@ -94,6 +94,7 @@ export async function factorySmoke(
         ...item.decisions.map((record) => `${record.point}: ${record.evidence}`),
         ...(item.stop ? [`${item.stop.message}\nNext: ${item.stop.next}`] : []),
       ]),
+      `Total from wl factory report: ${report.total.seconds}s, ${report.total.tokens ?? 'unknown'} output tokens.`,
       ...(report.factory.notes ?? []),
       report.factory.message ?? '',
     ].filter(Boolean),
