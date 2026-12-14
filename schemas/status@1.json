@@ -6,6 +6,34 @@
     "schema": {
       "const": "wholeloop/status@1"
     },
+    "factory": {
+      "type": "object",
+      "properties": {
+        "phase": {
+          "enum": ["running", "stopping", "stopped"]
+        },
+        "started": {
+          "type": "string"
+        },
+        "reason": {
+          "enum": ["empty", "limit", "policy", "requested", "queue", "integration"]
+        },
+        "message": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "integrationPullRequest": {
+          "type": "string"
+        }
+      },
+      "required": ["phase", "started"],
+      "additionalProperties": false
+    },
     "policy": {
       "type": "object",
       "properties": {
@@ -2100,6 +2128,34 @@
             },
             "required": ["started", "client", "model", "turns"],
             "additionalProperties": false
+          },
+          "factoryStop": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "enum": ["endpoint", "refused", "person", "limit", "client", "timeout"]
+              },
+              "message": {
+                "type": "string"
+              },
+              "next": {
+                "type": "string"
+              },
+              "step": {
+                "enum": ["plan", "build", "pull request"]
+              }
+            },
+            "required": ["reason", "message", "next"],
+            "additionalProperties": false
+          },
+          "planningWorktree": {
+            "type": "string"
+          },
+          "integrationBase": {
+            "type": "string"
+          },
+          "trackerComment": {
+            "enum": ["attempted", "sent", "unconfirmed"]
           },
           "updatedAt": {
             "type": "string"

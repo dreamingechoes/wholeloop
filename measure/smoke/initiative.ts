@@ -115,13 +115,16 @@ export async function initiativeSmoke(
       )
       const firstRelease = fixture.status(first)
       if (!firstRelease?.merge) throw new SmokeStop('First slice: release was not recorded.')
-      if (fixture.status(last)?.phase !== 'planning')
+      if (fixture.status(last)?.phase !== 'planning') {
+        // The evidence must precede the scripted reply, even if the release turn did not read it.
+        fixture.wl('learn', first, '--no-wait')
         await turn(
           'Decide on the first slice and plan the last',
-          `Keep ${first} if it is waiting for my learn decision. Record it, then follow wl next to plan ${last}. Write its spec and run wl plan check; stop for spec approval.`,
+          `I decide to keep ${first} after the fixture checks. Record that with wl learn ${first} --decision keep and a note, then follow wl next to plan ${last}. Write its spec and run wl plan check; stop for spec approval.`,
           'a last slice awaiting approval',
           last,
         )
+      }
     }
   }
 

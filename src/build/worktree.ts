@@ -27,7 +27,7 @@ export const worktreePath = (slug: string) => join(WORKTREES_DIR, slug)
 export function openWorktree(
   root: string,
   slug: string,
-  branch: string,
+  branch: string | null,
   base: string | null,
 ): string {
   const dir = join(root, worktreePath(slug))
@@ -37,7 +37,12 @@ export function openWorktree(
   const parent = join(root, WORKTREES_DIR)
   mkdirSync(parent, { recursive: true })
   if (!existsSync(join(parent, '.gitignore'))) writeFileSync(join(parent, '.gitignore'), '*\n')
-  git(root, ['worktree', 'add', '--quiet', ...(base ? ['-b', branch, dir, base] : [dir, branch])])
+  const target = branch
+    ? base
+      ? ['-b', branch, dir, base]
+      : [dir, branch]
+    : ['--detach', dir, base ?? 'HEAD']
+  git(root, ['worktree', 'add', '--quiet', ...target])
   linkWorkFolder(root, dir)
   return dir
 }

@@ -14,6 +14,8 @@ import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { type SkillInvoker, skillInvoker } from '../cli/skill.js'
+import type { trackerItem } from '../contracts/policy.js'
+import type { Value } from '../contracts/schema.js'
 import { type BriefOrigin, briefLines, briefOrigin, finishedBrief } from '../discover/from-brief.js'
 import { type FramedProblem, framedLines, framedProblem, goProblem } from '../frame/plan-from.js'
 import { handoffLines, repositoryHandoffs } from '../integrations/repository-skill.js'
@@ -95,7 +97,11 @@ const START_USAGE =
   'wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--from <problem>|<brief>] [--after <slug>] [--lesson <id>] [--in <initiative>] [--prd <path>] "<idea>" [--json]'
 const USAGE = `${START_USAGE} | ${CHECK_USAGE} | wl plan approve <slug> [--by policy] [--json]`
 
-export async function startPlan(args: string[], io: Io): Promise<number> {
+export async function startPlan(
+  args: string[],
+  io: Io,
+  source: { tracker?: Value<typeof trackerItem>; integrationBase?: string } = {},
+): Promise<number> {
   const { values, positionals } = parse(
     args,
     {
@@ -135,7 +141,10 @@ export async function startPlan(args: string[], io: Io): Promise<number> {
     )
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
-  const slice = values.in === undefined ? null : sliceToStart(store, root, values.in, slug)
+  const slice =
+    values.in === undefined
+      ? null
+      : sliceToStart(store, root, values.in, slug, source.integrationBase)
   const prd = slice ? approvedSlicePrd(store, slice.initiative, slice.slice) : null
   if (slice && values.type !== undefined && values.type !== slice.slice.type)
     throw usageError(
@@ -198,6 +207,8 @@ export async function startPlan(args: string[], io: Io): Promise<number> {
     idea,
     workType,
     issue,
+    ...(source.tracker ? { tracker: source.tracker } : {}),
+    ...(source.integrationBase ? { integrationBase: source.integrationBase } : {}),
     ...(earlier ? { after: earlier.after } : {}),
     ...(adopted ? { lesson: adopted } : {}),
     ...(slice ? { partOf: { run: slice.initiative.id, slug: slice.initiative.slug } } : {}),
@@ -209,7 +220,14 @@ export async function startPlan(args: string[], io: Io): Promise<number> {
     writeRunFile(store, run, 'metric-coverage', slice.slice.covers.metrics.join('\n'))
   // Copied next to the spec so the agent reads it like any file of the work, and into the store
   // so the record keeps what the plan started from.
-  const read = issue === null ? null : readIssue(root, io.env, issue)
+  const read = source.tracker
+    ? {
+        title: source.tracker.title,
+        text: `# ${source.tracker.title}\n\n${source.tracker.url}\n\n${source.tracker.body}\n`,
+      }
+    : issue === null
+      ? null
+      : readIssue(root, io.env, issue)
   const issueFile = read && 'text' in read ? join(dirname(file), 'issue.md') : null
   if (read && 'text' in read && issueFile) {
     writeFileSync(issueFile, read.text)
@@ -377,6 +395,7 @@ function sliceToStart(
   root: string,
   name: string,
   slug: string,
+  integrationBase?: string,
 ): { initiative: RunState; slice: Slice; position: SliceOf } {
   const initiative = findRun(store, root, name)
   if (initiative?.kind !== 'initiative')
@@ -404,7 +423,12 @@ function sliceToStart(
     )
   // Only the slices this one needs: absent "after", the one before it, as slices first were (#159).
   const required = new Set(needs(initiative.slices, index))
-  const waiting = slices.find((item) => required.has(item.slice.slug) && !item.run?.merge)
+  const waiting = slices.find(
+    (item) =>
+      required.has(item.slice.slug) &&
+      !item.run?.merge &&
+      !(integrationBase && item.run?.integrated?.branch === integrationBase),
+  )
   if (waiting)
     throw new CliError(
       `${waiting.slice.slug} is not merged yet, and ${slug} comes after it.`,

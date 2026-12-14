@@ -16,6 +16,7 @@ import type { JsonOutput } from '../../src/contracts/output.js'
 import { runTurn } from '../../src/shared/headless.js'
 import { readRun } from '../../src/state/store.js'
 import { standaloneRun } from './autonomy.js'
+import { factorySmoke } from './factory.js'
 import { prepareFixture, SLUG } from './fixture.js'
 import { INITIATIVE, initiativeSmoke, SmokeStop } from './initiative.js'
 import { smokeOrigins } from './origins.js'
@@ -23,7 +24,7 @@ import { smokeOrigins } from './origins.js'
 const IDEA =
   'Collapse repeated spaces in task titles, keep trimming the ends, and leave tabs unchanged.'
 const USAGE =
-  'npm run smoke -- --client <claude|opencode> [--model <model>] [--autonomy] --confirm [--out <directory>]'
+  'npm run smoke -- --client <claude|opencode> [--model <model>] [--autonomy|--factory] --confirm [--out <directory>]'
 
 export type SmokeClient = 'claude' | 'opencode'
 export type Fixture = ReturnType<typeof prepareFixture>
@@ -45,6 +46,7 @@ export async function main(argv: string[]): Promise<number> {
       model: { type: 'string' },
       confirm: { type: 'boolean' },
       autonomy: { type: 'boolean' },
+      factory: { type: 'boolean' },
       out: { type: 'string' },
     },
   })
@@ -53,6 +55,10 @@ export async function main(argv: string[]): Promise<number> {
     return 3
   }
   const client = values.client
+  if (values.factory && values.autonomy) {
+    console.error(`Use ${USAGE}.`)
+    return 2
+  }
   if (client !== 'claude' && client !== 'opencode') {
     console.error(`Use ${USAGE}.`)
     return 2
@@ -80,11 +86,15 @@ export async function main(argv: string[]): Promise<number> {
       encoding: 'utf8',
     }).trim()
     try {
-      if (values.autonomy) await standaloneRun(fixture, client, model, steps)
+      if (values.factory) {
+        await factorySmoke(fixture, client, model, steps)
+        phase = 'draft'
+      } else if (values.autonomy) await standaloneRun(fixture, client, model, steps)
       else await smoke(client, fixture, work, steps, model)
     } finally {
       const state = fixture.status()
-      phase = state?.phase ?? 'none'
+      if (!values.factory) phase = state?.phase ?? 'none'
+      else if (phase !== 'draft') phase = steps.at(-1)?.phase ?? 'none'
       if (state) cost = JSON.parse(fixture.wl('cost', state.slug, '--json')) as Cost
     }
   } catch (error) {
@@ -126,7 +136,7 @@ export async function main(argv: string[]): Promise<number> {
     path,
     [
       report(
-        'Standalone',
+        values.factory ? 'Factory' : 'Standalone',
         `${client} (${version})`,
         model,
         clientStore,
@@ -134,7 +144,11 @@ export async function main(argv: string[]): Promise<number> {
         phase,
         cost,
         stopped,
-        values.autonomy ? 'Reached the policy endpoint at a draft pull request.' : undefined,
+        values.factory
+          ? 'Reached two draft pull requests.'
+          : values.autonomy
+            ? 'Reached the policy endpoint at a draft pull request.'
+            : undefined,
       ),
       report(
         'Initiative',
@@ -151,7 +165,7 @@ export async function main(argv: string[]): Promise<number> {
   console.log(`Smoke report: ${path}`)
   return stopped ||
     initiativeStopped ||
-    phase !== (values.autonomy ? 'in review' : 'learned') ||
+    phase !== (values.factory ? 'draft' : values.autonomy ? 'in review' : 'learned') ||
     initiativePhase !== 'learned' ||
     [...steps, ...initiativeSteps].some((step) => step.chained === false)
     ? 1

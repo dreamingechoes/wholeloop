@@ -1,15 +1,14 @@
 // A grant comes from the person and is stored separately from any branch it authorizes.
-import { createHash } from 'node:crypto'
 import { loadRun } from '../build/context.js'
 import { workingTree } from '../build/tree.js'
 import { requireRoot } from '../check/command.js'
-import { readConfig } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { POLICY_ENDPOINTS, POLICY_POINTS } from '../contracts/policy.js'
+import { taskBindings } from '../factory/queue.js'
 import { isWorkType } from '../plan/naming.js'
 import { defaultBranch, validBranchName } from '../shared/git.js'
 import { personSpoke } from '../shared/heard.js'
@@ -181,7 +180,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
       : preset.seconds
   const now = new Date()
   const expiry = number(values.expires ?? '7', 'expires', 30)
-  const queue = (readConfig(root)?.bindings as Record<string, unknown> | undefined)?.['tasks.queue']
+  const { fingerprint: queue } = taskBindings(root, store)
   const allPaths = paths(list(values.paths, ['.']))
   if (!kinds.length || !allPaths.length)
     throw usageError('Name at least one work kind and one allowed path.', GRANT)
@@ -205,9 +204,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
     maxDiff: number(values['max-diff'] ?? String(preset.maxDiff), 'max-diff'),
     runs: number(values.runs ?? String(preset.runs), 'runs'),
     comment: values.comment === true,
-    ...(queue === undefined
-      ? {}
-      : { queue: createHash('sha256').update(JSON.stringify(queue)).digest('hex') }),
+    ...(queue ? { queue } : {}),
   }
   writeRepositoryState(store, 'policy', root, policy)
   return show(io, root, store, values.json)

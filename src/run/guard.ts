@@ -18,6 +18,8 @@ import { appendEvent, readRun } from '../state/store.js'
 export type HeadlessStep = Value<typeof headlessStep>
 export const STEP = 'WHOLELOOP_HEADLESS_STEP'
 export const REPLY = 'WHOLELOOP_HEADLESS_REPLY'
+export const TOKENS = 'WHOLELOOP_HEADLESS_TOKENS'
+export const SECONDS = 'WHOLELOOP_HEADLESS_SECONDS'
 
 const inspect = new Set(['status', 'rules', 'next', 'cost', 'doctor'])
 
@@ -71,10 +73,24 @@ export function guardHeadless(command: string, args: string[], io: Io) {
       (command === 'check' && sub === '--for' && options.every((option) => option === '--json')))
   const pr = step === 'pull request' && command === 'pr' && sub === run.slug
   if (!plan && !build && !pr) return ask('This command is outside the recorded headless step.')
-  if ((build || pr) && run.worktree && repoRoot(io.cwd) !== join(root, run.worktree))
+  const assigned = plan ? run.planningWorktree : run.worktree
+  if (assigned && repoRoot(io.cwd) !== join(root, assigned))
     return ask('Continue the headless step from its recorded worktree.')
   const grant = activePolicy(store, root)
-  applyBudget(grant, store, io.env, run)
+  const capped = (value: string | undefined, limit: number) => {
+    const cap = Number(value)
+    return Number.isSafeInteger(cap) && cap > 0 ? Math.min(cap, limit) : limit
+  }
+  applyBudget(
+    {
+      ...grant,
+      tokens: { ...grant.tokens, run: capped(io.env[TOKENS], grant.tokens.run) },
+      seconds: { ...grant.seconds, run: capped(io.env[SECONDS], grant.seconds.run) },
+    },
+    store,
+    io.env,
+    run,
+  )
   if (command === 'check' && run.history.length >= grant.attempts)
     return ask(`The policy allows ${grant.attempts} attempts.`)
 }

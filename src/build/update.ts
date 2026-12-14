@@ -48,7 +48,7 @@ export function mergeBase(root: string, work: string, run: RunState): Update {
       EXIT.refused,
       `check and commit them with wl check --for ${run.slug} and wl build commit ${run.slug}, then update.`,
     )
-  const name = defaultBranch(root)
+  const name = run.integrationBase ?? defaultBranch(root)
   // Origin's copy is what the pull request is compared with; without a network, the local one.
   const fetched = fetchBranch(root, name)
   let target = name

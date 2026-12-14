@@ -760,6 +760,40 @@ The reply resumes the native session and is checked against the spec or checked
 result it was asked about. Use `wl run <slug>` again after resolving a stop that
 does not need a reply.
 
+### Take work from a tracker
+
+Bind `tasks.queue` to a command that prints a JSON list or one JSON object per
+line. Items carry `id`, `title`, `body` and an HTTP link in `url`. Apply
+`wl config apply github-issues` to use open issues labelled `wl-autonomous`.
+Give each item written acceptance criteria. Use a `Type: fix` line when the
+policy covers several kinds. An initiative item can name its existing plan with
+`Initiative: <slug>` and `Slice: <slug>`.
+
+Grant the policy after choosing the queue. For example, use
+`wl policy grant --until draft --points spec --runs 3`. Run `wl factory` to
+take untaken items in their own worktrees. Use `--parallel <n>` to set the
+maximum concurrent runs up to the daily allowance. Work that needs an answer
+stays available for the person, and intake moves on to the next item.
+
+Use `wl factory stop` to stop taking items while active work finishes.
+`wl factory report [--since <date>] [--json]` shows the recorded endpoint and
+pull request, decisions with their evidence, stops and cost. `wl status`
+shows the current factory state. A changed queue binding needs a fresh grant.
+
+With `--until integrated --integration <branch>`, reviewed ready work advances
+the named branch in order. The factory uses fast-forwards so the resulting tree
+is the one that passed checks and review. If the branch diverges or a change
+needs an update, the factory leaves it for the person to reconcile and recheck.
+A dependent slice can use an earlier slice on that branch. One draft pull
+request carries the integrated items to the person for review.
+
+Tracker comments need both `--comment` in the grant and a separate
+`tasks.comment` command binding. The GitHub recipe supplies both bindings.
+The comment command reads `WHOLELOOP_TASK_ID`, `WHOLELOOP_TASK_URL` and
+`WHOLELOOP_TASK_COMMENT` from its environment. The factory reserves one
+attempt for each item before sending, so an uncertain response cannot produce
+a second comment.
+
 ## Commit hooks
 
 Every commit `wl` makes goes through the repository's `pre-commit` and `commit-msg` hooks, found

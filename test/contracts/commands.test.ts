@@ -58,6 +58,7 @@ const cases: Case[] = [
   { name: name('rules'), args: ['rules'] },
   { name: name('policy'), args: ['policy', 'grant'] },
   { name: name('policy-report'), args: ['policy', 'report'] },
+  { name: name('factory'), args: ['factory', 'report'] },
   {
     name: name('config'),
     args: ['config', 'bind', 'comms.readers', 'repository-skill', 'reader-notes', '--user'],

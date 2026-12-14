@@ -1,4 +1,6 @@
 // The controller advances from recorded state. Native summaries never stand in for a step.
+
+import { join } from 'node:path'
 import { ADAPTERS, DEFAULT_ADAPTER } from '../../adapters/index.js'
 import { buildCommand } from '../build/command.js'
 import { loadRun, type RunContext } from '../build/context.js'
@@ -27,7 +29,7 @@ import {
   usageFor,
 } from '../policy/policy.js'
 import { storeRoot } from '../state/location.js'
-import { checkedTree } from '../state/project.js'
+import { checkedTree, type RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
 import {
   appendEvent,
@@ -38,6 +40,7 @@ import {
 } from '../state/store.js'
 import { type HeadlessStep, ownTerminal } from './guard.js'
 import { takeTurn } from './turn.js'
+import { removePlanWorktree } from './workspace.js'
 
 const USAGE = 'wl run <slug> [--reply "<answer>"] [--client <id>] [--model <id>] [--json]'
 const IDEA = 'wl run --idea "<text>" --type <kind> [--client <id>] [--model <id>] [--json]'
@@ -52,8 +55,7 @@ function needsPerson(slug: string, step: HeadlessStep, message: string, next?: s
   return stop('person', message, next ?? `wl run ${slug} --reply "<answer>"`, step)
 }
 
-export function endpoint(context: RunContext): Policy['until'] | 'none' {
-  const { run } = context
+export function endpoint(run: RunState): Policy['until'] | 'none' {
   if (run.integrated) return 'integrated'
   if (run.ready) return 'ready'
   if (run.pr) return 'draft'
@@ -64,7 +66,7 @@ export function endpoint(context: RunContext): Policy['until'] | 'none' {
 const endpoints = ['none', 'planned', 'built', 'draft', 'ready', 'integrated']
 function nextStep(context: RunContext, grant: Policy, reply: boolean): HeadlessStep | Stop {
   const { run, store, work } = context
-  if (endpoints.indexOf(endpoint(context)) >= endpoints.indexOf(grant.until))
+  if (endpoints.indexOf(endpoint(run)) >= endpoints.indexOf(grant.until))
     return stop('endpoint', `Reached ${grant.until}.`, 'Review the recorded work.')
   if (!run.specHash) {
     const checked = readRun(store, run.id)
@@ -132,6 +134,7 @@ interface Options {
   client?: string
   model?: string
   reply?: string
+  share?: { tokens: number; seconds: number }
 }
 
 export async function drive(slug: string, io: Io, options: Options): Promise<HeadlessReport> {
@@ -141,7 +144,7 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
   if (run.kind !== 'change' || !grant.kinds.includes(run.workType))
     return ask(`The policy does not cover ${run.workType} ${run.kind} work.`)
   if (
-    endpoints.indexOf(endpoint(initial)) < endpoints.indexOf(grant.until) &&
+    endpoints.indexOf(endpoint(run)) < endpoints.indexOf(grant.until) &&
     (!worktreesOn(readConfig(root)) || (run.branch && initial.work === root))
   )
     return ask(
@@ -169,7 +172,7 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
     return {
       run: run.id,
       slug: run.slug,
-      endpoint: endpoint(state),
+      endpoint: endpoint(run),
       started: run.headless?.started ?? new Date().toISOString(),
       client,
       model: model ?? null,
@@ -183,7 +186,7 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
   const lookup = () => loadRun(io, slug, USAGE)
   const hasWorkSinceStop = events
     .slice(events.map(({ type }) => type).lastIndexOf('headless.stopped') + 1)
-    .some(({ type }) => !type.startsWith('headless.'))
+    .some(({ type }) => !type.startsWith('headless.') && !type.startsWith('factory.'))
   if (
     options.reply &&
     (priorStop?.reason !== 'person' ||
@@ -253,6 +256,15 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
             'Review the new policy and resume.',
           ),
         )
+      if (options.share)
+        current = {
+          ...current,
+          tokens: { ...current.tokens, run: Math.min(current.tokens.run, options.share.tokens) },
+          seconds: {
+            ...current.seconds,
+            run: Math.min(current.seconds.run, options.share.seconds),
+          },
+        }
       const usage = usageFor(current, store, io.env, context.run)
       const problem = budgetProblem(current, usage, false)
       if (problem) return finish(stop('limit', problem, 'Review wl policy show and the run cost.'))
@@ -260,6 +272,7 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
       if (typeof step !== 'string') return finish(step)
       if (step === 'build' && !context.run.branch) {
         try {
+          removePlanWorktree(context)
           await buildCommand.run(
             [
               'start',
@@ -285,6 +298,8 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
         current.seconds.day - usage.day.seconds,
       )
       if (step !== conversationStep) session = undefined
+      if (step === 'plan' && context.run.planningWorktree)
+        context = { ...context, work: join(root, context.run.planningWorktree) }
       const result = await takeTurn(
         { adapter, model, session, reply, seconds, step, policy: current, context },
         io,
@@ -378,23 +393,27 @@ function ideaSlug(text: string) {
   return newRunId(stem)
 }
 
-async function initiativeSlug(io: Io, context: RunContext) {
+async function initiativeSlug(io: Io, context: RunContext, integrationBase?: string) {
   const { root, store, run } = context
   if (!run.slices || !run.specHash) return ask('The initiative needs the person’s approved PRD.')
   const slices = sliceRuns(run, listRuns(store, { repo: root }))
   const ready = slices.find(
     ({ run: current }, index) =>
       !current?.merge &&
-      !current?.integrated &&
+      !(integrationBase && current?.integrated?.branch === integrationBase) &&
       needs(run.slices ?? [], index).every((slug) =>
         slices.some(
-          ({ slice: prior, run: done }) => prior.slug === slug && (done?.merge || done?.integrated),
+          ({ slice: prior, run: done }) =>
+            prior.slug === slug &&
+            (done?.merge || (integrationBase && done?.integrated?.branch === integrationBase)),
         ),
       ),
   )
   if (!ready) return ask('The initiative has no next slice with all prerequisites recorded.')
   if (!ready.run)
-    await startPlan(['--in', run.slug, '--', ready.slice.slug, ready.slice.delivers], io)
+    await startPlan(['--in', run.slug, '--', ready.slice.slug, ready.slice.delivers], io, {
+      integrationBase,
+    })
   return ready.slice.slug
 }
 
@@ -442,7 +461,7 @@ export const runCommand: Command = {
       await startPlan(['--type', values.type, '--', slug, idea], quiet)
     } else if (findRun(store, root, slug)?.kind === 'initiative') {
       applyBudget(grant, store, io.env)
-      slug = await initiativeSlug(quiet, loadRun(io, slug, USAGE))
+      slug = await initiativeSlug(quiet, loadRun(io, slug, USAGE), grant.integration ?? undefined)
     }
     const report = await drive(slug, io, values)
     if (values.json) printJson(io, 'wholeloop/run@1', report)

@@ -141,7 +141,7 @@ async function start(args: string[], io: Io): Promise<number> {
   const recovered = run.preparing ? clearPreparation(context, run.preparing, false) : false
   const branch = run.branch ?? newBranch(root, run, preferences.branch)
   if (!run.branch) refuseTakenBranch(context, branch)
-  const base = defaultBranch(root)
+  const base = run.integrationBase ?? defaultBranch(root)
   // A new build runs in its own worktree unless the repository turned that off; a build already
   // on the person's checkout stays there, and one in a worktree stays in it (#157).
   if (run.worktree !== null || (!run.branch && worktreesOn(settings))) {

@@ -1,7 +1,7 @@
 // Turns a run's events into its current state. Pure, so phases are easy to test and every reader
 // (terminal, skills, a future app) gets the same answer from the same log.
 
-import type { headlessState } from '../contracts/headless.js'
+import type { headlessState, headlessStop } from '../contracts/headless.js'
 import type { policyRecord, reviewEvidence, trackerItem } from '../contracts/policy.js'
 import type { Value } from '../contracts/schema.js'
 import type { FlagRemoval } from '../learn/follow-up.js'
@@ -54,6 +54,10 @@ export interface RunState {
   issue: number | null
   tracker?: Value<typeof trackerItem>
   headless?: Value<typeof headlessState>
+  factoryStop?: Value<typeof headlessStop>
+  integrationBase?: string
+  planningWorktree?: string
+  trackerComment?: 'attempted' | 'sent' | 'unconfirmed'
   policyDecisions?: Value<typeof policyRecord>[]
   review?: Value<typeof reviewEvidence>
   integrated?: { branch: string; commit: string }
@@ -198,6 +202,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     workType: plan?.workType ?? 'feat',
     issue: plan?.issue ?? null,
     ...(plan?.tracker ? { tracker: plan.tracker } : {}),
+    ...(plan?.integrationBase ? { integrationBase: plan.integrationBase } : {}),
     after: plan?.after ?? null,
     lesson: plan?.lesson ?? null,
     kind: plan ? (plan.kind ?? 'change') : question ? 'question' : 'problem',
@@ -238,10 +243,20 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
   }
   for (const event of events) {
     state.updatedAt = event.at
-    if (!event.type.startsWith('headless.')) state.lastSession = event.session ?? null
+    if (!event.type.startsWith('headless.') && !event.type.startsWith('factory.'))
+      state.lastSession = event.session ?? null
     if ('policy' in event && event.policy)
       state.policyDecisions = [...(state.policyDecisions ?? []), { ...event.policy, at: event.at }]
     switch (event.type) {
+      case 'factory.stopped':
+        state.factoryStop = event.stop
+        break
+      case 'factory.worktree':
+        state.planningWorktree = event.path
+        break
+      case 'factory.commented':
+        state.trackerComment = event.state
+        break
       case 'headless.started':
         state.headless = {
           started: event.at,
@@ -268,6 +283,13 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         break
       case 'policy.integrated':
         state.integrated = { branch: event.branch, commit: event.commit }
+        delete state.factoryStop
+        if (state.headless)
+          state.headless.stop = {
+            reason: 'endpoint',
+            message: 'Reached integrated.',
+            next: 'Review the integration pull request.',
+          }
         break
       case 'pr.ready':
         state.ready = true
@@ -324,6 +346,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         delete state.preparing
         break
       case 'build.started':
+        delete state.planningWorktree
         delete state.preparing
         state.buildStartedAt = event.at
         state.branch = event.branch

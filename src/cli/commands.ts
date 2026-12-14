@@ -8,6 +8,7 @@ import { confirmCommand } from '../confirm/command.js'
 import { costCommand } from '../cost/command.js'
 import { discoverCommand } from '../discover/command.js'
 import { dropCommand } from '../drop/command.js'
+import { factoryCommand } from '../factory/command.js'
 import { frameCommand } from '../frame/command.js'
 import { doctorCommand, installCommand, uninstallCommand } from '../install/command.js'
 import { prepareCommand } from '../integrations/repository-skill.js'
@@ -42,6 +43,7 @@ export const COMMANDS: Record<string, Command> = {
   discover: discoverCommand,
   doctor: doctorCommand,
   drop: dropCommand,
+  factory: factoryCommand,
   frame: frameCommand,
   install: installCommand,
   learn: learnCommand,

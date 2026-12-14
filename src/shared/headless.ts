@@ -9,7 +9,7 @@ export function runTurn(
   env: NodeJS.ProcessEnv,
   timeout = 15 * 60 * 1000,
   stopOnLine?: (line: string) => boolean,
-): Promise<{ output: string; error?: string }> {
+): Promise<{ output: string; code: number | null; error?: string }> {
   const directory = realpathSync(cwd)
   return new Promise((resolve) => {
     const child = spawn(client, args, {
@@ -57,6 +57,7 @@ export function runTurn(
       clearTimeout(timer)
       resolve({
         output,
+        code,
         error: error ?? (code === 0 ? undefined : stderr.trim() || `client exited ${code}`),
       })
     })

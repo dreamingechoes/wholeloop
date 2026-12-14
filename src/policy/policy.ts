@@ -149,13 +149,28 @@ export function usageFor(
   )
   const items = projectCosts(policy.root, store, env, new Set(roster.map(({ id }) => id)))
   const currentCost = items.find(({ run }) => run.id === current?.id)
+  const daily = items.flatMap((item) => {
+    const { run } = item
+    if (!run.headless) return [item]
+    const turns = run.headless.turns.filter(({ at }) => at.startsWith(date))
+    if (!turns.length && !run.headless.started.startsWith(date)) return []
+    return [
+      {
+        ...item,
+        output: turns.some(({ tokens }) => tokens === null)
+          ? null
+          : turns.reduce((sum, { tokens }) => sum + (tokens ?? 0), 0),
+        seconds: turns.reduce((sum, { seconds }) => sum + seconds, 0),
+      },
+    ]
+  })
   return {
     day: {
-      runs: items.length,
-      tokens: items.some(({ output }) => output === null)
+      runs: daily.length,
+      tokens: daily.some(({ output }) => output === null)
         ? null
-        : items.reduce((sum, { output }) => sum + (output ?? 0), 0),
-      seconds: items.reduce((sum, item) => sum + item.seconds, 0),
+        : daily.reduce((sum, { output }) => sum + (output ?? 0), 0),
+      seconds: daily.reduce((sum, item) => sum + item.seconds, 0),
     },
     current: { tokens: currentCost ? currentCost.output : 0, seconds: currentCost?.seconds ?? 0 },
   }

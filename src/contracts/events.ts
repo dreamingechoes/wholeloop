@@ -73,6 +73,7 @@ export const eventSchema = union(
   // Older plans recorded only the slug. Naming, links and budgets were added later.
   event('plan.started', {
     tracker: optional(trackerItem),
+    integrationBase: optional(string),
     slug: string,
     idea: optional(string),
     workType: optional(workType),
@@ -157,6 +158,9 @@ export const eventSchema = union(
   event('notes.retired', { reason: string }),
   event('pr.opened', { url: string, number: number, policy: optional(policyDecision) }),
   event('pr.ready', { url: string, number: number, policy: optional(policyDecision) }),
+  event('factory.worktree', { path: string }),
+  event('factory.stopped', { stop: headlessStop }),
+  event('factory.commented', { state: oneOf('attempted', 'sent', 'unconfirmed') }),
   event('headless.started', { client: string, model: nullable(string) }),
   event('headless.turn', { turn: headlessTurn }),
   event('headless.stopped', { stop: headlessStop }),
