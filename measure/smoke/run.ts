@@ -334,7 +334,7 @@ const inline = (value: string) =>
     .replaceAll('`', "'")
     .replace(/(?:\/private)?\/(?:tmp|var|Users|home)\/[^\s"']+/g, '<fixture path>')
 
-function report(
+export function report(
   scenario: string,
   version: string,
   model: string | undefined,
@@ -349,7 +349,9 @@ function report(
   return [
     `## ${scenario} smoke run`,
     '',
-    `Client: ${inline(version)}. The answers, review and merge were scripted on the fixture project.`,
+    scenario === 'Factory'
+      ? `Client: ${inline(version)}. The queue, origin and pull requests were fixtures.`
+      : `Client: ${inline(version)}. The answers, review and merge were scripted on the fixture project.`,
     `Model: ${model ? inline(model) : 'client default'}. Client store: ${clientStore}.`,
     ...(scenario === 'Initiative'
       ? [
@@ -372,14 +374,18 @@ function report(
         : ['- No shell commands observed.']),
       '',
     ]),
-    '### Cost from `wl cost`',
-    '',
-    ...(cost
-      ? cost.steps.map(
-          ({ step, seconds, tokens, toolCalls }) =>
-            `- ${step}: ${seconds}s, ${tokens?.output ?? 'unknown'} output tokens, ${toolCalls ?? 'unknown'} tool calls.`,
-        )
-      : ['No cost was recorded.']),
+    ...(scenario === 'Factory'
+      ? []
+      : [
+          '### Cost from `wl cost`',
+          '',
+          ...(cost
+            ? cost.steps.map(
+                ({ step, seconds, tokens, toolCalls }) =>
+                  `- ${step}: ${seconds}s, ${tokens?.output ?? 'unknown'} output tokens, ${toolCalls ?? 'unknown'} tool calls.`,
+              )
+            : ['No cost was recorded.']),
+        ]),
     '',
   ].join('\n')
 }

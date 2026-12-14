@@ -4,7 +4,7 @@ import { delimiter, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { configureFactory, factorySmoke, QUEUE } from '../../measure/smoke/factory.js'
 import { prepareFixture } from '../../measure/smoke/fixture.js'
-import type { Step } from '../../measure/smoke/run.js'
+import { report, type Step } from '../../measure/smoke/run.js'
 import { storedPolicy } from '../../src/policy/policy.js'
 import { listRuns } from '../../src/state/runs.js'
 import { appendEvent, writeRepositoryState } from '../../src/state/store.js'
@@ -32,6 +32,10 @@ it('takes two labelled items to separate drafts without writing tracker comments
   await factorySmoke(f, 'opencode', 'fixture/local', steps)
   expect(f.pullRequests().every(({ isDraft }) => isDraft)).toBe(true)
   expect(steps[0]?.phase).toBe('draft')
+  const markdown = report('Factory', 'fixture v1', 'fixture/local', 'fixture store', steps, 'draft')
+  expect(markdown).toContain('The queue, origin and pull requests were fixtures.')
+  expect(markdown).toMatch(/Total from wl factory report: \d+s, 24 output tokens\./)
+  expect(markdown).not.toContain('No cost was recorded.')
   const runs = replies(f)
   expect(new Set(runs.map(({ worktree }) => worktree)).size).toBe(2)
   expect(runs.map(({ tracker }) => tracker?.id).sort()).toEqual(['31', '32'])
