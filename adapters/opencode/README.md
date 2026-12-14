@@ -44,6 +44,10 @@ Worktree setup, loopback checks, deployed site checks and Git operations started
 by `wl` inherit that authority. A separate shell command printed by `wl` needs its
 own rule or approval.
 
+A headless turn grants edits by location-relative path. Reading the checked spec
+from a build worktree also needs access to its directory in the common checkout.
+The turn stops on the first recorded refusal so a later call cannot bypass it.
+
 ## Background service
 
 `opencode serve --service` keeps the configuration it read at start, and `opencode run` goes

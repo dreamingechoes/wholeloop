@@ -1,9 +1,13 @@
 // Standalone turns remain resumable without sharing the interactive program's server.
+import { dirname, join, relative } from 'node:path'
 import type { HeadlessClient, HeadlessTrace } from '../../src/install/adapter.js'
 import { message, object, records, string } from '../headless.js'
 
 export const headless: HeadlessClient = {
-  start({ prompt, session, model, writes }) {
+  start({ prompt, session, model, writes, reads = [], cwd }) {
+    const editable = writes?.map((path) =>
+      cwd && !relative(cwd, path).startsWith('../') ? relative(cwd, path) : path,
+    )
     return {
       args: [
         'run',
@@ -20,16 +24,37 @@ export const headless: HeadlessClient = {
             env: {
               OPENCODE_CONFIG_CONTENT: JSON.stringify({
                 permissions: [
-                  ...[
-                    'shell',
-                    'edit',
-                    'external_directory',
-                    'webfetch',
-                    'websearch',
-                    'subagent',
-                  ].map((action) => ({ action, resource: '*', effect: 'deny' })),
+                  // Internal paths are matched relative to the location. External paths keep
+                  // their canonical name and also need approval for their directory boundary.
+                  { action: '*', resource: '*', effect: 'deny' },
+                  ...['read', 'glob', 'grep', 'question'].map((action) => ({
+                    action,
+                    resource: '*',
+                    effect: 'allow',
+                  })),
+                  { action: 'skill', resource: 'wl-*', effect: 'allow' },
                   { action: 'shell', resource: 'wl *', effect: 'allow' },
-                  ...writes.map((resource) => ({ action: 'edit', resource, effect: 'allow' })),
+                  ...[
+                    ...new Set(
+                      [...reads, ...writes]
+                        .filter((path) => cwd && relative(cwd, path).startsWith('../'))
+                        .map(dirname),
+                    ),
+                  ].map((path) => ({
+                    action: 'external_directory',
+                    resource: join(path, '*'),
+                    effect: 'allow',
+                  })),
+                  ...(editable ?? []).map((resource) => ({
+                    action: 'edit',
+                    resource,
+                    effect: 'allow',
+                  })),
+                  ...['.git', '.git/*'].map((resource) => ({
+                    action: 'edit',
+                    resource,
+                    effect: 'deny',
+                  })),
                 ],
               }),
             },

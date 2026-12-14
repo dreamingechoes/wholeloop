@@ -24,6 +24,9 @@ export interface HeadlessRequest {
   model?: string
   /** Absolute paths within the step's workspace. Omitted for the supervised smoke turns. */
   writes?: string[]
+  cwd?: string
+  /** Files from the run's common work folder that the current checkout needs to read. */
+  reads?: string[]
 }
 
 export interface HeadlessClient {

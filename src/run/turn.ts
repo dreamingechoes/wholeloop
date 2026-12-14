@@ -33,7 +33,7 @@ export async function takeTurn(
 ) {
   const { root, work, store, run } = context
   const started = Date.now()
-  const tree = step === 'plan' ? workingTree(root) : undefined
+  const tree = step === 'plan' || work !== root ? workingTree(root) : undefined
   const before = readRun(store, run.id)
   const origin = before[0]
   const spec = specPath(root, run.slug)
@@ -85,6 +85,8 @@ export async function takeTurn(
     model,
     session: session?.id,
     writes,
+    reads: [spec, ...(tracker ? [tracker] : [])],
+    cwd: step === 'plan' ? root : work,
   })
   const result = await runTurn(
     adapter.id,
@@ -98,6 +100,16 @@ export async function takeTurn(
       [REPLY]: reply?.id,
     },
     Math.max(1, seconds * 1000),
+    (line) => {
+      const observed = adapter.headless.trace(line)
+      return (
+        observed.commands.some(({ refused }) => refused) ||
+        (observed.commands.some(({ command }) => command.startsWith('wl ')) &&
+          readRun(store, run.id)
+            .slice(before.length)
+            .some(({ type }) => type === 'headless.refused'))
+      )
+    },
   )
   const observed = adapter.headless.trace(result.output)
   const native = observed.session || session?.id
