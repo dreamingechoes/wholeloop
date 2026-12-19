@@ -1,13 +1,75 @@
 # Extending wholeloop
 
-The recipe catalog, client interface and repository integration points let a team add its own
-tools and steps without editing the CLI. The three examples below use disposable project
-files and the person's own settings.
+Wholeloop's [client adapters](philosophy.md#adapter), [recipes](philosophy.md#recipe) and
+repository [integration points](philosophy.md#integration-point) let a team add its own tools
+and steps. A [binding](philosophy.md#binding) uses a named [channel](philosophy.md#channel).
+Start with the modules that ship with the CLI, then try the examples in a disposable project.
+
+## Walk through the Claude Code adapter
+
+The [Claude Code adapter](../adapters/claude/adapter.ts) implements the client interface.
+Follow its code in this order:
+
+1. `invoke` builds the skill invocation from its name and arguments. `skillsDir` and `settingsFile`
+   use the supplied scope and context to locate user or project skills and permission settings.
+   The adapter's `rule`, `ruleSnippet` and `hasRule` describe and recognise the plain `wl` command rule.
+2. The [headless module](../adapters/claude/headless.ts) builds native [headless turn](philosophy.md#headless-turn) arguments and reads
+   the client's stream for its session id, commands and refusals. The core controls the permitted
+   paths and the policy's step.
+3. The [session reader](../adapters/claude/sessions.ts) interprets the native [session](philosophy.md#session) records as common
+   entries. Cost and the person's recorded answers use that interface.
+4. [The registry](../adapters/index.ts) supplies the bundled adapters to the core. The
+   [conformance suite](../test/adapters/conformance.test.ts) exercises installation, rules, sessions
+   and native headless traces against disposable fixtures. See the [adapter guide](../adapters/README.md)
+   for the full contribution workflow.
+
+## Walk through the tracker recipe
+
+The [GitHub issues recipe](../recipes/github-issues/recipe.json) detects `gh` on PATH. It declares
+`tasks.queue` as a command returning open labelled issues with the number, title, body and URL.
+The factory reads those fields as the source of the person's intent. The separate `tasks.comment`
+binding takes its arguments from `WHOLELOOP_TASK_ID` and `WHOLELOOP_TASK_COMMENT`, reads the
+comment text from stdin, and can send it only under an explicit comment grant.
+
+`wl config detect` proposes an unbound recipe. `wl config apply github-issues` records the bindings
+when the person chooses them. See the [factory guide](autonomy.md#take-work-from-a-tracker).
+Experiments with tracker recipes use a fixture CLI and a fixture queue.
+
+## Walk through an exposure recipe
+
+The [Flipper exposure recipe](../recipes/flipper-exposure/recipe.json) detects the dependency in
+`Gemfile`. Its `flag.checkout` command reads the percentage of actors; the `re:` selector extracts
+the numeric value and unit. Its `change` template has `{flag}` and `{percent}` placeholders.
+`wl rollout` substitutes the approved flag and step values and prepares the command for the person.
+The next observation reads exposure through the bound command, and the recorded response carries
+its [evidence label](philosophy.md#evidence-label). See [Releasing in steps](loop.md#releasing-in-steps).
+
+The [HTTP page weight recipe](../recipes/http-page-weight/recipe.json) demonstrates a command
+reading a metric with a supplied origin. The [PostHog signup recipe](../recipes/posthog-signups/recipe.json)
+reads the service through its environment-provided configuration and credentials. Recipes declare
+sources; credentials remain with the environment or tool.
 
 ## A metrics recipe
 
-Create `.wholeloop/recipes/example-metrics/recipe.json` in the repository. This example
-assumes a fictional `example-metrics count` command that prints a signup count on its last line.
+Start in a fresh source clone, build the CLI and create a disposable Git repository and store.
+This installs a local launcher for the exercise without changing your normal client or global CLI.
+
+```sh
+npm ci
+npm run build
+scratch=$(mktemp -d)
+mkdir -p "$scratch/bin" "$scratch/project"
+chmod +x dist/wl.mjs
+ln -s "$PWD/dist/wl.mjs" "$scratch/bin/wl"
+export PATH="$scratch/bin:$PATH"
+export WHOLELOOP_HOME="$scratch/store"
+git init --quiet --initial-branch=main "$scratch/project"
+cd "$scratch/project"
+mkdir -p .wholeloop/recipes/example-metrics
+```
+
+Create `.wholeloop/recipes/example-metrics/recipe.json` in the disposable repository. This recipe
+uses an example `example-metrics count` reader that prints an observed count.
 
 ```json
 {
@@ -23,23 +85,37 @@ assumes a fictional `example-metrics count` command that prints a signup count o
 }
 ```
 
-With the reader on PATH, run:
+Create the example reader in the temporary binary directory already on PATH:
+
+```sh
+cat > "$scratch/bin/example-metrics" <<'SCRIPT'
+#!/bin/sh
+set -eu
+[ "$#" -eq 1 ] && [ "$1" = count ] || exit 2
+printf '17\n'
+SCRIPT
+chmod +x "$scratch/bin/example-metrics"
+example-metrics count
+```
+
+The reader prints `17`. Detect and apply its recipe:
 
 ```sh
 wl config detect
 wl config apply example-metrics
-wl config show
+wl config show --json
 ```
 
 Detection reports the recipe's source and suggests it when its point is unbound. Applying
-records the binding, so a Measurement row naming `metric.signups` uses that reader. Other
+records the binding. The configuration report contains `metric.signups` with channel `command`
+and source `example-metrics count`, so a Measurement row naming that point uses the reader. Other
 indicators can name configured MCP servers or dependencies in `package.json`, `Gemfile`,
 `pyproject.toml` and `go.mod`.
 
 For a personal recipe, put the same file at `recipes/example-metrics/recipe.json` under the
 per-user wholeloop store (whose location `wl doctor` prints). The repository recipe wins over
-the personal recipe, which wins over the bundled one. Repositories using the earlier
-`recipes/<name>/recipe.json` location can keep those files as a fallback to `.wholeloop/recipes`.
+the personal recipe, which wins over the bundled one. The repository layer also recognises `recipes/<name>/recipe.json` as a fallback to
+`.wholeloop/recipes`.
 Each candidate is checked against
 [recipe@1](../schemas/recipe@1.json) and the binding rules. Invalid candidates are reported and
 ignored, and the next valid source can supply the recipe. A recipe only records declarations
@@ -149,3 +225,330 @@ Read the named skill, save its draft at the printed path, then repeat the comman
 checks the binding, locates the skill in the repository, reads the nonempty draft and records
 its hash and snapshot. The evidence label is **prepared by repository skill**. A changed
 draft needs another record, and delivery remains the person's step.
+
+## Connecting project tools
+
+Run `wl config detect` to see recipes that match configured MCP servers, installed commands or
+dependencies in the project's package, Ruby, Python and Go manifests. `wl doctor` ends with
+the same suggestions for unbound points. Review the recipe, then run its apply command.
+
+```sh
+wl config apply http-page-weight
+wl config show
+```
+
+Applying a recipe records the sources in `.wholeloop/config.json` and lists what it added or
+kept. Add `--user` to write the per-user layer. Both forms keep existing bindings at their
+destination and keep repository choices. Use `wl config bind <point> <channel> "<source>" --user`
+to change an effective binding for yourself. `wl config show` lists the effective points.
+
+| Point | What its source needs |
+| --- | --- |
+| `metric.<name>` | A command or client tool that reads a number with an optional unit, or where the person reads it |
+| `flag.<name>` | A reader for exposure and, when available, the team's way to prepare a change |
+| `comms.<audience>` | Where the team prepares a message for that audience |
+| `prd.import`, `prd.publish` | Where a document is read or prepared for publication |
+| `tasks.track` | Where slices are created and followed |
+
+A `command` names a read command, `person` names its source or handoff, `client-tool` names a
+tool, `repository-skill` names a repository skill, and `none` skips the point. Applying a
+binding stores the declaration. Each step uses the channels it can verify.
+
+The shipped examples read a page size with `curl` and `WHOLELOOP_PAGE_URL`, a seven-day
+PostHog signup count with `POSTHOG_HOST` and `POSTHOG_PROJECT_ID`, and the `checkout` flag's
+percentage of actors through Flipper in a Rails app using a `re:` selector. The analytics command reads
+`POSTHOG_API_KEY` from its environment. Keep credential values in the existing login, keyring
+or environment. Recipe files contain command and tool names, with environment references when
+needed.
+
+To add a recipe, put `recipe.json` under `.wholeloop/recipes/<name>/` in the repository or
+`recipes/<name>/` in the per-user store. Repository recipes win over personal recipes, which
+win over the bundle. Existing repository-level `recipes/<name>/recipe.json` files remain a fallback
+within the repository layer. `wl config detect` and `wl doctor` report the source and reject invalid
+recipes. Follow the [metrics recipe](#a-metrics-recipe), [client module](#a-client-module) and
+[repository step](#a-step-prepared-by-a-repository-skill) exercises above.
+
+Register a trusted client module personally with `wl config set client.<id> <path>`.
+Client modules are executable and belong only in the per-user settings. A cloned repository
+cannot declare one. `wl doctor <id>` reports the module's conformance checks before it is used.
+The [adapter interface](../adapters/README.md) describes the fields.
+
+## Interface reference
+
+The following blocks are generated from the [adapter source](../src/install/adapter.ts) and
+[recipe schema](../schemas/recipe@1.json). Run `npm run docs` after changing their sources. The
+gate checks the generated text against the declarations.
+
+<details>
+<summary>Client adapter interface</summary>
+
+<!-- generated: adapter -->
+
+```ts
+// What wl needs to know about a client: where to install, which session it runs in, and how to
+// read what that session cost. Everything client-specific lives in adapters/<client>/, so a new
+// client is a new folder, not a change here (#4).
+export type Scope = 'user' | 'project'
+
+export interface AdapterContext {
+  home: string
+  env: NodeJS.ProcessEnv
+  /** The command's working directory, for settings paths the client resolves relative to it. */
+  cwd?: string
+  /** The repository root, required for project scope. */
+  root: string | null
+}
+
+export interface HeadlessTrace {
+  session?: string
+  commands: { command: string; refused: boolean }[]
+  error?: string
+}
+
+export interface HeadlessRequest {
+  prompt: string
+  session?: string
+  model?: string
+  /** Absolute paths within the step's workspace. Omitted for the supervised smoke turns. */
+  writes?: string[]
+  cwd?: string
+  /** Names shipped by the installed version, used to scope native skill calls. */
+  skills?: string[]
+  /** Files from the run's common work folder that the current checkout needs to read. */
+  reads?: string[]
+  /** Directories outside the workspace the skills read from, such as their references. */
+  readDirs?: string[]
+}
+
+export interface HeadlessClient {
+  start(request: HeadlessRequest): { args: string[]; env?: NodeJS.ProcessEnv }
+  trace(output: string): HeadlessTrace
+}
+
+export interface ClientAdapter {
+  id: string
+  label: string
+  headless: HeadlessClient
+  /** The prompt a person types to invoke a shared skill, with its argument text (#193). */
+  invoke(skill: string, args: string): string
+  skillsDir(scope: Scope, context: AdapterContext): string
+  /** Shared skill directories a client also discovers outside its install location. */
+  extraSkillDirs?(context: AdapterContext): string[]
+  settingsFile(scope: Scope, context: AdapterContext): string
+  /** Other local files that can hold the rule for the same scope (#236). */
+  settingsFiles?(scope: Scope, context: AdapterContext): string[]
+  /** The one rule that lets skills run wl without asking each time. */
+  rule: string
+  ruleSnippet: string
+  /** Optional permission guidance shown once at installation, without editing settings (#207). */
+  installNotes?: readonly string[]
+  /** Repository guidance files this client reads, besides the open AGENTS.md. */
+  guidanceFiles: string[]
+  /** Names that take precedence over the shared file in a recognised session. */
+  guidanceOverrides?: string[]
+  /** Whether the settings file text already allows wl. */
+  hasRule(settingsText: string): boolean
+  /**
+   * The id of the client session wl is running in, read from the environment the client gives
+   * the commands it runs, or null outside one (#129).
+   */
+  session(env: NodeJS.ProcessEnv): string | null
+  /** Variables the adapter reads so diagnostics and test isolation can follow the registry. */
+  environment: {
+    sessionVariables: readonly string[]
+    configVariables: readonly string[]
+  }
+  /** Process names that identify the client among the command's ancestors (#202). */
+  processNames: readonly string[]
+  /**
+   * The entries of one of the client's sessions, subagents included, in time order, or null when
+   * its files are not found (#130). Optional: a client that keeps no local record leaves it out,
+   * and wl cost then reports its steps as unknown.
+   */
+  readSession?(id: string, context: AdapterContext): SessionEntry[] | null
+  /**
+   * Whether the client's record store is there and readable (#246). With it, a session that
+   * reads as nothing has written no records yet, rather than records wl cannot read.
+   */
+  canReadStore?(context: AdapterContext): boolean
+  /** Configured MCP server names only, without connecting to them or reading their secrets (#309). */
+  mcpServers?(context: AdapterContext): string[]
+  /** Completed calls to a named MCP tool. Null means the result is unavailable in this client. */
+  readToolCalls?(
+    id: string,
+    tool: string,
+    since: number,
+    context: AdapterContext,
+  ): ToolCall[] | null
+  toolResultNote?: string
+  /** Client-specific doctor findings, such as permission defaults the rule alone does not show. */
+  doctorFindings?(context: AdapterContext): { name: string; ok: boolean; detail: string }[]
+  /**
+   * The client's sessions in a repository with an entry between two times, nearest to the first
+   * time first, for steps recorded before events named their session (#130).
+   */
+  findSessions?(root: string, from: Date, to: Date, context: AdapterContext): string[]
+}
+
+/** The client's own record binds the arguments and result to the same call (#310). */
+export interface ToolCall {
+  id: string
+  at: string
+  args: unknown
+  result: unknown
+  failed: boolean
+}
+
+/** Tokens one model response used, as the client recorded them. */
+export interface TokenUsage {
+  output: number
+  input: number
+  cacheWrite: number
+  cacheRead: number
+}
+
+/**
+ * One entry of a client's session, reduced to what wl cost measures, so the core never parses a
+ * client's own format.
+ */
+export interface SessionEntry {
+  /** ISO time the client recorded. */
+  at: string
+  /**
+   * person: a message the person wrote or a command they ran. agent: a model response, or part of
+   * one. other: anything else, such as tool results, text the client injects or subagent prompts.
+   */
+  role: 'person' | 'agent' | 'other'
+  /** For a person's message that invoked a skill, its name, such as wl-build. */
+  skill?: string
+  /**
+   * An answer the person gave through the client's question tool (#275). It stays `other`, so
+   * wl cost keeps counting written messages only, but a decision may rest on it.
+   */
+  answer?: true
+  /** A question the client records in the main conversation. */
+  question?: true
+  /** For agent entries, the response's id: a response split over several entries counts once. */
+  message?: string
+  /** For agent entries, the tool calls the entry makes. */
+  toolCalls?: number
+  /** For agent entries, the response's token usage. */
+  usage?: TokenUsage
+  /** Subagent entries carry a stable thread id so one thread spanning steps counts once (#205). */
+  subagent?: true
+  subagentId?: string
+}
+```
+
+<!-- end: adapter -->
+
+</details>
+
+<details>
+<summary>Recipe schema</summary>
+
+<!-- generated: recipe -->
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/recipe@1",
+  "type": "object",
+  "properties": {
+    "bindings": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "enum": ["command", "person", "client-tool", "tool", "repository-skill", "none"]
+          },
+          "source": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "object",
+            "properties": {
+              "args": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": ["args", "value"],
+            "additionalProperties": false
+          },
+          "value": {
+            "type": "string"
+          },
+          "change": {
+            "type": "string"
+          }
+        },
+        "required": ["channel"],
+        "additionalProperties": false
+      },
+      "minProperties": 1
+    },
+    "detect": {
+      "type": "object",
+      "properties": {
+        "mcp": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cli": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "dependencies": {
+          "type": "object",
+          "properties": {
+            "package.json": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "Gemfile": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "pyproject.toml": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "go.mod": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "required": ["bindings", "detect"],
+  "additionalProperties": false
+}
+```
+
+<!-- end: recipe -->
+
+</details>

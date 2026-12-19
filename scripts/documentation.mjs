@@ -1,0 +1,168 @@
+// Build the command reference from the CLI's actual help and keep the two interface blocks and
+// local documentation links checkable without a documentation-site dependency.
+import { execFileSync } from 'node:child_process'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+export function commandDocument(commands) {
+  return [
+    '# Command reference',
+    '',
+    'Generated from the CLI usage. Run `npm run docs` after changing a command.',
+    '',
+    'Use `wl --help` for the command list, `wl <command> --help` for its usage, and `wl --version` for the installed version.',
+    '',
+    ...Object.keys(commands)
+      .sort()
+      .flatMap((name) => [
+        `## wl ${name}`,
+        '',
+        commands[name].summary,
+        '',
+        '```text',
+        ...commands[name].usage,
+        '```',
+        '',
+      ]),
+  ].join('\n')
+}
+
+function block(text, name, language, content) {
+  const start = `<!-- generated: ${name} -->`
+  const end = `<!-- end: ${name} -->`
+  const a = text.indexOf(start)
+  const b = text.indexOf(end, a + start.length)
+  if (a < 0 || b < 0) throw new Error(`Missing generated ${name} block in docs/extending.md`)
+  return `${text.slice(0, a)}${start}\n\n\`\`\`${language}\n${content.trimEnd()}\n\`\`\`\n\n${text.slice(b)}`
+}
+
+export function extensionDocument(text, adapter, recipe) {
+  return block(block(text, 'adapter', 'ts', adapter), 'recipe', 'json', recipe)
+}
+
+function proseLines(text) {
+  let fence = ''
+  return text.split(/\r?\n/).flatMap((line) => {
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1]
+    if (marker) {
+      if (!fence) fence = marker
+      else if (marker[0] === fence[0] && marker.length >= fence.length) fence = ''
+      return []
+    }
+    return fence ? [] : [line]
+  })
+}
+
+function anchors(text) {
+  const names = new Set()
+  for (const line of proseLines(text)) {
+    const title = /^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$/.exec(line)?.[1]
+    if (!title) continue
+    const slug = title
+      .toLowerCase()
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/<[^>]+>/g, '')
+      .replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, '')
+      .replace(/\s+/g, '-')
+    let name = slug
+    for (let count = 1; names.has(name); count++) name = `${slug}-${count}`
+    names.add(name)
+  }
+  return names
+}
+
+export function brokenLinks(root, file, text) {
+  const result = []
+  const links = /\[[^\]\n]+\]\(\s*(?:<([^>\n]+)>|([^\s)]+))(?:\s+["'][^"']*["'])?\s*\)/g
+  const definitions = /^ {0,3}\[(?!\^)[^\]\n]+\]:\s*(?:<([^>\n]+)>|([^\s]+))/g
+  for (const line of proseLines(text)) {
+    for (const match of [...line.matchAll(links), ...line.matchAll(definitions)]) {
+      const target = match[1] ?? match[2] ?? ''
+      if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(target)) continue
+      try {
+        const [rawPath, anchor] = target.split('#', 2)
+        const path = decodeURIComponent((rawPath ?? '').split('?')[0])
+        const decodedAnchor = anchor === undefined ? undefined : decodeURIComponent(anchor)
+        const destination = path ? resolve(dirname(join(root, file)), path) : join(root, file)
+        const inside = relative(root, destination)
+        if (
+          isAbsolute(inside) ||
+          inside === '..' ||
+          inside.startsWith('../') ||
+          !existsSync(destination) ||
+          (decodedAnchor && !anchors(readFileSync(destination, 'utf8')).has(decodedAnchor))
+        )
+          result.push(`${file}: ${target}`)
+      } catch {
+        result.push(`${file}: ${target}`)
+      }
+    }
+  }
+  return result
+}
+
+function documents(root) {
+  return [
+    'README.md',
+    ...readdirSync(join(root, 'docs'), { recursive: true })
+      .filter((file) => file.endsWith('.md'))
+      .map((file) => join('docs', file)),
+  ]
+}
+
+const read = (root, path) => readFileSync(join(root, path), 'utf8')
+export function documentationProblems(root, commands) {
+  const problems = []
+  const actual = read(root, 'docs/commands.md')
+  if (actual !== commandDocument(commands))
+    problems.push('docs/commands.md is stale; run npm run docs.')
+  const extension = read(root, 'docs/extending.md')
+  if (
+    extension !==
+    extensionDocument(
+      extension,
+      read(root, 'src/install/adapter.ts'),
+      read(root, 'schemas/recipe@1.json'),
+    )
+  )
+    problems.push('docs/extending.md interfaces are stale; run npm run docs.')
+  return [
+    ...problems,
+    ...documents(root).flatMap((file) => brokenLinks(root, file, read(root, file))),
+  ]
+}
+
+function cliCommands(root) {
+  const help = (...args) =>
+    execFileSync(process.execPath, [join(root, 'dist/wl.mjs'), ...args], {
+      cwd: root,
+      encoding: 'utf8',
+    }).trimEnd()
+  return Object.fromEntries(
+    [...help('--help').matchAll(/^ {2}([a-z][a-z-]+)\s+(.+)$/gm)].map(([, name, summary]) => [
+      name,
+      {
+        summary,
+        usage: help(name, '--help')
+          .split('\n')
+          .slice(3)
+          .map((line) => line.trim()),
+      },
+    ]),
+  )
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const root = fileURLToPath(new URL('..', import.meta.url))
+  const extension = read(root, 'docs/extending.md')
+  writeFileSync(join(root, 'docs/commands.md'), commandDocument(cliCommands(root)))
+  writeFileSync(
+    join(root, 'docs/extending.md'),
+    extensionDocument(
+      extension,
+      read(root, 'src/install/adapter.ts'),
+      read(root, 'schemas/recipe@1.json'),
+    ),
+  )
+}
