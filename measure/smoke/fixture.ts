@@ -27,7 +27,13 @@ interface PullRequest {
   baseRefName: string
 }
 
-export function prepareFixture(repo: string, work: string, client: SmokeClient, model?: string) {
+export function prepareFixture(
+  repo: string,
+  work: string,
+  client: SmokeClient,
+  model?: string,
+  compiledCli?: string,
+) {
   const project = join(work, 'project')
   const store = join(work, 'store')
   const bin = join(work, 'bin')
@@ -72,7 +78,9 @@ export function prepareFixture(repo: string, work: string, client: SmokeClient, 
   mkdirSync(bin)
   const repoRoot = realpathSync(project)
   writeFileSync(gitConfig, '')
-  execFileSync(process.execPath, ['scripts/build.mjs', '--outfile', cli], { cwd: repo })
+  // The gate already built the exact CLI once. A live smoke still builds its own copy.
+  if (compiledCli) cpSync(compiledCli, cli)
+  else execFileSync(process.execPath, ['scripts/build.mjs', '--outfile', cli], { cwd: repo })
   writeFileSync(
     join(bin, 'wl'),
     `#!/usr/bin/env node
@@ -84,6 +92,14 @@ const path = relative(${JSON.stringify(repoRoot)}, cwd)
 if (isAbsolute(path) || path === '..' || path.startsWith('..' + sep)) {
   process.stderr.write('Smoke commands must stay in the fixture checkout.\\n')
   process.exit(3)
+}
+// A fixture using the gate's binary has no native command transcript to capture.
+if (${Boolean(compiledCli)} && !process.env.WL_SMOKE_COMMAND_LOG) {
+  import(require('node:url').pathToFileURL(${JSON.stringify(cli)}).href).catch((error) => {
+    process.stderr.write(String(error) + '\\n')
+    process.exitCode = 4
+  })
+  return
 }
 const args = process.argv.slice(2)
 const result = spawnSync(process.execPath, [${JSON.stringify(cli)}, ...args], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
@@ -110,6 +126,16 @@ process.exitCode = code
   git('init', '--quiet', '--template=', '--bare', '--initial-branch=main', origin)
   git('remote', 'add', 'origin', origin)
   wl('install', client, '--scope', 'project')
+  // Factory tests exercise queue and policy. The native smoke still detects the package script.
+  if (compiledCli) {
+    mkdirSync(join(project, '.wholeloop'), { recursive: true })
+    writeFileSync(
+      join(project, '.wholeloop', 'config.json'),
+      JSON.stringify({
+        checks: [{ name: 'test', command: 'node --test' }],
+      }),
+    )
+  }
   configureClient(client, project, work, env, model)
   git('add', '-A')
   git('commit', '--quiet', '-m', 'chore: prepare the smoke fixture')

@@ -8,11 +8,12 @@ import { criterionLines, parseSuccessCriterion } from '../plan/criteria.js'
 import { readPrdFields } from '../plan/prd-fields.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { releasePlan } from '../release/launch.js'
-import { rolloutRules } from '../rollout/criteria.js'
+import { derivedExit, rolloutRules } from '../rollout/criteria.js'
 import { requireHeard } from '../shared/heard.js'
 import { appendEvent, readRun, readRunFile } from '../state/store.js'
 
-const USAGE = 'wl confirm <slug> "<criterion>" --note "<what the person saw>" [--not-met] [--json]'
+const USAGE =
+  'wl confirm <slug> "<criterion>" --note "<what the person saw>" [--not | --not-met] [--json]'
 
 export const confirmCommand: Command = {
   summary: 'Record a check the person made',
@@ -25,6 +26,7 @@ export const confirmCommand: Command = {
       args,
       {
         note: { type: 'string' },
+        not: { type: 'boolean' },
         'not-met': { type: 'boolean' },
         json: { type: 'boolean' },
       },
@@ -49,15 +51,19 @@ export const confirmCommand: Command = {
         ? [line]
         : []
     })
+    const rollback = new Set<string>()
     for (const step of plan.rollout?.steps ?? []) {
       for (const kind of ['entry', 'exit', 'rollback'] as const) {
+        if (kind === 'entry' && derivedExit(step[kind])) continue
         const rule = rolloutRules(step[kind], readPrdFields(plan.spec.sections).metrics)
         const key = `${step.exposure}% ${kind}: ${step[kind]}`
         if (
           (criterion === key || criterion === step[kind]) &&
           rule.some(({ check }) => check.kind === 'person')
-        )
+        ) {
           matches.push(key)
+          if (kind === 'rollback') rollback.add(key)
+        }
       }
     }
     const selected = [...new Set(matches)]
@@ -69,11 +75,22 @@ export const confirmCommand: Command = {
         EXIT.refused,
         'use the full approved line or the step and criterion shown by wl rollout.',
       )
+    if (rollback.has(selected[0]) && !values.not)
+      throw new CliError(
+        'A rollback rule can only be ruled out with wl confirm.',
+        EXIT.refused,
+        `run wl confirm ${slug} '${selected[0].replaceAll("'", "'\\''")}' --not --note "<what the person saw>", or record a rollback decision if it happened.`,
+      )
+    if (values.not && !rollback.has(selected[0]))
+      throw usageError(
+        'Use --not only to rule out a rollback rule. Use --not-met for other checks.',
+        USAGE,
+      )
     const heard = requireHeard(readRun(store, run.id), root, io.env, 'criterion.confirmed')
     const confirmation = {
       criterion: selected[0],
       note,
-      met: !values['not-met'],
+      met: !values.not && !values['not-met'],
       evidence: 'checked by the person' as const,
       heard,
     }

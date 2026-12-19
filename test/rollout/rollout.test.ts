@@ -7,7 +7,7 @@ import { findRun } from '../../src/state/runs.js'
 import { appendEvent, readRun, readRunFile, writeRunFile } from '../../src/state/store.js'
 import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
-import { run as git, tempDir, tempRepo } from '../helpers/temp.js'
+import { run as git, repeatFixture, tempDir, tempRepo } from '../helpers/temp.js'
 
 const pr = 'https://github.com/example/fixture/pull/7'
 const plan = `${SPEC}
@@ -33,14 +33,14 @@ Flag: flag.checkout
 | support | weekly brief | Checkout will reach {percent}% of readers. |
 `
 
-async function fixture(channel: 'command' | 'person' | 'client-tool', spec = plan) {
+async function prepareFixture(channel: 'command' | 'person' | 'client-tool', spec = plan) {
   const temp = tempDir()
   const exposureFile = join(temp, 'exposure')
   const errorFile = join(temp, 'errors')
   const touched = join(temp, 'template-ran')
   writeFileSync(exposureFile, '0%\n')
   writeFileSync(errorFile, '1%\n')
-  const { repo, gh, store, io } = await committedBuild({
+  const { repo, remote, gh, store, io } = await committedBuild({
     spec,
     bindings: {
       'flag.checkout': {
@@ -83,17 +83,40 @@ async function fixture(channel: 'command' | 'person' | 'client-tool', spec = pla
   }
   return {
     repo,
+    remote,
+    temp,
     store,
     gh,
     exposureFile,
     errorFile,
     touched,
     invoke,
+    reset() {
+      body = null
+      mergedAt = null
+    },
     merge(edited: string) {
       body = edited
       mergedAt = '2026-12-01T10:00:00Z'
     },
   }
+}
+
+const reuse = (channel: 'command' | 'person') =>
+  repeatFixture(
+    () => prepareFixture(channel),
+    ({ repo, remote, temp, store, gh }) => [repo, remote, temp, store, gh.bin],
+  )
+const commandFixture = reuse('command')
+const personFixture = reuse('person')
+
+async function fixture(channel: 'command' | 'person' | 'client-tool', spec = plan) {
+  const ready =
+    spec !== plan || channel === 'client-tool'
+      ? await prepareFixture(channel, spec)
+      : await (channel === 'command' ? commandFixture : personFixture)()
+  ready.reset()
+  return ready
 }
 
 const call = ['rollout', SLUG]
@@ -526,4 +549,66 @@ it('asks for an unbound person metric and retains its declared comparison baseli
   const widened = await f.invoke(decide('widen', 'The readings are within their limits.'))
   expect(widened.code, widened.err).toBe(0)
   expect(widened.out).toContain('(declared by the person)')
+})
+
+it('widens with written baselines, a derived entry and a ruled-out rollback', async () => {
+  const spec = plan
+    .replace(
+      'unverified — no baseline | at most 5%',
+      '69132 bytes (measured 2026-12-01 · report) | at most baseline +5%',
+    )
+    .replace(
+      '25% | always | Errors are low — checked by metric "errors" at most 5% | none',
+      '10% | always | metric "errors" at most +5% over baseline and the person confirms the layout | the person sees a broken layout',
+    )
+    .replace('100% | always', '50% | 10% exit met')
+    .replace(
+      '\n\n## Rollout',
+      '\n| bounce | guardrail | 90% (declared 2026-12-01 · dashboard) | at most baseline (+0%) | person: dashboard | month | Friday |\n\n## Rollout',
+    )
+  const f = await fixture('command', spec)
+  writeFileSync(f.errorFile, 'no data\n')
+  expect((await f.invoke(['build', 'finish', SLUG])).code).toBe(0)
+  expect((await f.invoke(['pr', SLUG])).code).toBe(0)
+  f.merge(readFileSync(join(f.gh.bin, 'body.md'), 'utf8'))
+  expect((await f.invoke(['release', SLUG])).code).toBe(0)
+  writeFileSync(f.errorFile, '70749 bytes\n')
+  writeFileSync(f.exposureFile, '10%\n')
+  expect((await f.invoke(decide('adopt', 'The existing step is 10%.'))).code).toBe(0)
+  const shown = await f.invoke(call)
+  const rule = '10% rollback: the person sees a broken layout'
+  const exit =
+    '10% exit: metric "errors" at most +5% over baseline and the person confirms the layout'
+  expect(shown.out).toContain('70,749 bytes, +2.3% over 69,132 bytes, limit +5%')
+  expect(shown.out).toContain('measured 2026-12-01')
+  expect(shown.out).toContain(`wl confirm ${SLUG} '${rule}' --not --note`)
+  expect(shown.out).not.toContain(`wl confirm ${SLUG} '50% entry: 10% exit met'`)
+  const args = ['confirm', SLUG, rule, '--note', 'The layout is intact.']
+  expect(await f.invoke(args)).toMatchObject({
+    code: 3,
+    err: expect.stringContaining('--not --note'),
+  })
+  expect((await f.invoke(['confirm', SLUG, exit, '--note', 'The layout is intact.'])).code).toBe(0)
+  const blocked = await f.invoke(decide('widen', 'Review what still blocks widening.'))
+  expect(blocked.code).toBe(3)
+  expect(blocked.err).not.toContain('exit: the person confirms the layout')
+  expect(blocked.err).toContain(`wl confirm ${SLUG} '${rule}' --not --note`)
+  expect(blocked.err).toContain(`wl learn ${SLUG} --metric bounce --value`)
+  expect((await f.invoke([...args, '--not'])).code).toBe(0)
+  const reading = await f.invoke(['learn', SLUG, '--metric', 'bounce', '--value', '89%', '--json'])
+  expect(reading.code, reading.err).toBe(0)
+  expect(JSON.parse(reading.out).metrics[0]).toMatchObject({
+    baseline: {
+      value: 90,
+      unit: '%',
+      provenance: expect.stringContaining('declared by the person'),
+    },
+    evidence: 'declared by the person',
+  })
+  const widened = await f.invoke(
+    decide('widen', 'All criteria are met and the rollback does not apply.'),
+  )
+  expect(widened.code, widened.err).toBe(0)
+  expect(widened.out).toContain('entry: 10% exit met · met')
+  expect(findRun(f.store, f.repo, SLUG)?.rollout?.pending?.percent).toBe(50)
 })

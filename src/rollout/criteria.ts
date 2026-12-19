@@ -1,12 +1,24 @@
 // The same metric readers and target comparison serve rollout criteria and guardrails (#324).
 import { metricName } from '../metrics/plan.js'
-import { meetsTarget } from '../metrics/value.js'
+import { baselineLimit, meetsTarget, relativeChange } from '../metrics/value.js'
 import { parseSuccessCriterion, type SuccessCheck } from '../plan/criteria.js'
 import type { Measurement, Rollout } from '../plan/prd-fields.js'
 import type { MetricReport, PersonCheck } from '../state/events.js'
 import type { RolloutState } from './state.js'
 
 type Criterion = RolloutState['criteria'][number]
+export const derivedExit = (text: string) => /^(\d+(?:\.\d+)?)% exit met$/i.exec(text.trim())
+
+function comparison(report: MetricReport, target: string) {
+  const format = (value: number, unit?: string) =>
+    `${value.toLocaleString('en-US', { maximumFractionDigits: 12 })}${unit === '%' ? '%' : unit ? ' ' + unit : ''}`
+  if (report.value === null) return undefined
+  const limit = baselineLimit(target)
+  const change = relativeChange(report, report.baseline)
+  if (limit && change !== null && report.baseline?.value != null)
+    return `${format(report.value, report.unit)}, ${change >= 0 ? '+' : ''}${change.toFixed(1)}% over ${format(report.baseline.value, report.baseline.unit)}, limit ${limit.value >= 0 ? '+' : ''}${limit.value}% (${report.baseline.provenance})`
+  return `${report.value}${report.unit ? ' ' + report.unit : ''}`
+}
 
 // Split only prose connectors. Quoted names and commands can contain either word.
 export function rolloutRules(text: string, measurements: Measurement[] = []) {
@@ -47,6 +59,7 @@ export function criteriaFor(
   metrics: MetricReport[],
   measurements: Measurement[],
   confirmations: readonly PersonCheck[] = [],
+  recorded: RolloutState['steps'] = [],
 ): Criterion[] {
   const rules: { kind: Criterion['kind']; text: string; percent?: number }[] = []
   const current = step === null ? null : plan.steps[step - 1]
@@ -58,7 +71,8 @@ export function criteriaFor(
   for (const { metric, target, kind } of measurements)
     if (kind === 'guardrail')
       rules.push({ kind: 'guardrail', text: `metric "${metric}" ${target}` })
-  return rules.flatMap(({ kind, text, percent }): Criterion[] => {
+  const criteria = rules.flatMap(({ kind, text, percent }): Criterion[] => {
+    if (kind === 'entry' && derivedExit(text)) return []
     if (/^(?:always|none|n\/a)(?:\s*—.*)?$/i.test(text))
       return [
         {
@@ -90,9 +104,7 @@ export function criteriaFor(
           text: part,
           met: report ? meetsTarget(report, report.baseline, check.target) : null,
           evidence: report?.evidence ?? 'unavailable',
-          ...(report?.value != null
-            ? { value: `${report.value}${report.unit ? ` ${report.unit}` : ''}` }
-            : {}),
+          ...(report?.value != null ? { value: comparison(report, check.target) } : {}),
           ...(report?.state === 'waiting' && report.channel === 'person'
             ? { reading: report.metric }
             : {}),
@@ -107,11 +119,33 @@ export function criteriaFor(
       : groups.every((group) => group.some((met) => met === false))
         ? false
         : null
-    return evaluated.map(({ item }) => ({
+    return evaluated.map(({ item, group }) => ({
       ...item,
-      blocking: kind === 'rollback' ? result !== false : result !== true,
+      blocking:
+        kind === 'rollback'
+          ? result !== false &&
+            !evaluated.some((part) => part.group === group && part.item.met === false)
+          : result !== true && item.met !== true,
     }))
   })
+  const derived = upcoming && derivedExit(upcoming.entry)
+  if (derived) {
+    const percent = Number(derived[1])
+    const completed = [...recorded].reverse().find((item) => item.exposure.percent === percent)
+    const exits = criteria.filter(({ kind }) => kind === 'exit')
+    const met =
+      completed &&
+      (current?.exposure === percent
+        ? exits.length > 0 && preventsWidening(exits).length === 0
+        : completed.exitMet === true)
+    criteria.unshift({
+      kind: 'entry',
+      text: upcoming.entry,
+      met: met ? true : null,
+      evidence: met ? 'observed' : 'unavailable',
+    })
+  }
+  return criteria
 }
 
 export function preventsWidening(criteria: Criterion[]): Criterion[] {

@@ -53,8 +53,8 @@ export function meetsTarget(current: MaybeValue, baseline: MaybeValue | null, ta
     return change === null
       ? null
       : target.direction === 'at most'
-        ? change <= target.value
-        : change >= target.value
+        ? Number(change.toPrecision(14)) <= target.value
+        : Number(change.toPrecision(14)) >= target.value
   }
   if (target.direction === 'at most' || target.direction === 'at least') {
     if (target.unit && target.unit !== current.unit) return null
@@ -69,12 +69,16 @@ export function meetsTarget(current: MaybeValue, baseline: MaybeValue | null, ta
 }
 
 // A cap relative to baseline is different from a target that requires growth.
-function baselineLimit(text: string): Target | null {
-  const match = /^(at most|at least) baseline\s*([+-]\d+(?:\.\d+)?)%$/i.exec(text.trim())
-  if (!match?.[1] || !match[2]) return null
+export function baselineLimit(text: string): Target | null {
+  const match =
+    /^(at most|at least) (?:baseline\s*(?:\(([+-]\d+(?:\.\d+)?)%\)|([+-]\d+(?:\.\d+)?)%)|([+-]\d+(?:\.\d+)?)% (?:over baseline|relative))$/i.exec(
+      text.trim(),
+    )
+  const amount = match?.[2] ?? match?.[3] ?? match?.[4]
+  if (!match?.[1] || !amount) return null
   return {
     direction: match[1].toLowerCase() as 'at most' | 'at least',
-    value: Number(match[2]),
+    value: Number(amount),
     unit: '%',
   }
 }

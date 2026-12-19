@@ -21,7 +21,9 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
    client-tool reading, make the exact call it prints and repeat its command. If the
    person reads the flag, ask for the exposure and record it with
    `wl rollout <slug> --exposure <percent>`. Record their criterion with the printed
-   `wl confirm` command, and their metrics with the printed `wl learn` command.
+   `wl confirm` command, and their metrics with the printed `wl learn` command. Rule out
+   a rollback condition only with the printed `wl confirm ... --not --note "<what the person saw>"`.
+   If it happened, ask for a rollback decision.
    If `wl` reports exposure drift, show both values first and ask whether to record the approved
    exposure already applied (`adopt`) or prepare a return to the recorded exposure (`restore`).
 

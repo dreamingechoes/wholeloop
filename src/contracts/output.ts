@@ -93,6 +93,7 @@ const approvePlan = object({
   criteria: strings,
   assumptions: strings,
   questions: strings,
+  baselines: optional(strings),
 })
 const invalidEvent = object({ run: string, line: number })
 

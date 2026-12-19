@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
-import { baselineProvenance, readPrdFields } from '../../src/plan/prd-fields.js'
+import { baselineProvenance, baselineValue, readPrdFields } from '../../src/plan/prd-fields.js'
 import { approvalProblems, parseSpec } from '../../src/plan/spec.js'
 import { initiativePath } from '../../src/plan/workspace.js'
 import { SPEC } from '../helpers/flow.js'
@@ -229,4 +229,17 @@ it('accepts notes outside the tables and quotes an incomplete row', () => {
   expect(
     readPrdFields(new Map([['Rollout', rollout.replace('always | none', 'always |')]])).problems[0],
   ).toContain('| 10% | always | always | |')
+})
+
+it.each([
+  ['69132 bytes (measured 2026-12-01 · report)', { value: 69132, unit: 'bytes' }],
+  ['90% (declared 2026-12-01 · dashboard)', { value: 90, unit: '%' }],
+  [
+    '402 visitors, 647 page views = 1.61 page views per visitor (declared 2026-12-01 · report)',
+    { value: 1.61, unit: 'page views per visitor' },
+  ],
+  ['402 visitors, 647 page views (declared 2026-12-01 · report)', null],
+  ['unverified — no data from the old version', null],
+] as const)('extracts the comparison quantity from %s', (cell, value) => {
+  expect(baselineValue(cell)).toEqual(value)
 })
