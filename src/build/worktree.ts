@@ -6,6 +6,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
@@ -19,6 +20,16 @@ const WORK_LINK = join('.wholeloop', 'work')
 
 /** Where a build's worktree lives, relative to the repository root. */
 export const worktreePath = (slug: string) => join(WORKTREES_DIR, slug)
+
+/**
+ * Where to edit, as the step sees it. A headless turn already runs inside the worktree, and a path
+ * relative to the repository root there led a client to resolve the spec against the person's
+ * checkout, outside the directory it may read. Inside the worktree, the build is in "./".
+ */
+export function buildingIn(root: string, worktree: string, cwd: string): string {
+  const real = (path: string) => (existsSync(path) ? realpathSync(path) : resolve(path))
+  return real(cwd) === real(join(root, worktree)) ? '.' : worktree
+}
 
 /**
  * The worktree for a build, created when missing: on a new branch from `base`, or on the existing
