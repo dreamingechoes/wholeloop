@@ -71,6 +71,9 @@
               "type": "string"
             }
           },
+          "refused": {
+            "const": true
+          },
           "session": {
             "type": "object",
             "properties": {

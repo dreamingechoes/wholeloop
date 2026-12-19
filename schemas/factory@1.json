@@ -64,6 +64,19 @@
           "slug": {
             "type": "string"
           },
+          "requeuedFrom": {
+            "type": "object",
+            "properties": {
+              "run": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              }
+            },
+            "required": ["run", "slug"],
+            "additionalProperties": false
+          },
           "endpoint": {
             "type": "string"
           },

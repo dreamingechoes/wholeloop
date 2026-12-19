@@ -41,6 +41,7 @@ import {
   readUserConfig,
 } from '../state/store.js'
 import { type HeadlessStep, ownTerminal } from './guard.js'
+import { limitDetails } from './limit.js'
 import { takeTurn } from './turn.js'
 import { openPlanWorktree, removePlanWorktree } from './workspace.js'
 
@@ -351,7 +352,12 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
         }
       const usage = usageFor(current, store, io.env, context.run)
       const problem = budgetProblem(current, usage, false)
-      if (problem) return finish(stop('limit', problem, 'Review wl policy show and the run cost.'))
+      if (problem) {
+        const details = /(?:output token|time) limit/.test(problem)
+          ? limitDetails(context.run, usage, problem)
+          : { message: problem, next: 'Review wl policy show and the run cost.' }
+        return finish(stop('limit', details.message, details.next))
+      }
       const step = nextStep(context, current, Boolean(reply), io.env)
       if (typeof step !== 'string') return finish(step)
       if (
@@ -396,7 +402,15 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
         io,
       )
       conversationStep = step
-      record({ type: 'headless.turn', turn: result.report })
+      record({
+        type: 'headless.turn',
+        turn: {
+          ...result.report,
+          ...(result.refusal || result.denied || result.changedCheckout
+            ? { refused: true as const }
+            : {}),
+        },
+      })
       session = result.report.session ?? session
       reply = undefined
       if (result.refusal?.type === 'headless.refused') {
@@ -444,10 +458,21 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
             step,
           ),
         )
+      if (result.timeout) {
+        const timed = lookup().run
+        const remainingRun = current.seconds.run - usage.current.seconds
+        const scope = remainingRun <= current.seconds.day - usage.day.seconds ? 'run' : 'day'
+        const details = limitDetails(
+          timed,
+          usageFor(current, store, io.env, timed),
+          `The ${scope} reached its ${current.seconds[scope]}s time limit: client timed out.`,
+        )
+        return finish(stop('timeout', details.message, details.next, step))
+      }
       if (result.error)
         return finish(
           stop(
-            result.timeout ? 'timeout' : 'client',
+            'client',
             result.error,
             'Review the client error and resume when it is resolved.',
             step,

@@ -152,7 +152,7 @@ export function sliceOf(run: RunState, runs: readonly RunState[]): SliceOf | nul
   if (!run.partOf) return null
   const initiative = runs.find((candidate) => candidate.id === run.partOf?.run)
   const slices = initiative?.slices ?? []
-  const index = slices.findIndex((slice) => slice.slug === run.slug)
+  const index = slices.findIndex((slice) => slice.slug === (run.sliceSlug ?? run.slug))
   if (index < 0) return null
   return {
     initiative: run.partOf.slug,
@@ -171,11 +171,24 @@ export function sliceRuns(
   initiative: RunState,
   runs: readonly RunState[],
 ): { slice: Slice; run: RunState | null }[] {
+  const superseded = new Set(
+    runs.flatMap((run) => {
+      if (!run.requeuedFrom || run.partOf?.run !== initiative.id) return []
+      const earlier = runs.find((candidate) => candidate.id === run.requeuedFrom?.run)
+      return earlier?.partOf?.run === initiative.id &&
+        (earlier.sliceSlug ?? earlier.slug) === (run.sliceSlug ?? run.slug)
+        ? [earlier.id]
+        : []
+    }),
+  )
   return (initiative.slices ?? []).map((slice) => ({
     slice,
     run:
       runs.find(
-        (candidate) => candidate.partOf?.run === initiative.id && candidate.slug === slice.slug,
+        (candidate) =>
+          candidate.partOf?.run === initiative.id &&
+          (candidate.sliceSlug ?? candidate.slug) === slice.slug &&
+          !superseded.has(candidate.id),
       ) ?? null,
   }))
 }

@@ -1,4 +1,4 @@
-// One controller claims each item once. A stop signal closes intake without interrupting a build.
+// One controller claims each eligible item. A stop signal closes intake without interrupting a build.
 import { existsSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { loadRun } from '../build/context.js'
@@ -18,6 +18,7 @@ import { type FactoryState, readFactory, saveFactory } from '../state/factory.js
 import { storeRoot } from '../state/location.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { appendEvent, lockRepositoryTask } from '../state/store.js'
+import { availableItem } from './claims.js'
 import { integrateRun, integrationPullRequest, prepareIntegration } from './integration.js'
 import { commentOnTask, readQueue, type Task, taskBindings } from './queue.js'
 import { factoryReportFor, printFactory } from './report.js'
@@ -31,7 +32,7 @@ function cause(error: unknown) {
   return error instanceof CliError ? error.message : 'A repository command failed.'
 }
 
-function workFrom(item: Task, grant: Policy, root: string, store: string) {
+function workFrom(item: Task, grant: Policy, root: string, store: string, requeued: boolean) {
   const kind =
     /^Type:\s*(\w+)\s*$/im.exec(item.body)?.[1]?.toLowerCase() ??
     (grant.kinds.length === 1 ? grant.kinds[0] : undefined)
@@ -42,13 +43,13 @@ function workFrom(item: Task, grant: Policy, root: string, store: string) {
   if (Boolean(initiative) !== Boolean(slice) || (slice && slugProblem(slice)))
     return ask(`Item ${item.id} needs both a valid initiative and slice or neither.`)
   const slug =
-    slice ??
+    (!requeued ? slice : undefined) ??
     taskSlug(
-      item.title,
+      slice ?? item.title,
       item.id,
       (name) => Boolean(findRun(store, root, name)) || existsSync(dirname(specPath(root, name))),
     )
-  return { kind, slug, initiative }
+  return { kind, slug, initiative, slice }
 }
 
 async function intake(
@@ -177,6 +178,7 @@ async function intake(
           running() &&
           run.integrationBase === grant.integration &&
           !run.integrated &&
+          !['dropped', 'closed'].includes(run.phase) &&
           (run.ready ||
             (run.pr &&
               run.review &&
@@ -185,8 +187,10 @@ async function intake(
         )
           await advance(run.slug)
     }
-    const seen = new Set(attached().flatMap(({ tracker }) => [tracker?.id, tracker?.url]))
-    const remaining = queue.filter(({ id, url }) => !seen.has(id) && !seen.has(url))
+    const history = attached()
+    const remaining = queue.flatMap((item) =>
+      availableItem(item, history, root, store, io.env, notes),
+    )
     while (remaining.length) {
       if (!running()) {
         stop('requested', 'Intake stopped at the person’s request.')
@@ -218,11 +222,11 @@ async function intake(
         seconds: Math.floor(seconds / selected.length),
       }
       await Promise.all(
-        selected.map(async (item) => {
+        selected.map(async ({ item, earlier }) => {
           if (!running()) return
           let slug: string | undefined
           try {
-            const work = workFrom(item, current, root, store)
+            const work = workFrom(item, current, root, store, Boolean(earlier))
             slug = work.slug
             const quiet = { ...io, out() {}, err() {} }
             await startPlan(
@@ -235,7 +239,12 @@ async function intake(
                 item.title,
               ],
               quiet,
-              { tracker: item, integrationBase: current.integration ?? undefined },
+              {
+                tracker: item,
+                integrationBase: current.integration ?? undefined,
+                ...(earlier ? { requeuedFrom: { run: earlier.id, slug: earlier.slug } } : {}),
+                ...(work.slice && work.slice !== slug ? { sliceSlug: work.slice } : {}),
+              },
             )
             openPlanWorktree(loadRun(io, slug, START))
             await advance(slug, share)

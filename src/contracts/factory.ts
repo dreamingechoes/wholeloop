@@ -1,7 +1,9 @@
 // Factory status and reports share the recorded queue, stop and cost shapes.
+
 import { headlessStop } from './headless.js'
 import { policyRecord, trackerItem } from './policy.js'
 import { array, nullable, number, object, oneOf, optional, string } from './schema.js'
+import { runLink } from './shared.js'
 
 export const factoryState = object({
   phase: oneOf('running', 'stopping', 'stopped'),
@@ -19,6 +21,7 @@ export const factoryReport = object({
       ...trackerItem.properties,
       run: string,
       slug: string,
+      requeuedFrom: optional(runLink),
       endpoint: string,
       pullRequest: nullable(string),
       decisions: array(policyRecord),
