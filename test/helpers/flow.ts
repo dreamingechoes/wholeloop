@@ -134,7 +134,7 @@ export async function committedBuild(
   })
   const remote = join(tempDir('wl-remote-'), 'origin.git')
   mkdirSync(remote)
-  sh(remote, 'git', ['init', '--quiet', '--template=', '--bare'])
+  sh(remote, 'git', ['init', '--quiet', '--template=', '--bare', '--initial-branch=main'])
   sh(repo, 'git', ['remote', 'add', 'origin', remote])
   const store = tempDir()
   const gh = fakeGh()

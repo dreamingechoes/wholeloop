@@ -150,7 +150,7 @@ async function approved(settings: Record<string, unknown>) {
   sh(repo, 'git', ['commit', '-qm', 'settings'])
   const remote = join(tempDir('wl-remote-'), 'origin.git')
   mkdirSync(remote)
-  sh(remote, 'git', ['init', '--quiet', '--bare'])
+  sh(remote, 'git', ['init', '--quiet', '--bare', '--initial-branch=main'])
   sh(repo, 'git', ['remote', 'add', 'origin', remote])
   const store = tempDir()
   const gh = fakeGh()

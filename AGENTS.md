@@ -17,7 +17,8 @@ repository's own checks, commit exactly what passed, open a pull request. Read i
 2. Read the whole issue, the decisions it links and the code it touches before writing anything.
 3. Deliver it end to end: code, tests and any README change in the same change.
 4. Run `npm run check`. Trust only its final `CHECK PASS` or `CHECK FAIL` line.
-5. Tick the acceptance criteria. Close the issue with a comment saying what was verified and how.
+5. Wait for every CI job to be green before merging a pull request. Tick the acceptance criteria.
+   Close the issue with a comment saying what was verified and how.
 6. If the issue turns out too large or unclear, split it or ask in a comment before coding.
    If a choice changes a decision, open a new `type: decision` issue that links the old one.
 
@@ -55,7 +56,7 @@ repository's own checks, commit exactly what passed, open a pull request. Read i
   at most 72 characters. The body says why, what was rejected and how it was verified.
 - Reference the issue: `Closes #n` or `Refs #n`.
 - No attribution to tools or assistants, no backticks or `$(...)` in messages.
-- Never bypass the pre-push hook.
+- Never bypass the pre-push hook. CI and the hook use the same subject-checking script.
 
 ## Writing
 

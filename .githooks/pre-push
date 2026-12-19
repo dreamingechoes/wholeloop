@@ -1,5 +1,5 @@
 #!/bin/sh
-# Blocks a push when the local gate fails; CI does not run while the repository is private (#3).
+# Reject outgoing subjects and run the same gate as CI.
 set -eu
 
 # A push from a linked worktree exports repository-local variables. The gate creates its
@@ -8,6 +8,8 @@ local_variables=$(git rev-parse --local-env-vars)
 for name in $local_variables; do
   unset "$name"
 done
+
+node scripts/commit-subjects.mjs --push "${1:-origin}"
 
 if ! npm run check --silent; then
   echo "Run npm run check to see the failure." >&2
