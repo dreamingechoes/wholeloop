@@ -10,7 +10,7 @@ import { repoRoot } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { readUserConfig, writeUserConfig } from '../state/store.js'
 import { type Binding, bindingsIn, resolveBindings, withBinding } from './bindings.js'
-import { detectRecipes, proposalLine, recipeFor } from './recipes.js'
+import { detectRecipes, proposalLine, recipeFor, recipeSourceLine } from './recipes.js'
 
 export const APPLY = 'wl config apply <recipe> [--user] [--json]'
 export const DETECT = 'wl config detect [--json]'
@@ -27,7 +27,7 @@ export function applyRecipe(args: string[], io: Io): number {
   let config = values.user ? readUserConfig(store) : repo
   let recipe: ReturnType<typeof recipeFor>
   try {
-    recipe = recipeFor(root, name)
+    recipe = recipeFor(root, store, name)
   } catch (error) {
     throw new CliError((error as Error).message, EXIT.refused, 'ask the person to fix the recipe.')
   }
@@ -77,6 +77,7 @@ export function detectRecipeCommand(args: string[], io: Io): number {
   else
     io.out(
       [
+        ...detected.recipeCatalog.map(recipeSourceLine),
         ...detected.mcp.map(({ client, server }) => `${client} MCP ${server}`),
         ...detected.cli.map((cli) => `${cli} on PATH`),
         ...detected.dependencies.map(({ name, file }) => `${name} in ${file}`),

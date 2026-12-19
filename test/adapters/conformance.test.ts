@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { ADAPTERS, DEFAULT_ADAPTER } from '../../adapters/index.js'
 import { run } from '../../src/cli/run.js'
 import type { ClientAdapter, Scope, SessionEntry } from '../../src/install/adapter.js'
+import { moduleFindings } from '../../src/install/extensions.js'
 import { readRecord } from '../../src/install/files.js'
 import { SKILLS } from '../../src/install/skills.js'
 import { adapterFixture } from '../helpers/adapter-fixture.js'
@@ -67,6 +68,7 @@ describe.each(Object.values(ADAPTERS))('adapter $id', (adapter) => {
   )
 
   it('recognises its rule and session, and formats an invocation', () => {
+    expect(moduleFindings(adapter, adapter.id).every(({ ok }) => ok)).toBe(true)
     const f = adapterFixture(adapter)
     expect(adapter.hasRule(f.withRule)).toBe(true)
     expect(adapter.hasRule(f.withoutRule)).toBe(false)

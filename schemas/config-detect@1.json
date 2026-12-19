@@ -71,6 +71,34 @@
         "required": ["recipe", "evidence", "unbound", "command"],
         "additionalProperties": false
       }
+    },
+    "recipeCatalog": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "enum": ["repository", "user", "bundled"]
+          },
+          "file": {
+            "type": "string"
+          },
+          "loaded": {
+            "type": "boolean"
+          },
+          "valid": {
+            "type": "boolean"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": ["name", "source", "loaded", "valid"],
+        "additionalProperties": false
+      }
     }
   },
   "required": ["schema", "mcp", "cli", "dependencies", "proposals"],

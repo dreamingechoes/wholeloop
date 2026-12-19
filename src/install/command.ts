@@ -3,7 +3,8 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
-import { previewHeader, readConfig } from '../check/config.js'
+import { clientModules } from '../../adapters/registry.js'
+import { previewHeader, RepositoryClientDeclaration, readConfig } from '../check/config.js'
 import { formatCommand } from '../check/detect.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
@@ -12,7 +13,12 @@ import { printJson } from '../cli/output.js'
 import { resolveSession } from '../cli/session.js'
 import { skillInvoker } from '../cli/skill.js'
 import { resolveBindings } from '../integrations/bindings.js'
-import { detectRecipes, proposalLine } from '../integrations/recipes.js'
+import {
+  detectRecipes,
+  proposalLine,
+  recipeCatalog,
+  recipeSourceLine,
+} from '../integrations/recipes.js'
 import { restrictionLines } from '../policy/policy.js'
 import { repositoryConflicts, repositoryRules } from '../rules/inventory.js'
 import { conflictLine } from '../rules/order.js'
@@ -62,6 +68,16 @@ function ruleFile(
 
 function adapterFor(id: string | undefined, usage: string): ClientAdapter {
   const adapter = id && Object.hasOwn(ADAPTERS, id) ? ADAPTERS[id] : undefined
+  const failure = clientModules().find((module) => module.id === id && !module.loaded)
+  if (failure)
+    throw new CliError(
+      `The client module ${id} failed: ${failure.findings
+        .filter(({ ok }) => !ok)
+        .map(({ name }) => name)
+        .join(', ')}.`,
+      EXIT.refused,
+      `run wl doctor ${id} to inspect the module.`,
+    )
   if (!adapter) throw usageError(`Name a client: ${Object.keys(ADAPTERS).join(', ')}.`, usage)
   return adapter
 }
@@ -217,9 +233,46 @@ export const doctorCommand: Command = {
   async run(args, io) {
     const { values, positionals } = parse(args, { json: { type: 'boolean' } }, DOCTOR_USAGE, true)
     if (positionals.length > 1) throw usageError('Name at most one client.', DOCTOR_USAGE)
-    const selected = positionals.length ? adapterFor(positionals[0], DOCTOR_USAGE) : null
     const ctx = adapterContext(io)
-    const findings: Finding[] = []
+    const checkout = repoRoot(io.cwd)
+    for (const root of new Set([ctx.root, checkout])) {
+      if (!root) continue
+      try {
+        readConfig(root)
+      } catch (error) {
+        if (error instanceof RepositoryClientDeclaration)
+          throw new CliError(
+            error.message,
+            EXIT.refused,
+            'remove the repository declaration and configure the trusted module personally.',
+          )
+      }
+    }
+    const modules = clientModules().filter(
+      (module) => !positionals.length || module.id === positionals[0],
+    )
+    const findings: Finding[] = modules.flatMap((module) => [
+      {
+        name: `client ${module.id}`,
+        ok: module.loaded,
+        detail: `${module.loaded ? 'loaded from' : 'not loaded from'} ${module.source}`,
+      },
+      ...module.findings.map((finding) => ({
+        ...finding,
+        name: `${module.id} ${finding.name}`,
+        detail: `${finding.detail} (${module.source})`,
+      })),
+    ])
+    if (positionals.length && modules.some((module) => !module.loaded)) {
+      if (values.json)
+        printJson(io, 'wholeloop/doctor@1', { ok: false, findings, clientModules: modules })
+      else
+        io.out(
+          findings.map(({ name, ok, detail }) => `${ok ? '✓' : '✗'} ${name}  ${detail}`).join('\n'),
+        )
+      return EXIT.negative
+    }
+    const selected = positionals.length ? adapterFor(positionals[0], DOCTOR_USAGE) : null
     const [major = 0, minor = 0] = process.versions.node.split('.').map(Number)
     if (major < 22 || (major === 22 && minor < 13))
       findings.push({
@@ -337,19 +390,23 @@ export const doctorCommand: Command = {
     for (const invalid of invalidEvents)
       findings.push({ name: 'store event', ok: false, detail: invalidEventLine(invalid) })
     let proposals: ReturnType<typeof detectRecipes>['proposals'] = []
+    let catalog = recipeCatalog(ctx.root, store).sources
     if (ctx.root) {
       try {
-        proposals = detectRecipes(
+        const detected = detectRecipes(
           ctx,
           resolveBindings(ctx.root, store),
           selected ? [selected] : undefined,
-        ).proposals
+        )
+        proposals = detected.proposals
+        catalog = detected.recipeCatalog
       } catch {
-        // Recipe suggestions remain optional when config or a catalog needs repair.
+        // Recipe suggestions remain optional when config needs repair.
       }
     }
+    for (const recipe of catalog.filter((entry) => !entry.valid))
+      findings.push({ name: `recipe ${recipe.name}`, ok: false, detail: recipeSourceLine(recipe) })
     const ok = findings.every((finding) => finding.ok)
-    const checkout = repoRoot(io.cwd)
     const rules = checkout ? repositoryRules(checkout, io.env) : []
     const conflicts = checkout ? repositoryConflicts(checkout, io.env, rules) : []
     const policyRestrictions = checkout ? restrictionLines(checkout, io) : []
@@ -361,6 +418,8 @@ export const doctorCommand: Command = {
         ...(conflicts.length ? { conflicts } : {}),
         ...(policyRestrictions.length ? { policyRestrictions } : {}),
         ...(proposals.length ? { recipes: proposals } : {}),
+        recipeCatalog: catalog,
+        ...(modules.length ? { clientModules: modules } : {}),
         ...(invalidEvents.length ? { invalidEvents } : {}),
         ...(session && !selected ? { session } : {}),
         ...(targeted
@@ -403,6 +462,7 @@ export const doctorCommand: Command = {
           ...(targeted?.client.permissions.length
             ? ['Permissions', ...targeted.client.permissions]
             : []),
+          ...catalog.filter((entry) => entry.valid).map(recipeSourceLine),
           ok
             ? 'Everything is in place.'
             : `Fix the items marked ✗, then run wl doctor${selected ? ` ${selected.id}` : ''} again.`,

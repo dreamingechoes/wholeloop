@@ -2,15 +2,18 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
-import type { recipeProposal } from '../contracts/integrations.js'
+import { type recipeProposal, recipeSchema, type recipeSource } from '../contracts/integrations.js'
 import type { Value } from '../contracts/schema.js'
+import { matches } from '../contracts/validate.js'
 import type { AdapterContext, ClientAdapter } from '../install/adapter.js'
 import { findOnPath } from '../shared/path-command.js'
+import { storeRoot } from '../state/location.js'
 import { type Binding, bindingsIn } from './bindings.js'
 import { dependencyFound, dependencyNames, MANIFESTS, type Manifest } from './manifests.js'
 
 declare const __WL_RECIPES__: Record<string, unknown>
 export type Proposal = Value<typeof recipeProposal>
+export type RecipeSource = Value<typeof recipeSource>
 const RECIPE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 const INDICATOR = /^[a-z0-9_@][a-z0-9_@./+-]*$/i
 
@@ -19,17 +22,6 @@ type Recipe = {
   mcp: string[]
   cli: string[]
   dependencies: [Manifest, string[]][]
-}
-
-function object(value: unknown): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value))
-    throw new Error('Expected an object.')
-  return value as Record<string, unknown>
-}
-
-function only(value: Record<string, unknown>, keys: readonly string[]) {
-  if (Object.keys(value).some((key) => !keys.includes(key)))
-    throw new Error(`Use only ${keys.join(', ')} in this section.`)
 }
 
 function indicators(value: unknown): string[] {
@@ -43,19 +35,10 @@ function indicators(value: unknown): string[] {
 }
 
 function parseRecipe(raw: unknown): Recipe {
-  const data = object(raw)
-  only(data, ['bindings', 'detect'])
-  for (const entry of Object.values(object(data.bindings))) {
-    const binding = object(entry)
-    only(binding, ['channel', 'source', 'tool', 'change', 'value'])
-    if (binding.tool !== undefined) only(object(binding.tool), ['args', 'value'])
-  }
-  const bindings = bindingsIn(data)
-  if (!bindings.length) throw new Error('Give the recipe at least one binding.')
-  const detect = object(data.detect)
-  only(detect, ['mcp', 'cli', 'dependencies'])
-  const dependencies = detect.dependencies === undefined ? {} : object(detect.dependencies)
-  only(dependencies, MANIFESTS)
+  if (!matches(recipeSchema, raw)) throw new Error('The recipe does not match recipe@1.')
+  const bindings = bindingsIn(raw)
+  const { detect } = raw
+  const dependencies = detect.dependencies ?? {}
   const cli = indicators(detect.cli)
   if (cli.some((name) => name.includes('/') || name.includes(delimiter)))
     throw new Error('Detect CLI names on PATH without giving a path.')
@@ -67,34 +50,73 @@ function parseRecipe(raw: unknown): Recipe {
   }
 }
 
-export function recipeFor(root: string | null, name: string): Recipe | null {
-  if (!RECIPE.test(name)) return null
-  let data = Object.hasOwn(__WL_RECIPES__, name) ? __WL_RECIPES__[name] : undefined
+type Candidate = { name: string; source: RecipeSource['source']; file?: string; raw?: unknown }
+
+function candidatesAt(directory: string, source: RecipeSource['source']): Candidate[] {
   try {
-    if (root) {
-      try {
-        data = JSON.parse(readFileSync(join(root, 'recipes', name, 'recipe.json'), 'utf8'))
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-      }
-    }
-    return data === undefined ? null : parseRecipe(data)
+    return readdirSync(directory, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && RECIPE.test(entry.name))
+      .map((entry) => ({
+        name: entry.name,
+        source,
+        file: join(directory, entry.name, 'recipe.json'),
+      }))
   } catch {
-    // Config may include commands and declarations. Never echo the original parser error or file.
-    throw new Error(`Check the bindings and detection fields in recipes/${name}/recipe.json.`)
+    // A project or person need not have an extension directory.
+    return []
   }
 }
 
-function recipeNames(root: string): string[] {
-  const names = new Set(Object.keys(__WL_RECIPES__))
-  try {
-    for (const entry of readdirSync(join(root, 'recipes'), { withFileTypes: true }))
-      if (entry.isDirectory() && RECIPE.test(entry.name)) names.add(entry.name)
-  } catch {
-    // A project needs no local catalog to use the bundled recipes.
+export function recipeCatalog(root: string | null, store: string) {
+  const sources: RecipeSource[] = []
+  const loaded = new Map<string, Recipe>()
+  const candidates: Candidate[] = [
+    ...Object.entries(__WL_RECIPES__).map(
+      ([name, raw]): Candidate => ({ name, source: 'bundled', raw }),
+    ),
+    ...candidatesAt(join(store, 'recipes'), 'user'),
+    // Keep the earlier documented repository location as a fallback while new
+    // extensions live under .wholeloop.
+    ...(root
+      ? [
+          ...candidatesAt(join(root, 'recipes'), 'repository'),
+          ...candidatesAt(join(root, '.wholeloop', 'recipes'), 'repository'),
+        ]
+      : []),
+  ]
+  for (const { name, source, file, raw } of candidates) {
+    try {
+      const recipe = parseRecipe(file ? JSON.parse(readFileSync(file, 'utf8')) : raw)
+      const previous = sources.find((entry) => entry.name === name && entry.loaded)
+      if (previous) previous.loaded = false
+      sources.push({ name, source, ...(file ? { file } : {}), valid: true, loaded: true })
+      loaded.set(name, recipe)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
+      // Declarations can contain commands. Report the source without echoing their contents.
+      sources.push({
+        name,
+        source,
+        ...(file ? { file } : {}),
+        valid: false,
+        loaded: false,
+        detail: 'Check the recipe schema, bindings and detection fields.',
+      })
+    }
   }
-  return [...names].sort()
+  return { loaded, sources: sources.sort((a, b) => a.name.localeCompare(b.name)) }
 }
+
+export function recipeFor(root: string | null, store: string, name: string): Recipe | null {
+  if (!RECIPE.test(name)) return null
+  const { loaded, sources } = recipeCatalog(root, store)
+  if (!loaded.has(name) && sources.some((entry) => entry.name === name && !entry.valid))
+    throw new Error(`Check the bindings and detection fields in recipe ${name}.`)
+  return loaded.get(name) ?? null
+}
+
+export const recipeSourceLine = ({ name, source, file, loaded, valid, detail }: RecipeSource) =>
+  `Recipe ${name}: ${source}${file ? ` (${file})` : ''} · ${loaded ? 'loaded' : valid ? 'shadowed' : detail}`
 
 export function detectRecipes(
   context: AdapterContext,
@@ -102,7 +124,9 @@ export function detectRecipes(
   adapters: readonly ClientAdapter[] = Object.values(ADAPTERS),
 ) {
   const root = context.root
-  if (!root) return { mcp: [], cli: [], dependencies: [], proposals: [] }
+  const catalog = recipeCatalog(root, storeRoot(context.env))
+  if (!root)
+    return { mcp: [], cli: [], dependencies: [], proposals: [], recipeCatalog: catalog.sources }
   const mcp = adapters.flatMap((adapter) =>
     (adapter.mcpServers?.(context) ?? []).map((server) => ({ client: adapter.id, server })),
   )
@@ -111,9 +135,7 @@ export function detectRecipes(
   const foundCommands = new Set<string>()
   const foundDeps = new Map<string, { file: Manifest; name: string }>()
   const proposals: Proposal[] = []
-  for (const name of recipeNames(root)) {
-    const recipe = recipeFor(root, name)
-    if (!recipe) continue
+  for (const [name, recipe] of [...catalog.loaded].sort(([a], [b]) => a.localeCompare(b))) {
     const evidence = mcp
       .filter(({ server }) => recipe.mcp.includes(server))
       .map(({ client, server }) => `${client} MCP ${server}`)
@@ -135,7 +157,13 @@ export function detectRecipes(
     if (evidence.length && unbound.length)
       proposals.push({ recipe: name, evidence, unbound, command: `wl config apply ${name}` })
   }
-  return { mcp, cli: [...foundCommands].sort(), dependencies: [...foundDeps.values()], proposals }
+  return {
+    mcp,
+    cli: [...foundCommands].sort(),
+    dependencies: [...foundDeps.values()],
+    proposals,
+    recipeCatalog: catalog.sources,
+  }
 }
 
 export const proposalLine = ({ command, evidence, unbound }: Proposal) =>

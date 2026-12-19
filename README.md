@@ -423,27 +423,17 @@ percentage of actors through Flipper in a Rails app using a `re:` selector. The 
 or environment. Recipe files contain command and tool names, with environment references when
 needed.
 
-To add a recipe, put `recipe.json` under `recipes/<name>/` in the repository. Add a short
-`SKILL.md` there if the team's channel needs instructions. A match on any declared indicator
-can suggest the recipe.
+To add a recipe, put `recipe.json` under `.wholeloop/recipes/<name>/` in the repository or
+`recipes/<name>/` in the per-user store. Repository recipes win over personal recipes, which
+win over the bundle. Existing repository-level `recipes/<name>/recipe.json` files remain a fallback
+within the repository layer. `wl config detect` and `wl doctor` report the source and reject invalid
+recipes. See [Extending wholeloop](docs/extending.md) for a recipe, a client module and a
+repository skill bound to a communication point, with worked examples.
 
-```json
-{
-  "bindings": {
-    "metric.signup-rate": {
-      "channel": "command",
-      "source": "node scripts/signup-rate.mjs"
-    }
-  },
-  "detect": {
-    "mcp": ["analytics"],
-    "cli": ["analytics"],
-    "dependencies": {
-      "package.json": ["@team/analytics"]
-    }
-  }
-}
-```
+Register a trusted client module personally with `wl config set client.<id> <path>`.
+Client modules are executable and belong only in the per-user settings. A cloned repository
+cannot declare one. `wl doctor <id>` reports the module's conformance checks before it is used.
+The [adapter interface](adapters/README.md) describes the fields.
 
 ## Measuring an outcome
 

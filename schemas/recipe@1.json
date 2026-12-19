@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/recipe@1",
+  "type": "object",
+  "properties": {
+    "bindings": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "enum": ["command", "person", "client-tool", "tool", "repository-skill", "none"]
+          },
+          "source": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "object",
+            "properties": {
+              "args": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": ["args", "value"],
+            "additionalProperties": false
+          },
+          "value": {
+            "type": "string"
+          },
+          "change": {
+            "type": "string"
+          }
+        },
+        "required": ["channel"],
+        "additionalProperties": false
+      },
+      "minProperties": 1
+    },
+    "detect": {
+      "type": "object",
+      "properties": {
+        "mcp": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cli": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "dependencies": {
+          "type": "object",
+          "properties": {
+            "package.json": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "Gemfile": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "pyproject.toml": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "go.mod": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "required": ["bindings", "detect"],
+  "additionalProperties": false
+}

@@ -1,5 +1,5 @@
 // Config and doctor expose the same portable binding and proposal shapes (#309).
-import { array, object, oneOf, optional, string } from './schema.js'
+import { array, boolean, object, oneOf, optional, record, string } from './schema.js'
 
 export const toolReading = object({ args: string, value: string })
 export const clientToolBinding = object({
@@ -21,4 +21,38 @@ export const recipeProposal = object({
   evidence: array(string),
   unbound: array(string),
   command: string,
+})
+
+export const recipeSchema = object({
+  bindings: record(
+    object({
+      channel: oneOf('command', 'person', 'client-tool', 'tool', 'repository-skill', 'none'),
+      source: optional(string),
+      tool: optional(toolReading),
+      value: optional(string),
+      change: optional(string),
+    }),
+    1,
+  ),
+  detect: object({
+    mcp: optional(array(string)),
+    cli: optional(array(string)),
+    dependencies: optional(
+      object({
+        'package.json': optional(array(string)),
+        Gemfile: optional(array(string)),
+        'pyproject.toml': optional(array(string)),
+        'go.mod': optional(array(string)),
+      }),
+    ),
+  }),
+})
+
+export const recipeSource = object({
+  name: string,
+  source: oneOf('repository', 'user', 'bundled'),
+  file: optional(string),
+  loaded: boolean,
+  valid: boolean,
+  detail: optional(string),
 })

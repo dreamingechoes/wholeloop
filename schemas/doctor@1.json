@@ -124,6 +124,72 @@
         "additionalProperties": false
       }
     },
+    "recipeCatalog": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "enum": ["repository", "user", "bundled"]
+          },
+          "file": {
+            "type": "string"
+          },
+          "loaded": {
+            "type": "boolean"
+          },
+          "valid": {
+            "type": "boolean"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": ["name", "source", "loaded", "valid"],
+        "additionalProperties": false
+      }
+    },
+    "clientModules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "loaded": {
+            "type": "boolean"
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "detail": {
+                  "type": "string"
+                }
+              },
+              "required": ["name", "ok", "detail"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["id", "source", "loaded", "findings"],
+        "additionalProperties": false
+      }
+    },
     "leftoverWorktrees": {
       "type": "array",
       "items": {

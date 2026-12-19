@@ -7,6 +7,7 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import { clientDeclarations, clientKey, clientModulePath } from '../install/extensions.js'
 import {
   bindingFor,
   bindingsIn,
@@ -40,6 +41,7 @@ import {
 
 const ADD_CHECK = 'wl config add-check <name> "<command>" [--replace] [--json]'
 const SET = `wl config set <${SETTING_KEYS.join('|')}> <value> [--user] [--json]`
+const SET_CLIENT = 'wl config set client.<id> <path> [--json]'
 const SHOW = 'wl config show [--json]'
 const COPY = 'wl config copy-checks [--for <slug>] [--json]'
 const BIND = `wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--change "<template>"] [--user] [--json]`
@@ -66,7 +68,12 @@ function show(
   json: boolean | undefined,
 ): number {
   const resolved = root ? repositoryPreferences(root, io.env, config) : null
-  const settings = settingValues(config).map((setting) => {
+  const settings: {
+    key: string
+    value: string | number
+    source: 'file' | 'default'
+    sourceFile?: string
+  }[] = settingValues(config).map((setting) => {
     const chosen =
       setting.key === 'branch'
         ? resolved?.branch
@@ -77,6 +84,14 @@ function show(
       ? { ...setting, value: chosen.value, source: 'file' as const, sourceFile: chosen.file }
       : { ...setting, sourceFile: undefined }
   })
+  settings.push(
+    ...clientDeclarations(readUserConfig(storeRoot(io.env))).map(({ id, value }) => ({
+      key: `client.${id}`,
+      value: String(value),
+      source: 'file' as const,
+      sourceFile: USER_CONFIG,
+    })),
+  )
   const checks = configuredChecks(config) ?? []
   const bindings = effectiveBindings(storeRoot(io.env), config)
   const unbound = FILE_POINTS.filter(
@@ -99,7 +114,7 @@ function show(
     })
     return EXIT.ok
   }
-  const width = Math.max(...SETTING_KEYS.map((key) => key.length))
+  const width = Math.max(...settings.map(({ key }) => key.length))
   io.out(
     [
       `Settings (${CONFIG_PATH}):`,
@@ -211,6 +226,24 @@ async function set(args: string[], io: Io): Promise<number> {
   const [key, value, ...extra] = positionals
   if (!key || value === undefined || extra.length)
     throw usageError('Name the setting and its value.', SET)
+  const id = clientKey(key)
+  if (id !== null) {
+    const root = repoRoot(io.cwd)
+    const repository = root ? current(root) : null
+    let file: string
+    try {
+      file = clientModulePath(id, value, io.cwd)
+    } catch (error) {
+      throw new CliError(
+        (error as Error).message,
+        EXIT.refused,
+        'give the path to a trusted client module.',
+      )
+    }
+    const store = storeRoot(io.env)
+    writeUserConfig(store, { ...readUserConfig(store), [key]: file })
+    return show(io, root, repository, values.json)
+  }
   const root = requireCheckout(io.cwd)
   const repository = current(root)
   const preference = key === 'branch' || key === 'approvals'
@@ -282,7 +315,7 @@ async function copyChecks(args: string[], io: Io): Promise<number> {
 
 export const configCommand: Command = {
   summary: 'Declare the checks and set the preferences for this repository',
-  usage: [ADD_CHECK, SET, SHOW, COPY, BIND, APPLY, DETECT],
+  usage: [ADD_CHECK, SET, SET_CLIENT, SHOW, COPY, BIND, APPLY, DETECT],
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub === 'add-check') return addCheck(rest, io)
@@ -298,7 +331,7 @@ export const configCommand: Command = {
     }
     throw usageError(
       'Choose add-check, set, show, copy-checks, bind, apply or detect.',
-      [ADD_CHECK, SET, SHOW, COPY, BIND, APPLY, DETECT].join(' | '),
+      [ADD_CHECK, SET, SET_CLIENT, SHOW, COPY, BIND, APPLY, DETECT].join(' | '),
     )
   },
 }
