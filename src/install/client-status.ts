@@ -1,10 +1,12 @@
 // The targeted doctor's session check uses the same adapter reader as cost without recording a run.
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { readConfig, researchBudget } from '../check/config.js'
 import type { resolveSession } from '../cli/session.js'
+import { planPrompt } from '../run/turn.js'
 import { count } from '../shared/count.js'
 import type { AdapterContext, ClientAdapter, SessionEntry } from './adapter.js'
+import { SKILLS } from './skills.js'
 
 // A broken config is wl check's to report; the budget falls back to its default here.
 function readRoot(root: string | null) {
@@ -45,7 +47,35 @@ export function clientStatus(
         : adapter.canReadStore?.(context)
           ? { state: 'not-yet' }
           : { state: 'unreadable' }
+  const skillDirs = [
+    adapter.skillsDir('user', context),
+    ...(context.root ? [adapter.skillsDir('project', context)] : []),
+    ...(adapter.extraSkillDirs?.(context) ?? []),
+  ]
+  const stray = [...new Set(skillDirs)].flatMap((dir) => {
+    if (!existsSync(dir)) return []
+    return readdirSync(dir)
+      .filter(
+        (name) =>
+          name.startsWith('wl-') &&
+          !Object.hasOwn(SKILLS, name) &&
+          existsSync(join(dir, name, 'SKILL.md')),
+      )
+      .map((name) => ({
+        name: 'stray skill',
+        ok: false,
+        detail: `${join(dir, name)}: move this folder aside, then run wl doctor ${adapter.id} again.`,
+      }))
+  })
+  const prompt = planPrompt(adapter, 'trim-task-titles', true, true, '')
+  const skill = SKILLS['wl-plan']?.['SKILL.md'] ?? ''
   const findings = [
+    ...stray,
+    {
+      name: 'plan turn prompt',
+      ok: true,
+      detail: `${Buffer.byteLength(prompt)} bytes for a sample queued plan prompt; ${Buffer.byteLength(skill)} bytes for its skill. Client instructions, reference files and model tokenization vary.`,
+    },
     { name: 'invocation', ok: true, detail: invocation },
     {
       name: 'client tool results',

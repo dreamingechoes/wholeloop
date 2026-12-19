@@ -14,6 +14,7 @@ import type { RunEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import { projectRun } from '../state/project.js'
 import { appendEvent, readRun } from '../state/store.js'
+import { syncPlanFile } from './work-files.js'
 
 export type HeadlessStep = Value<typeof headlessStep>
 export const STEP = 'WHOLELOOP_HEADLESS_STEP'
@@ -93,6 +94,7 @@ export function guardHeadless(command: string, args: string[], io: Io) {
   )
   if (command === 'check' && run.history.length >= grant.attempts)
     return ask(`The policy allows ${grant.attempts} attempts.`)
+  if (plan && assigned) syncPlanFile(join(root, assigned), root, run.slug)
 }
 
 export function recordHeadlessRefusal(io: Io, error: CliError) {

@@ -13,7 +13,7 @@ installed and able to call its model. Each run spends that client's quota and is
 Pass `--model <model>` to select the model for each turn. The report names it alongside the
 client version and store. With an explicit model, OpenCode uses the person's configured database
 because provider login and session history share it. Without a model, OpenCode uses a fixture
-database. Claude Code uses its existing sign-in. Credentials stay in the client's store.
+database. Claude Code uses its existing sign-in. Credentials stay in the client's store. OpenCode skills are installed at user scope inside the temporary client configuration directory, separate from the existing credential database. The work files remain in the fixture's main checkout, with local projections for headless turns.
 
 Each scenario copies the task-title project to a temporary repository with a bare local origin,
 a local pull request record and an isolated wholeloop store. The runner sets the shell directory to

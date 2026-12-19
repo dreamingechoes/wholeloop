@@ -3,7 +3,7 @@ import type { HeadlessClient, HeadlessTrace } from '../../src/install/adapter.js
 import { message, object, records, string } from '../headless.js'
 
 export const headless: HeadlessClient = {
-  start({ prompt, session, model, writes }) {
+  start({ prompt, session, model, writes, skills = [] }) {
     return {
       args: [
         '-p',
@@ -25,9 +25,11 @@ export const headless: HeadlessClient = {
               '--tools',
               'Read,Glob,Grep,Edit,Write,Skill,Bash',
               '--allowedTools',
-              ['Bash(wl:*)', ...writes.flatMap((path) => [`Edit(${path})`, `Write(${path})`])].join(
-                ',',
-              ),
+              [
+                'Bash(wl:*)',
+                ...skills.map((name) => `Skill(${name})`),
+                ...writes.flatMap((path) => [`Edit(${path})`, `Write(${path})`]),
+              ].join(','),
             ]
           : []),
         ...(model ? ['--model', model] : []),

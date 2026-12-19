@@ -125,7 +125,8 @@ process.exitCode = code
   git('init', '--quiet', '--template=', '--initial-branch=main')
   git('init', '--quiet', '--template=', '--bare', '--initial-branch=main', origin)
   git('remote', 'add', 'origin', origin)
-  wl('install', client, '--scope', 'project')
+  configureClient(client, project, work, env, model)
+  wl('install', client, '--scope', client === 'opencode' ? 'user' : 'project')
   // Factory tests exercise queue and policy. The native smoke still detects the package script.
   if (compiledCli) {
     mkdirSync(join(project, '.wholeloop'), { recursive: true })
@@ -136,7 +137,6 @@ process.exitCode = code
       }),
     )
   }
-  configureClient(client, project, work, env, model)
   git('add', '-A')
   git('commit', '--quiet', '-m', 'chore: prepare the smoke fixture')
   git('push', '--quiet', '-u', 'origin', 'main')
@@ -204,6 +204,7 @@ function configureClient(
   model?: string,
 ) {
   if (client === 'claude') {
+    mkdirSync(join(project, '.claude'), { recursive: true })
     writeFileSync(
       join(project, '.claude', 'settings.json'),
       JSON.stringify({ permissions: { allow: ['Bash(wl:*)'], deny: ['WebFetch', 'WebSearch'] } }),

@@ -57,6 +57,13 @@ export const opencode: ClientAdapter = {
   invoke: (skill, args) => `@${skill}${args ? ` ${args}` : ''}`,
   skillsDir: (scope, context) =>
     join(scope === 'user' ? configDir(context) : join(projectRoot(context), '.opencode'), 'skills'),
+  extraSkillDirs: (context) => [
+    join(context.home, '.agents', 'skills'),
+    join(context.home, '.claude', 'skills'),
+    ...(context.root
+      ? [join(context.root, '.agents', 'skills'), join(context.root, '.claude', 'skills')]
+      : []),
+  ],
   settingsFile: (scope, context) =>
     scope === 'user'
       ? (customSettings(context) ?? join(configDir(context), 'opencode.json'))

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Emits native records and uses the real CLI so the controller has to observe each recorded step.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { appendFileSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { isAbsolute, join, relative } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 const argv = process.argv.slice(2)
@@ -39,21 +39,6 @@ if (mode === 'client') {
   )
   process.exit(1)
 }
-if (mode === 'permission') {
-  console.log(
-    JSON.stringify({
-      type: 'tool_use',
-      sessionID: session,
-      part: {
-        tool: 'bash',
-        state: { status: 'error', error: 'Permission denied', input: { command: 'git status' } },
-      },
-    }),
-  )
-  await new Promise((resolve) => setTimeout(resolve, 750))
-  appendFileSync(env.WL_TEST_RUN_LOG, 'The fixture continued after a permission refusal.\n')
-  process.exit(0)
-}
 
 const db = new DatabaseSync(env.OPENCODE_DB)
 db.exec(`
@@ -81,6 +66,30 @@ for (const [index, [type, data]] of [
   )
 db.close()
 console.log(JSON.stringify({ type: 'step_finish', sessionID: session }))
+if (
+  mode === 'permission' ||
+  mode === 'compound' ||
+  (mode === 'compound-once' && !prompt.includes('Run each wl command on its own.'))
+) {
+  console.log(
+    JSON.stringify({
+      type: 'tool_use',
+      sessionID: session,
+      part: {
+        tool: 'bash',
+        state: {
+          status: 'error',
+          error: 'Permission denied',
+          input: { command: mode === 'permission' ? 'git status' : 'wl status; wl rules' },
+        },
+      },
+    }),
+  )
+  await new Promise((resolve) => setTimeout(resolve, 750))
+  appendFileSync(env.WL_TEST_RUN_LOG, 'The fixture continued after a permission refusal.\n')
+  process.exit(0)
+}
+
 if (mode === 'idle') process.exit(0)
 const wl = (...args) => execFileSync('wl', args, { env, encoding: 'utf8' })
 const { runs } = JSON.parse(wl('status', '--json'))
@@ -95,6 +104,13 @@ if (mode === 'refusal') {
   const spec =
     /Write only (.+?)\. Run wl plan check/.exec(prompt)?.[1] ??
     join(process.cwd(), '.wholeloop', 'work', slug, 'spec.md')
+  if (isAbsolute(spec) || relative(process.cwd(), realpathSync(join(spec, '..'))).startsWith('..'))
+    throw new Error('Spec outside checkout.')
+  if (
+    run.tracker &&
+    !readFileSync(join(spec, '..', 'issue.md'), 'utf8').includes(run.tracker.title)
+  )
+    throw new Error('Missing local tracker item.')
   const criteria = run.tracker?.body.split('## Acceptance criteria\n').at(1)
   const text = criteria
     ? `# ${run.tracker.title}\n\n## Goal\n${run.tracker.title}.\n\n## Acceptance criteria\n${criteria}\n\n## Checks\nnpm test\n\n## Open questions\n`
@@ -108,6 +124,10 @@ if (mode === 'refusal') {
     throw new Error('Expected the person’s exact reply.')
   wl('plan', 'approve', slug)
 } else if (step === 'build') {
+  const path = join('.wholeloop', 'work', slug, 'spec.md')
+  if (relative(process.cwd(), realpathSync(path)).startsWith('..'))
+    throw new Error('Build spec outside checkout.')
+  readFileSync(path, 'utf8')
   if (resumed) {
     if (prompt !== 'I approve the checked result.')
       throw new Error('Expected the person’s exact result approval.')

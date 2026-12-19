@@ -769,14 +769,14 @@ Only your explicit `--comment` grant can allow one tracker comment per item at i
 
 Use `wl run <slug>` to continue a change, or `wl run --idea "<text>" --type fix` to
 start one. Set `run-client` and `run-model` with `wl config set`, or select them for
-one run with `--client` and `--model`. Headless builds use their own worktree. A
+one run with `--client` and `--model`. Headless plans and builds use their own worktree. The turn reads its spec and tracker item at relative paths in that checkout, with the main work folder synchronized by `wl`. A
 planned endpoint requires an approved spec and a built endpoint requires a checked
 commit. With an initiative, the run selects a slice whose prerequisites are recorded.
 
 Each turn works on one step. The run reads its records to choose the next step.
 It stops at the endpoint, on a refusal or a question, when a limit is reached, or
 when the client fails or times out. The report lists each step, the recorded
-decisions with their evidence, wall time and recorded output tokens. `wl status`
+decisions with their evidence, wall time, first-reply input tokens when recorded, and output tokens. `wl doctor <client>` shows the sample plan prompt and skill sizes and flags obsolete `wl-` skills. Headless skill permissions list the shipped names. A refused compound `wl` command gets one fresh turn with a correction to use plain commands; another refusal stops the run. `wl status`
 shows the active or stopped run. An unavailable token cost stops further work.
 
 Answer a stopped plan or build from your own terminal with `wl run <slug> --reply "<answer>"`.

@@ -25,6 +25,8 @@ export interface HeadlessRequest {
   /** Absolute paths within the step's workspace. Omitted for the supervised smoke turns. */
   writes?: string[]
   cwd?: string
+  /** Names shipped by the installed version, used to scope native skill calls. */
+  skills?: string[]
   /** Files from the run's common work folder that the current checkout needs to read. */
   reads?: string[]
   /** Directories outside the workspace the skills read from, such as their references. */
@@ -43,6 +45,8 @@ export interface ClientAdapter {
   /** The prompt a person types to invoke a shared skill, with its argument text (#193). */
   invoke(skill: string, args: string): string
   skillsDir(scope: Scope, context: AdapterContext): string
+  /** Shared skill directories a client also discovers outside its install location. */
+  extraSkillDirs?(context: AdapterContext): string[]
   settingsFile(scope: Scope, context: AdapterContext): string
   /** Other local files that can hold the rule for the same scope (#236). */
   settingsFiles?(scope: Scope, context: AdapterContext): string[]

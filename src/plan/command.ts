@@ -35,6 +35,7 @@ import {
   rulesPayload,
 } from '../rules/inventory.js'
 import { requireHeadlessReply } from '../run/guard.js'
+import { syncPlanFile } from '../run/work-files.js'
 import { count } from '../shared/count.js'
 import { changedFiles, remoteUrl } from '../shared/git.js'
 import { heardReply, requireReply, UNHEARD_LINE } from '../shared/heard.js'
@@ -991,6 +992,8 @@ async function approve(args: string[], io: Io): Promise<number> {
     approved: new Date().toISOString().slice(0, 10),
   })
   writeFileSync(file, approvedText)
+  if (io.env[HEADLESS] && run.planningWorktree)
+    syncPlanFile(root, join(root, run.planningWorktree), slug)
   // Only the first approval closes the plan step; a revision is not measured against it.
   const first = run.phase === 'planning'
   const approval = (spent: number | null, split: Split = null): NewEvent => ({

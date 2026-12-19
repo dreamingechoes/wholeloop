@@ -118,7 +118,7 @@ it('requires a grant, stops for a spec reply and reaches the configured draft fr
       stop: { reason: 'endpoint' },
       pullRequest: expect.stringContaining('fixture'),
       turns: [
-        { step: 'plan', tokens: 4, recorded: ['plan.checked'] },
+        { step: 'plan', tokens: 4, inputTokens: 5, recorded: ['plan.checked'] },
         { step: 'plan', tokens: 4, recorded: ['plan.approved'] },
         { step: 'build', tokens: 4, recorded: expect.arrayContaining(['check.recorded']) },
         { step: 'build', tokens: 4, recorded: ['build.committed'] },
@@ -194,3 +194,23 @@ it('counts prior runs even when they stopped without a delegated decision', asyn
   const next = await f.invoke(['run', '--idea', slug, '--type', 'fix'])
   expect(next).toMatchObject({ code: 3, result: { message: 'The daily run limit is 1.' } })
 })
+
+it.each(['compound', 'compound-once'])(
+  'corrects %s once without widening permissions',
+  async (mode) => {
+    const f = fixture()
+    await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.01'])
+    const result = await f.invoke(idea, { WL_TEST_RUN_MODE: mode })
+    expect(result.result.turns, JSON.stringify(result.result)).toHaveLength(2)
+    const turns = readFileSync(f.log, 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+    expect(turns[1].prompt).toContain('Run each wl command on its own.')
+    expect(turns[1].argv).not.toContain('--session')
+    expect(turns[1].config).toBe(turns[0].config)
+    expect(result.result.stop.message).toContain(
+      mode === 'compound' ? 'second compound wl command' : 'approval',
+    )
+  },
+)

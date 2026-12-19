@@ -4,7 +4,7 @@ import type { HeadlessClient, HeadlessTrace } from '../../src/install/adapter.js
 import { message, object, records, string } from '../headless.js'
 
 export const headless: HeadlessClient = {
-  start({ prompt, session, model, writes, reads = [], readDirs = [], cwd }) {
+  start({ prompt, session, model, writes, reads = [], readDirs = [], cwd, skills = [] }) {
     const editable = writes?.map((path) =>
       cwd && !relative(cwd, path).startsWith('../') ? relative(cwd, path) : path,
     )
@@ -32,7 +32,7 @@ export const headless: HeadlessClient = {
                     resource: '*',
                     effect: 'allow',
                   })),
-                  { action: 'skill', resource: 'wl-*', effect: 'allow' },
+                  ...skills.map((resource) => ({ action: 'skill', resource, effect: 'allow' })),
                   { action: 'shell', resource: 'wl *', effect: 'allow' },
                   ...[
                     ...new Set(
