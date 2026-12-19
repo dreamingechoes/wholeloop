@@ -276,16 +276,23 @@ it('binds a first approval and a revised approval to the last document shown', a
   expect(p.last()).toMatchObject({ type: 'plan.approved', heard: 'yes' })
 })
 
-it('accepts a reply for a different decision until the session asks again', async () => {
+it('accepts a reply for every decision until the session asks again', async () => {
   const p = await at('approve')
   const start = p.last()
   if (!start) throw new Error('Expected the recorded plan.')
   const tick = (offset: number) => new Date(Date.parse(start.at) + offset).toISOString()
-  const approval = { ...start, type: 'plan.approved', hash: 'shown', at: tick(200) } as const
+  const approval = {
+    ...start,
+    type: 'plan.approved',
+    hash: 'shown',
+    at: tick(200),
+    replyAt: tick(100),
+    session: { client: 'claude', id: SESSION },
+  } as const
   const events = [start, approval]
   p.speak([{ ...asked, message: { content: 'Approve the plan and widen the flag.' } }], tick(100))
   expect(personSpoke(events, p.repo, p.session, 'rollout.updated')).toBe('yes')
-  expect(personSpoke(events, p.repo, p.session, 'plan.approved')).toBe('no')
+  expect(personSpoke(events, p.repo, p.session, 'plan.approved')).toBe('yes')
   p.speak(
     [
       {
@@ -298,6 +305,78 @@ it('accepts a reply for a different decision until the session asks again', asyn
   expect(personSpoke(events, p.repo, p.session, 'rollout.updated')).toBe('no')
   p.speak(TURNS['a written message'], tick(400))
   expect(personSpoke(events, p.repo, p.session, 'rollout.updated')).toBe('yes')
+})
+
+it.each([
+  ['criterion.confirmed', 'criterion.confirmed', 'metric.read', 'rollout.updated'],
+  ['metric.read', 'criterion.confirmed', 'learn.recorded', 'criterion.confirmed'],
+  ['rollout.updated', 'metric.read', 'criterion.confirmed', 'criterion.confirmed'],
+  ['frame.decided', 'criterion.confirmed', 'metric.read', 'plan.approved'],
+] as const)('keeps one reply through %j, %j, %j, %j', (...kinds) => {
+  const repo = tempDir()
+  const home = tempDir()
+  const folder = join(home, 'projects', projectFolder(repo))
+  mkdirSync(folder, { recursive: true })
+  const stamp = (second: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString()
+  writeFileSync(join(folder, `${SESSION}.jsonl`), JSON.stringify({ ...asked, timestamp: stamp(2) }))
+  const env = { CLAUDE_CONFIG_DIR: home, CLAUDE_CODE_SESSION_ID: SESSION }
+  const record = (event: NewEvent, second: number): RunEvent => ({
+    ...event,
+    schema: 'wholeloop/event@1',
+    repo,
+    run: 'change',
+    at: stamp(second),
+  })
+  const events = [
+    record(
+      { type: 'plan.started', slug: SLUG, workType: 'fix', idea: 'Trim titles', issue: null },
+      1,
+    ),
+  ]
+  const facts = {
+    'criterion.confirmed': {
+      type: 'criterion.confirmed',
+      confirmation: {
+        criterion: 'Layout',
+        met: true,
+        note: 'Checked.',
+        evidence: 'checked by the person',
+        heard: 'yes',
+      },
+    },
+    'metric.read': {
+      type: 'metric.read',
+      report: {
+        metric: 'errors',
+        when: 'current',
+        value: 1,
+        target: 'at most 5',
+        state: 'value',
+        channel: 'person',
+        evidence: 'declared by the person',
+        baseline: null,
+        change: null,
+        met: true,
+      },
+    },
+    'rollout.updated': {
+      type: 'rollout.updated',
+      rollout: startingRollout('flag.checkout'),
+      heard: 'yes',
+    },
+    'learn.recorded': { type: 'learn.recorded', decision: 'keep', success: [], heard: 'yes' },
+    'frame.decided': { type: 'frame.decided', decision: 'go', note: 'Continue.', heard: 'yes' },
+    'plan.approved': { type: 'plan.approved', hash: 'shown', heard: 'yes' },
+  } as const satisfies Record<string, NewEvent>
+  for (const [index, kind] of kinds.entries()) {
+    expect(personSpoke(events, repo, env)).toBe('yes')
+    events.push({
+      ...record(facts[kind], index + 3),
+      replyAt: stamp(2),
+      session: { client: 'claude', id: SESSION },
+    } as RunEvent)
+  }
+  expect(personSpoke(events, repo, env)).toBe('yes')
 })
 
 describe('a second decision', () => {

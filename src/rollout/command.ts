@@ -21,7 +21,8 @@ import {
   observationChange,
   rolloutObservation,
 } from '../shared/decision-state.js'
-import { requireHeard } from '../shared/heard.js'
+import { heardReply, requireReply } from '../shared/heard.js'
+import { inputState, priorInputs } from '../shared/reply-inputs.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, newRunId, readRun } from '../state/store.js'
 import { proposeFlagBinding } from './binding-proposal.js'
@@ -255,11 +256,11 @@ export const rolloutCommand: Command = {
         EXIT.refused,
         `run wl rollout ${run.slug}.`,
       )
-    const heard =
-      decision || values.sent || decline
-        ? requireHeard(history, root, io.env, 'rollout.updated')
-        : null
+    const hearing = decision || values.sent || decline ? requireReply(history, root, io.env) : null
+    const heard = hearing?.heard
+    const reply = hearing?.reply ?? heardReply(history, root, io.env)
     let evidence = rolloutObservation(state)
+    let readInputs: ReturnType<typeof inputState> = {}
 
     const record = (next: RolloutState, decided = false) => {
       const current = readRun(store, run.id).filter(({ type }) => type === 'rollout.updated').length
@@ -272,7 +273,13 @@ export const rolloutCommand: Command = {
       appendEvent(store, run.id, root, {
         type: 'rollout.updated',
         rollout: next,
-        ...(decided && heard ? { heard, decisionState: decisionFingerprint(evidence) } : {}),
+        ...(decided && heard
+          ? {
+              heard,
+              decisionState: decisionFingerprint(evidence),
+              ...(reply ? { replyAt: reply.at } : {}),
+            }
+          : readInputs),
       })
       writeReleaseSection(
         store,
@@ -307,9 +314,12 @@ export const rolloutCommand: Command = {
       record(next, Boolean(heard))
       return show(next)
     }
-    const verifyReading = (seen: RolloutState) => {
+    const verifyReading = (
+      seen: RolloutState,
+      adjusted?: ReturnType<typeof rolloutObservation>,
+    ) => {
       const observed = rolloutObservation(seen)
-      const changed = run.rollout && observationChange(evidence, observed)
+      const changed = run.rollout && observationChange(evidence, adjusted ?? observed)
       if (heard === 'yes' && changed) {
         record(seen)
         throw new CliError(
@@ -531,8 +541,33 @@ export const rolloutCommand: Command = {
       state.steps,
     )
     const seen = { ...known, step, exposure, criteria }
+    const anchor = [...history].reverse().find((event) => event.type === 'rollout.updated')
+    const prior = priorInputs(
+      history,
+      anchor,
+      reply,
+      metrics,
+      run.confirmations,
+      rolloutPersonPeriod(run),
+    )
+    const adjusted = prior.adjusted
+      ? rolloutObservation({
+          ...seen,
+          due: rolloutDue(seen, next),
+          criteria: criteriaFor(
+            rollout,
+            step,
+            next,
+            prior.metrics,
+            measurements,
+            prior.confirmations,
+            state.steps,
+          ),
+        })
+      : undefined
+    readInputs = inputState(reply, evidence, adjusted)
     if (decision === 'widen' && note) {
-      verifyReading({ ...seen, due: rolloutDue(seen, next) })
+      verifyReading({ ...seen, due: rolloutDue(seen, next) }, adjusted)
       const target = next === null ? undefined : rollout.steps[next - 1]
       const failed = preventsWidening(criteria)
       if (!target || exposure.percent === null || failed.length) {

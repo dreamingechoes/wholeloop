@@ -28,7 +28,8 @@ import {
   learnObservation,
   observationChange,
 } from '../shared/decision-state.js'
-import { requireHeard, UNHEARD_LINE } from '../shared/heard.js'
+import { heardReply, requireReply, UNHEARD_LINE } from '../shared/heard.js'
+import { inputState, priorInputs } from '../shared/reply-inputs.js'
 import { followNext } from '../state/next.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRun, readRunFile } from '../state/store.js'
@@ -37,7 +38,7 @@ import { activeWindow } from './checkpoints.js'
 import { planAfter, prepareFlagRemoval, rolloutReachedFull } from './follow-up.js'
 import { type CheckpointDecision, impactRows } from './impact.js'
 import { rehearseSuccess } from './rehearse.js'
-import { checkSuccess } from './success.js'
+import { checkSuccess, type SuccessCommandResults } from './success.js'
 
 const USAGE =
   'wl learn <slug> [--no-wait] [--decision continue|keep|iterate|remove] [--note "<why>"] [--json]'
@@ -164,8 +165,10 @@ export const learnCommand: Command = {
         `review the recorded rollout with wl rollout ${run.slug}.`,
       )
     // Checked before the deployment wait and the checks, so a refusal costs nothing (#275).
-    const history = decision ? readRun(store, run.id) : []
-    const heard = decision ? requireHeard(history, root, io.env, 'learn.recorded') : null
+    const history = readRun(store, run.id)
+    const hearing = decision ? requireReply(history, root, io.env) : null
+    const heard = hearing?.heard
+    const reply = hearing?.reply ?? heardReply(history, root, io.env)
     const replaces = decision ? run.learned : null
     const deployment =
       run.merge && !values['no-wait']
@@ -208,20 +211,37 @@ export const learnCommand: Command = {
     const metrics = await readMetrics(context, { when: 'current', cwd: root, env: io.env })
     const spec =
       readRunFile(store, run.id, run.kind === 'initiative' ? 'initiative.md' : 'spec.md') ?? ''
+    const commandResults: SuccessCommandResults = new Map()
+    const options = { cwd: root, env: io.env, timeoutMs: TIMEOUT_MS, commandResults }
     const success = await checkSuccess(spec, {
-      cwd: root,
-      env: io.env,
-      timeoutMs: TIMEOUT_MS,
+      ...options,
       metrics,
       confirmations: run.confirmations,
     })
-    const impact = impactRows(metrics, readPrdFields(parseSpec(spec).sections).metrics)
+    const measurements = readPrdFields(parseSpec(spec).sections).metrics
+    const impact = impactRows(metrics, measurements)
     const observation = learnObservation(impact, success)
-    const lastRead = history.reverse().find((event) => event.type === 'learn.checked')?.observation
-    const changed = lastRead && observationChange(lastRead, observation)
+    const anchor = [...history].reverse().find((event) => event.type === 'learn.checked')
+    const lastRead = anchor?.observation
+    const prior = priorInputs(history, anchor, reply, metrics, run.confirmations)
+    const adjusted = prior.adjusted
+      ? learnObservation(
+          impactRows(prior.metrics, measurements),
+          await checkSuccess(spec, {
+            ...options,
+            metrics: prior.metrics,
+            confirmations: prior.confirmations,
+          }),
+        )
+      : undefined
+    const changed = lastRead && observationChange(lastRead, adjusted ?? observation)
     // Keep the new question in the record even when the decision cannot be taken yet.
     if (!decision || (heard === 'yes' && changed)) {
-      appendEvent(store, run.id, root, { type: 'learn.checked', observation })
+      appendEvent(store, run.id, root, {
+        type: 'learn.checked',
+        observation,
+        ...inputState(reply, lastRead, adjusted),
+      })
       if (decision && changed)
         throw new CliError(
           `The state changed: ${changed}.`,
@@ -238,6 +258,7 @@ export const learnCommand: Command = {
         decisionState: decisionFingerprint(observation),
         ...(deployment ? { deployment } : {}),
         ...(heard ? { heard } : {}),
+        ...(reply ? { replyAt: reply.at } : {}),
       })
     const followUp =
       decision === 'keep'

@@ -14,7 +14,8 @@ import { parseSpec } from '../plan/spec.js'
 import { awaitDeployment, deploymentLine } from '../release/deployment.js'
 import { writeReleaseSection } from '../release/sections.js'
 import { checkpointObservation, decisionFingerprint } from '../shared/decision-state.js'
-import { requireHeard, UNHEARD_LINE } from '../shared/heard.js'
+import { heardReply, requireReply, UNHEARD_LINE } from '../shared/heard.js'
+import { inputState, priorInputs } from '../shared/reply-inputs.js'
 import { followNext } from '../state/next.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRun, readRunFile } from '../state/store.js'
@@ -33,7 +34,7 @@ import {
   checkpointNotes,
   impactRows,
 } from './impact.js'
-import { checkSuccess } from './success.js'
+import { checkSuccess, type SuccessCommandResults } from './success.js'
 
 type Context = ReturnType<typeof loadRun>
 type Options = { json?: boolean; note?: string; 'no-wait'?: boolean }
@@ -102,7 +103,7 @@ async function runCheckpoint(
   const continuing = decision === 'continue'
   const canContinue = Boolean(next && days.some((day) => day > next.day))
   let metrics: Awaited<ReturnType<typeof readMetrics>> = []
-  let heard: ReturnType<typeof requireHeard> | null = null
+  let heard: ReturnType<typeof requireReply>['heard'] | null = null
   const events = readRun(store, run.id)
   const recordedDistance = [...events]
     .reverse()
@@ -119,8 +120,9 @@ async function runCheckpoint(
       .slice(events.length - recordedDistance)
       .some(
         (event) =>
-          (event.type === 'metric.read' || event.type === 'metric.tool-read') &&
-          event.period === key,
+          event.type === 'criterion.confirmed' ||
+          ((event.type === 'metric.read' || event.type === 'metric.tool-read') &&
+            event.period === key),
       )
   let deployment: Awaited<ReturnType<typeof awaitDeployment>> | null = null
   if (
@@ -150,25 +152,46 @@ async function runCheckpoint(
       ? readPrdFields(parseSpec(readRunFile(store, run.partOf.run, 'initiative.md') ?? '').sections)
           .metrics
       : []
+    const commandResults: SuccessCommandResults = new Map()
+    const checks = { cwd: root, env: io.env, timeoutMs: TIMEOUT_MS, commandResults }
     const success = await checkSuccess(text, {
-      cwd: root,
-      env: io.env,
-      timeoutMs: TIMEOUT_MS,
+      ...checks,
       metrics,
       confirmations: run.confirmations,
     })
+    const measurements = [...parent, ...plan.metrics]
+    const before = checkpoint && checkpointObservation(checkpoint)
+    const anchorEvent =
+      recordedDistance >= 0 ? events[events.length - 1 - recordedDistance] : undefined
+    const reply = heardReply(events, root, io.env)
+    const prior = priorInputs(events, anchorEvent, reply, metrics, run.confirmations, key)
     checkpoint = {
       day: next.day,
       due: next.due,
       anchor,
       window,
-      impact: impactRows(metrics, [...parent, ...plan.metrics]),
+      impact: impactRows(metrics, measurements),
       success,
       recordedAt: new Date().toISOString(),
       decision: null,
       note: null,
     }
-    appendEvent(store, run.id, root, { type: 'learn.checkpoint', checkpoint })
+    const adjusted = prior.adjusted
+      ? checkpointObservation({
+          ...checkpoint,
+          impact: impactRows(prior.metrics, measurements),
+          success: await checkSuccess(text, {
+            ...checks,
+            metrics: prior.metrics,
+            confirmations: prior.confirmations,
+          }),
+        })
+      : undefined
+    appendEvent(store, run.id, root, {
+      type: 'learn.checkpoint',
+      checkpoint,
+      ...inputState(reply, before, adjusted),
+    })
   }
   if (checkpoint && decision && (completed || recordedDistance >= 0)) {
     if (continuing && !canContinue)
@@ -177,10 +200,17 @@ async function runCheckpoint(
         EXIT.refused,
         'ask the person whether to keep, iterate or remove.',
       )
-    heard = requireHeard(readRun(store, run.id), root, io.env, 'learn.recorded')
+    const hearing = requireReply(readRun(store, run.id), root, io.env)
+    heard = hearing.heard
+    const reply = hearing.reply
     const decisionState = decisionFingerprint(checkpointObservation(checkpoint))
     checkpoint = { ...checkpoint, decision, note: options.note ?? null }
-    appendEvent(store, run.id, root, { type: 'learn.checkpoint', checkpoint, decisionState })
+    appendEvent(store, run.id, root, {
+      type: 'learn.checkpoint',
+      checkpoint,
+      decisionState,
+      ...(reply ? { replyAt: reply.at } : {}),
+    })
     if (!continuing)
       appendEvent(store, run.id, root, {
         type: 'learn.recorded',
@@ -189,6 +219,7 @@ async function runCheckpoint(
         success: checkpoint.success,
         heard,
         decisionState,
+        ...(reply ? { replyAt: reply.at } : {}),
       })
   }
   if (!checkpoint)

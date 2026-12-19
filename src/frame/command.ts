@@ -16,7 +16,7 @@ import { slugProblem } from '../plan/naming.js'
 import { problemPath, workDir } from '../plan/workspace.js'
 import { guidanceFile } from '../rules/inventory.js'
 import { remoteUrl } from '../shared/git.js'
-import { requireHeard, UNHEARD_LINE } from '../shared/heard.js'
+import { requireReply, UNHEARD_LINE } from '../shared/heard.js'
 import type { FrameDecision } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import { findRun } from '../state/runs.js'
@@ -140,9 +140,15 @@ function decide(args: string[], io: Io): number {
       `fix each item in the problem, show the person what changed, then run wl frame decide ${slug} ${decision} --note "<why>".`,
     )
   const chosen = decision as FrameDecision
-  const heard = requireHeard(readRun(store, run.id), root, io.env, 'frame.decided')
+  const { heard, reply } = requireReply(readRun(store, run.id), root, io.env)
   const replaces = run.frame ?? null
-  appendEvent(store, run.id, root, { type: 'frame.decided', decision: chosen, note, heard })
+  appendEvent(store, run.id, root, {
+    type: 'frame.decided',
+    decision: chosen,
+    note,
+    heard,
+    ...(reply ? { replyAt: reply.at } : {}),
+  })
   // The store keeps the frame the decision was taken on, as it keeps an approved spec.
   writeRunFile(store, run.id, 'problem.md', text)
   const plan = skillInvoker(io.env, root)('wl-plan', `--from ${slug} <idea>`)

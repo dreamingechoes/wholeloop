@@ -227,6 +227,9 @@
         "type": {
           "const": "frame.decided"
         },
+        "replyAt": {
+          "type": "string"
+        },
         "decision": {
           "enum": ["go", "hold", "drop"]
         },
@@ -473,6 +476,9 @@
         },
         "type": {
           "const": "plan.approved"
+        },
+        "replyAt": {
+          "type": "string"
         },
         "policy": {
           "type": "object",
@@ -2107,6 +2113,9 @@
           },
           "required": ["criterion", "note", "met", "evidence", "heard"],
           "additionalProperties": false
+        },
+        "replyAt": {
+          "type": "string"
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "confirmation"],
@@ -2158,6 +2167,15 @@
             "required": ["name", "value"],
             "additionalProperties": false
           }
+        },
+        "replyAt": {
+          "type": "string"
+        },
+        "inputState": {
+          "type": "string"
+        },
+        "inputChange": {
+          "type": "string"
         }
       },
       "required": ["schema", "at", "run", "repo", "type"],
@@ -2419,6 +2437,15 @@
           "additionalProperties": false
         },
         "decisionState": {
+          "type": "string"
+        },
+        "replyAt": {
+          "type": "string"
+        },
+        "inputState": {
+          "type": "string"
+        },
+        "inputChange": {
           "type": "string"
         }
       },
@@ -3051,6 +3078,15 @@
         },
         "decisionState": {
           "type": "string"
+        },
+        "replyAt": {
+          "type": "string"
+        },
+        "inputState": {
+          "type": "string"
+        },
+        "inputChange": {
+          "type": "string"
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "rollout"],
@@ -3290,6 +3326,9 @@
           "additionalProperties": false
         },
         "period": {
+          "type": "string"
+        },
+        "replyAt": {
           "type": "string"
         }
       },
@@ -3883,6 +3922,9 @@
         },
         "type": {
           "const": "learn.recorded"
+        },
+        "replyAt": {
+          "type": "string"
         },
         "decisionState": {
           "type": "string"

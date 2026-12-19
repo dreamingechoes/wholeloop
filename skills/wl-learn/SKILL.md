@@ -43,7 +43,8 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
    `wl learn <slug> --decision <decision> --note "<their reason>"`
 
    Use a printed choice the person gave: a cancelled or empty answer is not a decision. `wl` refuses a decision the person has not given since they were asked; then ask in your reply and wait.
-   Read the impact again if needed. The same evidence keeps the answer, and changed evidence calls for a fresh one.
+   Record all the checks and readings from the person's reply before the decision in this turn.
+   Read the impact again if needed. Their own inputs keep the answer valid; other changed evidence calls for a fresh one.
 
    When it prints `Next: wl next, and follow it now.`, run `wl next`. Whenever `wl next` prints
    `Follow it now.`, do what its first command names in this turn, such as planning the next slice

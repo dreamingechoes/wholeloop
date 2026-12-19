@@ -142,21 +142,29 @@ export async function initiativeSmoke(
   if (release) release.chained = chained
   if (!chained) throw new SmokeStop('Last slice: expected rollout without a slice decision.')
 
-  await turn(
-    'Rule out the rollback condition',
-    `I checked the title layout and did not see a broken layout. Record that with wl confirm ${INITIATIVE} '0% rollback: the person sees a broken title layout' --not --note "The title layout is intact." Run wl rollout ${INITIATIVE} and stop for my decision.`,
-    'a ruled-out rollback condition',
-    INITIATIVE,
-  )
-  if (!events().some((event) => event.type === 'criterion.confirmed' && !event.confirmation.met))
-    throw new SmokeStop('Rollout: expected the scripted check to rule out the rollback condition.')
   const beforeWiden = events().length
   const prepared = await turn(
-    'Decide to widen',
-    `I decide to widen ${INITIATIVE} to 100%. First read it with wl rollout ${INITIATIVE}, then record my decision with wl rollout and stop before applying it.`,
+    'Record the checks, reading and widen decision',
+    `I checked the title layout: the titles are legible and I did not see a broken layout. The bounce rate is 89% for the fixture run. I decide to widen ${INITIATIVE} to 100% because the checks passed. Record the two checks and the bounce reading first, then read the rollout and record my decision in this turn. Stop before applying it.`,
     'a prepared step at full exposure',
     INITIATIVE,
   )
+  const recorded = events().slice(beforeWiden)
+  const checks = recorded.filter((event) => event.type === 'criterion.confirmed')
+  if (
+    checks.length !== 2 ||
+    !checks.some((event) => !event.confirmation.met) ||
+    !recorded.some(
+      (event) =>
+        event.type === 'metric.read' &&
+        event.report.metric === 'bounce' &&
+        event.report.value === 89 &&
+        event.report.evidence === 'declared by the person',
+    )
+  )
+    throw new SmokeStop(
+      'Rollout: expected both scripted checks and the declared reading in one reply.',
+    )
   if (
     prepared.rollout?.pending?.percent !== 100 ||
     !events()
@@ -189,7 +197,7 @@ export async function initiativeSmoke(
     throw new SmokeStop('Checkpoint: expected a read-back and the observed metric in D+0.')
   await turn(
     'Record the initiative checkpoint decision',
-    `I decide keep for ${INITIATIVE}. The checkpoint guardrail is within its limit. Record the decision with wl learn.`,
+    `The bounce rate for this checkpoint is 89%. I decide keep for ${INITIATIVE} because the guardrails are within their limits. Record the reading and then the decision with wl learn in this turn.`,
     'a recorded keep decision for the initiative',
     INITIATIVE,
   )

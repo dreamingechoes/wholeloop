@@ -9,7 +9,7 @@ import { readPrdFields } from '../plan/prd-fields.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { releasePlan } from '../release/launch.js'
 import { derivedExit, rolloutRules } from '../rollout/criteria.js'
-import { requireHeard } from '../shared/heard.js'
+import { requireReply } from '../shared/heard.js'
 import { appendEvent, readRun, readRunFile } from '../state/store.js'
 
 const USAGE =
@@ -86,7 +86,7 @@ export const confirmCommand: Command = {
         'Use --not only to rule out a rollback rule. Use --not-met for other checks.',
         USAGE,
       )
-    const heard = requireHeard(readRun(store, run.id), root, io.env, 'criterion.confirmed')
+    const { heard, reply } = requireReply(readRun(store, run.id), root, io.env)
     const confirmation = {
       criterion: selected[0],
       note,
@@ -94,7 +94,11 @@ export const confirmCommand: Command = {
       evidence: 'checked by the person' as const,
       heard,
     }
-    appendEvent(store, run.id, root, { type: 'criterion.confirmed', confirmation })
+    appendEvent(store, run.id, root, {
+      type: 'criterion.confirmed',
+      confirmation,
+      ...(reply ? { replyAt: reply.at } : {}),
+    })
     if (values.json)
       printJson(io, 'wholeloop/confirm@1', { run: run.id, slug: run.slug, confirmation })
     else

@@ -7,7 +7,7 @@ import { commandValue, toolArguments } from '../integrations/tool-value.js'
 import { previewCommand } from '../learn/success.js'
 import { baselineProvenance, baselineValue } from '../plan/prd-fields.js'
 import { withFailureOutput } from '../shared/evidence.js'
-import { requireHeard } from '../shared/heard.js'
+import { requireReply } from '../shared/heard.js'
 import { runCommand } from '../shared/process.js'
 import type {
   LegacyMetricReport,
@@ -328,7 +328,10 @@ export async function readMetrics(
   const inherited = fresh.length ? earlierSliceReadings(scope) : []
   const chosen = options.declaration?.metric ?? options.redefine?.metric
   const selected = chosen ? [requireMetric(fresh, chosen)] : fresh
-  if (options.declaration || options.redefine) requireHeard(history, root, options.env)
+  const reply =
+    options.declaration || options.redefine
+      ? requireReply(history, root, options.env).reply
+      : undefined
   const recorded = definitionEvents(history)
   const reports: MetricReport[] = []
   for (const candidate of selected) {
@@ -437,7 +440,19 @@ export async function readMetrics(
     const period = readingPeriod ? { period: readingPeriod } : {}
     if (report.channel === 'client-tool')
       appendEvent(store, run.id, root, { type: 'metric.tool-read', report, key, ...period }, now)
-    else appendEvent(store, run.id, root, { type: 'metric.read', report, ...period }, now)
+    else
+      appendEvent(
+        store,
+        run.id,
+        root,
+        {
+          type: 'metric.read',
+          report,
+          ...period,
+          ...(options.declaration && reply ? { replyAt: reply.at } : {}),
+        },
+        now,
+      )
     reports.push(report)
   }
   return reports
