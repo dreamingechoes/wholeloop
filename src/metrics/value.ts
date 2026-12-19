@@ -4,7 +4,8 @@ export interface MetricValue {
   unit?: string
 }
 export interface Target extends MetricValue {
-  direction: 'at most' | 'at least' | 'down' | 'up'
+  // over: strictly more than the limit, the trigger form a rollback rule uses.
+  direction: 'at most' | 'at least' | 'down' | 'up' | 'over'
 }
 
 export function metricValue(line: string): MetricValue | null {
@@ -54,7 +55,9 @@ export function meetsTarget(current: MaybeValue, baseline: MaybeValue | null, ta
       ? null
       : target.direction === 'at most'
         ? Number(change.toPrecision(14)) <= target.value
-        : Number(change.toPrecision(14)) >= target.value
+        : target.direction === 'over'
+          ? Number(change.toPrecision(14)) > target.value
+          : Number(change.toPrecision(14)) >= target.value
   }
   if (target.direction === 'at most' || target.direction === 'at least') {
     if (target.unit && target.unit !== current.unit) return null
@@ -70,6 +73,8 @@ export function meetsTarget(current: MaybeValue, baseline: MaybeValue | null, ta
 
 // A cap relative to baseline is different from a target that requires growth.
 export function baselineLimit(text: string): Target | null {
+  const over = /^(?:over|above) baseline\s*\(?\+(\d+(?:\.\d+)?)%\)?$/i.exec(text.trim())
+  if (over?.[1]) return { direction: 'over', value: Number(over[1]), unit: '%' }
   const match =
     /^(at most|at least) (?:baseline\s*(?:\(([+-]\d+(?:\.\d+)?)%\)|([+-]\d+(?:\.\d+)?)%)|([+-]\d+(?:\.\d+)?)% (?:over baseline|relative))$/i.exec(
       text.trim(),
