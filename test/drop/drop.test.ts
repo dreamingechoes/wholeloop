@@ -87,7 +87,7 @@ describe('wl drop', () => {
   it('prints only what remains, leaving the worktree and both branches in place', async () => {
     const { io, repo, store } = fixture([{ ...build, worktree: WORKTREE }, commit, opened])
     const remote = tempDir('wl-drop-origin-')
-    sh(remote, 'git', ['init', '--quiet', '--bare'])
+    sh(remote, 'git', ['init', '--quiet', '--bare', '--initial-branch=main'])
     sh(repo, 'git', ['remote', 'add', 'origin', remote])
     sh(repo, 'git', ['worktree', 'add', '--quiet', '-b', BRANCH, WORKTREE])
     sh(repo, 'git', ['push', '--quiet', 'origin', BRANCH])

@@ -17,10 +17,21 @@ export default defineConfig({
     environment: 'node',
     globalSetup: ['test/helpers/setup-build.ts'],
     env: {
-      // Temporary repositories must not depend on the developer's commit signing setup.
-      GIT_CONFIG_COUNT: '1',
+      // Fixtures copy entire git directories. Background maintenance can change a lock or object
+      // directory during a copy, and a runner's config must not choose signing or branch names.
+      GIT_AUTHOR_NAME: 'Test',
+      GIT_AUTHOR_EMAIL: 'test@example.invalid',
+      GIT_COMMITTER_NAME: 'Test',
+      GIT_COMMITTER_EMAIL: 'test@example.invalid',
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_CONFIG_COUNT: '3',
       GIT_CONFIG_KEY_0: 'commit.gpgsign',
       GIT_CONFIG_VALUE_0: 'false',
+      GIT_CONFIG_KEY_1: 'maintenance.auto',
+      GIT_CONFIG_VALUE_1: 'false',
+      GIT_CONFIG_KEY_2: 'gc.auto',
+      GIT_CONFIG_VALUE_2: '0',
       // Run from inside a client, the tests would otherwise read that client's live session, and a
       // person's decision would be checked against it (#275). Tests that need a session set one.
       CLAUDE_CODE_SESSION_ID: '',

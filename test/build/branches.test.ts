@@ -63,7 +63,7 @@ describe('a branch an earlier run left behind', () => {
     const { repo, io, plan } = await repository()
     const remote = join(tempDir('wl-remote-'), 'origin.git')
     mkdirSync(remote)
-    sh(remote, 'git', ['init', '--quiet', '--bare'])
+    sh(remote, 'git', ['init', '--quiet', '--bare', '--initial-branch=main'])
     sh(repo, 'git', ['remote', 'add', 'origin', remote])
     sh(repo, 'git', ['push', '-q', 'origin', `main:${BRANCH}`])
     sh(repo, 'git', ['fetch', '-q', 'origin'])

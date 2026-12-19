@@ -184,7 +184,7 @@ it('lists each rule and uses it from plan through release', async () => {
   git(repo, 'git', ['commit', '-m', 'Register the fixture hook'])
   git(repo, 'git', ['config', 'core.hooksPath', '.hooks'])
   const remote = join(dir, 'origin.git')
-  git(dir, 'git', ['init', '--bare', remote])
+  git(dir, 'git', ['init', '--bare', '--initial-branch=main', remote])
   git(repo, 'git', ['remote', 'add', 'origin', remote])
   git(repo, 'git', ['push', '-u', 'origin', 'main'])
   const gh = fakeGh()

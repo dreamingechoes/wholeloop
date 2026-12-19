@@ -340,7 +340,7 @@ beforeAll(async () => {
   })
   const remote = join(tempDir('wl-json-remote-'), 'origin.git')
   mkdirSync(remote)
-  gitRun(remote, 'git', ['init', '--quiet', '--bare'])
+  gitRun(remote, 'git', ['init', '--quiet', '--bare', '--initial-branch=main'])
   gitRun(repo, 'git', ['remote', 'add', 'origin', remote])
   const gh = fakeGh()
   const env = isolatedClientEnv()

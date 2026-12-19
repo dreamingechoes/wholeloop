@@ -28,7 +28,7 @@ async function prepareApproved(extra: Record<string, string> = {}) {
   })
   const remote = join(tempDir('wl-remote-'), 'origin.git')
   mkdirSync(remote)
-  sh(remote, 'git', ['init', '--quiet', '--template=', '--bare'])
+  sh(remote, 'git', ['init', '--quiet', '--template=', '--bare', '--initial-branch=main'])
   sh(repo, 'git', ['remote', 'add', 'origin', remote])
   sh(repo, 'git', ['push', '--quiet', '-u', 'origin', 'main'])
   const store = tempDir()
