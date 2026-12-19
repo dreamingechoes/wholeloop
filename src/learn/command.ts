@@ -37,6 +37,7 @@ import { learnCheckpoint } from './checkpoint-command.js'
 import { activeWindow } from './checkpoints.js'
 import { planAfter, prepareFlagRemoval, rolloutReachedFull } from './follow-up.js'
 import { type CheckpointDecision, impactRows } from './impact.js'
+import { pendingSuccessChecks, requireSuccessChecks, successCheckLines } from './person-checks.js'
 import { rehearseSuccess } from './rehearse.js'
 import { checkSuccess, type SuccessCommandResults } from './success.js'
 
@@ -152,6 +153,10 @@ export const learnCommand: Command = {
         EXIT.refused,
         `run wl learn ${run.slug} to finish this slice.`,
       )
+    const spec =
+      readRunFile(store, run.id, run.kind === 'initiative' ? 'initiative.md' : 'spec.md') ?? ''
+    const pendingChecks = pendingSuccessChecks(spec, run)
+    if (decision && !rolloutOwner) requireSuccessChecks(pendingChecks, values.note)
     const scheduled = rolloutOwner
       ? null
       : learnCheckpoint(context, io, decision as CheckpointDecision | undefined, values)
@@ -209,8 +214,6 @@ export const learnCommand: Command = {
       return EXIT.ok
     }
     const metrics = await readMetrics(context, { when: 'current', cwd: root, env: io.env })
-    const spec =
-      readRunFile(store, run.id, run.kind === 'initiative' ? 'initiative.md' : 'spec.md') ?? ''
     const commandResults: SuccessCommandResults = new Map()
     const options = { cwd: root, env: io.env, timeoutMs: TIMEOUT_MS, commandResults }
     const success = await checkSuccess(spec, {
@@ -283,6 +286,7 @@ export const learnCommand: Command = {
         ...(followUp ? { followUp } : {}),
         ...(follow ? { follow } : {}),
         ...(run.confirmations ? { confirmations: run.confirmations } : {}),
+        ...(pendingChecks.length ? { pendingChecks } : {}),
         ...(run.merge?.confirmed === undefined ? {} : { confirmed: run.merge.confirmed }),
       })
       return EXIT.ok
@@ -317,6 +321,7 @@ export const learnCommand: Command = {
       ...(success.length
         ? formatCriteria(success).map((line) => line.replace(/^Criteria:$/, 'Success:'))
         : ['The spec says nothing about how to tell whether the change succeeded.']),
+      ...successCheckLines(pendingChecks),
       decision
         ? // The note is the person's own words, so it is quoted as given rather than spliced into a sentence.
           [

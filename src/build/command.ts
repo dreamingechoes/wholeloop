@@ -1,7 +1,7 @@
 // wl build start | finish | commit: the build half of the loop (#10). The agent edits files; these
 // commands own the branch, the limits and the commit, and report only recorded results.
 
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { detectOrRefuse } from '../check/command.js'
 import {
@@ -9,7 +9,6 @@ import {
   type Check,
   CONFIG_PATH,
   type Config,
-  configFile,
   readConfig,
   verifyLevel,
   worktreesOn,
@@ -68,16 +67,27 @@ import { type HookName, runCommitHooks } from './hooks.js'
 import { commitMessage, plain } from './message.js'
 import { clearPreparation } from './preparation.js'
 import { REMOVE_USAGE, remove } from './remove.js'
+import {
+  chooseSettings,
+  committedSettings,
+  copySettings,
+  leavesSettingsUncommitted,
+  SETTINGS_CHOICES,
+  type SettingsDecision,
+  verifyChosenSettings,
+  verifyUsedSettings,
+} from './settings-choice.js'
 import { settingsCommitMessage } from './settings-commit.js'
 import { prepareBuildSetup } from './setup.js'
 import { sharedSettings } from './shared-settings.js'
-import { commitTree, workingTree } from './tree.js'
+import { commitTree, treeWithoutSettings, workingTree } from './tree.js'
 import { mergeBase, merging, refuseUnresolved } from './update.js'
 import { openWorktree, type Prepared, prepareWorktreeLinks, worktreePath } from './worktree.js'
 
-const START_USAGE = 'wl build start <slug> [--limit <n>] [--recheck-base] [--update]'
+const START_USAGE =
+  'wl build start <slug> [--limit <n>] [--recheck-base] [--update] [--settings commit|use|leave]'
 const NOTE_USAGE = 'wl build note <slug> "<cause>"'
-const USAGE = `wl build start <slug> [--limit <n>] [--recheck-base] [--update] | wl build finish <slug> | wl build commit <slug> --message "<subject>" [--why "<paragraph>"] [--by policy] | ${NOTE_USAGE} | ${REMOVE_USAGE}`
+const USAGE = `wl build start <slug> [--limit <n>] [--recheck-base] [--update] [--settings commit|use|leave] | wl build finish <slug> | wl build commit <slug> --message "<subject>" [--why "<paragraph>"] [--by policy] | ${NOTE_USAGE} | ${REMOVE_USAGE}`
 /** A note is one line a lesson can quote, not a report. */
 const NOTE_LIMIT = 300
 const DEFAULT_LIMIT = 3
@@ -109,6 +119,7 @@ async function start(args: string[], io: Io): Promise<number> {
       limit: { type: 'string' },
       'recheck-base': { type: 'boolean' },
       update: { type: 'boolean' },
+      settings: { type: 'string' },
       json: { type: 'boolean' },
     },
     USAGE,
@@ -124,7 +135,12 @@ async function start(args: string[], io: Io): Promise<number> {
     run.phase === 'in review' ||
     (run.phase === 'approved' && run.commit !== null)
   requireApprovedSpec(context)
-  const settings = configOrNull(root)
+  const selection = values.settings as (typeof SETTINGS_CHOICES)[number] | undefined
+  if (selection !== undefined && !SETTINGS_CHOICES.includes(selection))
+    throw usageError('--settings takes commit, use or leave.', START_USAGE)
+  const selected = chooseSettings(context, io, selection)
+  const choice = selected?.choice
+  const settings = choice === 'leave' && !run.branch ? committedSettings(root) : configOrNull(root)
   const preferences = repositoryPreferences(root, io.env, settings)
   // A follow-up is new work, so its attempts and its limit start afresh (#83).
   const limit =
@@ -144,10 +160,13 @@ async function start(args: string[], io: Io): Promise<number> {
   const base = run.integrationBase ?? defaultBranch(root)
   // A new build runs in its own worktree unless the repository turned that off; a build already
   // on the person's checkout stays there, and one in a worktree stays in it (#157).
-  if (run.worktree !== null || (!run.branch && worktreesOn(settings))) {
+  if (
+    run.worktree !== null ||
+    (!run.branch && (worktreesOn(settings) || choice === 'use' || choice === 'leave'))
+  ) {
     const started = await startInWorktree(
       context,
-      { branch, base, recheck: values['recheck-base'] === true },
+      { branch, base, recheck: values['recheck-base'] === true, selected },
       io,
     )
     const changedLimit = run.limit !== null && limit !== run.limit
@@ -185,6 +204,7 @@ async function start(args: string[], io: Io): Promise<number> {
       worktree: worktreePath(run.slug),
       prepared: started.prepared,
       recovered,
+      selected,
     })
   }
   const here = currentBranch(root)
@@ -197,7 +217,7 @@ async function start(args: string[], io: Io): Promise<number> {
   // Declaring the checks is setup, not part of the change: when the config is the only pending
   // change, it gets a commit of its own on the build branch instead of riding in the feature.
   const pending = here === branch ? [] : uncommittedPaths(root)
-  const declaresChecks = pending.length === 1 && pending[0] === CONFIG_PATH
+  const declaresChecks = choice === 'commit' && pending.length === 1 && pending[0] === CONFIG_PATH
   if (pending.length && !declaresChecks)
     throw new CliError(
       'There are uncommitted changes.',
@@ -210,6 +230,7 @@ async function start(args: string[], io: Io): Promise<number> {
   const baseCheck = run.branch
     ? null
     : await checkBase(context, checks, io, values['recheck-base'] === true)
+  if (declaresChecks && selected) verifyChosenSettings(root, selected)
   const config = declaresChecks ? prepareConfigCommit(root, checks, run.slug) : null
 
   // Every refusal is above this line. A refused start leaves the branch and the run's events
@@ -257,6 +278,7 @@ async function start(args: string[], io: Io): Promise<number> {
     baseCheck,
     worktree: null,
     prepared: null,
+    selected,
   })
 }
 
@@ -324,7 +346,12 @@ async function startUpdate(
  */
 async function startInWorktree(
   context: RunContext,
-  { branch, base, recheck }: { branch: string; base: string; recheck: boolean },
+  {
+    branch,
+    base,
+    recheck,
+    selected,
+  }: { branch: string; base: string; recheck: boolean; selected?: SettingsDecision },
   io: Io,
 ): Promise<{
   checks: Check[]
@@ -363,8 +390,10 @@ async function startInWorktree(
   const inside: RunContext = { ...context, work }
   try {
     // A worktree made now, new or again for a follow-up, needs what git does not track (#158).
-    const declaresChecks = !run.branch && uncommittedPaths(root).includes(CONFIG_PATH)
-    if (declaresChecks) copyFileSync(configFile(root), configFile(work))
+    const declaresChecks =
+      !run.branch && selected?.choice === 'commit' && uncommittedPaths(root).includes(CONFIG_PATH)
+    if (selected && (declaresChecks || (selected.choice === 'use' && !existed)))
+      copySettings(root, work, selected)
     const configInWorktree = configOrNull(work)
     const links = existed
       ? { linked: [], skipped: [] }
@@ -374,6 +403,7 @@ async function startInWorktree(
     const checks = detectOrRefuse(work).checks
     // A resumed build already checked its base when it started.
     const baseCheck = run.branch ? null : await checkBase(inside, checks, io, recheck)
+    if (declaresChecks && selected) verifyChosenSettings(work, selected)
     const config = declaresChecks ? prepareConfigCommit(work, checks, run.slug) : null
     const configCommit = config ? commitTree(work, config.tree, config.message) : null
     return { checks, configCommit, baseCheck, prepared }
@@ -423,6 +453,7 @@ function reportStart(
     worktree: string | null
     prepared: Prepared | null
     recovered?: boolean
+    selected?: SettingsDecision
   },
 ): number {
   const { context, branch, limit, attemptsUsed, reopening, approvals, verify, checks } = started
@@ -457,6 +488,7 @@ function reportStart(
     ...(started.recovered ? { recovered: true } : {}),
     reopened: reopening,
     configCommit,
+    ...(started.selected ? { settingsDecision: started.selected } : {}),
     ...(shared.length ? { sharedSettings: shared } : {}),
     setup: prepared?.setup ?? null,
     linked: prepared?.linked ?? [],
@@ -478,6 +510,11 @@ function reportStart(
           ? [`Building in ${worktree}/: edit files there; your checkout is not touched.`]
           : []),
         ...(prepared ? preparedLines(prepared) : []),
+        ...(started.selected?.choice === 'use'
+          ? ['Using the chosen settings for checks, leaving them uncommitted.']
+          : started.selected?.choice === 'leave'
+            ? ['Building without the pending settings.']
+            : []),
         ...(configCommit
           ? [
               `Committed ${CONFIG_PATH} on its own as ${configCommit.slice(0, 7)}: ${git(root, ['log', '-1', '--format=%s', configCommit])}.`,
@@ -582,13 +619,16 @@ async function finish(args: string[], io: Io): Promise<number> {
   if (!run.branch || !run.base)
     throw new CliError(`No build for ${run.slug}.`, EXIT.refused, `wl build start ${run.slug}`)
   const last = run.lastCheck
+  verifyUsedSettings(work, run)
   const current = workingTree(work)
   const changedSince = last ? !checkedTree(last, current) : false
   // Before the commit, the change is what wl build commit would commit, new files included,
   // whatever the branch went through. After it, the change is the build commit itself, so a
   // review that comes later, as under the spec approvals level, still sees it (#69).
   const committed = run.phase === 'committed' || run.phase === 'in review' ? run.commit : null
-  const [from, to] = committed ? [`${committed}^`, committed] : ['HEAD', current]
+  const [from, to] = committed
+    ? [`${committed}^`, committed]
+    : ['HEAD', leavesSettingsUncommitted(run) ? treeWithoutSettings(work, current) : current]
   const changes = treeChanges(work, from, to)
   const others = otherCommits(work, run)
   const attention = attentionBetween(work, from, to, readRunFile(store, run.id, 'spec.md') ?? '')
@@ -716,6 +756,7 @@ async function commit(args: string[], io: Io): Promise<number> {
     )
   }
   refuseUnresolved(work, run)
+  verifyUsedSettings(work, run)
   const tree = workingTree(work)
   if (!checkedTree(last, tree))
     throw new CliError(
@@ -730,12 +771,15 @@ async function commit(args: string[], io: Io): Promise<number> {
       : undefined
   const grant =
     delegated || io.env[HEADLESS] ? authorize(context, io, delegated ? 'result' : 'build') : null
+  if (grant && leavesSettingsUncommitted(run))
+    ask('A build using uncommitted settings needs the person to record the commit.')
   if (grant) checkedDiff(context, io, grant, tree)
   const policy = grant && delegated ? proof(grant, 'result', reviewedTree(run, tree)) : undefined
   const audit = { ...(policy ? { policy } : {}), ...(heard ? { heard } : {}) }
   // A merge of the base is committed even when its tree is unchanged: the second parent is what
   // makes the pull request mergeable again (#247).
-  if (!merging(work) && git(work, ['rev-parse', 'HEAD^{tree}']) === tree) {
+  const committedTree = leavesSettingsUncommitted(run) ? treeWithoutSettings(work, tree) : tree
+  if (!merging(work) && git(work, ['rev-parse', 'HEAD^{tree}']) === committedTree) {
     // HEAD already holds exactly the tree that passed. With the same subject, it is the commit
     // a previous call made before it could record it, so record it instead of committing twice.
     if (git(work, ['log', '-1', '--format=%s']) !== subject)
@@ -766,13 +810,19 @@ async function commit(args: string[], io: Io): Promise<number> {
     issue: run.issue,
     followUp: run.commit,
   })
-  const hooked = runCommitHooks(work, tree, message, {
-    retry: `wl check --for ${run.slug}`,
-    message: `wl build commit ${run.slug} --message "<a subject the hook accepts>" --why "<paragraph>"`,
-  })
+  const hooked = runCommitHooks(
+    work,
+    tree,
+    message,
+    {
+      retry: `wl check --for ${run.slug}`,
+      message: `wl build commit ${run.slug} --message "<a subject the hook accepts>" --why "<paragraph>"`,
+    },
+    committedTree,
+  )
   if (grant && activePolicy(store, context.root).id !== grant.id)
     ask('The policy changed before the commit.')
-  const sha = commitTree(work, tree, hooked.message)
+  const sha = commitTree(work, committedTree, hooked.message)
   return recordCommit(io, context, sha, why, values.json, false, rules, hooked.hooks, audit)
 }
 

@@ -195,7 +195,8 @@ describe('the commit that declares the checks', () => {
       'commit-msg',
       `fs.appendFileSync(${JSON.stringify(subjects)}, fs.readFileSync(args[0], 'utf8').split('\\n')[0] + '\\n')`,
     )
-    expect(await run(['build', 'start', SLUG], io())).toBe(0)
+    expect(await run(['build', 'start', SLUG], io())).toBe(3)
+    expect(await run(['build', 'start', SLUG, '--settings', 'commit'], io())).toBe(0)
     expect(readFileSync(subjects, 'utf8')).toBe(
       'chore(wholeloop): declare the checks for this project\n',
     )
@@ -213,8 +214,9 @@ describe('the commit that declares the checks', () => {
 const text = fs.readFileSync(file, 'utf8')
 if (!text.startsWith('{ ')) fs.writeFileSync(file, '{ ' + text.slice(1))`,
     )
+    expect(await run(['build', 'start', SLUG], io())).toBe(3)
     const out = io()
-    expect(await run(['build', 'start', SLUG], out)).toBe(3)
+    expect(await run(['build', 'start', SLUG, '--settings', 'commit'], out)).toBe(3)
     expect(out.stderr.join('')).toBe(
       [
         'The pre-commit hook changed .wholeloop/config.json, so nothing was committed.',
@@ -224,7 +226,8 @@ if (!text.startsWith('{ ')) fs.writeFileSync(file, '{ ' + text.slice(1))`,
     expect(sh(repo, 'git', ['branch', '--show-current'])).toBe('main')
     expect(state()?.branch).toBeNull()
 
-    expect(await run(['build', 'start', SLUG], io())).toBe(0)
+    expect(await run(['build', 'start', SLUG], io())).toBe(3)
+    expect(await run(['build', 'start', SLUG, '--settings', 'commit'], io())).toBe(0)
     expect(sh(repo, 'git', ['show', '--name-only', '--format=%s', 'HEAD'])).toBe(
       'chore(wholeloop): declare the checks for this project\n\n.wholeloop/config.json',
     )

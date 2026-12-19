@@ -395,6 +395,13 @@ applicable knowledge and matching repository skills before work starts. A lesson
 checks can point to the knowledge file that holds commands or gotchas. For a hook
 installed through a Husky shim, rules names the repository's own hook.
 
+If `.wholeloop/config.json` is uncommitted when a build starts, review its diff and record
+the person's choice with `wl build start <slug> --settings commit|use|leave`. The first
+commits the chosen settings separately, the second checks using the chosen settings but
+leaves them out of the commit, and the third builds without them. The last two use a
+separate worktree to preserve the person's checkout. Rules and doctor quote unread
+guidance about committing and name possible conflicts with the approval setting.
+
 ## Connecting project tools
 
 Run `wl config detect` to see recipes that match configured MCP servers, installed commands or
@@ -512,6 +519,10 @@ baseline in the plan supplies the number, unit and its original provenance. In a
 cell, put the comparison value after `=`. Plan check shows which value will be used.
 Relative targets include `at most baseline +5%`, `at most +5% over baseline`,
 `at most baseline (+0%)` and `at least +20% relative`.
+
+Unconfirmed person Success checks are listed by `wl learn` with their confirmation commands.
+A learn decision needs those confirmations, or the person's decision note giving the reason
+as `Not checked: <reason>`.
 
 ## Releasing in steps
 

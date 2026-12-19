@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { CONFIG_PATH } from '../check/config.js'
 import { git } from '../shared/git.js'
 
 export function workingTree(root: string): string {
@@ -24,6 +25,27 @@ export function workingTree(root: string): string {
         stdio: ['ignore', 'pipe', 'pipe'],
       }).trim()
     run(['add', '--all'])
+    return run(['write-tree'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+// A checked tree includes the exact settings used. The person's explicit use
+// choice projects only the configuration path back to HEAD for the commit.
+export function treeWithoutSettings(root: string, tree: string) {
+  const dir = mkdtempSync(join(tmpdir(), 'wl-index-'))
+  try {
+    const env = { ...process.env, GIT_INDEX_FILE: join(dir, 'index') }
+    const run = (args: string[]) =>
+      execFileSync('git', args, {
+        cwd: root,
+        env,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }).trim()
+    run(['read-tree', tree])
+    run(['reset', '--quiet', 'HEAD', '--', CONFIG_PATH])
     return run(['write-tree'])
   } finally {
     rmSync(dir, { recursive: true, force: true })

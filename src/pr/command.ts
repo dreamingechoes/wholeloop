@@ -7,8 +7,10 @@ import { join } from 'node:path'
 import { attentionBetween, otherCommits, treeChanges } from '../build/changes.js'
 import { loadRun } from '../build/context.js'
 import { formatCriteria } from '../build/criteria.js'
+import { leavesSettingsUncommitted, verifyUsedSettings } from '../build/settings-choice.js'
+import { settingsDescription } from '../build/settings-commit.js'
 import { sharedSettings } from '../build/shared-settings.js'
-import { chainOn } from '../check/config.js'
+import { CONFIG_PATH, chainOn } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { asRefusal, CliError, EXIT } from '../cli/errors.js'
@@ -32,7 +34,7 @@ import { repositoryFile } from '../rules/files.js'
 import { rulesFor, rulesLines, rulesPayload } from '../rules/inventory.js'
 import { suggestedReviewers } from '../rules/ownership.js'
 import { gh, requireGh } from '../shared/gh.js'
-import { defaultBranch, git, isClean, remoteUrl } from '../shared/git.js'
+import { defaultBranch, git, isClean, remoteUrl, uncommittedPaths } from '../shared/git.js'
 import type { RehearsalResult } from '../state/events.js'
 import { followNext, nextForRepository } from '../state/next.js'
 import type { RunState } from '../state/project.js'
@@ -164,7 +166,23 @@ function setupCommits(root: string, shas: string[], head: string) {
   return shas.flatMap((sha) => {
     try {
       git(root, ['merge-base', '--is-ancestor', sha, head])
-      return [{ sha, subject: git(root, ['log', '-1', '--format=%s', sha]) }]
+      const configAt = (revision: string) => {
+        try {
+          return JSON.parse(git(root, ['show', `${revision}:${CONFIG_PATH}`])) as Record<
+            string,
+            unknown
+          >
+        } catch {
+          return null
+        }
+      }
+      return [
+        {
+          sha,
+          subject: git(root, ['log', '-1', '--format=%s', sha]),
+          description: settingsDescription(configAt(`${sha}^`), configAt(sha) ?? {}),
+        },
+      ]
     } catch {
       return []
     }
@@ -216,7 +234,14 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
         `ask the person whether to move ${branch} back to ${run.commit.slice(0, 7)}, or to open the pull request by hand.`,
       )
     // The build's own checkout: with a worktree, the person's may hold changes of its own (#157).
-    if (!isClean(work))
+    verifyUsedSettings(work, run)
+    if (
+      !isClean(work) &&
+      !(
+        leavesSettingsUncommitted(run) &&
+        uncommittedPaths(work).every((path) => path === CONFIG_PATH)
+      )
+    )
       throw new CliError(
         'There are uncommitted changes.',
         EXIT.refused,

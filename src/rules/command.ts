@@ -10,12 +10,14 @@ import { readRunFile } from '../state/store.js'
 import {
   type RuleStep,
   repositoryConflicts,
+  repositoryPreferences,
   repositoryRules,
   rulesFor,
   rulesLines,
   STEPS,
 } from './inventory.js'
 import { conflictLine } from './order.js'
+import { unreadGuidance, unreadLines } from './unread.js'
 
 const USAGE = 'wl rules [--step plan|build|commit|pr|release] [--for <slug>] [--json]'
 
@@ -43,11 +45,17 @@ export const rulesCommand: Command = {
     const inventory = repositoryRules(root, io.env)
     const rules = step ? rulesFor(root, io.env, step, description) : inventory
     const conflicts = repositoryConflicts(root, io.env, inventory)
+    const unread = unreadGuidance(
+      root,
+      inventory,
+      repositoryPreferences(root, io.env).approvals.value,
+    )
     const policyRestrictions = restrictionLines(root, io)
     if (values.json)
       printJson(io, 'wholeloop/rules@1', {
         rules,
         ...(conflicts.length ? { conflicts } : {}),
+        ...(unread.length ? { unreadRules: unread } : {}),
         ...(policyRestrictions.length ? { policyRestrictions } : {}),
       })
     else {
@@ -61,6 +69,7 @@ export const rulesCommand: Command = {
         [
           ...(lines.length ? lines : ['No repository rules found.']),
           ...conflicts.map(conflictLine),
+          ...unreadLines(unread),
           ...policyRestrictions,
         ].join('\n'),
       )

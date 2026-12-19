@@ -108,6 +108,7 @@ export interface RunState {
   /** The artifacts of a start that has yet to reach build.started (#215). */
   preparing?: { branch: string; worktree: string; base: string; pid?: number }
   setupCommits: string[]
+  settingsDecision?: Extract<RunEvent, { type: 'build.settings-decided' }>['settings']
   attempts: number
   limit: number | null
   /** The approvals setting the build started under (#56); null before a build. */
@@ -344,6 +345,10 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         break
       case 'build.preparation-cleared':
         delete state.preparing
+        break
+      case 'build.settings-decided':
+        state.settingsDecision = event.settings
+        heardFrom(state, event.heard)
         break
       case 'build.started':
         delete state.planningWorktree

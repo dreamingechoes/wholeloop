@@ -47,3 +47,27 @@ export function settingsCommitMessage(
       : []),
   ].join('\n')
 }
+
+/** A setup commit's description follows the actual config delta, including named bindings. */
+export function settingsDescription(before: Fields | null, after: Fields): string {
+  const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after)])]
+  const changed = keys.filter((key) => JSON.stringify(before?.[key]) !== JSON.stringify(after[key]))
+  const descriptions = changed.flatMap((key) => {
+    if (key === 'checks') return ['declares the checks wl ran']
+    if (key === 'bindings') {
+      const was = (before?.bindings ?? {}) as Fields
+      const now = (after.bindings ?? {}) as Fields
+      return [...new Set([...Object.keys(was), ...Object.keys(now)])].flatMap((point) =>
+        JSON.stringify(was[point]) === JSON.stringify(now[point])
+          ? []
+          : [
+              `${was[point] === undefined ? 'adds' : now[point] === undefined ? 'removes' : 'updates'} the ${point} binding`,
+            ],
+      )
+    }
+    return [
+      `${before?.[key] === undefined ? 'adds' : after[key] === undefined ? 'removes' : 'updates'} the ${key} setting`,
+    ]
+  })
+  return descriptions.join(', ') || 'updates the config'
+}

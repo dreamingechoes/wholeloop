@@ -18,7 +18,7 @@ import {
   trackerItem,
 } from './policy.js'
 import { releaseLaunch, rollout } from './rollout.js'
-import { preparation, repositoryRule, ruleConflict, skillHandoff } from './rules.js'
+import { preparation, repositoryRule, ruleConflict, skillHandoff, unreadRule } from './rules.js'
 import {
   array,
   boolean,
@@ -37,6 +37,7 @@ import {
   adoptedLesson,
   afterRun,
   baseline,
+  buildSettingsDecision,
   checkResult,
   clientSession,
   criterionResult,
@@ -248,6 +249,7 @@ export const outputSchemas = {
     sharedSettings: optional(array(object({ slug: string, branch: string }))),
     reopened: boolean,
     configCommit: nullable(string),
+    settingsDecision: optional(buildSettingsDecision),
     recovered: optional(boolean),
     branch: string,
     worktree: nullable(string),
@@ -359,6 +361,7 @@ export const outputSchemas = {
     guidance: nullable(string),
   }),
   'wholeloop/doctor@1': object({
+    unreadRules: optional(array(unreadRule)),
     policyRestrictions: optional(strings),
     rules: optional(array(repositoryRule)),
     conflicts: optional(array(ruleConflict)),
@@ -477,6 +480,7 @@ export const outputSchemas = {
     object({
       ...run,
       confirmations: optional(array(personCheck)),
+      pendingChecks: optional(array(object({ criterion: string, command: string }))),
       checkpoints: optional(checkpoints),
       followUp: optional(flagRemoval),
       follow: optional(object({ skill: string, args: string, command: string })),
@@ -689,6 +693,7 @@ export const outputSchemas = {
     handoffs: optional(array(skillHandoff)),
   }),
   'wholeloop/rules@1': object({
+    unreadRules: optional(array(unreadRule)),
     policyRestrictions: optional(strings),
     rules: array(repositoryRule),
     conflicts: optional(array(ruleConflict)),
@@ -779,6 +784,7 @@ export const outputSchemas = {
           }),
         ),
         setupCommits: strings,
+        settingsDecision: optional(buildSettingsDecision),
         history: array(
           object({
             attempt: number,

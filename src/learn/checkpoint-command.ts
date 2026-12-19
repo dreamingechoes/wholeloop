@@ -34,6 +34,7 @@ import {
   checkpointNotes,
   impactRows,
 } from './impact.js'
+import { pendingSuccessChecks, successCheckLines } from './person-checks.js'
 import { checkSuccess, type SuccessCommandResults } from './success.js'
 
 type Context = ReturnType<typeof loadRun>
@@ -60,6 +61,7 @@ async function runCheckpoint(
   { days, plan, text }: ReturnType<typeof checkpointPlan>,
 ): Promise<number> {
   const { root, store, run } = context
+  const pendingChecks = pendingSuccessChecks(text, run)
   const runs = listRuns(store, { repo: root })
   const standing = checkpointProgress(store, run, runs)
   const anchor = checkpointAnchor(run, runs, Boolean(plan.rollout))
@@ -258,6 +260,7 @@ async function runCheckpoint(
       note: checkpoint.note,
       ...metricOutput(metrics),
       ...(run.confirmations ? { confirmations: run.confirmations } : {}),
+      ...(pendingChecks.length ? { pendingChecks } : {}),
       ...(progress ? { checkpoints: progress } : {}),
       ...(followUp ? { followUp } : {}),
       ...(follow ? { follow } : {}),
@@ -269,6 +272,7 @@ async function runCheckpoint(
         ...checkpointLines(checkpoint),
         ...personCheckLines(run.confirmations),
         ...formatCriteria(checkpoint.success),
+        ...successCheckLines(pendingChecks),
         ...(deployment?.state === 'failed' || deployment?.state === 'unknown'
           ? [deploymentLine(deployment)]
           : []),

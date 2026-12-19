@@ -6,6 +6,25 @@
     "schema": {
       "const": "wholeloop/doctor@1"
     },
+    "unreadRules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "possibleConflict": {
+            "type": "string"
+          }
+        },
+        "required": ["file", "text"],
+        "additionalProperties": false
+      }
+    },
     "policyRestrictions": {
       "type": "array",
       "items": {

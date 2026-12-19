@@ -41,13 +41,15 @@ export function runCommitHooks(
   tree: string,
   message: string,
   steps: HookSteps,
+  stagedTree = tree,
 ): { message: string; hooks: HookName[] } {
   const hooks: HookName[] = []
   const preCommit = findHook(root, 'pre-commit')
   if (preCommit) {
-    git(root, ['add', '--all'])
+    if (stagedTree === tree) git(root, ['add', '--all'])
+    else git(root, ['read-tree', stagedTree])
     const ran = runHook(root, preCommit, [])
-    const changed = changedPaths(root, tree)
+    const changed = changedPaths(root, tree, stagedTree)
     if (ran.status !== 0 || changed.length) {
       // Unstage, so the index is not left half-way through a commit that never happened.
       git(root, ['reset', '--quiet'])
@@ -104,11 +106,14 @@ function runHook(root: string, path: string, args: string[]): { status: number; 
 }
 
 /** Paths a hook changed, in the working tree or in what it staged, relative to `tree`. */
-function changedPaths(root: string, tree: string): string[] {
+function changedPaths(root: string, tree: string, stagedTree: string): string[] {
   const paths = new Set<string>()
-  for (const after of [workingTree(root), git(root, ['write-tree'])]) {
-    if (after === tree) continue
-    const diff = git(root, ['diff', '--name-only', '--no-renames', tree, after])
+  for (const [before, after] of [
+    [tree, workingTree(root)],
+    [stagedTree, git(root, ['write-tree'])],
+  ] as const) {
+    if (after === before) continue
+    const diff = git(root, ['diff', '--name-only', '--no-renames', before, after])
     for (const path of diff.split('\n')) if (path) paths.add(path)
   }
   return [...paths]

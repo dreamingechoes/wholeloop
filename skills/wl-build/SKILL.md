@@ -24,7 +24,7 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    When it prints `Building in <path>/`, create and edit every file under that path, and run your
    own commands with it as the working directory; `wl` commands stay exactly as shown.
 
-   If the base already fails its checks, show the person the summary and the options it lists, and stop.
+   For uncommitted settings, show the diff and ask the person for `--settings commit|use|leave` as printed. If the base fails its checks, show the options and stop.
    Apply printed lessons: when one says criteria failed first, run each criterion command yourself before `wl check --for`.
 
 2. Read the spec at `.wholeloop/work/<slug>/spec.md`, then the build guide next to this skill,

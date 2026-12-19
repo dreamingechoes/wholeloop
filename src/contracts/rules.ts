@@ -44,3 +44,5 @@ export const skillHandoff = object({
   file: string,
   record: string,
 })
+
+export const unreadRule = object({ file: string, text: string, possibleConflict: optional(string) })

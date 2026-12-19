@@ -338,6 +338,22 @@
             "additionalProperties": false
           }
         },
+        "pendingChecks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "criterion": {
+                "type": "string"
+              },
+              "command": {
+                "type": "string"
+              }
+            },
+            "required": ["criterion", "command"],
+            "additionalProperties": false
+          }
+        },
         "checkpoints": {
           "type": "object",
           "properties": {
