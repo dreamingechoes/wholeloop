@@ -1,4 +1,5 @@
 // Initiatives and single changes share these sections so later steps read the same definitions.
+import { metricValue } from '../metrics/value.js'
 import { checkpointDays } from './checkpoint-days.js'
 
 export const MEASUREMENT = 'Measurement plan'
@@ -104,6 +105,26 @@ export function baselineProvenance(value: string) {
   return null
 }
 
+// Keep the evidence label separate from the quantity. A compound reading must name
+// its comparison quantity explicitly, since choosing the first number changes the metric.
+export function baselineValue(cell: string) {
+  const label = baselineProvenance(cell)
+  if (label !== 'measured' && label !== 'declared' && label !== 'inherited') return null
+  const raw = /^(.+?)\s+\(?(?:measured\s|declared\s|inherited\s)/i.exec(cell)?.[1]
+  if (!raw) return null
+  const quantity = (raw.includes('=') ? raw.slice(raw.lastIndexOf('=') + 1).trim() : raw).replace(
+    /(?<=\d),(?=\d{3}\b)/g,
+    '',
+  )
+  if ((quantity.match(/[+-]?(?:\d+(?:\.\d+)?|\.\d+)/g) ?? []).length !== 1) return null
+  return metricValue(quantity)
+}
+
+export const baselineProblem = ({ metric, baseline }: Measurement) =>
+  ['measured', 'declared'].includes(baselineProvenance(baseline) ?? '') && !baselineValue(baseline)
+    ? `Metric ${metric}: name one baseline number with its unit, using = before the comparison value in a compound cell.`
+    : null
+
 export const personSource = (source: string) => /^(?:the )?person(?:\b|$)/i.test(source)
 
 export function readPrdFields(sections: ReadonlyMap<string, string>) {
@@ -153,9 +174,12 @@ export function readPrdFields(sections: ReadonlyMap<string, string>) {
         problems.push(`Metric ${metric} needs a baseline provenance label.`)
       if (!point('metric').test(source) && !personSource(source))
         problems.push(`Metric ${metric} needs a metric.<name> or person source.`)
-      if (kind === 'adoption' || kind === 'guardrail')
-        metrics.push({ metric, kind, baseline, target, source, window, closingRule })
-      else problems.push(`Metric ${metric} must be adoption or guardrail.`)
+      if (kind === 'adoption' || kind === 'guardrail') {
+        const row = { metric, kind, baseline, target, source, window, closingRule } as const
+        metrics.push(row)
+        const problem = baselineProblem(row)
+        if (problem) problems.push(problem)
+      } else problems.push(`Metric ${metric} must be adoption or guardrail.`)
     }
   }
   const flags: Rollout | null = rollout ? parseRollout(rollout, problems) : null

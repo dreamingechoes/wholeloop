@@ -5,7 +5,7 @@ import type { ClientToolBinding } from '../integrations/bindings.js'
 import { readTool, TOOL_UNAVAILABLE, toolKey } from '../integrations/read-tool.js'
 import { commandValue, toolArguments } from '../integrations/tool-value.js'
 import { previewCommand } from '../learn/success.js'
-import { baselineProvenance } from '../plan/prd-fields.js'
+import { baselineProvenance, baselineValue } from '../plan/prd-fields.js'
 import { withFailureOutput } from '../shared/evidence.js'
 import { requireHeard } from '../shared/heard.js'
 import { runCommand } from '../shared/process.js'
@@ -64,11 +64,7 @@ function comparable(a: MetricDefinition, b: MetricDefinition): boolean {
 function plannedBaseline(planned: string | null): MetricBaseline | null {
   if (!planned) return null
   const label = baselineProvenance(planned)
-  const raw = /^(.+?)\s+\(?(?:measured\s|declared\s|unverified\s|inherited\s)/i.exec(planned)?.[1]
-  const measurement =
-    raw && (label === 'measured' || label === 'declared' || label === 'inherited')
-      ? metricValue(raw)
-      : null
+  const measurement = baselineValue(planned)
   return {
     value: null,
     ...measurement,
@@ -377,6 +373,16 @@ export async function readMetrics(
           report.when === options.when &&
           (!pinned || at >= pinned.at),
       )
+    const changed = Boolean(
+      options.redefine && pinned && !comparable(pinned.definition, definition),
+    )
+    const prior = latestBaseline(definition, history) ?? earlierSliceBaseline(definition, inherited)
+    const before =
+      changed || (pinned?.note && prior?.value == null)
+        ? { value: null, provenance: 'unverified — definition changed' }
+        : prior?.value != null
+          ? prior
+          : (plannedBaseline(definition.plannedBaseline) ?? prior)
     if (
       old &&
       !options.declaration &&
@@ -385,18 +391,18 @@ export async function readMetrics(
         (old.type === 'metric.tool-read' && !options.refresh) ||
         (old.report.channel === 'person' && old.report.evidence === 'declared by the person'))
     ) {
-      reports.push(old.report)
+      // Older records may predate extraction of the written plan baseline.
+      const baseline = old.report.baseline?.value == null && !changed ? before : old.report.baseline
+      reports.push({
+        ...old.report,
+        baseline,
+        change: options.when === 'baseline' ? null : relativeChange(old.report, baseline),
+        met:
+          options.when === 'baseline' ? null : meetsTarget(old.report, baseline, definition.target),
+      })
       continue
     }
 
-    const changed = Boolean(
-      options.redefine && pinned && !comparable(pinned.definition, definition),
-    )
-    const prior = latestBaseline(definition, history) ?? earlierSliceBaseline(definition, inherited)
-    const before =
-      changed || (pinned?.note && !prior)
-        ? { value: null, provenance: 'unverified — definition changed' }
-        : (prior ?? plannedBaseline(definition.plannedBaseline))
     // Validate a supplied value before any event is written. A bad declaration cannot pin a definition.
     if (options.declaration) personReading(definition, options.declaration.value)
     const note = options.redefine ? { note: options.redefine.note } : {}

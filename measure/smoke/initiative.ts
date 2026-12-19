@@ -142,6 +142,14 @@ export async function initiativeSmoke(
   if (release) release.chained = chained
   if (!chained) throw new SmokeStop('Last slice: expected rollout without a slice decision.')
 
+  await turn(
+    'Rule out the rollback condition',
+    `I checked the title layout and did not see a broken layout. Record that with wl confirm ${INITIATIVE} '0% rollback: the person sees a broken title layout' --not --note "The title layout is intact." Run wl rollout ${INITIATIVE} and stop for my decision.`,
+    'a ruled-out rollback condition',
+    INITIATIVE,
+  )
+  if (!events().some((event) => event.type === 'criterion.confirmed' && !event.confirmation.met))
+    throw new SmokeStop('Rollout: expected the scripted check to rule out the rollback condition.')
   const beforeWiden = events().length
   const prepared = await turn(
     'Decide to widen',

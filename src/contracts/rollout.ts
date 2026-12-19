@@ -68,6 +68,7 @@ export const rollout = object({
     object({
       id: string,
       step: nullable(number),
+      exitMet: optional(boolean),
       decision: oneOf('widen', 'rollback'),
       correction,
       at: string,

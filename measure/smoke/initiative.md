@@ -21,14 +21,15 @@ Checkpoints: D+0
 
 | Metric | Kind | Baseline | Target | Source | Window | Closing rule |
 | --- | --- | --- | --- | --- | --- | --- |
-| title-errors | guardrail | none by construction | at most 5 | metric.title-errors | current | close at the end of the fixture run |
+| title-errors | guardrail | 10 (measured 2026-12-01 · fixture) | at most baseline +5% | metric.title-errors | current | close at the end of the fixture run |
 
 ## Rollout
 Flag: flag.title-label
 
 | Exposure | Entry | Exit | Rollback |
 | --- | --- | --- | --- |
-| 100% | metric "title-errors" at most 5 | always | none |
+| 0% | always | always | the person sees a broken title layout |
+| 100% | metric "title-errors" at most +5% over baseline | always | none |
 
 ## Launch
 N/A — the fixture has no external audience.

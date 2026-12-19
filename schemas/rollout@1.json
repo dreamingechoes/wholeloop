@@ -260,6 +260,9 @@
                   }
                 ]
               },
+              "exitMet": {
+                "type": "boolean"
+              },
               "decision": {
                 "enum": ["widen", "rollback"]
               },

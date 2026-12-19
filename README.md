@@ -500,7 +500,9 @@ the client records each tool's own result.
 
 After the person describes what they checked, run
 `wl confirm <slug> "<criterion>" --note "<what the person saw>"`. For a negative
-result, add `--not-met`. Use the approved criterion text or the label printed by
+result, add `--not-met`. For a rollback condition that did not happen, use
+`wl confirm <slug> "<rule>" --not --note "<what the person saw>"`. A rollback condition
+that happened is handled by the rollback decision. Use the approved criterion text or the label printed by
 rollout. Release, learn and status keep the note under **checked by the person**.
 
 Rollout evaluates metric and person parts separately. Parts joined by `and` must
@@ -508,14 +510,19 @@ all pass, and an `or` can satisfy the criterion through either group. Read the
 printed command for an outstanding confirmation or metric. A Measurement source
 such as `person: dashboard` works without a binding. A baseline can read
 `2% (declared 2026-12-01 · dashboard)`. The measurement and rollout tables can
-have prose above and below them.
+have prose above and below them. When no earlier reading exists, a measured or declared
+baseline in the plan supplies the number, unit and its original provenance. In a compound
+cell, put the comparison value after `=`. Plan check shows which value will be used.
+Relative targets include `at most baseline +5%`, `at most +5% over baseline`,
+`at most baseline (+0%)` and `at least +20% relative`.
 
 ## Releasing in steps
 
 An approved Rollout section names its flag and the ordered exposure steps. Entry and exit
 criteria and rollback rules can refer to a measurement with `checked by metric "<name>"
 <target>`. Use `always` for an unconditional criterion and `none` when there is no rollback
-trigger. Qualitative criteria are checked by the person and recorded with their decision.
+trigger. Qualitative criteria are checked by the person. An entry such as `10% exit met`
+follows from the recorded 10% step. Widening names each blocking part and its next command.
 
 An approved Launch section names its audiences and channels. Add a `Message` column to supply
 the first drafts. `wl build finish` writes `launch.md` beside the spec. The pull request

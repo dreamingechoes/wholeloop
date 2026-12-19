@@ -32,9 +32,19 @@ export function run(cwd: string, command: string, args: string[]): string {
   }).trim()
 }
 
+// The initial commit is immutable across cases. Copy the full repository from a seed so
+// fixtures still own their refs, checkout and index even when their starting files match.
+const repoSeeds = new Map<string, string>()
+
 /** A git repository on branch main with one commit containing the given files. */
 export function tempRepo(files: Record<string, string> = { 'README.md': '# fixture\n' }): string {
   const dir = tempDir('wl-repo-')
+  const key = JSON.stringify(Object.entries(files).sort(([a], [b]) => a.localeCompare(b)))
+  const seed = repoSeeds.get(key)
+  if (seed) {
+    cpSync(seed, dir, { recursive: true, verbatimSymlinks: true })
+    return dir
+  }
   run(dir, 'git', ['init', '--quiet', '--template=', '--initial-branch=main'])
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, name)), { recursive: true })
@@ -42,6 +52,9 @@ export function tempRepo(files: Record<string, string> = { 'README.md': '# fixtu
   }
   run(dir, 'git', ['add', '-A'])
   run(dir, 'git', ['commit', '--quiet', '-m', 'initial'])
+  const backup = tempDir('wl-seed-')
+  cpSync(dir, backup, { recursive: true, verbatimSymlinks: true })
+  repoSeeds.set(key, backup)
   return dir
 }
 

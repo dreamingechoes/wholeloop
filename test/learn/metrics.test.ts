@@ -50,6 +50,10 @@ it.each([
   ['at most 5', 5, null, true],
   ['at least 5', 4, null, false],
   ['up 20%', 12, 10, true],
+  ['at most baseline +5%', 105, 100, true],
+  ['at most +5% over baseline', 106, 100, false],
+  ['at most baseline (+0%)', 100, 100, true],
+  ['at least +20% relative', 120, 100, true],
   ['down 20%', 6, 8, true],
   ['up 20%', 2, 0, null],
 ] as const)('compares %s with %s and baseline %s', (target, value, baseline, expected) => {

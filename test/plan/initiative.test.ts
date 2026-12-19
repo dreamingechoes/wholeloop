@@ -12,7 +12,7 @@ import { appendEvent, readRun, readRunFile } from '../../src/state/store.js'
 import { SPEC } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
 import { prdFields } from '../helpers/prd.js'
-import { tempDir, tempRepo } from '../helpers/temp.js'
+import { repeatFixture, tempDir, tempRepo } from '../helpers/temp.js'
 
 const NAME = 'launch-newsletter'
 const SLICES = [
@@ -71,7 +71,7 @@ function project() {
   return { store, repo, wl, write, merged }
 }
 
-async function approved(slices: readonly string[] = SLICES) {
+async function prepareApproved(slices: readonly string[] = SLICES) {
   const project_ = project()
   await project_.wl(
     'plan',
@@ -84,6 +84,22 @@ async function approved(slices: readonly string[] = SLICES) {
   project_.write(initiative(slices))
   expect((await project_.wl('plan', 'approve', NAME)).code).toBe(0)
   return project_
+}
+
+const reuseApproved = (slices: readonly string[]) =>
+  repeatFixture(
+    () => prepareApproved(slices),
+    ({ repo, store }) => [repo, store],
+  )
+const twoSlices = reuseApproved(SLICES.slice(0, 2))
+const threeSlices = reuseApproved(SLICES)
+
+async function approved(slices: readonly string[] = SLICES) {
+  if (slices.length === SLICES.length && slices.every((slice, index) => slice === SLICES[index]))
+    return threeSlices()
+  if (slices.length === 2 && slices.every((slice, index) => slice === SLICES[index]))
+    return twoSlices()
+  return prepareApproved(slices)
 }
 
 describe('an initiative', () => {

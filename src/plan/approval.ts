@@ -5,6 +5,7 @@ import { CliError, EXIT } from '../cli/errors.js'
 import type { RunEvent } from '../state/events.js'
 import { criterionLines } from './criteria.js'
 import { acceptanceItems } from './prd.js'
+import { baselineProblem, baselineValue, readPrdFields } from './prd-fields.js'
 import { parseSpec } from './spec.js'
 
 export interface Approval {
@@ -15,6 +16,7 @@ export interface Approval {
   /** Lines the spec marks as assumptions for the build to check first. */
   assumptions: string[]
   questions: string[]
+  baselines?: string[]
 }
 
 // The request pins the entire file: front matter can change the linked issue or work type.
@@ -54,8 +56,18 @@ export function approvalOf(text: string, file: string): Approval {
     .filter(([name]) => name !== 'Goal' && name !== 'Open questions')
     .flatMap(([, body]) => items(body))
     .filter((line) => /\bassum(?:e|es|ed|ing|ption|ptions)\b/i.test(line))
+  const baselines = readPrdFields(spec.sections).metrics.map((row) => {
+    const value = baselineValue(row.baseline)
+    return (
+      baselineProblem(row) ??
+      (value
+        ? `${row.metric}: ${value.value}${value.unit ? ` ${value.unit}` : ''} (${row.baseline})`
+        : `${row.metric}: no written comparison value (${row.baseline})`)
+    )
+  })
   return {
     file,
+    ...(baselines.length ? { baselines } : {}),
     goal: (spec.sections.get('Goal') ?? '').replace(/\s+/g, ' ').trim(),
     criteria: spec.sections.has('Acceptance')
       ? acceptanceItems(spec.sections.get('Acceptance') ?? '')
@@ -72,6 +84,7 @@ export function approvalLines(approval: Approval): string[] {
     `To approve: ${approval.file}`,
     `Goal: ${approval.goal}`,
     ...list('Criteria', approval.criteria, (index) => `${index + 1}.`),
+    ...list('Baselines', approval.baselines ?? [], () => '-'),
     ...list('Assumptions', approval.assumptions, () => '-'),
     ...list('Open questions', approval.questions, () => '-'),
   ]

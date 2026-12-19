@@ -15,7 +15,13 @@ function fixture() {
   const binary = join(bin, 'opencode')
   copyFileSync('test/fixtures/run/opencode.mjs', binary)
   chmodSync(binary, 0o755)
-  const project = prepareFixture(process.cwd(), tempDir(), 'opencode')
+  const project = prepareFixture(
+    process.cwd(),
+    tempDir(),
+    'opencode',
+    undefined,
+    join(process.cwd(), 'dist', 'wl.mjs'),
+  )
   const log = join(bin, 'turns')
   project.env.PATH = `${bin}${delimiter}${project.env.PATH}`
   project.env.WL_TEST_RUN_LOG = log
@@ -26,7 +32,7 @@ const [firstTask, secondTask] = QUEUE
 const replies = (f: ReturnType<typeof fixture>) =>
   listRuns(f.store, { repo: f.project }).filter(({ tracker }) => tracker)
 
-it('takes two labelled items to separate drafts without writing tracker comments', async () => {
+it.concurrent('takes two labelled items to separate drafts without writing tracker comments', async () => {
   const f = fixture()
   const steps: Step[] = []
   await factorySmoke(f, 'opencode', 'fixture/local', steps)
@@ -47,7 +53,7 @@ it('takes two labelled items to separate drafts without writing tracker comments
   expect(replies(f)).toHaveLength(2)
 }, 30_000)
 
-it('runs a second item while one waits for the person, and honors daily intake and comments', async () => {
+it.concurrent('runs a second item while one waits for the person, and honors daily intake and comments', async () => {
   const f = fixture()
   const queue = configureFactory(f, [
     { ...firstTask, body: `fixture question\n${firstTask.body}` },
@@ -163,7 +169,7 @@ it.each([
   expect(replies(f)).toHaveLength(0)
 })
 
-it('fast-forwards the reviewed integration branch and unblocks its dependent slice', async () => {
+it.concurrent('fast-forwards the reviewed integration branch and unblocks its dependent slice', async () => {
   const f = fixture()
   const root = f.project
   const queue = configureFactory(f, [

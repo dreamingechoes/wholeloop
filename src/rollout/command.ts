@@ -42,6 +42,14 @@ const USAGE =
   'wl rollout <slug> [--exposure <percent> | --decision widen|hold|rollback|adopt|restore --note "<why>" | --applied [--exposure <percent>] | --sent <audience> --note "<where and when>" | --decline-binding --note "<why>"] [--json]'
 const DECISIONS = ['widen', 'hold', 'rollback', 'adopt', 'restore'] as const
 
+function criterionCommand(slug: string, criterion: RolloutState['criteria'][number]) {
+  const { kind, confirm, reading } = criterion
+  if (confirm)
+    return `wl confirm ${slug} '${confirm.replaceAll("'", "'\\''")}'${kind === 'rollback' ? ' --not' : ''} --note "<what the person saw>"`
+  if (reading) return `wl learn ${slug} --metric ${reading} --value "<reading>"`
+  return null
+}
+
 function response(
   io: Io,
   slug: string,
@@ -84,17 +92,14 @@ function response(
           ({ kind, text, met, evidence, value }) =>
             `- ${kind}: ${text} · ${met === null ? 'unverified' : met ? 'met' : 'not met'}${value ? ` (${value})` : ''} (${evidence})`,
         ),
-        ...state.criteria.flatMap(({ confirm, reading, note }) =>
-          confirm
-            ? [
-                `Run wl confirm ${slug} '${confirm.replaceAll("'", "'\\''")}' --note "<what the person saw>".`,
-              ]
-            : reading
-              ? [`Run wl learn ${slug} --metric ${reading} --value "<reading>".`]
-              : note
-                ? [`Checked by the person: ${note}`]
-                : [],
-        ),
+        ...state.criteria.flatMap((criterion) => {
+          const command = criterionCommand(slug, criterion)
+          return command
+            ? [`Run ${command}.`]
+            : criterion.note
+              ? [`Checked by the person: ${criterion.note}`]
+              : []
+        }),
         ...(state.decision
           ? [
               `Decision: ${state.decision.correction ?? state.decision.decision} · ${state.decision.note}`,
@@ -516,7 +521,15 @@ export const rolloutCommand: Command = {
             cwd: root,
             env: io.env,
           })
-    const criteria = criteriaFor(rollout, step, next, metrics, measurements, run.confirmations)
+    const criteria = criteriaFor(
+      rollout,
+      step,
+      next,
+      metrics,
+      measurements,
+      run.confirmations,
+      state.steps,
+    )
     const seen = { ...known, step, exposure, criteria }
     if (decision === 'widen' && note) {
       verifyReading({ ...seen, due: rolloutDue(seen, next) })
@@ -526,14 +539,22 @@ export const rolloutCommand: Command = {
         record({ ...seen, due: rolloutDue(seen, next) })
         const reason = !target
           ? 'Exposure does not have a next approved step.'
-          : failed.map(({ kind, text }) => `${kind}: ${text}`).join(', ')
+          : failed
+              .map(
+                (criterion) =>
+                  `${criterion.kind}: ${criterion.text}. Run ${criterionCommand(run.slug, criterion) ?? `wl rollout ${run.slug}`}.`,
+              )
+              .join(' ')
         throw new CliError(
           `Cannot widen. ${reason}`,
           EXIT.refused,
           `review the recorded exposure and criteria with wl rollout ${run.slug}.`,
         )
       }
-      return prepare(seen, decision, note, target.exposure, next)
+      const steps = seen.steps.map((item, index) =>
+        index === seen.steps.length - 1 && item.step === step ? { ...item, exitMet: true } : item,
+      )
+      return prepare({ ...seen, steps }, decision, note, target.exposure, next)
     }
     return finish({ ...seen, due: rolloutDue(seen, next) })
   },

@@ -67,3 +67,19 @@ describe('approvalOf', () => {
     ).toEqual(['Assumptions:', '- We assumed it.', 'Open questions:', '- Tabs?'])
   })
 })
+
+it.each([
+  [
+    '402 visitors, 647 page views = 1.61 page views per visitor',
+    'visits: 1.61 page views per visitor',
+  ],
+  ['402 visitors, 647 page views', 'Metric visits: name one baseline number'],
+] as const)('shows which plan baseline to use from %s', (cell, line) => {
+  const text = `# Visits
+## Measurement plan
+| Metric | Kind | Baseline | Target | Source | Window | Closing rule |
+| --- | --- | --- | --- | --- | --- | --- |
+| visits | adoption | ${cell} (declared 2026-12-01 · dashboard) | up 20% | person | week | Friday |
+`
+  expect(approvalLines(approvalOf(text, 'initiative.md')).join('\n')).toContain(line)
+})
