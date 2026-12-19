@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/review@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/review@1"
+    },
+    "review": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "head": {
+          "type": "string"
+        },
+        "base": {
+          "type": "string"
+        },
+        "started": {
+          "type": "string"
+        },
+        "finished": {
+          "type": "string"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "intent": {
+          "type": "string"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "previous": {
+          "type": "string"
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": ["comment", "review", "inline"]
+              },
+              "author": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "line": {
+                "type": "number"
+              },
+              "requested": {
+                "type": "boolean"
+              }
+            },
+            "required": ["id", "kind", "author", "body", "at"],
+            "additionalProperties": false
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "line": {
+                "type": "number"
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": ["file", "line", "note"],
+            "additionalProperties": false
+          }
+        },
+        "posted": {
+          "enum": ["attempted", "sent"]
+        }
+      },
+      "required": [
+        "id",
+        "target",
+        "url",
+        "head",
+        "base",
+        "started",
+        "folder",
+        "intent",
+        "paths",
+        "answers",
+        "findings"
+      ],
+      "additionalProperties": false
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "guidance",
+              "contribution",
+              "template",
+              "commit convention",
+              "commit hook",
+              "ownership",
+              "skill"
+            ]
+          },
+          "file": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "clients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "applies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "knowledgeKind": {
+            "enum": ["design", "writing", "repository", "templates"]
+          },
+          "precedence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["kind", "file"],
+        "additionalProperties": false
+      }
+    },
+    "next": {
+      "type": "string"
+    }
+  },
+  "required": ["schema", "review"],
+  "additionalProperties": false
+}

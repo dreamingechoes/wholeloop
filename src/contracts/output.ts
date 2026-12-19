@@ -17,6 +17,7 @@ import {
   reviewEvidence,
   trackerItem,
 } from './policy.js'
+import { hostFeedback, prObservation, reviewSession } from './review.js'
 import { releaseLaunch, rollout } from './rollout.js'
 import { preparation, repositoryRule, ruleConflict, skillHandoff, unreadRule } from './rules.js'
 import {
@@ -714,6 +715,12 @@ export const outputSchemas = {
     ...policySummaryFields,
     decisions: array(object({ slug: string, ...policyRecordFields })),
   }),
+  'wholeloop/review@1': object({
+    review: reviewSession,
+    rules: optional(array(repositoryRule)),
+    next: optional(string),
+  }),
+  'wholeloop/pr-status@1': object({ ...run, observation: prObservation }),
   'wholeloop/policy-review@1': object({ ...run, review: reviewEvidence }),
   'wholeloop/status@1': object({
     factory: optional(factoryState),
@@ -744,6 +751,8 @@ export const outputSchemas = {
         sliceSlug: optional(string),
         policyDecisions: optional(array(policyRecord)),
         review: optional(reviewEvidence),
+        prObservation: optional(prObservation),
+        hostFeedback: optional(hostFeedback),
         integrated: optional(object({ branch: string, commit: string })),
         ready: optional(literal(true)),
         decisionState: optional(

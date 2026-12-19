@@ -10,6 +10,7 @@ import {
   readFileSync,
   writeFileSync,
 } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 
 const args = process.argv.slice(2)
 const flags = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
@@ -28,6 +29,46 @@ const request =
   entries.find((item) => [item.url, item.head, String(item.number)].includes(args[2])) ??
   (!tasks ? single : null)
 
+const feedback =
+  process.env.WL_SMOKE_FEEDBACK && existsSync(process.env.WL_SMOKE_FEEDBACK)
+    ? JSON.parse(readFileSync(process.env.WL_SMOKE_FEEDBACK, 'utf8'))
+    : null
+const git = (...values) => execFileSync('git', values, { encoding: 'utf8' }).trim()
+
+// A fixture required check actually evaluates the published file, independently of local checks.
+function fixtureChecks() {
+  if (!feedback || !request) return []
+  if (!feedback.blankTitle)
+    return feedback.head === request.headRefOid
+      ? (feedback.checks ?? [])
+      : (feedback.nextChecks ?? [])
+  let passed = false
+  try {
+    const source = git('show', `${request.headRefOid}:titles.js`)
+    passed =
+      runInNewContext(
+        `${source}\nmodule.exports(' ') === 'Untitled'`,
+        { module: { exports: {} } },
+        { timeout: 100 },
+      ) === true
+  } catch {
+    /* A non-working fixture change fails its required check. */
+  }
+  return [
+    {
+      name: 'blank title',
+      workflow: 'Fixture CI',
+      state: passed ? 'SUCCESS' : 'FAILURE',
+      bucket: passed ? 'pass' : 'fail',
+      required: true,
+      link: 'https://github.com/example/fixture/actions/runs/1/job/2',
+      description: passed
+        ? 'Blank titles use Untitled.'
+        : 'Assertion failed: a blank title must return Untitled.',
+    },
+  ]
+}
+
 if (command === 'issue' && tasks) {
   if (subcommand === 'list') {
     const signal = process.env.WL_SMOKE_TASK_SIGNAL
@@ -39,6 +80,14 @@ if (command === 'issue' && tasks) {
     }
     const queue = JSON.parse(readFileSync(tasks, 'utf8'))
     console.log(JSON.stringify(queue.filter(({ labels }) => labels.includes(flags('--label')))))
+    process.exit(0)
+  }
+  if (subcommand === 'view') {
+    const item = JSON.parse(readFileSync(tasks, 'utf8')).find(
+      (item) => String(item.number) === args[2] || item.url === args[2],
+    )
+    if (!item) process.exit(1)
+    console.log(JSON.stringify({ ...item, labels: item.labels.map((name) => ({ name })) }))
     process.exit(0)
   }
   if (subcommand === 'comment') {
@@ -59,7 +108,26 @@ if (command === 'repo' && subcommand === 'view') {
   console.log(JSON.stringify({ url: 'https://github.com/example/fixture' }))
   process.exit(0)
 }
+if (command === 'run' && subcommand === 'view' && feedback) {
+  console.log(
+    feedback.log ??
+      'AssertionError: expected a blank title to return Untitled, got an empty string.',
+  )
+  process.exit(0)
+}
 if (command === 'api') {
+  if (args[1].includes('/pulls/') && args[1].endsWith('/reviews')) {
+    console.log(JSON.stringify([feedback?.reviews ?? []]))
+    process.exit(0)
+  }
+  if (args[1].includes('/issues/') && args[1].endsWith('/comments')) {
+    console.log(JSON.stringify([feedback?.comments ?? []]))
+    process.exit(0)
+  }
+  if (args[1].includes('/pulls/') && args[1].endsWith('/comments')) {
+    console.log(JSON.stringify([feedback?.inline ?? []]))
+    process.exit(0)
+  }
   const preview = process.env.WL_SMOKE_PREVIEW
   const endpoint = args[1] || ''
   const response =
@@ -86,8 +154,29 @@ if (command === 'pr') {
       ),
     )
   } else if (subcommand === 'view' && request) {
-    console.log(JSON.stringify(request))
+    console.log(
+      JSON.stringify({
+        ...request,
+        comments: feedback?.comments ?? [],
+        reviews: feedback?.reviews ?? [],
+        reviewDecision: feedback?.reviewDecision ?? null,
+      }),
+    )
+  } else if (subcommand === 'checks' && request) {
+    const selected = fixtureChecks().filter(
+      (check) => !args.includes('--required') || check.required,
+    )
+    console.log(JSON.stringify(selected))
+    process.exit(
+      selected.some((check) => check.bucket === 'fail')
+        ? 1
+        : selected.some((check) => check.bucket === 'pending')
+          ? 8
+          : 0,
+    )
   } else if (subcommand === 'comment' && request) {
+    if (flags('--body-file'))
+      appendFileSync(`${file}.review-comments`, readFileSync(flags('--body-file'), 'utf8'))
     process.exit(0)
   } else if (subcommand === 'create' || (request && ['edit', 'ready'].includes(subcommand))) {
     const head = flags('--head')
@@ -107,10 +196,14 @@ if (command === 'pr') {
               encoding: 'utf8',
             }).trim(),
             baseRefName: flags('--base'),
+            baseRefOid: git('rev-parse', flags('--base')),
+            headRefName: head,
             title: flags('--title'),
             isDraft: args.includes('--draft'),
           }
-        : {}),
+        : subcommand === 'edit'
+          ? { headRefOid: git('rev-parse', request.head) }
+          : {}),
       ...(subcommand === 'ready'
         ? { isDraft: false }
         : { body: readFileSync(flags('--body-file'), 'utf8') }),

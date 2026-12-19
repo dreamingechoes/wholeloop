@@ -30,6 +30,7 @@ import {
   usageFor,
 } from '../policy/policy.js'
 import { prCommand } from '../pr/command.js'
+import { feedbackFor, readPrStatus, unplacedFeedback } from '../pr/status.js'
 import { storeRoot } from '../state/location.js'
 import { checkedTree, type RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
@@ -40,7 +41,7 @@ import {
   readRun,
   readUserConfig,
 } from '../state/store.js'
-import { type HeadlessStep, ownTerminal } from './guard.js'
+import { type HeadlessStep, isOwnTerminal, ownTerminal } from './guard.js'
 import { limitDetails } from './limit.js'
 import { takeTurn } from './turn.js'
 import { openPlanWorktree, removePlanWorktree } from './workspace.js'
@@ -65,8 +66,7 @@ function needsRework(run: RunState) {
       run.phase !== 'building' &&
       run.phase !== 'blocked' &&
       run.commit &&
-      run.review?.findings.length &&
-      run.review.tree === run.committedTree,
+      ((run.review?.findings.length && run.review.tree === run.committedTree) || feedbackFor(run)),
   )
 }
 
@@ -90,8 +90,60 @@ function nextStep(
   grant: Policy,
   reply: boolean,
   env: NodeJS.ProcessEnv,
+  person = false,
 ): HeadlessStep | Stop {
   const { run, store, work, root } = context
+  if (run.pr && run.pr.head === run.commit && run.prObservation && !run.merge && !run.integrated) {
+    if (run.prObservation.head !== run.commit)
+      return needsPerson(
+        run.slug,
+        'pull request',
+        `The host reports a different head ${run.prObservation.head}.`,
+        `Review ${run.pr.url} before resuming.`,
+      )
+    if (run.prObservation.state !== 'OPEN')
+      return needsPerson(
+        run.slug,
+        'pull request',
+        `The host reports the pull request is ${run.prObservation.state}.`,
+        `Record the result with wl release ${run.slug}.`,
+      )
+    const comment = unplacedFeedback(run)
+    if (comment)
+      return needsPerson(
+        run.slug,
+        'pull request',
+        `Review comment ${comment.id} from ${comment.author} needs the person: "${comment.body}"`,
+        `Read and answer the comment at ${comment.url ?? run.pr.url}, then review the next change.`,
+      )
+    const cancelled = run.prObservation.checks.find(
+      (check) => check.required && check.bucket === 'cancel',
+    )
+    if (cancelled)
+      return needsPerson(
+        run.slug,
+        'pull request',
+        `Required check ${cancelled.name} was cancelled.`,
+        `Inspect ${cancelled.link ?? run.pr.url} before resuming.`,
+      )
+    const missing = run.prObservation.checks.find(
+      (check) => check.required && check.bucket === 'fail' && !check.output,
+    )
+    if (missing)
+      return needsPerson(
+        run.slug,
+        'pull request',
+        `Required check ${missing.name} failed, but the code host returned no failure output.`,
+        `Inspect ${missing.link ?? run.pr.url} before resuming.`,
+      )
+    if (feedbackFor(run) && !person && !grant.points.includes('result'))
+      return needsPerson(
+        run.slug,
+        'pull request',
+        'The host reported a failed required check or review finding. A follow-up needs authorization.',
+        `Run wl run ${run.slug} from your terminal, or grant the result point.`,
+      )
+  }
   if (!needsRework(run) && endpoints.indexOf(endpoint(run)) >= endpoints.indexOf(grant.until))
     return stop('endpoint', `Reached ${grant.until}.`, 'Review the recorded work.')
   if (!run.specHash) {
@@ -177,12 +229,29 @@ interface Options {
   model?: string
   reply?: string
   share?: { tokens: number; seconds: number }
+  person?: boolean
 }
 
 export async function drive(slug: string, io: Io, options: Options): Promise<HeadlessReport> {
-  const initial = loadRun(io, slug, USAGE)
-  const { root, store, run } = initial
+  let initial = loadRun(io, slug, USAGE)
+  const { root, store } = initial
   const grant = activePolicy(store, root)
+  let inspectionError: CliError | undefined
+  if (
+    initial.run.pr &&
+    initial.run.pr.head === initial.run.commit &&
+    !initial.run.merge &&
+    !initial.run.integrated
+  ) {
+    try {
+      readPrStatus(initial, io)
+      initial = loadRun(io, slug, USAGE)
+    } catch (error) {
+      if (!(error instanceof CliError)) throw error
+      inspectionError = error
+    }
+  }
+  const { run } = initial
   if (run.kind !== 'change' || !grant.kinds.includes(run.workType))
     return ask(`The policy does not cover ${run.workType} ${run.kind} work.`)
   if (
@@ -268,7 +337,13 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
     return ask(
       'Review the unchanged committed tree and answer approve, or record a finding with wl policy review.',
     )
-  if (!options.reply && priorStop?.reason === 'person' && !hasWorkSinceStop)
+  if (
+    !options.reply &&
+    priorStop?.reason === 'person' &&
+    !hasWorkSinceStop &&
+    !inspectionError &&
+    !((options.person || grant.points.includes('result')) && feedbackFor(run))
+  )
     return format(initial, priorStop)
   const unlock =
     lockRepositoryTask(store, root, run.id) ??
@@ -288,6 +363,8 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
     } finally {
       admit()
     }
+    if (inspectionError)
+      return finish(stop('refused', inspectionError.message, inspectionError.next, 'pull request'))
     // A session that met a refusal remembers it and tries the same read another way, so a
     // resumed run starts a new session once the person has dealt with the cause.
     let session =
@@ -358,13 +435,14 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
           : { message: problem, next: 'Review wl policy show and the run cost.' }
         return finish(stop('limit', details.message, details.next))
       }
-      const step = nextStep(context, current, Boolean(reply), io.env)
+      const step = nextStep(context, current, Boolean(reply), io.env, options.person)
       if (typeof step !== 'string') return finish(step)
       if (
         step === 'build' &&
         (!context.run.branch || (needsRework(context.run) && context.run.phase !== 'building'))
       ) {
         const reopening = Boolean(context.run.commit)
+        const feedback = feedbackFor(context.run)
         if (reopening) session = undefined
         try {
           removePlanWorktree(context)
@@ -382,6 +460,7 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
             ],
             { ...io, out() {}, err() {} },
           )
+          if (feedback) record({ type: 'pr.followUp', feedback })
           context = lookup()
         } catch (error) {
           if (!(error instanceof CliError)) throw error
@@ -419,7 +498,7 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
             result.refusal.message,
           )
         if (decisionRefusal && (step === 'plan' || step === 'build')) {
-          const observed = nextStep(lookup(), current, false, io.env)
+          const observed = nextStep(lookup(), current, false, io.env, options.person)
           if (typeof observed !== 'string' && observed.reason === 'person') return finish(observed)
           return finish(needsPerson(slug, step, result.refusal.message))
         }
@@ -487,7 +566,7 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
             step,
           ),
         )
-      const after = lookup()
+      let after = lookup()
       const progress =
         step === 'plan'
           ? after.run.specHash !== context.run.specHash
@@ -496,8 +575,22 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
             : after.run.pr?.url !== context.run.pr?.url ||
               after.run.pr?.head !== context.run.pr?.head ||
               after.run.ready !== context.run.ready
+      if (
+        step === 'pull request' &&
+        progress &&
+        after.run.pr &&
+        after.run.pr.head === after.run.commit
+      ) {
+        try {
+          readPrStatus(after, io)
+          after = lookup()
+        } catch (error) {
+          if (!(error instanceof CliError)) throw error
+          return finish(stop('refused', error.message, error.next, step))
+        }
+      }
       if (!progress) {
-        const observed = nextStep(after, current, false, io.env)
+        const observed = nextStep(after, current, false, io.env, options.person)
         if (typeof observed !== 'string') return finish(observed)
         return finish(
           needsPerson(
@@ -611,7 +704,10 @@ export const runCommand: Command = {
       applyBudget(grant, store, io.env)
       slug = await initiativeSlug(quiet, loadRun(io, slug, USAGE), grant.integration ?? undefined)
     }
-    const report = await drive(slug, io, values)
+    const report = await drive(slug, io, {
+      ...values,
+      person: Boolean(named && isOwnTerminal(io.env)),
+    })
     if (values.json) printJson(io, 'wholeloop/run@1', report)
     else io.out(reportLines(report).join('\n'))
     return report.stop?.reason === 'endpoint' ? EXIT.ok : EXIT.refused

@@ -85,7 +85,7 @@ export function changeScope(description: string, actualPaths?: readonly string[]
 }
 
 type Scope = ReturnType<typeof changeScope>
-export function matchesRule(rule: RepositoryRule, scope: Scope): boolean {
+export function matchesRule(rule: RepositoryRule, scope: Scope, step?: RuleStep): boolean {
   if (!rule.description) return false
   const declared = pathsIn(rule.description)
   if (
@@ -98,6 +98,13 @@ export function matchesRule(rule: RepositoryRule, scope: Scope): boolean {
   const visual = visualWork(rule.description)
   const writing = writingWork(rule.description)
   if (visual || writing) return (visual && scope.visual) || (writing && scope.writing)
+  if (
+    step === 'review' &&
+    /\b(?:code review|pull request review|review (?:any |a |all |the )?(?:pull requests?|changes?|code))\b/i.test(
+      rule.description,
+    )
+  )
+    return true
   const described = words(rule.description)
   return (
     [...described].filter((word) => scope.words.has(word)).length >=
@@ -106,7 +113,7 @@ export function matchesRule(rule: RepositoryRule, scope: Scope): boolean {
 }
 
 export function relevantKnowledge(rule: RepositoryRule, scope: Scope, step: RuleStep) {
-  if (isAgent(rule)) return matchesRule(rule, scope)
+  if (isAgent(rule)) return matchesRule(rule, scope, step)
   return (
     !rule.knowledgeKind ||
     rule.knowledgeKind === 'repository' ||

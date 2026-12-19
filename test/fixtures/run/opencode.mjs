@@ -131,7 +131,7 @@ if (mode === 'refusal') {
   const path = join('.wholeloop', 'work', slug, 'spec.md')
   if (relative(process.cwd(), realpathSync(path)).startsWith('..'))
     throw new Error('Build spec outside checkout.')
-  readFileSync(path, 'utf8')
+  const approvedSpec = readFileSync(path, 'utf8')
   if (resumed) {
     if (prompt !== 'I approve the checked result.')
       throw new Error('Expected the person’s exact result approval.')
@@ -140,21 +140,29 @@ if (mode === 'refusal') {
   }
   const defaultsEmpty = run.tracker?.id === '32'
   const rework = prompt.includes('Address the recorded review finding:')
+  const host = prompt.includes('Address the recorded host feedback')
+  const brief = host ? readFileSync(join('.wholeloop', 'work', slug, 'feedback.md'), 'utf8') : ''
+  const repairBlank = brief.includes('Required check: blank title')
+  const existingBlank = readFileSync('titles.js', 'utf8').includes('Untitled')
   writeFileSync(
     'titles.js',
-    defaultsEmpty
-      ? "module.exports = (value) => value.trim().replace(/ +/g, ' ') || 'Untitled'\n"
+    defaultsEmpty || repairBlank || existingBlank
+      ? `module.exports = (value) => value.trim().replace(/ +/g, ' ') || 'Untitled'${host && !repairBlank ? ' // addressed host finding' : ''}\n`
       : `module.exports = (value) => value.trim().replace(/ +/g, ' ')${rework ? ' // addressed finding' : ''}\n`,
   )
   const fallback =
     slug === 'collapse-repeated-spaces-in-titles' ? 'collapses repeated spaces' : 'collapses spaces'
-  const criterion = /checked by test "([^"]+)"/.exec(run.tracker?.body ?? '')?.[1] ?? fallback
+  const criterion =
+    /checked by test "([^"]+)"/.exec(run.tracker?.body ?? approvedSpec)?.[1] ?? fallback
   writeFileSync(
     'titles.test.js',
     "const { test } = require('node:test')\n" +
       "const assert = require('node:assert/strict')\n" +
       "const titles = require('./titles.js')\n" +
-      `test('${criterion}', () => assert.equal(${defaultsEmpty ? "titles(' '), 'Untitled'" : "titles('a  b'), 'a b'"}))\n`,
+      `test('${criterion}', () => assert.equal(${defaultsEmpty ? "titles(' '), 'Untitled'" : "titles('a  b'), 'a b'"}))\n` +
+      (repairBlank || existingBlank
+        ? "test('blank title CI', () => assert.equal(titles(' '), 'Untitled'))\n"
+        : ''),
   )
   wl('check', '--for', slug)
   if (run.approvals === 'spec-and-result') process.exit(0)

@@ -54,6 +54,10 @@ decisions with their evidence, wall time, first-reply input tokens when recorded
 shows the active or stopped [run](philosophy.md#run). An unavailable token cost stops further work.
 
 The grant and show reports name repository approval rules that narrow a grant, and the practical endpoint. Repository settings take precedence over personal settings. A ready endpoint requires a clear recorded review. If a checked draft has an open `wl policy review <slug> --finding "<finding>"`, resume with `wl run <slug>` to rework the same branch within the remaining policy attempts.
+`wl pr <slug> --status` reads required CI and review comments from the published head. A run
+can rework a failed required check or placed review finding from the person’s terminal or
+under a policy covering the result point. The same attempt limit covers the original build and
+all follow-ups. Questions and comments without a safe file location stop for the person.
 
 Answer a stopped plan or build from your own terminal with `wl run <slug> --reply "<answer>"`.
 The reply resumes the native session and is checked against the spec or checked

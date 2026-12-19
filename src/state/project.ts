@@ -3,6 +3,7 @@
 
 import type { headlessState, headlessStop } from '../contracts/headless.js'
 import type { policyRecord, reviewEvidence, trackerItem } from '../contracts/policy.js'
+import type { hostFeedback, prObservation } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
 import type { FlagRemoval } from '../learn/follow-up.js'
 import type { Checkpoints, ImpactRow } from '../learn/impact.js'
@@ -62,6 +63,8 @@ export interface RunState {
   trackerComment?: 'attempted' | 'sent' | 'unconfirmed'
   policyDecisions?: Value<typeof policyRecord>[]
   review?: Value<typeof reviewEvidence>
+  prObservation?: Value<typeof prObservation>
+  hostFeedback?: Value<typeof hostFeedback>
   integrated?: { branch: string; commit: string }
   ready?: true
   /** The released run this one iterates on or removes (#97); null for new work. */
@@ -414,7 +417,14 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           checks: event.checks,
         }
         break
+      case 'pr.observed':
+        state.prObservation = event.observation
+        break
+      case 'pr.followUp':
+        state.hostFeedback = event.feedback
+        break
       case 'build.committed':
+        delete state.hostFeedback
         // A reworded commit replaces the one it rewords; any other is one more build commit.
         if (event.reworded && state.commit)
           state.buildCommits = state.buildCommits.map((sha) =>

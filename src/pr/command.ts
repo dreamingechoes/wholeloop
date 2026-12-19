@@ -46,10 +46,12 @@ import { listRuns } from '../state/runs.js'
 import { appendEvent, readRun, readRunFile, writeRunFile } from '../state/store.js'
 import { observeBeforeChange } from './before-change.js'
 import { pullRequestBody } from './body.js'
+import { printPrStatus } from './status.js'
 import { fillTemplate, noteSection, preserveTemplateEdits, type SectionNote } from './template.js'
 
 const USAGE =
   'wl pr <slug> [--ready [--by policy] | --update [--section "<name>" --note "<text>"]] [--no-wait] [--json]'
+const STATUS = 'wl pr <slug> --status [--json]'
 const GENERATED_BODY = 'pr-generated.md'
 type BodyNote = SectionNote & { heard: Heard; replyAt?: string }
 
@@ -221,6 +223,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       args,
       {
         ready: { type: 'boolean' },
+        status: { type: 'boolean' },
         update: { type: 'boolean' },
         section: { type: 'string' },
         note: { type: 'string' },
@@ -240,6 +243,19 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       throw usageError('Give --update, --section and --note together.', USAGE)
     const context = loadRun(io, positionals[0], USAGE)
     const { root, store, run, work } = context
+    if (values.status) {
+      if (
+        values.ready ||
+        values.update ||
+        values.by ||
+        values.section ||
+        values.note ||
+        values['no-wait']
+      )
+        throw usageError('Use --status on its own.', STATUS)
+      printPrStatus(context, io, values.json)
+      return EXIT.ok
+    }
     if (!run.commit || !run.branch)
       throw new CliError(
         `${run.slug} has no committed build.`,
@@ -576,8 +592,8 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
 }
 
 export const prCommand: Command = {
-  summary: 'Open a draft pull request for a committed build, or mark it ready',
-  usage: [USAGE],
+  summary: 'Open or update a pull request, mark it ready, or read CI and feedback',
+  usage: [USAGE, STATUS],
   async run(args, io) {
     try {
       return await openPullRequest(args, io)

@@ -183,14 +183,18 @@ function writeAtomic(file: string, content: string): void {
 }
 
 /** Repository-scoped authorization and queue state stay out of branch-controlled files. */
-function repositoryStatePath(store: string, kind: 'policy' | 'factory' | 'runner', root: string) {
+function repositoryStatePath(
+  store: string,
+  kind: 'policy' | 'factory' | 'runner' | 'reviews',
+  root: string,
+) {
   const key = createHash('sha256').update(root).digest('hex')
   return join(store, kind, `${key}.json`)
 }
 
 export function readRepositoryState(
   store: string,
-  kind: 'policy' | 'factory' | 'runner',
+  kind: 'policy' | 'factory' | 'runner' | 'reviews',
   root: string,
 ): unknown {
   const path = repositoryStatePath(store, kind, root)
@@ -199,7 +203,7 @@ export function readRepositoryState(
 
 export function writeRepositoryState(
   store: string,
-  kind: 'policy' | 'factory' | 'runner',
+  kind: 'policy' | 'factory' | 'runner' | 'reviews',
   root: string,
   value: unknown,
 ): void {

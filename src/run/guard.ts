@@ -24,15 +24,17 @@ export const SECONDS = 'WHOLELOOP_HEADLESS_SECONDS'
 
 const inspect = new Set(['status', 'rules', 'next', 'cost', 'doctor'])
 
-export function ownTerminal(env: NodeJS.ProcessEnv) {
-  if (
-    env[HEADLESS] ||
-    resolveSession(env) ||
-    [...ancestorNames(env)].some((name) =>
+export function isOwnTerminal(env: NodeJS.ProcessEnv) {
+  return (
+    !env[HEADLESS] &&
+    !resolveSession(env) &&
+    ![...ancestorNames(env)].some((name) =>
       Object.values(ADAPTERS).some((adapter) => adapter.processNames.includes(name)),
     )
   )
-    return ask('Answer a stopped run from your own terminal.')
+}
+export function ownTerminal(env: NodeJS.ProcessEnv) {
+  if (!isOwnTerminal(env)) return ask('Answer a stopped run from your own terminal.')
 }
 
 function scopedRun(io: Io) {

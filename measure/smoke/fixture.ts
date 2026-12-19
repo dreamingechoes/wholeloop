@@ -20,7 +20,9 @@ export const SLUG = 'collapse-repeated-spaces-in-titles'
 interface PullRequest {
   body: string
   head: string
-  state: 'OPEN' | 'MERGED'
+  state: 'OPEN' | 'MERGED' | 'CLOSED'
+  headRefOid: string
+  baseRefOid: string
   isDraft: boolean
   number: number
   url: string

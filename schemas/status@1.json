@@ -1247,6 +1247,181 @@
             "required": ["tree", "findings", "heard"],
             "additionalProperties": false
           },
+          "prObservation": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "head": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "ci": {
+                "enum": ["passed", "failed", "pending", "none"]
+              },
+              "checks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "workflow": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "bucket": {
+                      "type": "string"
+                    },
+                    "required": {
+                      "type": "boolean"
+                    },
+                    "link": {
+                      "type": "string"
+                    },
+                    "output": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["name", "workflow", "state", "bucket", "required"],
+                  "additionalProperties": false
+                }
+              },
+              "comments": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": ["comment", "review", "inline"]
+                    },
+                    "author": {
+                      "type": "string"
+                    },
+                    "body": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "number"
+                    },
+                    "requested": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["id", "kind", "author", "body", "at"],
+                  "additionalProperties": false
+                }
+              },
+              "reviewDecision": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["url", "head", "state", "ci", "checks", "comments", "reviewDecision"],
+            "additionalProperties": false
+          },
+          "hostFeedback": {
+            "type": "object",
+            "properties": {
+              "head": {
+                "type": "string"
+              },
+              "checks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "workflow": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "bucket": {
+                      "type": "string"
+                    },
+                    "required": {
+                      "type": "boolean"
+                    },
+                    "link": {
+                      "type": "string"
+                    },
+                    "output": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["name", "workflow", "state", "bucket", "required"],
+                  "additionalProperties": false
+                }
+              },
+              "comments": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": ["comment", "review", "inline"]
+                    },
+                    "author": {
+                      "type": "string"
+                    },
+                    "body": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "number"
+                    },
+                    "requested": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["id", "kind", "author", "body", "at"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["head", "checks", "comments"],
+            "additionalProperties": false
+          },
           "integrated": {
             "type": "object",
             "properties": {

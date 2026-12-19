@@ -35,7 +35,7 @@ export function projectWorkFiles({ root, work, run }: RunContext, plan: boolean)
   }
   try {
     mkdirSync(folder, { recursive: true })
-    for (const name of ['spec.md', 'issue.md'])
+    for (const name of ['spec.md', 'issue.md', 'feedback.md'])
       copy(join(root, WORK_DIR, run.slug, name), join(folder, run.slug, name))
     mkdirSync(join(folder, run.slug), { recursive: true })
   } catch (error) {

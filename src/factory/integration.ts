@@ -9,6 +9,7 @@ import type { Io } from '../cli/io.js'
 import { trackerReference } from '../plan/issue.js'
 import { authorize, checkedDiff, proof, reviewedTree } from '../policy/decision.js'
 import { activePolicy, ask, type Policy } from '../policy/policy.js'
+import { readPrStatus } from '../pr/status.js'
 import { gh } from '../shared/gh.js'
 import { fetchBranch, git, gitWorktrees, validBranchName } from '../shared/git.js'
 import { listRuns } from '../state/runs.js'
@@ -138,6 +139,13 @@ export function integrateRun(io: Io, slug: string, expected: Policy) {
     ref(root, `${head}^{tree}`) !== run.committedTree
   )
     return ask('The current pull request and its base must match the reviewed result.')
+  const status = readPrStatus(context, io)
+  if (
+    status.head !== head ||
+    status.comments.length ||
+    status.checks.some((check) => check.required && !['pass', 'skipping'].includes(check.bucket))
+  )
+    return ask('The current required CI or review feedback needs attention before integration.')
   const evidence = reviewedTree(run, run.committedTree)
   checkedDiff(context, io, grant, run.committedTree)
   if (activePolicy(store, root).id !== grant.id)
