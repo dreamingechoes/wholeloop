@@ -33,6 +33,13 @@ function compatible(before: Schema, after: Schema, extendUnion = false): boolean
     if (before.type === 'array' && after.type === 'array')
       return compatible(before.items, after.items)
     if (before.type === 'object' && after.type === 'object') {
+      if (before.additionalProperties !== false || after.additionalProperties !== false)
+        return (
+          before.additionalProperties !== false &&
+          after.additionalProperties !== false &&
+          before.minProperties === after.minProperties &&
+          compatible(before.additionalProperties, after.additionalProperties)
+        )
       return (
         after.required.length === before.required.length &&
         before.required.every((name) => after.required.includes(name)) &&

@@ -2,6 +2,7 @@
 
 import { join } from 'node:path'
 import { ADAPTERS, DEFAULT_ADAPTER } from '../../adapters/index.js'
+import { clientModules } from '../../adapters/registry.js'
 import { buildCommand } from '../build/command.js'
 import { loadRun, type RunContext } from '../build/context.js'
 import { workingTree } from '../build/tree.js'
@@ -165,6 +166,16 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
     DEFAULT_ADAPTER.id
   const model = options.model ?? run.headless?.model ?? preferred('run-model')
   const adapter = Object.hasOwn(ADAPTERS, client) ? ADAPTERS[client] : undefined
+  const failure = clientModules().find((module) => module.id === client && !module.loaded)
+  if (failure)
+    throw new CliError(
+      `The client module ${client} failed: ${failure.findings
+        .filter(({ ok }) => !ok)
+        .map(({ name }) => name)
+        .join(', ')}.`,
+      EXIT.refused,
+      `run wl doctor ${client} to inspect the module.`,
+    )
   if (!adapter) throw usageError(`Name a client: ${Object.keys(ADAPTERS).join(', ')}.`, USAGE)
   const format = (state: RunContext, outcome: Stop): HeadlessReport => {
     const { run } = state

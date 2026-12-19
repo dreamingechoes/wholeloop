@@ -23,12 +23,18 @@ export function configFile(root: string): string {
   return join(root, CONFIG_PATH)
 }
 
+export class RepositoryClientDeclaration extends Error {}
+
 export function readConfig(root: string): Config | null {
   const file = configFile(root)
   if (!existsSync(file)) return null
   const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'))
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
     throw new Error(`${CONFIG_PATH} must contain a JSON object.`)
+  if (Object.keys(parsed).some((key) => key === 'client' || key.startsWith('client.')))
+    throw new RepositoryClientDeclaration(
+      `${CONFIG_PATH} cannot declare client modules. Loading code from a cloned repository would run it on everyone who opens it. Use wl config set client.<id> <path> in the per-user settings.`,
+    )
   return parsed as Config
 }
 

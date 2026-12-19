@@ -1,9 +1,11 @@
 # Adapters: adding a coding client
 
-The core and the shared skills use one client-neutral interface. A new client adds
+The core and the shared skills use one client-neutral interface. To add a bundled client, add
 `adapters/<id>/`, an entry in [the registry](index.ts), and its own fixtures. The gate runs
 those fixtures without edits to shared tests, and checks that client names stay out of `src/`
 and `skills/`.
+
+To load a personal client module without rebuilding wholeloop, follow the [extension guide](../docs/extending.md#a-client-module). The same interface applies.
 
 ## The interface, field by field
 

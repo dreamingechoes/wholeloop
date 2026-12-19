@@ -1,11 +1,13 @@
 // Recipe evidence comes from local files and executables, and applying it only writes bindings.
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { delimiter, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
+import { recipeSchema } from '../../src/contracts/integrations.js'
+import { matches } from '../../src/contracts/validate.js'
 import { resolveBindings } from '../../src/integrations/bindings.js'
 import { commandValue } from '../../src/integrations/tool-value.js'
 import { runCommand } from '../../src/shared/process.js'
@@ -137,6 +139,59 @@ it('accepts a repository recipe without changing the catalog and rejects credent
     JSON.stringify({ ...declarations, credentials: {} }),
   )
   expect(await invoke('config', 'apply', 'invalid')).toMatchObject({ code: 3 })
+  const detected = JSON.parse((await invoke('config', 'detect', '--json')).out)
+  expect(detected.recipeCatalog).toContainEqual(
+    expect.objectContaining({ name: 'invalid', source: 'repository', valid: false, loaded: false }),
+  )
+  expect(detected.proposals).not.toContainEqual(expect.objectContaining({ recipe: 'invalid' }))
+  const doctor = JSON.parse((await invoke('doctor', '--json')).out)
+  expect(doctor.findings).toContainEqual(
+    expect.objectContaining({ name: 'recipe invalid', ok: false }),
+  )
+  expect(doctor.recipeCatalog).toEqual(detected.recipeCatalog)
+})
+
+it('loads the repository, user and bundled recipes in order and reports their sources', async () => {
+  const name = 'http-page-weight'
+  const declaration = (source: string) =>
+    JSON.stringify({
+      bindings: { 'metric.page-weight': { channel: 'command', source } },
+      detect: { cli: ['reader'] },
+    })
+  const path = `.wholeloop/recipes/${name}/recipe.json`
+  const { repo, store, bin, invoke } = workspace({ [path]: declaration('printf 17') })
+  const personal = join(store, 'recipes', name)
+  mkdirSync(personal, { recursive: true })
+  writeFileSync(join(personal, 'recipe.json'), declaration('printf 11'))
+  writeFileSync(join(bin, 'reader'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+  const loaded = async (command: string[]) =>
+    JSON.parse((await invoke(...command, '--json')).out).recipeCatalog.filter(
+      (entry: { name: string; loaded: boolean }) => entry.name === name && entry.loaded,
+    )
+  expect(await loaded(['config', 'detect'])).toEqual([
+    expect.objectContaining({ source: 'repository', file: join(repo, path), valid: true }),
+  ])
+  expect(await loaded(['doctor'])).toEqual(await loaded(['config', 'detect']))
+  const applied = await invoke('config', 'apply', name, '--json')
+  expect(applied.code, applied.err).toBe(0)
+  expect(JSON.parse(applied.out).added[0].source).toBe('printf 17')
+  const legacy = join(repo, 'recipes', name)
+  mkdirSync(legacy, { recursive: true })
+  writeFileSync(join(legacy, 'recipe.json'), declaration('printf 13'))
+  expect(await loaded(['config', 'detect'])).toEqual([
+    expect.objectContaining({ source: 'repository', file: join(repo, path) }),
+  ])
+  // An invalid higher priority file is reported and the valid lower source is still available.
+  writeFileSync(join(repo, path), '{}')
+  expect(await loaded(['config', 'detect'])).toEqual([
+    expect.objectContaining({ source: 'repository', file: join(legacy, 'recipe.json') }),
+  ])
+  rmSync(join(legacy, 'recipe.json'))
+  expect(await loaded(['config', 'detect'])).toEqual([
+    expect.objectContaining({ source: 'user', file: join(personal, 'recipe.json') }),
+  ])
+  rmSync(join(personal, 'recipe.json'))
+  expect(await loaded(['doctor'])).toEqual([expect.objectContaining({ source: 'bundled' })])
 })
 
 it('applies the shipped examples and executes their real readers against fixtures', async () => {
@@ -208,6 +263,7 @@ it('ships recipe declarations with sources and detection only, using environment
     const file = readFileSync(new URL(`${name}/recipe.json`, root), 'utf8')
     const recipe = JSON.parse(file)
     expect(Object.keys(recipe).sort()).toEqual(['bindings', 'detect'])
+    expect(matches(recipeSchema, recipe), name).toBe(true)
     for (const { source } of Object.values(recipe.bindings) as { source: string }[]) {
       expect(source).not.toMatch(/Bearer\s+(?!["'])[^\s]+|https?:\/\/[^\s/]+@|ph[cp]_[A-Za-z0-9]+/)
       expect(source).not.toMatch(/(?:token|secret|api[_-]?key)\s*[:=]\s*['"][^'"]+/i)

@@ -24,10 +24,13 @@ function valid(schema: Schema, value: unknown): boolean {
         typeof value === 'object' &&
         value !== null &&
         !Array.isArray(value) &&
+        Object.keys(value).length >= (schema.minProperties ?? 0) &&
         schema.required.every((name) => Object.hasOwn(value, name)) &&
         Object.entries(value).every(([name, item]) => {
           const field = schema.properties[name]
-          return Object.hasOwn(schema.properties, name) && field !== undefined && valid(field, item)
+          return Object.hasOwn(schema.properties, name) && field !== undefined
+            ? valid(field, item)
+            : schema.additionalProperties !== false && valid(schema.additionalProperties, item)
         })
       )
   }

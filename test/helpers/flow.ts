@@ -114,6 +114,7 @@ export async function committedBuild(
     spec?: string
     site?: string
     bindings?: Record<string, unknown>
+    files?: Record<string, string>
   } = {},
 ) {
   // These cases begin after a real check. The package-manager detection tests have their own
@@ -129,6 +130,7 @@ export async function committedBuild(
     'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node titles.test.js' } }),
     'titles.js': 'module.exports = (value) => value.trim()\n',
     'titles.test.js': titleTests(),
+    ...options.files,
   })
   const remote = join(tempDir('wl-remote-'), 'origin.git')
   mkdirSync(remote)

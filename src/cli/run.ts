@@ -1,4 +1,6 @@
 // Dispatches argv to a command and turns failures into the documented exit codes.
+import { withClientModules } from '../../adapters/registry.js'
+import { loadClientModules } from '../install/extensions.js'
 import { guardHeadless, recordHeadlessRefusal } from '../run/guard.js'
 import { setEventSession } from '../state/store.js'
 import { VERSION } from '../version.js'
@@ -56,24 +58,28 @@ export async function run(argv: string[], io: Io): Promise<number> {
     io.out(commandHelp(first, command))
     return EXIT.ok
   }
-  try {
-    setEventSession(detectSession(io.env))
-    guardHeadless(first, rest, io)
-    return await command.run(rest, io)
-  } catch (error) {
-    if (error instanceof CliError) {
-      if (error.code === EXIT.refused) recordHeadlessRefusal(io, error)
-      // With --json a caller reads one object from stdout, so refusals come the same way.
-      if (rest.includes('--json'))
-        printJson(io, 'wholeloop/error@1', {
-          code: error.code,
-          message: error.message,
-          next: error.next,
-        })
-      else io.err(formatError(error))
-      return error.code
+  const loading = loadClientModules(io.env)
+  const modules = loading instanceof Promise ? await loading : loading
+  return withClientModules(modules, async () => {
+    try {
+      setEventSession(detectSession(io.env))
+      guardHeadless(first, rest, io)
+      return await command.run(rest, io)
+    } catch (error) {
+      if (error instanceof CliError) {
+        if (error.code === EXIT.refused) recordHeadlessRefusal(io, error)
+        // With --json a caller reads one object from stdout, so refusals come the same way.
+        if (rest.includes('--json'))
+          printJson(io, 'wholeloop/error@1', {
+            code: error.code,
+            message: error.message,
+            next: error.next,
+          })
+        else io.err(formatError(error))
+        return error.code
+      }
+      io.err(`Unexpected failure: ${error instanceof Error ? error.message : String(error)}`)
+      return EXIT.unexpected
     }
-    io.err(`Unexpected failure: ${error instanceof Error ? error.message : String(error)}`)
-    return EXIT.unexpected
-  }
+  })
 }

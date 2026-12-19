@@ -5,7 +5,7 @@ import { checkpoints, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
 import { factoryReport, factoryState } from './factory.js'
 import { headlessReport, headlessState, headlessStop } from './headless.js'
-import { integrationBinding, recipeProposal } from './integrations.js'
+import { integrationBinding, recipeProposal, recipeSource } from './integrations.js'
 import { metricBinding, metricReport, toolMetricReport } from './metrics.js'
 import {
   policyDecision,
@@ -330,6 +330,7 @@ export const outputSchemas = {
     cli: strings,
     dependencies: array(object({ file: string, name: string })),
     proposals: array(recipeProposal),
+    recipeCatalog: optional(array(recipeSource)),
   }),
   'wholeloop/confirm@1': object({ ...run, confirmation: personCheck }),
   'wholeloop/cost@1': union(costReport, object({ runs: array(costReport), total: costTotal })),
@@ -362,6 +363,10 @@ export const outputSchemas = {
     rules: optional(array(repositoryRule)),
     conflicts: optional(array(ruleConflict)),
     recipes: optional(array(recipeProposal)),
+    recipeCatalog: optional(array(recipeSource)),
+    clientModules: optional(
+      array(object({ id: string, source: string, loaded: boolean, findings: array(finding) })),
+    ),
     leftoverWorktrees: optional(array(leftoverWorktree)),
     client: optional(
       object({

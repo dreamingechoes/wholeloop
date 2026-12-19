@@ -27,7 +27,7 @@ separately, with a default of 25,000 output tokens.
 - **Measurement plan.** Keep adoption and guardrail metrics in the same table. The Source names
   a point such as `metric.signup-rate`, or `person: dashboard`. An unbound point is read through the person until a
   channel is bound. Use `wl config detect` to show the person recipes for unbound
-  points. The person chooses whether to apply one. Add `Checkpoints: D+7, D+30` when the
+  points and their source. The person chooses whether to apply one. Add `Checkpoints: D+7, D+30` when the
   person chooses observation dates counted from full exposure or the merge.
   A person’s baseline uses `2% (declared 2026-12-01 · dashboard)`. Prose may sit around the table.
 - **Rollout.** Start with `Flag: flag.<name>`, then list exposure steps in increasing percentage
