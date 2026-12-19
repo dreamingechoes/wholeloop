@@ -110,7 +110,11 @@ export function baselineProvenance(value: string) {
 export function baselineValue(cell: string) {
   const label = baselineProvenance(cell)
   if (label !== 'measured' && label !== 'declared' && label !== 'inherited') return null
-  const raw = /^(.+?)\s+\(?(?:measured\s|declared\s|inherited\s)/i.exec(cell)?.[1]
+  // A label-first cell separates its provenance with colon and space. Colons
+  // inside a URL belong to the provenance, including its scheme and port.
+  const labelFirst = /^(?:measured|declared|inherited)\b.*:\s+(.+)$/i.exec(cell.trim())
+  const raw =
+    labelFirst?.[1] ?? /^(.+?)\s+\(?(?:measured\s|declared\s|inherited\s)/i.exec(cell)?.[1]
   if (!raw) return null
   const quantity = (raw.includes('=') ? raw.slice(raw.lastIndexOf('=') + 1).trim() : raw).replace(
     /(?<=\d),(?=\d{3}\b)/g,

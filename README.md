@@ -499,7 +499,7 @@ Rollout evaluates metric and person parts separately. Parts joined by `and` must
 all pass, and an `or` can satisfy the criterion through either group. Read the
 printed command for an outstanding confirmation or metric. A Measurement source
 such as `person: dashboard` works without a binding. A baseline can read
-`2% (declared 2026-12-01 · dashboard)`. The measurement and rollout tables can
+`2% (declared 2026-12-01 · dashboard)` or `declared 2026-12-01 · dashboard: 2%`. Rollout names unreadable baselines using the same message as plan check. The measurement and rollout tables can
 have prose above and below them. When no earlier reading exists, a measured or declared
 baseline in the plan supplies the number, unit and its original provenance. In a compound
 cell, put the comparison value after `=`. Plan check shows which value will be used.

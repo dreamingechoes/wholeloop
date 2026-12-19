@@ -234,6 +234,17 @@ it('accepts notes outside the tables and quotes an incomplete row', () => {
 it.each([
   ['69132 bytes (measured 2026-12-01 · report)', { value: 69132, unit: 'bytes' }],
   ['90% (declared 2026-12-01 · dashboard)', { value: 90, unit: '%' }],
+  ['measured 2026-12-01 · dashboard, last 30 days: 90%', { value: 90, unit: '%' }],
+  [
+    'measured 2026-12-01 · metric.page-weight on https://example.com/post/ at 0%: 69132 bytes',
+    { value: 69132, unit: 'bytes' },
+  ],
+  [
+    'declared 2026-12-01 · report: 402 visitors, 647 page views = 1.61 page views per visitor',
+    { value: 1.61, unit: 'page views per visitor' },
+  ],
+  ['measured 2026-12-01 · report: 402 visitors, 647 page views', null],
+  ['measured 2026-12-01 · https://example.com:8080/post/', null],
   [
     '402 visitors, 647 page views = 1.61 page views per visitor (declared 2026-12-01 · report)',
     { value: 1.61, unit: 'page views per visitor' },

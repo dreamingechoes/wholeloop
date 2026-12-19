@@ -557,7 +557,7 @@ it.each(['direct', 'read first', 'changed command'] as const)(
     const spec = plan
       .replace(
         'unverified — no baseline | at most 5%',
-        '69132 bytes (measured 2026-12-01 · report) | at most baseline +5%',
+        'measured 2026-12-01 · metric.page-weight on https://example.com/post/ at 0%: 69132 bytes | at most baseline +5%',
       )
       .replace(
         '25% | always | Errors are low — checked by metric "errors" at most 5% | none',
@@ -566,7 +566,7 @@ it.each(['direct', 'read first', 'changed command'] as const)(
       .replace('100% | always', '50% | 10% exit met')
       .replace(
         '\n\n## Rollout',
-        '\n| bounce | guardrail | 90% (declared 2026-12-01 · dashboard) | at most baseline (+0%) | person: dashboard | month | Friday |\n\n## Rollout',
+        '\n| bounce | guardrail | measured 2026-12-01 · dashboard, last 30 days: 90% | at most baseline (+0%) | person: dashboard | month | Friday |\n\n## Rollout',
       )
     const f = await fixture('command', spec)
     writeFileSync(f.errorFile, 'no data\n')
@@ -625,7 +625,7 @@ it.each(['direct', 'read first', 'changed command'] as const)(
         baseline: {
           value: 90,
           unit: '%',
-          provenance: expect.stringContaining('declared by the person'),
+          provenance: expect.stringContaining('measured 2026-12-01 · dashboard'),
         },
         evidence: 'declared by the person',
       })
@@ -653,3 +653,29 @@ it.each(['direct', 'read first', 'changed command'] as const)(
     expect(findRun(f.store, f.repo, SLUG)?.rollout?.pending?.percent).toBe(50)
   },
 )
+
+it('names an ambiguous baseline in a previously approved plan', async () => {
+  const f = await fixture('command')
+  writeFileSync(f.errorFile, 'no data\n')
+  expect((await f.invoke(['build', 'finish', SLUG])).code).toBe(0)
+  expect((await f.invoke(['pr', SLUG])).code).toBe(0)
+  f.merge(readFileSync(join(f.gh.bin, 'body.md'), 'utf8'))
+  expect((await f.invoke(['release', SLUG])).code).toBe(0)
+  const id = findRun(f.store, f.repo, SLUG)?.id ?? ''
+  // The earlier grammar accepted a labelled cell without extracting its comparison value.
+  writeRunFile(
+    f.store,
+    id,
+    'spec.md',
+    plan.replace(
+      'unverified — no baseline | at most 5%',
+      'measured 2026-12-01 · dashboard: 1 request, 2 errors | at most baseline +5%',
+    ),
+  )
+  writeFileSync(f.errorFile, '1%\n')
+  const shown = await f.invoke(call)
+  expect(shown.code, shown.err).toBe(0)
+  expect(shown.out).toContain(
+    'Metric errors: name one baseline number with its unit, using = before the comparison value in a compound cell.',
+  )
+})

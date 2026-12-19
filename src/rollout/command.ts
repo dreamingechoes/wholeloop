@@ -13,7 +13,7 @@ import {
 } from '../integrations/repository-skill.js'
 import { readMetrics } from '../metrics/read.js'
 import { initiativeComplete } from '../plan/initiative.js'
-import { readPrdFields } from '../plan/prd-fields.js'
+import { baselineProblem, readPrdFields } from '../plan/prd-fields.js'
 import { draftFor, releasePlan } from '../release/launch.js'
 import { writeReleaseSection } from '../release/sections.js'
 import {
@@ -89,6 +89,7 @@ function response(
         `Rollout: ${rolloutLine({ rollout: state })} (${state.exposure.evidence}).`,
         ...(state.exposure.detail ? [state.exposure.detail] : []),
         ...preparedLines,
+        ...(state.baselineProblems ?? []),
         ...state.criteria.map(
           ({ kind, text, met, evidence, value }) =>
             `- ${kind}: ${text} · ${met === null ? 'unverified' : met ? 'met' : 'not met'}${value ? ` (${value})` : ''} (${evidence})`,
@@ -540,7 +541,20 @@ export const rolloutCommand: Command = {
       run.confirmations,
       state.steps,
     )
-    const seen = { ...known, step, exposure, criteria }
+    const baselineProblems = measurements.flatMap((measurement) => {
+      const problem = baselineProblem(measurement)
+      return problem &&
+        metrics.find(({ metric }) => metric === measurement.metric)?.baseline?.value == null
+        ? [problem]
+        : []
+    })
+    const seen = {
+      ...known,
+      step,
+      exposure,
+      criteria,
+      baselineProblems: baselineProblems.length ? baselineProblems : undefined,
+    }
     const anchor = [...history].reverse().find((event) => event.type === 'rollout.updated')
     const prior = priorInputs(
       history,
@@ -581,7 +595,7 @@ export const rolloutCommand: Command = {
               )
               .join(' ')
         throw new CliError(
-          `Cannot widen. ${reason}`,
+          `Cannot widen. ${reason}${baselineProblems.length ? ` ${baselineProblems.join(' ')}` : ''}`,
           EXIT.refused,
           `review the recorded exposure and criteria with wl rollout ${run.slug}.`,
         )
