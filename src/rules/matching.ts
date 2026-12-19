@@ -1,4 +1,4 @@
-// A description identifies the kind of work; known paths constrain it further. Generic words
+// Known paths identify the kind of work; only an unnamed change relies on its description. Generic words
 // from approval, checks and release headings must not select unrelated repository skills.
 
 import { git } from '../shared/git.js'
@@ -73,12 +73,14 @@ export function changeScope(description: string, actualPaths?: readonly string[]
   )
   const text = sections.length ? sections.join('\n') : description
   const paths = (actualPaths ?? pathsIn(text)).filter((path) => !dependencyPath(path))
+  const knownPaths = actualPaths !== undefined || paths.length > 0
   return {
     text,
     paths,
+    knownPaths,
     words: words(text),
-    visual: visualWork(text) && (!paths.length || paths.some(visualPath)),
-    writing: writingWork(text) && (!paths.length || paths.some(writingPath)),
+    visual: knownPaths ? paths.some(visualPath) : visualWork(text),
+    writing: knownPaths ? paths.some(writingPath) : writingWork(text),
   }
 }
 
@@ -88,6 +90,7 @@ export function matchesRule(rule: RepositoryRule, scope: Scope): boolean {
   const declared = pathsIn(rule.description)
   if (
     declared.length &&
+    scope.knownPaths &&
     !declared.some((path) => scope.paths.some((changed) => pathPattern(path)?.test(changed)))
   )
     return false

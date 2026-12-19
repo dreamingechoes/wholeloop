@@ -80,11 +80,11 @@ export function knowledgeRules(root: string, guidance: RepositoryRule[]): Reposi
 }
 
 export const visualWork = (text: string) =>
-  /\b(?:ui|frontend|front-end|layout|styling|visual|component|css|scss)\b|\.(?:tsx|jsx|vue|svelte)\b/i.test(
+  /\b(?:ui|frontend|front-end|layouts?|styling|visual|components?|pages?|styles?|css|scss)\b|\.(?:tsx|jsx|vue|svelte)\b/i.test(
     text,
   )
 
 export const writingWork = (text: string) =>
-  /\b(?:writing|copy|editorial|wording|copywriting|article|blog|content|tone|fact.check|proofread)\b/i.test(
+  /\b(?:writing|copy|editorial|wording|copywriting|articles?|blog|posts?|content|tone|fact.check|proofread|claims? in (?:a |the )?draft|draft (?:copy|before publishing))\b/i.test(
     text,
   )

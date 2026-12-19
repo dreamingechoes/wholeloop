@@ -407,7 +407,10 @@ the file with their other rules and `wl lessons` follows whether the pattern rec
 Guidance may name a local Markdown knowledge folder such as `.agent/` or
 `docs/agents/`. Wholeloop inventories its design, writing, repository and template
 files and reads an explicit precedence section in its README. Step output names the
-applicable knowledge and matching repository skills before work starts. A lesson about
+applicable knowledge and matching repository skills and agents before work starts. The files
+in the plan determine whether design or writing guidance applies; after the first commit, the
+actual changed files decide. A description supplies the kind of work only when paths are unknown.
+A lesson about
 checks can point to the knowledge file that holds commands or gotchas. For a hook
 installed through a Husky shim, rules names the repository's own hook.
 
