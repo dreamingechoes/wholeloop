@@ -72,7 +72,7 @@ import {
   sliceLine,
   sliceRuns,
 } from './initiative.js'
-import { readIssue } from './issue.js'
+import { readIssue, trackerIssueNumber } from './issue.js'
 import { type KeptCheck, keptCandidates, keptLines } from './kept.js'
 import {
   branchName,
@@ -161,7 +161,11 @@ export async function startPlan(
       'A lesson run changes the repository guidance, so its type is docs: drop --type or use --type docs.',
       START_USAGE,
     )
-  const issue = values.issue === undefined ? null : parseIssue(values.issue)
+  const issue = source.tracker
+    ? (trackerIssueNumber(root, io.env, source.tracker) ?? parseIssue(source.tracker.id))
+    : values.issue === undefined
+      ? null
+      : parseIssue(values.issue)
   if (values.issue !== undefined && issue === null)
     throw usageError('The issue must be a positive number, such as --issue 42.', START_USAGE)
   const file = specPath(root, slug)
@@ -973,7 +977,7 @@ async function approve(args: string[], io: Io): Promise<number> {
     else io.out(`${slug} is already approved. ${next}`)
     return EXIT.ok
   }
-  if (delegated && (workType !== run.workType || issue !== run.issue))
+  if ((delegated || run.tracker) && (workType !== run.workType || issue !== run.issue))
     ask('The tracker item and type must stay as recorded.')
   const scope = delegated ? loadRun(io, slug, USAGE) : null
   const policy = scope

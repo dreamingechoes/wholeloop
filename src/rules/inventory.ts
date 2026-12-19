@@ -12,7 +12,9 @@ import { mainRoot } from '../shared/git.js'
 import { markdownHeadings } from '../shared/markdown-headings.js'
 import { commitClauses } from './commit.js'
 import { inside, repositoryEntries, repositoryFile } from './files.js'
-import { knowledgeRules, visualWork, writingWork } from './knowledge.js'
+import { knowledgeRules } from './knowledge.js'
+import { changeScope, matchesRule, relevantKnowledge } from './matching.js'
+import { isAgent, ruleMetadata } from './metadata.js'
 import { conflictsFor, resolveRules } from './order.js'
 
 export type RepositoryRule = Value<typeof repositoryRule>
@@ -75,7 +77,7 @@ export function repositorySkills(root: string, env: NodeJS.ProcessEnv): Reposito
       const file = relative(root, join(dir, skill))
       const text = repositoryFile(root, file)
       if (!text || owned.get(skill) === sha256(text)) continue
-      const metadata = skillMetadata(text, entry)
+      const metadata = ruleMetadata(text, entry)
       if (!metadata) continue
       const previous = files.get(file)
       files.set(file, {
@@ -100,20 +102,6 @@ function installedFiles(root: string, dir: string): Map<string, string> {
   } catch {
     return new Map()
   }
-}
-
-function skillMetadata(text: string, folder: string) {
-  const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)?.[1]
-  if (!header) return null
-  const name = (/^name:\s*(.+)$/m.exec(header)?.[1] ?? folder).trim().replace(/^["']|["']$/g, '')
-  const description = /^description:[ \t]*(.*)((?:\r?\n[ \t]+.*)*)/m.exec(header)
-  const summary =
-    description &&
-    `${(description[1] ?? '').replace(/^[>|][-+]?$/, '')} ${description[2] ?? ''}`
-      .trim()
-      .replace(/^["']|["']$/g, '')
-      .replace(/\s+/g, ' ')
-  return summary && /^[a-z0-9][a-z0-9-]*$/.test(name) ? { name, description: summary } : null
 }
 
 export function commitSources(root: string): RepositoryRule[] {
@@ -178,7 +166,7 @@ export function repositoryRules(root: string, env: NodeJS.ProcessEnv): Repositor
       ? [{ kind: 'guidance', file: CONFIG_PATH, name: 'settings' }]
       : []
   return [
-    ...ruleDocuments(root, env, false),
+    ...ruleSources(root, env, false),
     ...settings,
     ...templates(root),
     ...commitSources(root),
@@ -187,13 +175,17 @@ export function repositoryRules(root: string, env: NodeJS.ProcessEnv): Repositor
   ]
 }
 
+function ruleSources(root: string, env: NodeJS.ProcessEnv, onlyActive = true): RepositoryRule[] {
+  const guidance = orderedGuidance(root, env, onlyActive)
+  return [...guidance, ...contributions(root), ...knowledgeRules(root, guidance)]
+}
+
 export function ruleDocuments(
   root: string,
   env: NodeJS.ProcessEnv,
   onlyActive = true,
 ): RepositoryRule[] {
-  const guidance = orderedGuidance(root, env, onlyActive)
-  return [...guidance, ...contributions(root), ...knowledgeRules(root, guidance)]
+  return ruleSources(root, env, onlyActive).filter((rule) => !isAgent(rule))
 }
 
 function localConfig(root: string): Config | null {
@@ -262,54 +254,20 @@ export function repositoryConflicts(root: string, env: NodeJS.ProcessEnv, rules:
   ]
 }
 
-const COMMON = new Set([
-  'about',
-  'before',
-  'change',
-  'code',
-  'edit',
-  'file',
-  'follow',
-  'from',
-  'have',
-  'make',
-  'need',
-  'only',
-  'repository',
-  'skill',
-  'team',
-  'that',
-  'their',
-  'this',
-  'when',
-  'with',
-  'work',
-])
-const words = (value: string) =>
-  new Set(
-    (value.toLowerCase().match(/[a-z][a-z-]{2,}/g) ?? [])
-      .flatMap((word) => word.split('-'))
-      .map((word) => word.replace(/s$/, ''))
-      .filter((word) => word.length >= 3 && !COMMON.has(word)),
-  )
-
-function matchesSkill(rule: RepositoryRule, work: Set<string>, description: string): boolean {
-  if (visualWork(rule.description ?? '') && visualWork(description)) return true
-  if (writingWork(rule.description ?? '') && writingWork(description)) return true
-  const name = words(rule.name ?? '')
-  if (name.size && [...name].every((word) => work.has(word))) return true
-  const described = words(rule.description ?? '')
-  return [...described].filter((word) => work.has(word)).length >= Math.min(2, described.size || 2)
-}
-
-export function rulesFor(root: string, env: NodeJS.ProcessEnv, step: RuleStep, description = '') {
+export function rulesFor(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  step: RuleStep,
+  description = '',
+  paths?: readonly string[],
+) {
   const active = detectSession(env)?.client
-  const context = words(`${step} ${description}`)
-  const docs = ruleDocuments(root, env)
+  const context = changeScope(description, paths)
+  const docs = ruleSources(root, env)
   const { branch, approvals, cadence, conflicts } = resolveRules(
     root,
     env,
-    docs.map(({ file }) => file),
+    docs.filter((rule) => !isAgent(rule)).map(({ file }) => file),
     localConfig(root),
   )
   const used = [
@@ -333,14 +291,8 @@ export function rulesFor(root: string, env: NodeJS.ProcessEnv, step: RuleStep, d
     : []
   const relevant = (source: RepositoryRule) =>
     used.some(({ source: chosen }) => chosen?.file === source.file) ||
-    !source.knowledgeKind ||
-    source.knowledgeKind === 'repository' ||
-    (source.knowledgeKind === 'design' && visualWork(description)) ||
-    (source.knowledgeKind === 'writing' && writingWork(description)) ||
-    (source.knowledgeKind === 'templates' && ['plan', 'pr', 'release'].includes(step))
-  const matching = repositorySkills(root, env).filter((rule) =>
-    matchesSkill(rule, context, description),
-  )
+    relevantKnowledge(source, context, step)
+  const matching = repositorySkills(root, env).filter((rule) => matchesRule(rule, context))
   // A skill is read as repository guidance. Prefer an active client's copy when
   // several clients expose the same named skill.
   const skills = [...matching].sort(
@@ -372,15 +324,16 @@ export const rulesPayload = (rules: RepositoryRule[]) => (rules.length ? { rules
 
 export function rulesLines(rules: RepositoryRule[]): string[] {
   if (!rules.length) return []
-  const paths = rules.map(({ file, kind, name, applies }) =>
-    kind === 'skill'
+  const paths = rules.map((rule) => {
+    const { file, kind, name, applies } = rule
+    return kind === 'skill' || isAgent(rule)
       ? `${name} (${file})`
       : applies?.length
         ? `${file} (applied for ${applies.join(', ')})`
-        : file,
-  )
+        : file
+  })
   const skills = rules
-    .filter(({ kind, knowledgeKind }) => kind === 'skill' || knowledgeKind)
+    .filter((rule) => rule.kind === 'skill' || isAgent(rule) || rule.knowledgeKind)
     .map(({ file }) => file)
   return [
     `Rules: ${paths.join(', ')}`,

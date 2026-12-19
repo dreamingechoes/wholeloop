@@ -62,6 +62,8 @@ export function prepareFixture(
     'GIT_WORK_TREE',
     'GIT_INDEX_FILE',
     'GIT_CONFIG_PARAMETERS',
+    'GH_REPO',
+    'GH_HOST',
     'GH_TOKEN',
     'GITHUB_TOKEN',
     'GH_ENTERPRISE_TOKEN',

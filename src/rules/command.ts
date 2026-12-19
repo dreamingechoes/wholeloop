@@ -16,6 +16,7 @@ import {
   rulesLines,
   STEPS,
 } from './inventory.js'
+import { changedRulePaths } from './matching.js'
 import { conflictLine } from './order.js'
 import { unreadGuidance, unreadLines } from './unread.js'
 
@@ -43,7 +44,15 @@ export const rulesCommand: Command = {
         ) ?? scope.run.slug)
       : ''
     const inventory = repositoryRules(root, io.env)
-    const rules = step ? rulesFor(root, io.env, step, description) : inventory
+    const paths =
+      scope && step !== 'plan' && step !== 'build'
+        ? changedRulePaths(
+            root,
+            scope.run.base,
+            scope.run.lastCheck?.after ?? scope.run.lastCheck?.tree ?? scope.run.commit,
+          )
+        : undefined
+    const rules = step ? rulesFor(root, io.env, step, description, paths) : inventory
     const conflicts = repositoryConflicts(root, io.env, inventory)
     const unread = unreadGuidance(
       root,

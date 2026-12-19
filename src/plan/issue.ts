@@ -1,6 +1,11 @@
 // The issue a piece of work comes from, read once at plan start (#53). An issue is often the
 // best spec a team already has, so the plan starts from its text rather than from a summary.
 import { execFileSync } from 'node:child_process'
+import type { Task } from '../factory/queue.js'
+import { gh } from '../shared/gh.js'
+import { remoteUrl } from '../shared/git.js'
+import { webUrl } from '../shared/web-url.js'
+import { parseIssue } from './naming.js'
 
 interface IssueJson {
   number: number
@@ -56,4 +61,58 @@ export function readIssue(
   } catch {
     return { problem: 'gh returned something that is not an issue' }
   }
+}
+
+// A numeric tracker id alone cannot establish that GitHub should close an issue here.
+function repositoryIdentity(remote: string) {
+  const scp = /^(?:[^@/]+@)?([^:/]+):([\w.-]+\/[\w.-]+)(?:\.git)?$/.exec(remote)
+  if (scp) return `${scp[1]}/${scp[2]}`.replace(/\.git$/, '').toLowerCase()
+  try {
+    const url = new URL(remote)
+    if (!['https:', 'http:', 'ssh:', 'git:'].includes(url.protocol)) return null
+    const path = url.pathname.replace(/\/$/, '').replace(/\.git$/, '')
+    return /^\/[\w.-]+\/[\w.-]+$/.test(path) ? `${url.host}${path}`.toLowerCase() : null
+  } catch {
+    return null
+  }
+}
+
+export function sameRepositoryIssue(remote: string, item: Task): number | null {
+  const url = webUrl(item.url)
+  const match = url && /^\/([\w.-]+\/[\w.-]+)\/issues\/([1-9]\d*)\/?$/.exec(url.pathname)
+  if (!url || !match || repositoryIdentity(remote) !== `${url.host}/${match[1]}`.toLowerCase())
+    return null
+  const issue = parseIssue(match[2] ?? '')
+  const id = parseIssue(item.id)
+  return issue && Number.isSafeInteger(issue) && (id === null || id === issue) ? issue : null
+}
+
+export function trackerIssueNumber(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  item: Task,
+): number | null {
+  const remote = remoteUrl(root) ?? ''
+  const identity = repositoryIdentity(remote)
+  if (identity) {
+    const override = env.GH_REPO
+    if (override && ![identity, identity.replace(/^[^/]+\//, '')].includes(override.toLowerCase()))
+      return null
+    return sameRepositoryIssue(remote, item)
+  }
+  // An origin without a web identity, including a local mirror, may still be resolved by gh.
+  try {
+    const { url } = JSON.parse(
+      gh(root, { ...env, GH_REPO: undefined }, ['repo', 'view', '--json', 'url'], 30_000),
+    )
+    return typeof url === 'string' ? sameRepositoryIssue(url, item) : null
+  } catch {
+    return null
+  }
+}
+
+export function trackerReference(root: string, env: NodeJS.ProcessEnv, item: Task | undefined) {
+  if (!item) return undefined
+  const issue = trackerIssueNumber(root, env, item)
+  return issue ? `Closes #${issue}` : `Refs ${item.url}`
 }

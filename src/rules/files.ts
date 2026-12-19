@@ -7,12 +7,26 @@ export function inside(root: string, file: string): boolean {
   return !isAbsolute(path) && path !== '..' && !path.startsWith(`..${sep}`)
 }
 
+// Dependency documentation is not guidance, even if an entry point links to it or a symlink does.
+const DEPENDENCIES = new Set([
+  'node_modules',
+  'vendor',
+  'bower_components',
+  '.venv',
+  'venv',
+  'pods',
+  '.pnpm',
+])
+export const dependencyPath = (file: string) =>
+  file.split(sep).some((part) => DEPENDENCIES.has(part.toLowerCase()))
+
 function ownedPath(root: string, file: string): string | null {
   try {
     const candidate = resolve(root, file)
-    if (!existsSync(candidate)) return null
+    if (dependencyPath(relative(root, candidate)) || !existsSync(candidate)) return null
     const path = realpathSync(candidate)
-    return inside(realpathSync(root), path) ? path : null
+    const realRoot = realpathSync(root)
+    return inside(realRoot, path) && !dependencyPath(relative(realRoot, path)) ? path : null
   } catch {
     return null
   }

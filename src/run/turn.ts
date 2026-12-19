@@ -41,6 +41,7 @@ export function planPrompt(
   tracker: boolean,
   delegated: boolean,
   idea: string,
+  issue?: number | null,
 ) {
   const spec = specPath('.', slug)
   return [
@@ -48,7 +49,7 @@ export function planPrompt(
     CHECKOUT,
     `The plan already exists. Write only ${spec}. Run wl plan check ${slug}.`,
     tracker
-      ? `Read ${join(dirname(spec), 'issue.md')}. Keep its acceptance criteria verbatim and use the recorded type and slug.`
+      ? `Read ${join(dirname(spec), 'issue.md')}. Keep its acceptance criteria verbatim and use the recorded type and slug${issue ? ` and issue number ${issue}` : ''}.`
       : `Idea: ${idea}`,
     delegated
       ? `With no question, use wl plan approve ${slug} --by policy.`
@@ -82,6 +83,7 @@ export async function takeTurn(
                 !approvalRestriction(work, io.env, 'spec'),
             ),
             origin?.type === 'plan.started' ? (origin.idea ?? '') : '',
+            run.issue,
           ),
         ].join('\n')
       : step === 'build'

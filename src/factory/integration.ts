@@ -1,10 +1,12 @@
 // Advance only the named integration branch and only to a reviewed, checked commit.
+
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadRun } from '../build/context.js'
 import type { Io } from '../cli/io.js'
+import { trackerReference } from '../plan/issue.js'
 import { authorize, checkedDiff, proof, reviewedTree } from '../policy/decision.js'
 import { activePolicy, ask, type Policy } from '../policy/policy.js'
 import { gh } from '../shared/gh.js'
@@ -189,6 +191,8 @@ export function integrationPullRequest(root: string, store: string, io: Io, poli
         '## Verification',
         '',
         'Each item has recorded passing checks and a review of its checked tree.',
+        '',
+        ...new Set(items.flatMap(({ tracker }) => trackerReference(root, io.env, tracker) ?? [])),
       ].join('\n'),
     )
     if (activePolicy(store, root).id !== policy.id)

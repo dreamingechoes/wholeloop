@@ -2,6 +2,8 @@
 // Conventional Commit type of the change, an optional issue, and a branch built from them.
 // Pure, so plan and build apply exactly the same rules.
 
+import { createHash } from 'node:crypto'
+
 export const WORK_TYPES = [
   'feat',
   'fix',
@@ -35,7 +37,8 @@ export function typeProblem(value: string): string | null {
 
 /** A positive issue number, or null when the text is not one. */
 export function parseIssue(value: string): number | null {
-  return /^[1-9]\d*$/.test(value) ? Number(value) : null
+  const number = Number(value)
+  return /^[1-9]\d*$/.test(value) && Number.isSafeInteger(number) ? number : null
 }
 
 export interface WorkName {
@@ -54,4 +57,38 @@ export function branchName(pattern: string, { slug, type, issue }: WorkName): st
       ? pattern.replace(/\{issue\}[-_./]?/g, '')
       : pattern.replaceAll('{issue}', `${issue}`)
   return withIssue.replaceAll('{type}', type).replaceAll('{slug}', slug)
+}
+
+// A tracker title is the person's name for the work. Use a short suffix only for a collision.
+export function taskSlug(title: string, id: string, occupied: (slug: string) => boolean): string {
+  const words =
+    title
+      .normalize('NFKD')
+      .replace(/\p{Diacritic}/gu, '')
+      .toLowerCase()
+      .match(/[a-z0-9]+/g) ?? []
+  const meaningful = words.filter(
+    (word) => !['a', 'an', 'the', 'in', 'of', 'to', 'for', 'and'].includes(word),
+  )
+  const stem = (meaningful.length ? meaningful : words)
+    .slice(0, 5)
+    .join('-')
+    .slice(0, SLUG_MAX)
+    .replace(/-+$/, '')
+  const slug = stem.includes('-') ? stem : `${stem.slice(0, SLUG_MAX - 5) || 'new'}-task`
+  if (!occupied(slug)) return slug
+  const suffix = /^\d{1,10}$/.test(id)
+    ? id
+    : createHash('sha256').update(id).digest('hex').slice(0, 8)
+  for (let index = 0; ; index++) {
+    const tail = index ? `${suffix}${index}` : suffix
+    const base = slug
+      .split('-')
+      .slice(0, 4)
+      .join('-')
+      .slice(0, SLUG_MAX - tail.length - 1)
+      .replace(/-+$/, '')
+    const candidate = `${base}-${tail}`
+    if (!occupied(candidate)) return candidate
+  }
 }

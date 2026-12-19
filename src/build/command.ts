@@ -21,6 +21,7 @@ import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
 import { followLessons } from '../learn/adopted.js'
 import { startLines } from '../learn/lessons.js'
+import { trackerReference } from '../plan/issue.js'
 import { branchName, DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
 import { parseSpec } from '../plan/spec.js'
 import { specPath } from '../plan/workspace.js'
@@ -49,6 +50,7 @@ import {
   rulesLines,
   rulesPayload,
 } from '../rules/inventory.js'
+import { changedRulePaths } from '../rules/matching.js'
 import { requireHeadlessReply } from '../run/guard.js'
 import {
   branchExists,
@@ -734,7 +736,13 @@ async function commit(args: string[], io: Io): Promise<number> {
   const subject = values.message?.trim() ?? ''
   const why = plain(values.why ?? '') || null
   const spec = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '')
-  const rules = rulesFor(work, io.env, 'commit', spec.body)
+  const rules = rulesFor(
+    work,
+    io.env,
+    'commit',
+    spec.body,
+    changedRulePaths(work, run.base, run.lastCheck?.after ?? run.lastCheck?.tree),
+  )
   const problem = commitProblem(work, subject, rules)
   if (problem)
     throw new CliError(
@@ -818,6 +826,7 @@ async function commit(args: string[], io: Io): Promise<number> {
     limit: run.limit ?? last.attempt,
     basePassed: run.baseline?.passed ?? null,
     issue: run.issue,
+    trackerReference: trackerReference(context.root, io.env, run.tracker),
     followUp: run.commit,
   })
   const hooked = runCommitHooks(

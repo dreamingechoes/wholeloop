@@ -139,6 +139,7 @@ it('lists each rule and uses it from plan through release', async () => {
     ...IN_CHECKOUT,
     'package.json': '{"name":"fixture","scripts":{"test":"node --test"}}',
     'titles.js': 'module.exports = (value) => value.trim()\n',
+    'src/layout.tsx': 'export const label = "Task titles"\n',
     'titles.test.js': titleTests(),
     'AGENTS.md': 'Read the contribution guide and the knowledge in .agent/.\n',
     '.agent/README.md':
@@ -287,6 +288,7 @@ it('lists each rule and uses it from plan through release', async () => {
   expect(build.code, build.err).toBe(0)
   expect(build.out).toMatch(/Rules: .*docs\/CONTRIBUTING.md/)
   expect(build.out).toContain('ui-design (.agents/skills/ui-design/SKILL.md)')
+  writeFileSync(join(repo, 'src/layout.tsx'), 'export const label = "Titles"\n')
   writeFileSync(
     join(repo, 'titles.js'),
     'module.exports = (value) => value.trim().replace(/ +/g, " ")\n',
@@ -311,12 +313,12 @@ it('lists each rule and uses it from plan through release', async () => {
   const opened = await invoke('pr', SLUG)
   expect(opened.code, opened.err).toBe(0)
   expect(opened.out).toMatch(/Rules: .*pull_request_template\.md.*CODEOWNERS/)
-  expect(opened.out).toContain('Suggested reviewers: @titles-team, @general (.github/CODEOWNERS).')
+  expect(opened.out).toContain('Suggested reviewers: @general, @titles-team (.github/CODEOWNERS).')
   const body = readFileSync(join(gh.bin, 'body.md'), 'utf8')
   expect(body).toMatch(/## Why\n\n[^#\n]/)
   expect(body).not.toContain('<!--')
   expect(body).toContain(
-    '## What changes\n\nTitles never contain repeated spaces.\n\n- `titles.js`',
+    '## What changes\n\nTitles never contain repeated spaces.\n\n- `src/layout.tsx`',
   )
   expect(body).toContain('## Verification\n\n| Check | Result |')
   expect(body).toContain('## wholeloop\n\n')
@@ -439,3 +441,45 @@ it('reports an unread commitment rule and its possible approvals conflict', asyn
     )
   }
 })
+
+it.each([
+  ['component label and copy', ['src/components/label.tsx'], true, false],
+  ['editorial article copy and tone', ['content/posts/welcome.md'], false, true],
+  ['editorial article copy and tone', ['src/components/label.tsx'], false, false],
+  ['backend queue job', ['src/jobs.ts'], false, false],
+] as const)(
+  'binds only applicable guidance for %s on %j',
+  (description, paths, visual, editorial) => {
+    const repo = tempRepo({
+      'AGENTS.md':
+        'Read .claude/agents/ and node_modules/package/docs/ and vendor/tool/ for guidance.',
+      '.claude/agents/tone-auditor.md': skill(
+        'tone-auditor',
+        'Check editorial article tone in `content/**`.',
+      ),
+      '.claude/agents/fact-checker.md': skill(
+        'fact-checker',
+        'Fact check editorial content in `content/**`.',
+      ),
+      '.agents/skills/editorial/SKILL.md': skill(
+        'editorial',
+        'Review editorial article copy in `content/**`.',
+      ),
+      '.agents/skills/ui-design/SKILL.md': skill(
+        'ui-design',
+        'Use for any component layout or visual change.',
+      ),
+      'node_modules/package/docs/guidance.md': '# Dependency guidance',
+      'vendor/tool/rules.md': '# Dependency rules',
+    })
+    const rules = rulesFor(repo, {}, 'release', description, paths)
+    const names = rules.map(({ name }) => name).filter(Boolean)
+    expect(names.includes('ui-design')).toBe(visual)
+    expect(names.includes('editorial')).toBe(editorial)
+    expect(names.includes('tone-auditor')).toBe(editorial)
+    expect(names.includes('fact-checker')).toBe(editorial)
+    expect(
+      rules.some(({ file }) => file.includes('node_modules') || file.startsWith('vendor/')),
+    ).toBe(false)
+  },
+)
