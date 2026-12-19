@@ -218,6 +218,22 @@ export function lessonLines(lessons: readonly Lesson[]): string[] {
 }
 
 /**
+ * A headless step may run only wl commands, so a suggestion to run criterion commands by hand
+ * would make its client refuse the call and stop the run. There, wl check --for runs them.
+ */
+export function headlessLessons(lessons: readonly Lesson[]): Lesson[] {
+  return lessons.map((lesson) =>
+    lesson.id === 'first-attempt-criteria'
+      ? {
+          ...lesson,
+          suggestion:
+            'Only wl commands run in this step. Before wl check --for, which runs each criterion command, trace each command against the change, since a failed check costs an attempt.',
+        }
+      : lesson,
+  )
+}
+
+/**
  * The lessons a plan or a build starts with (#107): this repository's only, since what one
  * project teaches rarely applies to another. Nothing when there are none.
  */

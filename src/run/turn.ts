@@ -91,6 +91,8 @@ export async function takeTurn(
             adapter.invoke('wl-build', run.slug),
             `Read the approved spec at ${relative(work, spec)} in the current checkout.`,
             'Complete this build only. Stop after the checked commit or if the person is needed.',
+            // The client allows only wl calls here; the skill's advice to run criteria by hand is for a person's session.
+            `Only wl commands run in this step: wl check --for ${run.slug} runs the checks and every criterion command, so do not run them yourself.`,
             ...(run.phase === 'building' && run.review?.findings.length
               ? [`Address the recorded review finding: ${run.review.findings.join('\n')}`]
               : []),

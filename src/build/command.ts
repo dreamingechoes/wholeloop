@@ -20,7 +20,7 @@ import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
 import { followLessons } from '../learn/adopted.js'
-import { startLines } from '../learn/lessons.js'
+import { headlessLessons, startLines } from '../learn/lessons.js'
 import { trackerReference } from '../plan/issue.js'
 import { branchName, DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
 import { parseSpec } from '../plan/spec.js'
@@ -509,7 +509,7 @@ function reportStart(
     approvals,
     verify,
     baseline: baseCheck?.baseline ?? null,
-    lessons: lessons.current,
+    lessons: io.env[HEADLESS] ? headlessLessons(lessons.current) : lessons.current,
     ...rulesPayload(rules),
   }
   if (json) printJson(io, 'wholeloop/build-start@1', payload)
