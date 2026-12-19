@@ -27,6 +27,11 @@ interface TurnRequest {
   context: RunContext
 }
 
+// The work folder sits in the main checkout, so its absolute paths led a model to read the
+// code there, outside the plan's own checkout, where the client refuses it.
+const CHECKOUT =
+  'The repository is checked out in the current directory: read its files there, by relative path.'
+
 export async function takeTurn(
   { adapter, model, session, reply, seconds, step, policy, context }: TurnRequest,
   io: Io,
@@ -43,6 +48,7 @@ export async function takeTurn(
     step === 'plan'
       ? [
           adapter.invoke('wl-plan', run.slug),
+          CHECKOUT,
           `The plan already exists. Write only ${spec}. Run wl plan check ${run.slug}.`,
           tracker
             ? `Read ${tracker}. Keep its acceptance criteria verbatim and use the recorded type and slug.`
@@ -87,6 +93,9 @@ export async function takeTurn(
     session: session?.id,
     writes,
     reads: [spec, ...(tracker ? [tracker] : [])],
+    readDirs: (['user', 'project'] as const).map((scope) =>
+      adapter.skillsDir(scope, { home: env.HOME || homedir(), env, root, cwd: work }),
+    ),
     cwd: work,
   })
   const result = await runTurn(

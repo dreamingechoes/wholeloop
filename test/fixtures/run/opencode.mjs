@@ -18,7 +18,8 @@ const session = resumed ? argv[argv.indexOf('--session') + 1] : `fixture-${proce
 const env = { ...process.env, OPENCODE_SESSION_ID: session }
 appendFileSync(
   env.WL_TEST_RUN_LOG,
-  JSON.stringify({ step, prompt, argv, cwd: process.cwd() }) + '\n',
+  JSON.stringify({ step, prompt, argv, cwd: process.cwd(), config: env.OPENCODE_CONFIG_CONTENT }) +
+    '\n',
 )
 if (step === 'plan' && env.WL_TEST_RUN_WAVE) {
   const count = () =>
