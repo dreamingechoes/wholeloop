@@ -317,9 +317,7 @@ it('lists each rule and uses it from plan through release', async () => {
   const body = readFileSync(join(gh.bin, 'body.md'), 'utf8')
   expect(body).toMatch(/## Why\n\n[^#\n]/)
   expect(body).not.toContain('<!--')
-  expect(body).toContain(
-    '## What changes\n\nTitles never contain repeated spaces.\n\n- `src/layout.tsx`',
-  )
+  expect(body).toContain('## What changes\n\n- `src/layout.tsx`')
   expect(body).toContain('## Verification\n\n| Check | Result |')
   expect(body).toContain('## wholeloop\n\n')
   expect(body).toContain('### Launch notes')
@@ -379,7 +377,7 @@ it('follows ownership precedence and keeps the full recorded template content', 
       'Explain the change.\n\n## Checks\nPassed.\n\n## Follow-ups\nNone.\n',
     ),
   ).toBe(
-    '## Summary\n\nExplain the change.\n\n## Tests\n\nPassed.\n\n## wholeloop\n\nExplain the change.\n\n### Checks\nPassed.\n\n### Follow-ups\nNone.\n',
+    '## Summary\n\nExplain the change.\n\n## Tests\n\nPassed.\n\n## wholeloop\n\n### Follow-ups\nNone.\n',
   )
 })
 

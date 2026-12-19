@@ -57,6 +57,11 @@ const replies = (f: ReturnType<typeof fixture>) =>
 
 it.concurrent('takes two labelled items to drafts and reworks a review finding within the policy limit', async () => {
   const f = fixture()
+  mkdirSync(join(f.project, '.github'), { recursive: true })
+  writeFileSync(
+    join(f.project, '.github/pull_request_template.md'),
+    '## Why\n\n## Changes\n\n## Verification\n',
+  )
   const steps: Step[] = []
   await factorySmoke(f, 'opencode', 'fixture/local', steps)
   expect(f.pullRequests().every(({ isDraft }) => isDraft)).toBe(true)
@@ -81,6 +86,10 @@ it.concurrent('takes two labelled items to drafts and reworks a review finding w
       .find(({ head }) => head === first?.branch)
       ?.body.trimEnd(),
   ).toMatch(/Closes #31$/)
+  const headlessBody = f.pullRequests().find(({ head }) => head === first?.branch)?.body
+  expect(headlessBody).toContain('## Verification')
+  expect((await f.command(['pr', first?.slug ?? '', '--update', '--no-wait'])).code).toBe(0)
+  expect(f.pullRequests().find(({ head }) => head === first?.branch)?.body).toBe(headlessBody)
   expect(runs.every(({ policyDecisions }) => policyDecisions?.[0]?.point === 'spec')).toBe(true)
   expect(existsSync(`${f.env.WL_SMOKE_TASKS}.comments`)).toBe(false)
   const restarted = JSON.parse((await f.command(['factory', '--json'])).output)
