@@ -34,7 +34,9 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
 
    `wl rollout <slug> --decision <decision> --note "<their reason>"`
 
-   Reading first preserves an answer on the same state. Show changed evidence and ask again. Rollout decisions stay with the person under every policy.
+   When one reply gives checks, readings and a decision, record all checks and readings first,
+   then the decision in this turn. Reading first preserves the answer when only the person's
+   inputs changed the state. Show any other changed evidence and ask again. Rollout decisions stay with the person under every policy.
 
    Once the decision is recorded, show the printed flag change and finished drafts.
    Read the repository skill named in the hand-off, save its draft to the printed path,

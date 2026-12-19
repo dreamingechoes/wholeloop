@@ -547,7 +547,10 @@ advances when `--applied` reads the prepared exposure back. If the person reads 
 records an approved exposure that is already applied, or `--decision restore --note` prepares
 the change back to the recorded exposure.
 
-A read of the same exposure, criteria and next step keeps the person's decision. When a value
+One reply can give several checks, readings and a decision. Record the checks and readings
+first, then the decision in the same turn. The record identifies the reply that supplied an input.
+A read of the same exposure, criteria and next step keeps the person's decision. Changes due
+to inputs from that reply keep the decision valid. When another value
 changes, `wl rollout` names the change and asks for a fresh answer. The event and `wl status
 --json` retain a fingerprint of the state used for the decision.
 

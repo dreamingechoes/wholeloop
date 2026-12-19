@@ -89,6 +89,9 @@ function otherOrigin(command: string, site: string): string {
   return `command ${quoted(command)} does not use the site origin`
 }
 
+// A comparison before the person's inputs reuses the actual command evidence, in order.
+export type SuccessCommandResults = Map<number, Pick<CriterionResult, 'status' | 'evidence'>>
+
 export async function checkSuccess(
   specText: string,
   options: {
@@ -97,6 +100,7 @@ export async function checkSuccess(
     timeoutMs: number
     metrics?: readonly MetricReport[]
     confirmations?: readonly PersonCheck[]
+    commandResults?: SuccessCommandResults
   },
   target?: { site: string; preview?: string },
 ): Promise<RehearsalResult[]> {
@@ -104,6 +108,7 @@ export async function checkSuccess(
     target?.preview !== undefined ? { site: target.site, preview: target.preview } : null
   const beforeChange = target && !rehearsal
   const results: RehearsalResult[] = []
+  let commandIndex = 0
   for (const line of successLines(specText)) {
     const success = parseSuccessCriterion(line)
     if (!success) {
@@ -169,12 +174,18 @@ export async function checkSuccess(
           })
           continue
         }
+        const index = commandIndex++
+        const recorded = options.commandResults?.get(index)
+        if (recorded) {
+          parts.push(recorded)
+          continue
+        }
         const result = await runCommand(command, {
           cwd: options.cwd,
           env: { ...options.env, CI: '1', NO_COLOR: '1', FORCE_COLOR: '0' },
           timeoutMs: options.timeoutMs,
         })
-        parts.push(
+        const part: Pick<CriterionResult, 'status' | 'evidence'> =
           result.exitCode === 0
             ? { status: 'passed', evidence: `command ${quoted(command)} exited 0` }
             : {
@@ -185,8 +196,9 @@ export async function checkSuccess(
                     : `command ${quoted(command)} exited ${result.exitCode}`,
                   result.output,
                 ),
-              },
-        )
+              }
+        parts.push(part)
+        options.commandResults?.set(index, part)
       }
     }
     const order: CriterionResult['status'][] = [

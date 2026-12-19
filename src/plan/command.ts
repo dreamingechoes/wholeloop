@@ -37,7 +37,7 @@ import {
 import { requireHeadlessReply } from '../run/guard.js'
 import { count } from '../shared/count.js'
 import { changedFiles, remoteUrl } from '../shared/git.js'
-import { requireHeard, UNHEARD_LINE } from '../shared/heard.js'
+import { heardReply, requireReply, UNHEARD_LINE } from '../shared/heard.js'
 import type { AdoptedLesson, AfterRun, NewEvent, Slice } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import { isUncommittedBuild, type RunState } from '../state/project.js'
@@ -724,12 +724,16 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
   }
   const by = approver(root, io.env)
   // Before anything is written, so a refusal leaves the initiative as it was (#275).
-  const heard =
+  const hearing =
     by !== 'person'
       ? null
       : io.env[HEADLESS]
-        ? requireHeadlessReply(history, root, io.env, approvalHash(text))
-        : requireHeard(history, root, io.env, 'plan.approved')
+        ? {
+            heard: requireHeadlessReply(history, root, io.env, approvalHash(text)),
+            reply: heardReply(history, root, io.env),
+          }
+        : requireReply(history, root, io.env)
+  const heard = hearing?.heard
   const approvedText = withFrontMatter(text, {
     status: 'approved',
     approved: new Date().toISOString().slice(0, 10),
@@ -741,6 +745,7 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
     issue: run.issue,
     slices,
     by,
+    ...(hearing?.reply ? { replyAt: hearing.reply.at } : {}),
     ...(heard ? { heard } : {}),
     ...(run.slices ? {} : { spent, budget: budgetOf(root, run), ...splitFields(split) }),
   })
@@ -979,7 +984,8 @@ async function approve(args: string[], io: Io): Promise<number> {
     : null
   const by = policy ? undefined : io.env[HEADLESS] ? 'person' : approver(root, io.env)
   // Before anything is written, so a refusal leaves the spec as it was (#275).
-  const heard = by === 'person' ? requireHeard(history, root, io.env, 'plan.approved') : null
+  const hearing = by === 'person' ? requireReply(history, root, io.env) : null
+  const heard = hearing?.heard
   const approvedText = withFrontMatter(text, {
     status: 'approved',
     approved: new Date().toISOString().slice(0, 10),
@@ -994,6 +1000,7 @@ async function approve(args: string[], io: Io): Promise<number> {
     issue,
     ...(by ? { by } : {}),
     ...(policy ? { policy } : {}),
+    ...(hearing?.reply ? { replyAt: hearing.reply.at } : {}),
     ...(heard ? { heard } : {}),
     ...(successOnly ? { successOnly } : {}),
     ...(first ? { spent, budget: budgetOf(root, run), ...splitFields(split) } : {}),

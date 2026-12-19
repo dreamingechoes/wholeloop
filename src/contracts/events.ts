@@ -66,6 +66,7 @@ export const eventSchema = union(
   // A frame may take its evidence from an earlier brief (#256).
   event('frame.started', { slug: string, problem: string, from: optional(runLink) }),
   event('frame.decided', {
+    replyAt: optional(string),
     decision: frameDecision,
     note: string,
     heard: optional(heard),
@@ -95,6 +96,7 @@ export const eventSchema = union(
   }),
   // A revision confined to Success preserves the in-review build and its proof (#235).
   event('plan.approved', {
+    replyAt: optional(string),
     policy: optional(policyDecision),
     hash: string,
     workType: optional(workType),
@@ -190,17 +192,39 @@ export const eventSchema = union(
     confirmed: optional(strings),
   }),
   // Success checks count in the learn step, even before a decision is given (#153).
-  event('criterion.confirmed', { confirmation: personCheck }),
-  event('learn.checked', { observation: optional(array(object({ name: string, value: string }))) }),
+  event('criterion.confirmed', { confirmation: personCheck, replyAt: optional(string) }),
+  event('learn.checked', {
+    observation: optional(array(object({ name: string, value: string }))),
+    replyAt: optional(string),
+    inputState: optional(string),
+    inputChange: optional(string),
+  }),
   event('learn.slice-completed', { initiative: string }),
-  event('learn.checkpoint', { checkpoint, decisionState: optional(string) }),
+  event('learn.checkpoint', {
+    checkpoint,
+    decisionState: optional(string),
+    replyAt: optional(string),
+    inputState: optional(string),
+    inputChange: optional(string),
+  }),
   event('learn.flag-removal', { followUp: flagRemoval }),
   event('release.launch', { launch: releaseLaunch }),
   event('release.deployment-pending', {}),
   event('release.deployment-settled', {}),
-  event('rollout.updated', { rollout, heard: optional(heard), decisionState: optional(string) }),
+  event('rollout.updated', {
+    rollout,
+    heard: optional(heard),
+    decisionState: optional(string),
+    replyAt: optional(string),
+    inputState: optional(string),
+    inputChange: optional(string),
+  }),
   event('metric.defined', { definition: metricDefinition, note: optional(string) }),
-  event('metric.read', { report: metricReport, period: optional(string) }),
+  event('metric.read', {
+    report: metricReport,
+    period: optional(string),
+    replyAt: optional(string),
+  }),
   event('metric.tool-defined', { definition: toolMetricDefinition, note: optional(string) }),
   event('metric.tool-read', { report: toolMetricReport, key: string, period: optional(string) }),
   event('integration.tool-requested', { point: string, key: string }),
@@ -224,6 +248,7 @@ export const eventSchema = union(
     commented: optional(boolean),
   }),
   event('learn.recorded', {
+    replyAt: optional(string),
     decisionState: optional(string),
     decision: learnDecision,
     note: optional(string),

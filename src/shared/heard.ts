@@ -5,8 +5,13 @@ import { homedir } from 'node:os'
 import { ADAPTERS } from '../../adapters/index.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import { detectSession } from '../cli/session.js'
-import type { Heard, RunEvent } from '../state/events.js'
-import { type Observation, observationChange, observedDecisionState } from './decision-state.js'
+import type { ClientSession, Heard, RunEvent } from '../state/events.js'
+import {
+  decisionFingerprint,
+  type Observation,
+  observationChange,
+  observedDecisionState,
+} from './decision-state.js'
 
 /** Measurements a session takes on its own; they ask the person nothing. */
 const MEASURES: ReadonlySet<RunEvent['type']> = new Set([
@@ -28,21 +33,38 @@ const DECISIONS = [
 ] as const
 type Decision = (typeof DECISIONS)[number]
 
-function decisionBoundary(event: RunEvent, decision?: Decision): boolean {
-  if (event.type === 'plan.checked') return Boolean(event.approvalHash)
+function decisionBoundary(event: RunEvent, reply?: Reply): boolean {
   if (
     MEASURES.has(event.type) ||
     event.type.startsWith('headless.') ||
     event.type.startsWith('factory.')
   )
     return false
-  if (event.type === 'learn.checkpoint' && event.checkpoint.decision)
-    return !decision || decision === 'learn.recorded'
-  // Recording a different decision in this same turn does not ask a new question.
-  return !decision || !DECISIONS.some((kind) => event.type === kind && kind !== decision)
+  // Only records from the reply being used are inputs that the person has already seen.
+  if (
+    (event.type === 'learn.checkpoint' && event.checkpoint.decision) ||
+    DECISIONS.some((kind) => event.type === kind)
+  )
+    return !sameReply(event, reply)
+  return true
 }
 
-function latestBoundary(events: readonly RunEvent[], decision?: Decision) {
+export interface Reply {
+  session: ClientSession
+  at: string
+}
+
+export function sameReply(event: RunEvent, reply: Reply | undefined) {
+  return Boolean(
+    reply &&
+      'replyAt' in event &&
+      event.replyAt === reply.at &&
+      event.session?.client === reply.session.client &&
+      event.session.id === reply.session.id,
+  )
+}
+
+function latestBoundary(events: readonly RunEvent[], reply?: Reply) {
   const seen = new Map<string, Observation>()
   let latest: { at: string; changed?: string } | undefined
   for (const event of events) {
@@ -50,21 +72,47 @@ function latestBoundary(events: readonly RunEvent[], decision?: Decision) {
     if (observed) {
       const before = seen.get(event.type)
       seen.set(event.type, observed)
-      const changed = before && observationChange(before, observed)
-      if ((!before || changed) && decisionBoundary(event, decision))
-        latest = { at: event.at, changed }
-    } else if (decisionBoundary(event, decision)) {
-      // Confirmed decisions and state transitions still require a new reply on that point.
-      if (
-        event.type === 'rollout.updated' ||
-        event.type === 'learn.checkpoint' ||
-        event.type === 'learn.recorded'
-      )
-        seen.clear()
+      let changed = before && observationChange(before, observed)
+      // Readbacks may incorporate the same reply's inputs. The command pins the comparison
+      // before those inputs, so only that reply can reuse the previous boundary.
+      const own =
+        before &&
+        sameReply(event, reply) &&
+        'inputState' in event &&
+        event.inputState === decisionFingerprint(before)
+      if (own) changed = 'inputChange' in event ? event.inputChange : undefined
+      if (!before || changed) latest = { at: event.at, changed }
+    } else if (decisionBoundary(event, reply)) {
       latest = { at: event.at }
     }
   }
   return latest
+}
+
+function hearing(
+  events: readonly RunEvent[],
+  root: string,
+  env: NodeJS.ProcessEnv,
+  sinceAt = 0,
+): { heard: Heard | 'no'; reply?: Reply; changed?: string } {
+  const session = detectSession(env)
+  if (!session) return { heard: 'no session' }
+  const context = { home: env.HOME || homedir(), env, root }
+  const entries = ADAPTERS[session.client]?.readSession?.(session.id, context) ?? null
+  if (!entries) return { heard: 'unknown' }
+  const person = entries
+    .filter((entry) => !entry.subagent && (entry.role === 'person' || entry.answer))
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0]
+  const reply = person ? { session, at: person.at } : undefined
+  const asked = latestBoundary(events, reply)
+  const since = entries.reduce(
+    (latest, entry) =>
+      entry.question && !entry.subagent ? Math.max(Date.parse(entry.at) || 0, latest) : latest,
+    Math.max(sinceAt, Date.parse(asked?.at ?? '') || 0),
+  )
+  return reply && Date.parse(reply.at) > since
+    ? { heard: 'yes', reply }
+    : { heard: 'no', changed: asked?.changed }
 }
 
 export const UNHEARD_LINE = "The client's records could not show that the person answered."
@@ -79,26 +127,10 @@ export function personSpoke(
   events: readonly RunEvent[],
   root: string,
   env: NodeJS.ProcessEnv,
-  decision?: Decision,
+  _decision?: Decision,
   sinceAt = 0,
 ): Heard | 'no' {
-  const session = detectSession(env)
-  if (!session) return 'no session'
-  const context = { home: env.HOME || homedir(), env, root }
-  const entries = ADAPTERS[session.client]?.readSession?.(session.id, context) ?? null
-  if (!entries) return 'unknown'
-  const asked = latestBoundary(events, decision)
-  const since = entries.reduce(
-    (latest, entry) =>
-      entry.question && !entry.subagent ? Math.max(Date.parse(entry.at) || 0, latest) : latest,
-    Math.max(sinceAt, Date.parse(asked?.at ?? '') || 0),
-  )
-  return entries.some(
-    (entry) =>
-      !entry.subagent && (entry.role === 'person' || entry.answer) && Date.parse(entry.at) > since,
-  )
-    ? 'yes'
-    : 'no'
+  return hearing(events, root, env, sinceAt).heard
 }
 
 /** Refuses a decision the person has not given since they were asked (#275). */
@@ -106,16 +138,24 @@ export function requireHeard(
   events: readonly RunEvent[],
   root: string,
   env: NodeJS.ProcessEnv,
-  decision?: Decision,
+  _decision?: Decision,
 ) {
-  const heard = personSpoke(events, root, env, decision)
-  if (heard === 'no') {
-    const changed = latestBoundary(events, decision)?.changed
+  return requireReply(events, root, env).heard
+}
+
+/** Read the reply and its hearing result together, so its recorded identity cannot race the check. */
+export function requireReply(events: readonly RunEvent[], root: string, env: NodeJS.ProcessEnv) {
+  const { heard, reply, changed } = hearing(events, root, env)
+  if (heard === 'no')
     throw new CliError(
       `${changed ? `The state changed: ${changed}. ` : ''}The person has not answered since they were asked, so their decision cannot be recorded. A cancelled question, or the session's own reading of an earlier message, is not their answer.`,
       EXIT.refused,
       'ask the person for the decision in your reply, and wait for their answer before running this again.',
     )
-  }
-  return heard
+  return { heard, reply }
+}
+
+/** For reads, an unanswered new question is allowed, but cannot reuse a person's prior input. */
+export function heardReply(events: readonly RunEvent[], root: string, env: NodeJS.ProcessEnv) {
+  return hearing(events, root, env).reply
 }

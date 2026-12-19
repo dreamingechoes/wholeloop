@@ -83,6 +83,8 @@ export function observationChange(before: Observation, after: Observation): stri
 }
 
 export function observedDecisionState(event: RunEvent): Observation | undefined {
+  if (event.type === 'plan.checked' && event.approvalHash)
+    return [{ name: 'approval document', value: event.approvalHash }]
   if (event.type === 'rollout.updated' && !event.heard) return rolloutObservation(event.rollout)
   if (event.type === 'learn.checkpoint' && !event.checkpoint.decision)
     return checkpointObservation(event.checkpoint)

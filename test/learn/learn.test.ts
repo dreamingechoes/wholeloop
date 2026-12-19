@@ -1,6 +1,6 @@
 // After release, wl learn checks what the spec's Success section names and records the person's
 // decision (#90).
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
@@ -138,6 +138,64 @@ describe('wl learn', () => {
     const status = io()
     await run(['status'], status)
     expect(status.stdout.join('\n')).toContain('keep: no reports since release')
+  })
+
+  it('records a check and reading from the reply before a learn decision', async () => {
+    const spec = SPEC.replace(
+      '## Checks',
+      `## Success
+- [ ] Readers report fewer errors — checked by command \`printf 'checked\\n' >> "$CHECK_COUNT"\` and metric "bounce" at most 90% and the person
+
+## Measurement plan
+| Metric | Kind | Baseline | Target | Source | Window | Closing rule |
+| --- | --- | --- | --- | --- | --- | --- |
+| bounce | guardrail | 90% (declared 2026-12-01 · report) | at most 90% | person: report | day | Friday |
+
+## Checks`,
+    )
+    const f = await released(spec)
+    const home = tempDir()
+    const folder = join(home, 'projects', 'example')
+    mkdirSync(folder, { recursive: true })
+    const count = join(home, 'checks')
+    const env = {
+      CLAUDE_CONFIG_DIR: home,
+      CLAUDE_CODE_SESSION_ID: 'learn-inputs',
+      CHECK_COUNT: count,
+    }
+    const invoke = async (...args: string[]) => {
+      const out = f.io(env)
+      const code = await run(args, out)
+      expect(code, out.stderr.join('\n')).toBe(0)
+    }
+    await invoke('learn', SLUG, '--no-wait')
+    writeFileSync(
+      join(folder, 'learn-inputs.jsonl'),
+      JSON.stringify({
+        type: 'user',
+        timestamp: new Date(Date.now() + 1).toISOString(),
+        message: { content: 'Readers report fewer errors. Bounce is 89%. Keep it.' },
+      }) + '\n',
+    )
+    await invoke(
+      'confirm',
+      SLUG,
+      'Readers report fewer errors',
+      '--note',
+      'No new support reports.',
+    )
+    await invoke('learn', SLUG, '--metric', 'bounce', '--value', '89%')
+    await invoke(
+      'learn',
+      SLUG,
+      '--decision',
+      'keep',
+      '--note',
+      'The evidence meets the target.',
+      '--no-wait',
+    )
+    expect(f.state()?.learned?.decision).toBe('keep')
+    expect(readFileSync(count, 'utf8')).toBe('checked\nchecked\n')
   })
 
   it.each([
