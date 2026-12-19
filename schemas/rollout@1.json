@@ -96,6 +96,12 @@
         "bindingDeclined": {
           "type": "string"
         },
+        "baselineProblems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "criteria": {
           "type": "array",
           "items": {
