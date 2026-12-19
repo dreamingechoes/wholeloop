@@ -74,6 +74,12 @@ Grant the policy after choosing the queue. For example, use
 take untaken items in their own worktrees. Use `--parallel <n>` to set the
 maximum concurrent runs up to the daily allowance. Work that needs an answer
 stays available for the person, and intake moves on to the next item.
+Dropping a run or closing its pull request without a merge lets the factory take
+the labelled item again, with a new slug linked to the earlier run. Its old branch
+and worktree remain for the person. A merged item needs a new tracker item.
+If a token or time limit stops a run, the report breaks down recorded turns by
+step, including refusals. Review the limit with `wl policy grant` or open an
+already committed build with `wl pr <slug>` from your own terminal.
 
 Use `wl factory stop` to stop taking items while active work finishes.
 `wl factory report [--since <date>] [--json]` shows the recorded endpoint and

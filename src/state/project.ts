@@ -53,6 +53,8 @@ export interface RunState {
   workType: WorkType
   issue: number | null
   tracker?: Value<typeof trackerItem>
+  requeuedFrom?: { run: string; slug: string }
+  sliceSlug?: string
   headless?: Value<typeof headlessState>
   factoryStop?: Value<typeof headlessStop>
   integrationBase?: string
@@ -203,6 +205,8 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     workType: plan?.workType ?? 'feat',
     issue: plan?.issue ?? null,
     ...(plan?.tracker ? { tracker: plan.tracker } : {}),
+    ...(plan?.requeuedFrom ? { requeuedFrom: plan.requeuedFrom } : {}),
+    ...(plan?.sliceSlug ? { sliceSlug: plan.sliceSlug } : {}),
     ...(plan?.integrationBase ? { integrationBase: plan.integrationBase } : {}),
     after: plan?.after ?? null,
     lesson: plan?.lesson ?? null,
@@ -267,11 +271,24 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         }
         break
       case 'headless.turn':
-        state.headless?.turns.push(event.turn)
+        state.headless?.turns.push({ ...event.turn })
         break
-      case 'headless.stopped':
-        if (state.headless) state.headless.stop = event.stop
+      case 'headless.stopped': {
+        if (state.headless) {
+          state.headless.stop = event.stop
+          // Older turns did not flag refusals. The stopped event identifies the last turn
+          // when it is from the current invocation and the same step.
+          const last = state.headless.turns.at(-1)
+          if (
+            last &&
+            last.at >= state.headless.started &&
+            event.stop.reason === 'refused' &&
+            event.stop.step === last.step
+          )
+            last.refused = true
+        }
         break
+      }
       case 'policy.reviewed':
         state.review = event.review
         break

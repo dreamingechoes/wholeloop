@@ -176,6 +176,13 @@ it.each([
     })
     expect(readFileSync(f.log, 'utf8').trim().split('\n')).toHaveLength(1)
     expect(findRun(f.store, f.root, result.result.slug)?.headless?.stop).toEqual(result.result.stop)
+    if (mode === 'timeout') {
+      expect(result.result.stop.message).toContain(
+        'The run reached its 2s time limit: client timed out.',
+      )
+      expect(result.result.stop.message).toContain('- plan: 1 turn(s), unknown output tokens,')
+      expect(result.result.stop.next).toContain('wl policy grant')
+    }
   },
 )
 
@@ -194,6 +201,34 @@ it('starts a new client session when a run resumes after a refusal', async () =>
   expect(turns.length).toBeGreaterThan(1)
   // The resumed session remembered the refusal and tried the same read through the shell.
   expect(turns[1].argv).not.toContain('--session')
+})
+
+it('reports token limit use by step and refusal, with both next steps', async () => {
+  const f = fixture('spec')
+  await f.invoke(['policy', 'grant', '--until', 'draft', '--tokens', '16,100', '--hours', '0.01'])
+  const stopped = await f.invoke(idea, { WL_TEST_RUN_MODE: 'refusal' })
+  expect(stopped.result.turns[0]).toMatchObject({ refused: true, tokens: 4 })
+  await f.invoke(['run', stopped.result.slug])
+  const resumed = await f.invoke([
+    'run',
+    stopped.result.slug,
+    '--reply',
+    'I approve the spec as written.',
+  ])
+  const turns = resumed.result.turns
+  expect(turns.map((turn: { step: string }) => turn.step)).toEqual([
+    'plan',
+    'plan',
+    'plan',
+    'build',
+  ])
+  const planSeconds = turns[0].seconds + turns[1].seconds + turns[2].seconds
+  const total = planSeconds + turns[3].seconds
+  expect(resumed.result.stop).toEqual({
+    reason: 'limit',
+    message: `The run reached its 16 output token limit.\nPolicy usage: run 16 output tokens, ${total}s; day 16 output tokens, ${total}s.\nRecorded turns:\n- plan: 3 turn(s), 12 output tokens, ${planSeconds}s; refused: 1 turn(s), 4 output tokens, ${turns[0].seconds}s.\n- build: 1 turn(s), 4 output tokens, ${turns[3].seconds}s; refused: 0 turn(s), 0 output tokens, 0s.\n- pull request: 0 turn(s), 0 output tokens, 0s; refused: 0 turn(s), 0 output tokens, 0s.`,
+    next: `Raise the limit from your terminal with wl policy grant, then resume. Or open the committed build from your terminal with wl pr ${stopped.result.slug}.`,
+  })
 })
 
 it('counts prior runs even when they stopped without a delegated decision', async () => {

@@ -75,6 +75,8 @@ export const eventSchema = union(
   // Older plans recorded only the slug. Naming, links and budgets were added later.
   event('plan.started', {
     tracker: optional(trackerItem),
+    requeuedFrom: optional(runLink),
+    sliceSlug: optional(string),
     integrationBase: optional(string),
     slug: string,
     idea: optional(string),

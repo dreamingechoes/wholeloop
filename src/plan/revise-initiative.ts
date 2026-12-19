@@ -17,9 +17,9 @@ export function revisionProblems(
   const previous = slugs(before)
   const next = slugs(revised)
   const dropped = new Set(
-    runs
-      .filter((run) => run.partOf?.run === initiative.id && run.phase === 'dropped')
-      .map((run) => run.slug),
+    sliceRuns(initiative, runs)
+      .filter(({ run }) => run?.phase === 'dropped')
+      .map(({ slice }) => slice.slug),
   )
   const problems: string[] = []
   sliceRuns(initiative, runs).forEach(({ slice, run }, index) => {
