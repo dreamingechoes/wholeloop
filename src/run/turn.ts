@@ -30,7 +30,7 @@ interface TurnRequest {
 // The work folder sits in the main checkout, so its absolute paths led a model to read the
 // code there, outside the plan's own checkout, where the client refuses it.
 const CHECKOUT =
-  'The repository is checked out in the current directory: read its files there, by relative path.'
+  'The repository is checked out in the current directory: read its source files there, by relative path. Read the work files at the absolute paths given below.'
 
 export async function takeTurn(
   { adapter, model, session, reply, seconds, step, policy, context }: TurnRequest,
