@@ -1,5 +1,7 @@
 # wholeloop
 
+[![Check](https://github.com/dreamingechoes/wholeloop/actions/workflows/check.yml/badge.svg)](https://github.com/dreamingechoes/wholeloop/actions/workflows/check.yml)
+
 wholeloop helps you take an idea to a reviewed pull request with a coding agent, through one short
 loop: agree a spec, let the agent implement it on its own branch, prove it with your project's own
 checks, and open a pull request. The `wl` command does the deterministic work (running checks,
@@ -13,7 +15,7 @@ provides and how to add one.
 ## Status
 
 Early development; not published yet. Plans, decisions and progress live in the
-[issues](https://github.com/dreamingechoes/wholeloop/issues) and the milestone board.
+[issues](https://github.com/dreamingechoes/wholeloop/issues) and the milestone board. Every pull request runs the gate on Linux and macOS and checks the packed package in isolation.
 
 ## The loop
 
