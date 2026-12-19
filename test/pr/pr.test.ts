@@ -114,7 +114,7 @@ describe('wl pr', () => {
     expect(await run(update, io())).toBe(3)
     expect(await run(['pr', SLUG], io())).toBe(0)
     const original = readFileSync(join(gh.bin, 'body.md'), 'utf8')
-    const [team, proof] = original.split('## wholeloop\n\n')
+    const [team, proof = ''] = original.split('## wholeloop\n\n')
     expect(team).toBe(
       [
         '## Why',
@@ -144,17 +144,17 @@ describe('wl pr', () => {
         '',
         'Passed on attempt 1 of 3. The base passed the same checks before the change.',
         '',
-        '**Verified by wl**',
-        "- 'a  b' becomes 'a b' — test \"collapses spaces\" passed in test",
+        '### Verified by wl',
+        "- [x] 'a  b' becomes 'a b' — test \"collapses spaces\" passed in test",
         '',
-        '**For the reviewer**',
-        '- Titles fit the list — for the person',
+        '### For the reviewer',
+        '- [ ] Titles fit the list — for the person',
         '',
         '',
       ].join('\n'),
     )
     expect(original).not.toContain('<!--')
-    expect(proof).toContain('### Acceptance criteria')
+    expect(proof.split('<details>')[0]).not.toContain('Acceptance criteria')
     expect(proof).toContain('**Approvals:**')
     expect(proof).toContain('<details><summary>Full spec</summary>')
 
@@ -175,7 +175,7 @@ describe('wl pr', () => {
     body = edited()
     expect(body).toContain('## Why\n\nThe person clarified the reason.')
     expect(body).toContain(
-      '**Checked by the person**\n- Titles fit the list — checked by the person',
+      '### Checked by the person\n- [x] Titles fit the list — checked by the person',
     )
     expect(body).toContain('- [x] Titles fit the list — checked by the person')
     expect(body).toContain('I checked the preview.')
