@@ -31,12 +31,14 @@ const DECISIONS = [
   'rollout.updated',
   'criterion.confirmed',
   'build.settings-decided',
+  'pr.body-updated',
 ] as const
 type Decision = (typeof DECISIONS)[number]
 
 function decisionBoundary(event: RunEvent, reply?: Reply): boolean {
   if (
     MEASURES.has(event.type) ||
+    (event.type === 'pr.body-updated' && event.section === undefined) ||
     event.type.startsWith('headless.') ||
     event.type.startsWith('factory.')
   )

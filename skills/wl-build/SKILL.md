@@ -63,7 +63,7 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    Review launch drafts and read `wl rules --step pr --for <slug>`. Use `--by policy` for result approval or `--ready` only when `wl policy show` covers that point. Otherwise follow the approval level and ask the person for any decision it requires.
    Record reported preview checks with `wl confirm <slug> "<criterion>" --note "<what the person saw>"`. Show the PR, then run `wl learn <slug> --rehearse` when it has Success checks. For a requested client-tool reading, make the exact call `wl` prints, then retry its command.
    Before-change Success failures may be expected. For a Success revision, run `wl plan check <slug>` and show the changed text before approval, then rehearse again. Give the rehearsal result and end with the line `wl` quoted when it gives one.
-   Relay any `wl next` output that `wl pr` points to, and offer `wl-review` in a new session.
+   For any later body change, use `wl pr <slug> --update`; for a section ask for the person's text, then use `wl pr <slug> --update --section "<name>" --note "<text>"`. Relay `wl next` output and offer `wl-review` in a new session.
 
 Before recording the merge, read `wl rules --step release --for <slug>`. Run `wl release <slug>`, relay its notes, and follow any repository-skill hand-off for a draft.
 Run `wl clean <slug>` only when the person asks to clean up. Ask before adding `--discard`.

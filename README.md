@@ -376,9 +376,15 @@ group work. Every commit still needs the checks and approval that apply to it.
 `Rules:` marks the source applied to each decision. `wl config show` names the source of a
 repository-controlled setting, and `wl config set` points to the rule when it owns the value.
 
-`wl pr` uses the repository's template headings and puts unmatched content under **wholeloop**.
-Without a template it uses the usual description. It suggests reviewers from CODEOWNERS for
-the changed paths. The person chooses whom to ask.
+`wl pr` fills the repository's template with the recorded reason, visible behaviour and files,
+and verification. It removes template comments and names missing information the person provides,
+such as screenshots. The full recorded description follows under **wholeloop**. Without a template
+it uses the usual description. It suggests reviewers from CODEOWNERS for the changed paths.
+The person chooses whom to ask.
+
+Use `wl pr <slug> --update` to refresh an open description after recording a person's check or a
+correction. It keeps edits to the template sections. To replace a particular section with the
+person's words, run `wl pr <slug> --update --section "<name>" --note "<text>"` after they give them.
 
 `wl lessons` suggests an owning file for a repository lesson. A commit message lesson goes to
 the commit guide, a check lesson to the documented checks, and building and reviewing lessons

@@ -187,6 +187,14 @@ export const eventSchema = union(
   // The merge stays uncommitted until the build checks its result (#247).
   event('build.updating', { base: string, conflicts: strings }),
   event('pr.updated', { url: string, number: number, commit: string }),
+  event('pr.body-updated', {
+    url: string,
+    number: number,
+    section: optional(string),
+    note: optional(string),
+    heard: optional(heard),
+    replyAt: optional(string),
+  }),
   event('pr.closed', { url: string, number: number }),
   event('run.dropped', { reason: string }),
   // A squash merge may have a different commit from the head the reviewer saw (#207).

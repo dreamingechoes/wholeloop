@@ -13,6 +13,7 @@
 {"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"build.preparation-cleared"}
 {"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"build.updating","base":"d","conflicts":["titles.js"]}
 {"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"pr.updated","number":7,"url":"https://github.com/example/fixture/pull/7","commit":"e"}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","number":7,"url":"https://github.com/example/fixture/pull/7","type":"pr.body-updated","section":"Screenshots","note":"Captured at desktop and phone widths.","heard":"yes"}
 {"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"pr.closed","number":7,"url":"https://github.com/example/fixture/pull/7"}
 {"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"pr.merged","number":7,"url":"https://github.com/example/fixture/pull/7","commit":"f","mergedAt":"2026-12-01T10:00:00.000Z"}
 {"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"build.noted","note":"The check needed an assertion."}

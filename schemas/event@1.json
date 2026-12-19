@@ -2050,6 +2050,59 @@
           "additionalProperties": false
         },
         "type": {
+          "const": "pr.body-updated"
+        },
+        "url": {
+          "type": "string"
+        },
+        "number": {
+          "type": "number"
+        },
+        "section": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "heard": {
+          "enum": ["yes", "unknown", "no session"]
+        },
+        "replyAt": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "url", "number"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@1"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
           "const": "pr.closed"
         },
         "url": {
