@@ -1,14 +1,17 @@
-// Use the team's headings and keep the complete recorded proof under wholeloop. Comparisons
+// Allocate each recorded section once. Comparisons
 // with the last generated text preserve edits to the team's sections across later refreshes.
 import { markdownHeadings, markdownSection } from '../shared/markdown-headings.js'
-import { withoutTaskBoxes } from './body.js'
 
 const ALIASES: Record<string, RegExp> = {
   summary: /\b(summary|description|why|motivation|context|purpose|overview|problem)\b/i,
   issue: /\b(issue|ticket|tracking|related)\b/i,
   changes: /\b(changes|implementation|solution|what)\b/i,
-  checks: /\b(checks|tests?|testing|verification|validation|verified|tested)\b/i,
   'acceptance criteria': /\b(acceptance|review checklist|reviewer checklist)\b/i,
+  approvals: /\b(approvals?|policy decisions?)\b/i,
+  verify: /\b(verify|verification level)\b/i,
+  success: /\bsuccess\b/i,
+  'full spec': /^spec$|\b(full spec(?:ification)?|specification|approved spec)\b/i,
+  checks: /\b(checks|tests?|testing|verification|validation|verified|tested)\b/i,
 }
 const normalize = (heading: string) =>
   heading
@@ -30,14 +33,6 @@ function nest(text: string, levels: number): string {
   return text
 }
 
-// The proof's task boxes live in one place. Template sections can summarise the same results
-// without adding a second checklist that the reviewer would have to tick separately.
-function summary(text: string): string {
-  for (const { start, after, title } of markdownHeadings(text).reverse())
-    text = `${text.slice(0, start)}**${title}**\n${text.slice(after)}`
-  return withoutTaskBoxes(text).trim()
-}
-
 function missing(title: string, instructions: string): string {
   const text = /\b(screenshots?|images?)\b/i.test(title)
     ? 'Not captured yet: the person provides screenshots before merging.'
@@ -48,56 +43,100 @@ function missing(title: string, instructions: string): string {
   return [text, ...hints].join('\n\n')
 }
 
+interface Block {
+  key: string
+  text: string
+  heading?: string
+  fallback?: string
+}
+
+function recordedBlocks(generated: string, behaviour: string) {
+  const detail = generated.indexOf('\n<details><summary>Full spec</summary>')
+  const end = detail < 0 ? -1 : generated.lastIndexOf('\n</details>') + '</details>'.length + 1
+  const fullSpec = detail < 0 ? '' : generated.slice(detail, end).trim()
+  const tail = detail < 0 ? '' : generated.slice(end).trim()
+  const main = detail < 0 ? generated : generated.slice(0, detail)
+  const approvals = /^\*\*Approvals:\*\* .+$/m.exec(main)?.[0]
+  const verify = /^\*\*Verify:\*\* .+$/m.exec(main)?.[0]
+  const body = main.replace(/^\*\*(?:Approvals|Verify):\*\* .+$/gm, '').trim()
+  const headings = markdownHeadings(body).filter(({ level }) => level === 2)
+  const lead = body.slice(0, headings[0]?.start).trim()
+  const issue = /^Closes #\d+$/m.exec(lead)?.[0]
+  const reason = lead.replace(/^Closes #\d+$/m, '').trim()
+  const changes = behaviour
+    .split(/\n\n+/)
+    .filter((paragraph) => paragraph.trim() !== reason)
+    .join('\n\n')
+    .trim()
+  const blocks: Block[] = [
+    { key: 'summary', text: reason },
+    {
+      key: 'issue',
+      text: issue ?? (tail ? 'See the tracker reference at the end of the description.' : ''),
+    },
+    ...headings.map((heading, index) => {
+      const key = normalize(heading.title)
+      const content = body.slice(heading.after, headings[index + 1]?.start).trim()
+      return {
+        key,
+        heading: heading.title,
+        text: key === 'changes' ? [changes, content].filter(Boolean).join('\n\n') : content,
+        ...(key === 'acceptance criteria' || key === 'person checks' ? { fallback: 'checks' } : {}),
+        ...(key === 'policy decisions' ? { fallback: 'approvals' } : {}),
+      }
+    }),
+    ...(approvals ? [{ key: 'approvals', text: approvals }] : []),
+    ...(verify ? [{ key: 'verify', text: verify }] : []),
+    ...(fullSpec ? [{ key: 'full spec', text: fullSpec }] : []),
+  ]
+  if (changes && !blocks.some(({ key }) => key === 'changes'))
+    blocks.push({ key: 'changes', text: changes })
+  return { blocks, tail, issue }
+}
+
 export function fillTemplate(template: string, generated: string, behaviour = ''): string {
   const clean = stripComments(template)
   const headings = markdownHeadings(clean)
-  const note = generated.indexOf('\n<details>')
-  const body = (note < 0 ? generated : generated.slice(0, note)).split('\n**Approvals:**')[0] ?? ''
-  const lead = body.slice(0, markdownHeadings(body).find(({ level }) => level === 2)?.start).trim()
-  const tail = generated.trimEnd().split('\n').at(-1) ?? ''
-  const issue =
-    /^Closes #\d+$/m.exec(lead)?.[0] ??
-    (/^(?:Closes #\d+|Refs https?:\/\/\S+)$/.test(tail) ? tail : undefined)
-  const sections = new Map([
-    ['summary', lead.replace(/^Closes #\d+$/m, '').trim()],
-    ['issue', issue ?? ''],
-    ['changes', [behaviour, markdownSection(body, 'Changes')].filter(Boolean).join('\n\n')],
-    [
-      'checks',
-      [
-        markdownSection(body, 'Checks'),
-        markdownSection(body, 'Acceptance criteria'),
-        markdownSection(body, 'Person checks'),
-      ]
-        .filter(Boolean)
-        .join('\n\n'),
-    ],
-    ['acceptance criteria', markdownSection(body, 'Acceptance criteria') ?? ''],
-  ])
+  const { blocks, tail, issue } = recordedBlocks(generated, behaviour)
+  const sectionFor = (key: string) => {
+    const exact = headings.findIndex(({ title }) => normalize(title) === key)
+    if (exact >= 0) return exact
+    return headings.findIndex(({ title }) => {
+      const match = Object.keys(ALIASES).find((alias) => ALIASES[alias]?.test(title))
+      return match === key
+    })
+  }
+  const assigned = new Map<number, Block[]>()
+  const remaining: string[] = []
+  for (const block of blocks) {
+    if (!block.text) continue
+    let index = sectionFor(block.key)
+    if (index < 0 && block.fallback) index = sectionFor(block.fallback)
+    if (index >= 0) assigned.set(index, [...(assigned.get(index) ?? []), block])
+    else if (block.key !== 'issue' || issue)
+      remaining.push(block.heading ? `### ${block.heading}\n${nest(block.text, 1)}` : block.text)
+  }
   const parts = [clean.slice(0, headings[0]?.start).trim()]
   for (const [index, heading] of headings.entries()) {
     const next = headings[index + 1]
     const own = clean.slice(heading.after, next?.start).trim()
-    const key = normalize(heading.title)
-    const alias = Object.keys(ALIASES).find((key) => ALIASES[key]?.test(heading.title))
-    const recorded =
-      sections.get(key) ?? (alias ? sections.get(alias) : markdownSection(body, heading.title))
+    const recorded = assigned.get(index)
     const container = next && next.level > heading.level
-    const content = recorded
-      ? key === 'launch notes' || key === 'before release'
-        ? nest(recorded, heading.level - 2)
-        : summary(recorded)
+    const content = recorded?.length
+      ? [...recorded]
+          .sort((a, b) => Number(b.key === 'checks') - Number(a.key === 'checks'))
+          // Real subheadings keep the reviewer's boxes readable by wl release.
+          .map((block) =>
+            block.key === 'full spec' ? block.text : nest(block.text, heading.level - 2),
+          )
+          .join('\n\n')
       : container
         ? ''
         : missing(heading.title, markdownSection(template, heading.title) ?? '')
     parts.push(`${'#'.repeat(heading.level)} ${heading.title}`, own, content)
   }
-  // A template with its own release checklist carries the editable boxes there.
-  const release = headings.some(({ title }) => normalize(title) === 'before release')
-    ? markdownSection(body, 'Before release')
-    : undefined
-  const proof = release ? generated.replace(release, withoutTaskBoxes(release)) : generated
-  parts.push('## wholeloop', nest(proof.trim(), 1))
+  // Keep the marker even if every block has a home; refreshes compare only the team's sections.
+  parts.push('## wholeloop', ...remaining, tail)
   return `${parts.filter(Boolean).join('\n\n')}\n`
 }
 

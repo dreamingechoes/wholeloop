@@ -6,6 +6,7 @@ import {
   pullRequestBody,
   withoutTaskBoxes,
 } from '../../src/pr/body.js'
+import { fillTemplate } from '../../src/pr/template.js'
 import type { RunState } from '../../src/state/project.js'
 
 const specText = `---
@@ -139,6 +140,95 @@ describe('the pull request body', () => {
 Passed on attempt 1 of 3. The base passed the same checks before the change.
 
 ${details}`)
+  })
+
+  it('places each recorded block in one template section, including the editable criteria', () => {
+    const body = `Fix the title.
+
+## Changes
+- titles.js: modified
+
+## Acceptance criteria
+### Verified by wl
+- [x] Spaces collapse — test passed
+### For the reviewer
+- [ ] Title fits — for the person
+
+## Checks
+| Check | Result |
+| test | passed |
+
+## Success
+- Titles read well
+
+### Before the change
+    Failed: title wraps
+
+${approvals}
+
+**Verify:** criteria: recorded checks.
+
+<details><summary>Full spec</summary>
+
+# Spec
+- Spaces collapse
+
+</details>
+
+Closes #31
+`
+    const template = '## Why\n\n## Changes\n\n## Verification\n'
+    expect(fillTemplate(template, body, 'Fix the title.')).toBe(`## Why
+
+Fix the title.
+
+## Changes
+
+- titles.js: modified
+
+## Verification
+
+| Check | Result |
+| test | passed |
+
+### Verified by wl
+- [x] Spaces collapse — test passed
+### For the reviewer
+- [ ] Title fits — for the person
+
+## wholeloop
+
+### Success
+- Titles read well
+
+#### Before the change
+    Failed: title wraps
+
+${approvals}
+
+**Verify:** criteria: recorded checks.
+
+<details><summary>Full spec</summary>
+
+# Spec
+- Spaces collapse
+
+</details>
+
+Closes #31
+`)
+    const dedicated = fillTemplate(
+      `${template}\n## Acceptance criteria\n\n## Success checks\n\n## Approvals\n\n## Verify level\n\n## Full specification\n`,
+      body,
+    )
+    expect(dedicated.split('## wholeloop\n\n')[1]).toBe('Closes #31\n')
+    expect(dedicated).toContain('## Acceptance criteria\n\n### Verified by wl')
+    expect(dedicated).toContain('## Success checks\n\n- Titles read well\n\n### Before the change')
+    expect(dedicated).toContain(`## Approvals\n\n${approvals}`)
+    expect(dedicated).toContain('## Verify level\n\n**Verify:** criteria: recorded checks.')
+    expect(dedicated).toContain('## Full specification\n\n<details><summary>Full spec</summary>')
+    expect(dedicated.match(/- \[x\] Spaces collapse/g)).toHaveLength(1)
+    expect(dedicated.match(/\| test \| passed \|/g)).toHaveLength(1)
   })
 
   it('after a failed attempt, with an issue and another commit on the branch', () => {

@@ -387,7 +387,8 @@ repository-controlled setting, and `wl config set` points to the rule when it ow
 
 `wl pr` fills the repository's template with the recorded reason, visible behaviour and files,
 and verification. It removes template comments and names missing information the person provides,
-such as screenshots. The full recorded description follows under **wholeloop**. Without a template
+such as screenshots. Each piece of evidence appears in one template section, with only unmatched
+records and the collapsed spec under **wholeloop** (the spec can also have its own section). Without a template
 it uses the usual description. It suggests reviewers from CODEOWNERS for the changed paths.
 The person chooses whom to ask.
 
