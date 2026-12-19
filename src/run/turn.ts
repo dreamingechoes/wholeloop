@@ -11,7 +11,7 @@ import { measure } from '../cost/steps.js'
 import type { ClientAdapter } from '../install/adapter.js'
 import { SKILLS } from '../install/skills.js'
 import { specPath } from '../plan/workspace.js'
-import { HEADLESS, type Policy } from '../policy/policy.js'
+import { approvalRestriction, HEADLESS, type Policy } from '../policy/policy.js'
 import { runTurn } from '../shared/headless.js'
 import type { ClientSession } from '../state/events.js'
 import { readRun } from '../state/store.js'
@@ -75,7 +75,12 @@ export async function takeTurn(
             adapter,
             run.slug,
             Boolean(run.tracker),
-            Boolean(policy.points.includes('spec') && run.tracker),
+            Boolean(
+              policy.points.includes('spec') &&
+                run.tracker &&
+                !approvalRestriction(root, io.env, 'spec') &&
+                !approvalRestriction(work, io.env, 'spec'),
+            ),
             origin?.type === 'plan.started' ? (origin.idea ?? '') : '',
           ),
         ].join('\n')
@@ -84,16 +89,23 @@ export async function takeTurn(
             adapter.invoke('wl-build', run.slug),
             `Read the approved spec at ${relative(work, spec)} in the current checkout.`,
             'Complete this build only. Stop after the checked commit or if the person is needed.',
+            ...(run.phase === 'building' && run.review?.findings.length
+              ? [`Address the recorded review finding: ${run.review.findings.join('\n')}`]
+              : []),
             run.approvals === 'spec-and-result' &&
             policy.points.includes('result') &&
+            !approvalRestriction(root, io.env, 'result') &&
+            !approvalRestriction(work, io.env, 'result') &&
             run.review &&
             !run.review.findings.length
               ? 'Use --by policy for result approval against the recorded review.'
-              : '',
+              : run.approvals === 'spec-and-result'
+                ? 'Stop once the checks pass and ask for the person’s result approval.'
+                : '',
           ].join('\n')
         : [
             adapter.invoke('wl-build', run.slug),
-            `Open or update the pull request using wl pr ${run.slug} --no-wait${run.pr && policy.points.includes('ready') ? ' --ready --by policy' : ''}.`,
+            `Open or update the pull request using wl pr ${run.slug} --no-wait${run.pr?.head === run.commit && policy.points.includes('ready') ? ' --ready --by policy' : ''}.`,
             'Do only this step and stop when it is recorded.',
           ].join('\n')
   const writes =

@@ -10,6 +10,7 @@ import { readRun } from '../state/store.js'
 import {
   activePolicy,
   applyBudget,
+  approvalRestriction,
   ask,
   type Point,
   type Policy,
@@ -34,13 +35,9 @@ export function authorize(context: RunContext, io: Io, point: Point | 'draft' | 
   if (endpoint < needed) ask(`The policy endpoint is ${policy.until}.`)
   if (run.kind !== 'change' || !policy.kinds.includes(run.workType))
     ask(`The policy does not cover ${run.workType} ${run.kind} work.`)
-  const approval = [
-    restrictions(root, io.env).approval,
-    ...(work !== root ? [restrictions(work, io.env).approval] : []),
-  ].find(
-    (rule) =>
-      rule && (point === 'spec' || (point === 'result' && rule.value === 'spec-and-result')),
-  )
+  const approval =
+    approvalRestriction(root, io.env, point) ??
+    (work !== root ? approvalRestriction(work, io.env, point) : null)
   if (approval) ask(`${approval.file} requires the person's approval at ${point}.`)
   if (run.history.length > policy.attempts) ask(`The policy allows ${policy.attempts} attempts.`)
   applyBudget(policy, store, io.env, run)

@@ -415,6 +415,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.merging = { base: event.base, conflicts: event.conflicts }
         break
       case 'build.reopened':
+        delete state.ready
         state.phase = 'building'
         state.followUp += 1
         if (event.update) state.updates += 1

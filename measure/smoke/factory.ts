@@ -37,12 +37,16 @@ export const QUEUE = [
   },
 ] satisfies [FixtureIssue, FixtureIssue, FixtureIssue]
 
-export function configureFactory(fixture: Fixture, queue: readonly FixtureIssue[] = QUEUE) {
+export function configureFactory(
+  fixture: Fixture,
+  queue: readonly FixtureIssue[] = QUEUE,
+  approvals = 'none',
+) {
   const file = join(fixture.project, '..', 'issues.json')
   writeFileSync(file, JSON.stringify(queue))
   fixture.env.WL_SMOKE_TASKS = file
   fixture.wl('config', 'apply', 'github-issues')
-  fixture.wl('config', 'set', 'approvals', 'none')
+  fixture.wl('config', 'set', 'approvals', approvals)
   fixture.saveSetup()
   return file
 }

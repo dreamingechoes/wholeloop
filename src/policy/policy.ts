@@ -259,3 +259,81 @@ export function restrictionLines(root: string, io: Io) {
     ...documents.map(({ file, paths }) => `Policy: ${file} forbids ${paths.join(', ')}.`),
   ]
 }
+
+// A repository's explicit approval rule narrows the personal grant at the named point.
+export function approvalRestriction(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  point: Point | 'draft' | 'build',
+) {
+  if (point !== 'spec' && point !== 'result') return null
+  return pointRestriction(restrictions(root, env).approval, point)
+}
+
+function pointRestriction(approval: ReturnType<typeof restrictions>['approval'], point: Point) {
+  return approval &&
+    (point === 'spec' || (point === 'result' && approval.value === 'spec-and-result'))
+    ? approval
+    : null
+}
+
+export function policyReach(policy: Policy, root: string, env: NodeJS.ProcessEnv) {
+  const endpoint = ['planned', 'built', 'draft', 'ready', 'integrated'].indexOf(policy.until)
+  const minimum = { spec: 0, result: 1, ready: 3, integrate: 4 }
+  const approval = restrictions(root, env).approval
+  const points = policy.points.map((point) => {
+    const rule = pointRestriction(approval, point)
+    if (rule)
+      return {
+        point,
+        delegated: false,
+        detail: `${rule.file} sets approvals to ${rule.value}. To delegate it, ${rule.file === '.wholeloop/config.json' ? 'run wl config set approvals none' : `change the rule in ${rule.file}`}, or remove the point.`,
+      }
+    if (endpoint < minimum[point])
+      return { point, delegated: false, detail: `The grant ends at ${policy.until}.` }
+    if (point === 'ready' || point === 'result')
+      return {
+        point,
+        delegated: true,
+        detail: 'Requires passing checks and a clear wl policy review.',
+      }
+    if (point === 'spec')
+      return {
+        point,
+        delegated: true,
+        detail: 'Requires a checked spec preserving the tracker item’s criteria.',
+      }
+    return {
+      point,
+      delegated: true,
+      detail: 'Requires reviewed ready work on the granted integration branch.',
+    }
+  })
+  const dependencies = []
+  if (!policy.points.includes('spec') || pointRestriction(approval, 'spec'))
+    dependencies.push('your spec approval')
+  if (
+    endpoint >= 1 &&
+    (pointRestriction(approval, 'result') ||
+      (repositoryPreferences(root, env).approvals.value === 'spec-and-result' &&
+        !policy.points.includes('result')))
+  )
+    dependencies.push('your result approval')
+  if (
+    endpoint >= 1 &&
+    repositoryPreferences(root, env).approvals.value === 'spec-and-result' &&
+    policy.points.includes('result') &&
+    !pointRestriction(approval, 'result')
+  )
+    dependencies.push('your wl policy review')
+  if (endpoint >= 3)
+    dependencies.push(
+      policy.points.includes('ready') ? 'your wl policy review' : 'your ready decision',
+    )
+  if (endpoint === 4 && !policy.points.includes('integrate'))
+    dependencies.push('your integration decision')
+  return {
+    points,
+    endpoint: `${policy.until}${dependencies.length ? ` after ${[...new Set(dependencies)].join(' and ')}` : ''}`,
+  }
+}

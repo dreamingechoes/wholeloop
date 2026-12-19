@@ -68,6 +68,7 @@ function show(
   json: boolean | undefined,
 ): number {
   const resolved = root ? repositoryPreferences(root, io.env, config) : null
+  const user = readUserConfig(storeRoot(io.env))
   const settings: {
     key: string
     value: string | number
@@ -79,7 +80,11 @@ function show(
         ? resolved?.branch
         : setting.key === 'approvals'
           ? resolved?.approvals
-          : undefined
+          : ['run-client', 'run-model'].includes(setting.key) &&
+              config?.[setting.key] === undefined &&
+              typeof user?.[setting.key] === 'string'
+            ? { file: USER_CONFIG, value: String(user[setting.key]) }
+            : undefined
     return chosen && chosen.file !== CONFIG_PATH && chosen.file !== APPROVAL_DEFAULT
       ? { ...setting, value: chosen.value, source: 'file' as const, sourceFile: chosen.file }
       : { ...setting, sourceFile: undefined }
@@ -247,8 +252,8 @@ async function set(args: string[], io: Io): Promise<number> {
   const root = requireCheckout(io.cwd)
   const repository = current(root)
   const preference = key === 'branch' || key === 'approvals'
-  if (values.user && !preference)
-    throw usageError('--user is available for branch and approvals.', SET)
+  if (values.user && !preference && key !== 'run-client' && key !== 'run-model')
+    throw usageError('--user is available for branch, approvals, run-client and run-model.', SET)
   if (preference) {
     const resolved = repositoryPreferences(root, io.env, repository)[key]
     if (

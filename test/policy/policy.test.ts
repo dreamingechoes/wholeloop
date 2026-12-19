@@ -273,4 +273,9 @@ it('takes default wall time from completed work of the allowed kind', async () =
   const result = await invoke('policy', 'grant', '--json')
   expect(result.code, result.err).toBe(0)
   expect(JSON.parse(result.out).policy.seconds).toEqual({ run: 180, day: 720 })
+  const overnight = await invoke('policy', 'grant', '--preset', 'overnight', '--json')
+  expect(JSON.parse(overnight.out).policy).toMatchObject({
+    runs: 40,
+    seconds: { run: 180, day: 7200 },
+  })
 })

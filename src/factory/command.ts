@@ -78,12 +78,11 @@ async function intake(
   const authorized = () => {
     const current = activePolicy(store, root)
     const bindings = taskBindings(root, store)
-    if (
-      current.id !== grant.id ||
-      !bindings.queue ||
-      !bindings.fingerprint ||
-      current.queue !== bindings.fingerprint
-    )
+    if (current.id !== grant.id)
+      return ask(
+        'The repository policy changed during the factory run. Review the new policy and resume.',
+      )
+    if (!bindings.queue || !bindings.fingerprint || current.queue !== bindings.fingerprint)
       return ask(
         'The task bindings changed or were never granted. Review them and grant a policy again.',
       )

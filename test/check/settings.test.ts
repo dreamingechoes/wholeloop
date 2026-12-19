@@ -1,5 +1,5 @@
 // Preferences are settings with defaults, changed with wl config set (#55, #56).
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { withSetting } from '../../src/check/config.js'
@@ -249,4 +249,26 @@ describe('the settings in a build', () => {
       'Next: write the spec at that path, then run wl plan approve tidy-titles yourself',
     ])
   })
+})
+
+it('sets personal client and model defaults without writing repository settings', async () => {
+  const root = tempRepo()
+  const store = tempDir()
+  const io = () => memoryIo(root, { WHOLELOOP_HOME: store })
+  expect(await run(['config', 'set', 'run-client', 'opencode', '--user'], io())).toBe(0)
+  expect(await run(['config', 'set', 'run-model', 'fixture/local', '--user'], io())).toBe(0)
+  expect(existsSync(join(root, '.wholeloop', 'config.json'))).toBe(false)
+  const result = io()
+  expect(await run(['config', 'show', '--json'], result)).toBe(0)
+  expect(JSON.parse(result.stdout.join('')).settings).toEqual(
+    expect.arrayContaining([
+      { key: 'run-client', value: 'opencode', source: 'file', sourceFile: 'per-user config.json' },
+      {
+        key: 'run-model',
+        value: 'fixture/local',
+        source: 'file',
+        sourceFile: 'per-user config.json',
+      },
+    ]),
+  )
 })

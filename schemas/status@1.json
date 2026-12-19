@@ -2153,6 +2153,9 @@
                   "next": {
                     "type": "string"
                   },
+                  "fingerprint": {
+                    "type": "string"
+                  },
                   "step": {
                     "enum": ["plan", "build", "pull request"]
                   }
@@ -2174,6 +2177,9 @@
                 "type": "string"
               },
               "next": {
+                "type": "string"
+              },
+              "fingerprint": {
                 "type": "string"
               },
               "step": {

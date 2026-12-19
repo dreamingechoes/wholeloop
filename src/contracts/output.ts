@@ -700,7 +700,16 @@ export const outputSchemas = {
   }),
   'wholeloop/run@1': headlessReport,
   'wholeloop/factory@1': factoryReport,
-  'wholeloop/policy@1': object({ ...policySummaryFields, usage: policyUsage }),
+  'wholeloop/policy@1': object({
+    ...policySummaryFields,
+    usage: policyUsage,
+    reach: optional(
+      object({
+        points: array(object({ point: string, delegated: boolean, detail: string })),
+        endpoint: string,
+      }),
+    ),
+  }),
   'wholeloop/policy-report@1': object({
     ...policySummaryFields,
     decisions: array(object({ slug: string, ...policyRecordFields })),
