@@ -23,6 +23,7 @@ import {
   DAY,
   HEADLESS,
   type Policy,
+  policyReach,
   policySummary,
   relativePolicyPath,
   storedPolicy,
@@ -103,13 +104,23 @@ function show(io: Io, root: string, store: string, json?: boolean) {
   const summary = policySummary(store, root)
   const { active, policy, warning } = summary
   const usage = policy ? usageFor(policy, store, io.env).day : { runs: 0, tokens: 0, seconds: 0 }
-  if (json) printJson(io, 'wholeloop/policy@1', { ...summary, usage })
+  const reach = policy ? policyReach(policy, root, io.env) : undefined
+  if (json) printJson(io, 'wholeloop/policy@1', { ...summary, usage, ...(reach ? { reach } : {}) })
   else if (!policy) io.out('No policy for this repository. Grant one with wl policy grant.')
   else
     io.out(
       [
         `Policy ${policy.id}: ${active ? 'active' : policy.revoked ? 'revoked' : 'expired'}, expires ${policy.expiresAt}.`,
         `Endpoint: ${policy.until}${policy.integration ? ` on ${policy.integration}` : ''}. Points: ${policy.points.join(', ') || 'none'}.`,
+        ...(reach
+          ? [
+              ...reach.points.map(
+                ({ point, delegated, detail }) =>
+                  `${point}: ${delegated ? 'delegated' : 'not delegated'}, ${detail}`,
+              ),
+              `Practical endpoint: ${reach.endpoint}.`,
+            ]
+          : []),
         `Kinds: ${policy.kinds.join(', ')}. Paths: ${policy.paths.join(', ')}. Forbidden: ${policy.forbid.join(', ') || 'none declared'}.`,
         `Per build: ${policy.attempts} attempts, ${policy.maxDiff} diff lines, ${policy.tokens.run} output tokens and ${policy.seconds.run}s.`,
         `Today: ${usage.runs}/${policy.runs} runs, ${usage.tokens ?? 'unknown'}/${policy.tokens.day} output tokens and ${usage.seconds}/${policy.seconds.day}s.`,
@@ -165,18 +176,28 @@ function grant(args: string[], io: Io, root: string, store: string) {
   const previous = storedPolicy(store, root)
   person(root, io, Date.parse(previous?.changedAt ?? '') || 0)
   const baselines =
-    !values.preset && (!values.tokens || !values.hours)
+    (!values.preset || presetName === 'overnight') &&
+    (!values.tokens || !values.hours || !values.runs)
       ? costDefaults(root, store, io.env, kinds)
       : null
+  const runs = number(
+    values.runs ??
+      String(
+        presetName === 'overnight' && baselines?.seconds
+          ? Math.max(1, Math.floor(preset.seconds.day / baselines.seconds))
+          : preset.runs,
+      ),
+    'runs',
+  )
   const tokens = values.tokens
     ? pair(values.tokens, 'tokens')
     : baselines?.tokens
-      ? { run: baselines.tokens, day: baselines.tokens * preset.runs }
+      ? { run: baselines.tokens, day: baselines.tokens * runs }
       : preset.tokens
   const seconds = values.hours
     ? pair(values.hours, 'hours')
     : baselines?.seconds
-      ? { run: baselines.seconds, day: baselines.seconds * preset.runs }
+      ? { run: baselines.seconds, day: baselines.seconds * runs }
       : preset.seconds
   const now = new Date()
   const expiry = number(values.expires ?? '7', 'expires', 30)
@@ -202,7 +223,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
     seconds,
     attempts: number(values.attempts ?? String(preset.attempts), 'attempts'),
     maxDiff: number(values['max-diff'] ?? String(preset.maxDiff), 'max-diff'),
-    runs: number(values.runs ?? String(preset.runs), 'runs'),
+    runs,
     comment: values.comment === true,
     ...(queue ? { queue } : {}),
   }

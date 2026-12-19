@@ -22,12 +22,14 @@ import { decisionLine } from '../policy/decision.js'
 import {
   activePolicy,
   applyBudget,
+  approvalRestriction,
   ask,
   budgetProblem,
   type Policy,
   policySummary,
   usageFor,
 } from '../policy/policy.js'
+import { prCommand } from '../pr/command.js'
 import { storeRoot } from '../state/location.js'
 import { checkedTree, type RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
@@ -55,8 +57,26 @@ function needsPerson(slug: string, step: HeadlessStep, message: string, next?: s
   return stop('person', message, next ?? `wl run ${slug} --reply "<answer>"`, step)
 }
 
+function needsRework(run: RunState) {
+  return Boolean(
+    !run.merge &&
+      !run.integrated &&
+      run.phase !== 'building' &&
+      run.phase !== 'blocked' &&
+      run.commit &&
+      run.review?.findings.length &&
+      run.review.tree === run.committedTree,
+  )
+}
+
+function building(run: RunState) {
+  return !run.commit || run.phase === 'building' || run.phase === 'blocked' || needsRework(run)
+}
+
 export function endpoint(run: RunState): Policy['until'] | 'none' {
   if (run.integrated) return 'integrated'
+  if (building(run)) return run.specHash ? 'planned' : 'none'
+  if (run.pr?.head && run.pr.head !== run.commit) return 'built'
   if (run.ready) return 'ready'
   if (run.pr) return 'draft'
   if (run.commit) return 'built'
@@ -64,9 +84,14 @@ export function endpoint(run: RunState): Policy['until'] | 'none' {
 }
 
 const endpoints = ['none', 'planned', 'built', 'draft', 'ready', 'integrated']
-function nextStep(context: RunContext, grant: Policy, reply: boolean): HeadlessStep | Stop {
-  const { run, store, work } = context
-  if (endpoints.indexOf(endpoint(run)) >= endpoints.indexOf(grant.until))
+function nextStep(
+  context: RunContext,
+  grant: Policy,
+  reply: boolean,
+  env: NodeJS.ProcessEnv,
+): HeadlessStep | Stop {
+  const { run, store, work, root } = context
+  if (!needsRework(run) && endpoints.indexOf(endpoint(run)) >= endpoints.indexOf(grant.until))
     return stop('endpoint', `Reached ${grant.until}.`, 'Review the recorded work.')
   if (!run.specHash) {
     const checked = readRun(store, run.id)
@@ -77,24 +102,37 @@ function nextStep(context: RunContext, grant: Policy, reply: boolean): HeadlessS
       !reply &&
       checked?.type === 'plan.checked' &&
       checked.approvalHash &&
-      (!run.tracker || !grant.points.includes('spec'))
+      (!run.tracker ||
+        !grant.points.includes('spec') ||
+        approvalRestriction(root, env, 'spec') ||
+        (work !== root && approvalRestriction(work, env, 'spec')))
     )
       return needsPerson(run.slug, 'plan', 'The checked spec needs the person’s approval.')
     return 'plan'
   }
-  if (!run.commit) {
-    if (run.phase === 'blocked' || (run.history.length >= grant.attempts && !run.lastCheck?.passed))
+  if (building(run)) {
+    if (
+      run.phase === 'blocked' ||
+      (run.history.length >= grant.attempts && (needsRework(run) || !run.lastCheck?.passed))
+    )
       return stop(
         'limit',
-        `The build reached its ${Math.min(grant.attempts, run.limit ?? grant.attempts)} attempts.`,
-        `Review the failed checks with wl build finish ${run.slug}.`,
+        `The build reached its ${run.history.length >= grant.attempts ? grant.attempts : (run.limit ?? grant.attempts)} attempts.`,
+        needsRework(run)
+          ? 'Review the remaining authorization with wl policy show.'
+          : `Review the failed checks with wl build finish ${run.slug}.`,
       )
     if (
       !reply &&
-      run.approvals === 'spec-and-result' &&
+      !needsRework(run) &&
+      (run.approvals === 'spec-and-result' ||
+        approvalRestriction(root, env, 'result') ||
+        (work !== root && approvalRestriction(work, env, 'result'))) &&
       run.lastCheck?.passed &&
       checkedTree(run.lastCheck, workingTree(work)) &&
       (!grant.points.includes('result') ||
+        approvalRestriction(root, env, 'result') ||
+        (work !== root && approvalRestriction(work, env, 'result')) ||
         !run.review ||
         run.review.findings.length ||
         !checkedTree(run.lastCheck, run.review.tree))
@@ -107,13 +145,13 @@ function nextStep(context: RunContext, grant: Policy, reply: boolean): HeadlessS
       )
     return 'build'
   }
-  if (!run.pr) return 'pull request'
+  if (!run.pr || (run.pr.head && run.pr.head !== run.commit)) return 'pull request'
   if (run.ready)
     return needsPerson(
       run.slug,
       'pull request',
       'The integration branch has not received the reviewed pull request.',
-      'Use the factory to integrate reviewed work under an integration policy.',
+      'Run wl factory to integrate reviewed work under an integration policy.',
     )
   if (
     !grant.points.includes('ready') ||
@@ -121,12 +159,15 @@ function nextStep(context: RunContext, grant: Policy, reply: boolean): HeadlessS
     run.review.findings.length ||
     run.review.tree !== run.committedTree
   )
-    return needsPerson(
-      run.slug,
-      'pull request',
-      'Marking the pull request ready needs a clear review and authorization.',
-      'Review the committed tree and record the review or mark the pull request ready yourself.',
-    )
+    return {
+      ...needsPerson(
+        run.slug,
+        'pull request',
+        `Review the committed tree ${run.committedTree}. Marking the pull request ready needs a clear review and authorization.`,
+        `Review ${run.pr.url}, then run wl run ${run.slug} --reply "approve", or wl policy review ${run.slug} --finding "<finding>".`,
+      ),
+      ...(run.committedTree ? { fingerprint: run.committedTree } : {}),
+    }
   return 'pull request'
 }
 
@@ -197,8 +238,15 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
   const hasWorkSinceStop = events
     .slice(events.map(({ type }) => type).lastIndexOf('headless.stopped') + 1)
     .some(({ type }) => !type.startsWith('headless.') && !type.startsWith('factory.'))
+  const readyReply = Boolean(
+    options.reply &&
+      priorStop?.reason === 'person' &&
+      priorStop.step === 'pull request' &&
+      priorStop.fingerprint,
+  )
   if (
     options.reply &&
+    !readyReply &&
     (priorStop?.reason !== 'person' ||
       (priorStop.step !== 'plan' && priorStop.step !== 'build') ||
       !last?.session ||
@@ -207,6 +255,18 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
       hasWorkSinceStop)
   )
     return ask('There is no unchanged step waiting for a reply in this session.')
+  if (
+    readyReply &&
+    (hasWorkSinceStop ||
+      options.reply?.trim().toLowerCase() !== 'approve' ||
+      priorStop?.fingerprint !== run.committedTree ||
+      workingTree(initial.work) !== run.committedTree ||
+      !run.lastCheck?.passed ||
+      !checkedTree(run.lastCheck, run.committedTree ?? ''))
+  )
+    return ask(
+      'Review the unchanged committed tree and answer approve, or record a finding with wl policy review.',
+    )
   if (!options.reply && priorStop?.reason === 'person' && !hasWorkSinceStop)
     return format(initial, priorStop)
   const unlock =
@@ -234,7 +294,17 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
     let conversationStep = last?.step
     let correction = false
     let reply: { id: string; text: string } | undefined
-    if (options.reply && session) {
+    if (readyReply && run.committedTree) {
+      record({
+        type: 'policy.reviewed',
+        review: { tree: run.committedTree, findings: [], heard: 'no session' },
+      })
+      if (!grant.points.includes('ready')) {
+        await prCommand.run([slug, '--ready', '--no-wait'], { ...io, out() {}, err() {} })
+      }
+      session = undefined
+    }
+    if (options.reply && session && !readyReply) {
       const shown = events
         .slice()
         .reverse()
@@ -282,9 +352,14 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
       const usage = usageFor(current, store, io.env, context.run)
       const problem = budgetProblem(current, usage, false)
       if (problem) return finish(stop('limit', problem, 'Review wl policy show and the run cost.'))
-      const step = nextStep(context, current, Boolean(reply))
+      const step = nextStep(context, current, Boolean(reply), io.env)
       if (typeof step !== 'string') return finish(step)
-      if (step === 'build' && !context.run.branch) {
+      if (
+        step === 'build' &&
+        (!context.run.branch || (needsRework(context.run) && context.run.phase !== 'building'))
+      ) {
+        const reopening = Boolean(context.run.commit)
+        if (reopening) session = undefined
         try {
           removePlanWorktree(context)
           await buildCommand.run(
@@ -294,7 +369,7 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
               '--limit',
               String(
                 Math.min(
-                  current.attempts,
+                  current.attempts - (reopening ? context.run.history.length : 0),
                   context.run.limit ?? Number(readConfig(root)?.limit ?? 3),
                 ),
               ),
@@ -324,8 +399,18 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
       record({ type: 'headless.turn', turn: result.report })
       session = result.report.session ?? session
       reply = undefined
-      if (result.refusal?.type === 'headless.refused')
+      if (result.refusal?.type === 'headless.refused') {
+        const decisionRefusal =
+          /(?:requires the person's approval at (?:spec|result)|policy does not cover (?:spec|result)|no verified reply for the current|spec still has open questions|spec does not preserve the tracker item|spec did not start from a tracker item|checked tree needs a recorded review)/.test(
+            result.refusal.message,
+          )
+        if (decisionRefusal && (step === 'plan' || step === 'build')) {
+          const observed = nextStep(lookup(), current, false, io.env)
+          if (typeof observed !== 'string' && observed.reason === 'person') return finish(observed)
+          return finish(needsPerson(slug, step, result.refusal.message))
+        }
         return finish(stop('refused', result.refusal.message, result.refusal.next, step))
+      }
       if (result.denied && compoundWl(result.denied)) {
         if (correction)
           return finish(
@@ -383,9 +468,11 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
           ? after.run.specHash !== context.run.specHash
           : step === 'build'
             ? after.run.commit !== context.run.commit
-            : after.run.pr?.url !== context.run.pr?.url || after.run.ready !== context.run.ready
+            : after.run.pr?.url !== context.run.pr?.url ||
+              after.run.pr?.head !== context.run.pr?.head ||
+              after.run.ready !== context.run.ready
       if (!progress) {
-        const observed = nextStep(after, current, false)
+        const observed = nextStep(after, current, false, io.env)
         if (typeof observed !== 'string') return finish(observed)
         return finish(
           needsPerson(

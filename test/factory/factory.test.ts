@@ -5,9 +5,11 @@ import { expect, it } from 'vitest'
 import { configureFactory, factorySmoke, QUEUE } from '../../measure/smoke/factory.js'
 import { prepareFixture } from '../../measure/smoke/fixture.js'
 import { report, type Step } from '../../measure/smoke/run.js'
+import { run } from '../../src/cli/run.js'
 import { storedPolicy } from '../../src/policy/policy.js'
 import { listRuns } from '../../src/state/runs.js'
 import { appendEvent, writeRepositoryState } from '../../src/state/store.js'
+import { memoryIo } from '../helpers/io.js'
 import { tempDir } from '../helpers/temp.js'
 
 function fixture() {
@@ -15,6 +17,8 @@ function fixture() {
   const binary = join(bin, 'opencode')
   copyFileSync('test/fixtures/run/opencode.mjs', binary)
   chmodSync(binary, 0o755)
+  // The scripted person answers in a fixture terminal, even when the gate runs inside a client.
+  writeFileSync(join(bin, 'ps'), '#!/bin/sh\nprintf "1 login\\n"\n', { mode: 0o755 })
   const project = prepareFixture(
     process.cwd(),
     tempDir(),
@@ -25,14 +29,24 @@ function fixture() {
   const log = join(bin, 'turns')
   project.env.PATH = `${bin}${delimiter}${project.env.PATH}`
   project.env.WL_TEST_RUN_LOG = log
-  return { ...project, log }
+  // The actual native turn still runs the compiled CLI. Dispatch the controller in-process
+  // so its repeated setup and resume calls avoid extra Node startup in the gate.
+  return {
+    ...project,
+    log,
+    async command(args: string[]) {
+      const io = memoryIo(project.project, project.env)
+      const code = await run(args, io)
+      return { code, output: io.stdout.join('\n') }
+    },
+  }
 }
 
 const [firstTask, secondTask] = QUEUE
 const replies = (f: ReturnType<typeof fixture>) =>
   listRuns(f.store, { repo: f.project }).filter(({ tracker }) => tracker)
 
-it.concurrent('takes two labelled items to separate drafts without writing tracker comments', async () => {
+it.concurrent('takes two labelled items to drafts and reworks a review finding within the policy limit', async () => {
   const f = fixture()
   const steps: Step[] = []
   await factorySmoke(f, 'opencode', 'fixture/local', steps)
@@ -51,6 +65,48 @@ it.concurrent('takes two labelled items to separate drafts without writing track
   expect(restarted.items).toEqual([])
   expect(restarted.factory.reason).toBe('empty')
   expect(replies(f)).toHaveLength(2)
+  const original = replies(f).find(({ tracker }) => tracker?.id === '31')
+  const name = original?.slug ?? ''
+  f.wl(
+    'policy',
+    'grant',
+    '--until',
+    'ready',
+    '--points',
+    'spec,ready',
+    '--attempts',
+    '2',
+    '--tokens',
+    '16000,32000',
+    '--hours',
+    '0.5,1',
+  )
+  expect(f.wl('policy', 'show')).toContain('Practical endpoint: ready after your wl policy review.')
+  f.wl('policy', 'review', name, '--finding', 'Improve the wording.')
+  const reworked = await f.command(['run', name, '--json'])
+  expect(JSON.parse(reworked.output), reworked.output).toMatchObject({
+    endpoint: 'draft',
+    stop: { reason: 'person', fingerprint: expect.any(String) },
+  })
+  const updated = replies(f).find(({ tracker }) => tracker?.id === '31')
+  expect(updated?.commit).not.toBe(original?.commit)
+  expect(updated?.branch).toBe(original?.branch)
+  expect(updated?.history).toHaveLength(2)
+  expect(readFileSync(f.log, 'utf8')).toContain(
+    'Address the recorded review finding: Improve the wording.',
+  )
+  expect(JSON.parse(reworked.output).stop.next).toContain(`wl run ${name} --reply "approve"`)
+  const ready = await f.command(['run', name, '--reply', 'approve', '--json'])
+  expect(JSON.parse(ready.output), ready.output).toMatchObject({
+    endpoint: 'ready',
+    stop: { reason: 'endpoint' },
+  })
+  expect(f.pullRequests().find(({ head }) => head === original?.branch)?.isDraft).toBe(false)
+  f.wl('policy', 'review', name, '--finding', 'Another finding.')
+  const exhausted = await f.command(['run', name, '--json'])
+  expect(JSON.parse(exhausted.output), exhausted.output).toMatchObject({
+    stop: { reason: 'limit' },
+  })
 }, 30_000)
 
 it.concurrent('runs a second item while one waits for the person, and honors daily intake and comments', async () => {
@@ -100,7 +156,7 @@ it.concurrent('runs a second item while one waits for the person, and honors dai
   expect(JSON.parse(f.wl('status', '--json')).factory.phase).toBe('stopped')
 }, 30_000)
 
-it.each(['requested', 'revoked', 'expired'] as const)(
+it.each(['requested', 'revoked', 'expired', 'changed'] as const)(
   'closes intake when %s while reading the queue',
   async (kind) => {
     const f = fixture()
@@ -115,6 +171,7 @@ it.each(['requested', 'revoked', 'expired'] as const)(
     expect(existsSync(active)).toBe(true)
     if (kind === 'requested') f.wl('factory', 'stop')
     else if (kind === 'revoked') f.wl('policy', 'revoke')
+    else if (kind === 'changed') f.wl('policy', 'grant', '--points', 'spec')
     else {
       const policy = storedPolicy(f.store, f.project)
       writeRepositoryState(f.store, 'policy', f.project, {
@@ -260,3 +317,42 @@ it.concurrent('fast-forwards the reviewed integration branch and unblocks its de
   expect(waiting[0]?.body).toContain('Collapse repeated spaces')
   expect(f.git('rev-parse', 'origin/main')).toBe(base)
 }, 40_000)
+
+it.concurrent('answers the repository approval stop from the terminal', async () => {
+  const f = fixture()
+  configureFactory(f, [firstTask], 'spec')
+  const grant = f.wl(
+    'policy',
+    'grant',
+    '--until',
+    'planned',
+    '--points',
+    'spec,ready',
+    '--attempts',
+    '2',
+  )
+  expect(grant).toContain(
+    'spec: not delegated, .wholeloop/config.json sets approvals to spec. To delegate it, run wl config set approvals none, or remove the point.',
+  )
+  expect(grant).toContain('Practical endpoint: planned after your spec approval.')
+  f.env.WL_TEST_RUN_MODE = 'force-policy'
+  const intake = JSON.parse((await f.command(['factory', '--client', 'opencode', '--json'])).output)
+  const name = intake.items[0].slug
+  expect(intake.items[0].stop).toMatchObject({
+    reason: 'person',
+    next: `wl run ${name} --reply "<answer>"`,
+  })
+  delete f.env.WL_TEST_RUN_MODE
+  const approved = await f.command([
+    'run',
+    name,
+    '--reply',
+    'I approve the spec as written.',
+    '--json',
+  ])
+  const draft = JSON.parse(approved.output)
+  expect(draft, approved.output).toMatchObject({
+    endpoint: 'planned',
+    stop: { reason: 'endpoint' },
+  })
+}, 30_000)

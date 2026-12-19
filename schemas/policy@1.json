@@ -163,6 +163,35 @@
       },
       "required": ["runs", "tokens", "seconds"],
       "additionalProperties": false
+    },
+    "reach": {
+      "type": "object",
+      "properties": {
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "point": {
+                "type": "string"
+              },
+              "delegated": {
+                "type": "boolean"
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "required": ["point", "delegated", "detail"],
+            "additionalProperties": false
+          }
+        },
+        "endpoint": {
+          "type": "string"
+        }
+      },
+      "required": ["points", "endpoint"],
+      "additionalProperties": false
     }
   },
   "required": ["schema", "policy", "active", "usage"],

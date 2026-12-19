@@ -246,7 +246,12 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
     if (io.env[HEADLESS] && values.ready && !delegated)
       ask('Marking a pull request ready needs a policy decision.')
     // Without any approval, a person still reviews before anything merges (#55).
-    if (run.approvals === 'none' && values.ready && !delegated)
+    if (
+      run.approvals === 'none' &&
+      values.ready &&
+      !delegated &&
+      !(run.review?.tree === run.committedTree && !run.review?.findings.length)
+    )
       throw new CliError(
         "This repository's approvals setting is none, so the pull request stays a draft until a person reviews it.",
         EXIT.refused,

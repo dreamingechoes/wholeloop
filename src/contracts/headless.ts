@@ -18,6 +18,7 @@ export const headlessStop = object({
   reason: oneOf('endpoint', 'refused', 'person', 'limit', 'client', 'timeout'),
   message: string,
   next: string,
+  fingerprint: optional(string),
   step: optional(headlessStep),
 })
 export const headlessState = object({

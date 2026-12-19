@@ -32,7 +32,13 @@ import {
   proof,
   reviewedTree,
 } from '../policy/decision.js'
-import { activePolicy, ask, HEADLESS, type PolicyDecision } from '../policy/policy.js'
+import {
+  activePolicy,
+  approvalRestriction,
+  ask,
+  HEADLESS,
+  type PolicyDecision,
+} from '../policy/policy.js'
 import { prepareLaunch } from '../release/launch.js'
 import { commitProblem } from '../rules/commit.js'
 import { repositoryFile } from '../rules/files.js'
@@ -766,7 +772,11 @@ async function commit(args: string[], io: Io): Promise<number> {
     )
   const delegated = actor(values.by)
   const heard =
-    io.env[HEADLESS] && run.approvals === 'spec-and-result' && !delegated
+    io.env[HEADLESS] &&
+    (run.approvals === 'spec-and-result' ||
+      approvalRestriction(context.root, io.env, 'result') ||
+      approvalRestriction(work, io.env, 'result')) &&
+    !delegated
       ? requireHeadlessReply(readRun(store, run.id), context.root, io.env, tree, 'build')
       : undefined
   const grant =

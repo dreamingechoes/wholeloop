@@ -769,7 +769,7 @@ Only your explicit `--comment` grant can allow one tracker comment per item at i
 
 Use `wl run <slug>` to continue a change, or `wl run --idea "<text>" --type fix` to
 start one. Set `run-client` and `run-model` with `wl config set`, or select them for
-one run with `--client` and `--model`. Headless plans and builds use their own worktree. The turn reads its spec and tracker item at relative paths in that checkout, with the main work folder synchronized by `wl`. A
+one run with `--client` and `--model`. Use `wl config set run-client <id> --user` and `wl config set run-model <model> --user` for personal defaults. Headless plans and builds use their own worktree. The turn reads its spec and tracker item at relative paths in that checkout, with the main work folder synchronized by `wl`. A
 planned endpoint requires an approved spec and a built endpoint requires a checked
 commit. With an initiative, the run selects a slice whose prerequisites are recorded.
 
@@ -779,10 +779,12 @@ when the client fails or times out. The report lists each step, the recorded
 decisions with their evidence, wall time, first-reply input tokens when recorded, and output tokens. `wl doctor <client>` shows the sample plan prompt and skill sizes and flags obsolete `wl-` skills. Headless skill permissions list the shipped names. A refused compound `wl` command gets one fresh turn with a correction to use plain commands; another refusal stops the run. `wl status`
 shows the active or stopped run. An unavailable token cost stops further work.
 
+The grant and show reports name repository approval rules that narrow a grant, and the practical endpoint. Repository settings take precedence over personal settings. A ready endpoint requires a clear recorded review. If a checked draft has an open `wl policy review <slug> --finding "<finding>"`, resume with `wl run <slug>` to rework the same branch within the remaining policy attempts.
+
 Answer a stopped plan or build from your own terminal with `wl run <slug> --reply "<answer>"`.
 The reply resumes the native session and is checked against the spec or checked
 result it was asked about. Use `wl run <slug>` again after resolving a stop that
-does not need a reply.
+does not need a reply. For a ready decision, review the named committed tree and reply `approve` from your terminal, or record the finding with `wl policy review`.
 
 ### Take work from a tracker
 

@@ -117,7 +117,11 @@ if (mode === 'refusal') {
     : env.WL_TEST_RUN_SPEC
   writeFileSync(spec, text)
   wl('plan', 'check', slug)
-  if (run.tracker && !run.tracker.body.includes('fixture question'))
+  if (
+    run.tracker &&
+    !run.tracker.body.includes('fixture question') &&
+    (prompt.includes('--by policy') || mode === 'force-policy')
+  )
     wl('plan', 'approve', slug, '--by', 'policy')
 } else if (step === 'plan' && resumed) {
   if (prompt !== 'I approve the spec as written.')
@@ -135,11 +139,12 @@ if (mode === 'refusal') {
     process.exit(0)
   }
   const defaultsEmpty = run.tracker?.id === '32'
+  const rework = prompt.includes('Address the recorded review finding:')
   writeFileSync(
     'titles.js',
     defaultsEmpty
       ? "module.exports = (value) => value.trim().replace(/ +/g, ' ') || 'Untitled'\n"
-      : "module.exports = (value) => value.trim().replace(/ +/g, ' ')\n",
+      : `module.exports = (value) => value.trim().replace(/ +/g, ' ')${rework ? ' // addressed finding' : ''}\n`,
   )
   const fallback =
     slug === 'collapse-repeated-spaces-in-titles' ? 'collapses repeated spaces' : 'collapses spaces'
@@ -155,5 +160,10 @@ if (mode === 'refusal') {
   if (run.approvals === 'spec-and-result') process.exit(0)
   wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces')
 } else if (step === 'pull request') {
-  wl('pr', slug, '--no-wait', ...(run.pr ? ['--ready', '--by', 'policy'] : []))
+  wl(
+    'pr',
+    slug,
+    '--no-wait',
+    ...(prompt.includes('--ready --by policy') ? ['--ready', '--by', 'policy'] : []),
+  )
 }

@@ -101,6 +101,9 @@
         "next": {
           "type": "string"
         },
+        "fingerprint": {
+          "type": "string"
+        },
         "step": {
           "enum": ["plan", "build", "pull request"]
         }
