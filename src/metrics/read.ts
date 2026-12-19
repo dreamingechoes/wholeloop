@@ -380,12 +380,14 @@ export async function readMetrics(
       options.redefine && pinned && !comparable(pinned.definition, definition),
     )
     const prior = latestBaseline(definition, history) ?? earlierSliceBaseline(definition, inherited)
+    // The pin keeps readings comparable; the written baseline is plan text, so a plan
+    // approved again after the first read must supply it rather than the pinned copy.
     const before =
       changed || (pinned?.note && prior?.value == null)
         ? { value: null, provenance: 'unverified — definition changed' }
         : prior?.value != null
           ? prior
-          : (plannedBaseline(definition.plannedBaseline) ?? prior)
+          : (plannedBaseline(candidate.plannedBaseline) ?? prior)
     if (
       old &&
       !options.declaration &&
