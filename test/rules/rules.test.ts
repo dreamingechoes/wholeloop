@@ -313,10 +313,14 @@ it('lists each rule and uses it from plan through release', async () => {
   expect(opened.out).toMatch(/Rules: .*pull_request_template\.md.*CODEOWNERS/)
   expect(opened.out).toContain('Suggested reviewers: @titles-team, @general (.github/CODEOWNERS).')
   const body = readFileSync(join(gh.bin, 'body.md'), 'utf8')
-  expect(body).toMatch(/## Why\n<!-- Give the reason\. -->\n\n[^#\n]/)
-  expect(body).toContain('## What changes\n\n- `titles.js`')
+  expect(body).toMatch(/## Why\n\n[^#\n]/)
+  expect(body).not.toContain('<!--')
+  expect(body).toContain(
+    '## What changes\n\nTitles never contain repeated spaces.\n\n- `titles.js`',
+  )
   expect(body).toContain('## Verification\n\n| Check | Result |')
-  expect(body).toContain('## wholeloop\n\n### Launch notes')
+  expect(body).toContain('## wholeloop\n\n')
+  expect(body).toContain('### Launch notes')
   expect(body).toContain('<details><summary>Full spec</summary>')
   expect(readFileSync(gh.log, 'utf8')).not.toContain('--reviewer')
 
@@ -358,7 +362,7 @@ it('lists each rule and uses it from plan through release', async () => {
   )
 })
 
-it('follows ownership precedence and keeps the remaining template content', () => {
+it('follows ownership precedence and keeps the full recorded template content', () => {
   expect(
     suggestedReviewers('* @default\n/docs/ @docs\n/docs/internal\ndocs/* @pages\n**/logs @logs\n', [
       'README.md',
@@ -373,7 +377,7 @@ it('follows ownership precedence and keeps the remaining template content', () =
       'Explain the change.\n\n## Checks\nPassed.\n\n## Follow-ups\nNone.\n',
     ),
   ).toBe(
-    '## Summary\n\nExplain the change.\n\n## Tests\n\nPassed.\n\n## wholeloop\n\n### Follow-ups\n\nNone.\n',
+    '## Summary\n\nExplain the change.\n\n## Tests\n\nPassed.\n\n## wholeloop\n\nExplain the change.\n\n### Checks\nPassed.\n\n### Follow-ups\nNone.\n',
   )
 })
 

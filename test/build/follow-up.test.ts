@@ -159,7 +159,7 @@ describe('a follow-up on a committed build', () => {
     const out = io({ FAKE_GH_EXISTING: OPEN, FAKE_GH_EDIT: 'fail' })
     expect(await run(['pr', SLUG], out)).toBe(3)
     expect(out.stderr.join('')).toBe(
-      `The follow-up is on https://github.com/example/fixture/pull/7, but gh could not update its description: HTTP 502: Bad Gateway\nNext: wl pr ${SLUG}, once the cause is fixed, to update it.`,
+      `gh could not update the description of https://github.com/example/fixture/pull/7: HTTP 502: Bad Gateway\nNext: wl pr ${SLUG} --update, once the cause is fixed.`,
     )
     expect(sh(remote, 'git', ['rev-parse', `fix/${SLUG}`])).toBe(
       sh(repo, 'git', ['rev-parse', 'HEAD']),

@@ -63,13 +63,34 @@ function criteria(spec: Spec, run: RunState): string[] {
     // Recorded results (#38): what wl verified is ticked with its evidence, and only what it could
     // not verify is left to the reviewer.
     const verified = results.filter((result) => result.status === 'passed')
-    const open = results.filter((result) => result.status !== 'passed')
+    const lines = criterionLines(spec.sections.get('Acceptance criteria') ?? '')
+    const confirmed = results.filter((result) => {
+      if (result.status !== 'person') return false
+      const matches = lines.filter((line) => parseCriterion(line)?.text === result.text)
+      return (
+        matches.length === 1 &&
+        run.confirmations?.some((check) => check.met && check.criterion === matches[0])
+      )
+    })
+    const open = results.filter(
+      (result) => result.status !== 'passed' && !confirmed.includes(result),
+    )
     return [
       '## Acceptance criteria',
       ...(verified.length
         ? [
             '### Verified by wl',
             ...verified.map((result) => `- [x] ${result.text} — ${result.evidence}`),
+            '',
+          ]
+        : []),
+      ...(confirmed.length
+        ? [
+            '### Checked by the person',
+            ...confirmed.map(
+              (result) =>
+                `- [x] ${result.text} — ${result.evidence.replace(/for the person(?:, [^;]*)?/g, 'checked by the person')}`,
+            ),
             '',
           ]
         : []),
@@ -212,6 +233,16 @@ export function pullRequestBody({
           ...formatCriteria(beforeChange)
             .slice(1)
             .flatMap((line) => line.split('\n').map((part) => `    ${part}`)),
+          '',
+        ]
+      : []),
+    ...(run.confirmations?.length
+      ? [
+          '## Person checks',
+          ...run.confirmations.map(
+            (check) =>
+              `- ${check.criterion} — ${check.met ? 'met' : 'not met'} (${check.evidence}): ${check.note.replaceAll('\n', '\n    ')}`,
+          ),
           '',
         ]
       : []),

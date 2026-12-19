@@ -1,11 +1,11 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { findRun } from '../../src/state/runs.js'
-import { appendEvent } from '../../src/state/store.js'
+import { appendEvent, readRun } from '../../src/state/store.js'
 import { committedBuild, repeatCommittedBuild, SLUG, SPEC } from '../helpers/flow.js'
-import { run as sh } from '../helpers/temp.js'
+import { run as sh, tempDir } from '../helpers/temp.js'
 
 const freshBuild = repeatCommittedBuild()
 
@@ -81,6 +81,158 @@ describe('wl pr', () => {
     const status = io()
     await run(['status'], status)
     expect(status.stdout.join('')).toContain('in review')
+  })
+
+  it('fills and refreshes the team template while preserving the person’s edits (#357)', async () => {
+    const template = [
+      '## Why',
+      '<!-- Give the reason. -->',
+      '',
+      '## What changes',
+      '<!-- Behaviour first, then files. -->',
+      '',
+      '## Screenshots',
+      '<!-- Show phone and desktop in light and dark mode. -->',
+      '',
+      '## Verification',
+      '<!-- Checks and criteria. -->',
+      '',
+    ].join('\n')
+    const spec = SPEC.replace(
+      '## Acceptance criteria',
+      '### Visible changes\nCollapsed titles fit the list.\n\n## Acceptance criteria',
+    ).replace(
+      '## Out of scope',
+      '- [ ] Titles fit the list — checked by the person\n\n## Out of scope',
+    )
+    const { io, gh, repo, store } = await committedBuild({
+      spec,
+      why: 'Repeated spaces hide the end of titles.',
+      files: { '.github/pull_request_template.md': template },
+    })
+    const update = ['pr', SLUG, '--update']
+    expect(await run(update, io())).toBe(3)
+    expect(await run(['pr', SLUG], io())).toBe(0)
+    const original = readFileSync(join(gh.bin, 'body.md'), 'utf8')
+    const [team, proof] = original.split('## wholeloop\n\n')
+    expect(team).toBe(
+      [
+        '## Why',
+        '',
+        'Repeated spaces hide the end of titles.',
+        '',
+        '## What changes',
+        '',
+        'Titles never contain repeated spaces.',
+        '',
+        'Collapsed titles fit the list.',
+        '',
+        '- `titles.js`: modified, +1 -1',
+        '- `titles.test.js`: modified, +1',
+        '',
+        '## Screenshots',
+        '',
+        'Not captured yet: the person provides screenshots before merging.',
+        '',
+        'Show phone and desktop in light and dark mode.',
+        '',
+        '## Verification',
+        '',
+        '| Check | Result |',
+        '| --- | --- |',
+        '| test | passed |',
+        '',
+        'Passed on attempt 1 of 3. The base passed the same checks before the change.',
+        '',
+        '**Verified by wl**',
+        "- 'a  b' becomes 'a b' — test \"collapses spaces\" passed in test",
+        '',
+        '**For the reviewer**',
+        '- Titles fit the list — for the person',
+        '',
+        '',
+      ].join('\n'),
+    )
+    expect(original).not.toContain('<!--')
+    expect(proof).toContain('### Acceptance criteria')
+    expect(proof).toContain('**Approvals:**')
+    expect(proof).toContain('<details><summary>Full spec</summary>')
+
+    let body = original.replace(
+      '## Why\n\nRepeated spaces hide the end of titles.',
+      '## Why\n\nThe person clarified the reason.',
+    )
+    const existing = () => ({
+      FAKE_GH_EXISTING: JSON.stringify([
+        { url: 'https://github.com/example/fixture/pull/7', number: 7, isDraft: true, body },
+      ]),
+    })
+    const edited = () => readFileSync(join(gh.bin, 'edited.md'), 'utf8')
+    expect(
+      await run(['confirm', SLUG, 'Titles fit the list', '--note', 'I checked the preview.'], io()),
+    ).toBe(0)
+    expect(await run(update, io(existing()))).toBe(0)
+    body = edited()
+    expect(body).toContain('## Why\n\nThe person clarified the reason.')
+    expect(body).toContain(
+      '**Checked by the person**\n- Titles fit the list — checked by the person',
+    )
+    expect(body).toContain('- [x] Titles fit the list — checked by the person')
+    expect(body).toContain('I checked the preview.')
+    expect(body).toContain('<details><summary>Full spec</summary>')
+
+    const home = tempDir()
+    mkdirSync(join(home, 'projects', 'example'), { recursive: true })
+    const session = { CLAUDE_CONFIG_DIR: home, CLAUDE_CODE_SESSION_ID: 'pr-note' }
+    const file = join(home, 'projects', 'example', 'pr-note.jsonl')
+    const message = (timestamp: string, content: string) =>
+      writeFileSync(file, `${JSON.stringify({ type: 'user', timestamp, message: { content } })}\n`)
+    message('2020-01-01T00:00:00Z', 'Open the pull request.')
+    const section = [
+      ...update,
+      '--section',
+      'Screenshots',
+      '--note',
+      'Both widths and themes checked.',
+    ]
+    const refused = io({ ...existing(), ...session })
+    expect(await run(section, refused)).toBe(3)
+    expect(refused.stderr.join('')).toContain('The person has not answered')
+    expect(edited()).toBe(body)
+    message(new Date(Date.now() + 1).toISOString(), 'Both widths and themes checked.')
+    const accepted = io({ ...existing(), ...session })
+    expect(await run(section, accepted)).toBe(0)
+    body = edited()
+    expect(body).toContain('## Screenshots\n\nBoth widths and themes checked.')
+    expect(body).not.toContain('Not captured yet')
+    expect(body).toContain('## Why\n\nThe person clarified the reason.')
+    const state = findRun(store, repo, SLUG)
+    expect(readRun(store, state?.id ?? '').at(-1)).toMatchObject({
+      type: 'pr.body-updated',
+      section: 'Screenshots',
+      note: 'Both widths and themes checked.',
+      heard: 'yes',
+    })
+    expect(await run(update, io(existing()))).toBe(0)
+    expect(edited()).toBe(body)
+    expect(
+      await run(
+        [
+          'confirm',
+          SLUG,
+          'Titles fit the list',
+          '--not-met',
+          '--note',
+          'The second preview overflows.',
+        ],
+        io(),
+      ),
+    ).toBe(0)
+    expect(await run(update, io(existing()))).toBe(0)
+    expect(edited()).toContain('- [ ] Titles fit the list — for the person')
+    expect(edited()).toContain('The second preview overflows.')
+    expect(edited()).toContain('## Screenshots\n\nBoth widths and themes checked.')
+    expect(calls(gh.log).filter((args) => args[1] === 'create')).toHaveLength(1)
   })
 
   it('opens a ready pull request with --ready and prints pr@1 with --json', async () => {

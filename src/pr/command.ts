@@ -13,7 +13,7 @@ import { sharedSettings } from '../build/shared-settings.js'
 import { CONFIG_PATH, chainOn } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
-import { asRefusal, CliError, EXIT } from '../cli/errors.js'
+import { asRefusal, CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
@@ -35,16 +35,21 @@ import { rulesFor, rulesLines, rulesPayload } from '../rules/inventory.js'
 import { suggestedReviewers } from '../rules/ownership.js'
 import { gh, requireGh } from '../shared/gh.js'
 import { defaultBranch, git, isClean, remoteUrl, uncommittedPaths } from '../shared/git.js'
-import type { RehearsalResult } from '../state/events.js'
+import { requireReply } from '../shared/heard.js'
+import { markdownSection } from '../shared/markdown-headings.js'
+import type { Heard, RehearsalResult } from '../state/events.js'
 import { followNext, nextForRepository } from '../state/next.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
-import { appendEvent, readRunFile } from '../state/store.js'
+import { appendEvent, readRun, readRunFile, writeRunFile } from '../state/store.js'
 import { observeBeforeChange } from './before-change.js'
 import { pullRequestBody } from './body.js'
-import { fillTemplate } from './template.js'
+import { fillTemplate, noteSection, preserveTemplateEdits, type SectionNote } from './template.js'
 
-const USAGE = 'wl pr <slug> [--ready [--by policy]] [--no-wait] [--json]'
+const USAGE =
+  'wl pr <slug> [--ready [--by policy] | --update [--section "<name>" --note "<text>"]] [--no-wait] [--json]'
+const GENERATED_BODY = 'pr-generated.md'
+type BodyNote = SectionNote & { heard: Heard; replyAt?: string }
 
 const beforeChangeLines = (success: RehearsalResult[] | undefined) =>
   success?.length ? ['Success checks before the change:', ...formatCriteria(success).slice(1)] : []
@@ -91,8 +96,9 @@ function buildBody(
   const first = run.buildCommits[0] ?? head
   const build = { ...run, commit: head }
   const subject = (sha: string) => git(root, ['log', '-1', '--format=%s', sha])
+  const spec = parseSpec(specText)
   const body = pullRequestBody({
-    spec: parseSpec(specText),
+    spec,
     specText,
     run: build,
     beforeChange,
@@ -106,7 +112,10 @@ function buildBody(
     ),
     followUps: run.buildCommits.slice(1).map((sha) => ({ sha, subject: subject(sha) })),
   })
-  return template ? fillTemplate(template, body) : body
+  const behaviour = [spec.sections.get('Goal'), markdownSection(specText, 'Visible changes')]
+    .filter(Boolean)
+    .join('\n\n')
+  return template ? fillTemplate(template, body, behaviour) : body
 }
 
 function refreshBody(
@@ -119,33 +128,45 @@ function refreshBody(
   beforeChange: RehearsalResult[] | undefined,
   launch: ReleaseLaunch | null,
   template: string | null,
-): void {
+  note?: BodyNote,
+): string {
   const dir = mkdtempSync(join(tmpdir(), 'wl-pr-'))
+  const generated = buildBody(
+    root,
+    store,
+    run,
+    head,
+    beforeChange,
+    readLaunch(open.body ?? null) ?? launch,
+    template,
+  )
+  const body = template
+    ? preserveTemplateEdits(
+        template,
+        generated,
+        open.body ?? '',
+        readRunFile(store, run.id, GENERATED_BODY),
+        note,
+      )
+    : generated
   try {
     const bodyFile = join(dir, 'body.md')
-    writeFileSync(
-      bodyFile,
-      buildBody(
-        root,
-        store,
-        run,
-        head,
-        beforeChange,
-        readLaunch(open.body ?? null) ?? launch,
-        template,
-      ),
-    )
+    writeFileSync(bodyFile, body)
     gh(root, io.env, ['pr', 'edit', String(open.number), '--body-file', bodyFile])
+    // Store the generated version, not the merged text: the person's edits must still differ
+    // from this comparison copy during the next refresh.
+    writeRunFile(store, run.id, GENERATED_BODY, generated)
   } catch (error) {
     const detail = String((error as { stderr?: unknown }).stderr ?? '').trim()
     throw new CliError(
-      `The follow-up is on ${open.url}, but gh could not update its description${detail ? `: ${detail}` : '.'}`,
+      `gh could not update the description of ${open.url}${detail ? `: ${detail}` : '.'}`,
       EXIT.refused,
-      `wl pr ${run.slug}, once the cause is fixed, to update it.`,
+      `wl pr ${run.slug} --update, once the cause is fixed.`,
     )
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+  return body
 }
 
 /** Pushes the build branch. Never with force: an unexpected remote state is the person's to see. */
@@ -195,6 +216,9 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       args,
       {
         ready: { type: 'boolean' },
+        update: { type: 'boolean' },
+        section: { type: 'string' },
+        note: { type: 'string' },
         by: { type: 'string' },
         'no-wait': { type: 'boolean' },
         json: { type: 'boolean' },
@@ -202,6 +226,13 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       USAGE,
       true,
     )
+    if (values.update && (values.ready || values.by))
+      throw usageError('Update the body and mark it ready in separate commands.', USAGE)
+    if (
+      (values.section !== undefined || values.note !== undefined) &&
+      (!values.update || !values.section?.trim() || !values.note?.trim())
+    )
+      throw usageError('Give --update, --section and --note together.', USAGE)
     const context = loadRun(io, positionals[0], USAGE)
     const { root, store, run, work } = context
     if (!run.commit || !run.branch)
@@ -287,13 +318,6 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       ? [`Suggested reviewers: ${reviewers.join(', ')} (${ownersFile}).`]
       : []
     requireGh(root, io.env)
-    if (head !== run.commit)
-      appendEvent(store, run.id, root, {
-        type: 'build.committed',
-        commit: head,
-        tree: committedTree,
-        reworded: true,
-      })
 
     const existing = JSON.parse(
       gh(root, io.env, [
@@ -308,6 +332,38 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       ]) || '[]',
     ) as { url: string; number: number; isDraft?: boolean; body?: string }[]
     const open = existing[0]
+    if (values.update && !open)
+      throw new CliError(
+        'There is no open pull request to update.',
+        EXIT.refused,
+        `run wl pr ${run.slug} to open it.`,
+      )
+    let bodyNote: BodyNote | undefined
+    if (values.section && values.note) {
+      const section = template && noteSection(template, values.section, values.note)
+      if (!section)
+        throw new CliError(
+          'The note must name one template section and stay within its heading.',
+          EXIT.refused,
+          "use a unique template heading and the person's text.",
+        )
+      if (io.env[HEADLESS]) ask("A pull request section needs the person's words.")
+      const { heard, reply } = requireReply(readRun(store, run.id), root, io.env)
+      if (heard === 'unknown')
+        throw new CliError(
+          "The client's records could not show that the person supplied the note.",
+          EXIT.refused,
+          'ask the person to run the command themselves.',
+        )
+      bodyNote = { section, note: values.note, heard, ...(reply ? { replyAt: reply.at } : {}) }
+    }
+    if (head !== run.commit)
+      appendEvent(store, run.id, root, {
+        type: 'build.committed',
+        commit: head,
+        tree: committedTree,
+        reworded: true,
+      })
     // A follow-up commit goes to the same pull request (#76). A rejected push does not run checks.
     const followUp = Boolean(open && run.phase === 'committed' && run.pr !== null)
     assertGrant()
@@ -316,10 +372,10 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       context,
       committedTree,
       io.env,
-      values['no-wait'] === true,
+      Boolean(values['no-wait'] || values.update),
     )
     const metrics =
-      values['no-wait'] || run.merge
+      values['no-wait'] || values.update || run.merge
         ? []
         : await readMetrics(context, { when: 'baseline', cwd: work, env: io.env })
     const observation = {
@@ -342,8 +398,27 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       }
       // Once a build has follow-ups, the description is rebuilt so it describes the build as it
       // now stands. Running wl pr again retries it after a failure (#82).
-      if (run.buildCommits.length > 1 || beforeChange)
-        refreshBody(root, store, run, head, open, io, beforeChange, launch, template)
+      if (run.buildCommits.length > 1 || beforeChange || values.update) {
+        open.body = refreshBody(
+          root,
+          store,
+          run,
+          head,
+          open,
+          io,
+          beforeChange,
+          launch,
+          template,
+          bodyNote,
+        )
+        if (values.update)
+          appendEvent(store, run.id, root, {
+            type: 'pr.body-updated',
+            url: open.url,
+            number: open.number,
+            ...(bodyNote ?? {}),
+          })
+      }
       // --ready also applies to the build's own draft once it exists, so marking it ready never
       // needs gh directly (#54). On a pull request that is already ready it changes nothing.
       const marked = values.ready === true && open.isDraft === true
@@ -375,7 +450,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
           number: open.number,
           draft,
           existing: true,
-          updated: followUp,
+          updated: followUp || values.update === true,
           rehearse: rehearsalLine(store, run),
           ...observation,
         })
@@ -384,9 +459,11 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
           [
             followUp
               ? `Pushed the follow-up ${head.slice(0, 7)} to the open pull request: ${open.url}`
-              : marked
-                ? `Marked the pull request ready for review: ${open.url}`
-                : `A pull request is already open${draft === false ? ' and ready for review' : draft ? ' as a draft' : ''}: ${open.url}${draft ? `\nTo mark it ready, run wl pr ${run.slug} --ready.` : ''}`,
+              : values.update
+                ? `Updated the pull request description: ${open.url}`
+                : marked
+                  ? `Marked the pull request ready for review: ${open.url}`
+                  : `A pull request is already open${draft === false ? ' and ready for review' : draft ? ' as a draft' : ''}: ${open.url}${draft ? `\nTo mark it ready, run wl pr ${run.slug} --ready.` : ''}`,
             ...beforeChangeLines(beforeChange),
             ...rulesLines(rules),
             ...(policy ? [decisionLine(policy)] : []),
@@ -404,10 +481,8 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
     const dir = mkdtempSync(join(tmpdir(), 'wl-pr-'))
     try {
       const bodyFile = join(dir, 'body.md')
-      writeFileSync(
-        bodyFile,
-        buildBody(root, store, withDecision, head, beforeChange, launch, template),
-      )
+      const body = buildBody(root, store, withDecision, head, beforeChange, launch, template)
+      writeFileSync(bodyFile, body)
       let created: string
       assertGrant()
       try {
@@ -435,6 +510,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
           `wl pr ${run.slug}, once the cause is fixed.`,
         )
       }
+      writeRunFile(store, run.id, GENERATED_BODY, body)
       const url = created.split('\n').at(-1) as string
       const number = Number(/\/pull\/(\d+)/.exec(url)?.[1] ?? 0)
       appendEvent(store, run.id, root, {
