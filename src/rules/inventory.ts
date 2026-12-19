@@ -12,6 +12,7 @@ import { mainRoot } from '../shared/git.js'
 import { markdownHeadings } from '../shared/markdown-headings.js'
 import { commitClauses } from './commit.js'
 import { inside, repositoryEntries, repositoryFile } from './files.js'
+import { knowledgeRules, visualWork, writingWork } from './knowledge.js'
 import { conflictsFor, resolveRules } from './order.js'
 
 export type RepositoryRule = Value<typeof repositoryRule>
@@ -124,10 +125,13 @@ export function commitSources(root: string): RepositoryRule[] {
   )
   const hooks = HOOKS.flatMap((name): RepositoryRule[] => {
     const path = findHook(root, name)
-    if (!path) return []
-    const local = inside(root, path) ? root : mainRoot(root)
-    return local && inside(local, path) && repositoryFile(local, path) !== null
-      ? [{ kind: 'commit hook', file: relative(local, path), name }]
+    const local = !path || inside(root, path) ? root : mainRoot(root)
+    if (!local) return []
+    const file = path && inside(local, path) ? relative(local, path) : null
+    // Git runs the shim, but the repository rule is the hook the team wrote.
+    const written = !file || file.startsWith('.husky/_/') ? `.husky/${name}` : file
+    return repositoryFile(local, written) !== null
+      ? [{ kind: 'commit hook', file: written, name }]
       : []
   })
   return [...config, ...hooks]
@@ -174,8 +178,7 @@ export function repositoryRules(root: string, env: NodeJS.ProcessEnv): Repositor
       ? [{ kind: 'guidance', file: CONFIG_PATH, name: 'settings' }]
       : []
   return [
-    ...orderedGuidance(root, env, false),
-    ...contributions(root),
+    ...ruleDocuments(root, env, false),
     ...settings,
     ...templates(root),
     ...commitSources(root),
@@ -184,8 +187,13 @@ export function repositoryRules(root: string, env: NodeJS.ProcessEnv): Repositor
   ]
 }
 
-export function ruleDocuments(root: string, env: NodeJS.ProcessEnv): RepositoryRule[] {
-  return [...orderedGuidance(root, env), ...contributions(root)]
+export function ruleDocuments(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  onlyActive = true,
+): RepositoryRule[] {
+  const guidance = orderedGuidance(root, env, onlyActive)
+  return [...guidance, ...contributions(root), ...knowledgeRules(root, guidance)]
 }
 
 function localConfig(root: string): Config | null {
@@ -285,19 +293,17 @@ const words = (value: string) =>
       .filter((word) => word.length >= 3 && !COMMON.has(word)),
   )
 
-function matchesSkill(rule: RepositoryRule, work: Set<string>): boolean {
+function matchesSkill(rule: RepositoryRule, work: Set<string>, description: string): boolean {
+  if (visualWork(rule.description ?? '') && visualWork(description)) return true
+  if (writingWork(rule.description ?? '') && writingWork(description)) return true
   const name = words(rule.name ?? '')
   if (name.size && [...name].every((word) => work.has(word))) return true
-  const description = words(rule.description ?? '')
-  return (
-    [...description].filter((word) => work.has(word)).length >= Math.min(2, description.size || 2)
-  )
+  const described = words(rule.description ?? '')
+  return [...described].filter((word) => work.has(word)).length >= Math.min(2, described.size || 2)
 }
 
 export function rulesFor(root: string, env: NodeJS.ProcessEnv, step: RuleStep, description = '') {
   const active = detectSession(env)?.client
-  const applies = (rule: RepositoryRule) =>
-    !active || !rule.clients || rule.clients.includes(active)
   const context = words(`${step} ${description}`)
   const docs = ruleDocuments(root, env)
   const { branch, approvals, cadence, conflicts } = resolveRules(
@@ -325,8 +331,28 @@ export function rulesFor(root: string, env: NodeJS.ProcessEnv, step: RuleStep, d
   const configRule: RepositoryRule[] = configured.length
     ? [{ kind: 'guidance', file: CONFIG_PATH, applies: configured.map(({ rule }) => rule) }]
     : []
+  const relevant = (source: RepositoryRule) =>
+    used.some(({ source: chosen }) => chosen?.file === source.file) ||
+    !source.knowledgeKind ||
+    source.knowledgeKind === 'repository' ||
+    (source.knowledgeKind === 'design' && visualWork(description)) ||
+    (source.knowledgeKind === 'writing' && writingWork(description)) ||
+    (source.knowledgeKind === 'templates' && ['plan', 'pr', 'release'].includes(step))
+  const matching = repositorySkills(root, env).filter((rule) =>
+    matchesSkill(rule, context, description),
+  )
+  // A skill is read as repository guidance. Prefer an active client's copy when
+  // several clients expose the same named skill.
+  const skills = [...matching].sort(
+    (a, b) =>
+      Number(Boolean(b.clients?.includes(active ?? ''))) -
+      Number(Boolean(a.clients?.includes(active ?? ''))),
+  )
+  const unique = skills.filter(
+    (rule, index) => skills.findIndex((other) => other.name === rule.name) === index,
+  )
   return [
-    ...docs.map((source) => {
+    ...docs.filter(relevant).map((source) => {
       const selected = used
         .filter((item) => item.source?.file === source.file)
         .map(({ rule }) => rule)
@@ -338,7 +364,7 @@ export function rulesFor(root: string, env: NodeJS.ProcessEnv, step: RuleStep, d
     ),
     ...(template ? [{ ...template, applies: ['pull request template'] }] : []),
     ...(step === 'pr' ? ownership(root).slice(0, 1) : []),
-    ...repositorySkills(root, env).filter((rule) => applies(rule) && matchesSkill(rule, context)),
+    ...unique,
   ]
 }
 
@@ -353,7 +379,9 @@ export function rulesLines(rules: RepositoryRule[]): string[] {
         ? `${file} (applied for ${applies.join(', ')})`
         : file,
   )
-  const skills = rules.filter(({ kind }) => kind === 'skill').map(({ file }) => file)
+  const skills = rules
+    .filter(({ kind, knowledgeKind }) => kind === 'skill' || knowledgeKind)
+    .map(({ file }) => file)
   return [
     `Rules: ${paths.join(', ')}`,
     ...(skills.length ? [`Read ${skills.join(', ')} before this step.`] : []),

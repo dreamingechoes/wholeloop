@@ -54,8 +54,8 @@ export const rulesCommand: Command = {
       const lines = step
         ? rulesLines(rules)
         : rules.map(
-            ({ kind, file, name, description: summary }) =>
-              `${kind}: ${file}${name ? ` · ${name}` : ''}${summary ? ` · ${summary}` : ''}`,
+            ({ kind, file, name, description: summary, knowledgeKind, precedence }) =>
+              `${knowledgeKind ? `knowledge (${knowledgeKind})` : kind}: ${file}${name ? ` · ${name}` : ''}${summary ? ` · ${summary}` : ''}${precedence ? ` · precedence: ${precedence.join(' > ')}` : ''}`,
           )
       io.out(
         [

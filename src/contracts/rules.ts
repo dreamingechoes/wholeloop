@@ -16,6 +16,8 @@ export const repositoryRule = object({
   description: optional(string),
   clients: optional(array(string)),
   applies: optional(array(string)),
+  knowledgeKind: optional(oneOf('design', 'writing', 'repository', 'templates')),
+  precedence: optional(array(string)),
 })
 
 const declaration = object({ file: string, value: string })

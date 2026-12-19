@@ -28,7 +28,7 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    Apply printed lessons: when one says criteria failed first, run each criterion command yourself before `wl check --for`.
 
 2. Read the spec at `.wholeloop/work/<slug>/spec.md`, then the build guide next to this skill,
-   `references/build-guide.md`, and `Rules:` in order. Follow the marked source and read any adopted lesson file. Before changing anything
+   `references/build-guide.md`, and `Rules:` in order. Read the named repository skills and knowledge files before editing. Follow the marked source and read any adopted lesson file. Before changing anything
    people see, read the component and the design guidance the spec's Context names.
 
 3. Implement the change with your editing tool, as the guide describes, including every test the
