@@ -170,6 +170,23 @@ it.each([
   },
 )
 
+it('starts a new client session when a run resumes after a refusal', async () => {
+  const f = fixture()
+  await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.01'])
+  const stopped = await f.invoke(idea, { WL_TEST_RUN_MODE: 'refusal' })
+  expect(stopped.result.stop).toMatchObject({ reason: 'refused' })
+  const resumed = await f.invoke(['run', stopped.result.slug])
+  expect(resumed.result.turns).toHaveLength(2)
+  const turns = readFileSync(f.log, 'utf8')
+    .trim()
+    .split('\n')
+    .filter((line) => line.startsWith('{'))
+    .map((line) => JSON.parse(line))
+  expect(turns.length).toBeGreaterThan(1)
+  // The resumed session remembered the refusal and tried the same read through the shell.
+  expect(turns[1].argv).not.toContain('--session')
+})
+
 it('counts prior runs even when they stopped without a delegated decision', async () => {
   const f = fixture()
   await f.invoke(['policy', 'grant', '--until', 'planned', '--runs', '1'])

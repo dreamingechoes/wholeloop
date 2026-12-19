@@ -228,7 +228,10 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
     } finally {
       admit()
     }
-    let session = last?.session?.client === client ? last.session : undefined
+    // A session that met a refusal remembers it and tries the same read another way, so a
+    // resumed run starts a new session once the person has dealt with the cause.
+    let session =
+      last?.session?.client === client && priorStop?.reason !== 'refused' ? last.session : undefined
     let conversationStep = last?.step
     let reply: { id: string; text: string } | undefined
     if (options.reply && session) {
