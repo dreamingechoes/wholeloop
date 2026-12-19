@@ -3,8 +3,10 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileS
 import { delimiter, dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
+import { withLessonFiles } from '../../src/learn/lesson-file.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { fillTemplate } from '../../src/pr/template.js'
+import { rulesFor, rulesLines } from '../../src/rules/inventory.js'
 import { suggestedReviewers } from '../../src/rules/ownership.js'
 import { findRun } from '../../src/state/runs.js'
 import { readRun, readRunFile } from '../../src/state/store.js'
@@ -138,7 +140,16 @@ it('lists each rule and uses it from plan through release', async () => {
     'package.json': '{"name":"fixture","scripts":{"test":"node --test"}}',
     'titles.js': 'module.exports = (value) => value.trim()\n',
     'titles.test.js': titleTests(),
-    'AGENTS.md': 'Read the contribution guide.\n',
+    'AGENTS.md': 'Read the contribution guide and the knowledge in .agent/.\n',
+    '.agent/README.md':
+      '# Knowledge\n\n## Precedence\n1. design.md\n2. commands.md\n3. writing.md\n',
+    '.agent/design.md': '# Design tokens\n',
+    '.agent/commands.md': '# Commands and gotchas\n',
+    '.agent/writing.md': '# Writing rules\n',
+    '.agents/skills/ui-design/SKILL.md': skill(
+      'ui-design',
+      'Use for any frontend, styling, layout or visual change.',
+    ),
     'CLAUDE.md': 'Keep native project guidance here.\n',
     'AGENTS.override.md': 'Keep more specific guidance here.\n',
     'docs/CONTRIBUTING.md': 'Use the team review form.\n',
@@ -192,6 +203,13 @@ it('lists each rule and uses it from plan through release', async () => {
     expect.arrayContaining([
       expect.objectContaining({ kind: 'guidance', file: 'AGENTS.md' }),
       expect.objectContaining({
+        file: '.agent/README.md',
+        precedence: ['.agent/design.md', '.agent/commands.md', '.agent/writing.md'],
+      }),
+      expect.objectContaining({ file: '.agent/design.md', knowledgeKind: 'design' }),
+      expect.objectContaining({ file: '.agent/commands.md', knowledgeKind: 'repository' }),
+      expect.objectContaining({ file: '.agent/writing.md', knowledgeKind: 'writing' }),
+      expect.objectContaining({
         kind: 'guidance',
         file: 'CLAUDE.md',
         clients: expect.arrayContaining(['claude']),
@@ -228,14 +246,37 @@ it('lists each rule and uses it from plan through release', async () => {
     (await invoke('config', 'bind', 'comms.readers', 'repository-skill', 'reader-notes', '--user'))
       .code,
   ).toBe(0)
-  const plan = await invoke('plan', 'start', SLUG, '--type', 'fix', 'Normalise task titles')
+  const plan = await invoke(
+    'plan',
+    'start',
+    SLUG,
+    '--type',
+    'fix',
+    'Normalise task titles in src/layout.tsx',
+  )
   expect(plan.code, plan.err).toBe(0)
   expect(plan.out).toMatch(/Rules: .*AGENTS.md.*docs\/CONTRIBUTING.md.*title-spacing/)
-  expect(plan.out).toContain('Read .agents/skills/title-spacing/SKILL.md before this step.')
+  expect(plan.out).toContain('ui-design (.agents/skills/ui-design/SKILL.md)')
+  expect(plan.out).toContain('.agent/design.md')
+  expect(plan.out).toContain('.agents/skills/title-spacing/SKILL.md')
+  expect((await invoke('rules')).out).toContain(
+    'precedence: .agent/design.md > .agent/commands.md > .agent/writing.md',
+  )
+  expect(
+    withLessonFiles(repo, { WHOLELOOP_HOME: store }, [
+      {
+        id: 'first-attempt:test',
+        pattern: 'first-attempt',
+        finding: 'Checks failed.',
+        runs: ['a', 'b'],
+        suggestion: 'Run checks first.',
+      },
+    ])[0]?.file,
+  ).toBe('.agent/commands.md')
   expect(plan.out).not.toContain('analytics/SKILL.md')
   writeFileSync(
     specPath(repo, SLUG),
-    SPEC.replace(
+    SPEC.replace('## Context', '## Context\nThe layout uses src/layout.tsx.').replace(
       '## Out of scope',
       '- [ ] Titles fit the list — checked by the person\n\n## Out of scope',
     ) +
@@ -245,6 +286,7 @@ it('lists each rule and uses it from plan through release', async () => {
   const build = await invoke('build', 'start', SLUG)
   expect(build.code, build.err).toBe(0)
   expect(build.out).toMatch(/Rules: .*docs\/CONTRIBUTING.md/)
+  expect(build.out).toContain('ui-design (.agents/skills/ui-design/SKILL.md)')
   writeFileSync(
     join(repo, 'titles.js'),
     'module.exports = (value) => value.trim().replace(/ +/g, " ")\n',
@@ -291,6 +333,7 @@ it('lists each rule and uses it from plan through release', async () => {
   const released = await invoke('release', SLUG)
   expect(released.code, released.err).toBe(0)
   expect(released.out).toContain('Rules:')
+  expect(released.out).toContain('ui-design (.agents/skills/ui-design/SKILL.md)')
   expect(released.out).toContain('Use repository skill reader-notes for comms.readers.')
   const state = findRun(store, repo, SLUG)
   expect(state?.merge?.confirmed).toContain('Titles fit the list')
@@ -332,4 +375,38 @@ it('follows ownership precedence and keeps the remaining template content', () =
   ).toBe(
     '## Summary\n\nExplain the change.\n\n## Tests\n\nPassed.\n\n## wholeloop\n\n### Follow-ups\n\nNone.\n',
   )
+})
+
+it.each([
+  ['plan', 'Edit src/layout.tsx', true],
+  ['build', 'Edit src/layout.tsx', true],
+  ['release', 'Edit src/layout.tsx', true],
+  ['plan', 'Update src/jobs.ts', false],
+  ['build', 'Update src/jobs.ts', false],
+  ['release', 'Update src/jobs.ts', false],
+] as const)('matches a visual skill for %s on %s', (step, text, applies) => {
+  const repo = tempRepo({
+    '.agents/skills/ui-design/SKILL.md': skill(
+      'ui-design',
+      'Use for any frontend, styling, layout or visual change.',
+    ),
+  })
+  const lines = rulesLines(rulesFor(repo, {}, step, text)).join('\n')
+  expect(lines.includes('ui-design (.agents/skills/ui-design/SKILL.md)')).toBe(applies)
+})
+
+it('lists the written Husky hooks instead of their internal shims', async () => {
+  const repo = tempRepo({
+    '.husky/_/pre-commit': '#!/bin/sh\nexit 0\n',
+    '.husky/_/commit-msg': '#!/bin/sh\nexit 0\n',
+    '.husky/pre-commit': 'npm test\n',
+    '.husky/commit-msg': 'check-message "$1"\n',
+  })
+  for (const name of ['pre-commit', 'commit-msg']) chmodSync(join(repo, '.husky', '_', name), 0o755)
+  git(repo, 'git', ['config', 'core.hooksPath', '.husky/_'])
+  const out = memoryIo(repo, { WHOLELOOP_HOME: tempDir() })
+  expect(await run(['rules'], out)).toBe(0)
+  expect(out.stdout.join('\n')).toContain('commit hook: .husky/pre-commit')
+  expect(out.stdout.join('\n')).toContain('commit hook: .husky/commit-msg')
+  expect(out.stdout.join('\n')).not.toContain('.husky/_/')
 })

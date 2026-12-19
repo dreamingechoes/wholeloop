@@ -27,6 +27,17 @@ function lessonFile(root: string, env: NodeJS.ProcessEnv, lesson: Lesson): strin
   const docs = ruleDocuments(root, env)
   const guidance = guidanceFile(root, env)
   if (kind !== 'guidance') {
+    const knowledge = docs.filter(({ knowledgeKind }) => knowledgeKind === 'repository')
+    const owned = knowledge.find(
+      ({ file }) =>
+        markdownHeadings(repositoryFile(root, file) ?? '').some(
+          ({ title }) =>
+            HEADINGS[kind].test(title) ||
+            (kind === 'check' && /\b(?:commands|gotchas|builds?)\b/i.test(title)),
+        ) ||
+        (kind === 'check' && /(?:commands|gotchas|checks|testing)\.md$/i.test(file)),
+    )
+    if (owned) return owned.file
     const files = [...new Set([...docs.map(({ file }) => file), 'README.md'])]
     const guide = files.find((file) =>
       markdownHeadings(repositoryFile(root, file) ?? '').some(({ title }) =>

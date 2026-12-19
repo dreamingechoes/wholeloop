@@ -50,6 +50,15 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "knowledgeKind": {
+                "enum": ["design", "writing", "repository", "templates"]
+              },
+              "precedence": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               }
             },
             "required": ["kind", "file"],
@@ -728,6 +737,15 @@
                 }
               },
               "applies": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "knowledgeKind": {
+                "enum": ["design", "writing", "repository", "templates"]
+              },
+              "precedence": {
                 "type": "array",
                 "items": {
                   "type": "string"
