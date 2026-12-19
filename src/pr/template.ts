@@ -54,7 +54,10 @@ export function fillTemplate(template: string, generated: string, behaviour = ''
   const note = generated.indexOf('\n<details>')
   const body = (note < 0 ? generated : generated.slice(0, note)).split('\n**Approvals:**')[0] ?? ''
   const lead = body.slice(0, markdownHeadings(body).find(({ level }) => level === 2)?.start).trim()
-  const issue = /^Closes #\d+$/m.exec(lead)?.[0]
+  const tail = generated.trimEnd().split('\n').at(-1) ?? ''
+  const issue =
+    /^Closes #\d+$/m.exec(lead)?.[0] ??
+    (/^(?:Closes #\d+|Refs https?:\/\/\S+)$/.test(tail) ? tail : undefined)
   const sections = new Map([
     ['summary', lead.replace(/^Closes #\d+$/m, '').trim()],
     ['issue', issue ?? ''],

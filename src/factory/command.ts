@@ -1,5 +1,6 @@
 // One controller claims each item once. A stop signal closes intake without interrupting a build.
-import { createHash } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { loadRun } from '../build/context.js'
 import { requireRoot } from '../check/command.js'
 import { readConfig, worktreesOn } from '../check/config.js'
@@ -8,7 +9,8 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { startPlan } from '../plan/command.js'
-import { isWorkType, slugProblem } from '../plan/naming.js'
+import { isWorkType, slugProblem, taskSlug } from '../plan/naming.js'
+import { specPath } from '../plan/workspace.js'
 import { activePolicy, ask, budgetProblem, type Policy, usageFor } from '../policy/policy.js'
 import { drive, endpoint } from '../run/command.js'
 import { openPlanWorktree } from '../run/workspace.js'
@@ -29,7 +31,7 @@ function cause(error: unknown) {
   return error instanceof CliError ? error.message : 'A repository command failed.'
 }
 
-function workFrom(item: Task, grant: Policy) {
+function workFrom(item: Task, grant: Policy, root: string, store: string) {
   const kind =
     /^Type:\s*(\w+)\s*$/im.exec(item.body)?.[1]?.toLowerCase() ??
     (grant.kinds.length === 1 ? grant.kinds[0] : undefined)
@@ -39,7 +41,13 @@ function workFrom(item: Task, grant: Policy) {
   const slice = /^Slice:\s*([a-z0-9-]+)\s*$/im.exec(item.body)?.[1]
   if (Boolean(initiative) !== Boolean(slice) || (slice && slugProblem(slice)))
     return ask(`Item ${item.id} needs both a valid initiative and slice or neither.`)
-  const slug = slice ?? `task-${createHash('sha256').update(item.id).digest('hex').slice(0, 10)}`
+  const slug =
+    slice ??
+    taskSlug(
+      item.title,
+      item.id,
+      (name) => Boolean(findRun(store, root, name)) || existsSync(dirname(specPath(root, name))),
+    )
   return { kind, slug, initiative }
 }
 
@@ -214,7 +222,7 @@ async function intake(
           if (!running()) return
           let slug: string | undefined
           try {
-            const work = workFrom(item, current)
+            const work = workFrom(item, current, root, store)
             slug = work.slug
             const quiet = { ...io, out() {}, err() {} }
             await startPlan(

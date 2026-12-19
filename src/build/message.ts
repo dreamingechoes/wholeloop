@@ -23,6 +23,7 @@ export interface CommitText {
   /** Whether the base passed the same checks before the change; null when it was not checked. */
   basePassed: boolean | null
   issue: number | null
+  trackerReference?: string
   /** The build commit this one follows up, after a review or the person's look (#76). */
   followUp?: string | null
 }
@@ -41,7 +42,11 @@ export function commitMessage(text: CommitText): string {
     wrap(plain(text.why)),
     ...(text.followUp ? [`Follows up ${text.followUp.slice(0, 7)}.`] : []),
     wrap(checks),
-    ...(text.issue ? [`Refs #${text.issue}`] : []),
+    ...(text.trackerReference
+      ? [text.trackerReference]
+      : text.issue
+        ? [`Refs #${text.issue}`]
+        : []),
   ].filter(Boolean)
   return `${text.subject}\n\n${body.join('\n\n')}\n`
 }

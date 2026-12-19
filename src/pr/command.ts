@@ -19,6 +19,7 @@ import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
 import { metricLines, metricOutput, readMetrics } from '../metrics/read.js'
 import { criterionLines } from '../plan/criteria.js'
+import { trackerReference } from '../plan/issue.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import {
   actor,
@@ -32,6 +33,7 @@ import { activePolicy, ask, HEADLESS } from '../policy/policy.js'
 import { launchForPr, type ReleaseLaunch, readLaunch } from '../release/launch.js'
 import { repositoryFile } from '../rules/files.js'
 import { rulesFor, rulesLines, rulesPayload } from '../rules/inventory.js'
+import { changedRulePaths } from '../rules/matching.js'
 import { suggestedReviewers } from '../rules/ownership.js'
 import { gh, requireGh } from '../shared/gh.js'
 import { defaultBranch, git, isClean, remoteUrl, uncommittedPaths } from '../shared/git.js'
@@ -91,6 +93,7 @@ function buildBody(
   beforeChange: RehearsalResult[] | undefined,
   launch: ReleaseLaunch | null,
   template: string | null,
+  env: NodeJS.ProcessEnv,
 ): string {
   const specText = readRunFile(store, run.id, 'spec.md') ?? ''
   const first = run.buildCommits[0] ?? head
@@ -101,6 +104,7 @@ function buildBody(
     spec,
     specText,
     run: build,
+    trackerReference: trackerReference(root, env, run.tracker),
     beforeChange,
     launch,
     files: treeChanges(root, `${first}^`, head).files,
@@ -139,6 +143,7 @@ function refreshBody(
     beforeChange,
     readLaunch(open.body ?? null) ?? launch,
     template,
+    io.env,
   )
   const body = template
     ? preserveTemplateEdits(
@@ -308,7 +313,13 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
         }
       : run
     const launch = launchForPr(context)
-    const rules = rulesFor(work, io.env, 'pr', readRunFile(store, run.id, 'spec.md') ?? run.slug)
+    const rules = rulesFor(
+      work,
+      io.env,
+      'pr',
+      readRunFile(store, run.id, 'spec.md') ?? run.slug,
+      changedRulePaths(work, run.base, head),
+    )
     const templateFile = rules.find(({ kind }) => kind === 'template')?.file
     const template = templateFile ? repositoryFile(work, templateFile) : null
     const ownersFile = rules.find(({ kind }) => kind === 'ownership')?.file
@@ -486,7 +497,16 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
     const dir = mkdtempSync(join(tmpdir(), 'wl-pr-'))
     try {
       const bodyFile = join(dir, 'body.md')
-      const body = buildBody(root, store, withDecision, head, beforeChange, launch, template)
+      const body = buildBody(
+        root,
+        store,
+        withDecision,
+        head,
+        beforeChange,
+        launch,
+        template,
+        io.env,
+      )
       writeFileSync(bodyFile, body)
       let created: string
       assertGrant()

@@ -15,6 +15,7 @@ import { sliceOf } from '../plan/initiative.js'
 import { parseSpec } from '../plan/spec.js'
 import { startingRollout } from '../rollout/state.js'
 import { rulesFor, rulesLines, rulesPayload } from '../rules/inventory.js'
+import { changedRulePaths } from '../rules/matching.js'
 import { gh, requireGh } from '../shared/gh.js'
 import {
   commitsBehind,
@@ -194,7 +195,13 @@ export const releaseCommand: Command = {
         confirmed,
       })
     const planned = releasePlan({ root, store, run })
-    const rules = rulesFor(work, io.env, 'release', planned.spec.body)
+    const rules = rulesFor(
+      work,
+      io.env,
+      'release',
+      planned.spec.body,
+      changedRulePaths(work, run.base, run.commit),
+    )
     const handoffs = repositoryHandoffs(
       context,
       planned.launch.map(({ audience }) => `comms.${audience}`),

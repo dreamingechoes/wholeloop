@@ -16,6 +16,7 @@ export interface PullRequest {
   spec: Spec
   specText: string
   run: RunState
+  trackerReference?: string
   files: FileChange[]
   others: Commit[]
   /** Parts of the change beyond what the spec describes (#39). */
@@ -197,13 +198,14 @@ export function pullRequestBody({
   followUps = [],
   beforeChange,
   launch,
+  trackerReference,
 }: PullRequest): string {
   const checks = run.lastCheck?.checks ?? []
   const differences = spec.sections.get(DIFFERENCES)?.trim()
   return [
     run.why ? unwrap(run.why) : (spec.sections.get('Goal') ?? ''),
     '',
-    ...(run.issue ? [`Closes #${run.issue}`, ''] : []),
+    ...(!run.tracker && run.issue ? [`Closes #${run.issue}`, ''] : []),
     // Right after the issue link, so a reviewer who knows the issue sees first where it differs.
     ...(differences ? [`## ${DIFFERENCES}`, differences, ''] : []),
     ...(files.length ? ['## Changes', ...files.map(describeFile), ''] : []),
@@ -296,5 +298,6 @@ export function pullRequestBody({
     '',
     '</details>',
     '',
+    ...(run.tracker ? [trackerReference ?? `Refs ${run.tracker.url}`, ''] : []),
   ].join('\n')
 }

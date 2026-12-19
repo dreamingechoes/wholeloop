@@ -6,6 +6,8 @@ import { configureFactory, factorySmoke, QUEUE } from '../../measure/smoke/facto
 import { prepareFixture } from '../../measure/smoke/fixture.js'
 import { report, type Step } from '../../measure/smoke/run.js'
 import { run } from '../../src/cli/run.js'
+import { sameRepositoryIssue } from '../../src/plan/issue.js'
+import { taskSlug } from '../../src/plan/naming.js'
 import { storedPolicy } from '../../src/policy/policy.js'
 import { listRuns } from '../../src/state/runs.js'
 import { appendEvent, writeRepositoryState } from '../../src/state/store.js'
@@ -59,6 +61,19 @@ it.concurrent('takes two labelled items to drafts and reworks a review finding w
   const runs = replies(f)
   expect(new Set(runs.map(({ worktree }) => worktree)).size).toBe(2)
   expect(runs.map(({ tracker }) => tracker?.id).sort()).toEqual(['31', '32'])
+  const first = runs.find(({ tracker }) => tracker?.id === '31')
+  expect(first).toMatchObject({
+    slug: 'collapse-repeated-spaces-task-titles',
+    branch: 'fix/31-collapse-repeated-spaces-task-titles',
+    issue: 31,
+  })
+  expect(f.git('log', '-1', '--format=%B', first?.branch ?? '')).toMatch(/Closes #31$/)
+  expect(
+    f
+      .pullRequests()
+      .find(({ head }) => head === first?.branch)
+      ?.body.trimEnd(),
+  ).toMatch(/Closes #31$/)
   expect(runs.every(({ policyDecisions }) => policyDecisions?.[0]?.point === 'spec')).toBe(true)
   expect(existsSync(`${f.env.WL_SMOKE_TASKS}.comments`)).toBe(false)
   const restarted = JSON.parse((await f.command(['factory', '--json'])).output)
@@ -113,7 +128,7 @@ it.concurrent('runs a second item while one waits for the person, and honors dai
   const f = fixture()
   const queue = configureFactory(f, [
     { ...firstTask, body: `fixture question\n${firstTask.body}` },
-    secondTask,
+    { ...secondTask, url: 'https://tracker.invalid/tasks/32' },
     { ...firstTask, number: 34, url: 'https://github.com/example/fixture/issues/34' },
   ])
   f.env.WL_TEST_RUN_WAVE = '2'
@@ -139,7 +154,18 @@ it.concurrent('runs a second item while one waits for the person, and honors dai
   )
   const runs = replies(f)
   expect(runs.find(({ tracker }) => tracker?.id === '31')?.planningWorktree).toBeTruthy()
-  expect(runs.find(({ tracker }) => tracker?.id === '32')?.worktree).toBeTruthy()
+  const external = runs.find(({ tracker }) => tracker?.id === '32')
+  expect(external?.worktree).toBeTruthy()
+  expect(external?.branch).toBe('fix/32-normalize-empty-task-titles')
+  expect(f.git('log', '-1', '--format=%B', external?.branch ?? '')).toMatch(
+    /Refs https:\/\/tracker.invalid\/tasks\/32$/,
+  )
+  expect(
+    f
+      .pullRequests()
+      .find(({ head }) => head === external?.branch)
+      ?.body.trimEnd(),
+  ).toMatch(/Refs https:\/\/tracker.invalid\/tasks\/32$/)
   const comments = readFileSync(`${queue}.comments`, 'utf8')
     .trim()
     .split('\n')
@@ -356,3 +382,27 @@ it.concurrent('answers the repository approval stop from the terminal', async ()
     stop: { reason: 'endpoint' },
   })
 }, 30_000)
+
+it.each([
+  ['git@github.com:example/fixture.git', 'https://github.com/example/fixture/issues/31', 31],
+  ['https://github.com/example/fixture.git', 'https://github.com/example/fixture/issues/31', 31],
+  ['ssh://git@github.com/example/fixture.git', 'https://github.com/other/fixture/issues/31', null],
+  [
+    'https://github.com/example/fixture.git',
+    'https://tracker.invalid/example/fixture/issues/31',
+    null,
+  ],
+  ['https://github.com/example/fixture.git', 'https://github.com/example/fixture/issues/32', null],
+] as const)('resolves a closing issue only when %s matches %s', (remote, url, expected) => {
+  expect(
+    sameRepositoryIssue(remote, { id: '31', title: firstTask.title, body: firstTask.body, url }),
+  ).toBe(expected)
+})
+
+it('keeps tracker title slugs readable and distinct on a collision', () => {
+  expect(taskSlug('Label the home link', '12', () => false)).toBe('label-home-link')
+  expect(taskSlug('Label the home link', '12', (name) => name === 'label-home-link')).toBe(
+    'label-home-link-12',
+  )
+  expect(taskSlug('Éclairage', '13', () => false)).toBe('eclairage-task')
+})

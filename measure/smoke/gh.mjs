@@ -55,6 +55,10 @@ if (command === 'issue' && tasks) {
 }
 
 if (command === 'auth') process.exit(0)
+if (command === 'repo' && subcommand === 'view') {
+  console.log(JSON.stringify({ url: 'https://github.com/example/fixture' }))
+  process.exit(0)
+}
 if (command === 'api') {
   const preview = process.env.WL_SMOKE_PREVIEW
   const endpoint = args[1] || ''

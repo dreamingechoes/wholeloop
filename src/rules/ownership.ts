@@ -1,7 +1,7 @@
 // Ownership matches paths on the branch and only suggests reviewers. Later matching rules win.
 const OWNER = /^(?:@[\w.-]+(?:\/[\w.-]+)?|[^@\s]+@[^@\s]+\.[^@\s]+)$/
 
-function pathPattern(pattern: string): RegExp | null {
+export function pathPattern(pattern: string): RegExp | null {
   if (!pattern || /^[!#]/.test(pattern) || /[[\]\\]/.test(pattern)) return null
   const rooted = pattern.startsWith('/')
   const directory = pattern.endsWith('/')

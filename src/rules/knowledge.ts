@@ -1,9 +1,10 @@
 // Follow local Markdown references from the repository's entry points. A folder's README
 // can state an explicit order, which we preserve without inferring an order from prose.
-import { dirname, join, normalize } from 'node:path'
+import { basename, dirname, join, normalize } from 'node:path'
 import { markdownHeadings, markdownSection } from '../shared/markdown-headings.js'
 import { repositoryEntries, repositoryFile } from './files.js'
 import type { RepositoryRule } from './inventory.js'
+import { ruleMetadata } from './metadata.js'
 
 const PATH = /(?:^|[\s(`"'<>])((?:\.\/?[\w.-]+|[\w-]+\/)[\w./-]*)(?=$|[\s)`"'<>.,:])/gm
 
@@ -22,7 +23,7 @@ function knowledgeKind(file: string, text: string): NonNullable<RepositoryRule['
   if (/templates?/i.test(names)) return 'templates'
   if (/(?:design|tokens|components?|layout|visual|styling|page.pattern|\bui\b)/i.test(names))
     return 'design'
-  if (/(?:writing|copy|editorial|tone|content)/i.test(names)) return 'writing'
+  if (/(?:writing|copy|editorial|tone|content|fact.check|proofread)/i.test(names)) return 'writing'
   return 'repository'
 }
 
@@ -57,6 +58,16 @@ export function knowledgeRules(root: string, guidance: RepositoryRule[]): Reposi
     for (const file of [...new Set([...(readme ? [readme] : []), ...order, ...files])]) {
       const text = repositoryFile(root, file)
       if (text === null) continue
+      const agent = /(?:^|\/)agents\//.test(file) && ruleMetadata(text, basename(file, '.md'))
+      if (agent) {
+        rules.set(file, { kind: 'guidance', file, ...agent })
+        continue
+      }
+      // A native agent without a declared description stays visible but cannot be bound.
+      if (/(?:^|\/)\.[^/]+\/agents\//.test(file) && basename(file).toLowerCase() !== 'readme.md') {
+        rules.set(file, { kind: 'guidance', file, name: basename(file, '.md'), description: '' })
+        continue
+      }
       rules.set(file, {
         kind: 'guidance',
         file,
@@ -74,4 +85,6 @@ export const visualWork = (text: string) =>
   )
 
 export const writingWork = (text: string) =>
-  /\b(?:writing|copy|editorial|wording|copywriting)\b/i.test(text)
+  /\b(?:writing|copy|editorial|wording|copywriting|article|blog|content|tone|fact.check|proofread)\b/i.test(
+    text,
+  )

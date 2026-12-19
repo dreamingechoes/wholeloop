@@ -77,7 +77,7 @@ export function releaseNotes({
       : []),
     run.why ? unwrap(run.why) : (spec.sections.get('Goal') ?? ''),
     '',
-    `Merged as ${merge.commit.slice(0, 7)} on ${merge.at.slice(0, 10)}: ${url}${run.issue ? `. Closes #${run.issue}.` : ''}`,
+    `Merged as ${merge.commit.slice(0, 7)} on ${merge.at.slice(0, 10)}: ${url}${run.tracker ? `. Tracker: ${run.tracker.url}.` : run.issue ? `. Closes #${run.issue}.` : ''}`,
     '',
     '## What changes',
     spec.sections.get('Goal') ?? '',

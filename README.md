@@ -405,7 +405,7 @@ If `.wholeloop/config.json` is uncommitted when a build starts, review its diff 
 the person's choice with `wl build start <slug> --settings commit|use|leave`. The first
 commits the chosen settings separately, the second checks using the chosen settings but
 leaves them out of the commit, and the third builds without them. The last two use a
-separate worktree to preserve the person's checkout. Rules and doctor quote unread
+separate worktree to preserve the person's checkout. Skill and agent descriptions are matched to the planned paths and, after the build, the recorded changed paths. Dependency folders are excluded from guidance. Rules and doctor quote unread
 guidance about committing and name possible conflicts with the approval setting.
 
 ## Connecting project tools
@@ -791,7 +791,7 @@ does not need a reply. For a ready decision, review the named committed tree and
 Bind `tasks.queue` to a command that prints a JSON list or one JSON object per
 line. Items carry `id`, `title`, `body` and an HTTP link in `url`. Apply
 `wl config apply github-issues` to use open issues labelled `wl-autonomous`.
-Give each item written acceptance criteria. Use a `Type: fix` line when the
+Give each item written acceptance criteria. The run slug comes from the title and the branch uses the repository’s naming pattern with the item number when available. A verified issue in the same repository adds `Closes #<number>` to the commit and pull request. Other tracker items are linked by URL. Use a `Type: fix` line when the
 policy covers several kinds. An initiative item can name its existing plan with
 `Initiative: <slug>` and `Slice: <slug>`.
 
