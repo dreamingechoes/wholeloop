@@ -740,6 +740,8 @@ export const outputSchemas = {
         deploymentPending: optional(literal(true)),
         learned: nullable(object({ decision: string, note: nullable(string) })),
         tracker: optional(trackerItem),
+        requeuedFrom: optional(runLink),
+        sliceSlug: optional(string),
         policyDecisions: optional(array(policyRecord)),
         review: optional(reviewEvidence),
         integrated: optional(object({ branch: string, commit: string })),

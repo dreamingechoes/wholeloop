@@ -1184,6 +1184,22 @@
             "required": ["id", "title", "body", "url"],
             "additionalProperties": false
           },
+          "requeuedFrom": {
+            "type": "object",
+            "properties": {
+              "run": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              }
+            },
+            "required": ["run", "slug"],
+            "additionalProperties": false
+          },
+          "sliceSlug": {
+            "type": "string"
+          },
           "policyDecisions": {
             "type": "array",
             "items": {
@@ -2122,6 +2138,9 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "refused": {
+                      "const": true
                     },
                     "session": {
                       "type": "object",

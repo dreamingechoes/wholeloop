@@ -27,6 +27,7 @@ export function factoryReportFor(
           ...run.tracker,
           run: run.id,
           slug: run.slug,
+          ...(run.requeuedFrom ? { requeuedFrom: run.requeuedFrom } : {}),
           endpoint: endpoint(run),
           pullRequest: run.pr?.url ?? null,
           decisions: run.policyDecisions ?? [],
@@ -64,6 +65,7 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
         : 'No factory run recorded.',
       ...items.flatMap((item) => [
         `- ${item.id} ${item.title}: ${item.endpoint} (${item.cost.seconds}s, ${item.cost.tokens ?? 'unknown'} output tokens).`,
+        ...(item.requeuedFrom ? [`  Requeued from: ${item.requeuedFrom.slug}`] : []),
         ...(item.pullRequest ? [`  Pull request: ${item.pullRequest}`] : []),
         ...item.decisions.map(
           (record) =>

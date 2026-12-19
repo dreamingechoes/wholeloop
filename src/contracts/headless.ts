@@ -1,7 +1,7 @@
 // The same run record drives the headless report, status and factory summary.
 
 import { policyRecord } from './policy.js'
-import { array, nullable, number, object, oneOf, optional, string } from './schema.js'
+import { array, literal, nullable, number, object, oneOf, optional, string } from './schema.js'
 import { clientSession, strings } from './shared.js'
 
 export const headlessStep = oneOf('plan', 'build', 'pull request')
@@ -12,6 +12,7 @@ export const headlessTurn = object({
   tokens: nullable(number),
   inputTokens: optional(nullable(number)),
   recorded: strings,
+  refused: optional(literal(true)),
   session: optional(clientSession),
 })
 export const headlessStop = object({

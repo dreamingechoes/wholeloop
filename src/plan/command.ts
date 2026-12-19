@@ -101,7 +101,12 @@ const USAGE = `${START_USAGE} | ${CHECK_USAGE} | wl plan approve <slug> [--by po
 export async function startPlan(
   args: string[],
   io: Io,
-  source: { tracker?: Value<typeof trackerItem>; integrationBase?: string } = {},
+  source: {
+    tracker?: Value<typeof trackerItem>
+    integrationBase?: string
+    requeuedFrom?: RunState['requeuedFrom']
+    sliceSlug?: string
+  } = {},
 ): Promise<number> {
   const { values, positionals } = parse(
     args,
@@ -145,7 +150,14 @@ export async function startPlan(
   const slice =
     values.in === undefined
       ? null
-      : sliceToStart(store, root, values.in, slug, source.integrationBase)
+      : sliceToStart(
+          store,
+          root,
+          values.in,
+          source.sliceSlug ?? slug,
+          source.integrationBase,
+          source.requeuedFrom?.run,
+        )
   const prd = slice ? approvedSlicePrd(store, slice.initiative, slice.slice) : null
   if (slice && values.type !== undefined && values.type !== slice.slice.type)
     throw usageError(
@@ -213,6 +225,8 @@ export async function startPlan(
     workType,
     issue,
     ...(source.tracker ? { tracker: source.tracker } : {}),
+    ...(source.requeuedFrom ? { requeuedFrom: source.requeuedFrom } : {}),
+    ...(source.sliceSlug ? { sliceSlug: source.sliceSlug } : {}),
     ...(source.integrationBase ? { integrationBase: source.integrationBase } : {}),
     ...(earlier ? { after: earlier.after } : {}),
     ...(adopted ? { lesson: adopted } : {}),
@@ -401,6 +415,7 @@ function sliceToStart(
   name: string,
   slug: string,
   integrationBase?: string,
+  requeuedFrom?: string,
 ): { initiative: RunState; slice: Slice; position: SliceOf } {
   const initiative = findRun(store, root, name)
   if (initiative?.kind !== 'initiative')
@@ -425,6 +440,11 @@ function sliceToStart(
       `${slug} is not a slice of ${name}. Its slices are ${slices.map((item) => item.slice.slug).join(', ')}.`,
       EXIT.refused,
       'plan one of those slices, or change the initiative and approve it again.',
+    )
+  const existing = slices[index]?.run
+  if (requeuedFrom && existing && existing.id !== requeuedFrom)
+    ask(
+      `Slice ${slug} already belongs to ${existing.slug}. Review the initiative and tracker item.`,
     )
   // Only the slices this one needs: absent "after", the one before it, as slices first were (#159).
   const required = new Set(needs(initiative.slices, index))
@@ -674,12 +694,14 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
     ? {
         slug: run.slug,
         dropped: new Set(
-          own.filter((slice) => slice.phase === 'dropped').map((slice) => slice.slug),
+          own
+            .filter((slice) => slice.phase === 'dropped')
+            .map((slice) => slice.sliceSlug ?? slice.slug),
         ),
         started: new Set(
           own
             .filter((slice) => slice.merge || !['dropped', 'closed'].includes(slice.phase))
-            .map((slice) => slice.slug),
+            .map((slice) => slice.sliceSlug ?? slice.slug),
         ),
       }
     : undefined
