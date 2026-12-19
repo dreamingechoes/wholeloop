@@ -36,6 +36,7 @@
     "test": "vitest run",
     "check": "node scripts/check.mjs",
     "check:package": "node scripts/check-package.mjs",
+    "docs": "npm run build --silent && node scripts/documentation.mjs",
     "prepare": "node scripts/install-hooks.mjs",
     "measure": "node scripts/measure.mjs",
     "smoke": "node scripts/smoke.mjs",

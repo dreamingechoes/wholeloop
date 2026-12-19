@@ -1,0 +1,232 @@
+# Command reference
+
+Generated from the CLI usage. Run `npm run docs` after changing a command.
+
+Use `wl --help` for the command list, `wl <command> --help` for its usage, and `wl --version` for the installed version.
+
+## wl build
+
+Start, finish or commit the build of an approved spec, and remove files from it
+
+```text
+wl build start <slug> [--limit <n>] [--recheck-base] [--update] [--settings commit|use|leave]
+wl build finish <slug>
+wl build commit <slug> --message "<subject>" [--why "<paragraph>"] [--by policy]
+wl build note <slug> "<cause>"
+wl build remove <slug> <path>... [--keep] [--json]
+```
+
+## wl check
+
+Run the repository's own checks and summarise failures
+
+```text
+wl check [--list] [--bail] [--timeout <seconds>] [--json] [--for <slug>]
+```
+
+## wl clean
+
+Remove the local worktree and branch of a merged or dropped build
+
+```text
+wl clean <slug> [--discard] [--json]
+```
+
+## wl config
+
+Declare the checks and set the preferences for this repository
+
+```text
+wl config add-check <name> "<command>" [--replace] [--json]
+wl config set <approvals|branch|verify|limit|research-budget|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|worktrees|setup|format|worktree-links> <value> [--user] [--json]
+wl config set client.<id> <path> [--json]
+wl config show [--json]
+wl config copy-checks [--for <slug>] [--json]
+wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--change "<template>"] [--user] [--json]
+wl config apply <recipe> [--user] [--json]
+wl config detect [--json]
+```
+
+## wl confirm
+
+Record a check the person made
+
+```text
+wl confirm <slug> "<criterion>" --note "<what the person saw>" [--not | --not-met] [--json]
+```
+
+## wl cost
+
+Report what each step of a run cost, from the client session files
+
+```text
+wl cost [<slug>] [--json]
+```
+
+## wl discover
+
+Research a question into a sourced brief, within a measured token budget
+
+```text
+wl discover start <slug> "<question>" [--json]
+wl discover check <slug> [--json]
+wl discover finish <slug> [--json]
+```
+
+## wl doctor
+
+Check that wl, the skills and the store are ready
+
+```text
+wl doctor [<client>] [--json]
+```
+
+## wl drop
+
+Drop work before its merge and show what it left
+
+```text
+wl drop <slug> "<reason>" [--json]
+```
+
+## wl factory
+
+Take queued items through the repository policy
+
+```text
+wl factory [--parallel <n>] [--client <id>] [--model <id>] [--json]
+wl factory report [--since <date>] [--json]
+wl factory stop [--json]
+```
+
+## wl frame
+
+Frame a problem before any plan, and record whether to go ahead, hold or drop it
+
+```text
+wl frame start <slug> [--from <brief>] "<problem>" [--json]
+wl frame decide <slug> go|hold|drop --note "<why>" [--json]
+```
+
+## wl install
+
+Install the skills into a coding agent
+
+```text
+wl install <client> [--scope user|project] [--json]
+```
+
+## wl learn
+
+Check whether a released change succeeded, and record what the person decided
+
+```text
+wl learn <slug> [--no-wait] [--decision continue|keep|iterate|remove] [--note "<why>"] [--json]
+wl learn <slug> --rehearse [--json]
+wl learn <slug> [--baseline] [--metric <name> --value "<number or no data>" | --redefine <name> --note "<why>"] [--json]
+```
+
+## wl lessons
+
+Find recurring patterns across recorded runs, with their evidence
+
+```text
+wl lessons [--all] [--json]
+wl lessons --retire <build> --note "<why>" [--json]
+```
+
+## wl next
+
+Say what to do next in this repository, and the command for it
+
+```text
+wl next [--json]
+```
+
+## wl plan
+
+Start a spec for an idea, check what planning spent, or approve it
+
+```text
+wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--from <problem>|<brief>] [--after <slug>] [--lesson <id>] [--in <initiative>] [--prd <path>] "<idea>" [--json]
+wl plan check <slug> [--json]
+wl plan approve <slug> [--by policy] [--json]
+```
+
+## wl policy
+
+Grant, inspect or revoke a repository policy
+
+```text
+wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--comment] [--json]
+wl policy show|revoke [--json]
+wl policy extend [--expires <days>] [--json]
+wl policy report [--since <date>] [--json]
+wl policy review <slug> [--finding "<open finding>"] [--json]
+wl policy override <slug> <point> --note "<why>" [--json]
+```
+
+## wl pr
+
+Open a draft pull request for a committed build, or mark it ready
+
+```text
+wl pr <slug> [--ready [--by policy] | --update [--section "<name>" --note "<text>"]] [--no-wait] [--json]
+```
+
+## wl prepare
+
+Hand preparation to a bound repository skill and record its local draft
+
+```text
+wl prepare <slug> <point> [--activity <name>] [--json]
+```
+
+## wl release
+
+Record that a build was merged, and write its release notes
+
+```text
+wl release <slug> [--json]
+```
+
+## wl rollout
+
+Read flag exposure and prepare the next rollout step
+
+```text
+wl rollout <slug> [--exposure <percent> | --decision widen|hold|rollback|adopt|restore --note "<why>" | --applied [--exposure <percent>] | --sent <audience> --note "<where and when>" | --decline-binding --note "<why>"] [--json]
+```
+
+## wl rules
+
+Show the repository's guidance, templates, ownership and skills
+
+```text
+wl rules [--step plan|build|commit|pr|release] [--for <slug>] [--json]
+```
+
+## wl run
+
+Advance a run under the repository’s policy
+
+```text
+wl run <slug> [--reply "<answer>"] [--client <id>] [--model <id>] [--json]
+wl run --idea "<text>" --type <kind> [--client <id>] [--model <id>] [--json]
+```
+
+## wl status
+
+Show where each piece of work is
+
+```text
+wl status [--all] [--json]
+```
+
+## wl uninstall
+
+Remove the skills that wl install wrote
+
+```text
+wl uninstall <client> [--scope user|project] [--json]
+```
