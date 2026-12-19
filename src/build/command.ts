@@ -837,6 +837,7 @@ async function commit(args: string[], io: Io): Promise<number> {
     issue: run.issue,
     trackerReference: trackerReference(context.root, io.env, run.tracker),
     followUp: run.commit,
+    feedback: run.hostFeedback?.comments.map(({ id }) => id),
   })
   const hooked = runCommitHooks(
     work,
@@ -873,6 +874,9 @@ function recordCommit(
     tree: git(root, ['rev-parse', `${sha}^{tree}`]),
     ...(why ? { why } : {}),
     ...(hooks.length ? { hooks } : {}),
+    ...(run.hostFeedback?.comments.length
+      ? { feedback: run.hostFeedback.comments.map(({ id }) => id) }
+      : {}),
   })
   if (json)
     printJson(io, 'wholeloop/build-commit@1', {

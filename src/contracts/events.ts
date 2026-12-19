@@ -10,6 +10,7 @@ import {
   toolMetricReport,
 } from './metrics.js'
 import { policyDecision, policyPoint, reviewEvidence, trackerItem } from './policy.js'
+import { hostFeedback, prObservation } from './review.js'
 import { releaseLaunch, rollout } from './rollout.js'
 import { preparation } from './rules.js'
 import type { Shape } from './schema.js'
@@ -164,9 +165,12 @@ export const eventSchema = union(
     reworded: optional(boolean),
     why: optional(string),
     hooks: optional(strings),
+    feedback: optional(strings),
   }),
   event('build.noted', { note: string }),
   event('notes.retired', { reason: string }),
+  event('pr.observed', { observation: prObservation }),
+  event('pr.followUp', { feedback: hostFeedback }),
   event('pr.opened', { url: string, number: number, policy: optional(policyDecision) }),
   event('pr.ready', { url: string, number: number, policy: optional(policyDecision) }),
   event('factory.worktree', { path: string }),

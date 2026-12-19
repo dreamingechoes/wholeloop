@@ -20,7 +20,7 @@ import { changedRulePaths } from './matching.js'
 import { conflictLine } from './order.js'
 import { unreadGuidance, unreadLines } from './unread.js'
 
-const USAGE = 'wl rules [--step plan|build|commit|pr|release] [--for <slug>] [--json]'
+const USAGE = 'wl rules [--step plan|build|commit|pr|release|review] [--for <slug>] [--json]'
 
 export const rulesCommand: Command = {
   summary: "Show the repository's guidance, templates, ownership and skills",

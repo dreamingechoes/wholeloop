@@ -53,9 +53,13 @@ export function fakeGh(): { bin: string; log: string } {
     join(bin, 'gh'),
     `#!/usr/bin/env node
 const fs = require('node:fs')
+const git = (...args) => require('node:child_process').execFileSync('git', args, {encoding:'utf8'}).trim()
+const prFile = ${JSON.stringify(join(bin, 'pr-record.json'))}
 const args = process.argv.slice(2)
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n')
 if (args[0] === 'auth') process.exit(process.env.FAKE_GH_AUTH === 'fail' ? 1 : 0)
+if (args[0] === 'api' && (args[1].includes('/pulls/') || args[1].includes('/issues/')) && (args[1].endsWith('/comments') || args[1].endsWith('/reviews'))) { console.log('[[]]'); process.exit(0) }
+if (args[0] === 'pr' && args[1] === 'checks') { console.log('[]'); process.exit(0) }
 if (args[0] === 'api' && args[1].includes('/deployments')) {
   const file = process.env.FAKE_GH_PREVIEW
   const preview = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}
@@ -80,6 +84,9 @@ if (args[0] === 'pr' && args[1] === 'create') {
   }
   const body = args[args.indexOf('--body-file') + 1]
   fs.copyFileSync(body, ${JSON.stringify(join(bin, 'body.md'))})
+  const head = args[args.indexOf('--head') + 1]
+  const base = args[args.indexOf('--base') + 1]
+  fs.writeFileSync(prFile, JSON.stringify({ number: 7, state: 'OPEN', title: 'Fixture pull request', url: 'https://github.com/example/fixture/pull/7', headRefName: head, headRefOid: git('rev-parse', head), baseRefName: base, baseRefOid: git('rev-parse', base), body: fs.readFileSync(body, 'utf8'), mergedAt: null, mergeCommit: null, reviews: [], comments: [] }))
   console.log('https://github.com/example/fixture/pull/7')
   process.exit(0)
 }
@@ -89,12 +96,14 @@ if (args[0] === 'issue' && args[1] === 'view') {
   process.exit(0)
 }
 if (args[0] === 'pr' && args[1] === 'view') {
-  console.log(process.env.FAKE_GH_VIEW || JSON.stringify({ state: 'OPEN', title: 'x', url: 'https://github.com/example/fixture/pull/7', mergedAt: null, mergeCommit: null }))
+  console.log(process.env.FAKE_GH_VIEW || (fs.existsSync(prFile) ? fs.readFileSync(prFile, 'utf8') : JSON.stringify({ state: 'OPEN', title: 'x', url: 'https://github.com/example/fixture/pull/7', mergedAt: null, mergeCommit: null })))
   process.exit(0)
 }
 if (args[0] === 'pr' && args[1] === 'edit') {
   if (process.env.FAKE_GH_EDIT === 'fail') { console.error('HTTP 502: Bad Gateway'); process.exit(1) }
-  fs.copyFileSync(args[args.indexOf('--body-file') + 1], ${JSON.stringify(join(bin, 'edited.md'))})
+  const body = args[args.indexOf('--body-file') + 1]
+  fs.copyFileSync(body, ${JSON.stringify(join(bin, 'edited.md'))})
+  if (fs.existsSync(prFile)) { const record = JSON.parse(fs.readFileSync(prFile, 'utf8')); fs.writeFileSync(prFile, JSON.stringify({...record, headRefOid: git('rev-parse', record.headRefName), body: fs.readFileSync(body, 'utf8')})) }
   process.exit(0)
 }
 if (args[0] === 'pr' && args[1] === 'ready') process.exit(process.env.FAKE_GH_READY === 'fail' ? 1 : 0)

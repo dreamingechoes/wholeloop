@@ -589,6 +589,23 @@ checkpoint history.
 
 ## Review
 
+For a teammate's pull request or a branch, invoke the review skill with its number, URL or branch
+name. `wl review start <target>` pins the head, writes `change.diff`, `description.md` and
+`commits.txt` in the printed work folder, and lists the repository's review rules. Without an
+approved spec, the pull request description and readable linked tracker items supply its intent.
+A repeat review compares from the last finished review's head and includes earlier findings and
+new comments. Record each finding with `wl review finding <id> --file <path> --line <n> --note
+"<finding>"`. `wl review finish <id>` finishes the local report. The person may publish it with
+`wl review finish <id> --post` from their terminal.
+
+For a wholeloop draft, `wl pr <slug> --status` records the code host's checks and comments since
+the last build, tied to the published head. `wl run <slug>` can start a follow-up on the same
+branch for a failed required check or requested change; the check output and placed comments
+are the brief. The original build and its follow-ups share the policy attempt limit. Follow-up
+commits list the review comment identifiers. A question, a comment without a file and line or
+a changed remote head stops for the person. Posting replies, resolving comments, requesting
+another review and merging are the person's decisions.
+
 The person can ask for an independent review of a build with `/wl-review <slug>` in a new
 session, before its commit or after it, as under the `spec` approvals level. The reviewer knows
 only the spec, the change `wl build finish` wrote next to it and the repository, and reports

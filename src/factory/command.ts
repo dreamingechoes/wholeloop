@@ -137,7 +137,7 @@ async function intake(
     try {
       const current = authorized().current
       const run = findRun(store, root, slug)
-      if (!run?.ready) await drive(slug, io, { ...options, share })
+      if (!run?.integrated) await drive(slug, io, { ...options, share })
       const checked = findRun(store, root, slug)
       if (current.until === 'integrated' && checked?.ready && !checked.integrated)
         integrateRun(io, slug, current)

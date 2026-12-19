@@ -168,10 +168,11 @@ wl policy override <slug> <point> --note "<why>" [--json]
 
 ## wl pr
 
-Open a draft pull request for a committed build, or mark it ready
+Open or update a pull request, mark it ready, or read CI and feedback
 
 ```text
 wl pr <slug> [--ready [--by policy] | --update [--section "<name>" --note "<text>"]] [--no-wait] [--json]
+wl pr <slug> --status [--json]
 ```
 
 ## wl prepare
@@ -190,6 +191,16 @@ Record that a build was merged, and write its release notes
 wl release <slug> [--json]
 ```
 
+## wl review
+
+Review a pull request or branch and record findings at its pinned head
+
+```text
+wl review start <target> [--json]
+wl review finding <id> --file <path> --line <n> --note "<finding>" [--json]
+wl review finish <id> [--post] [--json]
+```
+
 ## wl rollout
 
 Read flag exposure and prepare the next rollout step
@@ -203,7 +214,7 @@ wl rollout <slug> [--exposure <percent> | --decision widen|hold|rollback|adopt|r
 Show the repository's guidance, templates, ownership and skills
 
 ```text
-wl rules [--step plan|build|commit|pr|release] [--for <slug>] [--json]
+wl rules [--step plan|build|commit|pr|release|review] [--for <slug>] [--json]
 ```
 
 ## wl run

@@ -46,6 +46,11 @@ runs the project's checks, and asks for approval where your settings require it.
 check records the exact tree that can be committed. Once the draft pull request opens, review
 it with the review skill in a fresh session and decide when to merge.
 
+The same review skill accepts a teammate’s pull request number, URL or branch. `wl review start`
+pins the change and records findings locally; the person chooses whether to post them. For a
+wholeloop draft, `wl pr <slug> --status` records CI and reviewer feedback. `wl run <slug>` can
+reopen a bounded follow-up under your approvals or policy, and stops for questions.
+
 The [getting started guide](docs/getting-started.md#your-first-change) walks through every step.
 Run `wl status`, `wl next` or `wl --help` from your terminal whenever you need to see what happened.
 

@@ -18,6 +18,7 @@ import { planCommand } from '../plan/command.js'
 import { policyCommand } from '../policy/command.js'
 import { prCommand } from '../pr/command.js'
 import { releaseCommand } from '../release/command.js'
+import { reviewCommand } from '../review/command.js'
 import { rolloutCommand } from '../rollout/command.js'
 import { rulesCommand } from '../rules/command.js'
 import { runCommand } from '../run/command.js'
@@ -54,6 +55,7 @@ export const COMMANDS: Record<string, Command> = {
   prepare: prepareCommand,
   pr: prCommand,
   release: releaseCommand,
+  review: reviewCommand,
   rollout: rolloutCommand,
   rules: rulesCommand,
   run: runCommand,

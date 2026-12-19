@@ -20,6 +20,7 @@ import { factorySmoke } from './factory.js'
 import { prepareFixture, SLUG } from './fixture.js'
 import { INITIATIVE, initiativeSmoke, SmokeStop } from './initiative.js'
 import { smokeOrigins } from './origins.js'
+import { REVIEW_SLUG, reviewSmoke } from './review.js'
 
 const IDEA =
   'Collapse repeated spaces in task titles, keep trimming the ends, and leave tabs unchanged.'
@@ -102,6 +103,28 @@ export async function main(argv: string[]): Promise<number> {
     if (!(error instanceof SmokeStop))
       console.error(error instanceof Error ? error.message : String(error))
   }
+  const reviewSteps: Step[] = []
+  let reviewPhase = 'none'
+  let reviewStopped: string | undefined
+  let reviewCost: Cost | undefined
+  if (values.factory) {
+    try {
+      const fixture = prepareFixture(process.cwd(), join(work, 'review'), client, model)
+      try {
+        await reviewSmoke(fixture, client, model, reviewSteps)
+        reviewPhase = 'repaired'
+      } finally {
+        const state = fixture.status(REVIEW_SLUG)
+        if (state) reviewCost = JSON.parse(fixture.wl('cost', state.slug, '--json')) as Cost
+        if (reviewPhase !== 'repaired') reviewPhase = reviewSteps.at(-1)?.phase ?? 'none'
+      }
+    } catch (error) {
+      reviewStopped =
+        error instanceof SmokeStop ? error.message : 'Review fixture setup or inspection failed.'
+      if (!(error instanceof SmokeStop))
+        console.error(error instanceof Error ? error.message : String(error))
+    }
+  }
   const initiativeSteps: Step[] = []
   let initiativePhase = 'none'
   let initiativeCost: Cost | undefined
@@ -150,6 +173,21 @@ export async function main(argv: string[]): Promise<number> {
             ? 'Reached the policy endpoint at a draft pull request.'
             : undefined,
       ),
+      ...(values.factory
+        ? [
+            report(
+              'Review',
+              `${client} (${version})`,
+              model,
+              clientStore,
+              reviewSteps,
+              reviewPhase,
+              reviewCost,
+              reviewStopped,
+              'Reviewed a pinned fixture pull request and repaired its failed required check on the same branch.',
+            ),
+          ]
+        : []),
       report(
         'Initiative',
         `${client} (${version})`,
@@ -164,7 +202,9 @@ export async function main(argv: string[]): Promise<number> {
   )
   console.log(`Smoke report: ${path}`)
   return stopped ||
+    reviewStopped ||
     initiativeStopped ||
+    (values.factory && reviewPhase !== 'repaired') ||
     phase !== (values.factory ? 'draft' : values.autonomy ? 'in review' : 'learned') ||
     initiativePhase !== 'learned' ||
     [...steps, ...initiativeSteps].some((step) => step.chained === false)
@@ -351,7 +391,9 @@ export function report(
     '',
     scenario === 'Factory'
       ? `Client: ${inline(version)}. The queue, origin and pull requests were fixtures.`
-      : `Client: ${inline(version)}. The answers, review and merge were scripted on the fixture project.`,
+      : scenario === 'Review'
+        ? `Client: ${inline(version)}. The initial draft and local review finding were scripted; the native client attempted the CI follow-up.`
+        : `Client: ${inline(version)}. The answers, review and merge were scripted on the fixture project.`,
     `Model: ${model ? inline(model) : 'client default'}. Client store: ${clientStore}.`,
     ...(scenario === 'Initiative'
       ? [

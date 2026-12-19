@@ -18,7 +18,7 @@ import { isAgent, ruleMetadata } from './metadata.js'
 import { conflictsFor, resolveRules } from './order.js'
 
 export type RepositoryRule = Value<typeof repositoryRule>
-export const STEPS = ['plan', 'build', 'commit', 'pr', 'release'] as const
+export const STEPS = ['plan', 'build', 'commit', 'pr', 'release', 'review'] as const
 export type RuleStep = (typeof STEPS)[number]
 const LOCATIONS = ['.github', '.', 'docs']
 const SCRIPTS = ['js', 'cjs', 'mjs', 'ts', 'cts', 'mts']
@@ -292,7 +292,7 @@ export function rulesFor(
   const relevant = (source: RepositoryRule) =>
     used.some(({ source: chosen }) => chosen?.file === source.file) ||
     relevantKnowledge(source, context, step)
-  const matching = repositorySkills(root, env).filter((rule) => matchesRule(rule, context))
+  const matching = repositorySkills(root, env).filter((rule) => matchesRule(rule, context, step))
   // A skill is read as repository guidance. Prefer an active client's copy when
   // several clients expose the same named skill.
   const skills = [...matching].sort(
@@ -315,7 +315,16 @@ export function rulesFor(
       rule === convention ? { ...rule, applies: ['commit convention'] } : rule,
     ),
     ...(template ? [{ ...template, applies: ['pull request template'] }] : []),
-    ...(step === 'pr' ? ownership(root).slice(0, 1) : []),
+    ...(step === 'pr' || step === 'review' ? ownership(root).slice(0, 1) : []),
+    ...(step === 'review'
+      ? found(root, 'guidance', [
+          'REVIEW.md',
+          'REVIEW_CHECKLIST.md',
+          '.github/REVIEW_CHECKLIST.md',
+          '.github/review-checklist.md',
+          'docs/review-checklist.md',
+        ])
+      : []),
     ...unique,
   ]
 }

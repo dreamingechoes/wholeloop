@@ -239,6 +239,19 @@ New styles.
     args: ['build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces'],
   },
   { name: name('pr'), args: ['pr', SLUG] },
+  { name: name('review'), args: ['review', 'start', `fix/${SLUG}`] },
+  {
+    name: name('pr-status'),
+    args: ['pr', SLUG, '--status'],
+    before({ env, repo }) {
+      env.FAKE_GH_VIEW = JSON.stringify({
+        ...open,
+        headRefOid: gitRun(repo, 'git', ['rev-parse', 'HEAD']),
+        baseRefOid: gitRun(repo, 'git', ['rev-parse', 'main']),
+        baseRefName: 'main',
+      })
+    },
+  },
   { name: name('run'), args: ['run', SLUG] },
   {
     name: name('pr'),

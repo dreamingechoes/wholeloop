@@ -26,6 +26,7 @@ export interface CommitText {
   trackerReference?: string
   /** The build commit this one follows up, after a review or the person's look (#76). */
   followUp?: string | null
+  feedback?: string[]
 }
 
 /** Backticks are replaced, so the message is never misread if someone pastes it into a shell. */
@@ -41,6 +42,9 @@ export function commitMessage(text: CommitText): string {
   const body = [
     wrap(plain(text.why)),
     ...(text.followUp ? [`Follows up ${text.followUp.slice(0, 7)}.`] : []),
+    ...(text.feedback?.length
+      ? [wrap(`Follow-up for review comments: ${text.feedback.join(', ')}.`)]
+      : []),
     wrap(checks),
     ...(text.trackerReference
       ? [text.trackerReference]
