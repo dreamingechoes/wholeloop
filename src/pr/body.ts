@@ -21,7 +21,7 @@ export interface PullRequest {
   /** Parts of the change beyond what the spec describes (#39). */
   attention?: Attention[]
   /** Commits wl made on the branch before the change, such as the one declaring the checks. */
-  setup?: Commit[]
+  setup?: (Commit & { description?: string })[]
   /** Other builds whose pull requests carry the same settings commit (#259). */
   shared?: { slug: string; branch: string }[]
   /** Follow-up commits after the first build commit, oldest first (#76, #82). */
@@ -229,7 +229,7 @@ export function pullRequestBody({
           '## Set up by wl',
           ...setup.map(
             (commit) =>
-              `- ${commit.sha.slice(0, 7)} ${commit.subject}: declares the checks wl ran, committed apart so it never mixes with the change.`,
+              `- ${commit.sha.slice(0, 7)} ${commit.subject}: ${commit.description ?? 'declares the checks wl ran'}, committed apart so it never mixes with the change.`,
           ),
           ...shared.map(
             ({ branch }) =>

@@ -20,8 +20,9 @@ import {
   recipeSourceLine,
 } from '../integrations/recipes.js'
 import { restrictionLines } from '../policy/policy.js'
-import { repositoryConflicts, repositoryRules } from '../rules/inventory.js'
+import { repositoryConflicts, repositoryPreferences, repositoryRules } from '../rules/inventory.js'
 import { conflictLine } from '../rules/order.js'
+import { unreadGuidance, unreadLines } from '../rules/unread.js'
 import { repoRoot } from '../shared/git.js'
 import { findOnPath } from '../shared/path-command.js'
 import { leftoverLine, leftoverWorktrees } from '../state/leftover-worktrees.js'
@@ -409,6 +410,9 @@ export const doctorCommand: Command = {
     const ok = findings.every((finding) => finding.ok)
     const rules = checkout ? repositoryRules(checkout, io.env) : []
     const conflicts = checkout ? repositoryConflicts(checkout, io.env, rules) : []
+    const unread = checkout
+      ? unreadGuidance(checkout, rules, repositoryPreferences(checkout, io.env).approvals.value)
+      : []
     const policyRestrictions = checkout ? restrictionLines(checkout, io) : []
     if (values.json)
       printJson(io, 'wholeloop/doctor@1', {
@@ -416,6 +420,7 @@ export const doctorCommand: Command = {
         findings,
         ...(checkout ? { rules } : {}),
         ...(conflicts.length ? { conflicts } : {}),
+        ...(unread.length ? { unreadRules: unread } : {}),
         ...(policyRestrictions.length ? { policyRestrictions } : {}),
         ...(proposals.length ? { recipes: proposals } : {}),
         recipeCatalog: catalog,
@@ -449,6 +454,7 @@ export const doctorCommand: Command = {
             : []),
           ...leftovers.map(leftoverLine),
           ...conflicts.map(conflictLine),
+          ...unreadLines(unread),
           ...policyRestrictions,
           ...(session && !selected
             ? [

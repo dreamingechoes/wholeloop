@@ -640,6 +640,101 @@
           "additionalProperties": false
         },
         "type": {
+          "const": "build.settings-requested"
+        },
+        "hash": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "hash"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@1"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "build.settings-decided"
+        },
+        "settings": {
+          "type": "object",
+          "properties": {
+            "choice": {
+              "enum": ["commit", "use", "leave"]
+            },
+            "hash": {
+              "type": "string"
+            },
+            "contentHash": {
+              "type": "string"
+            }
+          },
+          "required": ["choice", "hash", "contentHash"],
+          "additionalProperties": false
+        },
+        "heard": {
+          "enum": ["yes", "unknown", "no session"]
+        },
+        "replyAt": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "settings", "heard"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@1"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
           "const": "build.preparing"
         },
         "branch": {

@@ -25,6 +25,7 @@ import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { loadRun } from './context.js'
 import { formatCriteria, verifyCriteria } from './criteria.js'
+import { verifyUsedSettings } from './settings-choice.js'
 import { prepareBuildSetup } from './setup.js'
 import { workingTree } from './tree.js'
 import { refuseUnresolved } from './update.js'
@@ -45,7 +46,7 @@ export async function setupCurrentBuild(io: Io, root: string, work: string): Pro
 /** What wl check --for would run for a build, without running it or recording an attempt. */
 export function listForBuild(slug: string, json: boolean | undefined, io: Io): number {
   const { root, store, run, work } = loadRun(io, slug, 'wl check --list --for <slug>')
-  warnMissingChecks(io, root, work, run.slug)
+  if (run.settingsDecision?.choice !== 'leave') warnMissingChecks(io, root, work, run.slug)
   const { checks } = detectOrRefuse(work)
   const spec = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '')
   const criteria = criterionLines(spec.sections.get('Acceptance criteria') ?? '').flatMap((line) =>
@@ -139,6 +140,7 @@ export async function checkForBuild(
 ): Promise<number> {
   const context = loadRun(io, slug, 'wl check --for <slug>')
   const { root, store, run, work } = context
+  verifyUsedSettings(work, run)
   if (run.phase === 'planning' || run.phase === 'approved' || !run.branch)
     throw new CliError(`No build in progress for ${slug}.`, EXIT.refused, `wl build start ${slug}`)
   if (run.phase === 'committed' || run.phase === 'in review')
@@ -158,7 +160,7 @@ export async function checkForBuild(
 
   // Markers left from a merge of the base would fail a check and spend an attempt (#247).
   refuseUnresolved(work, run)
-  warnMissingChecks(io, root, work, run.slug)
+  if (run.settingsDecision?.choice !== 'leave') warnMissingChecks(io, root, work, run.slug)
   const setup = work !== root ? await prepareBuildSetup(context, readConfig(work), io.env) : null
   if (setup) io.err(`Setup: ${setup.command} (${setup.seconds}s).`)
   const formatted = await formatFiles(work, io.env)

@@ -1875,6 +1875,22 @@
               "type": "string"
             }
           },
+          "settingsDecision": {
+            "type": "object",
+            "properties": {
+              "choice": {
+                "enum": ["commit", "use", "leave"]
+              },
+              "hash": {
+                "type": "string"
+              },
+              "contentHash": {
+                "type": "string"
+              }
+            },
+            "required": ["choice", "hash", "contentHash"],
+            "additionalProperties": false
+          },
           "history": {
             "type": "array",
             "items": {

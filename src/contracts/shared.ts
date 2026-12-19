@@ -45,3 +45,10 @@ export const slice = object({
   covers: optional(object({ acceptance: array(number), metrics: strings, flag: optional(string) })),
 })
 export const worktreeSetup = object({ command: string, seconds: number })
+
+export const buildSettingsChoice = oneOf('commit', 'use', 'leave')
+export const buildSettingsDecision = object({
+  choice: buildSettingsChoice,
+  hash: string,
+  contentHash: string,
+})

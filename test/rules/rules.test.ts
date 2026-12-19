@@ -410,3 +410,28 @@ it('lists the written Husky hooks instead of their internal shims', async () => 
   expect(out.stdout.join('\n')).toContain('commit hook: .husky/commit-msg')
   expect(out.stdout.join('\n')).not.toContain('.husky/_/')
 })
+
+it('reports an unread commitment rule and its possible approvals conflict', async () => {
+  const repo = tempRepo({
+    'AGENTS.md': 'Never commit or push unless the person asks.\n',
+    '.wholeloop/config.json': '{"approvals":"spec"}',
+  })
+  const env = { WHOLELOOP_HOME: tempDir() }
+  for (const command of ['rules', 'doctor']) {
+    const output = memoryIo(repo, env)
+    await run([command, '--json'], output)
+    expect(JSON.parse(output.stdout.join('')).unreadRules).toEqual([
+      {
+        file: 'AGENTS.md',
+        text: 'Never commit or push unless the person asks.',
+        possibleConflict:
+          'May conflict with approvals: spec. Use Approvals: `spec-and-result` to require result approval.',
+      },
+    ])
+    const human = memoryIo(repo, env)
+    await run([command], human)
+    expect(human.stdout.join('\n')).toContain(
+      'Unread rule in AGENTS.md: Never commit or push unless the person asks.',
+    )
+  }
+})

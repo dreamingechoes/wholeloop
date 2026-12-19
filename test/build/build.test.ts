@@ -225,8 +225,9 @@ describe('declaring the checks before a build', () => {
     expect(missing.stderr.join('')).toBe(NO_CHECKS)
 
     expect(await run(['config', 'add-check', 'test', 'node --test'], io())).toBe(0)
+    expect(await run(['build', 'start', SLUG], io())).toBe(3)
     const out = io()
-    expect(await run(['build', 'start', SLUG], out)).toBe(0)
+    expect(await run(['build', 'start', SLUG, '--settings', 'commit'], out)).toBe(0)
     const configCommit = sh(repo, 'git', ['rev-parse', 'HEAD'])
     expect(out.stdout.join('\n')).toContain(
       `Committed .wholeloop/config.json on its own as ${configCommit.slice(0, 7)}: chore(wholeloop): declare the checks for this project.`,
@@ -256,8 +257,9 @@ describe('declaring the checks before a build', () => {
     sh(repo, 'git', ['add', '-A'])
     sh(repo, 'git', ['commit', '-qm', 'declare checks'])
     expect(await run(['config', 'set', 'site', 'https://example.com'], io())).toBe(0)
+    expect(await run(['build', 'start', SLUG], io())).toBe(3)
     const out = io()
-    expect(await run(['build', 'start', SLUG], out)).toBe(0)
+    expect(await run(['build', 'start', SLUG, '--settings', 'commit'], out)).toBe(0)
     expect(sh(repo, 'git', ['log', '-1', '--format=%B'])).toBe(
       'chore(wholeloop): update the site setting\n\nSettings changed:\n\n- site: https://example.com',
     )
@@ -268,8 +270,9 @@ describe('declaring the checks before a build', () => {
     const { repo, io } = await detectedBuild()
     expect(await run(['config', 'add-check', 'test', 'node --test'], io())).toBe(0)
     writeFileSync(join(repo, 'scratch.txt'), 'x')
+    expect(await run(['build', 'start', SLUG], io())).toBe(3)
     const out = io()
-    expect(await run(['build', 'start', SLUG], out)).toBe(3)
+    expect(await run(['build', 'start', SLUG, '--settings', 'commit'], out)).toBe(3)
     expect(out.stderr.join('')).toContain('There are uncommitted changes.')
   })
 })
@@ -321,7 +324,8 @@ describe('what wl build finish shows', () => {
   it('does not count the commit that declared the checks as another commit', async () => {
     const { repo, io } = await detectedBuild()
     expect(await run(['config', 'add-check', 'test', 'node --test'], io())).toBe(0)
-    expect(await run(['build', 'start', SLUG], io())).toBe(0)
+    expect(await run(['build', 'start', SLUG], io())).toBe(3)
+    expect(await run(['build', 'start', SLUG, '--settings', 'commit'], io())).toBe(0)
     writeFileSync(join(repo, 'titles.js'), fixed)
     await run(['check', '--for', SLUG], io())
     const out = io()

@@ -110,6 +110,7 @@ describe('wl learn', () => {
         'Success:',
         '  ✓ Titles in the export have no repeated spaces: command `node -e "process.exit(0)"` exited 0',
         '  ◦ Readers stop reporting messy titles: for the person, in the feedback after two weeks',
+        `Run wl confirm ${SLUG} 'Readers stop reporting messy titles — checked by the person, in the feedback after two weeks' --note "<what the person saw>".`,
         `Next: ask the person whether to keep the change, iterate on it or remove it, then run wl learn ${SLUG} --decision <keep|iterate|remove> --note "<why>"`,
       ].join('\n'),
     )
@@ -119,6 +120,26 @@ describe('wl learn', () => {
       '"type":"learn.checked"',
     )
 
+    const refused = io()
+    expect(
+      await run(
+        ['learn', SLUG, '--decision', 'keep', '--note', 'no reports since release'],
+        refused,
+      ),
+    ).toBe(3)
+    expect(refused.stderr.join('\n')).toContain(`wl confirm ${SLUG}`)
+    expect(
+      await run(
+        [
+          'confirm',
+          SLUG,
+          'Readers stop reporting messy titles',
+          '--note',
+          'No reports since release.',
+        ],
+        io(),
+      ),
+    ).toBe(0)
     const decide = io()
     expect(
       await run(
@@ -138,6 +159,25 @@ describe('wl learn', () => {
     const status = io()
     await run(['status'], status)
     expect(status.stdout.join('\n')).toContain('keep: no reports since release')
+  })
+
+  it('accepts a decision with an explicit reason for an unchecked Success line', async () => {
+    const { io } = await released()
+    const out = io()
+    expect(
+      await run(
+        [
+          'learn',
+          SLUG,
+          '--decision',
+          'iterate',
+          '--note',
+          'Not checked: the feedback window has not ended.',
+        ],
+        out,
+      ),
+    ).toBe(0)
+    expect(out.stdout.join('\n')).toContain('Recorded: iterate.')
   })
 
   it('records a check and reading from the reply before a learn decision', async () => {

@@ -7,6 +7,8 @@
 {"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"check.baseline","commit":"a","tree":"a","passed":true,"checks":[{"name":"test","passed":true,"command":"node --test"}]}
 {"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"pr.ready","number":7,"url":"https://github.com/example/fixture/pull/7"}
 {"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"build.reopened"}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"build.settings-requested","hash":"settings-diff"}
+{"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"build.settings-decided","settings":{"choice":"leave","hash":"settings-diff","contentHash":"settings-content"},"heard":"no session"}
 {"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"build.preparing","branch":"fix/trim-titles","worktree":".wholeloop/worktrees/trim-titles","base":"a"}
 {"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"build.preparation-cleared"}
 {"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"build.updating","base":"d","conflicts":["titles.js"]}

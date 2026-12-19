@@ -29,6 +29,7 @@ import {
   adoptedLesson,
   afterRun,
   baselineCheck,
+  buildSettingsDecision,
   checkResult,
   clientSession,
   criterionResult,
@@ -111,6 +112,12 @@ export const eventSchema = union(
     writing: optional(nullable(number)),
   }),
   // Write the preparation before Git creates either part of a first worktree (#215).
+  event('build.settings-requested', { hash: string }),
+  event('build.settings-decided', {
+    settings: buildSettingsDecision,
+    heard,
+    replyAt: optional(string),
+  }),
   event('build.preparing', {
     branch: string,
     worktree: string,

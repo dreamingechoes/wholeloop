@@ -30,6 +30,7 @@ const DECISIONS = [
   'learn.recorded',
   'rollout.updated',
   'criterion.confirmed',
+  'build.settings-decided',
 ] as const
 type Decision = (typeof DECISIONS)[number]
 
