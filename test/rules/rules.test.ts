@@ -10,7 +10,7 @@ import { rulesFor, rulesLines } from '../../src/rules/inventory.js'
 import { suggestedReviewers } from '../../src/rules/ownership.js'
 import { findRun } from '../../src/state/runs.js'
 import { readRun, readRunFile } from '../../src/state/store.js'
-import { fakeGh, SLUG, SPEC, titleTests } from '../helpers/flow.js'
+import { committedBuild, fakeGh, SLUG, SPEC, titleTests } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
 import { run as git, IN_CHECKOUT, tempDir, tempRepo } from '../helpers/temp.js'
 
@@ -140,8 +140,14 @@ it('lists each rule and uses it from plan through release', async () => {
     'package.json': '{"name":"fixture","scripts":{"test":"node --test"}}',
     'titles.js': 'module.exports = (value) => value.trim()\n',
     'src/layout.tsx': 'export const label = "Task titles"\n',
+    'src/pages/index.tsx': 'export const heading = "Tasks"\n',
     'titles.test.js': titleTests(),
-    'AGENTS.md': 'Read the contribution guide and the knowledge in .agent/.\n',
+    'AGENTS.md': 'Read the contribution guide and the knowledge in .agent/ and .claude/agents/.\n',
+    '.claude/agents/draft-claims.md': skill('draft-claims', 'Check the claims in a draft.'),
+    '.claude/agents/draft-score.md': skill(
+      'draft-score',
+      'Score a draft before publishing a post.',
+    ),
     '.agent/README.md':
       '# Knowledge\n\n## Precedence\n1. design.md\n2. commands.md\n3. writing.md\n',
     '.agent/design.md': '# Design tokens\n',
@@ -253,7 +259,7 @@ it('lists each rule and uses it from plan through release', async () => {
     SLUG,
     '--type',
     'fix',
-    'Normalise task titles in src/layout.tsx',
+    'Normalise task titles in src/layout.tsx and src/pages/index.tsx while posts keep their values.',
   )
   expect(plan.code, plan.err).toBe(0)
   expect(plan.out).toMatch(/Rules: .*AGENTS.md.*docs\/CONTRIBUTING.md.*title-spacing/)
@@ -277,7 +283,10 @@ it('lists each rule and uses it from plan through release', async () => {
   expect(plan.out).not.toContain('analytics/SKILL.md')
   writeFileSync(
     specPath(repo, SLUG),
-    SPEC.replace('## Context', '## Context\nThe layout uses src/layout.tsx.').replace(
+    SPEC.replace(
+      '## Context',
+      '## Context\nThe layout uses src/layout.tsx and src/pages/index.tsx. Posts keep their existing values.',
+    ).replace(
       '## Out of scope',
       '- [ ] Titles fit the list — checked by the person\n\n## Out of scope',
     ) +
@@ -288,7 +297,10 @@ it('lists each rule and uses it from plan through release', async () => {
   expect(build.code, build.err).toBe(0)
   expect(build.out).toMatch(/Rules: .*docs\/CONTRIBUTING.md/)
   expect(build.out).toContain('ui-design (.agents/skills/ui-design/SKILL.md)')
+  expect(build.out).not.toContain('draft-claims')
+  expect(build.out).not.toContain('draft-score')
   writeFileSync(join(repo, 'src/layout.tsx'), 'export const label = "Titles"\n')
+  writeFileSync(join(repo, 'src/pages/index.tsx'), 'export const heading = "Titles"\n')
   writeFileSync(
     join(repo, 'titles.js'),
     'module.exports = (value) => value.trim().replace(/ +/g, " ")\n',
@@ -309,10 +321,16 @@ it('lists each rule and uses it from plan through release', async () => {
   expect(commit.code, commit.err).toBe(0)
   expect(commit.out).toMatch(/Rules: .*\.commitlintrc\.json.*\.hooks\/commit-msg/)
   expect(existsSync(marker)).toBe(true)
+  const afterCommit = await invoke('rules', '--step', 'build', '--for', SLUG)
+  expect(afterCommit.out).toContain('ui-design')
+  expect(afterCommit.out).not.toContain('draft-claims')
+  expect(afterCommit.out).not.toContain('draft-score')
 
   const opened = await invoke('pr', SLUG)
   expect(opened.code, opened.err).toBe(0)
   expect(opened.out).toMatch(/Rules: .*pull_request_template\.md.*CODEOWNERS/)
+  expect(opened.out).not.toContain('draft-claims')
+  expect(opened.out).not.toContain('draft-score')
   expect(opened.out).toContain('Suggested reviewers: @general, @titles-team (.github/CODEOWNERS).')
   const body = readFileSync(join(gh.bin, 'body.md'), 'utf8')
   expect(body).toMatch(/## Why\n\n[^#\n]/)
@@ -440,10 +458,52 @@ it('reports an unread commitment rule and its possible approvals conflict', asyn
   }
 })
 
+it('binds a reopened build from the committed delta even if the spec names content', async () => {
+  const spec = SPEC.replace(
+    '## Context',
+    '## Context\nThe draft at content/posts/intro.md stays unchanged.',
+  )
+  const f = await committedBuild({
+    spec,
+    files: {
+      'AGENTS.md': 'Read .claude/agents/ for guidance.',
+      '.claude/agents/draft-score.md': skill(
+        'draft-score',
+        'Score a draft before publishing a post.',
+      ),
+      'content/posts/intro.md': '# A draft',
+    },
+  })
+  expect(rulesFor(f.repo, {}, 'plan', spec).some(({ name }) => name === 'draft-score')).toBe(true)
+  const inspected = f.io()
+  expect(await run(['rules', '--step', 'build', '--for', SLUG], inspected)).toBe(0)
+  expect(inspected.stdout.join('\n')).not.toContain('draft-score')
+  const opened = f.io()
+  expect(await run(['pr', SLUG], opened)).toBe(0)
+  expect(opened.stdout.join('\n')).not.toContain('draft-score')
+  const reopened = f.io()
+  expect(await run(['build', 'start', SLUG], reopened)).toBe(0)
+  expect(reopened.stdout.join('\n')).not.toContain('draft-score')
+})
+
 it.each([
   ['component label and copy', ['src/components/label.tsx'], true, false],
   ['editorial article copy and tone', ['content/posts/welcome.md'], false, true],
-  ['editorial article copy and tone', ['src/components/label.tsx'], false, false],
+  ['editorial article copy and tone', ['src/components/label.tsx'], true, false],
+  [
+    'Keep posts unchanged; update metadata',
+    ['src/components/head.tsx', 'src/pages/index.tsx'],
+    true,
+    false,
+  ],
+  ['Fix a typo', ['content/posts/welcome.md'], false, true],
+  ['Edit content/posts/intro.md from the layout', undefined, false, true],
+  ['Edit src/components/head.tsx while keeping posts intact', undefined, true, false],
+  ['Write an editorial article', undefined, false, true],
+  ['Adjust the layout', undefined, true, false],
+  ['Update the backend job', undefined, false, false],
+  ['Write an editorial article', [], false, false],
+  ['Edit content/posts/intro.md', ['src/components/head.tsx'], true, false],
   ['backend queue job', ['src/jobs.ts'], false, false],
 ] as const)(
   'binds only applicable guidance for %s on %j',
@@ -454,6 +514,10 @@ it.each([
       '.claude/agents/tone-auditor.md': skill(
         'tone-auditor',
         'Check editorial article tone in `content/**`.',
+      ),
+      '.claude/agents/draft-score.md': skill(
+        'draft-score',
+        'Score a draft before publishing a post.',
       ),
       '.claude/agents/fact-checker.md': skill(
         'fact-checker',
@@ -470,12 +534,16 @@ it.each([
       'node_modules/package/docs/guidance.md': '# Dependency guidance',
       'vendor/tool/rules.md': '# Dependency rules',
     })
-    const rules = rulesFor(repo, {}, 'release', description, paths)
+    const rules = rulesFor(repo, {}, 'build', description, paths)
     const names = rules.map(({ name }) => name).filter(Boolean)
     expect(names.includes('ui-design')).toBe(visual)
     expect(names.includes('editorial')).toBe(editorial)
     expect(names.includes('tone-auditor')).toBe(editorial)
     expect(names.includes('fact-checker')).toBe(editorial)
+    expect(names.includes('draft-score')).toBe(editorial)
+    expect(
+      rulesFor(repo, {}, 'pr', description, paths).some(({ name }) => name === 'draft-score'),
+    ).toBe(editorial)
     expect(
       rules.some(({ file }) => file.includes('node_modules') || file.startsWith('vendor/')),
     ).toBe(false)

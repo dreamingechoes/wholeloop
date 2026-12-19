@@ -45,11 +45,13 @@ export const rulesCommand: Command = {
       : ''
     const inventory = repositoryRules(root, io.env)
     const paths =
-      scope && step !== 'plan' && step !== 'build'
+      scope && step !== 'plan'
         ? changedRulePaths(
             root,
             scope.run.base,
-            scope.run.lastCheck?.after ?? scope.run.lastCheck?.tree ?? scope.run.commit,
+            step === 'build'
+              ? scope.run.commit
+              : (scope.run.lastCheck?.after ?? scope.run.lastCheck?.tree ?? scope.run.commit),
           )
         : undefined
     const rules = step ? rulesFor(root, io.env, step, description, paths) : inventory
