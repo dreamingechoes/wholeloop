@@ -27,6 +27,8 @@ export interface HeadlessRequest {
   cwd?: string
   /** Files from the run's common work folder that the current checkout needs to read. */
   reads?: string[]
+  /** Directories outside the workspace the skills read from, such as their references. */
+  readDirs?: string[]
 }
 
 export interface HeadlessClient {

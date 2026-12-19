@@ -82,6 +82,20 @@ it('requires a grant, stops for a spec reply and reaches the configured draft fr
     },
   })
   const name = planned.result.slug
+  // A skill reads its references from where it is installed, outside the plan's checkout,
+  // and the plan reads the repository in its own checkout rather than the main one.
+  const turn = JSON.parse(readFileSync(f.log, 'utf8').split('\n')[0] ?? '{}')
+  expect(turn.prompt).toContain('The repository is checked out in the current directory')
+  const config = isolatedClientEnv().OPENCODE_CONFIG_DIR ?? ''
+  expect(JSON.parse(turn.config).permissions).toEqual(
+    expect.arrayContaining([
+      {
+        action: 'external_directory',
+        resource: join(config, 'skills', '*'),
+        effect: 'allow',
+      },
+    ]),
+  )
   const reply = ['run', name, '--reply', 'I approve the spec as written.']
   expect(await f.invoke(reply, { OPENCODE_SESSION_ID: 'fixture-parent' })).toMatchObject({
     code: 3,

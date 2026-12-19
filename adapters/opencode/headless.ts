@@ -4,7 +4,7 @@ import type { HeadlessClient, HeadlessTrace } from '../../src/install/adapter.js
 import { message, object, records, string } from '../headless.js'
 
 export const headless: HeadlessClient = {
-  start({ prompt, session, model, writes, reads = [], cwd }) {
+  start({ prompt, session, model, writes, reads = [], readDirs = [], cwd }) {
     const editable = writes?.map((path) =>
       cwd && !relative(cwd, path).startsWith('../') ? relative(cwd, path) : path,
     )
@@ -45,6 +45,14 @@ export const headless: HeadlessClient = {
                     resource: join(path, '*'),
                     effect: 'allow',
                   })),
+                  // A skill names its references by their installed path, outside the worktree.
+                  ...readDirs
+                    .filter((path) => cwd && relative(cwd, path).startsWith('../'))
+                    .map((path) => ({
+                      action: 'external_directory',
+                      resource: join(path, '*'),
+                      effect: 'allow',
+                    })),
                   ...(editable ?? []).map((resource) => ({
                     action: 'edit',
                     resource,
