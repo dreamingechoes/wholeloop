@@ -1,6 +1,18 @@
 // The repository's hook and CI invoke the same script. Exercise its public command with a table.
 import { spawnSync } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { expect, it } from 'vitest'
+import { run, tempDir, tempRepo } from '../helpers/temp.js'
+
+function event(repo: string, payload: object) {
+  const file = join(tempDir(), 'event.json')
+  writeFileSync(file, JSON.stringify(payload))
+  return spawnSync(process.execPath, [resolve('scripts/commit-subjects.mjs'), '--event', file], {
+    cwd: repo,
+    encoding: 'utf8',
+  })
+}
 
 it.each([
   ['feat: add a command', true],
@@ -21,4 +33,56 @@ it.each([
     { encoding: 'utf8' },
   )
   expect(result.status).toBe(ok ? 0 : 1)
+})
+
+// The forced branch and its missing former tip are independent of the fixture's default ref.
+it.each(['fix: correct the subject', 'Invalid subject'])(
+  'checks a forced push with a missing previous tip: %s',
+  (subject) => {
+    const repo = tempRepo()
+    const base = run(repo, 'git', ['rev-parse', 'HEAD'])
+    run(repo, 'git', ['switch', '-c', 'topic'])
+    run(repo, 'git', ['commit', '--allow-empty', '-m', subject])
+    const after = run(repo, 'git', ['rev-parse', 'HEAD'])
+    const result = event(repo, {
+      before: 'f'.repeat(40),
+      after,
+      forced: true,
+      repository: { default_branch: 'main' },
+    })
+    expect(result.stdout.trim()).toBe(`Checked commit subjects in ${base}..${after}.`)
+    expect(result.status).toBe(subject.startsWith('fix:') ? 0 : 1)
+    if (!subject.startsWith('fix:'))
+      expect(result.stderr).toContain(`Invalid commit subject: ${subject}.`)
+  },
+)
+
+it('uses the introduced commits when the pushed default branch is already at after', () => {
+  const repo = tempRepo()
+  const base = run(repo, 'git', ['rev-parse', 'HEAD'])
+  run(repo, 'git', ['commit', '--allow-empty', '-m', 'fix: repair the first subject'])
+  const first = run(repo, 'git', ['rev-parse', 'HEAD'])
+  run(repo, 'git', ['commit', '--allow-empty', '-m', 'docs: explain the change'])
+  const after = run(repo, 'git', ['rev-parse', 'HEAD'])
+  const result = event(repo, {
+    before: 'f'.repeat(40),
+    after,
+    forced: true,
+    repository: { default_branch: 'main' },
+    commits: [{ id: first }, { id: after }],
+  })
+  expect(result.status, result.stderr).toBe(0)
+  expect(result.stdout.trim()).toBe(`Checked commit subjects in ${after} --not ${base}.`)
+})
+
+it('reports an unreadable range once with exit 4', () => {
+  const repo = tempRepo()
+  const before = 'f'.repeat(40)
+  const after = 'e'.repeat(40)
+  const result = event(repo, { before, after, forced: true })
+  expect(result.status).toBe(4)
+  expect(result.stderr.trim()).toBe(
+    `Could not read commit range ${before}..${after}. Run git fetch --all and inspect the range with git log.`,
+  )
+  expect(result.stdout).toBe('')
 })
