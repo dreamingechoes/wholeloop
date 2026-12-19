@@ -72,6 +72,24 @@ function implement(dir: string) {
 }
 
 describe('a build in its own worktree', () => {
+  it('names the current directory when started again from inside its worktree', async () => {
+    const { io, worktree } = await approved()
+    expect(await run(['build', 'start', SLUG], io())).toBe(0)
+    // A headless turn runs in the worktree: a path relative to the repository root sent its
+    // client to read the spec in the person's checkout, outside the directory it may read.
+    const inside = io({}, worktree)
+    expect(await run(['build', 'start', SLUG], inside)).toBe(0)
+    const out = inside.stdout.join('\n')
+    expect(out).toContain(
+      [
+        `Resumed ${SLUG} on fix/${SLUG}.`,
+        'Building in ./: edit files there; your checkout is not touched.',
+      ].join('\n'),
+    )
+    expect(out).toContain(`Spec: .wholeloop/work/${SLUG}/spec.md`)
+    expect(existsSync(join(worktree, '.wholeloop', 'work', SLUG, 'spec.md'))).toBe(true)
+  })
+
   it('goes from start to pull request without touching the person’s checkout', async () => {
     const { repo, io, worktree, state, untouched } = await approved()
     const start = io()

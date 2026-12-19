@@ -90,7 +90,13 @@ import { prepareBuildSetup } from './setup.js'
 import { sharedSettings } from './shared-settings.js'
 import { commitTree, treeWithoutSettings, workingTree } from './tree.js'
 import { mergeBase, merging, refuseUnresolved } from './update.js'
-import { openWorktree, type Prepared, prepareWorktreeLinks, worktreePath } from './worktree.js'
+import {
+  buildingIn,
+  openWorktree,
+  type Prepared,
+  prepareWorktreeLinks,
+  worktreePath,
+} from './worktree.js'
 
 const START_USAGE =
   'wl build start <slug> [--limit <n>] [--recheck-base] [--update] [--settings commit|use|leave]'
@@ -337,7 +343,7 @@ async function startUpdate(
           ? `Merged ${update.target} (${short}) into ${run.branch}, with conflicts in:`
           : `Merged ${update.target} (${short}) into ${run.branch}, with no conflicts.`,
         ...update.conflicts.map((file) => `- ${file}`),
-        ...(run.worktree ? [`Building in ${run.worktree}/.`] : []),
+        ...(run.worktree ? [`Building in ${buildingIn(root, run.worktree, io.cwd)}/.`] : []),
         update.conflicts.length
           ? `Next: resolve each file with your editing tool, keeping both changes where they are both meant, and remove every conflict marker. Then run wl check --for ${run.slug}; wl build commit ${run.slug} concludes the merge, and wl pr ${run.slug} pushes it.`
           : `Next: run wl check --for ${run.slug}; wl build commit ${run.slug} concludes the merge, and wl pr ${run.slug} pushes it.`,
@@ -515,7 +521,9 @@ function reportStart(
           ? `Reopened ${run.slug} on ${branch} for a follow-up to ${run.commit?.slice(0, 7)}. Make the change, then check and commit as before; wl pr ${run.slug} pushes it to the pull request.`
           : `${run.branch ? 'Resumed' : 'Started'} ${run.slug} on ${branch}.`,
         ...(worktree
-          ? [`Building in ${worktree}/: edit files there; your checkout is not touched.`]
+          ? [
+              `Building in ${buildingIn(root, worktree, io.cwd)}/: edit files there; your checkout is not touched.`,
+            ]
           : []),
         ...(prepared ? preparedLines(prepared) : []),
         ...(started.selected?.choice === 'use'
