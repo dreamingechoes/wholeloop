@@ -2,8 +2,9 @@
 import { writeFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
-import { findLessons, startLines } from '../../src/learn/lessons.js'
+import { findLessons, headlessLessons, startLines } from '../../src/learn/lessons.js'
 import { specPath } from '../../src/plan/workspace.js'
+import { listRuns } from '../../src/state/runs.js'
 import { appendEvent, newRunId } from '../../src/state/store.js'
 import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
@@ -75,6 +76,17 @@ describe('the criteria lesson', () => {
     expect(await run(['lessons'], out)).toBe(0)
     const lines = out.stdout.join('\n').split('\n')
     expectLesson(['Lessons from earlier builds here:', ...lines.slice(1, LESSON_LINES)])
+  })
+
+  it('tells a headless step that wl check --for runs the criteria', () => {
+    const store = tempDir()
+    const repo = tempRepo(IN_CHECKOUT)
+    seeded(store, repo)
+    // Its client allows only wl calls, so running a criterion by hand would stop the run.
+    const [lesson] = headlessLessons(findLessons(listRuns(store, { repo })))
+    expect(lesson?.suggestion).toBe(
+      'Only wl commands run in this step. Before wl check --for, which runs each criterion command, trace each command against the change, since a failed check costs an attempt.',
+    )
   })
 
   it('prints nothing at the start when there is no lesson', () => {

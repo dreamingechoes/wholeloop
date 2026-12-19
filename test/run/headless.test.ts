@@ -126,6 +126,15 @@ it('requires a grant, stops for a spec reply and reaches the configured draft fr
       ],
     },
   })
+  // A headless build may run only wl calls: the criteria run through wl check --for.
+  const buildTurn = readFileSync(f.log, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+    .find((logged) => String(logged.prompt).includes('Complete this build only'))
+  expect(buildTurn?.prompt).toContain(
+    `Only wl commands run in this step: wl check --for ${name} runs the checks and every criterion command, so do not run them yourself.`,
+  )
   const state = findRun(f.store, f.root, name)
   expect(state?.worktree).toBeTruthy()
   expect(readRun(f.store, state?.id ?? '')).toContainEqual(

@@ -25,7 +25,7 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    own commands with it as the working directory; `wl` commands stay exactly as shown.
 
    For uncommitted settings, show the diff and ask the person for `--settings commit|use|leave` as printed. If the base fails its checks, show the options and stop.
-   Apply printed lessons: when one says criteria failed first, run each criterion command yourself before `wl check --for`.
+   Apply printed lessons: when one says criteria failed first, run each criterion command yourself before `wl check --for`, unless your shell runs only `wl` commands.
 
 2. Read the spec at `.wholeloop/work/<slug>/spec.md`, then the build guide next to this skill,
    `references/build-guide.md`, and `Rules:` in order. Read the named repository skills and knowledge files before editing. Follow the marked source and read any adopted lesson file. Before changing anything
