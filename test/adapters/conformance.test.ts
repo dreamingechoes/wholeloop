@@ -179,11 +179,17 @@ it('scopes headless file edits to the current location and reads to the planned 
     prompt: 'Build the checked spec.',
     cwd: '/fixture/worktree',
     writes: ['/fixture/worktree/titles.js'],
+    skills: ['wl-build'],
     reads: ['/fixture/plans/trim-titles/spec.md'],
   })
-  expect(JSON.parse(result?.env?.OPENCODE_CONFIG_CONTENT ?? '{}').permissions).toEqual(
+  const permissions = JSON.parse(result?.env?.OPENCODE_CONFIG_CONTENT ?? '{}').permissions
+  expect(permissions.filter(({ action }: { action: string }) => action === 'skill')).toEqual([
+    { action: 'skill', resource: 'wl-build', effect: 'allow' },
+  ])
+  expect(permissions).toEqual(
     expect.arrayContaining([
       { action: '*', resource: '*', effect: 'deny' },
+      { action: 'skill', resource: 'wl-build', effect: 'allow' },
       { action: 'edit', resource: 'titles.js', effect: 'allow' },
       { action: 'external_directory', resource: '/fixture/plans/trim-titles/*', effect: 'allow' },
     ]),

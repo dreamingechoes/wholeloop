@@ -55,6 +55,16 @@
               }
             ]
           },
+          "inputTokens": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "recorded": {
             "type": "array",
             "items": {

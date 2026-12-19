@@ -1,6 +1,5 @@
 // The controller advances from recorded state. Native summaries never stand in for a step.
 
-import { join } from 'node:path'
 import { ADAPTERS, DEFAULT_ADAPTER } from '../../adapters/index.js'
 import { clientModules } from '../../adapters/registry.js'
 import { buildCommand } from '../build/command.js'
@@ -41,7 +40,7 @@ import {
 } from '../state/store.js'
 import { type HeadlessStep, ownTerminal } from './guard.js'
 import { takeTurn } from './turn.js'
-import { removePlanWorktree } from './workspace.js'
+import { openPlanWorktree, removePlanWorktree } from './workspace.js'
 
 const USAGE = 'wl run <slug> [--reply "<answer>"] [--client <id>] [--model <id>] [--json]'
 const IDEA = 'wl run --idea "<text>" --type <kind> [--client <id>] [--model <id>] [--json]'
@@ -233,6 +232,7 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
     let session =
       last?.session?.client === client && priorStop?.reason !== 'refused' ? last.session : undefined
     let conversationStep = last?.step
+    let correction = false
     let reply: { id: string; text: string } | undefined
     if (options.reply && session) {
       const shown = events
@@ -312,10 +312,12 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
         current.seconds.day - usage.day.seconds,
       )
       if (step !== conversationStep) session = undefined
-      if (step === 'plan' && context.run.planningWorktree)
-        context = { ...context, work: join(root, context.run.planningWorktree) }
+      if (step === 'plan') {
+        const work = openPlanWorktree(context)
+        context = { ...lookup(), work }
+      }
       const result = await takeTurn(
-        { adapter, model, session, reply, seconds, step, policy: current, context },
+        { adapter, model, session, reply, seconds, step, policy: current, context, correction },
         io,
       )
       conversationStep = step
@@ -324,6 +326,21 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
       reply = undefined
       if (result.refusal?.type === 'headless.refused')
         return finish(stop('refused', result.refusal.message, result.refusal.next, step))
+      if (result.denied && compoundWl(result.denied)) {
+        if (correction)
+          return finish(
+            stop(
+              'refused',
+              'The client refused a second compound wl command.',
+              'Run each wl command on its own and resume.',
+              step,
+            ),
+          )
+        correction = true
+        session = undefined
+        continue
+      }
+      correction = false
       if (result.denied)
         return finish(
           stop(
@@ -399,6 +416,11 @@ export function reportLines(report: HeadlessReport) {
     ...(report.stop ? [report.stop.message, `Next: ${report.stop.next}`] : []),
     ...(report.warning ? [report.warning] : []),
   ]
+}
+
+// Recovery grants no new command permissions. Only a compound call containing a plain wl call gets one fresh turn.
+function compoundWl(command: string) {
+  return /(?:^|[;|&]\s*)wl\s/.test(command.trim()) && /[;|&]/.test(command)
 }
 
 function ideaSlug(text: string) {

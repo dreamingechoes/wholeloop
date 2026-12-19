@@ -129,7 +129,14 @@ export function planCheck(args: string[], io: Io): number {
   // Reserving a PRD writes the skeleton before exploration. Its unchanged body spends no writing.
   const written = text !== null && (seed === null || bodyHash(parseSpec(text)) !== seed)
   const approve: Approval | null =
-    written && text !== null ? approvalOf(text, relative(io.cwd, path) || path) : null
+    written && text !== null
+      ? approvalOf(
+          text,
+          run.kind === 'change' && io.env.WHOLELOOP_HEADLESS
+            ? relative(io.cwd, specPath(io.cwd, slug))
+            : relative(io.cwd, path) || path,
+        )
+      : null
   const request = approve && text !== null ? { approvalHash: approvalHash(text) } : {}
   const pending = (spent: number | null): NewEvent => ({
     type: 'plan.checked',

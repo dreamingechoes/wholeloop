@@ -120,3 +120,24 @@ it.each(['unknown-client', 'constructor', ''])('refuses %j as an unknown client'
   expect(await run(['doctor', id], io)).toBe(2)
   expect(io.stderr.join('\n')).toContain(`Name a client: ${Object.keys(ADAPTERS).join(', ')}.`)
 })
+
+it('reports stray shared skills and the sample plan prompt size', async () => {
+  const adapter = ADAPTERS.opencode
+  if (!adapter) throw new Error('Missing OpenCode adapter')
+  const f = await installed(adapter, false)
+  const folder = join(f.context.home, '.agents', 'skills', 'wl-obsolete')
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(join(folder, 'SKILL.md'), 'Old skill')
+  const io = f.io()
+  expect(await run(['doctor', 'opencode', '--json'], io)).toBe(1)
+  expect(JSON.parse(io.stdout.join('')).findings).toEqual(
+    expect.arrayContaining([
+      { name: 'stray skill', ok: false, detail: expect.stringContaining(folder) },
+      {
+        name: 'plan turn prompt',
+        ok: true,
+        detail: expect.stringMatching(/\d+ bytes for a sample queued plan prompt/),
+      },
+    ]),
+  )
+})

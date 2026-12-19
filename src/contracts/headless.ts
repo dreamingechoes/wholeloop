@@ -10,6 +10,7 @@ export const headlessTurn = object({
   at: string,
   seconds: number,
   tokens: nullable(number),
+  inputTokens: optional(nullable(number)),
   recorded: strings,
   session: optional(clientSession),
 })

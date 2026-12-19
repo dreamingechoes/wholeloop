@@ -1,6 +1,6 @@
 // Take one native turn and measure what the client recorded in that turn through the cost reader.
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import type { RunContext } from '../build/context.js'
 import { workingTree } from '../build/tree.js'
@@ -9,12 +9,14 @@ import type { headlessTurn } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { measure } from '../cost/steps.js'
 import type { ClientAdapter } from '../install/adapter.js'
+import { SKILLS } from '../install/skills.js'
 import { specPath } from '../plan/workspace.js'
 import { HEADLESS, type Policy } from '../policy/policy.js'
 import { runTurn } from '../shared/headless.js'
 import type { ClientSession } from '../state/events.js'
 import { readRun } from '../state/store.js'
 import { type HeadlessStep, REPLY, SECONDS, STEP, TOKENS } from './guard.js'
+import { projectWorkFiles } from './work-files.js'
 
 interface TurnRequest {
   adapter: ClientAdapter
@@ -22,6 +24,7 @@ interface TurnRequest {
   session?: ClientSession
   reply?: { text: string; id: string }
   seconds: number
+  correction?: boolean
   step: HeadlessStep
   policy: Policy
   context: RunContext
@@ -30,10 +33,31 @@ interface TurnRequest {
 // The work folder sits in the main checkout, so its absolute paths led a model to read the
 // code there, outside the plan's own checkout, where the client refuses it.
 const CHECKOUT =
-  'The repository is checked out in the current directory: read its source files there, by relative path. Read the work files at the absolute paths given below.'
+  'The repository is checked out in the current directory: read its source files there, by relative path. Read the work files by their relative paths below.'
+
+export function planPrompt(
+  adapter: ClientAdapter,
+  slug: string,
+  tracker: boolean,
+  delegated: boolean,
+  idea: string,
+) {
+  const spec = specPath('.', slug)
+  return [
+    adapter.invoke('wl-plan', slug),
+    CHECKOUT,
+    `The plan already exists. Write only ${spec}. Run wl plan check ${slug}.`,
+    tracker
+      ? `Read ${join(dirname(spec), 'issue.md')}. Keep its acceptance criteria verbatim and use the recorded type and slug.`
+      : `Idea: ${idea}`,
+    delegated
+      ? `With no question, use wl plan approve ${slug} --by policy.`
+      : 'Stop before approval and ask for the person’s decision.',
+  ].join('\n')
+}
 
 export async function takeTurn(
-  { adapter, model, session, reply, seconds, step, policy, context }: TurnRequest,
+  { adapter, model, session, reply, seconds, step, policy, context, correction }: TurnRequest,
   io: Io,
 ) {
   const { root, work, store, run } = context
@@ -42,27 +66,23 @@ export async function takeTurn(
   const rootTree = work !== root ? workingTree(root) : undefined
   const before = readRun(store, run.id)
   const origin = before[0]
-  const spec = specPath(root, run.slug)
+  const spec = specPath(work, run.slug)
   const tracker = run.tracker ? join(dirname(spec), 'issue.md') : undefined
   const instruction =
     step === 'plan'
       ? [
-          adapter.invoke('wl-plan', run.slug),
-          CHECKOUT,
-          `The plan already exists. Write only ${spec}. Run wl plan check ${run.slug}.`,
-          tracker
-            ? `Read ${tracker}. Keep its acceptance criteria verbatim and use the recorded type and slug.`
-            : origin?.type === 'plan.started'
-              ? `Idea: ${origin.idea}`
-              : '',
-          policy.points.includes('spec') && run.tracker
-            ? `With no question, use wl plan approve ${run.slug} --by policy.`
-            : 'Stop before approval and ask for the person’s decision.',
+          planPrompt(
+            adapter,
+            run.slug,
+            Boolean(run.tracker),
+            Boolean(policy.points.includes('spec') && run.tracker),
+            origin?.type === 'plan.started' ? (origin.idea ?? '') : '',
+          ),
         ].join('\n')
       : step === 'build'
         ? [
             adapter.invoke('wl-build', run.slug),
-            `The build is in ${work}. Read the approved spec at ${spec}.`,
+            `Read the approved spec at ${relative(work, spec)} in the current checkout.`,
             'Complete this build only. Stop after the checked commit or if the person is needed.',
             run.approvals === 'spec-and-result' &&
             policy.points.includes('result') &&
@@ -88,16 +108,20 @@ export async function takeTurn(
   for (const known of Object.values(ADAPTERS))
     for (const variable of known.environment.sessionVariables) delete env[variable]
   const invocation = adapter.headless.start({
-    prompt: reply?.text ?? instruction,
+    prompt: correction
+      ? `${instruction}\nRun each wl command on its own.`
+      : (reply?.text ?? instruction),
+    skills: Object.keys(SKILLS),
     model,
     session: session?.id,
     writes,
     reads: [spec, ...(tracker ? [tracker] : [])],
     readDirs: (['user', 'project'] as const).map((scope) =>
-      adapter.skillsDir(scope, { home: env.HOME || homedir(), env, root, cwd: work }),
+      adapter.skillsDir(scope, { home: env.HOME || homedir(), env, root: work, cwd: work }),
     ),
     cwd: work,
   })
+  const restore = projectWorkFiles(context, step === 'plan')
   const result = await runTurn(
     adapter.id,
     invocation.args,
@@ -122,7 +146,7 @@ export async function takeTurn(
             .some(({ type }) => type === 'headless.refused'))
       )
     },
-  )
+  ).finally(restore)
   const observed = adapter.headless.trace(result.output)
   const native = observed.session || session?.id
   const ended = Date.now()
@@ -145,6 +169,7 @@ export async function takeTurn(
     at: new Date(started).toISOString(),
     seconds: Math.max(1, Math.ceil((ended - started) / 1000)),
     tokens,
+    inputTokens: inTurn?.find(({ role, usage }) => role === 'agent' && usage)?.usage?.input ?? null,
     recorded: records.filter(({ type }) => !type.startsWith('headless.')).map(({ type }) => type),
     ...(entry ? { session: entry } : {}),
   }
