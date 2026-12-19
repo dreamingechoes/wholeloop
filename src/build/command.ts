@@ -479,6 +479,7 @@ function reportStart(
     io.env,
     'build',
     readRunFile(store, run.id, 'spec.md') ?? run.slug,
+    changedRulePaths(checkout, run.base, run.commit),
   )
   const lessons = followLessons(listRuns(store, { repo: root }))
   const files = new Set(lessons.adopted.flatMap(({ file }) => (file ? [file] : [])))
