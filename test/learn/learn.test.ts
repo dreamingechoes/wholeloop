@@ -9,7 +9,7 @@ import { findRun } from '../../src/state/runs.js'
 import { appendEvent } from '../../src/state/store.js'
 import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
-import { tempDir, tempRepo } from '../helpers/temp.js'
+import { repeatFixture, tempDir, tempRepo } from '../helpers/temp.js'
 
 const MERGED = JSON.stringify({
   state: 'MERGED',
@@ -27,12 +27,22 @@ const WITH_SUCCESS = SPEC.replace(
 ## Checks`,
 )
 
-async function released(spec = WITH_SUCCESS) {
+async function prepareReleased(spec = WITH_SUCCESS) {
   const context = await committedBuild({ spec })
   expect(await run(['pr', SLUG], context.io())).toBe(0)
   expect(await run(['release', SLUG], context.io({ FAKE_GH_VIEW: MERGED }))).toBe(0)
   return { ...context, state: () => findRun(context.store, context.repo, SLUG) }
 }
+
+const reuseReleased = (spec: string) =>
+  repeatFixture(
+    () => prepareReleased(spec),
+    ({ repo, remote, store, gh }) => [repo, remote, store, gh.bin],
+  )
+const withSuccess = reuseReleased(WITH_SUCCESS)
+const withoutSuccess = reuseReleased(SPEC)
+const released = (spec = WITH_SUCCESS) =>
+  spec === WITH_SUCCESS ? withSuccess() : spec === SPEC ? withoutSuccess() : prepareReleased(spec)
 
 describe('the Success section', () => {
   it('is optional, and validated like the criteria when present', () => {

@@ -68,7 +68,7 @@ it('runs the review smoke, then answers reviewer changes and stops for questions
   )
   expect(failed?.type === 'pr.observed' && failed.observation.head).not.toBe(checked.commit)
   const grant = (points: string) =>
-    f.wl(
+    f.scripted(
       'policy',
       'grant',
       '--until',
@@ -87,7 +87,7 @@ it('runs the review smoke, then answers reviewer changes and stops for questions
       'titles.js,titles.test.js',
     )
   // A later review finding alone is enough. Here only the person's terminal authorizes rework.
-  grant('spec')
+  await grant('spec')
   const inline = (id: number, body: string) => ({
     id,
     body,

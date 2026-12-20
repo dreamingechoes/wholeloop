@@ -153,7 +153,11 @@ async function approved(settings: Record<string, unknown>) {
   // These tests read the build's settings on the person's checkout, as before worktrees (#157).
   writeFileSync(
     join(repo, '.wholeloop', 'config.json'),
-    JSON.stringify({ worktrees: 'off', ...settings }),
+    JSON.stringify({
+      worktrees: 'off',
+      checks: [{ name: 'test', command: 'node titles.test.js' }],
+      ...settings,
+    }),
   )
   sh(repo, 'git', ['add', '-A'])
   sh(repo, 'git', ['commit', '-qm', 'settings'])

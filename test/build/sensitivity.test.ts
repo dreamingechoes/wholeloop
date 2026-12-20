@@ -24,7 +24,7 @@ fs.appendFileSync(process.env.WL_TEST_TRIAL_LOG, JSON.stringify({cwd: process.cw
 const trial = !source.includes('.replace') && tests.includes('collapses spaces')
 if (trial && process.env.WL_TEST_TRIAL_MODE === 'unrelated') { console.log('✖ unrelated failure'); process.exit(1) }
 const quiet = trial && process.env.WL_TEST_TRIAL_MODE === 'quiet'
-const result = spawnSync(process.execPath, ['--test', 'titles.test.js'], {stdio: quiet ? 'ignore' : 'inherit'})
+const result = spawnSync(process.execPath, ['titles.test.js'], {stdio: quiet ? 'ignore' : 'inherit'})
 process.exitCode = result.status ?? 1
 `
 

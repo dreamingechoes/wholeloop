@@ -144,7 +144,7 @@ import(require('node:url').pathToFileURL(${JSON.stringify(cli)}).href).catch((er
     writeFileSync(
       join(project, '.wholeloop', 'config.json'),
       JSON.stringify({
-        checks: [{ name: 'test', command: 'node --test' }],
+        checks: [{ name: 'test', command: 'node titles.test.js' }],
       }),
     )
   }
@@ -159,6 +159,9 @@ import(require('node:url').pathToFileURL(${JSON.stringify(cli)}).href).catch((er
     clientStore:
       client === 'opencode' && !model ? 'isolated fixture database' : "person's configured store",
     wl,
+    async scripted(...args: string[]) {
+      return wl(...args)
+    },
     async command(args: string[]) {
       const result = await runTurn(process.execPath, [cli, ...args], project, env, 30 * 60 * 1000)
       return { output: result.output, code: result.code ?? 4 }

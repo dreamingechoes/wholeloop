@@ -34,19 +34,37 @@ export function repoRoot(cwd: string): string | null {
   }
 }
 
-/**
- * The repository's main checkout, also from inside a linked worktree such as a build's (#157):
- * work is recorded against the repository, whichever of its checkouts a command runs in.
- */
-export function mainRoot(cwd: string): string | null {
+/** Both roots come from one Git process in the ordinary case. Work is recorded against main. */
+export function repositoryRoots(cwd: string): { checkout: string; main: string } | null {
+  const roots = (checkout: string, common: string) => ({
+    checkout,
+    main: basename(common) === '.git' && dirname(common) !== checkout ? dirname(common) : checkout,
+  })
+  try {
+    const lines = git(cwd, [
+      'rev-parse',
+      '--path-format=absolute',
+      '--show-toplevel',
+      '--git-common-dir',
+    ]).split('\n')
+    if (lines.length === 2 && lines[0] && lines[1]) return roots(lines[0].trim(), lines[1].trim())
+  } catch {
+    // Older Git or an unusual path may need the separate queries below.
+  }
+  // Newlines inside a path make the combined result ambiguous. Preserve the individual reads
+  // and the fallback to the current checkout if Git cannot read its common directory.
   const top = repoRoot(cwd)
   if (!top) return null
   try {
-    const common = git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir'])
-    return basename(common) === '.git' && dirname(common) !== top ? dirname(common) : top
+    return roots(top, git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']))
   } catch {
-    return top
+    return { checkout: top, main: top }
   }
+}
+
+/** The main checkout, including when invoked from a linked worktree (#157). */
+export function mainRoot(cwd: string): string | null {
+  return repositoryRoots(cwd)?.main ?? null
 }
 
 /** Git's registered worktrees. NUL separators keep spaces and newlines in paths intact. */

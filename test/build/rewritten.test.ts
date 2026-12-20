@@ -7,19 +7,19 @@ import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
 import { SLUG, SPEC, titleTests } from '../helpers/flow.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
-import { run as sh, tempDir, tempRepo } from '../helpers/temp.js'
+import { repeatFixture, run as sh, tempDir, tempRepo } from '../helpers/temp.js'
 
 // The build copies titles.js to out.txt, committed before it was ignored, like a generated map
 // left tracked: the base build leaves it as committed, and the change makes the check rewrite it.
 const BASE = 'module.exports = (value) => value.trim()\n'
 const GENERATE = "require('node:fs').copyFileSync('titles.js', 'out.txt')"
 
-async function building() {
+async function prepareBuilding() {
   const repo = tempRepo({
     '.wholeloop/config.json': `${JSON.stringify({
       worktrees: 'off',
       checks: [
-        { name: 'test', command: 'npm test' },
+        { name: 'test', command: 'node titles.test.js' },
         { name: 'build', command: 'npm run build' },
       ],
     })}\n`,
@@ -56,6 +56,8 @@ async function building() {
   )
   return { repo, store, wl }
 }
+
+const building = repeatFixture(prepareBuilding, ({ repo, store }) => [repo, store])
 
 it('records the tree the checks left, names what they rewrote, and costs no attempt', async () => {
   const { repo, store, wl } = await building()

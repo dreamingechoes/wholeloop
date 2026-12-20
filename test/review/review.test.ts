@@ -39,7 +39,7 @@ it('pins number, URL and branch reviews, records findings and only posts on expl
     join(f.project, '.agents/skills/team-review/SKILL.md'),
     '---\nname: team-review\ndescription: Review pull requests for correctness.\n---\nCheck edge cases.\n',
   )
-  configureFactory(f)
+  await configureFactory(f)
   const base = f.head()
   f.git('switch', '-c', 'teammate-change')
   writeFileSync(

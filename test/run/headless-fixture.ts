@@ -12,11 +12,12 @@ const cli = resolve('dist/wl.mjs')
 
 function prepareFixture(approvals = 'spec') {
   const root = tempRepo({
-    'package.json': '{"scripts":{"test":"node --test"}}',
+    'package.json': '{"scripts":{"test":"node titles.test.js"}}',
     '.wholeloop/config.json': JSON.stringify({
       approvals,
       'run-client': 'opencode',
       'run-model': 'fixture/local',
+      checks: [{ name: 'test', command: 'node titles.test.js' }],
     }),
     'titles.js': 'module.exports = (value) => value.trim()\n',
     'titles.test.js': titleTests(),
@@ -37,7 +38,8 @@ function prepareFixture(approvals = 'spec') {
   writeFileSync(
     wl,
     `#!/usr/bin/env node
-process.exitCode = require('node:child_process').spawnSync(process.execPath, [${JSON.stringify(cli)}, ...process.argv.slice(2)], {stdio:'inherit'}).status ?? 4
+process.argv[1] = ${JSON.stringify(cli)}
+import(require('node:url').pathToFileURL(${JSON.stringify(cli)}).href).catch(error => { console.error(error); process.exitCode = 4 })
 `,
     { mode: 0o755 },
   )

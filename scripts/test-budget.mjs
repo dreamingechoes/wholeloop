@@ -22,6 +22,7 @@ export function fileBudget(report, root, enforce) {
         ({ name, duration }) =>
           `Test file ${name} took ${seconds(duration)}, over 20s. Split it into smaller scenario files.`,
       ),
+      `Total test file time: ${seconds(files.reduce((sum, file) => sum + file.duration, 0))}`,
       'Five slowest test files:',
       ...files.slice(0, 5).map(({ name, duration }) => `  ${seconds(duration)} ${name}`),
     ],

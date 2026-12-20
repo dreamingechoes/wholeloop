@@ -7,11 +7,14 @@ import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { SLUG, SPEC, titleTests } from '../helpers/flow.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
-import { IN_CHECKOUT, run as sh, tempDir, tempRepo } from '../helpers/temp.js'
+import { repeatFixture, run as sh, tempDir, tempRepo } from '../helpers/temp.js'
 
-async function building() {
+async function prepareBuilding() {
   const repo = tempRepo({
-    ...IN_CHECKOUT,
+    '.wholeloop/config.json': JSON.stringify({
+      worktrees: 'off',
+      checks: [{ name: 'test', command: 'node titles.test.js' }],
+    }),
     'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
     'titles.js': "module.exports = (value) => value.trim().replace(/ +/g, ' ')\n",
     'titles.test.js': titleTests(
@@ -38,8 +41,10 @@ async function building() {
   )
   expect((await wl('plan', 'approve', SLUG)).code).toBe(0)
   expect((await wl('build', 'start', SLUG)).code).toBe(0)
-  return { repo, wl }
+  return { repo, store, wl }
 }
+
+const building = repeatFixture(prepareBuilding, ({ repo, store }) => [repo, store])
 
 it('removes tracked and untracked files, or untracks one with --keep', async () => {
   const { repo, wl } = await building()

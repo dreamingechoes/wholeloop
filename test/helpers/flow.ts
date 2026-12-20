@@ -1,10 +1,18 @@
 // A repository with a committed wholeloop build, for tests of what comes after the build.
-import { chmodSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
-import { delimiter, join } from 'node:path'
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { basename, delimiter, join } from 'node:path'
 import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
+import {
+  appendEvent,
+  listRunIds,
+  readRepos,
+  readRun,
+  registerRepo,
+  setEventSession,
+} from '../../src/state/store.js'
 import { isolatedClientEnv, memoryIo } from './io.js'
-import { repeatFixture, run as sh, tempDir, tempRepo } from './temp.js'
+import { publishSeed, repeatFixture, run as sh, tempDir, tempRepo } from './temp.js'
 
 export const SLUG = 'collapse-spaces-in-titles'
 export const SPEC = `---
@@ -118,6 +126,45 @@ process.exit(2)
   return { bin, log }
 }
 
+function buildIo(repo: string, store: string, gh: ReturnType<typeof fakeGh>) {
+  const env = isolatedClientEnv()
+  env.WHOLELOOP_HOME = store
+  env.PATH = `${gh.bin}${delimiter}${env.PATH}`
+  return (extra: NodeJS.ProcessEnv = {}) => memoryIo(repo, { ...env, ...extra })
+}
+
+// The ordinary committed fixture has no worktree or user-specific bindings. Copy its actual Git
+// objects and approved evidence into independent directories; relocate the repository through the
+// store API so each case keeps its own index, local origin, event log and host fixture.
+function cloneCommittedBuild(seed: string) {
+  const repo = tempDir('wl-repo-')
+  const remote = join(tempDir('wl-remote-'), 'origin.git')
+  const store = tempDir()
+  const gh = fakeGh()
+  const copy = (from: string, to: string) =>
+    cpSync(from, to, { recursive: true, verbatimSymlinks: true })
+  copy(join(seed, 'repo'), repo)
+  copy(join(seed, 'origin'), remote)
+  sh(repo, 'git', ['remote', 'set-url', 'origin', remote])
+  const source = join(seed, 'store')
+  const previous = readRepos(source)[0]
+  registerRepo(store, repo, remote, previous ? new Date(previous.lastUsed) : undefined)
+  const runFiles = join(source, 'runs')
+  cpSync(runFiles, join(store, 'runs'), {
+    recursive: true,
+    verbatimSymlinks: true,
+    filter: (path) => basename(path) !== 'events.jsonl',
+  })
+  setEventSession(null)
+  for (const id of listRunIds(source)) {
+    for (const { schema: _schema, at, run: _run, repo: _repo, ...event } of readRun(source, id)) {
+      appendEvent(store, id, repo, event, new Date(at))
+    }
+  }
+  if (existsSync(join(seed, 'gh.log'))) copyFileSync(join(seed, 'gh.log'), gh.log)
+  return { repo, remote, store, gh, io: buildIo(repo, store, gh) }
+}
+
 export async function committedBuild(
   options: {
     issue?: number
@@ -128,6 +175,12 @@ export async function committedBuild(
     files?: Record<string, string>
   } = {},
 ) {
+  const shared = process.env.WL_TEST_REPO_SEEDS
+  const standard =
+    Object.keys(options).every((key) => key === 'spec') &&
+    (options.spec === undefined || options.spec === SPEC)
+  const seed = shared && standard ? join(shared, 'committed-build') : undefined
+  if (seed && existsSync(seed)) return cloneCommittedBuild(seed)
   // These cases begin after a real check. The package-manager detection tests have their own
   // fixtures, so this one declares the single test file and runs it directly.
   const config = {
@@ -149,10 +202,7 @@ export async function committedBuild(
   sh(repo, 'git', ['remote', 'add', 'origin', remote])
   const store = tempDir()
   const gh = fakeGh()
-  const env = isolatedClientEnv()
-  env.WHOLELOOP_HOME = store
-  env.PATH = `${gh.bin}${delimiter}${env.PATH}`
-  const io = (extra: NodeJS.ProcessEnv = {}) => memoryIo(repo, { ...env, ...extra })
+  const io = buildIo(repo, store, gh)
   const issue = options.issue ? ['--issue', String(options.issue)] : []
   await run(['plan', 'start', SLUG, '--type', 'fix', ...issue, 'Collapse spaces in titles'], io())
   writeFileSync(specPath(repo, SLUG), options.spec ?? SPEC)
@@ -176,6 +226,15 @@ export async function committedBuild(
     io(),
   )
   if (committed !== 0) throw new Error('fixture build did not commit')
+  if (seed)
+    publishSeed(seed, (candidate) => {
+      const copy = (from: string, name: string) =>
+        cpSync(from, join(candidate, name), { recursive: true, verbatimSymlinks: true })
+      copy(repo, 'repo')
+      copy(remote, 'origin')
+      copy(store, 'store')
+      if (existsSync(gh.log)) copyFileSync(gh.log, join(candidate, 'gh.log'))
+    })
   return { repo, remote, store, gh, io }
 }
 

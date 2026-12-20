@@ -15,10 +15,10 @@ it.each(['requested', 'revoked', 'expired', 'changed'] as const)(
   'closes intake when %s while reading the queue',
   async (kind) => {
     const f = fixture()
-    const file = configureFactory(f)
+    const file = await configureFactory(f)
     const active = join(f.project, '..', 'queue-active')
     f.env.WL_SMOKE_TASK_SIGNAL = active
-    f.wl('policy', 'grant', '--points', 'spec')
+    await f.scripted('policy', 'grant', '--points', 'spec')
     const completion = f.command(['factory', '--client', 'opencode', '--json'])
     const until = Date.now() + 4000
     while (!existsSync(active) && Date.now() < until)
@@ -50,8 +50,8 @@ it.each([
   { flag: '--hours', value: String(2 / 3600), tokens: 1, seconds: 2, reason: '2s time' },
 ])('stops intake at the daily $reason limit', async ({ flag, value, tokens, seconds, reason }) => {
   const f = fixture()
-  configureFactory(f)
-  f.wl('policy', 'grant', '--points', 'spec', flag, value)
+  await configureFactory(f)
+  await f.scripted('policy', 'grant', '--points', 'spec', flag, value)
   const id = 'previous-work-fixture'
   appendEvent(f.store, id, f.project, {
     type: 'plan.started',

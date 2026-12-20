@@ -1,5 +1,6 @@
 // Keeps the test run inside the one-minute gate: plain Node environment, no watch.
 import { readFileSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import { defineConfig } from 'vitest/config'
 import { readRecipes } from './scripts/recipes.mjs'
 import { readSkills } from './scripts/skills.mjs'
@@ -15,6 +16,8 @@ export default defineConfig({
   test: {
     include: ['test/**/*.test.ts'],
     environment: 'node',
+    // Native fixture subprocesses compete with test workers for the same cores.
+    maxWorkers: Math.min(availableParallelism(), 8),
     globalSetup: ['test/helpers/setup-build.ts'],
     env: {
       // Fixtures copy entire git directories. Background maintenance can change a lock or object

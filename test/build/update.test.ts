@@ -5,10 +5,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { findRun } from '../../src/state/runs.js'
-import { repeatCommittedBuild, SLUG } from '../helpers/flow.js'
-import { run as sh, tempDir } from '../helpers/temp.js'
-
-const freshBuild = repeatCommittedBuild()
+import { committedBuild, SLUG } from '../helpers/flow.js'
+import { repeatFixture, run as sh, tempDir } from '../helpers/temp.js'
 
 const BRANCH = `fix/${SLUG}`
 const OPEN = JSON.stringify([
@@ -16,13 +14,20 @@ const OPEN = JSON.stringify([
 ])
 const BUILT = "module.exports = (value) => value.trim().replace(/ +/g, ' ')\n"
 
-async function inReview() {
-  const context = await freshBuild()
+async function prepareInReview() {
+  const context = await committedBuild()
   const { repo, store, io } = context
   sh(repo, 'git', ['push', '--quiet', 'origin', 'main'])
   expect(await run(['pr', SLUG], io())).toBe(0)
   return { ...context, state: () => findRun(store, repo, SLUG) }
 }
+
+const inReview = repeatFixture(prepareInReview, ({ repo, remote, store, gh }) => [
+  repo,
+  remote,
+  store,
+  gh.bin,
+])
 
 /** Another change merged into origin's main after the build branched, made in a clone. */
 function mergedElsewhere(remote: string, file: string, content: string): string {

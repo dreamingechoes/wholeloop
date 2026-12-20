@@ -68,6 +68,7 @@ if (args[0] === 'vitest') {
       encoding: 'utf8',
     })
     const text = result.stdout.trim()
+    expect(text).toContain(`Total test file time: ${((duration + 4985) / 1000).toFixed(3)}s`)
     expect(text).toContain(
       `Five slowest test files:\n  ${(duration / 1000).toFixed(3)}s test/slow.test.ts`,
     )

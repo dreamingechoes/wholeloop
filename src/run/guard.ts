@@ -8,7 +8,7 @@ import type { headlessStep } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { activePolicy, applyBudget, ask, HEADLESS } from '../policy/policy.js'
 import { ancestorNames } from '../shared/ancestry.js'
-import { mainRoot, repoRoot } from '../shared/git.js'
+import { repositoryRoots } from '../shared/git.js'
 import { personSpoke } from '../shared/heard.js'
 import type { RunEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
@@ -40,13 +40,14 @@ export function ownTerminal(env: NodeJS.ProcessEnv) {
 function scopedRun(io: Io) {
   const id = io.env[HEADLESS]
   if (!id || !/^[a-z0-9-]+$/.test(id)) return null
-  const root = mainRoot(io.cwd)
-  if (!root) return null
+  const roots = repositoryRoots(io.cwd)
+  if (!roots) return null
+  const { main: root, checkout } = roots
   const store = storeRoot(io.env)
   const events = readRun(store, id)
   const run = projectRun(events)
   if (run?.repo !== root || !run.headless || run.headless.stop) return null
-  return { root, store, id, events, run }
+  return { root, checkout, store, id, events, run }
 }
 
 export function guardHeadless(command: string, args: string[], io: Io) {
@@ -54,7 +55,7 @@ export function guardHeadless(command: string, args: string[], io: Io) {
   const scope = scopedRun(io) ?? ask('There is no active headless turn for this repository.')
   const [sub, target, ...options] = args
   const step = io.env[STEP]
-  const { root, store, run, events } = scope
+  const { root, checkout, store, run, events } = scope
   if (
     events
       .slice(events.map(({ type }) => type).lastIndexOf('headless.started'))
@@ -77,7 +78,7 @@ export function guardHeadless(command: string, args: string[], io: Io) {
   const pr = step === 'pull request' && command === 'pr' && sub === run.slug
   if (!plan && !build && !pr) return ask('This command is outside the recorded headless step.')
   const assigned = plan ? run.planningWorktree : run.worktree
-  if (assigned && repoRoot(io.cwd) !== join(root, assigned))
+  if (assigned && checkout !== join(root, assigned))
     return ask('Continue the headless step from its recorded worktree.')
   const grant = activePolicy(store, root)
   const capped = (value: string | undefined, limit: number) => {

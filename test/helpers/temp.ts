@@ -1,6 +1,16 @@
 // Real temporary directories and git repositories for tests, cleaned up after each test file.
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll } from 'vitest'
@@ -40,8 +50,11 @@ const repoSeeds = new Map<string, string>()
 export function tempRepo(files: Record<string, string> = { 'README.md': '# fixture\n' }): string {
   const dir = tempDir('wl-repo-')
   const key = JSON.stringify(Object.entries(files).sort(([a], [b]) => a.localeCompare(b)))
-  const seed = repoSeeds.get(key)
-  if (seed) {
+  const shared = process.env.WL_TEST_REPO_SEEDS
+  const seed = shared
+    ? join(shared, createHash('sha256').update(key).digest('hex'))
+    : repoSeeds.get(key)
+  if (seed && existsSync(seed)) {
     cpSync(seed, dir, { recursive: true, verbatimSymlinks: true })
     return dir
   }
@@ -52,10 +65,31 @@ export function tempRepo(files: Record<string, string> = { 'README.md': '# fixtu
   }
   run(dir, 'git', ['add', '-A'])
   run(dir, 'git', ['commit', '--quiet', '-m', 'initial'])
-  const backup = tempDir('wl-seed-')
-  cpSync(dir, backup, { recursive: true, verbatimSymlinks: true })
-  repoSeeds.set(key, backup)
+  if (shared && seed) {
+    publishSeed(seed, (candidate) =>
+      cpSync(dir, candidate, { recursive: true, verbatimSymlinks: true }),
+    )
+  } else {
+    const backup = tempDir('wl-seed-')
+    cpSync(dir, backup, { recursive: true, verbatimSymlinks: true })
+    repoSeeds.set(key, backup)
+  }
   return dir
+}
+
+/** Publish only a complete fixture. A concurrent worker can win the same immutable seed. */
+export function publishSeed(seed: string, prepare: (candidate: string) => void): void {
+  const candidate = mkdtempSync(join(dirname(seed), 'pending-'))
+  try {
+    prepare(candidate)
+    try {
+      renameSync(candidate, seed)
+    } catch (error) {
+      if (!existsSync(seed)) throw error
+    }
+  } finally {
+    rmSync(candidate, { recursive: true, force: true })
+  }
 }
 
 /** Restore a fixture's checkout and records at the same paths before each serial case. */

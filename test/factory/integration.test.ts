@@ -13,7 +13,7 @@ const replies = (f: ReturnType<typeof fixture>) =>
 it.concurrent('fast-forwards the reviewed integration branch and unblocks its dependent slice', async () => {
   const f = fixture()
   const root = f.project
-  const queue = configureFactory(f, [
+  const queue = await configureFactory(f, [
     {
       ...firstTask,
       body: `Initiative: title-cleanup\nSlice: tidy-title-spaces\n${firstTask.body}`,
@@ -40,7 +40,7 @@ it.concurrent('fast-forwards the reviewed integration branch and unblocks its de
       { slug: 'default-empty-title', type: 'fix', delivers: 'Normalize empty titles' },
     ],
   })
-  f.wl(
+  await f.scripted(
     'policy',
     'grant',
     '--until',
@@ -61,7 +61,7 @@ it.concurrent('fast-forwards the reviewed integration branch and unblocks its de
       endpoint: 'draft',
     }),
   )
-  f.wl('policy', 'review', 'tidy-title-spaces')
+  await f.scripted('policy', 'review', 'tidy-title-spaces')
   const merged = await f.command(args)
   expect(merged.code, merged.output).toBe(0)
   expect(JSON.parse(merged.output).items).toContainEqual(

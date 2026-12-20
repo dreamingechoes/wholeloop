@@ -25,6 +25,10 @@ process.exit(child.status ?? 1)
     { mode: 0o755 },
   )
   expect((await f.invoke(['config', 'bind', 'run.project', 'command', wrapper])).code).toBe(0)
+  // Keep the package-manager check in this scenario: the wrapper's command log is part of the proof.
+  expect((await f.invoke(['config', 'add-check', 'test', 'npm run test', '--replace'])).code).toBe(
+    0,
+  )
   expect((await f.invoke(['config', 'set', 'setup', 'printf setup'])).code).toBe(0)
   expect((await f.invoke(['config', 'set', 'format', 'printf format'])).code).toBe(0)
   mkdirSync(join(f.root, '.github'), { recursive: true })
