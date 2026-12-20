@@ -339,6 +339,18 @@ such as a build that writes generated output, is named with what it changed, and
 leaves counts as checked, so it never costs another attempt. A file it rewrites that is in
 `.gitignore` but still tracked is pointed out, since removing it from the index stops this.
 
+For a `fix` or `feat` with passing checks and criteria, wl tries each named test attributable to
+a changed test file on the build's recorded base commit. It applies only the files matched by
+`test-paths` in a disposable detached worktree, prepares what the base declares and runs the
+same check that reported the test. The build and the person's checkout stay untouched. Each
+trial records the test result with and without the change; the pull request includes that proof
+next to the criterion. A test that also passes on the base fails its criterion with
+`test-sensitivity` set to `required`, consuming the same attempt, so the build must exercise
+what changed. With `reported` it can commit and names the insensitive test. `off` skips the
+trial. Other work types, such as a refactor, also skip the trial. A missing or ambiguous test
+file, unreadable check output or a base failure unrelated to the test is reported as not tried.
+`wl config detect` proposes test file patterns visible in the repository.
+
 If the spec needs correcting before the build's first commit, the person approves the change
 and `wl plan approve <slug>` records it without stopping the build or resetting its attempts.
 Run `wl check --for <slug>` again to check the new criteria before committing.
@@ -702,6 +714,8 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `setup` | `detect` | The command that installs what the checks need in a new worktree. `detect` uses the lockfile's, `none` runs nothing |
 | `format` | `detect` | The command `wl check --for` runs before the checks, so a commit hook has nothing left to reformat: `detect` uses the package `format` script, `none` runs nothing. It lists the files it changed; `wl doctor` shows it |
 | `worktree-links` | `none` | Ignored files to link, never copy, into a new worktree, such as `.env`, separated by spaces. Only paths git ignores are linked |
+| `test-paths` | `**/test/**,**/tests/**,**/__tests__/**,**/*.test.*,**/*.spec.*` | Comma-separated repository-relative test file glob patterns for sensitivity trials |
+| `test-sensitivity` | `required` | `required` fails a criterion whose test passes on the base; `reported` records it without failing the attempt; `off` skips the trial |
 | `chain` | `on` | Whether the loop goes on in the same turn between decisions. A slice approval leads to its build, an initiative approval or revision to a ready slice or rollout, and a pending deployment to `wl learn`, which waits for it. `off` leaves the next command with the person |
 | `site` | Unset | The production HTTP or HTTPS origin to replace when rehearsing Success checks |
 | `preview-header` | `none` | `"<Header-Name>:<ENV_VAR>"`: the header a rehearsal adds to reach a protected preview, its value read from that variable. `wl doctor` says whether the variable is set |

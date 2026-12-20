@@ -70,7 +70,7 @@ describe('wl pr', () => {
       /^Titles never contain repeated spaces\.\n\n## Changes\n- `titles\.js`: modified/,
     )
     expect(body).toContain(
-      "## Acceptance criteria\n### Verified by wl\n- [x] 'a  b' becomes 'a b' — test \"collapses spaces\" passed in test\n\n## Checks",
+      '## Acceptance criteria\n### Verified by wl\n- [x] \'a  b\' becomes \'a b\' — test "collapses spaces" passed in test; test "collapses spaces" fails without the change, passes with it\n\n## Checks',
     )
     expect(body).toContain('| test | passed |')
     expect(body).toContain('Passed on attempt 1 of 3.')
@@ -145,7 +145,7 @@ describe('wl pr', () => {
         'Passed on attempt 1 of 3. The base passed the same checks before the change.',
         '',
         '### Verified by wl',
-        "- [x] 'a  b' becomes 'a b' — test \"collapses spaces\" passed in test",
+        '- [x] \'a  b\' becomes \'a b\' — test "collapses spaces" passed in test; test "collapses spaces" fails without the change, passes with it',
         '',
         '### For the reviewer',
         '- [ ] Titles fit the list — for the person',

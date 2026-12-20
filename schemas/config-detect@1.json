@@ -99,6 +99,12 @@
         "required": ["name", "source", "loaded", "valid"],
         "additionalProperties": false
       }
+    },
+    "testPaths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     }
   },
   "required": ["schema", "mcp", "cli", "dependencies", "proposals"],

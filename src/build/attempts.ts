@@ -25,6 +25,7 @@ import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { loadRun } from './context.js'
 import { formatCriteria, verifyCriteria } from './criteria.js'
+import { verifySensitivity } from './sensitivity.js'
 import { verifyUsedSettings } from './settings-choice.js'
 import { prepareBuildSetup } from './setup.js'
 import { workingTree } from './tree.js'
@@ -167,15 +168,22 @@ export async function checkForBuild(
   const tree = workingTree(work)
   const report = await runRepositoryChecks(work, flags, io)
   // The approved spec as wl recorded it, never the copy in the work folder the agent can edit.
-  const criteria = await verifyCriteria(readRunFile(store, run.id, 'spec.md') ?? '', report, {
-    cwd: work,
-    env: io.env,
-    timeoutMs: checkTimeoutMs(detectOrRefuse(work), flags),
-  })
-  const passed = report.passed && !criteria.some((criterion) => criterion.status === 'failed')
-  const attempt = run.attempts + 1
+  const spec = readRunFile(store, run.id, 'spec.md') ?? ''
+  const options = { cwd: work, env: io.env, timeoutMs: checkTimeoutMs(detectOrRefuse(work), flags) }
+  const verified = await verifyCriteria(spec, report, options)
   const after = workingTree(work)
   const rewritten = after === tree ? null : rewrittenFiles(work, tree, after)
+  const criteria = await verifySensitivity(
+    context,
+    spec,
+    after,
+    report,
+    verified,
+    options,
+    rewritten?.files ?? [],
+  )
+  const passed = report.passed && !criteria.some((criterion) => criterion.status === 'failed')
+  const attempt = run.attempts + 1
   appendEvent(store, run.id, root, {
     type: 'check.recorded',
     attempt,

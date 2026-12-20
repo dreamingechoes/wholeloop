@@ -46,6 +46,12 @@ runs the project's checks, and asks for approval where your settings require it.
 check records the exact tree that can be committed. Once the draft pull request opens, review
 it with the review skill in a fresh session and decide when to merge.
 
+For fixes and features, a test-backed criterion is tried on the base commit in a disposable
+worktree with only the changed test files. The default `test-sensitivity` setting requires a
+test that passes with the change to fail or otherwise fail to pass without it. The recorded
+evidence appears in the pull request. Use `reported` to report without blocking an insensitive
+test, or `off` to skip the trial.
+
 The same review skill accepts a teammate’s pull request number, URL or branch. `wl review start`
 pins the change and records findings locally; the person chooses whether to post them. For a
 wholeloop draft, `wl pr <slug> --status` records CI and reviewer feedback. `wl run <slug>` can

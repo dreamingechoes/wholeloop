@@ -27,9 +27,27 @@ export const baseline = object({
   checks: array(baselineCheck),
 })
 export const criterionStatus = oneOf('passed', 'failed', 'not run', 'unverified', 'person')
-export const criterionResult = object({ text: string, status: criterionStatus, evidence: string })
+export const sensitivityResult = object({
+  test: string,
+  check: optional(string),
+  status: oneOf('sensitive', 'insensitive', 'not tried'),
+  base: optional(oneOf('passed', 'failed', 'skipped', 'not reported')),
+  change: optional(literal('passed')),
+  reason: optional(string),
+})
+export const criterionResult = object({
+  text: string,
+  status: criterionStatus,
+  evidence: string,
+  sensitivity: optional(array(sensitivityResult)),
+})
 // Rehearsals have always kept the originating line, so the PR can cite the approved spec.
-export const rehearsalResult = object({ ...criterionResult.properties, line: optional(string) })
+export const rehearsalResult = object({
+  text: string,
+  status: criterionStatus,
+  evidence: string,
+  line: optional(string),
+})
 export const deployment = object({
   commit: string,
   state: oneOf('unknown', 'failed', 'absent', 'pending', 'completed'),

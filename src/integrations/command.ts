@@ -1,6 +1,7 @@
 // Apply is an explicit write. Detect and doctor only describe candidates and what revealed them.
 import { requireCheckout } from '../check/command.js'
 import { CONFIG_PATH, readConfig, writeConfig } from '../check/config.js'
+import { detectTestPaths } from '../check/test-paths.js'
 import { parse } from '../cli/args.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
@@ -73,7 +74,8 @@ export function detectRecipeCommand(args: string[], io: Io): number {
   const root = requireCheckout(io.cwd)
   const ctx = { ...adapterContext(io), root }
   const detected = detectRecipes(ctx, resolveBindings(root, storeRoot(io.env)))
-  if (values.json) printJson(io, 'wholeloop/config-detect@1', detected)
+  const testPaths = detectTestPaths(root)
+  if (values.json) printJson(io, 'wholeloop/config-detect@1', { ...detected, testPaths })
   else
     io.out(
       [
@@ -81,6 +83,11 @@ export function detectRecipeCommand(args: string[], io: Io): number {
         ...detected.mcp.map(({ client, server }) => `${client} MCP ${server}`),
         ...detected.cli.map((cli) => `${cli} on PATH`),
         ...detected.dependencies.map(({ name, file }) => `${name} in ${file}`),
+        ...(testPaths.length
+          ? [
+              `Test paths: ${testPaths.join(', ')}. Use wl config set test-paths "${testPaths.join(',')}" to adopt them.`,
+            ]
+          : []),
         ...(detected.proposals.length
           ? detected.proposals.map(proposalLine)
           : ['No recipe matches an unbound point.']),

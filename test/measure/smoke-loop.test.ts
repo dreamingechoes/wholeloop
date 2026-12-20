@@ -51,6 +51,9 @@ it(
     expect(report).toContain('Cost from `wl cost`')
     expect(report).toContain("Model: test-model. Client store: person's configured store.")
     expect(report).toContain('The approved plan has no rollout.')
+    expect(report).toContain(
+      'test "collapses repeated spaces" fails without the change, passes with it',
+    )
     expect(report).toContain('Next: read the rollout section of the approved plan.')
     expect(report).toContain('### Rehearse Success')
     expect(report).toContain('Preview rehearsal: not applicable.')

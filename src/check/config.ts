@@ -91,6 +91,10 @@ export const WORKTREES = ['on', 'off'] as const
 export const VERIFY = ['criteria', 'standard', 'thorough'] as const
 export type Verify = (typeof VERIFY)[number]
 
+export const TEST_SENSITIVITY = ['required', 'reported', 'off'] as const
+export type TestSensitivity = (typeof TEST_SENSITIVITY)[number]
+export const DEFAULT_TEST_PATHS = '**/test/**,**/tests/**,**/__tests__/**,**/*.test.*,**/*.spec.*'
+
 type Parsed = { value: string | number } | { problem: string }
 
 /**
@@ -275,6 +279,28 @@ export const SETTINGS = {
       return { value: paths.join(' ') }
     },
   },
+  'test-paths': {
+    default: DEFAULT_TEST_PATHS,
+    help: 'comma-separated repository-relative test file glob patterns',
+    parse: (value: string): Parsed => {
+      const patterns = value.split(',').map((pattern) => pattern.trim())
+      if (
+        patterns.some(
+          (pattern) => !pattern || isAbsolute(pattern) || pattern.split(/[\\/]/).includes('..'),
+        )
+      )
+        return { problem: 'test-paths needs comma-separated glob patterns inside the repository.' }
+      return { value: patterns.join(',') }
+    },
+  },
+  'test-sensitivity': {
+    default: 'required' as TestSensitivity,
+    help: `one of ${TEST_SENSITIVITY.join(', ')}`,
+    parse: (value: string): Parsed =>
+      (TEST_SENSITIVITY as readonly string[]).includes(value)
+        ? { value }
+        : { problem: `test-sensitivity must be one of ${TEST_SENSITIVITY.join(', ')}.` },
+  },
 } as const
 export type SettingKey = keyof typeof SETTINGS
 export const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[]
@@ -315,6 +341,17 @@ export function approvalsLevel(config: Config | null): Approvals {
 /** How far the agent verifies beyond wl, as the repository set it, or the default. */
 export function verifyLevel(config: Config | null): Verify {
   return settingValues(config).find((setting) => setting.key === 'verify')?.value as Verify
+}
+
+export function testPaths(config: Config | null): string[] {
+  return String(settingValues(config).find((setting) => setting.key === 'test-paths')?.value).split(
+    ',',
+  )
+}
+
+export function testSensitivity(config: Config | null): TestSensitivity {
+  return settingValues(config).find((setting) => setting.key === 'test-sensitivity')
+    ?.value as TestSensitivity
 }
 
 /**
