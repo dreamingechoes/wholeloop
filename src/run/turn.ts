@@ -10,7 +10,7 @@ import type { headlessTurn } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { measure } from '../cost/steps.js'
 import type { ClientAdapter } from '../install/adapter.js'
-import { SKILLS, skillReadDirs } from '../install/skills.js'
+import { SKILLS, skillReadDirs, skillTraceRoots } from '../install/skills.js'
 import { specPath } from '../plan/workspace.js'
 import { approvalRestriction, ask, HEADLESS, type Policy } from '../policy/policy.js'
 import { feedbackBrief } from '../pr/status.js'
@@ -142,6 +142,11 @@ export async function takeTurn(
   const env = { ...io.env }
   for (const known of Object.values(ADAPTERS))
     for (const variable of known.environment.sessionVariables) delete env[variable]
+  const clientContext = { home: env.HOME || homedir(), env, root, cwd: work }
+  const traceContext = {
+    cwd: work,
+    roots: [root, store, ...skillTraceRoots(adapter, clientContext)],
+  }
   const invocation = adapter.headless.start({
     prompt: correction
       ? `${instruction}\nRun each wl command on its own.`
@@ -151,7 +156,7 @@ export async function takeTurn(
     session: session?.id,
     writes,
     reads: [spec, ...(tracker ? [tracker] : []), ...(feedback ? [feedback] : [])],
-    readDirs: skillReadDirs(adapter, { home: env.HOME || homedir(), env, root, cwd: work }),
+    readDirs: skillReadDirs(adapter, clientContext),
     cwd: work,
   })
   const restore = projectWorkFiles(context, step === 'plan')
@@ -170,7 +175,7 @@ export async function takeTurn(
     },
     Math.max(1, seconds * 1000),
     (line) => {
-      const observed = adapter.headless.trace(line)
+      const observed = adapter.headless.trace(line, traceContext)
       return (
         observed.commands.some(({ refused }) => refused) ||
         (observed.commands.some(({ command }) => command.startsWith('wl ')) &&
@@ -180,7 +185,7 @@ export async function takeTurn(
       )
     },
   ).finally(restore)
-  const observed = adapter.headless.trace(result.output)
+  const observed = adapter.headless.trace(result.output, traceContext)
   const native = observed.session || session?.id
   const ended = Date.now()
   const records = readRun(store, run.id).slice(before.length)

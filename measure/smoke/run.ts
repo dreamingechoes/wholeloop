@@ -6,14 +6,16 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { ADAPTERS } from '../../adapters/index.js'
 import { sensitivityEvidence } from '../../src/build/sensitivity.js'
 import type { JsonOutput } from '../../src/contracts/output.js'
+import { skillTraceRoots } from '../../src/install/skills.js'
 import { runTurn } from '../../src/shared/headless.js'
 import { readRun } from '../../src/state/store.js'
 import { standaloneRun } from './autonomy.js'
@@ -66,7 +68,8 @@ export async function main(argv: string[]): Promise<number> {
     console.error(`Use ${USAGE}.`)
     return 2
   }
-  const work = mkdtempSync(join(tmpdir(), 'wl-smoke-'))
+  // The installed skill path and the external-directory allow rule must use the same path.
+  const work = realpathSync(mkdtempSync(join(tmpdir(), 'wl-smoke-')))
   const out = resolve(values.out ?? join(work, 'report'))
   const steps: Step[] = []
   let cost: Cost | undefined
@@ -234,7 +237,17 @@ function sessionTurns(
       ...invocation.env,
       WL_SMOKE_COMMAND_LOG: log,
     })
-    const observed = adapter.headless.trace(result.output)
+    const observed = adapter.headless.trace(result.output, {
+      cwd: fixture.project,
+      roots: [
+        fixture.store,
+        ...skillTraceRoots(adapter, {
+          home: fixture.env.HOME || homedir(),
+          env: fixture.env,
+          root: fixture.project,
+        }),
+      ],
+    })
     const state = fixture.status(slug)
     const attempt = state?.lastCheck
     const attemptKey = attempt && `${state.id}:${attempt.attempt}`
@@ -385,7 +398,7 @@ const inline = (value: string) =>
     .replace(/(Bearer\s+|[?&](?:token|key)=)\S+/gi, '$1<hidden>')
     .replaceAll(/[\r\n]/g, ' ')
     .replaceAll('`', "'")
-    .replace(/(?:\/private)?\/(?:tmp|var|Users|home)\/[^\s"']+/g, '<fixture path>')
+    .replace(/(?<![\w./])(?:\/private)?\/(?:tmp|var|Users|home)\/[^\s"']+/g, '<fixture path>')
 
 export function report(
   scenario: string,

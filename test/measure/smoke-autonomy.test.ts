@@ -1,4 +1,11 @@
-import { chmodSync, copyFileSync, existsSync } from 'node:fs'
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  readFileSync,
+  realpathSync,
+  symlinkSync,
+} from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { standaloneRun } from '../../measure/smoke/autonomy.js'
@@ -23,4 +30,28 @@ it('drives the standalone policy scenario through the shared native turns', asyn
   expect(fixture.status()?.headless?.stop).toMatchObject({ reason: 'endpoint' })
   expect(fixture.pullRequest().isDraft).toBe(true)
   expect(steps[0]?.phase).toBe('draft')
+})
+
+it('installs the guide at the same canonical directory the smoke permits', () => {
+  const real = tempDir()
+  const alias = join(tempDir(), 'alias')
+  symlinkSync(real, alias, 'dir')
+  const fixture = prepareFixture(
+    process.cwd(),
+    alias,
+    'opencode',
+    undefined,
+    join(process.cwd(), 'dist', 'wl.mjs'),
+  )
+  const skill = join(fixture.env.OPENCODE_CONFIG_DIR ?? '', 'skills')
+  const guide = join(skill, 'wl-plan', 'references', 'spec-guide.md')
+  expect(guide).toBe(realpathSync(guide))
+  expect(readFileSync(guide, 'utf8')).toContain('checked by test')
+  const config = JSON.parse(readFileSync(fixture.env.OPENCODE_CONFIG ?? '', 'utf8'))
+  expect(
+    config.permissions.filter(({ action }: { action: string }) => action === 'external_directory'),
+  ).toEqual([
+    { action: 'external_directory', resource: '*', effect: 'deny' },
+    { action: 'external_directory', resource: join(skill, '*'), effect: 'allow' },
+  ])
 })

@@ -1,5 +1,6 @@
 // Bundle the smoke runner in memory so the normal CLI build and gate stay independent of it.
 import { build } from 'esbuild'
+import { readSkills } from './skills.mjs'
 
 const bundle = await build({
   entryPoints: ['measure/smoke/run.ts'],
@@ -7,6 +8,8 @@ const bundle = await build({
   format: 'esm',
   platform: 'node',
   target: 'node22',
+  // The trace uses the bundled skill names to identify installed reference directories.
+  define: { __WL_SKILLS__: JSON.stringify(readSkills('.')) },
   write: false,
 })
 const [module] = bundle.outputFiles
