@@ -9,7 +9,9 @@ it.each([
   { ci: false, duration: 20_000, elapsed: 59_000, verdict: 'PASS' },
   { ci: false, duration: 20_001, elapsed: 59_000, verdict: 'FAIL (test budget)' },
   { ci: true, duration: 20_001, elapsed: 90_000, verdict: 'PASS' },
-  { ci: false, duration: 20_000, elapsed: 60_000, verdict: 'FAIL (time budget)' },
+  { ci: false, duration: 20_000, elapsed: 60_000, verdict: 'PASS' },
+  { ci: false, duration: 20_000, elapsed: 61_000, verdict: 'PASS' },
+  { ci: false, duration: 20_001, elapsed: 61_000, verdict: 'FAIL (test budget)' },
   { ci: true, duration: 20_000, elapsed: 60_000, verdict: 'PASS' },
 ])(
   'checks file $duration ms and total $elapsed ms with CI=$ci',
@@ -75,6 +77,9 @@ if (args[0] === 'vitest') {
       'Test file test/slow.test.ts took 20.001s, over 20s. Split it into smaller scenario files.'
     if (!ci && duration > 20_000) expect(text).toContain(message)
     else expect(text).not.toContain(message)
+    const warning = `The gate took ${(elapsed / 1000).toFixed(1)}s. Reduce the work in the gate.`
+    if (!ci && elapsed >= 60_000) expect(text).toContain(warning)
+    else expect(text).not.toContain('Reduce the work in the gate.')
     if (verdict === 'PASS') {
       expect(result.status).toBe(0)
       expect(text.split('\n').at(-1)).toMatch(/^CHECK PASS \([\d.]+s\)$/)

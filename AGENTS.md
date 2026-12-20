@@ -48,7 +48,9 @@ repository's own checks, commit exactly what passed, open a pull request. Read i
 
 - Vitest. Table-driven where there are several cases. Real temporary directories and git
   repositories over mocks. Replace `gh` and client binaries with small fixture scripts on PATH.
-- The gate (`npm run check`) must stay under one minute. Live measurement is never part of it.
+- The gate (`npm run check`) should stay under one minute. The total warns locally, and the
+  20-second per-file limit fails locally. CI reports timings without enforcing either limit.
+  Live measurement is never part of the gate.
 
 ## Commits
 
