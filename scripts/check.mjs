@@ -11,6 +11,8 @@ const steps = [
   ['build', ['node', 'scripts/build.mjs']],
 ]
 const started = Date.now()
+// Hosted runners vary in speed. They report the same timings and still require passing tests.
+const enforce = !process.env.CI
 function failed(step) {
   console.log(`CHECK FAIL (${step})`)
   process.exitCode = 1
@@ -30,17 +32,21 @@ function run() {
     )
     let budget
     try {
-      budget = fileBudget(JSON.parse(readFileSync(report, 'utf8')), process.cwd())
+      budget = fileBudget(JSON.parse(readFileSync(report, 'utf8')), process.cwd(), enforce)
     } catch {
       console.log('Test file timings could not be read. Inspect the Vitest report.')
       return failed('test')
     }
+    const elapsed = Date.now() - started
+    const slowGate = enforce && elapsed >= 60_000
+    if (slowGate) console.log('The gate took at least 60s. Reduce the work in the gate.')
     console.log(budget.lines.join('\n'))
     if (result.status !== 0) return failed('test')
     if (!budget.passed) return failed('test budget')
+    if (slowGate) return failed('time budget')
+    console.log(`CHECK PASS (${(elapsed / 1000).toFixed(1)}s)`)
   } finally {
     rmSync(folder, { recursive: true, force: true })
   }
-  console.log(`CHECK PASS (${((Date.now() - started) / 1000).toFixed(1)}s)`)
 }
 run()

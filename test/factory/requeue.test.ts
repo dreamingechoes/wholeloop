@@ -55,7 +55,20 @@ it.concurrent('requeues dropped and closed items, leaves open and merged items t
   const dropped = prior[0]
   if (!dropped) throw new Error('Missing fixture run.')
   expect((await f.command(['drop', dropped.slug, 'Correct the item first'])).code).toBe(0)
-  f.wl('policy', 'grant', '--points', 'spec', '--until', 'planned', '--runs', '4')
+  // The recorded prior runs are synthetic and can suggest a two-second policy from their
+  // elapsed time. The requeue scenario needs an explicit budget independent of runner speed.
+  f.wl(
+    'policy',
+    'grant',
+    '--points',
+    'spec',
+    '--until',
+    'planned',
+    '--runs',
+    '4',
+    '--hours',
+    '0.5,1',
+  )
   const result = JSON.parse(
     (await f.command(['factory', '--parallel', '2', '--client', 'opencode', '--json'])).output,
   )
@@ -67,7 +80,7 @@ it.concurrent('requeues dropped and closed items, leaves open and merged items t
       (row: { id: string; requeuedFrom?: unknown }) =>
         row.id === String(item.number) && row.requeuedFrom,
     )
-    expect(current).toMatchObject({
+    expect(current, `Item ${item.number} stopped: ${JSON.stringify(current?.stop)}`).toMatchObject({
       endpoint: 'planned',
       requeuedFrom: { run: earlier.id, slug: earlier.slug },
     })

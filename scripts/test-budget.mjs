@@ -3,7 +3,7 @@ import { relative } from 'node:path'
 
 export const FILE_LIMIT_MS = 20_000
 const seconds = (ms) => `${(ms / 1000).toFixed(3)}s`
-export function fileBudget(report, root) {
+export function fileBudget(report, root, enforce) {
   if (!Array.isArray(report.testResults) || !report.testResults.length)
     throw new Error('No test file timings were recorded.')
   const files = report.testResults
@@ -14,7 +14,7 @@ export function fileBudget(report, root) {
       return { name: relative(root, name), duration }
     })
     .sort((a, b) => b.duration - a.duration)
-  const over = files.filter(({ duration }) => duration > FILE_LIMIT_MS)
+  const over = enforce ? files.filter(({ duration }) => duration > FILE_LIMIT_MS) : []
   return {
     passed: !over.length,
     lines: [
