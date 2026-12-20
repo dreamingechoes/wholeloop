@@ -4,7 +4,12 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { join, relative } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import { clientModules } from '../../adapters/registry.js'
-import { previewHeader, RepositoryClientDeclaration, readConfig } from '../check/config.js'
+import {
+  appSettings,
+  previewHeader,
+  RepositoryClientDeclaration,
+  readConfig,
+} from '../check/config.js'
 import { formatCommand } from '../check/detect.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
@@ -423,6 +428,20 @@ export const doctorCommand: Command = {
           ok: false,
           detail: error instanceof Error ? error.message : String(error),
         })
+      }
+    }
+    if (checkout) {
+      try {
+        const app = appSettings(readConfig(checkout))
+        findings.push({
+          name: 'app',
+          ok: true,
+          detail: app
+            ? `${app.start}, ready at ${app.ready.join(' and ')} within ${app.timeoutMs / 1000}s (repository)`
+            : 'none (default): app criteria need wl config set app-start "<command>"',
+        })
+      } catch {
+        // A broken config is reported by wl check; doctor still shows the rest.
       }
     }
     const choice = checkout ? hostChoice(checkout) : null

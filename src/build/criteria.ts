@@ -1,6 +1,8 @@
 // Verifies each acceptance criterion after the checks of an attempt (#38). Passing checks are the
 // gate; each criterion then needs its own result, read from what really ran: a test in a check's
-// output, a command wl runs itself, or the person. Nothing here trusts the agent's report.
+// output, a command wl runs itself, a command against the running app, or the person. Nothing here
+// trusts the agent's report.
+import { type AppSettings, appSettings, readConfig } from '../check/config.js'
 import type { CheckReport } from '../check/run.js'
 import { findTest, testResults } from '../check/tests.js'
 import {
@@ -11,14 +13,35 @@ import {
 import { type CriterionCheck, criterionLines, parseCriterion } from '../plan/criteria.js'
 import { parseSpec } from '../plan/spec.js'
 import { withFailureOutput } from '../shared/evidence.js'
+import { runCommand } from '../shared/process.js'
 import type { CriterionResult, CriterionStatus } from '../state/events.js'
+import { type AppStart, startApp } from './app.js'
 
 export interface VerifyOptions {
   cwd: string
   env: NodeJS.ProcessEnv
   timeoutMs: number
   project?: ProjectRunner
+  /** How the repository starts its app; read from the worktree's config when left out. */
+  app?: AppSettings | null
 }
+
+/** The repository's app settings, or null when they are missing or the config cannot be read. */
+export function appFor(options: VerifyOptions): AppSettings | null {
+  if (options.app !== undefined) return options.app
+  try {
+    return appSettings(readConfig(options.cwd))
+  } catch {
+    return null
+  }
+}
+
+export const commandEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({
+  ...env,
+  CI: '1',
+  NO_COLOR: '1',
+  FORCE_COLOR: '0',
+})
 
 // When a criterion has several checks, the worst result decides it.
 const RANK: CriterionStatus[] = ['failed', 'not run', 'unverified', 'person', 'passed']
@@ -44,46 +67,127 @@ export async function verifyCriteria(
   // Each distinct command runs once per attempt, however many criteria name it (#70).
   const commands = new Map<string, { status: CriterionStatus; evidence: string; at: number }>()
   const lines = criterionLines(parseSpec(specText).sections.get('Acceptance criteria') ?? '')
-  for (const [index, line] of lines.entries()) {
-    const criterion = parseCriterion(line)
-    if (!criterion) {
-      results.push({
-        text: line,
-        status: 'unverified',
-        evidence: 'its "checked by" form is not one wl can read',
-      })
-      continue
-    }
-    const parts: { status: CriterionStatus; evidence: string }[] = []
-    for (const check of criterion.checks) {
-      if (check.kind !== 'command') {
-        parts.push(verifyOne(check, outputs, namesPassing))
-        continue
-      }
-      const command = check.command.trim()
-      const earlier = commands.get(command)
-      if (earlier) {
-        parts.push({
-          status: earlier.status,
-          evidence: `command ${quoted(command)}: same result as criterion ${earlier.at}`,
+  // The app starts at the first app criterion and serves the rest, in spec order.
+  const session: { started?: Promise<AppStart> } = {}
+  const app = (settings: AppSettings) =>
+    (session.started ??= startApp(settings, { cwd: options.cwd, env: commandEnv(options.env) }))
+  try {
+    for (const [index, line] of lines.entries()) {
+      const criterion = parseCriterion(line)
+      if (!criterion) {
+        results.push({
+          text: line,
+          status: 'unverified',
+          evidence: 'its "checked by" form is not one wl can read',
         })
         continue
       }
-      const part = await verifyCommand(command, report, options)
-      commands.set(command, { ...part, at: index + 1 })
-      parts.push(part)
+      const parts: { status: CriterionStatus; evidence: string }[] = []
+      for (const check of criterion.checks) {
+        if (check.kind === 'app') {
+          parts.push(await verifyApp(check.command, report, options, app))
+          continue
+        }
+        if (check.kind !== 'command') {
+          parts.push(verifyOne(check, outputs, namesPassing))
+          continue
+        }
+        const command = check.command.trim()
+        const earlier = commands.get(command)
+        if (earlier) {
+          parts.push({
+            status: earlier.status,
+            evidence: `command ${quoted(command)}: same result as criterion ${earlier.at}`,
+          })
+          continue
+        }
+        const part = await verifyCommand(command, report, options)
+        commands.set(command, { ...part, at: index + 1 })
+        parts.push(part)
+      }
+      results.push({
+        text: criterion.text,
+        status: worst(parts.map((part) => part.status)),
+        evidence: parts.map((part) => part.evidence).join('; '),
+      })
     }
-    results.push({
-      text: criterion.text,
-      status: worst(parts.map((part) => part.status)),
-      evidence: parts.map((part) => part.evidence).join('; '),
-    })
+  } finally {
+    const running = await session.started
+    if (running && 'app' in running) await running.app.stop()
   }
   return results
 }
 
+/** Why app criteria cannot run in this attempt, or null when they can. */
+export function appUnavailable(report: CheckReport, options: VerifyOptions): string | null {
+  if (!report.passed) return 'the checks failed first'
+  const runner = options.project ?? projectRunner(options.cwd, options.env)
+  // Serving a port from a container or another host is not supported yet. Running the app here
+  // instead would quietly undo the person's choice of where project code runs.
+  if (runner.source)
+    return `app criteria run only on the person's machine, and run.project is bound to ${runner.location}`
+  if (!appFor(options)) return 'no app-start is set'
+  return null
+}
+
+async function verifyApp(
+  command: string,
+  report: CheckReport,
+  options: VerifyOptions,
+  app: (settings: AppSettings) => Promise<AppStart>,
+): Promise<{ status: CriterionStatus; evidence: string }> {
+  const unavailable = appUnavailable(report, options)
+  const settings = appFor(options)
+  if (unavailable || !settings)
+    return { status: 'not run', evidence: unavailable ?? 'no app-start is set' }
+  const running = await app(settings)
+  if ('reason' in running)
+    return {
+      status: 'not run',
+      evidence: withFailureOutput(`the app did not start: ${running.reason}`, running.output),
+    }
+  return runAppCommand(command, running.app.url, options)
+}
+
+/** Runs one app command against an address and words its result as criterion evidence. */
+export async function runAppCommand(
+  command: string,
+  url: string,
+  options: Pick<VerifyOptions, 'cwd' | 'env' | 'timeoutMs'>,
+): Promise<{ status: CriterionStatus; evidence: string; exitCode: number | null }> {
+  const result = await runCommand(command, {
+    cwd: options.cwd,
+    env: { ...commandEnv(options.env), WHOLELOOP_APP_URL: url },
+    timeoutMs: options.timeoutMs,
+  })
+  const name = `app command ${quoted(command)}`
+  if (result.timedOut)
+    return {
+      status: 'failed',
+      exitCode: null,
+      evidence: withFailureOutput(
+        `${name} timed out after ${Math.round(options.timeoutMs / 1000)}s against the running app`,
+        result.output,
+      ),
+    }
+  if (result.exitCode === 0)
+    return {
+      status: 'passed',
+      exitCode: 0,
+      evidence: `${name} exited 0 in ${(result.durationMs / 1000).toFixed(1)}s against the running app`,
+    }
+  return {
+    status: 'failed',
+    exitCode: result.exitCode,
+    evidence: withFailureOutput(
+      `${name} exited ${result.exitCode} against the running app`,
+      result.output,
+    ),
+  }
+}
+
 function verifyOne(
-  check: Exclude<CriterionCheck, { kind: 'command' }>,
+  check: Exclude<CriterionCheck, { kind: 'command' } | { kind: 'app' }>,
   outputs: { name: string; results: ReturnType<typeof testResults> }[],
   namesPassing: boolean,
 ): { status: CriterionStatus; evidence: string } {
@@ -128,7 +232,7 @@ async function verifyCommand(
     command,
     {
       cwd: options.cwd,
-      env: { ...options.env, CI: '1', NO_COLOR: '1', FORCE_COLOR: '0' },
+      env: commandEnv(options.env),
       timeoutMs: options.timeoutMs,
     },
     options.project ?? projectRunner(options.cwd, options.env),

@@ -2,6 +2,7 @@
 // pure functions on its text, so wl plan and wl build agree on what an approvable spec is.
 import { createHash } from 'node:crypto'
 import {
+  ACCEPTANCE_FORMS,
   CHECKED_BY_FORMS,
   checkedByPerson,
   criterionLines,
@@ -148,7 +149,7 @@ export function approvalProblems(spec: Spec, hasChecks = true): string[] {
     // A placeholder is already reported for the whole section; one problem per cause is enough.
     if (!criterion && !isPlaceholder(line))
       problems.push(
-        `Acceptance criterion ${index + 1} does not end with a recognised check. End it with ${CHECKED_BY_FORMS}, joined by "and" when there are several.`,
+        `Acceptance criterion ${index + 1} does not end with a recognised check. End it with ${ACCEPTANCE_FORMS}, joined by "and" when there are several.`,
       )
     if (criterion && HIDDEN_CHECK.test(criterion.text))
       problems.push(hiddenCheck(`Acceptance criterion ${index + 1}`))
@@ -177,6 +178,11 @@ export function approvalProblems(spec: Spec, hasChecks = true): string[] {
         )
       if (criterion && HIDDEN_CHECK.test(criterion.text))
         problems.push(hiddenCheck(`Success check ${index + 1}`))
+      // Success is read after release from the production origin; no app runs then.
+      if (criterion?.checks.some((check) => check.kind === 'app'))
+        problems.push(
+          `Success check ${index + 1} is checked by app command, which runs only during the build. Check Success against the production origin with — checked by command "<command>".`,
+        )
     })
   }
   if (!hasChecks)

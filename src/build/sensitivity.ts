@@ -1,23 +1,35 @@
-// A passing test is evidence for a fix or feature only if it needs the production change.
+// A passing test or app command is evidence for a fix or feature only if it needs the production
+// change.
 import { isAbsolute, relative } from 'node:path'
 import { readConfig, testPaths, testSensitivity } from '../check/config.js'
 import { type CheckOutcome, type CheckReport, checkPassed, type RunOptions } from '../check/run.js'
 import { matchesTestPath } from '../check/test-paths.js'
 import { findTest, testResults } from '../check/tests.js'
 import type { Value } from '../contracts/schema.js'
-import type { sensitivityResult } from '../contracts/shared.js'
+import type { appSensitivityResult, sensitivityResult } from '../contracts/shared.js'
 import { criterionLines, parseCriterion } from '../plan/criteria.js'
 import { parseSpec } from '../plan/spec.js'
 import type { CriterionResult } from '../state/events.js'
+import { startApp } from './app.js'
 import type { RunContext } from './context.js'
+import {
+  appFor,
+  appUnavailable,
+  commandEnv,
+  quoted,
+  runAppCommand,
+  type VerifyOptions,
+} from './criteria.js'
 import {
   changedTestFiles,
   filesNamingTest,
+  onBase,
   type TrialResult,
   trialOnBase,
 } from './sensitivity-trial.js'
 
 type Proof = Value<typeof sensitivityResult>
+type AppProof = Value<typeof appSensitivityResult>
 
 const skipped = (test: string, reason: string, check?: CheckOutcome): Proof => ({
   test,
@@ -95,25 +107,91 @@ export function sensitivityEvidence(proof: Proof): string {
   return `${test} ${proof.base === 'failed' ? 'fails' : 'does not pass'} without the change, passes with it`
 }
 
+export function appSensitivityEvidence(proof: AppProof): string {
+  const command = `app command ${quoted(proof.command)}`
+  if (proof.status === 'not tried') return `${command} sensitivity not tried: ${proof.reason}`
+  if (proof.status === 'kept') return `${command} passes with and without the change`
+  return `${command} fails without the change, passes with it`
+}
+
+/**
+ * Starts the app from the base and runs the passing app commands against it, in spec order. The
+ * commands run from the build's worktree, so scripts in the spec's folder are the same on both.
+ */
+async function appTrial(
+  context: RunContext,
+  commands: string[],
+  base: string,
+  tree: string,
+  changed: string[],
+  report: CheckReport,
+  options: VerifyOptions,
+): Promise<Map<string, AppProof>> {
+  const proofs = new Map<string, AppProof>()
+  const settings = appFor(options)
+  const unavailable = appUnavailable(report, options)
+  if (unavailable || !settings) {
+    for (const command of commands)
+      proofs.set(command, {
+        command,
+        status: 'not tried',
+        reason: unavailable ?? 'no app-start is set',
+      })
+    return proofs
+  }
+  const trial = await onBase(context.root, base, tree, changed, options, async (checkout, env) => {
+    const started = await startApp(settings, { cwd: checkout, env: commandEnv(env) })
+    if ('reason' in started)
+      return { reason: `the app did not start on the base: ${started.reason}` }
+    try {
+      for (const command of commands) {
+        const result = await runAppCommand(command, started.app.url, {
+          cwd: context.work,
+          env: options.env,
+          timeoutMs: options.timeoutMs,
+        })
+        proofs.set(
+          command,
+          result.exitCode === 0
+            ? { command, status: 'kept', base: 'passed' }
+            : result.exitCode === null
+              ? { command, status: 'not tried', reason: 'the app command timed out on the base' }
+              : { command, status: 'sensitive', base: 'failed' },
+        )
+      }
+      return { done: true as const }
+    } finally {
+      await started.app.stop()
+    }
+  })
+  if ('reason' in trial)
+    for (const command of commands)
+      if (!proofs.has(command))
+        proofs.set(command, { command, status: 'not tried', reason: trial.reason })
+  return proofs
+}
+
 export async function verifySensitivity(
   context: RunContext,
   specText: string,
   tree: string,
   report: CheckReport,
   criteria: CriterionResult[],
-  options: RunOptions,
+  options: RunOptions & Pick<VerifyOptions, 'app'>,
   rewritten: string[],
 ): Promise<{ criteria: CriterionResult[]; problem?: string }> {
   const { root, work, run } = context
   if (!report.passed || criteria.some(({ status }) => status === 'failed')) return { criteria }
-  const testsByCriterion = criterionLines(
+  const checksByCriterion = criterionLines(
     parseSpec(specText).sections.get('Acceptance criteria') ?? '',
-  ).map((line) =>
-    (parseCriterion(line)?.checks ?? []).flatMap((check) =>
-      check.kind === 'test' ? [check.name] : [],
-    ),
+  ).map((line) => parseCriterion(line)?.checks ?? [])
+  const testsByCriterion = checksByCriterion.map((checks) =>
+    checks.flatMap((check) => (check.kind === 'test' ? [check.name] : [])),
   )
-  if (!testsByCriterion.some((tests) => tests.length)) return { criteria }
+  const appsByCriterion = checksByCriterion.map((checks) =>
+    checks.flatMap((check) => (check.kind === 'app' ? [check.command] : [])),
+  )
+  if (![...testsByCriterion, ...appsByCriterion].some((list) => list.length)) return { criteria }
   const config = readConfig(work)
   const mode = testSensitivity(config)
   const applicable = run.workType === 'fix' || run.workType === 'feat'
@@ -163,6 +241,25 @@ export async function verifySensitivity(
       }
     }
   }
+  // Only app commands that passed with the change say anything when they fail without it.
+  const appCommands = [
+    ...new Set(
+      appsByCriterion.flatMap((commands, index) =>
+        criteria[index]?.status === 'passed' ? commands : [],
+      ),
+    ),
+  ]
+  let appProofs = new Map<string, AppProof>()
+  if (appCommands.length) {
+    if (skip || !base)
+      for (const command of appCommands)
+        appProofs.set(command, {
+          command,
+          status: 'not tried',
+          reason: skip ?? 'the build has no recorded base',
+        })
+    else appProofs = await appTrial(context, appCommands, base, tree, changed, report, options)
+  }
   if (base) {
     for (const [check, tests] of groups) {
       const trial = await trialOnBase(root, base, tree, changed, check, options)
@@ -183,7 +280,11 @@ export async function verifySensitivity(
       const proof = proofs.get(name)
       return proof ? [proof] : []
     })
-    if (!sensitivity.length) {
+    const appSensitivity = (appsByCriterion[index] ?? []).flatMap((command) => {
+      const proof = appProofs.get(command)
+      return proof ? [proof] : []
+    })
+    if (!sensitivity.length && !appSensitivity.length) {
       results.push(result)
       continue
     }
@@ -191,25 +292,31 @@ export async function verifySensitivity(
       mode === 'required' && applicable
         ? sensitivity.some((proof) => proof.status === 'insensitive')
           ? 'failed'
-          : sensitivity.some((proof) => proof.status === 'not tried') && result.status === 'passed'
+          : [...sensitivity, ...appSensitivity].some((proof) => proof.status === 'not tried') &&
+              result.status === 'passed'
             ? 'unverified'
             : result.status
         : result.status
     results.push({
       ...result,
       status,
-      sensitivity,
-      evidence: [result.evidence, ...sensitivity.map(sensitivityEvidence)].join('; '),
+      ...(sensitivity.length ? { sensitivity } : {}),
+      ...(appSensitivity.length ? { appSensitivity } : {}),
+      evidence: [
+        result.evidence,
+        ...sensitivity.map(sensitivityEvidence),
+        ...appSensitivity.map(appSensitivityEvidence),
+      ].join('; '),
     })
   }
-  const tried = [...proofs.values()]
+  const tried = [...proofs.values(), ...appProofs.values()]
   // The missing proof belongs to the spec as a whole; a passing guard remains verified.
   const problem =
     mode === 'required' &&
     applicable &&
     tried.length > 0 &&
     !tried.some(({ status }) => status === 'sensitive')
-      ? 'A fix or feature needs a criterion test that fails without the change.'
+      ? 'A fix or feature needs a criterion test or app command that fails without the change.'
       : undefined
   return { criteria: results, ...(problem ? { problem } : {}) }
 }

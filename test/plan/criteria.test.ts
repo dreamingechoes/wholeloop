@@ -134,7 +134,7 @@ describe('approval of criteria', () => {
       'a criterion without a recognised check',
       `${test}\n- [ ] Lint passes — checked by lint`,
       [
-        'Acceptance criterion 2 does not end with a recognised check. End it with — checked by test "<name>", — checked by command "<command>" or — checked by the person, joined by "and" when there are several.',
+        'Acceptance criterion 2 does not end with a recognised check. End it with — checked by test "<name>", — checked by command "<command>", — checked by app command "<command>" or — checked by the person, joined by "and" when there are several.',
       ],
     ],
     [

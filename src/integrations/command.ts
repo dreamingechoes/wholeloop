@@ -1,6 +1,7 @@
 // Apply is an explicit write. Detect and doctor only describe candidates and what revealed them.
 import { requireCheckout } from '../check/command.js'
-import { CONFIG_PATH, readConfig, writeConfig } from '../check/config.js'
+import { appSettings, CONFIG_PATH, readConfig, writeConfig } from '../check/config.js'
+import { detectAppStart } from '../check/detect.js'
 import { detectTestPaths } from '../check/test-paths.js'
 import { parse } from '../cli/args.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
@@ -76,7 +77,18 @@ export function detectRecipeCommand(args: string[], io: Io): number {
   const ctx = { ...adapterContext(io), root }
   const detected = detectRecipes(ctx, resolveBindings(root, storeRoot(io.env)))
   const testPaths = detectTestPaths(root)
-  if (values.json) printJson(io, 'wholeloop/config-detect@1', { ...detected, testPaths })
+  // A declared app is never re-proposed; a broken config is reported by wl check.
+  let declared = true
+  try {
+    declared = appSettings(readConfig(root)) !== null
+  } catch {}
+  const appStart = declared ? null : detectAppStart(root)
+  if (values.json)
+    printJson(io, 'wholeloop/config-detect@1', {
+      ...detected,
+      testPaths,
+      ...(appStart ? { appStart } : {}),
+    })
   else
     io.out(
       [
@@ -87,6 +99,11 @@ export function detectRecipeCommand(args: string[], io: Io): number {
         ...(testPaths.length
           ? [
               `Test paths: ${testPaths.join(', ')}. Use wl config set test-paths "${testPaths.join(',')}" to adopt them.`,
+            ]
+          : []),
+        ...(appStart
+          ? [
+              `App: ${appStart}. If it serves the app on $PORT, use wl config set app-start "${appStart}" to check criteria against the running change.`,
             ]
           : []),
         ...(detected.proposals.length

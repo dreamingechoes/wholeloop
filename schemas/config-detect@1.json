@@ -105,6 +105,9 @@
       "items": {
         "type": "string"
       }
+    },
+    "appStart": {
+      "type": "string"
     }
   },
   "required": ["schema", "mcp", "cli", "dependencies", "proposals"],

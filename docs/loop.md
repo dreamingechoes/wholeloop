@@ -325,6 +325,7 @@ checked:
 ```markdown
 - [ ] `'a  b'` becomes `'a b'` — checked by test "collapses repeated spaces"
 - [ ] Data stays out of git — checked by command "git check-ignore data/transactions.json"
+- [ ] The archive lists the new topic — checked by app command `curl -fsS "$WHOLELOOP_APP_URL/archive" | grep -q Topics`
 - [ ] The date and the reading time fit on one line — checked by the person at 375px width
 ```
 
@@ -340,12 +341,34 @@ such as a build that writes generated output, is named with what it changed, and
 leaves counts as checked, so it never costs another attempt. A file it rewrites that is in
 `.gitignore` but still tracked is pointed out, since removing it from the index stops this.
 
+A criterion checked by app command runs against the change while it runs. The repository
+declares how its app starts once, with `wl config set app-start "<command>"`; `wl config detect`
+proposes a `dev` or `start` script and never applies it, and `wl plan start` prints `App:` when
+it is set. After the checks pass, `wl check --for` starts `app-start` from the worktree on a free
+loopback port with `PORT`, `HOST` and `WHOLELOOP_APP_URL` set, waits until every `app-ready`
+entry answers with a status below 400, runs each app command with `WHOLELOOP_APP_URL`, and stops
+the app's whole process group. The app starts once per attempt and serves every app criterion in
+spec order, so state an earlier criterion creates is there for the next. Data comes from
+`app-start` itself, such as a seed before the server, and a login flow reads its test credentials
+from the environment, never from the spec. `app-ready` can list loopback URLs for other services
+the start command runs, such as an API next to a frontend. A flow across several pages is one
+criterion checked by a script in the spec's folder, using `fetch` or the repository's own
+browser test tool; `wl` ships no browser. An app that exits with an error or does not answer
+within `app-timeout` leaves its criteria `not run`, with the reason and its last output lines,
+and they go to the reviewer. `wl plan check` and `wl plan approve` refuse app criteria while
+`app-start` is unset, and Success lines cannot use them. When `run.project` is bound, app
+criteria are `not run`: serving a port from another environment is not supported yet, and
+running the app on the person's machine instead would undo that choice.
+
 For a `fix` or `feat` with passing checks and criteria, wl tries each named test attributable to
 a configured test file on the build's recorded base commit. It applies only the files matched by
 `test-paths` in a disposable detached worktree, prepares what the base declares and runs the
 same check that reported the test. The build and the person's checkout stay untouched. Each
 trial records the test result with and without the change; the pull request includes that proof
-next to the criterion. A test named in the base test files that passes on both trees is
+next to the criterion. Passing app commands are tried the same way: `wl` starts the app from
+the base checkout and runs them from the build's worktree, so a script in the spec's folder is
+the same on both. One that fails on the base is `sensitive` and counts as the proof a fix or
+feature needs; one that passes on both is `kept`. A test named in the base test files that passes on both trees is
 `kept`, with the evidence "passes with and without the change". A new test that passes on
 both is `insensitive`. With `test-sensitivity` set to `required`, an insensitive test fails
 its criterion, and a fix or feature with test-backed criteria needs at least one sensitive
@@ -729,6 +752,9 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `format` | `detect` | The command `wl check --for` runs before the checks, so a commit hook has nothing left to reformat: `detect` uses the package `format` script, `none` runs nothing. It lists the files it changed; `wl doctor` shows it |
 | `worktree-links` | `none` | Ignored files to link, never copy, into a new worktree, such as `.env`, separated by spaces. Only paths git ignores are linked |
 | `test-paths` | `**/test/**,**/tests/**,**/__tests__/**,**/*.test.*,**/*.spec.*` | Comma-separated repository-relative test file glob patterns for sensitivity trials |
+| `app-start` | Unset | The command that serves the app on `$PORT` for criteria checked by app command, such as `npm run dev`. `wl doctor` shows it |
+| `app-ready` | `/` | What answers once the app is ready: paths under its address, or loopback URLs of other services it starts, separated by spaces |
+| `app-timeout` | `60` | Seconds to wait for `app-ready`, from 1 to 600 |
 | `test-sensitivity` | `required` | `required` needs sensitive proof for test-backed fixes and features, and fails new insensitive tests; `reported` records it without failing the attempt; `off` skips the trial |
 | `chain` | `on` | Whether the loop goes on in the same turn between decisions. A slice approval leads to its build, an initiative approval or revision to a ready slice or rollout, and a pending deployment to `wl learn`, which waits for it. `off` leaves the next command with the person |
 | `site` | Unset | The production HTTP or HTTPS origin to replace when rehearsing Success checks |

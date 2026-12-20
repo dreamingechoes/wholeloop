@@ -96,6 +96,22 @@
         "site": {
           "type": "string"
         },
+        "app": {
+          "type": "object",
+          "properties": {
+            "start": {
+              "type": "string"
+            },
+            "ready": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": ["start", "ready"],
+          "additionalProperties": false
+        },
         "from": {
           "anyOf": [
             {
@@ -795,6 +811,22 @@
         },
         "site": {
           "type": "string"
+        },
+        "app": {
+          "type": "object",
+          "properties": {
+            "start": {
+              "type": "string"
+            },
+            "ready": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": ["start", "ready"],
+          "additionalProperties": false
         },
         "from": {
           "anyOf": [

@@ -71,6 +71,12 @@
           "items": {
             "type": "string"
           }
+        },
+        "appCriteria": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": ["schema", "slug", "checks", "criteria"],
