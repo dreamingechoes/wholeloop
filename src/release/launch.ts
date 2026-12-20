@@ -27,20 +27,24 @@ export function releasePlan({ root, store, run }: PlanScope) {
   const parent = run.partOf
     ? readPrdFields(parseSpec(readRunFile(store, run.partOf.run, 'initiative.md') ?? '').sections)
     : null
-  const flag =
-    spec.frontMatter.flag ??
-    (run.partOf
-      ? listRuns(store, { repo: root })
-          .find(({ id }) => id === run.partOf?.run)
-          ?.slices?.find(({ slug }) => slug === run.slug)?.covers?.flag
-      : undefined)
+  const covered = run.partOf
+    ? listRuns(store, { repo: root })
+        .find(({ id }) => id === run.partOf?.run)
+        ?.slices?.find(({ slug }) => slug === (run.sliceSlug ?? run.slug))?.covers?.flag
+    : undefined
+  // An older approved slice can still declare the parent's flag. The initiative owns its rollout
+  // even when that recorded spec would otherwise override it.
   const inherits =
-    parent?.rollout && (flag === parent.rollout.flag || `flag.${flag}` === parent.rollout.flag)
+    parent?.rollout &&
+    [covered, spec.frontMatter.flag, mine.rollout?.flag].some(
+      (flag) => flag === parent.rollout?.flag || `flag.${flag}` === parent.rollout?.flag,
+    )
   return {
     spec,
-    inherited: Boolean(inherits && !mine.rollout),
-    rollout: mine.rollout ?? (inherits ? parent.rollout : null),
-    launch: mine.launch.length ? mine.launch : inherits ? parent.launch : [],
+    inherited: Boolean(inherits),
+    ignoredRollout: Boolean(inherits && mine.rollout),
+    rollout: inherits ? parent.rollout : mine.rollout,
+    launch: inherits ? parent.launch : mine.launch,
   }
 }
 

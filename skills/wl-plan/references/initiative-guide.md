@@ -86,8 +86,9 @@ Run `wl plan check <slug>` and show the PRD for approval. When the person approv
 with `Approvals: none`, run `wl plan approve <slug>`. After any edit, check again before approval.
 Follow the printed command for the first slice when chaining is on. `wl next` lists other ready
 slices. A slice starts with `--in <initiative>` and reads the approved Problem, Goal and only its
-covered parts. Write the slice's spec as `spec-guide.md` says. A single change can use the same
-Measurement plan, Rollout and Launch sections in its own spec when needed.
+covered parts. Write the slice's spec as `spec-guide.md` says. Slices inherit the initiative's
+Rollout and Launch. Do not repeat its Rollout section in a slice spec. A standalone change can
+use the same Measurement plan, Rollout and Launch sections in its own spec when needed.
 
 ## Revise an approved PRD
 
