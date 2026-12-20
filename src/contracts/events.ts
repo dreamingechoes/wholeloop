@@ -47,7 +47,7 @@ import {
   worktreeSetup,
 } from './shared.js'
 
-export const eventSchemaName = 'wholeloop/event@1'
+export const eventSchemaName = 'wholeloop/event@2'
 
 function event<const T extends string, const F extends Shape>(type: T, fields: F) {
   return object({
@@ -147,6 +147,7 @@ export const eventSchema = union(
     after: optional(string),
     checks: array(checkResult),
     criteria: optional(array(criterionResult)),
+    sensitivityProblem: optional(string),
   }),
   // The original timestamp survives when a check for the same tree is reused.
   event('check.baseline', {

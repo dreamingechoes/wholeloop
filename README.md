@@ -48,8 +48,9 @@ it with the review skill in a fresh session and decide when to merge.
 
 For fixes and features, a test-backed criterion is tried on the base commit in a disposable
 worktree with only the changed test files. The default `test-sensitivity` setting requires a
-test that passes with the change to fail or otherwise fail to pass without it. The recorded
-evidence appears in the pull request. Use `reported` to report without blocking an insensitive
+fix or feature with test-backed criteria to have at least one sensitive test that fails or
+otherwise fails to pass without the change. Existing tests that pass on both trees are kept
+behaviour. Both kinds of evidence appear in the pull request. Use `reported` to report without blocking an insensitive
 test, or `off` to skip the trial.
 
 The same review skill accepts a teammate’s pull request number, URL or branch. `wl review start`

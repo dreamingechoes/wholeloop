@@ -153,7 +153,7 @@ describe('wl check', () => {
     const io = memoryIo(dir, process.env)
     expect(await run(['check', '--json'], io)).toBe(1)
     const payload = JSON.parse(io.stdout.join(''))
-    expect(payload.schema).toBe('wholeloop/check@1')
+    expect(payload.schema).toBe('wholeloop/check@2')
     expect(payload.checks[0].summary.join('\n')).toContain("expected 'a  b' to be 'a b'")
   })
 

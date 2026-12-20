@@ -81,33 +81,35 @@ export async function trialOnBase(
   try {
     worktree(['add', '--quiet', '--detach', checkout, base])
     added = true
-    // Literal pathspecs are needed even for files whose names contain glob characters.
-    const patch = execFileSync(
-      'git',
-      [
-        '--literal-pathspecs',
-        'diff',
-        '--binary',
-        '--no-ext-diff',
-        '--no-renames',
-        base,
-        tree,
-        '--',
-        ...files,
-      ],
-      {
-        cwd: root,
+    if (files.length) {
+      // Literal pathspecs are needed even for files whose names contain glob characters.
+      const patch = execFileSync(
+        'git',
+        [
+          '--literal-pathspecs',
+          'diff',
+          '--binary',
+          '--no-ext-diff',
+          '--no-renames',
+          base,
+          tree,
+          '--',
+          ...files,
+        ],
+        {
+          cwd: root,
+          env: gitEnv,
+          maxBuffer: 64 * 1024 * 1024,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        },
+      )
+      execFileSync('git', ['apply', '--index', '--binary', '-'], {
+        cwd: checkout,
         env: gitEnv,
-        maxBuffer: 64 * 1024 * 1024,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
-    )
-    execFileSync('git', ['apply', '--index', '--binary', '-'], {
-      cwd: checkout,
-      env: gitEnv,
-      input: patch,
-      stdio: ['pipe', 'pipe', 'pipe'],
-    })
+        input: patch,
+        stdio: ['pipe', 'pipe', 'pipe'],
+      })
+    }
     // Install only what the base declares. Linking dependencies or ignored files from the build
     // would let the trial depend on the very change it is meant to remove.
     const setup = setupCommand(readConfig(checkout), (file) => existsSync(join(checkout, file)))

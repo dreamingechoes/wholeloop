@@ -340,13 +340,17 @@ leaves counts as checked, so it never costs another attempt. A file it rewrites 
 `.gitignore` but still tracked is pointed out, since removing it from the index stops this.
 
 For a `fix` or `feat` with passing checks and criteria, wl tries each named test attributable to
-a changed test file on the build's recorded base commit. It applies only the files matched by
+a configured test file on the build's recorded base commit. It applies only the files matched by
 `test-paths` in a disposable detached worktree, prepares what the base declares and runs the
 same check that reported the test. The build and the person's checkout stay untouched. Each
 trial records the test result with and without the change; the pull request includes that proof
-next to the criterion. A test that also passes on the base fails its criterion with
-`test-sensitivity` set to `required`, consuming the same attempt, so the build must exercise
-what changed. With `reported` it can commit and names the insensitive test. `off` skips the
+next to the criterion. A test named in the base test files that passes on both trees is
+`kept`, with the evidence "passes with and without the change". A new test that passes on
+both is `insensitive`. With `test-sensitivity` set to `required`, an insensitive test fails
+its criterion, and a fix or feature with test-backed criteria needs at least one sensitive
+test. A kept guard remains verified even when the spec lacks sensitive proof. A failed base
+check explained by a sensitive test leaves the other named results readable. With
+`reported` the build can commit and names the insensitive test. `off` skips the
 trial. Other work types, such as a refactor, also skip the trial. A missing or ambiguous test
 file, unreadable check output or a base failure unrelated to the test is reported as not tried.
 `wl config detect` proposes test file patterns visible in the repository.
@@ -715,7 +719,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `format` | `detect` | The command `wl check --for` runs before the checks, so a commit hook has nothing left to reformat: `detect` uses the package `format` script, `none` runs nothing. It lists the files it changed; `wl doctor` shows it |
 | `worktree-links` | `none` | Ignored files to link, never copy, into a new worktree, such as `.env`, separated by spaces. Only paths git ignores are linked |
 | `test-paths` | `**/test/**,**/tests/**,**/__tests__/**,**/*.test.*,**/*.spec.*` | Comma-separated repository-relative test file glob patterns for sensitivity trials |
-| `test-sensitivity` | `required` | `required` fails a criterion whose test passes on the base; `reported` records it without failing the attempt; `off` skips the trial |
+| `test-sensitivity` | `required` | `required` needs sensitive proof for test-backed fixes and features, and fails new insensitive tests; `reported` records it without failing the attempt; `off` skips the trial |
 | `chain` | `on` | Whether the loop goes on in the same turn between decisions. A slice approval leads to its build, an initiative approval or revision to a ready slice or rollout, and a pending deployment to `wl learn`, which waits for it. `off` leaves the next command with the person |
 | `site` | Unset | The production HTTP or HTTPS origin to replace when rehearsing Success checks |
 | `preview-header` | `none` | `"<Header-Name>:<ENV_VAR>"`: the header a rehearsal adds to reach a protected preview, its value read from that variable. `wl doctor` says whether the variable is set |
@@ -751,7 +755,7 @@ commit still holds exactly what passed. A `commit-msg` hook may rewrite the mess
 ## JSON contracts
 
 Commands with `--json` print one object, identified by its `schema` field, such as
-`wholeloop/status@1` or `wholeloop/error@1`. The package ships the matching JSON Schemas
+`wholeloop/status@2` or `wholeloop/error@1`. The package ships the matching JSON Schemas
 under [`schemas/`](../schemas/), one file per versioned name. A schema describes every field
 that version can emit, including which ones may be absent.
 
@@ -760,7 +764,8 @@ type or meaning, requires the next version. A command may offer both versions fo
 release when a consumer needs time to switch. Readers can ignore optional fields introduced
 after the schema copy they use.
 
-The event log uses `wholeloop/event@1`. If a line fails validation, it is skipped during
+New events use `wholeloop/event@2`, which adds the `kept` sensitivity result. Existing
+`wholeloop/event@1` lines remain readable against their original schema. If a line fails validation, it is skipped during
 projection. `wl status` and `wl doctor` report the run and line, also under `invalidEvents`
 in JSON. An incomplete final line from an interrupted append is tolerated.
 

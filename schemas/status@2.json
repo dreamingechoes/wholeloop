@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "wholeloop/status@1",
+  "title": "wholeloop/status@2",
   "type": "object",
   "properties": {
     "schema": {
-      "const": "wholeloop/status@1"
+      "const": "wholeloop/status@2"
     },
     "factory": {
       "type": "object",
@@ -1787,7 +1787,7 @@
                                     "type": "string"
                                   },
                                   "status": {
-                                    "enum": ["sensitive", "insensitive", "not tried"]
+                                    "enum": ["sensitive", "kept", "insensitive", "not tried"]
                                   },
                                   "base": {
                                     "enum": ["passed", "failed", "skipped", "not reported"]
@@ -1812,6 +1812,9 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "sensitivityProblem": {
+                    "type": "string"
                   }
                 },
                 "required": ["attempt", "passed", "tree", "checks", "criteria"],

@@ -174,7 +174,7 @@ export const checkCommand: Command = {
     if (work !== root)
       await (await import('../build/attempts.js')).setupCurrentBuild(io, root, work)
     const report = await runRepositoryChecks(work, values, io)
-    if (values.json) printJson(io, 'wholeloop/check@1', reportJson(report))
+    if (values.json) printJson(io, 'wholeloop/check@2', reportJson(report))
     else io.out(formatReport(report))
     return report.passed ? EXIT.ok : EXIT.negative
   },

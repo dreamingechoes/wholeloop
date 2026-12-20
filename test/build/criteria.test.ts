@@ -174,7 +174,7 @@ describe('verifying each criterion', () => {
       },
     )
     expect(readFileSync(join(repo, 'package.json'), 'utf8')).toContain('dot')
-    expect((await check()).code).toBe(0)
+    expect((await check()).code).toBe(1)
     const [criterion] = state()?.lastCheck?.criteria ?? []
     expect(criterion?.status).toBe('unverified')
     expect(criterion?.evidence).toContain('a check with a verbose reporter would')

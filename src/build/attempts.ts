@@ -173,7 +173,7 @@ export async function checkForBuild(
   const verified = await verifyCriteria(spec, report, options)
   const after = workingTree(work)
   const rewritten = after === tree ? null : rewrittenFiles(work, tree, after)
-  const criteria = await verifySensitivity(
+  const { criteria, problem } = await verifySensitivity(
     context,
     spec,
     after,
@@ -182,7 +182,8 @@ export async function checkForBuild(
     options,
     rewritten?.files ?? [],
   )
-  const passed = report.passed && !criteria.some((criterion) => criterion.status === 'failed')
+  const passed =
+    report.passed && !problem && !criteria.some((criterion) => criterion.status === 'failed')
   const attempt = run.attempts + 1
   appendEvent(store, run.id, root, {
     type: 'check.recorded',
@@ -195,12 +196,14 @@ export async function checkForBuild(
       passed: check.exitCode === 0 && !check.timedOut,
     })),
     criteria,
+    ...(problem ? { sensitivityProblem: problem } : {}),
   })
   if (flags.json)
-    printJson(io, 'wholeloop/check@1', {
+    printJson(io, 'wholeloop/check@2', {
       ...reportJson(report),
       passed,
       criteria,
+      ...(problem ? { sensitivityProblem: problem } : {}),
       attempt,
       limit: run.limit,
       ...(formatted ? { format: formatted } : {}),
@@ -214,9 +217,10 @@ export async function checkForBuild(
         ...formatLine(formatted),
         formatReport(report),
         ...formatCriteria(criteria),
+        ...(problem ? [problem] : []),
         ...rewrittenLines(rewritten),
         report.passed && !passed
-          ? `Attempt ${attempt} of ${run.limit} failed: a criterion failed.`
+          ? `Attempt ${attempt} of ${run.limit} failed: ${problem ? 'missing sensitivity proof' : 'a criterion failed'}.`
           : `Attempt ${attempt} of ${run.limit}.`,
       ].join('\n'),
     )

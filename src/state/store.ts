@@ -12,9 +12,11 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
+import eventV1 from '../../schemas/event@1.json' with { type: 'json' }
 import type { Config } from '../check/config.js'
 import { eventSchema, eventSchemaName } from '../contracts/events.js'
-import { matches } from '../contracts/validate.js'
+import type { Schema } from '../contracts/schema.js'
+import { matches, valid } from '../contracts/validate.js'
 import type { ClientSession, NewEvent, RunEvent } from './events.js'
 
 export interface RepoEntry {
@@ -99,6 +101,8 @@ export function readRun(store: string, run: string, invalid?: InvalidEvent[]): R
       if (index === lines.length - 1) continue
     }
     if (matches(eventSchema, value)) events.push(value)
+    // The v1 schema is frozen: every valid v1 shape is also a v2 shape apart from its tag.
+    else if (valid(eventV1 as unknown as Schema, value)) events.push(value as RunEvent)
     else invalid?.push({ run, line: index + 1 })
   }
   return events

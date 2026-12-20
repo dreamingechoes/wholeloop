@@ -28,8 +28,14 @@ async function building() {
     const code = await run(args, out)
     return { code, out: out.stdout.join('\n'), err: out.stderr.join('\n') }
   }
-  await wl('plan', 'start', SLUG, '--type', 'fix', 'Collapse spaces in titles')
-  writeFileSync(specPath(repo, SLUG), SPEC)
+  await wl('plan', 'start', SLUG, '--type', 'fix', 'Remove the old file')
+  writeFileSync(
+    specPath(repo, SLUG),
+    SPEC.replace(
+      "'a  b' becomes 'a b' — checked by test \"collapses spaces\"",
+      'Old file is removed — checked by command "test ! -e old.txt"',
+    ),
+  )
   expect((await wl('plan', 'approve', SLUG)).code).toBe(0)
   expect((await wl('build', 'start', SLUG)).code).toBe(0)
   return { repo, wl }

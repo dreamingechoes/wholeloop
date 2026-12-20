@@ -123,7 +123,7 @@ function editLabel(worktree) {
   const test = join(worktree, 'titles.test.js')
   writeFileSync(
     test,
-    `${readFileSync(test, 'utf8')}\nconst label = require('./title-label')\ntest('adds a label when enabled', () => { assert.equal(label('a', true), 'Task: a'); assert.equal(label('a', false), 'a') })\n`,
+    `${readFileSync(test, 'utf8')}\ntest('adds a label when enabled', () => { const label = require('./title-label'); assert.equal(label('a', true), 'Task: a'); assert.equal(label('a', false), 'a') })\n`,
   )
 }
 

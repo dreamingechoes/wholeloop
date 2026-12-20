@@ -40,7 +40,7 @@ describe('wl build finish and commit', () => {
     const json = io()
     expect(await run(['build', 'finish', SLUG, '--json'], json)).toBe(0)
     expect(JSON.parse(json.stdout.join(''))).toMatchObject({
-      schema: 'wholeloop/build-finish@1',
+      schema: 'wholeloop/build-finish@2',
       next,
     })
   })
