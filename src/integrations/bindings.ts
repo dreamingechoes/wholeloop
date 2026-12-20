@@ -18,6 +18,7 @@ export const FILE_POINTS = [
   'tasks.track',
   'tasks.queue',
   'tasks.comment',
+  'run.project',
 ] as const
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
@@ -60,6 +61,8 @@ export function bindingFor(
     return 'The channel must be command, person, client-tool, repository-skill or none.'
   if ((point === 'tasks.queue' || point === 'tasks.comment') && channel !== 'command')
     return 'Use a command binding for the task queue and tracker comments.'
+  if (point === 'run.project' && channel !== 'command')
+    return 'Use a command binding for run.project, or none for local execution.'
   if (!source.trim()) return 'Give the command, tool or source for the channel.'
   if (channel === 'client-tool' && (tool || match?.[1] === 'metric' || match?.[1] === 'flag')) {
     if (!TOOL_NAME.test(source.trim())) return 'Name the tool as server.tool.'
@@ -107,6 +110,14 @@ export function bindingsIn(config: Config | null): Binding[] {
       entry?.value === undefined ? undefined : typeof entry.value === 'string' ? entry.value : '',
     )
     if (typeof binding === 'string') throw new Error(`${point}: ${binding}`)
+    const recipe = entry?.recipe
+    if (
+      point === 'run.project' &&
+      typeof recipe === 'string' &&
+      NAME.test(recipe) &&
+      binding.channel === 'command'
+    )
+      return { ...binding, recipe }
     return binding
   })
 }

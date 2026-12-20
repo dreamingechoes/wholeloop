@@ -87,6 +87,7 @@ describe('wl config set and show', () => {
         '  tasks.track: unbound',
         '  tasks.queue: unbound',
         '  tasks.comment: unbound',
+        '  run.project: unbound',
       ].join('\n'),
     )
     const set = io()

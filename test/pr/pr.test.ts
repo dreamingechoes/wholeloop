@@ -138,6 +138,8 @@ describe('wl pr', () => {
         '',
         '## Verification',
         '',
+        'Checks ran in: local',
+        '',
         '| Check | Result |',
         '| --- | --- |',
         '| test | passed |',

@@ -6,7 +6,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type Check, readConfig, setupCommand } from '../check/config.js'
 import { type CheckOutcome, type RunOptions, runChecks } from '../check/run.js'
-import { runCommand } from '../shared/process.js'
+import {
+  ProjectEnvironmentError,
+  projectRunner,
+  runProjectCommand,
+} from '../integrations/project-runner.js'
 
 export function changedTestFiles(root: string, base: string, tree: string): string[] {
   return execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', base, tree], {
@@ -67,6 +71,7 @@ export async function trialOnBase(
   check: Check,
   options: RunOptions,
 ): Promise<TrialResult> {
+  const project = options.project ?? projectRunner(options.cwd, options.env)
   const folder = mkdtempSync(join(tmpdir(), 'wl-sensitivity-'))
   const checkout = join(folder, 'base')
   const env = { ...independentEnv(options.env), PWD: checkout, INIT_CWD: checkout }
@@ -114,18 +119,23 @@ export async function trialOnBase(
     // would let the trial depend on the very change it is meant to remove.
     const setup = setupCommand(readConfig(checkout), (file) => existsSync(join(checkout, file)))
     if (setup) {
-      const prepared = await runCommand(setup.command, {
-        cwd: checkout,
-        env,
-        timeoutMs: options.timeoutMs,
-      })
+      const prepared = await runProjectCommand(
+        setup.command,
+        {
+          cwd: checkout,
+          env,
+          timeoutMs: options.timeoutMs,
+        },
+        project,
+      )
       if (prepared.exitCode !== 0 || prepared.timedOut)
         return { reason: `base setup did not pass: ${setup.command}` }
     }
-    const report = await runChecks([check], { ...options, cwd: checkout, env })
+    const report = await runChecks([check], { ...options, cwd: checkout, env, project })
     const outcome = report.checks[0]
     return outcome ? { outcome } : { reason: 'the base check did not run' }
   } catch (error) {
+    if (error instanceof ProjectEnvironmentError) throw error
     return {
       reason: `the base trial could not run: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`,
     }

@@ -93,7 +93,7 @@ export async function initiativeSmoke(
     const body = fixture.pullRequest().body
     if (
       !/^## Summary\n\n\S/m.test(body) ||
-      !body.includes('## Verification\n\n| Check | Result |') ||
+      !body.includes('## Verification\n\nChecks ran in: local\n\n| Check | Result |') ||
       !body.includes('## wholeloop')
     )
       throw new SmokeStop(`${slug}: the draft did not fill the repository template.`)

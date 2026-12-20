@@ -128,7 +128,12 @@ export const eventSchema = union(
     pid: optional(number),
   }),
   event('build.preparation-cleared', {}),
-  event('build.setup', { command: nullable(string), manifests: string, locks: string }),
+  event('build.setup', {
+    command: nullable(string),
+    manifests: string,
+    locks: string,
+    bindingSource: optional(string),
+  }),
   event('build.started', {
     branch: string,
     base: string,

@@ -4,6 +4,7 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, formatError, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import type { ProjectRunner } from '../integrations/project-runner.js'
 import { mainRoot, repoRoot } from '../shared/git.js'
 import { missingChecks, readConfig } from './config.js'
 import { type Detection, detectChecks } from './detect.js'
@@ -97,14 +98,17 @@ export function reportJson(report: CheckReport) {
   return {
     passed: report.passed,
     durationMs: report.durationMs,
-    checks: report.checks.map(({ name, command, exitCode, durationMs, timedOut, summary }) => ({
-      name,
-      command,
-      exitCode,
-      durationMs,
-      timedOut,
-      summary,
-    })),
+    checks: report.checks.map(
+      ({ name, command, exitCode, durationMs, timedOut, summary, location }) => ({
+        name,
+        command,
+        exitCode,
+        durationMs,
+        timedOut,
+        summary,
+        location,
+      }),
+    ),
   }
 }
 
@@ -130,6 +134,7 @@ export async function runRepositoryChecks(
   root: string,
   flags: CheckFlags,
   io: Io,
+  project?: ProjectRunner,
 ): Promise<CheckReport> {
   const detection = detectOrRefuse(root)
   return runChecks(detection.checks, {
@@ -137,6 +142,7 @@ export async function runRepositoryChecks(
     env: io.env,
     timeoutMs: checkTimeoutMs(detection, flags),
     bail: flags.bail === true,
+    project,
   })
 }
 

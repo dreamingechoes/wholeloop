@@ -4,6 +4,7 @@ import { formatReport, runRepositoryChecks } from '../check/command.js'
 import type { Check } from '../check/config.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
+import { type ProjectRunner, projectRunner } from '../integrations/project-runner.js'
 import { git } from '../shared/git.js'
 import type { RunState } from '../state/project.js'
 import { latestBaseline } from '../state/runs.js'
@@ -13,11 +14,14 @@ import { workingTree } from './tree.js'
 
 export type Baseline = NonNullable<RunState['baseline']>
 
-const sameChecks = (baseline: Baseline, checks: Check[]) =>
+const sameChecks = (baseline: Baseline, checks: Check[], runner: ProjectRunner) =>
   baseline.checks.length === checks.length &&
   baseline.checks.every(
     (check, index) =>
-      check.name === checks[index]?.name && check.command === checks[index]?.command,
+      check.name === checks[index]?.name &&
+      check.command === checks[index]?.command &&
+      (check.location ?? 'local') === runner.location &&
+      (check.bindingSource ?? null) === runner.source,
   )
 
 export function describeBaseline(baseline: Baseline, reused: boolean): string {
@@ -40,15 +44,23 @@ export async function checkBase(
 ): Promise<{ baseline: Baseline; reused: boolean }> {
   // The base is checked where the build will run: its worktree, or the person's checkout.
   const tree = workingTree(work)
+  const runner = projectRunner(work, io.env)
   const known = recheck ? null : latestBaseline(store, root, tree)
-  if (known?.passed && sameChecks(known, checks)) {
+  if (known?.passed && sameChecks(known, checks, runner)) {
     // Recorded in this run too, so its commit and pull request can say the base passed.
-    const { at, ...observed } = known
+    const baseline = {
+      ...known,
+      checks: known.checks.map((check) => ({
+        ...check,
+        location: check.location ?? runner.location,
+      })),
+    }
+    const { at, ...observed } = baseline
     appendEvent(store, run.id, root, { type: 'check.baseline', checkedAt: at, ...observed })
-    return { baseline: known, reused: true }
+    return { baseline, reused: true }
   }
 
-  const report = await runRepositoryChecks(work, {}, io)
+  const report = await runRepositoryChecks(work, {}, io, runner)
   const observed = {
     commit: git(work, ['rev-parse', 'HEAD']),
     tree,
@@ -56,6 +68,8 @@ export async function checkBase(
     checks: report.checks.map((check) => ({
       name: check.name,
       command: check.command,
+      location: check.location,
+      ...(runner.source ? { bindingSource: runner.source } : {}),
       passed: check.exitCode === 0 && !check.timedOut,
     })),
   }

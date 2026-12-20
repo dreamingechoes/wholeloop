@@ -850,6 +850,9 @@
         },
         "locks": {
           "type": "string"
+        },
+        "bindingSource": {
+          "type": "string"
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "command", "manifests", "locks"],
@@ -977,6 +980,9 @@
               },
               "passed": {
                 "type": "boolean"
+              },
+              "location": {
+                "type": "string"
               }
             },
             "required": ["name", "passed"],
@@ -1093,6 +1099,12 @@
               },
               "passed": {
                 "type": "boolean"
+              },
+              "location": {
+                "type": "string"
+              },
+              "bindingSource": {
+                "type": "string"
               }
             },
             "required": ["name", "command", "passed"],

@@ -7,8 +7,10 @@ import { detectChecks } from '../../src/check/detect.js'
 import { runChecks } from '../../src/check/run.js'
 import { relevantLines } from '../../src/check/summary.js'
 import { run } from '../../src/cli/run.js'
-import { memoryIo } from '../helpers/io.js'
-import { tempRepo } from '../helpers/temp.js'
+import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
+import { tempDir, tempRepo } from '../helpers/temp.js'
+
+const checkEnv = () => ({ ...isolatedClientEnv(), WHOLELOOP_HOME: tempDir() })
 
 const pkg = (scripts: Record<string, string>) => JSON.stringify({ name: 'fixture', scripts })
 const config = (value: unknown) => ({ '.wholeloop/config.json': JSON.stringify(value) })
@@ -134,7 +136,7 @@ const failingNodeTest = {
 
 describe('wl check', () => {
   it('runs a real failing node:test suite and summarises it', async () => {
-    const io = memoryIo(repo(failingNodeTest), process.env)
+    const io = memoryIo(repo(failingNodeTest), checkEnv())
     expect(await run(['check'], io)).toBe(1)
     const text = io.stdout.join('\n')
     expect(text).toMatch(/^✗ test {2}\d+\.\ds/)
@@ -150,7 +152,7 @@ describe('wl check', () => {
       ...config({ checks: [{ name: 'unit', command: `${vitest} run --globals --root .` }] }),
       'titles.test.js': "test('collapses spaces', () => { expect('a  b'.trim()).toBe('a b') })\n",
     })
-    const io = memoryIo(dir, process.env)
+    const io = memoryIo(dir, checkEnv())
     expect(await run(['check', '--json'], io)).toBe(1)
     const payload = JSON.parse(io.stdout.join(''))
     expect(payload.schema).toBe('wholeloop/check@2')
@@ -159,24 +161,25 @@ describe('wl check', () => {
 
   it('passes and prints the summary line', async () => {
     const dir = repo({ 'package.json': pkg({ test: 'node -e ""' }) })
-    const io = memoryIo(dir, process.env)
+    const io = memoryIo(dir, checkEnv())
     expect(await run(['check'], io)).toBe(0)
     expect(io.stdout.join('\n')).toMatch(/^✓ test {2}\d+\.\ds\nPASS \(1 checks, \d+\.\ds\)$/)
   })
 
-  it('prints check@1 with every documented field', async () => {
-    const io = memoryIo(repo({ 'package.json': pkg({ test: 'node -e ""' }) }), process.env)
+  it('prints check@2 with every documented field', async () => {
+    const io = memoryIo(repo({ 'package.json': pkg({ test: 'node -e ""' }) }), checkEnv())
     await run(['check', '--json'], io)
     const payload = JSON.parse(io.stdout.join(''))
     expect(Object.keys(payload).sort()).toEqual(['checks', 'durationMs', 'passed', 'schema'])
+    expect(payload.checks[0].location).toBe('local')
     expect(Object.keys(payload.checks[0]).sort()).toEqual(
-      ['command', 'durationMs', 'exitCode', 'name', 'summary', 'timedOut'].sort(),
+      ['command', 'durationMs', 'exitCode', 'location', 'name', 'summary', 'timedOut'].sort(),
     )
   })
 
   it('lists what would run without running it', async () => {
     const dir = repo({ 'package.json': pkg({ test: 'touch ran', lint: 'touch ran' }) })
-    const io = memoryIo(dir, process.env)
+    const io = memoryIo(dir, checkEnv())
     expect(await run(['check', '--list'], io)).toBe(0)
     expect(io.stdout).toEqual(['lint: npm run lint\ntest: npm run test'])
     expect(existsSync(join(dir, 'ran'))).toBe(false)
@@ -191,21 +194,21 @@ describe('wl check', () => {
         ],
       }),
     )
-    const io = memoryIo(dir, process.env)
+    const io = memoryIo(dir, checkEnv())
     expect(await run(['check', '--bail', '--json'], io)).toBe(1)
     expect(JSON.parse(io.stdout.join('')).checks).toHaveLength(1)
     expect(existsSync(join(dir, 'ran'))).toBe(false)
   })
 
   it('refuses with exit code 3 when there are no checks, naming the command that fixes it', async () => {
-    const io = memoryIo(repo({ 'package.json': pkg({}) }), process.env)
+    const io = memoryIo(repo({ 'package.json': pkg({}) }), checkEnv())
     expect(await run(['check'], io)).toBe(3)
     expect(io.stderr.join('')).toBe(NO_CHECKS)
     expect(NO_CHECKS).toContain('wl config add-check test "npm test"')
   })
 
   it('refuses outside a git repository', async () => {
-    const io = memoryIo('/', process.env)
+    const io = memoryIo('/', checkEnv())
     expect(await run(['check'], io)).toBe(3)
   })
 
@@ -213,7 +216,7 @@ describe('wl check', () => {
     const dir = repo({})
     const report = await runChecks(
       [{ name: 'slow', command: "trap '' TERM; sleep 30 & echo $! > child.pid; wait" }],
-      { cwd: dir, env: process.env, timeoutMs: 300, killGraceMs: 200 },
+      { cwd: dir, env: checkEnv(), timeoutMs: 300, killGraceMs: 200 },
     )
     expect(report.passed).toBe(false)
     expect(report.checks[0]).toMatchObject({ timedOut: true, exitCode: null })
@@ -269,7 +272,7 @@ describe('wl config add-check', () => {
 
   it('creates the config, then adds to it keeping other keys', async () => {
     const dir = repo({ 'package.json': pkg({}) })
-    const first = memoryIo(dir, process.env)
+    const first = memoryIo(dir, checkEnv())
     expect(await run(['config', 'add-check', 'test', 'npm test'], first)).toBe(0)
     expect(first.stdout.join('\n')).toContain('  test: npm test')
     expect(readFileSync(join(dir, '.wholeloop', 'config.json'), 'utf8')).toBe(
@@ -279,7 +282,7 @@ describe('wl config add-check', () => {
       join(dir, '.wholeloop', 'config.json'),
       JSON.stringify({ timeoutSeconds: 60, checks: read(dir).checks }),
     )
-    const json = memoryIo(dir, process.env)
+    const json = memoryIo(dir, checkEnv())
     expect(await run(['config', 'add-check', 'lint', 'npm run lint', '--json'], json)).toBe(0)
     expect(JSON.parse(json.stdout.join(''))).toEqual({
       schema: 'wholeloop/config@1',
@@ -290,27 +293,27 @@ describe('wl config add-check', () => {
       ],
     })
     expect(read(dir).timeoutSeconds).toBe(60)
-    const io = memoryIo(dir, process.env)
+    const io = memoryIo(dir, checkEnv())
     expect(await run(['check', '--list'], io)).toBe(0)
     expect(io.stdout.join('\n')).toBe('test: npm test\nlint: npm run lint')
   })
 
   it('refuses a duplicate, replaces with --replace, and rejects bad usage', async () => {
     const dir = repo(config({ checks: [{ name: 'test', command: 'npm test' }] }))
-    const duplicate = memoryIo(dir, process.env)
+    const duplicate = memoryIo(dir, checkEnv())
     expect(await run(['config', 'add-check', 'test', 'npm t'], duplicate)).toBe(3)
     expect(duplicate.stderr.join('')).toContain('Add --replace')
     expect(
-      await run(['config', 'add-check', 'test', 'npm t', '--replace'], memoryIo(dir, process.env)),
+      await run(['config', 'add-check', 'test', 'npm t', '--replace'], memoryIo(dir, checkEnv())),
     ).toBe(0)
     expect(read(dir).checks).toEqual([{ name: 'test', command: 'npm t' }])
-    expect(await run(['config', 'add-check', 'test'], memoryIo(dir, process.env))).toBe(2)
-    expect(await run(['config', 'remove-check', 'test'], memoryIo(dir, process.env))).toBe(2)
+    expect(await run(['config', 'add-check', 'test'], memoryIo(dir, checkEnv()))).toBe(2)
+    expect(await run(['config', 'remove-check', 'test'], memoryIo(dir, checkEnv()))).toBe(2)
   })
 
   it('refuses to edit a config that is not valid', async () => {
     const dir = repo({ '.wholeloop/config.json': '[1]' })
-    const io = memoryIo(dir, process.env)
+    const io = memoryIo(dir, checkEnv())
     expect(await run(['config', 'add-check', 'test', 'npm test'], io)).toBe(3)
     expect(io.stderr.join('\n')).toBe(
       '.wholeloop/config.json must contain a JSON object.\nNext: ask the person to fix .wholeloop/config.json.',

@@ -1,0 +1,11 @@
+{
+  "bindings": {
+    "run.project": {
+      "channel": "command",
+      "source": "fail() { printf '%s\\n' \"$1\" > \"$WHOLELOOP_WRAPPER_ERROR\"; exit 1; }\nid=$(docker create --pull never --network none --mount \"type=bind,source=$WHOLELOOP_WORKTREE,target=/work\" --workdir /work node:22 sh -c \"$WHOLELOOP_COMMAND\") || fail 'Docker could not create the container.'\ntrap 'docker rm -f \"$id\" >/dev/null 2>&1 || :' EXIT\ntrap 'exit 143' TERM HUP INT\ndocker start -a \"$id\"\nstate=$(docker inspect --format '{{.State.Status}}:{{.State.ExitCode}}:{{.State.Error}}' \"$id\") || fail 'Docker could not inspect the container.'\ncase \"$state\" in\n  exited:*:) code=${state#exited:}; exit \"${code%:}\" ;;\n  *) fail 'Docker could not run the container.' ;;\nesac"
+    }
+  },
+  "detect": {
+    "cli": ["docker"]
+  }
+}

@@ -4,8 +4,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { type Config, SETUP_BY_LOCKFILE, setupCommand } from '../check/config.js'
 import { CliError, EXIT } from '../cli/errors.js'
+import { projectRunner, runProjectCommand } from '../integrations/project-runner.js'
 import { uncommittedPaths } from '../shared/git.js'
-import { runCommand } from '../shared/process.js'
 import { appendEvent, readRun } from '../state/store.js'
 import type { RunContext } from './context.js'
 
@@ -52,6 +52,7 @@ export async function prepareBuildSetup(
   config: Config | null,
   env: NodeJS.ProcessEnv,
   fresh = false,
+  runner = projectRunner(work, env),
 ): Promise<SetupResult | null> {
   const configured = setupCommand(config, (file) => existsSync(join(work, file)))
   const command = configured?.command ?? null
@@ -63,6 +64,7 @@ export async function prepareBuildSetup(
   if (
     previous?.type === 'build.setup' &&
     previous.command === command &&
+    (previous.bindingSource ?? null) === runner.source &&
     previous.manifests === manifests &&
     previous.locks === locks
   )
@@ -95,7 +97,11 @@ export async function prepareBuildSetup(
         : [setup.command]
     let ms = 0
     for (const command of commands) {
-      const installed = await runCommand(command, { cwd: work, env, timeoutMs: TIMEOUT })
+      const installed = await runProjectCommand(
+        command,
+        { cwd: work, env, timeoutMs: TIMEOUT },
+        runner,
+      )
       if (installed.exitCode !== 0 || installed.timedOut)
         throw new CliError(
           [
@@ -122,6 +128,7 @@ export async function prepareBuildSetup(
   appendEvent(store, run.id, root, {
     type: 'build.setup',
     command: after?.command ?? null,
+    ...(runner.source ? { bindingSource: runner.source } : {}),
     manifests,
     locks: fingerprint(work, LOCKS),
   })
