@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { ADAPTERS } from '../../adapters/index.js'
+import { sensitivityEvidence } from '../../src/build/sensitivity.js'
 import type { JsonOutput } from '../../src/contracts/output.js'
 import { runTurn } from '../../src/shared/headless.js'
 import { readRun } from '../../src/state/store.js'
@@ -37,6 +38,7 @@ export interface Step {
   actions: string[]
   chained?: boolean
   stop?: string
+  sensitivity?: string[]
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -220,6 +222,7 @@ function sessionTurns(
   model?: string,
 ) {
   let session: string | undefined
+  const seenAttempts = new Set<string>()
   return async (name: string, prompt: string, expected: string, slug = SLUG): Promise<Run> => {
     const log = join(work, `turn-${steps.length + 1}.jsonl`)
     console.error(`Smoke: ${name}`)
@@ -233,6 +236,15 @@ function sessionTurns(
     })
     const observed = adapter.headless.trace(result.output)
     const state = fixture.status(slug)
+    const attempt = state?.lastCheck
+    const attemptKey = attempt && `${state.id}:${attempt.attempt}`
+    const sensitivity =
+      attemptKey && !seenAttempts.has(attemptKey)
+        ? (attempt.criteria?.flatMap((criterion) =>
+            (criterion.sensitivity ?? []).map(sensitivityEvidence),
+          ) ?? [])
+        : []
+    if (attemptKey && sensitivity.length) seenAttempts.add(attemptKey)
     session = observed.session ?? session ?? state?.lastSession?.id
     const actions = (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []).map(
       (line) => {
@@ -247,6 +259,7 @@ function sessionTurns(
     steps.push({
       name,
       phase: state?.phase ?? 'none',
+      ...(sensitivity.length ? { sensitivity } : {}),
       actions: observed.commands.length
         ? observed.commands
             .map(({ command, refused }) => {
@@ -282,7 +295,7 @@ async function smoke(
     'Plan',
     invoke(
       'wl-plan',
-      `${IDEA} Use the slug ${SLUG}. Include one Success criterion checked by command "curl -fsS ${fixture.env.WL_SMOKE_SITE}/titles".`,
+      `${IDEA} Use the slug ${SLUG}. Include an acceptance criterion checked by test "collapses repeated spaces" and add that regression test during the build. Include one Success criterion checked by command "curl -fsS ${fixture.env.WL_SMOKE_SITE}/titles".`,
     ),
     'a plan awaiting approval',
   )
@@ -404,7 +417,7 @@ export function report(
     `Final phase: ${phase}. ${stopped ? `Stopped: ${inline(stopped)}` : success}`,
     `Chaining: ${chained.length && chained.every((step) => step.chained) ? (scenario === 'Standalone' ? 'spec approval led straight to the build' : 'slice approvals led to their builds and the last slice led to rollout') : 'see the observed stops below'}.`,
     '',
-    ...steps.flatMap(({ name, phase: observed, actions, chained: followed, stop }) => [
+    ...steps.flatMap(({ name, phase: observed, actions, chained: followed, stop, sensitivity }) => [
       `### ${name}`,
       '',
       `Stopped at ${observed}.${stop ? ` ${stop}` : ''}${followed === undefined ? '' : followed ? ' Continued as directed.' : ' Needed another prompt.'}`,
@@ -414,6 +427,9 @@ export function report(
             return [`- ${inline(command ?? '')}`, ...message.map((line) => `  - ${inline(line)}`)]
           })
         : ['- No shell commands observed.']),
+      ...(sensitivity?.length
+        ? ['', 'Recorded test sensitivity:', ...sensitivity.map((line) => `- ${inline(line)}`)]
+        : []),
       '',
     ]),
     ...(scenario === 'Factory'

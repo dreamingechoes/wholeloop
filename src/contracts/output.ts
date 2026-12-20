@@ -334,6 +334,7 @@ export const outputSchemas = {
     dependencies: array(object({ file: string, name: string })),
     proposals: array(recipeProposal),
     recipeCatalog: optional(array(recipeSource)),
+    testPaths: optional(strings),
   }),
   'wholeloop/confirm@1': object({ ...run, confirmation: personCheck }),
   'wholeloop/cost@1': union(costReport, object({ runs: array(costReport), total: costTotal })),

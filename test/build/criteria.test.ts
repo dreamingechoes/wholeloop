@@ -73,7 +73,7 @@ describe('verifying each criterion', () => {
     const { code, text } = await check()
     expect(code).toBe(0)
     expect(text).toMatch(
-      /Criteria:\n {2}✓ 'a {2}b' becomes 'a b': test "collapses spaces" passed in test\n {2}✓ Data stays out of git: command "git check-ignore -q data.json" exited 0 in \d+\.\ds\n {2}◦ It reads well: for the person, on the dashboard\nAttempt 1 of 3\.$/,
+      /Criteria:\n {2}✓ 'a {2}b' becomes 'a b': test "collapses spaces" passed in test; test "collapses spaces" fails without the change, passes with it\n {2}✓ Data stays out of git: command "git check-ignore -q data.json" exited 0 in \d+\.\ds\n {2}◦ It reads well: for the person, on the dashboard\nAttempt 1 of 3\.$/,
     )
     expect(state()?.lastCheck?.criteria?.map((criterion) => criterion.status)).toEqual([
       'passed',
@@ -83,7 +83,7 @@ describe('verifying each criterion', () => {
     const finish = io()
     expect(await run(['build', 'finish', SLUG], finish)).toBe(0)
     expect(finish.stdout.join('\n')).toContain(
-      "Criteria:\n  ✓ 'a  b' becomes 'a b': test \"collapses spaces\" passed in test\n",
+      'Criteria:\n  ✓ \'a  b\' becomes \'a b\': test "collapses spaces" passed in test; test "collapses spaces" fails without the change, passes with it\n',
     )
   })
 

@@ -996,6 +996,34 @@
               },
               "evidence": {
                 "type": "string"
+              },
+              "sensitivity": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "test": {
+                      "type": "string"
+                    },
+                    "check": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": ["sensitive", "insensitive", "not tried"]
+                    },
+                    "base": {
+                      "enum": ["passed", "failed", "skipped", "not reported"]
+                    },
+                    "change": {
+                      "const": "passed"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["test", "status"],
+                  "additionalProperties": false
+                }
               }
             },
             "required": ["text", "status", "evidence"],
@@ -4388,6 +4416,34 @@
               },
               "evidence": {
                 "type": "string"
+              },
+              "sensitivity": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "test": {
+                      "type": "string"
+                    },
+                    "check": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": ["sensitive", "insensitive", "not tried"]
+                    },
+                    "base": {
+                      "enum": ["passed", "failed", "skipped", "not reported"]
+                    },
+                    "change": {
+                      "const": "passed"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["test", "status"],
+                  "additionalProperties": false
+                }
               }
             },
             "required": ["text", "status", "evidence"],
