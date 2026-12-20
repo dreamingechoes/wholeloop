@@ -1,0 +1,70 @@
+// Temporary repositories and a native fixture verify the controller through its ordinary commands.
+import { chmodSync, copyFileSync, writeFileSync } from 'node:fs'
+import { delimiter, dirname, join, resolve } from 'node:path'
+import { run } from '../../src/cli/run.js'
+import { fakeGh, SPEC, titleTests } from '../helpers/flow.js'
+import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
+import { run as git, repeatFixture, tempDir, tempRepo } from '../helpers/temp.js'
+
+export const slug = 'trim-task-titles'
+export const idea = ['run', '--idea', 'Trim task titles', '--type', 'fix']
+const cli = resolve('dist/wl.mjs')
+
+function prepareFixture(approvals = 'spec') {
+  const root = tempRepo({
+    'package.json': '{"scripts":{"test":"node --test"}}',
+    '.wholeloop/config.json': JSON.stringify({
+      approvals,
+      'run-client': 'opencode',
+      'run-model': 'fixture/local',
+    }),
+    'titles.js': 'module.exports = (value) => value.trim()\n',
+    'titles.test.js': titleTests(),
+  })
+  const remote = tempDir()
+  git(remote, 'git', ['init', '--quiet', '--bare', '--initial-branch=main'])
+  git(root, 'git', ['remote', 'add', 'origin', remote])
+  git(root, 'git', ['push', '--quiet', '-u', 'origin', 'main'])
+  const store = tempDir()
+  const gh = fakeGh()
+  const dir = tempDir()
+  const bin = join(dir, 'opencode')
+  const wl = join(dir, 'wl')
+  const log = join(dir, 'turns.jsonl')
+  writeFileSync(join(dir, 'ps'), '#!/bin/sh\nprintf "1 login\\n"\n', { mode: 0o755 })
+  copyFileSync('test/fixtures/run/opencode.mjs', bin)
+  chmodSync(bin, 0o755)
+  writeFileSync(
+    wl,
+    `#!/usr/bin/env node
+process.exitCode = require('node:child_process').spawnSync(process.execPath, [${JSON.stringify(cli)}, ...process.argv.slice(2)], {stdio:'inherit'}).status ?? 4
+`,
+    { mode: 0o755 },
+  )
+  const invoke = async (args: string[], extra: NodeJS.ProcessEnv = {}) => {
+    const env = isolatedClientEnv()
+    const io = memoryIo(root, {
+      ...env,
+      WHOLELOOP_HOME: store,
+      PATH: [dir, gh.bin, env.PATH].join(delimiter),
+      OPENCODE_DB: join(dir, 'records.db'),
+      WL_TEST_RUN_LOG: log,
+      WL_TEST_RUN_SPEC: SPEC,
+      ...extra,
+    })
+    const code = await run([...args, '--json'], io)
+    const result = JSON.parse(io.stdout.join(''))
+    return { code, result, err: io.stderr.join('\n') }
+  }
+  return { root, remote, store, log, gh, invoke }
+}
+
+const reuse = (approvals: string) =>
+  repeatFixture(
+    async () => prepareFixture(approvals),
+    ({ root, remote, store, log, gh }) => [root, remote, store, dirname(log), gh.bin],
+  )
+const standard = reuse('spec')
+const strict = reuse('spec-and-result')
+export const fixture = (approvals = 'spec') =>
+  approvals === 'spec-and-result' ? strict() : standard()

@@ -88,7 +88,6 @@ export function prepareFixture(
   writeFileSync(
     join(bin, 'wl'),
     `#!/usr/bin/env node
-const { spawnSync } = require('node:child_process')
 const { appendFileSync, realpathSync } = require('node:fs')
 const { relative, isAbsolute, sep } = require('node:path')
 const cwd = realpathSync(process.cwd())
@@ -97,32 +96,40 @@ if (isAbsolute(path) || path === '..' || path.startsWith('..' + sep)) {
   process.stderr.write('Smoke commands must stay in the fixture checkout.\\n')
   process.exit(3)
 }
-// A fixture using the gate's binary has no native command transcript to capture.
-if (${Boolean(compiledCli)} && !process.env.WL_SMOKE_COMMAND_LOG) {
-  import(require('node:url').pathToFileURL(${JSON.stringify(cli)}).href).catch((error) => {
-    process.stderr.write(String(error) + '\\n')
-    process.exitCode = 4
-  })
-  return
-}
+// Loading the CLI in this process avoids starting a second Node for every native command.
+// Keep the native transcript, including the refusal text and the actual CLI exit code.
 const args = process.argv.slice(2)
-const result = spawnSync(process.execPath, [${JSON.stringify(cli)}, ...args], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
-process.stdout.write(result.stdout || '')
-process.stderr.write(result.stderr || '')
-const code = result.status ?? 4
-if (process.env.WL_SMOKE_COMMAND_LOG) {
-  const lines = (result.stderr || result.stdout || '').trim().split(/\\r?\\n/)
-  const message = [...new Set([...lines.slice(0, 3), ...lines.filter(line => line.startsWith('Next:'))])].join('\\n')
-  appendFileSync(process.env.WL_SMOKE_COMMAND_LOG, JSON.stringify({ args, code, message }) + '\\n')
+const log = process.env.WL_SMOKE_COMMAND_LOG
+const stdout = [], stderr = []
+if (log) {
+  for (const [stream, chunks] of [[process.stdout, stdout], [process.stderr, stderr]]) {
+    const write = stream.write.bind(stream)
+    stream.write = (chunk, ...options) => {
+      chunks.push(chunk.toString())
+      return write(chunk, ...options)
+    }
+  }
+  process.on('exit', (code) => {
+    const lines = (stderr.join('') || stdout.join('')).trim().split(/\\r?\\n/)
+    const message = [...new Set([...lines.slice(0, 3), ...lines.filter(line => line.startsWith('Next:'))])].join('\\n')
+    appendFileSync(log, JSON.stringify({ args, code, message }) + '\\n')
+  })
 }
-process.exitCode = code
+process.argv[1] = ${JSON.stringify(cli)}
+import(require('node:url').pathToFileURL(${JSON.stringify(cli)}).href).catch((error) => {
+  process.stderr.write(String(error) + '\\n')
+  process.exitCode = 4
+})
 `,
   )
   const gh = join(bin, 'gh')
+  const slowGh = join(bin, 'gh-slow')
   writeFileSync(
-    gh,
+    slowGh,
     `#!/usr/bin/env node\n${readFileSync(join(repo, 'measure/smoke/gh.mjs'), 'utf8')}`,
   )
+  chmodSync(slowGh, 0o755)
+  cpSync(join(repo, 'measure/smoke/gh-fast.sh'), gh)
   chmodSync(gh, 0o755)
   chmodSync(join(bin, 'wl'), 0o755)
 

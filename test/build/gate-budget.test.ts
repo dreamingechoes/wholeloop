@@ -1,0 +1,86 @@
+// Exercise the real gate with a fixture runner's recorded timings, without adding a 20s sleep.
+import { spawnSync } from 'node:child_process'
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { delimiter, join } from 'node:path'
+import { expect, it } from 'vitest'
+import { tempDir } from '../helpers/temp.js'
+
+it.each([
+  { ci: false, duration: 20_000, elapsed: 59_000, verdict: 'PASS' },
+  { ci: false, duration: 20_001, elapsed: 59_000, verdict: 'FAIL (test budget)' },
+  { ci: true, duration: 20_001, elapsed: 90_000, verdict: 'PASS' },
+  { ci: false, duration: 20_000, elapsed: 60_000, verdict: 'FAIL (time budget)' },
+  { ci: true, duration: 20_000, elapsed: 60_000, verdict: 'PASS' },
+])(
+  'checks file $duration ms and total $elapsed ms with CI=$ci',
+  ({ ci, duration, elapsed, verdict }) => {
+    const repo = tempDir()
+    mkdirSync(join(repo, 'scripts'))
+    mkdirSync(join(repo, 'test'))
+    const bin = join(repo, 'bin')
+    mkdirSync(bin)
+    const names = [
+      'slow.test.ts',
+      'second.test.ts',
+      'third.test.ts',
+      'fourth.test.ts',
+      'fifth.test.ts',
+      'sixth.test.ts',
+    ]
+    const testResults = names.map((name, index) => {
+      const file = join(repo, 'test', name)
+      writeFileSync(file, 'export const fixture = true\n')
+      return {
+        name: file,
+        startTime: 1000,
+        endTime: 1000 + (index === 0 ? duration : 1000 - index),
+      }
+    })
+    copyFileSync('scripts/check.mjs', join(repo, 'scripts/check.mjs'))
+    copyFileSync('scripts/test-budget.mjs', join(repo, 'scripts/test-budget.mjs'))
+    writeFileSync(join(repo, 'scripts/build.mjs'), '')
+    // The runner marks completion, so the real gate can measure either side of the total
+    // limit without sleeping for a minute in a test of the gate's own policy.
+    writeFileSync(
+      join(repo, 'clock.mjs'),
+      `import { existsSync } from 'node:fs'\nDate.now = () => existsSync('finished') ? ${elapsed} : 0\n`,
+    )
+    writeFileSync(
+      join(bin, 'npx'),
+      `#!/usr/bin/env node
+const args = process.argv.slice(2)
+if (args[0] === 'vitest') {
+  const { writeFileSync } = require('node:fs')
+  writeFileSync(args[args.indexOf('--outputFile.json') + 1], ${JSON.stringify(JSON.stringify({ testResults }))})
+  writeFileSync('finished', '')
+}
+`,
+      { mode: 0o755 },
+    )
+    const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}` }
+    if (ci) env.CI = 'true'
+    else delete env.CI
+    const result = spawnSync(process.execPath, ['--import', './clock.mjs', 'scripts/check.mjs'], {
+      cwd: repo,
+      env,
+      encoding: 'utf8',
+    })
+    const text = result.stdout.trim()
+    expect(text).toContain(
+      `Five slowest test files:\n  ${(duration / 1000).toFixed(3)}s test/slow.test.ts`,
+    )
+    expect(text).toContain('test/fifth.test.ts')
+    expect(text).not.toContain('test/sixth.test.ts')
+    const message =
+      'Test file test/slow.test.ts took 20.001s, over 20s. Split it into smaller scenario files.'
+    if (!ci && duration > 20_000) expect(text).toContain(message)
+    else expect(text).not.toContain(message)
+    if (verdict === 'PASS') {
+      expect(result.status).toBe(0)
+      expect(text.split('\n').at(-1)).toMatch(/^CHECK PASS \([\d.]+s\)$/)
+    } else {
+      expect(result.status).toBe(1)
+      expect(text.split('\n').at(-1)).toBe(`CHECK ${verdict}`)
+    }
+  },
+)

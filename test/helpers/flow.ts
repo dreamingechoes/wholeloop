@@ -1,5 +1,5 @@
 // A repository with a committed wholeloop build, for tests of what comes after the build.
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
@@ -50,7 +50,7 @@ export function fakeGh(): { bin: string; log: string } {
   const bin = tempDir('wl-bin-')
   const log = join(bin, 'gh.log')
   writeFileSync(
-    join(bin, 'gh'),
+    join(bin, 'gh-slow'),
     `#!/usr/bin/env node
 const fs = require('node:fs')
 const git = (...args) => require('node:child_process').execFileSync('git', args, {encoding:'utf8'}).trim()
@@ -112,6 +112,8 @@ if (args[0] === 'pr' && args[1] === 'comment') process.exit(process.env.FAKE_GH_
 process.exit(2)
 `,
   )
+  chmodSync(join(bin, 'gh-slow'), 0o755)
+  copyFileSync('test/fixtures/gh-fast.sh', join(bin, 'gh'))
   chmodSync(join(bin, 'gh'), 0o755)
   return { bin, log }
 }
