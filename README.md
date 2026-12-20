@@ -35,6 +35,15 @@ Follow the printed installation instructions for the client's permission rule an
 `wl doctor <client>` to check the installation. The [getting started guide](docs/getting-started.md)
 covers each client in more detail.
 
+## Code hosts
+
+The core loop works with GitHub (using `gh`) and GitLab (using `glab`). Sign in with
+the host's CLI and run `wl doctor` to see the selected host, its source and sign-in state.
+Wholeloop detects the host from `origin` and defaults to GitHub. Set `wl config set host gitlab`
+or `wl config set host github` to override detection, including on self-hosted instances.
+GitLab opens merge requests and reads pipeline status. Hosted review with CI and comments
+and factory integration currently require GitHub.
+
 ## Your first change
 
 In the project where you work, open your client and invoke its plan skill with an idea, for

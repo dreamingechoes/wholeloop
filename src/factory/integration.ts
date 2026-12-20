@@ -6,11 +6,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadRun } from '../build/context.js'
 import type { Io } from '../cli/io.js'
+import { hostFor } from '../hosts/index.js'
 import { trackerReference } from '../plan/issue.js'
 import { authorize, checkedDiff, proof, reviewedTree } from '../policy/decision.js'
 import { activePolicy, ask, type Policy } from '../policy/policy.js'
 import { readPrStatus } from '../pr/status.js'
-import { gh } from '../shared/gh.js'
 import { fetchBranch, git, gitWorktrees, validBranchName } from '../shared/git.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent } from '../state/store.js'
@@ -79,6 +79,7 @@ function publish(
 }
 
 export function prepareIntegration(root: string, store: string, io: Io, grant: Policy) {
+  if (!hostFor(root, io.env).integration) return ask('Factory integration needs GitHub for now.')
   const { branch, main } = target(root, grant, io.env)
   if (!grant.points.includes('integrate')) return ask('The policy does not cover integrate.')
   if (!fetchBranch(root, main).ok) return ask(`Cannot verify origin/${main} for integration.`)
@@ -116,19 +117,11 @@ export function integrateRun(io: Io, slug: string, expected: Policy) {
   )
     return ask('The run needs a ready pull request to the policy’s integration branch.')
   const base = prepareIntegration(root, store, io, grant)
-  const pull = JSON.parse(
-    gh(
-      root,
-      io.env,
-      ['pr', 'view', run.pr.url, '--json', 'state,isDraft,baseRefName,headRefOid'],
-      20_000,
-    ),
-  ) as {
-    state?: string
-    isDraft?: boolean
-    baseRefName?: string
-    headRefOid?: string
-  }
+  const pull = hostFor(root, io.env).view(
+    run.pr.url,
+    ['state', 'isDraft', 'baseRefName', 'headRefOid'],
+    20_000,
+  )
   const head = ref(root, branchRef(run.branch))
   if (
     !head ||
@@ -164,19 +157,14 @@ export function integrateRun(io: Io, slug: string, expected: Policy) {
 }
 
 export function integrationPullRequest(root: string, store: string, io: Io, policy: Policy) {
+  if (!hostFor(root, io.env).integration) return ask('Factory integration needs GitHub for now.')
   const { branch, main } = target(root, policy, io.env)
   const items = listRuns(store, { repo: root }).filter(
     ({ integrated }) => integrated?.branch === branch,
   )
   if (!items.length) return undefined
-  const existing = JSON.parse(
-    gh(
-      root,
-      io.env,
-      ['pr', 'list', '--head', branch, '--base', main, '--state', 'open', '--json', 'url,number'],
-      20_000,
-    ),
-  ) as { url: string; number: number }[]
+  const host = hostFor(root, io.env)
+  const existing = host.listOpen(branch, main)
   if (existing.length > 1)
     return ask(`Leave one pull request from ${branch} to ${main} before continuing.`)
   const directory = mkdtempSync(join(tmpdir(), 'wl-integration-'))
@@ -207,29 +195,17 @@ export function integrationPullRequest(root: string, store: string, io: Io, poli
       return ask('The policy changed before publication.')
     const open = existing[0]
     if (open) {
-      gh(root, io.env, ['pr', 'edit', String(open.number), '--body-file', file], 20_000)
+      host.editBody(open.number, file, 20_000)
       return open.url
     }
-    return gh(
-      root,
-      io.env,
-      [
-        'pr',
-        'create',
-        '--draft',
-        '--head',
-        branch,
-        '--base',
-        main,
-        '--title',
-        'chore: review integrated work',
-        '--body-file',
-        file,
-      ],
-      20_000,
-    )
-      .split('\n')
-      .at(-1)
+    return host.create({
+      branch,
+      base: main,
+      title: 'chore: review integrated work',
+      bodyFile: file,
+      draft: true,
+      integration: true,
+    }).url
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }

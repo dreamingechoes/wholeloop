@@ -8,6 +8,9 @@
         "schema": {
           "const": "wholeloop/release@1"
         },
+        "host": {
+          "enum": ["github", "gitlab"]
+        },
         "run": {
           "type": "string"
         },
@@ -29,6 +32,9 @@
       "properties": {
         "schema": {
           "const": "wholeloop/release@1"
+        },
+        "host": {
+          "enum": ["github", "gitlab"]
         },
         "run": {
           "type": "string"

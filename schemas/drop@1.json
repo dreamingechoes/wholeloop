@@ -6,6 +6,9 @@
     "schema": {
       "const": "wholeloop/drop@1"
     },
+    "host": {
+      "enum": ["github", "gitlab"]
+    },
     "run": {
       "type": "string"
     },

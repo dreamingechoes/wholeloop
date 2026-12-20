@@ -10,6 +10,7 @@ import { printJson } from '../cli/output.js'
 import { missingSessionAdapter } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { personCheckLines } from '../confirm/evidence.js'
+import { hostFor } from '../hosts/index.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
 import { initiativeComplete, needs, problemDone, sliceOf, sliceRuns } from '../plan/initiative.js'
 import { decisionLine } from '../policy/decision.js'
@@ -128,6 +129,7 @@ export function describe(
   run: StatusRun,
   runs: readonly RunState[] = [],
   invoke: SkillInvoker = defaultSkillInvoker,
+  request = 'pull request',
 ): string {
   const rollout = rolloutLine(run)
   const checkpoint = checkpointStanding(run.checkpoints)
@@ -140,7 +142,7 @@ export function describe(
   }
   if (run.kind === 'problem') return describeProblem(run, runs)
   if (run.kind === 'question') return describeQuestion(run, runs)
-  const change = describeChange(run, runs, invoke)
+  const change = describeChange(run, runs, invoke, request)
   const headless = run.headless
     ? run.headless.stop
       ? `headless stopped: ${run.headless.stop.message}`
@@ -193,7 +195,12 @@ function describeProblem(run: StatusRun, runs: readonly RunState[]): string {
   return plans.length ? `${note}; planned as ${plans.map((plan) => plan.slug).join(', ')}` : note
 }
 
-function describeChange(run: StatusRun, runs: readonly RunState[], invoke: SkillInvoker): string {
+function describeChange(
+  run: StatusRun,
+  runs: readonly RunState[],
+  invoke: SkillInvoker,
+  request: string,
+): string {
   const failing = run.lastCheck?.checks.filter((check) => !check.passed).map((check) => check.name)
   const attempt = `attempt ${run.attempts} of ${run.limit ?? '?'}`
   switch (run.phase) {
@@ -214,15 +221,15 @@ function describeChange(run: StatusRun, runs: readonly RunState[], invoke: Skill
     case 'committed':
       return run.pr
         ? `follow-up ${run.commit?.slice(0, 7)} ready for ${run.pr.url}: wl pr ${run.slug}${approvalsNote(run)}`
-        : `commit ${run.commit?.slice(0, 7)}, ready for a pull request: wl pr ${run.slug}${approvalsNote(run)}`
+        : `commit ${run.commit?.slice(0, 7)}, ready for a ${request}: wl pr ${run.slug}${approvalsNote(run)}`
     case 'in review':
       return run.conflicting
-        ? `${run.pr?.url ?? 'pull request'} conflicts with its base: wl build start ${run.slug} --update`
-        : `${run.pr?.url ?? 'pull request open'}${approvalsNote(run)}${unrehearsedNote(run)}`
+        ? `${run.pr?.url ?? request} conflicts with its base: wl build start ${run.slug} --update`
+        : `${run.pr?.url ?? `${request} open`}${approvalsNote(run)}${unrehearsedNote(run)}`
     case 'released':
       return `merged as ${run.merge?.commit.slice(0, 7)} on ${run.merge?.at.slice(0, 10)}`
     case 'closed':
-      return `closed without merging: ${run.pr?.url ?? 'its pull request'}`
+      return `closed without merging: ${run.pr?.url ?? `its ${request}`}`
     case 'dropped':
       return run.dropReason ?? 'work dropped'
     case 'learned':
@@ -248,12 +255,13 @@ export function formatRuns(
   runs: StatusRun[],
   grouped: boolean,
   invoke: SkillInvoker = defaultSkillInvoker,
+  requestFor: (run: StatusRun) => string = () => 'pull request',
 ): string {
   const states = runs as RunState[]
   const width = Math.max(4, ...runs.map((run) => run.slug.length))
   const phaseWidth = Math.max(...runs.map((run) => run.phase.length))
   const line = (run: StatusRun) =>
-    `${run.slug.padEnd(width)}  ${run.phase.padEnd(phaseWidth)}  ${describe(run, states, invoke)}${unheardNote(run)}${run.sessionReason ? ` (${run.sessionReason})` : ''}`
+    `${run.slug.padEnd(width)}  ${run.phase.padEnd(phaseWidth)}  ${describe(run, states, invoke, requestFor(run))}${unheardNote(run)}${run.sessionReason ? ` (${run.sessionReason})` : ''}`
   if (!grouped) return runs.map(line).join('\n')
   const home = homedir()
   const byRepo = new Map<string, StatusRun[]>()
@@ -317,7 +325,13 @@ export const statusCommand: Command = {
     if (shown.length) {
       shown.sort((a, b) => order(a) - order(b) || b.updatedAt.localeCompare(a.updatedAt))
       if (!values.all && root === null) io.out('Not inside a git repository; showing all work.\n')
-      io.out(formatRuns(shown, all, invoke))
+      const requests = new Map(
+        [...new Set(shown.map(({ repo }) => repo))].map((repo) => [
+          repo,
+          hostFor(repo, io.env).change,
+        ]),
+      )
+      io.out(formatRuns(shown, all, invoke, (run) => requests.get(run.repo) ?? 'pull request'))
     }
     for (const run of shown)
       for (const decision of run.policyDecisions ?? [])

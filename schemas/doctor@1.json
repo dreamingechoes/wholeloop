@@ -6,6 +6,15 @@
     "schema": {
       "const": "wholeloop/doctor@1"
     },
+    "host": {
+      "enum": ["github", "gitlab"]
+    },
+    "hostSource": {
+      "enum": ["setting", "origin", "default"]
+    },
+    "hostSignedIn": {
+      "type": "boolean"
+    },
     "unreadRules": {
       "type": "array",
       "items": {

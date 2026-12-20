@@ -7,6 +7,7 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import { hostChoice } from '../hosts/index.js'
 import { clientDeclarations, clientKey, clientModulePath } from '../install/extensions.js'
 import {
   bindingFor,
@@ -69,12 +70,14 @@ function show(
 ): number {
   const resolved = root ? repositoryPreferences(root, io.env, config) : null
   const user = readUserConfig(storeRoot(io.env))
+  const host = root ? hostChoice(root) : null
   const settings: {
     key: string
     value: string | number
     source: 'file' | 'default'
     sourceFile?: string
   }[] = settingValues(config).map((setting) => {
+    if (setting.key === 'host' && host) return { ...setting, value: host.id }
     const chosen =
       setting.key === 'branch'
         ? resolved?.branch

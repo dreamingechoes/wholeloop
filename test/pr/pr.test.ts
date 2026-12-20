@@ -243,6 +243,7 @@ describe('wl pr', () => {
     expect(await run(['pr', SLUG, '--ready', '--json'], out)).toBe(0)
     expect(JSON.parse(out.stdout.join(''))).toEqual({
       schema: 'wholeloop/pr@1',
+      host: 'github',
       url: 'https://github.com/example/fixture/pull/7',
       number: 7,
       draft: false,

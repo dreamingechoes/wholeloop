@@ -19,6 +19,7 @@ import { asRefusal, CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
+import { hostFor } from '../hosts/index.js'
 import { followLessons } from '../learn/adopted.js'
 import { headlessLessons, startLines } from '../learn/lessons.js'
 import { trackerReference } from '../plan/issue.js'
@@ -519,7 +520,7 @@ function reportStart(
       [
         ...(started.recovered ? ['Removed the worktree and branch of an interrupted start.'] : []),
         reopening
-          ? `Reopened ${run.slug} on ${branch} for a follow-up to ${run.commit?.slice(0, 7)}. Make the change, then check and commit as before; wl pr ${run.slug} pushes it to the pull request.`
+          ? `Reopened ${run.slug} on ${branch} for a follow-up to ${run.commit?.slice(0, 7)}. Make the change, then check and commit as before; wl pr ${run.slug} pushes it to the ${hostFor(root, io.env, run.pr?.url).change}.`
           : `${run.branch ? 'Resumed' : 'Started'} ${run.slug} on ${branch}.`,
         ...(worktree
           ? [
@@ -539,7 +540,7 @@ function reportStart(
           : []),
         ...shared.map(
           ({ branch: other }) =>
-            `The same settings are committed on ${other}; both pull requests show them until one merges.`,
+            `The same settings are committed on ${other}; both ${hostFor(root, io.env, run.pr?.url).change}s show them until one merges.`,
         ),
         `Spec: .wholeloop/work/${run.slug}/spec.md`,
         ...rulesLines(rules),
@@ -710,7 +711,11 @@ async function finish(args: string[], io: Io): Promise<number> {
       : []),
     changes.stat || (committed ? 'The build commit changes nothing.' : 'No changes to commit.'),
     ...formatAttention(attention),
-    ...(launch ? [`Review the launch drafts in ${launch} before opening the pull request.`] : []),
+    ...(launch
+      ? [
+          `Review the launch drafts in ${launch} before opening the ${hostFor(root, io.env, run.pr?.url).change}.`,
+        ]
+      : []),
     ...(others.length
       ? [
           'Also on this branch, not made by wl:',
@@ -722,7 +727,7 @@ async function finish(args: string[], io: Io): Promise<number> {
       : next === 'approve'
         ? `Ready to commit once the person approves: ${commitCommand}\n${reviewLine}`
         : next === 'commit'
-          ? `${reviewLine}\nNext: commit now with ${commitCommand} --why "<paragraph>", then open the pull request with wl pr ${run.slug}.`
+          ? `${reviewLine}\nNext: commit now with ${commitCommand} --why "<paragraph>", then open the ${hostFor(root, io.env, run.pr?.url).change} with wl pr ${run.slug}.`
           : 'Not ready to commit.',
   ]
   io.out(lines.join('\n'))
@@ -893,7 +898,7 @@ function recordCommit(
   else
     io.out(
       [
-        `${recovered ? 'Recorded the existing commit' : 'Committed'} ${sha.slice(0, 7)} on ${run.branch}. Open a pull request with wl pr ${run.slug}.`,
+        `${recovered ? 'Recorded the existing commit' : 'Committed'} ${sha.slice(0, 7)} on ${run.branch}. Open a ${hostFor(root, io.env, run.pr?.url).change} with wl pr ${run.slug}.`,
         ...rulesLines(rules),
         ...(policy ? [decisionLine(policy)] : []),
         ...(hooks.length

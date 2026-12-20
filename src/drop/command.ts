@@ -6,7 +6,7 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
-import { gh, requireGh } from '../shared/gh.js'
+import { hostFor } from '../hosts/index.js'
 import { branchExists, currentBranch, defaultBranch, remoteHasBranch } from '../shared/git.js'
 import { shellWord } from '../shared/shell.js'
 import { worktreeDiscardNotice, worktreeRemoval } from '../shared/worktree-removal.js'
@@ -29,20 +29,21 @@ function merged(slug: string, recorded: boolean): CliError {
 function draftToClose(root: string, env: NodeJS.ProcessEnv, run: RunState): string | null {
   if (!run.pr) return null
   const { url } = run.pr
-  requireGh(root, env)
+  const host = hostFor(root, env, url)
+  host.requireAuth()
   let view: { state: string; mergedAt?: string | null; isDraft?: boolean }
   try {
-    view = JSON.parse(gh(root, env, ['pr', 'view', url, '--json', 'state,mergedAt,isDraft']))
+    view = host.view(url, ['state', 'mergedAt', 'isDraft'])
   } catch (error) {
     const detail = String((error as { stderr?: unknown }).stderr ?? '').trim()
     throw new CliError(
-      `gh could not read ${url}${detail ? `: ${detail}` : '.'}`,
+      `${host.cli} could not read ${url}${detail ? `: ${detail}` : '.'}`,
       EXIT.refused,
-      'check the pull request, then run wl drop again.',
+      `check the ${host.change}, then run wl drop again.`,
     )
   }
   if (view.state === 'MERGED' || view.mergedAt) throw merged(run.slug, false)
-  return view.state === 'OPEN' && view.isDraft ? `gh pr close ${shellWord(url)}` : null
+  return view.state === 'OPEN' && view.isDraft ? host.closeDraftCommand(url) : null
 }
 
 function cleanupCommands(root: string, run: RunState, closeDraft: string | null) {
@@ -85,7 +86,13 @@ export const dropCommand: Command = {
     if (run.phase !== 'dropped')
       appendEvent(store, run.id, root, { type: 'run.dropped', reason: why })
     if (values.json)
-      printJson(io, 'wholeloop/drop@1', { run: run.id, slug, reason: recorded, cleanup })
+      printJson(io, 'wholeloop/drop@1', {
+        host: hostFor(root, io.env, run.pr?.url).id,
+        run: run.id,
+        slug,
+        reason: recorded,
+        cleanup,
+      })
     else {
       const { uncommitted, switchBranch, clean, closeDraft, deleteRemoteBranch } = cleanup
       const commands = [switchBranch, clean, closeDraft, deleteRemoteBranch].filter(Boolean)

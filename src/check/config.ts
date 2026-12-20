@@ -293,6 +293,14 @@ export const SETTINGS = {
       return { value: patterns.join(',') }
     },
   },
+  host: {
+    default: 'github',
+    help: 'github or gitlab, overriding the origin remote',
+    parse: (value: string): Parsed =>
+      value === 'github' || value === 'gitlab'
+        ? { value }
+        : { problem: 'host must be github or gitlab.' },
+  },
   'test-sensitivity': {
     default: 'required' as TestSensitivity,
     help: `one of ${TEST_SENSITIVITY.join(', ')}`,

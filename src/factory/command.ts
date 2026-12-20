@@ -8,6 +8,7 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
+import { hostFor } from '../hosts/index.js'
 import { startPlan } from '../plan/command.js'
 import { isWorkType, slugProblem, taskSlug } from '../plan/naming.js'
 import { specPath } from '../plan/workspace.js'
@@ -60,6 +61,8 @@ async function intake(
   parallel: number,
   options: { client?: string; model?: string; json?: boolean },
 ) {
+  if (grant.until === 'integrated' && !hostFor(root, io.env).integration)
+    return ask('Factory integration needs GitHub for now.')
   if (!worktreesOn(readConfig(root)))
     return ask('The factory needs worktrees enabled in this repository.')
   const unlock =

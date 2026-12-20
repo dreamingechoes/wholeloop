@@ -117,6 +117,7 @@ describe('wl drop', () => {
     expect(await run(['drop', SLUG, 'A reason is already recorded.', '--json'], ready)).toBe(0)
     expect(JSON.parse(ready.stdout.join(''))).toEqual({
       schema: 'wholeloop/drop@1',
+      host: 'github',
       run: SLUG,
       slug: SLUG,
       reason: REASON,

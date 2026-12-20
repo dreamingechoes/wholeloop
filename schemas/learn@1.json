@@ -8,6 +8,9 @@
         "schema": {
           "const": "wholeloop/learn@1"
         },
+        "host": {
+          "enum": ["github", "gitlab"]
+        },
         "run": {
           "type": "string"
         },
@@ -306,6 +309,9 @@
       "properties": {
         "schema": {
           "const": "wholeloop/learn@1"
+        },
+        "host": {
+          "enum": ["github", "gitlab"]
         },
         "run": {
           "type": "string"

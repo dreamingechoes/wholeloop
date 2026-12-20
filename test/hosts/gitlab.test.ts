@@ -1,0 +1,286 @@
+import { execFileSync } from 'node:child_process'
+// A real local Git transport and a fixture glab exercise the complete host boundary.
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
+import { delimiter, join } from 'node:path'
+import { expect, it } from 'vitest'
+import { configureFactory } from '../../measure/smoke/factory.js'
+import { run } from '../../src/cli/run.js'
+import { hostChoice, hostFor } from '../../src/hosts/index.js'
+import { findRun } from '../../src/state/runs.js'
+import { readRunFile } from '../../src/state/store.js'
+import { fixture as factoryFixture } from '../factory/fixture.js'
+import { committedBuild, fakeGh, SLUG } from '../helpers/flow.js'
+import { memoryIo } from '../helpers/io.js'
+import { run as git, tempDir, tempRepo } from '../helpers/temp.js'
+
+const origin = 'https://gitlab.invalid/group/subgroup/fixture.git'
+const url = 'https://gitlab.invalid/group/subgroup/fixture/-/merge_requests/7'
+const endpoint = 'projects/group%2Fsubgroup%2Ffixture/'
+
+function fixture() {
+  const bin = tempDir()
+  const log = join(bin, 'glab.log')
+  const record = join(bin, 'mr.json')
+  copyFileSync('test/fixtures/glab.mjs', join(bin, 'glab'))
+  chmodSync(join(bin, 'glab'), 0o755)
+  const env = { GLAB_LOG: log, GLAB_RECORD: record }
+  const calls = () =>
+    existsSync(log)
+      ? readFileSync(log, 'utf8')
+          .trim()
+          .split('\n')
+          .map(
+            (line) => JSON.parse(line) as { args: string[]; body: Record<string, string> | null },
+          )
+      : []
+  return { origin, bin, env, calls, record }
+}
+
+it('plans, drafts from a template, edits, marks ready, rehearses, releases and learns on GitLab', async () => {
+  const f = fixture()
+  const build = await committedBuild({
+    host: f,
+    issue: 42,
+    files: { '.gitlab/merge_request_templates/Change.md': '## Summary\n\n## Verification\n' },
+  })
+  const invoke = async (...args: string[]) => {
+    const io = build.io()
+    const code = await run(args, io)
+    return { code, out: io.stdout.join('\n'), err: io.stderr.join('\n') }
+  }
+  const state = () => findRun(build.store, build.repo, SLUG)
+  expect(state()?.issue).toBe(42)
+  expect(readRunFile(build.store, state()?.id ?? '', 'issue.md')).toContain('Keep words readable.')
+  expect((await invoke('next')).out).toContain('needs its merge request.')
+  expect((await invoke('status')).out).toContain('ready for a merge request:')
+  const opened = await invoke('pr', SLUG)
+  expect(opened.code, opened.err).toBe(0)
+  expect(opened.out.split('\n')[0]).toBe(`Opened a draft merge request: ${url}`)
+  const created = f.calls().find(({ args }) => args[1] === `${endpoint}merge_requests`)
+  expect(created?.body).toMatchObject({
+    title: 'Draft: fix(titles): collapse repeated spaces',
+    target_branch: 'main',
+  })
+  expect(created?.body?.description).toContain('## Summary')
+  expect(created?.body?.description).toContain('## Verification')
+  expect(created?.body?.description).toContain('## wholeloop')
+  const edited = await invoke('pr', SLUG, '--update', '--json')
+  expect(edited.code, edited.err).toBe(0)
+  expect(JSON.parse(edited.out)).toMatchObject({
+    schema: 'wholeloop/pr@1',
+    host: 'gitlab',
+    url,
+    number: 7,
+    draft: true,
+    existing: true,
+    updated: true,
+  })
+  expect(
+    f.calls().find(({ body }) => body && 'description' in body && !('title' in body)),
+  ).toBeDefined()
+  const ready = await invoke('pr', SLUG, '--ready')
+  expect(ready.code, ready.err).toBe(0)
+  expect(ready.out.split('\n')[0]).toBe(`Marked the merge request ready for review: ${url}`)
+  expect(JSON.parse(readFileSync(f.record, 'utf8')).draft).toBe(false)
+  const rehearsal = await invoke('learn', SLUG, '--rehearse')
+  expect(rehearsal.code).toBe(3)
+  expect(rehearsal.err).toContain('No production site origin is set.')
+  expect(f.calls().find(({ args }) => args[1]?.endsWith('/notes'))?.body?.body).toContain(
+    'Success checks not rehearsed',
+  )
+  const status = await invoke('pr', SLUG, '--status')
+  expect(status.code).toBe(3)
+  expect(status.err.split('\n')[0]).toBe(
+    'Reviewing a hosted merge request with CI and comments needs GitHub for now.',
+  )
+  const head = git(build.repo, 'git', ['rev-parse', 'HEAD'])
+  git(build.repo, 'git', ['push', 'origin', 'HEAD:main'])
+  writeFileSync(
+    f.record,
+    JSON.stringify({
+      ...JSON.parse(readFileSync(f.record, 'utf8')),
+      state: 'merged',
+      merged_at: '2026-12-01T10:00:00Z',
+      merge_commit_sha: head,
+    }),
+  )
+  const released = await invoke('release', SLUG, '--json')
+  expect(released.code, released.err).toBe(0)
+  expect(JSON.parse(released.out)).toMatchObject({
+    schema: 'wholeloop/release@1',
+    host: 'gitlab',
+    url,
+    merge: { commit: head },
+    deployment: { state: 'completed' },
+  })
+  expect(state()?.merge?.commit).toBe(head)
+  expect(JSON.parse(released.out).notes).toContain('Merged merge request as')
+  const learned = await invoke('learn', SLUG, '--json')
+  expect(learned.code, learned.err).toBe(0)
+  expect(JSON.parse(learned.out)).toMatchObject({
+    schema: 'wholeloop/learn@1',
+    host: 'gitlab',
+    slug: SLUG,
+  })
+  expect(
+    f.calls().filter(({ args }) => args[1] === `${endpoint}pipelines?sha=${head}`),
+  ).toHaveLength(2)
+  expect(f.calls().some(({ args }) => args[1] === `${endpoint}merge_requests/7`)).toBe(true)
+  expect(existsSync(build.gh.log)).toBe(false)
+})
+
+it('prints the GitLab draft cleanup and refuses a hosted review before contacting the host', async () => {
+  const f = fixture()
+  const build = await committedBuild({ host: f })
+  expect(await run(['pr', SLUG], build.io())).toBe(0)
+  const count = f.calls().length
+  const review = build.io()
+  expect(await run(['review', 'start', url], review)).toBe(3)
+  expect(review.stderr.join('\n').split('\n')[0]).toBe(
+    'Reviewing a hosted merge request needs GitHub for now.',
+  )
+  expect(f.calls()).toHaveLength(count)
+  const dropped = build.io()
+  expect(await run(['drop', SLUG, 'No longer needed.', '--json'], dropped)).toBe(0)
+  expect(JSON.parse(dropped.stdout.join(''))).toMatchObject({
+    schema: 'wholeloop/drop@1',
+    host: 'gitlab',
+    cleanup: { closeDraft: 'glab mr close 7 --repo https://gitlab.invalid/group/subgroup/fixture' },
+  })
+  expect(JSON.parse(readFileSync(f.record, 'utf8')).state).toBe('opened')
+  const [binary, ...args] = JSON.parse(dropped.stdout.join('')).cleanup.closeDraft.split(' ')
+  execFileSync(binary, args, { cwd: build.repo, env: dropped.env })
+  expect(JSON.parse(readFileSync(f.record, 'utf8')).state).toBe('closed')
+})
+
+it.each([
+  ['https://github.com/group/project.git', undefined, 'github', 'origin', true],
+  ['git@gitlab.example.com:group/sub/project.git', undefined, 'gitlab', 'origin', true],
+  [origin, undefined, 'gitlab', 'origin', false],
+  ['https://code.example.com/group/project.git', 'gitlab', 'gitlab', 'setting', true],
+  [origin, 'github', 'github', 'setting', true],
+  ['https://code.example.com/group/project.git', undefined, 'github', 'default', false],
+  ['', undefined, 'github', 'default', true],
+] as const)(
+  'reports host and sign-in for %s / %s',
+  async (remote, setting, id, source, signedIn) => {
+    const repo = tempRepo()
+    const f = fixture()
+    const gh = fakeGh()
+    if (remote) git(repo, 'git', ['remote', 'add', 'origin', remote])
+    const io = () =>
+      memoryIo(repo, {
+        WHOLELOOP_HOME: tempDir(),
+        PATH: `${gh.bin}${delimiter}${f.bin}${delimiter}${process.env.PATH}`,
+        ...f.env,
+        FAKE_GH_AUTH: signedIn ? undefined : 'fail',
+        GLAB_AUTH: signedIn ? undefined : 'fail',
+      })
+    if (setting) expect(await run(['config', 'set', 'host', setting], io())).toBe(0)
+    expect(hostChoice(repo)).toMatchObject({ id, source })
+    const doctor = io()
+    await run(['doctor', '--json'], doctor)
+    expect(JSON.parse(doctor.stdout.join(''))).toMatchObject({
+      host: id,
+      hostSource: source,
+      hostSignedIn: signedIn,
+    })
+    const human = io()
+    await run(['doctor'], human)
+    expect(human.stdout.join('\n').split('\n')).toContain(
+      `Code host: ${id} (${source}), CLI ${signedIn ? 'signed in' : 'not signed in'}.`,
+    )
+    if (id === 'gitlab') expect(f.calls().every(({ args }) => args[0] === 'auth')).toBe(true)
+  },
+)
+
+it('refuses GitLab factory integration before reading its queue', async () => {
+  const f = factoryFixture()
+  await configureFactory(f)
+  await f.scripted(
+    'policy',
+    'grant',
+    '--until',
+    'integrated',
+    '--integration',
+    'review/queue',
+    '--points',
+    'spec,ready,integrate',
+    '--runs',
+    '3',
+  )
+  const local = f.git('remote', 'get-url', 'origin')
+  f.git('config', `url.${local}.insteadOf`, origin)
+  f.git('remote', 'set-url', 'origin', origin)
+  expect(f.git('remote', 'get-url', 'origin')).toBe(local)
+  const io = memoryIo(f.project, f.env)
+  expect(await run(['factory', '--client', 'opencode'], io)).toBe(3)
+  expect(io.stderr.join('\n').split('\n')[0]).toBe('Factory integration needs GitHub for now.')
+  expect(existsSync(`${f.env.WL_SMOKE_PR}.items`)).toBe(false)
+})
+
+it('keeps literal host CLI launches inside the host directory', () => {
+  const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter(
+    (file) => file.endsWith('.ts') && !file.startsWith('hosts/'),
+  )
+  const launches = files.filter((file) =>
+    /['"`](?:gh|glab)['"`]|\b(?:execFile(?:Sync)?|spawn(?:Sync)?|exec(?:Sync)?|runCommand)\s*\(\s*['"`](?:gh|glab)(?:['"`]|\s)/.test(
+      readFileSync(join('src', file), 'utf8'),
+    ),
+  )
+  expect(launches).toEqual([])
+})
+
+it.each([
+  ['running', undefined, 'pending'],
+  ['manual', undefined, 'pending'],
+  ['failed', undefined, 'failed'],
+  ['success', undefined, 'completed'],
+  ['absent', undefined, 'absent'],
+  ['success', 'other-commit', 'unknown'],
+] as const)('maps pipeline status %s on the recorded commit', (pipeline, sha, expected) => {
+  const f = fixture()
+  const repo = tempRepo()
+  git(repo, 'git', ['remote', 'add', 'origin', origin])
+  const host = hostFor(repo, {
+    ...f.env,
+    PATH: `${f.bin}${delimiter}${process.env.PATH}`,
+    GLAB_PIPELINE: pipeline,
+    GLAB_SHA: sha,
+  })
+  expect(host.commitChecks('commit', url, Infinity)).toMatchObject({
+    commit: 'commit',
+    state: expected,
+  })
+})
+
+it('pins a fast-forward only when the fetched target equals the merged head', async () => {
+  const f = fixture()
+  const build = await committedBuild({ host: f })
+  expect(await run(['pr', SLUG], build.io())).toBe(0)
+  const head = git(build.repo, 'git', ['rev-parse', 'HEAD'])
+  writeFileSync(
+    f.record,
+    JSON.stringify({
+      ...JSON.parse(readFileSync(f.record, 'utf8')),
+      state: 'merged',
+      merged_at: '2026-12-01T10:00:00Z',
+      merge_commit_sha: null,
+    }),
+  )
+  const unknown = build.io()
+  expect(await run(['release', SLUG], unknown)).toBe(3)
+  expect(unknown.stderr.join('')).toContain('did not report a verifiable merge commit and time')
+  expect(findRun(build.store, build.repo, SLUG)?.merge).toBeNull()
+  git(build.repo, 'git', ['push', 'origin', 'HEAD:main'])
+  const released = build.io()
+  expect(await run(['release', SLUG, '--json'], released)).toBe(0)
+  expect(JSON.parse(released.stdout.join(''))).toMatchObject({ merge: { commit: head } })
+})

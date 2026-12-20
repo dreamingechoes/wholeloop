@@ -8,6 +8,9 @@
         "schema": {
           "const": "wholeloop/pr@1"
         },
+        "host": {
+          "enum": ["github", "gitlab"]
+        },
         "policy": {
           "type": "object",
           "properties": {
@@ -383,6 +386,9 @@
       "properties": {
         "schema": {
           "const": "wholeloop/pr@1"
+        },
+        "host": {
+          "enum": ["github", "gitlab"]
         },
         "policy": {
           "type": "object",

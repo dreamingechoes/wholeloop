@@ -8,6 +8,7 @@ import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
 import { personCheckLines } from '../confirm/evidence.js'
+import { hostFor } from '../hosts/index.js'
 import { metricOutput, readMetrics } from '../metrics/read.js'
 import { readPrdFields } from '../plan/prd-fields.js'
 import { parseSpec } from '../plan/spec.js'
@@ -89,6 +90,7 @@ async function runCheckpoint(
       )
     if (options.json)
       printJson(io, 'wholeloop/learn@1', {
+        host: hostFor(root, io.env, run.pr?.url).id,
         run: run.id,
         slug: run.slug,
         success: [],
@@ -253,6 +255,7 @@ async function runCheckpoint(
   const follow = final && final !== 'keep' && chainOn(root) ? planAfter(run, final, invoke) : null
   if (options.json)
     printJson(io, 'wholeloop/learn@1', {
+      host: hostFor(root, io.env, run.pr?.url).id,
       run: run.id,
       slug: run.slug,
       success: checkpoint.success,

@@ -23,6 +23,22 @@ Follow its code in this order:
    and native headless traces against disposable fixtures. See the [adapter guide](../adapters/README.md)
    for the full contribution workflow.
 
+## Add a code host
+
+The [CodeHost interface](../src/hosts/types.ts) describes the exchanges the loop needs:
+repository and issue reads, change request creation and updates, merge state, commit checks,
+preview deployments, comments and hosted review. The [GitHub implementation](../src/hosts/github.ts)
+and [GitLab implementation](../src/hosts/gitlab.ts) translate the host-specific CLI and API
+responses into those common contracts. The CLI's own sign-in provides credentials.
+
+To add a host, implement the interface in `src/hosts/`, register the choice in
+`src/hosts/index.ts`, and add its configuration value and optional host contract value.
+Use the host's vocabulary for human output. Keep the existing JSON keys and normalise
+responses to the same recorded evidence. Any unsupported operation must refuse before making
+a host call. Supply the host’s template paths to the repository template inventory.
+Exercise the new implementation through a disposable Git repository and a fixture CLI on PATH
+that records every call. Include a plan-to-learn flow and test its refusal paths.
+
 ## Walk through the tracker recipe
 
 The [GitHub issues recipe](../recipes/github-issues/recipe.json) detects `gh` on PATH. It declares

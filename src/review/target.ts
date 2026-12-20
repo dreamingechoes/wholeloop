@@ -1,9 +1,9 @@
 // A review compares pinned Git objects and never switches the person's checkout.
 import { execFileSync } from 'node:child_process'
 import { CliError, EXIT } from '../cli/errors.js'
+import { hostFor } from '../hosts/index.js'
+import { commitId, type HostPull, pullRequestRepo } from '../hosts/types.js'
 import { readIssue, trackerIssueNumber } from '../plan/issue.js'
-import { commitId, type HostPull, readHostPull } from '../pr/host.js'
-import { pullRequestRepo } from '../shared/gh.js'
 import { defaultBranch, fetchBranch, git } from '../shared/git.js'
 
 function refuse(message: string): never {
@@ -45,7 +45,8 @@ export function reviewTarget(root: string, env: NodeJS.ProcessEnv, target: strin
   if (target.startsWith('-')) refuse('Name a pull request or branch.')
   let pull: HostPull | undefined
   try {
-    pull = readHostPull(root, env, target)
+    const host = hostFor(root, env)
+    if (host.hostedReview || isPull) pull = host.reviewPull(target)
   } catch (error) {
     if (isPull) throw error
   }

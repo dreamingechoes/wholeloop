@@ -1,5 +1,5 @@
 // A closed draft frees an item only when the host confirms that it never merged.
-import { gh } from '../shared/gh.js'
+import { hostFor } from '../hosts/index.js'
 import type { RunState } from '../state/project.js'
 import { appendEvent } from '../state/store.js'
 import type { Task } from './queue.js'
@@ -27,9 +27,7 @@ export function availableItem(
       continue
     }
     try {
-      const view = JSON.parse(
-        gh(root, env, ['pr', 'view', run.pr.url, '--json', 'state,mergedAt'], 15_000),
-      )
+      const view = hostFor(root, env, run.pr.url).view(run.pr.url, ['state', 'mergedAt'], 15_000)
       if (view.state === 'MERGED' || view.mergedAt) merged = true
       else if (view.state === 'CLOSED') {
         if (run.phase !== 'closed' && run.phase !== 'dropped')

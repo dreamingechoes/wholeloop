@@ -366,6 +366,9 @@ export const outputSchemas = {
     guidance: nullable(string),
   }),
   'wholeloop/doctor@1': object({
+    host: optional(oneOf('github', 'gitlab')),
+    hostSource: optional(oneOf('setting', 'origin', 'default')),
+    hostSignedIn: optional(boolean),
     unreadRules: optional(array(unreadRule)),
     policyRestrictions: optional(strings),
     rules: optional(array(repositoryRule)),
@@ -423,6 +426,7 @@ export const outputSchemas = {
     invalidEvents: optional(array(invalidEvent)),
   }),
   'wholeloop/drop@1': object({
+    host: optional(oneOf('github', 'gitlab')),
     ...run,
     reason: string,
     cleanup: object({
@@ -472,6 +476,7 @@ export const outputSchemas = {
   }),
   'wholeloop/learn@1': union(
     object({
+      host: optional(oneOf('github', 'gitlab')),
       ...run,
       commented: optional(boolean),
       success,
@@ -483,6 +488,7 @@ export const outputSchemas = {
       toolMetrics: optional(array(toolMetricReport)),
     }),
     object({
+      host: optional(oneOf('github', 'gitlab')),
       ...run,
       confirmations: optional(array(personCheck)),
       pendingChecks: optional(array(object({ criterion: string, command: string }))),
@@ -588,6 +594,7 @@ export const outputSchemas = {
   ),
   'wholeloop/plan-start@1': union(
     object({
+      host: optional(oneOf('github', 'gitlab')),
       ...planStart,
       replacedChecks: optional(array(object({ slug: string, script: string, by: string }))),
       proposeSuccess: boolean,
@@ -629,6 +636,7 @@ export const outputSchemas = {
       lesson: nullable(adoptedLesson),
     }),
     object({
+      host: optional(oneOf('github', 'gitlab')),
       ...planStart,
       kind: literal('initiative'),
       initiative: string,
@@ -637,6 +645,7 @@ export const outputSchemas = {
   ),
   'wholeloop/pr@1': union(
     object({
+      host: optional(oneOf('github', 'gitlab')),
       policy: optional(policyDecision),
       rules: optional(array(repositoryRule)),
       reviewers: optional(strings),
@@ -651,6 +660,7 @@ export const outputSchemas = {
       toolMetrics: optional(array(toolMetricReport)),
     }),
     object({
+      host: optional(oneOf('github', 'gitlab')),
       policy: optional(policyDecision),
       rules: optional(array(repositoryRule)),
       reviewers: optional(strings),
@@ -666,8 +676,14 @@ export const outputSchemas = {
   ),
   'wholeloop/prepare@1': object({ ...run, handoff: skillHandoff, prepared: optional(preparation) }),
   'wholeloop/release@1': union(
-    object({ ...run, url: string, closed: literal(true) }),
     object({
+      host: optional(oneOf('github', 'gitlab')),
+      ...run,
+      url: string,
+      closed: literal(true),
+    }),
+    object({
+      host: optional(oneOf('github', 'gitlab')),
       ...run,
       rules: optional(array(repositoryRule)),
       handoffs: optional(array(skillHandoff)),
@@ -725,7 +741,11 @@ export const outputSchemas = {
     rules: optional(array(repositoryRule)),
     next: optional(string),
   }),
-  'wholeloop/pr-status@1': object({ ...run, observation: prObservation }),
+  'wholeloop/pr-status@1': object({
+    ...run,
+    host: optional(oneOf('github', 'gitlab')),
+    observation: prObservation,
+  }),
   'wholeloop/policy-review@1': object({ ...run, review: reviewEvidence }),
   'wholeloop/status@2': object({
     factory: optional(factoryState),

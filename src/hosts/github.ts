@@ -1,0 +1,622 @@
+// GitHub's CLI and API shapes stay here. The person's gh sign-in is the only credential.
+import { execFileSync } from 'node:child_process'
+import { join } from 'node:path'
+import { CliError, EXIT } from '../cli/errors.js'
+import { parseIssue } from '../plan/naming.js'
+import { repositoryEntries } from '../rules/files.js'
+import { remoteUrl } from '../shared/git.js'
+import { shellWord } from '../shared/shell.js'
+import { webUrl } from '../shared/web-url.js'
+import {
+  type ChangeSummary,
+  type ChangeView,
+  type CodeHost,
+  commitId,
+  type Deployment,
+  type DeploymentState,
+  type HostCheck,
+  type HostComment,
+  type HostIssue,
+  type HostPull,
+  type Preview,
+  type PrObservation,
+  pullRequestRepo,
+} from './types.js'
+
+function gh(cwd: string, env: NodeJS.ProcessEnv, args: string[], timeout?: number): string {
+  return execFileSync('gh', args, {
+    cwd,
+    env,
+    timeout,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim()
+}
+
+function requireGh(cwd: string, env: NodeJS.ProcessEnv): void {
+  try {
+    gh(cwd, env, ['auth', 'status'])
+  } catch (error) {
+    const missing = (error as NodeJS.ErrnoException).code === 'ENOENT'
+    throw new CliError(
+      missing ? 'The GitHub CLI (gh) is not installed.' : 'gh is not signed in.',
+      EXIT.refused,
+      missing
+        ? 'ask the person to install gh from https://cli.github.com and run gh auth login.'
+        : 'ask the person to run gh auth login.',
+    )
+  }
+}
+
+interface RawComment {
+  id?: string | number
+  author?: { login?: string }
+  user?: { login?: string }
+  body?: string
+  createdAt?: string
+  submittedAt?: string
+  submitted_at?: string
+  pull_request_review_id?: number
+  created_at?: string
+  updated_at?: string
+  url?: string
+  html_url?: string
+  path?: string
+  line?: number | null
+  original_line?: number
+  commit_id?: string
+  state?: string
+}
+
+const FIELDS =
+  'number,url,title,body,state,headRefOid,baseRefOid,baseRefName,headRefName,reviewDecision,closingIssuesReferences'
+
+function refused(message: string) {
+  return new CliError(
+    message,
+    EXIT.refused,
+    'check the pull request on the code host and try again.',
+  )
+}
+
+function readHostPull(root: string, env: NodeJS.ProcessEnv, target: string): HostPull {
+  try {
+    if (target.startsWith('-')) throw new Error('invalid target')
+    const view = JSON.parse(
+      gh(root, env, ['pr', 'view', target, '--json', FIELDS], 30_000),
+    ) as HostPull
+    if (
+      !Number.isSafeInteger(view.number) ||
+      view.number < 1 ||
+      !pullRequestRepo(view.url) ||
+      !commitId(view.headRefOid) ||
+      !['OPEN', 'CLOSED', 'MERGED'].includes(view.state)
+    )
+      throw new Error('incomplete pull request')
+    return view
+  } catch {
+    throw refused(`Could not read the pinned pull request ${target}.`)
+  }
+}
+
+// Host output can contain masked or exposed tokens. Keep the failure evidence without obvious credentials.
+function hostText(text: string) {
+  return text
+    .replace(/(Bearer\s+|[?&](?:token|key)=)\S+/gi, '$1<hidden>')
+    .replace(/\b(?:gh[pousr]_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+)\b/g, '<hidden>')
+    .replace(/(https?:\/\/)[^/\s@]+:[^/\s@]+@/gi, '$1<hidden>@')
+    .replace(/((?:TOKEN|API_KEY|SECRET|PASSWORD)\s*=\s*)[^\s]+/gi, '$1<hidden>')
+}
+
+function comment(raw: RawComment, kind: HostComment['kind'], head: string): HostComment[] {
+  const id = String(raw.id ?? '')
+  const at =
+    raw.updated_at ?? raw.created_at ?? raw.submitted_at ?? raw.submittedAt ?? raw.createdAt
+  const body =
+    raw.body?.trim() ||
+    (raw.state === 'CHANGES_REQUESTED' ? 'Requested changes without a review comment.' : '')
+  if (!body) return []
+  if (!/^[a-zA-Z0-9._:=/-]+$/.test(id) || !at || !Number.isFinite(Date.parse(at)))
+    throw new Error('incomplete comment')
+  const placed = raw.line ?? (raw.commit_id === head ? raw.original_line : undefined)
+  // Review summaries can name a location explicitly; otherwise they need the person's reading.
+  const location = kind === 'inline' ? undefined : /(?:^|\s|`)([\w./-]+\.[\w]+):(\d+)\b/.exec(body)
+  const path = raw.path ?? location?.[1]
+  const line = placed ?? (location ? Number(location[2]) : undefined)
+  const url = raw.html_url ?? raw.url
+  return [
+    {
+      id: `${kind}:${id}`,
+      kind,
+      author: raw.user?.login ?? raw.author?.login ?? 'unknown reviewer',
+      body: hostText(body),
+      at,
+      ...(url ? { url } : {}),
+      ...(path && Number.isSafeInteger(line) && Number(line) > 0
+        ? { path, line: Number(line) }
+        : {}),
+      ...(raw.state === 'CHANGES_REQUESTED' || kind === 'inline' ? { requested: true } : {}),
+    },
+  ]
+}
+
+function hostComments(root: string, env: NodeJS.ProcessEnv, view: HostPull): HostComment[] {
+  const host = pullRequestRepo(view.url)
+  if (!host) throw refused('The pull request has no readable repository URL.')
+  try {
+    const read = (suffix: string) => {
+      const pages = JSON.parse(
+        gh(
+          root,
+          env,
+          [
+            'api',
+            `repos/${host.repo}/${suffix}`,
+            '--hostname',
+            host.hostname,
+            '--paginate',
+            '--slurp',
+          ],
+          30_000,
+        ),
+      ) as RawComment[][]
+      if (!Array.isArray(pages) || pages.some((page) => !Array.isArray(page)))
+        throw new Error('invalid comments')
+      return pages.flat()
+    }
+    const inline = read(`pulls/${view.number}/comments`)
+    const reviews = read(`pulls/${view.number}/reviews`)
+    const conversation = read(`issues/${view.number}/comments`)
+    return [
+      ...conversation.flatMap((raw) => comment(raw, 'comment', view.headRefOid)),
+      // An empty requested-changes summary often accompanies inline findings. Those findings
+      // carry the actual request; do not turn the empty summary into an unplaced question.
+      ...reviews
+        .filter(
+          (raw) =>
+            raw.body?.trim() ||
+            !inline.some((item) => item.pull_request_review_id === raw.id && item.body?.trim()),
+        )
+        .flatMap((raw) => comment(raw, 'review', view.headRefOid)),
+      ...inline.flatMap((raw) => comment(raw, 'inline', view.headRefOid)),
+    ].sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id))
+  } catch {
+    throw refused(`Could not read the review comments on ${view.url}.`)
+  }
+}
+
+interface RawCheck {
+  name: string
+  workflow?: string
+  state: string
+  bucket: string
+  link?: string
+  description?: string
+}
+function checks(root: string, env: NodeJS.ProcessEnv, url: string, required: boolean): RawCheck[] {
+  const args = [
+    'pr',
+    'checks',
+    url,
+    ...(required ? ['--required'] : []),
+    '--json',
+    'name,workflow,state,bucket,link,description',
+  ]
+  let output: string
+  try {
+    output = gh(root, env, args, 30_000)
+  } catch (error) {
+    const result = error as { stdout?: string; stderr?: string; status?: number }
+    if (/no (?:required )?checks reported/i.test(result.stderr ?? '')) return []
+    // gh returns 1 for failed checks and 8 for pending checks, even with valid JSON stdout.
+    if (![1, 8].includes(result.status ?? 0) || !result.stdout)
+      throw refused(`Could not read CI on ${url}.`)
+    output = result.stdout
+  }
+  try {
+    const values = JSON.parse(output) as RawCheck[]
+    if (
+      !Array.isArray(values) ||
+      values.some(
+        (value) =>
+          typeof value.name !== 'string' ||
+          typeof value.state !== 'string' ||
+          !['pass', 'fail', 'pending', 'skipping', 'cancel'].includes(value.bucket),
+      )
+    )
+      throw new Error('invalid checks')
+    return values
+  } catch {
+    throw refused(`Could not read CI on ${url}.`)
+  }
+}
+
+function failureOutput(root: string, env: NodeJS.ProcessEnv, view: HostPull, check: RawCheck) {
+  const host = pullRequestRepo(view.url)
+  if (!host || !check.link) return check.description
+  try {
+    const url = new URL(check.link)
+    const job = new RegExp(
+      `^/${host.repo.replaceAll('.', '\\.')}/actions/runs/\\d+/job/(\\d+)$`,
+    ).exec(url.pathname)?.[1]
+    if (url.hostname !== host.hostname || !job) return check.description
+    return (
+      gh(
+        root,
+        env,
+        ['run', 'view', '--repo', `${host.hostname}/${host.repo}`, '--job', job, '--log-failed'],
+        30_000,
+      ).slice(-12_000) || check.description
+    )
+  } catch {
+    return check.description
+  }
+}
+
+function observeHost(root: string, env: NodeJS.ProcessEnv, url: string): PrObservation {
+  const view = readHostPull(root, env, url)
+  if (view.url !== url) throw refused('The host returned a different pull request.')
+  const all = checks(root, env, url, false)
+  const required = checks(root, env, url, true)
+  const key = (check: RawCheck) => `${check.workflow ?? ''}\0${check.name}`
+  const requiredNames = new Set(required.map(key))
+  const combined = [...all.filter((check) => !requiredNames.has(key(check))), ...required]
+  const observed: HostCheck[] = combined.map((check) => {
+    const mandatory = requiredNames.has(key(check))
+    const output =
+      mandatory && ['fail', 'cancel'].includes(check.bucket)
+        ? failureOutput(root, env, view, check)
+        : undefined
+    return {
+      name: check.name,
+      workflow: check.workflow ?? '',
+      state: check.state,
+      bucket: check.bucket,
+      required: mandatory,
+      ...(check.link ? { link: check.link } : {}),
+      ...(output ? { output: hostText(output) } : {}),
+    }
+  })
+  const comments = hostComments(root, env, view)
+  const after = readHostPull(root, env, url)
+  if (after.headRefOid !== view.headRefOid || after.state !== view.state)
+    throw refused('The pull request changed while CI and comments were being read.')
+  return {
+    url,
+    head: view.headRefOid,
+    state: view.state,
+    ci: observed.some(({ bucket }) => ['fail', 'cancel'].includes(bucket))
+      ? 'failed'
+      : observed.some(({ bucket }) => bucket === 'pending')
+        ? 'pending'
+        : observed.length
+          ? 'passed'
+          : 'none',
+    checks: observed,
+    comments,
+    reviewDecision: view.reviewDecision ?? null,
+  }
+}
+
+interface StatusPage {
+  statuses: { state: string; context: string }[]
+}
+interface CheckPage {
+  check_runs: { status: string; conclusion: string | null; name: string }[]
+}
+const CHECK_OK = new Set(['success', 'neutral', 'skipped'])
+
+function readDeployment(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  commit: string,
+  pr: string | undefined,
+  deadline = Infinity,
+): Deployment {
+  const result = (state: DeploymentState, contexts: string[] = []) => ({
+    commit,
+    state,
+    contexts: [...new Set(contexts)],
+  })
+  if (!pr) return result('absent')
+  try {
+    const target = pullRequestRepo(pr)
+    if (!target) return result('unknown')
+    const { repo, hostname } = target
+    const endpoint = `repos/${repo}/commits/${encodeURIComponent(commit)}`
+    const page = <T>(path: string): T[] => {
+      const remaining = deadline - Date.now()
+      if (remaining <= 0) throw new Error('Deployment wait reached its deadline')
+      return JSON.parse(
+        gh(
+          root,
+          env,
+          ['api', `${endpoint}/${path}`, '--hostname', hostname, '--paginate', '--slurp'],
+          Math.min(8000, remaining),
+        ),
+      ) as T[]
+    }
+    const statuses = page<StatusPage>('status').flatMap((response) => response.statuses)
+    const checks = page<CheckPage>('check-runs').flatMap((response) => response.check_runs)
+    const pending = [
+      ...statuses.filter(({ state }) => state === 'pending').map(({ context }) => context),
+      ...checks.filter(({ status }) => status !== 'completed').map(({ name }) => name),
+    ]
+    if (pending.length) return result('pending', pending)
+    const failed = [
+      ...statuses
+        .filter(({ state }) => state === 'failure' || state === 'error')
+        .map(({ context }) => context),
+      ...checks.filter(({ conclusion }) => !CHECK_OK.has(conclusion ?? '')).map(({ name }) => name),
+    ]
+    if (failed.length) return result('failed', failed)
+    return result(statuses.length || checks.length ? 'completed' : 'absent')
+  } catch {
+    return result('unknown')
+  }
+}
+
+interface PreviewDeployment {
+  id: number
+  created_at?: string
+  environment?: string
+  production_environment?: boolean
+}
+
+interface Status {
+  id: number
+  created_at?: string
+  state: string
+  environment?: string
+  environment_url?: string
+}
+
+const pending = new Set(['queued', 'pending', 'in_progress'])
+const newestFirst = (a: { id: number; created_at?: string }, b: typeof a) =>
+  Date.parse(b.created_at ?? '') - Date.parse(a.created_at ?? '') || b.id - a.id
+const production = (name?: string) => name?.toLowerCase() === 'production'
+
+function readPreview(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  target: { repo: string; hostname: string },
+  head: string,
+  site: string,
+  deadline: number,
+): Preview {
+  const page = <T>(endpoint: string): T[] => {
+    const remaining = deadline - Date.now()
+    if (remaining <= 0) throw new Error('Preview wait reached its deadline')
+    return (
+      JSON.parse(
+        gh(
+          root,
+          env,
+          [
+            'api',
+            `repos/${target.repo}/deployments${endpoint}`,
+            '--hostname',
+            target.hostname,
+            '--paginate',
+            '--slurp',
+          ],
+          Math.min(8000, remaining),
+        ),
+      ) as T[][]
+    ).flat()
+  }
+  try {
+    const deployments = page<PreviewDeployment>(`?sha=${encodeURIComponent(head)}`).sort(
+      newestFirst,
+    )
+    for (const deployment of deployments) {
+      if (deployment.production_environment || production(deployment.environment)) continue
+      const status = page<Status>(`/${deployment.id}/statuses`).sort(newestFirst)[0]
+      if (!status || pending.has(status.state)) return { state: 'pending' }
+      if (status.state !== 'success' || production(status.environment)) continue
+      const origin = webUrl(status.environment_url ?? '')?.origin
+      if (origin && origin !== site) return { state: 'ready', origin }
+    }
+    return { state: 'absent' }
+  } catch {
+    return { state: 'unknown' }
+  }
+}
+
+// A numeric tracker id alone cannot establish that GitHub should close an issue here.
+function repositoryIdentity(remote: string) {
+  const scp = /^(?:[^@/]+@)?([^:/]+):([\w.-]+\/[\w.-]+)(?:\.git)?$/.exec(remote)
+  if (scp) return `${scp[1]}/${scp[2]}`.replace(/\.git$/, '').toLowerCase()
+  try {
+    const url = new URL(remote)
+    if (!['https:', 'http:', 'ssh:', 'git:'].includes(url.protocol)) return null
+    const path = url.pathname.replace(/\/$/, '').replace(/\.git$/, '')
+    return /^\/[\w.-]+\/[\w.-]+$/.test(path) ? `${url.host}${path}`.toLowerCase() : null
+  } catch {
+    return null
+  }
+}
+
+export function githubIssueNumber(
+  remote: string,
+  item: { id: string; url: string },
+): number | null {
+  const url = webUrl(item.url)
+  const match = url && /^\/([\w.-]+\/[\w.-]+)\/issues\/([1-9]\d*)\/?$/.exec(url.pathname)
+  if (!url || !match || repositoryIdentity(remote) !== `${url.host}/${match[1]}`.toLowerCase())
+    return null
+  const issue = parseIssue(match[2] ?? '')
+  const id = parseIssue(item.id)
+  return issue && Number.isSafeInteger(issue) && (id === null || id === issue) ? issue : null
+}
+
+export function github(root: string, env: NodeJS.ProcessEnv): CodeHost {
+  const call = (args: string[], timeout?: number) => gh(root, env, args, timeout)
+  return {
+    id: 'github',
+    cli: 'gh',
+    change: 'pull request',
+    hostedReview: true,
+    integration: true,
+    requireAuth: () => requireGh(root, env),
+    signedIn() {
+      try {
+        call(['auth', 'status'], 8000)
+        return true
+      } catch {
+        return false
+      }
+    },
+    repositoryLink() {
+      const { url } = JSON.parse(
+        gh(root, { ...env, GH_REPO: undefined }, ['repo', 'view', '--json', 'url'], 30_000),
+      )
+      return typeof url === 'string' ? url : null
+    },
+    issueNumber(item) {
+      const remote = remoteUrl(root) ?? ''
+      const identity = repositoryIdentity(remote)
+      if (identity) {
+        const override = env.GH_REPO
+        if (
+          override &&
+          ![identity, identity.replace(/^[^/]+\//, '')].includes(override.toLowerCase())
+        )
+          return null
+        return githubIssueNumber(remote, item)
+      }
+      try {
+        const url = this.repositoryLink()
+        return url ? githubIssueNumber(url, item) : null
+      } catch {
+        return null
+      }
+    },
+    templateFiles(checkout) {
+      const locations = ['.github', '.', 'docs']
+      return [
+        ...locations.flatMap((base) =>
+          repositoryEntries(checkout, base)
+            .filter((name) => name.toLowerCase() === 'pull_request_template.md')
+            .map((name) => join(base, name)),
+        ),
+        ...locations
+          .map((base) => join(base, 'PULL_REQUEST_TEMPLATE'))
+          .flatMap((dir) =>
+            repositoryEntries(checkout, dir)
+              .filter((name) => /\.md$/i.test(name))
+              .map((name) => join(dir, name)),
+          ),
+      ]
+    },
+    readIssue(number) {
+      let output: string
+      try {
+        output = call(
+          ['issue', 'view', String(number), '--json', 'number,title,body,labels,url'],
+          30_000,
+        )
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+          return { problem: 'the GitHub CLI (gh) is not installed' }
+        const detail = String((error as { stderr?: unknown }).stderr ?? '')
+          .trim()
+          .split('\n')
+          .at(-1)
+          ?.replace(/[.\s]+$/, '')
+        return { problem: detail || 'gh could not read it' }
+      }
+      try {
+        const issue = JSON.parse(output) as HostIssue
+        // A missing title was rejected by the former issue formatter as well.
+        issue.title.trim()
+        return { issue }
+      } catch {
+        return { problem: 'gh returned something that is not an issue' }
+      }
+    },
+    listOpen(branch, base) {
+      return JSON.parse(
+        call(
+          [
+            'pr',
+            'list',
+            '--head',
+            branch,
+            ...(base ? ['--base', base] : []),
+            '--state',
+            'open',
+            '--json',
+            base ? 'url,number' : 'url,number,isDraft,body',
+          ],
+          base ? 20_000 : undefined,
+        ) || '[]',
+      ) as ChangeSummary[]
+    },
+    create({ branch, base, title, bodyFile, draft, integration }) {
+      const url = call(
+        [
+          'pr',
+          'create',
+          ...(draft ? ['--draft'] : []),
+          ...(integration
+            ? ['--head', branch, '--base', base]
+            : ['--base', base, '--head', branch]),
+          '--title',
+          title,
+          '--body-file',
+          bodyFile,
+        ],
+        integration ? 20_000 : undefined,
+      )
+        .split('\n')
+        .at(-1) as string
+      return { url, number: Number(/\/pull\/(\d+)/.exec(url)?.[1] ?? 0) }
+    },
+    editBody(number, file, timeout) {
+      call(['pr', 'edit', String(number), '--body-file', file], timeout)
+    },
+    ready(number) {
+      call(['pr', 'ready', String(number)])
+    },
+    view<K extends keyof ChangeView>(target: string, fields: readonly K[], timeout?: number) {
+      return JSON.parse(call(['pr', 'view', target, '--json', fields.join(',')], timeout)) as Pick<
+        ChangeView,
+        K
+      >
+    },
+    merge(reference) {
+      return this.view(String(reference.number), [
+        'state',
+        'title',
+        'url',
+        'mergedAt',
+        'mergeCommit',
+        'body',
+        'headRefOid',
+      ])
+    },
+    closeDraftCommand(url) {
+      return `gh pr close ${shellWord(url)}`
+    },
+    comment(url, body) {
+      call(
+        [
+          'pr',
+          'comment',
+          url,
+          ...('text' in body ? ['--body', body.text] : ['--body-file', body.file]),
+        ],
+        30_000,
+      )
+    },
+    commitChecks: (commit, url, deadline) => readDeployment(root, env, commit, url, deadline),
+    preview(url, head, site, deadline) {
+      const target = pullRequestRepo(url)
+      return target ? readPreview(root, env, target, head, site, deadline) : { state: 'unknown' }
+    },
+    reviewPull: (target) => readHostPull(root, env, target),
+    reviewComments: (pull) => hostComments(root, env, pull),
+    observe: (url) => observeHost(root, env, url),
+  }
+}

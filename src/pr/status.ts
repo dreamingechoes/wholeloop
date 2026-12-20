@@ -4,16 +4,17 @@ import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import type { hostFeedback } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
+import { hostFor } from '../hosts/index.js'
+import type { HostComment, PrObservation } from '../hosts/types.js'
 import { ask, relativePolicyPath } from '../policy/policy.js'
 import { git } from '../shared/git.js'
 import type { RunState } from '../state/project.js'
 import { appendEvent, readRun } from '../state/store.js'
-import { type HostComment, observeHost, type PrObservation } from './host.js'
 
 export type HostFeedback = Value<typeof hostFeedback>
 export function readPrStatus({ root, store, run }: RunContext, io: Io) {
   if (!run.pr) return ask('This run has no pull request yet.')
-  const observation = observeHost(root, io.env, run.pr.url)
+  const observation = hostFor(root, io.env, run.pr.url).observe(run.pr.url)
   const committed = readRun(store, run.id)
     .slice()
     .reverse()
@@ -63,6 +64,7 @@ export function printPrStatus(context: RunContext, io: Io, json?: boolean) {
   const observation = readPrStatus(context, io)
   if (json)
     printJson(io, 'wholeloop/pr-status@1', {
+      host: hostFor(context.root, io.env, context.run.pr?.url).id,
       run: context.run.id,
       slug: context.run.slug,
       observation,

@@ -12,6 +12,7 @@ import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { resolveSession } from '../cli/session.js'
 import { skillInvoker } from '../cli/skill.js'
+import { hostChoice, hostFor } from '../hosts/index.js'
 import { resolveBindings } from '../integrations/bindings.js'
 import { projectRunner } from '../integrations/project-runner.js'
 import {
@@ -424,6 +425,15 @@ export const doctorCommand: Command = {
         })
       }
     }
+    const choice = checkout ? hostChoice(checkout) : null
+    const codeHost =
+      checkout && choice
+        ? {
+            host: choice.id,
+            hostSource: choice.source,
+            hostSignedIn: hostFor(checkout, io.env).signedIn(),
+          }
+        : undefined
     const ok = findings.every((finding) => finding.ok)
     const rules = checkout ? repositoryRules(checkout, io.env) : []
     const conflicts = checkout ? repositoryConflicts(checkout, io.env, rules) : []
@@ -435,6 +445,7 @@ export const doctorCommand: Command = {
       printJson(io, 'wholeloop/doctor@1', {
         ok,
         findings,
+        ...codeHost,
         ...(checkout ? { rules } : {}),
         ...(conflicts.length ? { conflicts } : {}),
         ...(unread.length ? { unreadRules: unread } : {}),
@@ -464,6 +475,11 @@ export const doctorCommand: Command = {
             (finding) =>
               `${finding.ok ? '✓' : '✗'} ${finding.name.padEnd(width)}  ${finding.detail}`,
           ),
+          ...(codeHost
+            ? [
+                `Code host: ${codeHost.host} (${codeHost.hostSource}), CLI ${codeHost.hostSignedIn ? 'signed in' : 'not signed in'}.`,
+              ]
+            : []),
           ...(checkout
             ? [
                 `Rules: ${rules.length} ${rules.length === 1 ? 'source' : 'sources'} in the repository. Run wl rules to list them.`,
