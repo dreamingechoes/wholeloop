@@ -195,6 +195,9 @@ export const releaseCommand: Command = {
         confirmed,
       })
     const planned = releasePlan({ root, store, run })
+    const warning = planned.ignoredRollout
+      ? `Ignoring the slice's Rollout section. Initiative ${run.partOf?.slug} owns the rollout of ${planned.rollout?.flag}.`
+      : null
     const rules = rulesFor(
       work,
       io.env,
@@ -271,6 +274,7 @@ export const releaseCommand: Command = {
         deployment,
         ...(launch ? { launch } : {}),
         ...(rollout ? { rollout } : {}),
+        ...(warning ? { warning } : {}),
         confirmed,
         ...(run.confirmations ? { confirmations: run.confirmations } : {}),
         unconfirmed: unconfirmed.map(({ text, reason }) => ({ text, reason: reason ?? null })),
@@ -293,6 +297,10 @@ export const releaseCommand: Command = {
           '',
           ...rulesLines(rules),
           ...handoffs.flatMap((handoff) => preparationLines(context, handoff)),
+          ...(warning ? [`Warning: ${warning}`] : []),
+          ...(planned.inherited
+            ? [`Follow the rollout of initiative ${run.partOf?.slug} through wl next.`]
+            : []),
           // Merging with a box unticked is the person's call, but it should never pass unnoticed.
           ...(unconfirmed.length
             ? [

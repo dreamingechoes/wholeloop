@@ -310,8 +310,9 @@ out elsewhere, is kept. Your checkout and the remote branch stay in place. `--js
 ## Specs
 
 The [initiative guide](../skills/wl-plan/references/initiative-guide.md) shows the formats for the
-measurement table, rollout steps and launch audience. These sections also work in a single change
-spec. A measurement row names an adoption or guardrail metric, baseline with provenance, target,
+measurement table, rollout steps and launch audience. Slices inherit their initiative's Rollout
+and Launch. These sections can also be used in a standalone change spec. A measurement row names
+an adoption or guardrail metric, baseline with provenance, target,
 source, window and closing rule. An uninstrumented metric must name its instrumentation slice in
 the PRD. Use `N/A — <reason>` for PRD sections that do not apply.
 

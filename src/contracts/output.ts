@@ -678,6 +678,7 @@ export const outputSchemas = {
       confirmations: optional(array(personCheck)),
       launch: optional(releaseLaunch),
       rollout: optional(rollout),
+      warning: optional(string),
       deployment,
       confirmed: strings,
       unconfirmed: array(object({ text: string, reason: nullable(string) })),

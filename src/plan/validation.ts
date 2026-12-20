@@ -6,8 +6,9 @@ import { listRuns } from '../state/runs.js'
 import { readRunFile } from '../state/store.js'
 import { initiativeProblems, sliceRuns } from './initiative.js'
 import { hasPrd, PRD_DRAFT_HASH, prdProblems } from './prd.js'
+import { readPrdFields } from './prd-fields.js'
 import { revisionProblems } from './revise-initiative.js'
-import { approvalProblems, type Spec } from './spec.js'
+import { approvalProblems, parseSpec, type Spec } from './spec.js'
 
 /** A broken config counts as no checks; wl check explains the config problem. */
 function hasChecks(root: string): boolean {
@@ -20,6 +21,16 @@ function hasChecks(root: string): boolean {
 
 export function changeApprovalProblems(root: string, store: string, run: RunState, spec: Spec) {
   const problems = approvalProblems(spec, hasChecks(root))
+  if (run.partOf) {
+    const own = readPrdFields(spec.sections).rollout
+    const parent = readPrdFields(
+      parseSpec(readRunFile(store, run.partOf.run, 'initiative.md') ?? '').sections,
+    ).rollout
+    if (own && own.flag === parent?.flag)
+      problems.push(
+        `Initiative ${run.partOf.slug} owns the rollout of ${own.flag}. Remove the Rollout section because this slice inherits it.`,
+      )
+  }
   if (!problems.length) problems.push(...plannedMetrics({ root, store, run }, spec).problems)
   return problems
 }

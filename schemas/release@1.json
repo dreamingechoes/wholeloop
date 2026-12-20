@@ -576,6 +576,9 @@
           ],
           "additionalProperties": false
         },
+        "warning": {
+          "type": "string"
+        },
         "deployment": {
           "type": "object",
           "properties": {
