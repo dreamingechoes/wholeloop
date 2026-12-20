@@ -44,6 +44,9 @@
           },
           "change": {
             "type": "string"
+          },
+          "recipe": {
+            "type": "string"
           }
         },
         "required": ["point", "channel", "source"],
@@ -81,6 +84,9 @@
             "type": "string"
           },
           "change": {
+            "type": "string"
+          },
+          "recipe": {
             "type": "string"
           }
         },

@@ -46,6 +46,9 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "location": {
+                "type": "string"
               }
             },
             "required": ["name", "command", "exitCode", "durationMs", "timedOut", "summary"],
@@ -100,6 +103,9 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "location": {
+                "type": "string"
               }
             },
             "required": ["name", "command", "exitCode", "durationMs", "timedOut", "summary"],

@@ -355,6 +355,15 @@ trial. Other work types, such as a refactor, also skip the trial. A missing or a
 file, unreadable check output or a base failure unrelated to the test is reported as not tried.
 `wl config detect` proposes test file patterns visible in the repository.
 
+A repository or person may bind `run.project` to a command wrapper to choose where checks,
+setup, criterion commands, format and the detached sensitivity trial run. Local execution is
+the default. `wl config detect` can propose `container-docker`; explicitly apply it to use a
+local image with the worktree mounted and no container network or forwarded host variables.
+An SSH wrapper can use a build host with a shared worktree. See the [extension guide](extending.md#project-commands-in-another-environment)
+for both recipes and how a wrapper reports an unavailable environment. Such a failure spends
+no attempt. The check record and pull request name the environment used, and `wl doctor`
+shows the effective binding.
+
 If the spec needs correcting before the build's first commit, the person approves the change
 and `wl plan approve <slug>` records it without stopping the build or resetting its attempts.
 Run `wl check --for <slug>` again to check the new criteria before committing.

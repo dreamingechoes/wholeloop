@@ -48,8 +48,9 @@ export function applyRecipe(args: string[], io: Io): number {
     const existing = occupied.get(binding.point)
     if (existing) kept.push(existing)
     else {
-      config = withBinding(config, binding)
-      added.push(binding)
+      const chosen = binding.point === 'run.project' ? { ...binding, recipe: name } : binding
+      config = withBinding(config, chosen)
+      added.push(chosen)
     }
   }
   if (added.length && config) {

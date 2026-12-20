@@ -80,6 +80,9 @@
                   },
                   "passed": {
                     "type": "boolean"
+                  },
+                  "location": {
+                    "type": "string"
                   }
                 },
                 "required": ["name", "passed"],

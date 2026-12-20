@@ -219,6 +219,12 @@ export function pullRequestBody({
         ]
       : []),
     '## Checks',
+    ...(checks.some(({ location }) => location)
+      ? [
+          `Checks ran in: ${[...new Set(checks.map(({ location }) => location ?? 'local'))].join(', ')}`,
+          '',
+        ]
+      : []),
     '| Check | Result |',
     '| --- | --- |',
     ...checks.map((check) => `| ${check.name} | ${check.passed ? 'passed' : 'failed'} |`),

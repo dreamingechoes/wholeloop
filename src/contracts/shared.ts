@@ -17,8 +17,14 @@ export const adoptedLesson = object({
   runs: strings,
   file: optional(string),
 })
-export const checkResult = object({ name: string, passed: boolean })
-export const baselineCheck = object({ name: string, command: string, passed: boolean })
+export const checkResult = object({ name: string, passed: boolean, location: optional(string) })
+export const baselineCheck = object({
+  name: string,
+  command: string,
+  passed: boolean,
+  location: optional(string),
+  bindingSource: optional(string),
+})
 export const baseline = object({
   at: string,
   commit: string,

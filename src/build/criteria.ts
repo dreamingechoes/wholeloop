@@ -3,16 +3,21 @@
 // output, a command wl runs itself, or the person. Nothing here trusts the agent's report.
 import type { CheckReport } from '../check/run.js'
 import { findTest, testResults } from '../check/tests.js'
+import {
+  type ProjectRunner,
+  projectRunner,
+  runProjectCommand,
+} from '../integrations/project-runner.js'
 import { type CriterionCheck, criterionLines, parseCriterion } from '../plan/criteria.js'
 import { parseSpec } from '../plan/spec.js'
 import { withFailureOutput } from '../shared/evidence.js'
-import { runCommand } from '../shared/process.js'
 import type { CriterionResult, CriterionStatus } from '../state/events.js'
 
 export interface VerifyOptions {
   cwd: string
   env: NodeJS.ProcessEnv
   timeoutMs: number
+  project?: ProjectRunner
 }
 
 // When a criterion has several checks, the worst result decides it.
@@ -119,11 +124,15 @@ async function verifyCommand(
       status: 'passed',
       evidence: `command ${quoted(command)} is the check ${check.name}, which passed in this attempt`,
     }
-  const result = await runCommand(command, {
-    cwd: options.cwd,
-    env: { ...options.env, CI: '1', NO_COLOR: '1', FORCE_COLOR: '0' },
-    timeoutMs: options.timeoutMs,
-  })
+  const result = await runProjectCommand(
+    command,
+    {
+      cwd: options.cwd,
+      env: { ...options.env, CI: '1', NO_COLOR: '1', FORCE_COLOR: '0' },
+      timeoutMs: options.timeoutMs,
+    },
+    options.project ?? projectRunner(options.cwd, options.env),
+  )
   const seconds = `${(result.durationMs / 1000).toFixed(1)}s`
   if (result.timedOut)
     return {

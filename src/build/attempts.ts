@@ -16,10 +16,14 @@ import { formatCommand } from '../check/detect.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import {
+  type ProjectRunner,
+  projectRunner,
+  runProjectCommand,
+} from '../integrations/project-runner.js'
 import { criterionLines, parseCriterion } from '../plan/criteria.js'
 import { parseSpec } from '../plan/spec.js'
 import { currentBranch, git } from '../shared/git.js'
-import { runCommand } from '../shared/process.js'
 import { storeRoot } from '../state/location.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile } from '../state/store.js'
@@ -75,15 +79,19 @@ export function listForBuild(slug: string, json: boolean | undefined, io: Io): n
  * reformat (#259), and says which files it changed. A failing formatter does not stop the
  * attempt: the checks report what is wrong with the files as they are.
  */
-async function formatFiles(work: string, env: NodeJS.ProcessEnv) {
+async function formatFiles(work: string, env: NodeJS.ProcessEnv, project: ProjectRunner) {
   const format = formatCommand(work)
   if (!format) return null
   const before = workingTree(work)
-  const result = await runCommand(format.command, {
-    cwd: work,
-    env: { ...env, CI: '1', NO_COLOR: '1', FORCE_COLOR: '0' },
-    timeoutMs: 5 * 60 * 1000,
-  })
+  const result = await runProjectCommand(
+    format.command,
+    {
+      cwd: work,
+      env: { ...env, CI: '1', NO_COLOR: '1', FORCE_COLOR: '0' },
+      timeoutMs: 5 * 60 * 1000,
+    },
+    project,
+  )
   const after = workingTree(work)
   const changed =
     before === after
@@ -162,14 +170,23 @@ export async function checkForBuild(
   // Markers left from a merge of the base would fail a check and spend an attempt (#247).
   refuseUnresolved(work, run)
   if (run.settingsDecision?.choice !== 'leave') warnMissingChecks(io, root, work, run.slug)
-  const setup = work !== root ? await prepareBuildSetup(context, readConfig(work), io.env) : null
+  const project = projectRunner(work, io.env)
+  const setup =
+    work !== root
+      ? await prepareBuildSetup(context, readConfig(work), io.env, false, project)
+      : null
   if (setup) io.err(`Setup: ${setup.command} (${setup.seconds}s).`)
-  const formatted = await formatFiles(work, io.env)
+  const formatted = await formatFiles(work, io.env, project)
   const tree = workingTree(work)
-  const report = await runRepositoryChecks(work, flags, io)
+  const report = await runRepositoryChecks(work, flags, io, project)
   // The approved spec as wl recorded it, never the copy in the work folder the agent can edit.
   const spec = readRunFile(store, run.id, 'spec.md') ?? ''
-  const options = { cwd: work, env: io.env, timeoutMs: checkTimeoutMs(detectOrRefuse(work), flags) }
+  const options = {
+    cwd: work,
+    env: io.env,
+    project,
+    timeoutMs: checkTimeoutMs(detectOrRefuse(work), flags),
+  }
   const verified = await verifyCriteria(spec, report, options)
   const after = workingTree(work)
   const rewritten = after === tree ? null : rewrittenFiles(work, tree, after)
@@ -193,6 +210,7 @@ export async function checkForBuild(
     ...(rewritten ? { after } : {}),
     checks: report.checks.map((check) => ({
       name: check.name,
+      location: check.location,
       passed: check.exitCode === 0 && !check.timedOut,
     })),
     criteria,

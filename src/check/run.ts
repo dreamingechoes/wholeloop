@@ -1,5 +1,9 @@
 // Runs detected checks one after another and keeps what a person or agent needs from each.
-import { runCommand } from '../shared/process.js'
+import {
+  type ProjectRunner,
+  projectRunner,
+  runProjectCommand,
+} from '../integrations/project-runner.js'
 import type { Check } from './detect.js'
 import { relevantLines } from './summary.js'
 
@@ -8,6 +12,7 @@ export interface CheckOutcome extends Check {
   durationMs: number
   timedOut: boolean
   summary: string[]
+  location: string
   /** The bounded output tail, kept in memory for reading test results (#38), never recorded. */
   output?: string
 }
@@ -24,6 +29,7 @@ export interface RunOptions {
   timeoutMs: number
   bail?: boolean
   killGraceMs?: number
+  project?: ProjectRunner
 }
 
 const passed = (outcome: CheckOutcome) => outcome.exitCode === 0 && !outcome.timedOut
@@ -32,20 +38,26 @@ export async function runChecks(checks: Check[], options: RunOptions): Promise<C
   const started = performance.now()
   // Non-interactive and colourless: no watch modes, no escape codes in the captured output.
   const env = { ...options.env, CI: '1', NO_COLOR: '1', FORCE_COLOR: '0' }
+  const runner = options.project ?? projectRunner(options.cwd, options.env)
   const outcomes: CheckOutcome[] = []
   for (const check of checks) {
-    const result = await runCommand(check.command, {
-      cwd: options.cwd,
-      env,
-      timeoutMs: options.timeoutMs,
-      ...(options.killGraceMs === undefined ? {} : { killGraceMs: options.killGraceMs }),
-    })
+    const result = await runProjectCommand(
+      check.command,
+      {
+        cwd: options.cwd,
+        env,
+        timeoutMs: options.timeoutMs,
+        ...(options.killGraceMs === undefined ? {} : { killGraceMs: options.killGraceMs }),
+      },
+      runner,
+    )
     const outcome: CheckOutcome = {
       ...check,
       exitCode: result.exitCode,
       durationMs: result.durationMs,
       timedOut: result.timedOut,
       summary: [],
+      location: runner.location,
       output: result.output,
     }
     if (!passed(outcome)) {

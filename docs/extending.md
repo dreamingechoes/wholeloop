@@ -558,3 +558,81 @@ export interface SessionEntry {
 <!-- end: recipe -->
 
 </details>
+
+## Project commands in another environment
+
+The `run.project` point chooses the environment for the repository's checks, setup,
+criterion commands, formatter and sensitivity trial. The trial uses the same binding with
+its own disposable worktree. Without a binding (or with channel `none`), the commands run
+locally. Git, pull request operations, client turns and metric readers remain on the host.
+A person's binding takes precedence over the repository's binding.
+
+A command binding gives the wrapper the same environment as a local command, with the
+command in `WHOLELOOP_COMMAND` and the actual checkout in `WHOLELOOP_WORKTREE`. It starts in
+the checkout where the binding was selected, so a repository wrapper script remains the same
+even in the detached trial. The wrapper must use `WHOLELOOP_WORKTREE` for the project command.
+It returns the command's output and exit status. If it cannot start the environment, it writes
+a reason to the host file named by `WHOLELOOP_WRAPPER_ERROR` before exiting. This separates
+an unavailable environment from a command that fails with any exit code, including 125 or
+255. The error stops the attempt without recording a failed check or spending an attempt.
+
+### Container
+
+`wl config detect` proposes `container-docker` when Docker is on PATH. Only an explicit
+`wl config apply container-docker` records its binding. The recipe uses an existing local
+`node:22` image, mounts only the worktree at `/work`, sets the working directory and disables
+container networking. It forwards no host environment variables. To choose another image,
+allow network access or forward a named variable, copy the recipe's source into a repository
+wrapper and edit the Docker create arguments. For example, `--network bridge` permits
+networking and `--env BUILD_MODE` forwards that named variable without placing its value in
+the configuration. Bind the modified wrapper with
+`wl config bind run.project command "sh .wholeloop/run-container.sh"`.
+The wrapper inspects the container's final status so a command exiting 125 is still a command
+result. It removes the container after execution. The image must already be available.
+
+### Remote host
+
+For a build host with the same worktree path on a shared filesystem, put this recipe in
+`.wholeloop/recipes/example-remote/recipe.json`:
+
+```json
+{
+  "bindings": {
+    "run.project": {
+      "channel": "command",
+      "source": "sh .wholeloop/run-remote.sh"
+    }
+  },
+  "detect": { "cli": ["ssh"] }
+}
+```
+
+Put this wrapper in `.wholeloop/run-remote.sh`. In this example `build-host` is an SSH host
+chosen by the repository. The SSH session streams stderr and saves stdout with a three-digit
+exit status appended by the remote shell. This preserves even a command exit of 255, which
+SSH also uses for connection failures.
+
+```sh
+#!/bin/sh
+set -eu
+quote() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+output=$(mktemp)
+trap 'rm -f "$output"' EXIT
+# The local quoting sends the worktree and command as literal remote shell arguments.
+# shellcheck disable=SC2029
+if ssh build-host "cd $(quote "$WHOLELOOP_WORKTREE") || exit 1; sh -c $(quote "$WHOLELOOP_COMMAND"); printf '%03d' \$?" > "$output"; then
+  status=$(tail -c 3 "$output")
+  size=$(wc -c < "$output")
+  case "$status" in
+    [0-2][0-9][0-9]) ;;
+    *) printf '%s\n' 'The build host did not report a command status.' > "$WHOLELOOP_WRAPPER_ERROR"; exit 1 ;;
+  esac
+  head -c "$((size - 3))" "$output"
+  exit "$(printf '%s' "$status" | sed 's/^0*//;s/^$/0/')"
+fi
+printf '%s\n' 'Cannot reach the build host or enter the worktree.' > "$WHOLELOOP_WRAPPER_ERROR"
+exit 1
+```
+
+Run `wl config apply example-remote` to opt in. `wl doctor` shows the effective binding and
+its source. Check records and pull request verification name where the checks actually ran.

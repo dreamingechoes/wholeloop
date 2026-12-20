@@ -186,6 +186,7 @@ const checkReport = {
       durationMs: number,
       timedOut: boolean,
       summary: strings,
+      location: optional(string),
     }),
   ),
 }

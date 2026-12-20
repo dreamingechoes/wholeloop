@@ -13,6 +13,7 @@ import { printJson } from '../cli/output.js'
 import { resolveSession } from '../cli/session.js'
 import { skillInvoker } from '../cli/skill.js'
 import { resolveBindings } from '../integrations/bindings.js'
+import { projectRunner } from '../integrations/project-runner.js'
 import {
   detectRecipes,
   proposalLine,
@@ -407,6 +408,22 @@ export const doctorCommand: Command = {
     }
     for (const recipe of catalog.filter((entry) => !entry.valid))
       findings.push({ name: `recipe ${recipe.name}`, ok: false, detail: recipeSourceLine(recipe) })
+    if (checkout) {
+      try {
+        const runner = projectRunner(checkout, io.env)
+        findings.push({
+          name: 'run.project',
+          ok: true,
+          detail: `${runner.location} (${runner.scope})${runner.source && runner.source !== runner.location ? ` · ${runner.source}` : ''}`,
+        })
+      } catch (error) {
+        findings.push({
+          name: 'run.project',
+          ok: false,
+          detail: error instanceof Error ? error.message : String(error),
+        })
+      }
+    }
     const ok = findings.every((finding) => finding.ok)
     const rules = checkout ? repositoryRules(checkout, io.env) : []
     const conflicts = checkout ? repositoryConflicts(checkout, io.env, rules) : []

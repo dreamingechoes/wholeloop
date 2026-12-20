@@ -467,6 +467,12 @@
                       },
                       "passed": {
                         "type": "boolean"
+                      },
+                      "location": {
+                        "type": "string"
+                      },
+                      "bindingSource": {
+                        "type": "string"
                       }
                     },
                     "required": ["name", "command", "passed"],

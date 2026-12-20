@@ -15,6 +15,7 @@ export const integrationBinding = object({
   tool: optional(toolReading),
   value: optional(string),
   change: optional(string),
+  recipe: optional(string),
 })
 export const recipeProposal = object({
   recipe: string,

@@ -336,7 +336,7 @@ it('lists each rule and uses it from plan through release', async () => {
   expect(body).toMatch(/## Why\n\n[^#\n]/)
   expect(body).not.toContain('<!--')
   expect(body).toContain('## What changes\n\n- `src/layout.tsx`')
-  expect(body).toContain('## Verification\n\n| Check | Result |')
+  expect(body).toContain('## Verification\n\nChecks ran in: local\n\n| Check | Result |')
   expect(body).toContain('## wholeloop\n\n')
   expect(body).toContain('### Launch notes')
   expect(body).toContain('<details><summary>Full spec</summary>')

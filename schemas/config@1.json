@@ -130,6 +130,9 @@
               },
               "change": {
                 "type": "string"
+              },
+              "recipe": {
+                "type": "string"
               }
             },
             "required": ["point", "channel", "source"],
