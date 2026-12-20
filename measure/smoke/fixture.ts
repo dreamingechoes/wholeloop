@@ -240,6 +240,13 @@ function configureClient(
           resource: '*',
           effect: 'deny',
         })),
+        // The supervised plan reads references installed under the isolated client config.
+        // The native directory check uses canonical paths, including on macOS temporary folders.
+        {
+          action: 'external_directory',
+          resource: join(realpathSync(work), 'opencode-config', 'skills', '*'),
+          effect: 'allow',
+        },
       ],
     }),
   )

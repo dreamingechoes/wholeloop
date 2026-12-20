@@ -10,7 +10,7 @@ import type { headlessTurn } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { measure } from '../cost/steps.js'
 import type { ClientAdapter } from '../install/adapter.js'
-import { SKILLS } from '../install/skills.js'
+import { SKILLS, skillReadDirs } from '../install/skills.js'
 import { specPath } from '../plan/workspace.js'
 import { approvalRestriction, ask, HEADLESS, type Policy } from '../policy/policy.js'
 import { feedbackBrief } from '../pr/status.js'
@@ -151,9 +151,7 @@ export async function takeTurn(
     session: session?.id,
     writes,
     reads: [spec, ...(tracker ? [tracker] : []), ...(feedback ? [feedback] : [])],
-    readDirs: (['user', 'project'] as const).map((scope) =>
-      adapter.skillsDir(scope, { home: env.HOME || homedir(), env, root: work, cwd: work }),
-    ),
+    readDirs: skillReadDirs(adapter, { home: env.HOME || homedir(), env, root, cwd: work }),
     cwd: work,
   })
   const restore = projectWorkFiles(context, step === 'plan')

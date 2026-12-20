@@ -24,7 +24,6 @@ import { type ImpactRow, impactTable } from '../learn/impact.js'
 import { withLessonFiles } from '../learn/lesson-file.js'
 import { type Lesson, startLines } from '../learn/lessons.js'
 import { rehearsalGaps } from '../learn/success.js'
-import { plannedMetrics } from '../metrics/plan.js'
 import { actor, authorize, decisionLine, proof, specEvidence } from '../policy/decision.js'
 import { ask, HEADLESS } from '../policy/policy.js'
 import {
@@ -65,7 +64,6 @@ import {
 } from './budget.js'
 import {
   initiativeComplete,
-  initiativeProblems,
   needs,
   type SliceOf,
   sliceCommand,
@@ -82,16 +80,15 @@ import {
   slugProblem,
   typeProblem,
 } from './naming.js'
-import { hasPrd, PRD_DRAFT_HASH, prdDraft, prdProblems, slicePrd, slicePrdLines } from './prd.js'
+import { hasPrd, PRD_DRAFT_HASH, prdDraft, slicePrd, slicePrdLines } from './prd.js'
 import { readPrdFields } from './prd-fields.js'
-import { revisionProblems, sliceChanges } from './revise-initiative.js'
+import { sliceChanges } from './revise-initiative.js'
+import { bodyHash, bodyWithoutSuccess, parseSpec, withFrontMatter } from './spec.js'
 import {
-  approvalProblems,
-  bodyHash,
-  bodyWithoutSuccess,
-  parseSpec,
-  withFrontMatter,
-} from './spec.js'
+  approvalProblemMessage,
+  changeApprovalProblems,
+  initiativeApprovalProblems,
+} from './validation.js'
 import { initiativePath, specPath, WORK_DIR, workDir } from './workspace.js'
 
 const START_USAGE =
@@ -683,38 +680,14 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
   const spec = parseSpec(text)
   const history = readRun(store, run.id)
   const hash = bodyHash(spec)
-  requireRequestedPlan(history, run.slug, text, run.specHash !== hash)
-  const runs = listRuns(store, { repo: root })
-  // Its own slices may already exist when an approved initiative is changed and approved again.
-  const taken = new Set(
-    runs.filter((other) => other.partOf?.run !== run.id).map((other) => other.slug),
-  )
-  const own = run.slices ? sliceRuns(run, runs).flatMap(({ run }) => run ?? []) : []
-  const revision = run.slices
-    ? {
-        slug: run.slug,
-        dropped: new Set(
-          own
-            .filter((slice) => slice.phase === 'dropped')
-            .map((slice) => slice.sliceSlug ?? slice.slug),
-        ),
-        started: new Set(
-          own
-            .filter((slice) => slice.merge || !['dropped', 'closed'].includes(slice.phase))
-            .map((slice) => slice.sliceSlug ?? slice.slug),
-        ),
-      }
-    : undefined
-  const { slices, problems } = initiativeProblems(spec, taken, revision)
-  if (readRunFile(store, run.id, PRD_DRAFT_HASH) || hasPrd(spec))
-    problems.push(...prdProblems(spec, slices))
-  if (!problems.length && run.slices) problems.push(...revisionProblems(run, slices, runs))
+  const { runs, slices, problems } = initiativeApprovalProblems(root, store, run, spec)
   if (problems.length)
     throw new CliError(
-      `The initiative cannot be approved yet:\n${problems.map((problem) => `- ${problem}`).join('\n')}`,
+      approvalProblemMessage('initiative', problems),
       EXIT.refused,
       `fix each problem in the initiative, show the person what changed, then run wl plan approve ${run.slug}.`,
     )
+  requireRequestedPlan(history, run.slug, text, run.specHash !== hash)
   const first = slices[0] as Slice
   const chain = chainOn(root)
   const revised = { ...run, slices }
@@ -896,15 +869,6 @@ function describeAfter(after: AfterRun, note: string | null): string {
   return `${verb}: ${after.slug}, sent back with ${after.decision}${note ? `: ${note}` : ''}`
 }
 
-/** Whether wl has a check to run here. A broken config counts as none: wl check explains it. */
-function hasChecks(root: string): boolean {
-  try {
-    return detectChecks(root).checks.length > 0
-  } catch {
-    return false
-  }
-}
-
 async function approve(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,
@@ -959,15 +923,14 @@ async function approve(args: string[], io: Io): Promise<number> {
   const issue = declaredIssue === undefined ? run.issue : parseIssue(declaredIssue)
   const history = readRun(store, run.id)
   const changed = run.specHash !== hash || workType !== run.workType || issue !== run.issue
-  requireRequestedPlan(history, slug, text, changed)
-  const problems = approvalProblems(spec, hasChecks(root))
-  if (!problems.length) problems.push(...plannedMetrics({ root, store, run }, spec).problems)
+  const problems = changeApprovalProblems(root, store, run, spec)
   if (problems.length)
     throw new CliError(
-      `The spec cannot be approved yet:\n${problems.map((problem) => `- ${problem}`).join('\n')}`,
+      approvalProblemMessage('spec', problems),
       EXIT.refused,
       `fix each problem in the spec, show the person what changed, then run wl plan check ${slug}.`,
     )
+  requireRequestedPlan(history, slug, text, changed)
   const priorText = run.phase === 'in review' ? readRunFile(store, run.id, 'spec.md') : null
   const prior = priorText ? parseSpec(priorText) : null
   const successOnly =
