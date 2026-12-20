@@ -65,10 +65,10 @@ When `wl` refuses, show its message and `Next:` line and follow it or ask. Never
    ## Open questions
    ```
 
-   Write three to seven criteria, each ending with one of those `checked by` forms. Leave Open
+   Write three to seven criteria ending with — checked by test "<name>", — checked by command "<command>" or — checked by the person. Leave Open
    questions empty: ask the person instead. No `<placeholder>` may remain outside code spans.
 
-5. Ask for approval briefly: the path, the assumptions and open questions `wl plan check` printed, any criterion
+5. Once `wl plan check` passes, ask for approval briefly: the path, its assumptions and open questions, any criterion
    to look at, and the decisions they did not take. Point to the spec for its Goal and criteria, without repeating them; apply what they ask and show what changed (skip with `Approvals: none`).
 
 6. When they approve, or at once with `Approvals: none`, run `wl plan approve <slug>`. If it lists

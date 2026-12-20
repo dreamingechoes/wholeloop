@@ -174,6 +174,36 @@ describe('wl plan check', () => {
     expect((await wl('plan', 'check', SLUG)).out).toContain('Spent: 1.0k of 10.0k output tokens.')
   })
 
+  it('records the spend of an invalid spec and waits to request approval until it is fixed', async () => {
+    const { wl, store, repo } = project([1000, 2000])
+    await wl('plan', 'start', SLUG, 'Tidy export titles')
+    writeFileSync(specPath(repo, SLUG), SPEC.replace('checked by command', 'verified by command'))
+    const checked = await wl('plan', 'check', SLUG)
+    const approved = await wl('plan', 'approve', SLUG)
+    expect(checked.code).toBe(1)
+    expect(approved.code).toBe(3)
+    expect(checked.err.split('\nNext:')[0]).toBe(approved.err.split('\nNext:')[0])
+    expect(checked.err).toContain('does not end with a recognised check')
+    expect(checked.err).toContain(`run wl plan check ${SLUG} again`)
+    expect(checked.out).not.toContain('To approve:')
+    const id = findRun(store, repo, SLUG)?.id ?? ''
+    expect(readRun(store, id).at(-1)).toMatchObject({ type: 'plan.checked', spent: 3000 })
+    expect(readRun(store, id).at(-1)).not.toHaveProperty('approvalHash')
+    const json = await wl('plan', 'check', SLUG, '--json')
+    expect(json.code).toBe(1)
+    expect(JSON.parse(json.out)).toMatchObject({ schema: 'wholeloop/error@1', code: 1 })
+    writeFileSync(specPath(repo, SLUG), SPEC)
+    const valid = await wl('plan', 'check', SLUG)
+    expect(valid.code, valid.err).toBe(0)
+    expect(valid.out).toContain('Spent: 3.0k of 10.0k output tokens.')
+    expect(valid.out).toContain(`To approve: .wholeloop/work/${SLUG}/spec.md`)
+    expect(readRun(store, id).at(-1)).toMatchObject({
+      type: 'plan.checked',
+      spent: 3000,
+      approvalHash: expect.any(String),
+    })
+  })
+
   it('says when the budget cannot be checked', async () => {
     const { wl, store, repo } = project([], false)
     await wl('plan', 'start', SLUG, 'Tidy export titles')

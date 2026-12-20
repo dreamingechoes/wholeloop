@@ -23,6 +23,11 @@ import { appendEvent, fullEvent, readRunFile } from '../state/store.js'
 import { type Approval, approvalHash, approvalLines, approvalOf } from './approval.js'
 import { PRD_DRAFT_HASH } from './prd.js'
 import { bodyHash, parseSpec } from './spec.js'
+import {
+  approvalProblemMessage,
+  changeApprovalProblems,
+  initiativeApprovalProblems,
+} from './validation.js'
 import { initiativePath, specPath } from './workspace.js'
 
 export const CHECK_USAGE = 'wl plan check <slug> [--json]'
@@ -128,6 +133,12 @@ export function planCheck(args: string[], io: Io): number {
   const seed = run.kind === 'initiative' ? readRunFile(store, run.id, PRD_DRAFT_HASH) : null
   // Reserving a PRD writes the skeleton before exploration. Its unchanged body spends no writing.
   const written = text !== null && (seed === null || bodyHash(parseSpec(text)) !== seed)
+  const problems =
+    written && text !== null
+      ? run.kind === 'initiative'
+        ? initiativeApprovalProblems(root, store, run, parseSpec(text)).problems
+        : changeApprovalProblems(root, store, run, parseSpec(text))
+      : []
   const approve: Approval | null =
     written && text !== null
       ? approvalOf(
@@ -137,7 +148,16 @@ export function planCheck(args: string[], io: Io): number {
             : relative(io.cwd, path) || path,
         )
       : null
-  const request = approve && text !== null ? { approvalHash: approvalHash(text) } : {}
+  const request =
+    approve && text !== null && !problems.length ? { approvalHash: approvalHash(text) } : {}
+  const rejectProblems = () => {
+    if (problems.length)
+      throw new CliError(
+        approvalProblemMessage(run.kind === 'initiative' ? 'initiative' : 'spec', problems),
+        EXIT.negative,
+        `fix each problem in the ${file} and run wl plan check ${slug} again.`,
+      )
+  }
   const pending = (spent: number | null): NewEvent => ({
     type: 'plan.checked',
     spent,
@@ -152,6 +172,7 @@ export function planCheck(args: string[], io: Io): number {
       throw new CliError(`The ${file} is missing.`, EXIT.refused, `write it at ${path}.`)
     const next = `Next: show the person the revised ${file} and ask for approval.`
     appendEvent(store, run.id, root, pending(null))
+    rejectProblems()
     if (values.json)
       printJson(io, 'wholeloop/plan-check@1', {
         run: run.id,
@@ -168,6 +189,8 @@ export function planCheck(args: string[], io: Io): number {
   }
   const result = measurePlan(io, store, root, run, pending(null))
   appendEvent(store, run.id, root, pending(result.spent))
+  // An invalid draft still spends the recorded session budget, but has no approval fingerprint.
+  rejectProblems()
   // Once the file exists, the budget has done its work: what remains is writing (#283).
   const split = written ? splitSpend(result.spent, run.planBudget?.explored) : null
   if (split) {

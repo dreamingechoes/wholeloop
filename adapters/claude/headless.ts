@@ -3,7 +3,7 @@ import type { HeadlessClient, HeadlessTrace } from '../../src/install/adapter.js
 import { message, object, records, string } from '../headless.js'
 
 export const headless: HeadlessClient = {
-  start({ prompt, session, model, writes, skills = [] }) {
+  start({ prompt, session, model, writes, skills = [], readDirs = [] }) {
     return {
       args: [
         '-p',
@@ -28,6 +28,8 @@ export const headless: HeadlessClient = {
               [
                 'Bash(wl:*)',
                 ...skills.map((name) => `Skill(${name})`),
+                // Read patterns need a double leading slash for absolute paths.
+                ...readDirs.map((path) => `Read(/${path}/**)`),
                 ...writes.flatMap((path) => [`Edit(${path})`, `Write(${path})`]),
               ].join(','),
             ]

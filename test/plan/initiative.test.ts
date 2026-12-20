@@ -188,10 +188,16 @@ describe('an initiative', () => {
     const { wl, write, store, repo } = project()
     await wl('plan', 'start', NAME, '--type', 'initiative', 'Readers can follow new posts by email')
     write(initiative([SLICES[0] ?? '']))
-    expect((await wl('plan', 'approve', NAME)).err).toContain(
+    const checked = await wl('plan', 'check', NAME)
+    const refused = await wl('plan', 'approve', NAME)
+    expect(checked.code).toBe(1)
+    expect(checked.err.split('\nNext:')[0]).toBe(refused.err.split('\nNext:')[0])
+    expect(checked.out).not.toContain('To approve:')
+    expect(refused.err).toContain(
       'There are 1 slices. An initiative has 2 to 7: with one, plan it as a change; with more, split the initiative.',
     )
     write(initiative())
+    expect((await wl('plan', 'check', NAME)).out).toContain('To approve:')
     const { code, out } = await wl('plan', 'approve', NAME)
     expect(code).toBe(0)
     expect(out).toBe(
@@ -202,6 +208,25 @@ describe('an initiative', () => {
       'confirm-email',
       'weekly-digest',
     ])
+  })
+
+  it('does not request approval for a slice with an unrecognised criterion', async () => {
+    const { wl, repo, store } = await approved()
+    await wl('config', 'add-check', 'test', 'node --test')
+    const slug = 'signup-form'
+    expect((await wl('plan', 'start', slug, '--in', NAME, 'Subscribe')).code).toBe(0)
+    const file = join(repo, '.wholeloop', 'work', slug, 'spec.md')
+    writeFileSync(file, SPEC.replace('checked by test', 'verified by test'))
+    const checked = await wl('plan', 'check', slug)
+    expect(checked.code).toBe(1)
+    const refused = await wl('plan', 'approve', slug)
+    expect(checked.err.split('\nNext:')[0]).toBe(refused.err.split('\nNext:')[0])
+    expect(checked.err).toContain('does not end with a recognised check')
+    expect(checked.out).not.toContain('To approve:')
+    const state = findRun(store, repo, slug)
+    expect(readRun(store, state?.id ?? '').at(-1)).not.toHaveProperty('approvalHash')
+    writeFileSync(file, SPEC)
+    expect((await wl('plan', 'check', slug)).out).toContain('To approve:')
   })
 
   it('is never built itself', async () => {
