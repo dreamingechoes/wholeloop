@@ -19,6 +19,7 @@ export interface ReleaseInput {
   spec: Spec
   run: RunState
   url: string
+  host?: 'github' | 'gitlab'
   merge: { commit: string; at: string }
   followUps: Commit[]
   launch?: ReleaseLaunch | null
@@ -35,6 +36,7 @@ export function releaseNotes({
   spec,
   run,
   url,
+  host,
   merge,
   followUps,
   launch,
@@ -77,7 +79,7 @@ export function releaseNotes({
       : []),
     run.why ? unwrap(run.why) : (spec.sections.get('Goal') ?? ''),
     '',
-    `Merged as ${merge.commit.slice(0, 7)} on ${merge.at.slice(0, 10)}: ${url}${run.tracker ? `. Tracker: ${run.tracker.url}.` : run.issue ? `. Closes #${run.issue}.` : ''}`,
+    `Merged${host === 'gitlab' ? ' merge request' : ''} as ${merge.commit.slice(0, 7)} on ${merge.at.slice(0, 10)}: ${url}${run.tracker ? `. Tracker: ${run.tracker.url}.` : run.issue ? `. Closes #${run.issue}.` : ''}`,
     '',
     '## What changes',
     spec.sections.get('Goal') ?? '',

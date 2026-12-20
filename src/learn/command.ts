@@ -11,6 +11,7 @@ import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
 import { personCheckLines } from '../confirm/evidence.js'
+import { hostFor } from '../hosts/index.js'
 import { metricLines, metricOutput, readMetrics } from '../metrics/read.js'
 import {
   initiativeComplete,
@@ -115,7 +116,9 @@ export const learnCommand: Command = {
       throw new CliError(
         `${run.slug} is not released yet.`,
         EXIT.refused,
-        run.pr ? `wl release ${run.slug}, once the pull request is merged.` : `wl pr ${run.slug}`,
+        run.pr
+          ? `wl release ${run.slug}, once the ${hostFor(root, io.env, run.pr.url).change} is merged.`
+          : `wl pr ${run.slug}`,
       )
     if (metricOnly) {
       const window = values.baseline
@@ -135,6 +138,7 @@ export const learnCommand: Command = {
       })
       if (values.json)
         printJson(io, 'wholeloop/learn@1', {
+          host: hostFor(root, io.env, run.pr?.url).id,
           run: run.id,
           slug: run.slug,
           success: [],
@@ -196,6 +200,7 @@ export const learnCommand: Command = {
       const follow = skillInvoker(io.env, root)('wl-rollout', rolloutOwner.slug)
       if (values.json)
         printJson(io, 'wholeloop/learn@1', {
+          host: hostFor(root, io.env, run.pr?.url).id,
           run: run.id,
           slug: run.slug,
           success: [],
@@ -275,6 +280,7 @@ export const learnCommand: Command = {
         : undefined
     if (values.json) {
       printJson(io, 'wholeloop/learn@1', {
+        host: hostFor(root, io.env, run.pr?.url).id,
         run: run.id,
         slug: run.slug,
         success,

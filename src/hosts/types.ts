@@ -1,0 +1,115 @@
+// The loop speaks in recorded change requests and evidence, independent of the host CLI.
+import type { hostCheck, hostComment, prObservation } from '../contracts/review.js'
+import type { Value } from '../contracts/schema.js'
+
+export type HostId = 'github' | 'gitlab'
+export type HostComment = Value<typeof hostComment>
+export type HostCheck = Value<typeof hostCheck>
+export type PrObservation = Value<typeof prObservation>
+
+export interface HostPull {
+  number: number
+  url: string
+  title: string
+  body: string
+  state: string
+  headRefOid: string
+  baseRefOid?: string
+  baseRefName?: string
+  headRefName?: string
+  reviewDecision?: string
+  closingIssuesReferences?: { number?: number; url?: string }[]
+}
+
+export interface ChangeView extends HostPull {
+  isDraft?: boolean
+  mergedAt: string | null
+  mergeCommit: { oid: string } | null
+  mergeable?: string
+}
+
+export interface ChangeSummary {
+  url: string
+  number: number
+  isDraft?: boolean
+  body?: string
+}
+
+export interface ChangeDraft {
+  branch: string
+  base: string
+  title: string
+  bodyFile: string
+  draft: boolean
+  integration?: boolean
+}
+
+export interface HostIssue {
+  number: number
+  title: string
+  body?: string
+  url?: string
+  labels?: { name: string }[]
+}
+
+export type DeploymentState = 'pending' | 'failed' | 'completed' | 'absent' | 'unknown'
+export interface Deployment {
+  commit: string
+  state: DeploymentState
+  contexts: string[]
+}
+
+export type Preview =
+  | { state: 'ready'; origin: string }
+  | { state: 'pending'; checks?: string[] }
+  | { state: 'absent' | 'unknown' }
+
+export interface CodeHost {
+  id: HostId
+  cli: string
+  change: string
+  hostedReview: boolean
+  integration: boolean
+  requireAuth(): void
+  signedIn(): boolean
+  repositoryLink(): string | null
+  issueNumber(item: { id: string; url: string }): number | null
+  templateFiles(checkout: string): string[]
+  readIssue(number: number): { issue: HostIssue } | { problem: string }
+  listOpen(branch: string, base?: string): ChangeSummary[]
+  create(request: ChangeDraft): { url: string; number: number }
+  editBody(number: number, file: string, timeout?: number): void
+  ready(number: number): void
+  view<K extends keyof ChangeView>(
+    target: string,
+    fields: readonly K[],
+    timeout?: number,
+  ): Pick<ChangeView, K>
+  merge(reference: {
+    number: number
+    url: string
+  }): Pick<
+    ChangeView,
+    'state' | 'title' | 'url' | 'mergedAt' | 'mergeCommit' | 'body' | 'headRefOid'
+  >
+  closeDraftCommand(url: string): string
+  comment(url: string, body: { text: string } | { file: string }): void
+  commitChecks(commit: string, url: string, deadline: number): Deployment
+  preview(url: string, head: string, site: string, deadline: number): Preview
+  reviewPull(target: string): HostPull
+  reviewComments(pull: HostPull): HostComment[]
+  observe(url: string): PrObservation
+}
+
+export const commitId = (value: unknown): value is string =>
+  typeof value === 'string' && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(value)
+
+export function pullRequestRepo(pr: string): { repo: string; hostname: string } | null {
+  try {
+    const url = new URL(pr)
+    const repo = /^\/([\w.-]+\/[\w.-]+)\/pull\/\d+\/?$/.exec(url.pathname)?.[1]
+    return repo && /^https?:$/.test(url.protocol) ? { repo, hostname: url.hostname } : null
+  } catch {
+    return null
+  }
+}

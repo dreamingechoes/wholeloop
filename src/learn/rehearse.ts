@@ -1,4 +1,5 @@
 // Rehearsing the approved spec records evidence alongside the build and leaves learn for release.
+
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { formatCriteria } from '../build/criteria.js'
@@ -6,6 +7,7 @@ import { previewHeader, readConfig, siteOrigin } from '../check/config.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import { hostFor } from '../hosts/index.js'
 import { metricLines, metricOutput, readMetrics } from '../metrics/read.js'
 import type { MetricReport, RehearsalGap } from '../state/events.js'
 import type { RunState } from '../state/project.js'
@@ -62,7 +64,7 @@ export async function rehearseSuccess(
           error.message,
           ...(posted === false
             ? [
-                'The comment on the pull request could not be posted, so only your reply tells the person.',
+                `The comment on the ${hostFor(root, io.env, run.pr?.url).change} could not be posted, so only your reply tells the person.`,
               ]
             : []),
         ].join('\n'),
@@ -81,7 +83,7 @@ export async function rehearseSuccess(
     })
   if (run.phase !== 'in review' || !run.pr)
     throw new CliError(
-      `No open pull request is recorded for ${run.slug}.`,
+      `No open ${hostFor(root, io.env, run.pr?.url).change} is recorded for ${run.slug}.`,
       EXIT.refused,
       `open or update it with wl pr ${run.slug}, then rehearse again.`,
     )
@@ -141,6 +143,7 @@ export async function rehearseSuccess(
       : null
   if (json)
     printJson(io, 'wholeloop/learn@1', {
+      host: hostFor(root, io.env, run.pr?.url).id,
       run: run.id,
       slug: run.slug,
       success,
@@ -159,7 +162,7 @@ export async function rehearseSuccess(
         ...metricLines(metrics),
         ...(followUp === false
           ? [
-              'The result could not be commented on the pull request; tell the person in your reply.',
+              `The result could not be commented on the ${hostFor(root, io.env, run.pr?.url).change}; tell the person in your reply.`,
             ]
           : []),
         ...failed.map(({ line, text }) => `Spec: ${line ?? text}`),

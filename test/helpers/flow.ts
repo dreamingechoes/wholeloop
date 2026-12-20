@@ -173,6 +173,7 @@ export async function committedBuild(
     site?: string
     bindings?: Record<string, unknown>
     files?: Record<string, string>
+    host?: { origin: string; bin: string; env: NodeJS.ProcessEnv }
   } = {},
 ) {
   const shared = process.env.WL_TEST_REPO_SEEDS
@@ -199,10 +200,24 @@ export async function committedBuild(
   const remote = join(tempDir('wl-remote-'), 'origin.git')
   mkdirSync(remote)
   sh(remote, 'git', ['init', '--quiet', '--template=', '--bare', '--initial-branch=main'])
-  sh(repo, 'git', ['remote', 'add', 'origin', remote])
+  sh(repo, 'git', ['remote', 'add', 'origin', options.host?.origin ?? remote])
+  if (options.host) {
+    // All actual Git transport stays in the temp directory.
+    sh(repo, 'git', ['config', `url.${remote}.insteadOf`, options.host.origin])
+    if (sh(repo, 'git', ['remote', 'get-url', 'origin']) !== remote)
+      throw new Error('The fixture origin did not resolve to the local repository.')
+  }
   const store = tempDir()
   const gh = fakeGh()
-  const io = buildIo(repo, store, gh)
+  const standardIo = buildIo(repo, store, gh)
+  const io = (extra: NodeJS.ProcessEnv = {}) => {
+    const input = standardIo(extra)
+    if (options.host) {
+      Object.assign(input.env, options.host.env)
+      input.env.PATH = `${options.host.bin}${delimiter}${input.env.PATH}`
+    }
+    return input
+  }
   const issue = options.issue ? ['--issue', String(options.issue)] : []
   await run(['plan', 'start', SLUG, '--type', 'fix', ...issue, 'Collapse spaces in titles'], io())
   writeFileSync(specPath(repo, SLUG), options.spec ?? SPEC)

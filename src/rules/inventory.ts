@@ -7,6 +7,7 @@ import { CONFIG_PATH, type Config, readConfig } from '../check/config.js'
 import { detectSession } from '../cli/session.js'
 import type { repositoryRule } from '../contracts/rules.js'
 import type { Value } from '../contracts/schema.js'
+import { hostFor } from '../hosts/index.js'
 import { RECORD, sha256 } from '../install/files.js'
 import { mainRoot } from '../shared/git.js'
 import { markdownHeadings } from '../shared/markdown-headings.js'
@@ -126,28 +127,8 @@ export function commitSources(root: string): RepositoryRule[] {
 }
 
 export function templates(root: string) {
-  const direct = found(
-    root,
-    'template',
-    LOCATIONS.flatMap((base) =>
-      repositoryEntries(root, base)
-        .filter((name) => name.toLowerCase() === 'pull_request_template.md')
-        .map((name) => join(base, name)),
-    ),
-  )
-  const folders = LOCATIONS.map((base) => join(base, 'PULL_REQUEST_TEMPLATE'))
-  return [
-    ...direct,
-    ...found(
-      root,
-      'template',
-      folders.flatMap((dir) =>
-        repositoryEntries(root, dir)
-          .filter((name) => /\.md$/i.test(name))
-          .map((name) => join(dir, name)),
-      ),
-    ),
-  ]
+  const host = hostFor(mainRoot(root) ?? root, {})
+  return found(root, 'template', host.templateFiles(root))
 }
 
 const contributions = (root: string) =>
@@ -314,7 +295,18 @@ export function rulesFor(
     ...conventions.map((rule) =>
       rule === convention ? { ...rule, applies: ['commit convention'] } : rule,
     ),
-    ...(template ? [{ ...template, applies: ['pull request template'] }] : []),
+    ...(template
+      ? [
+          {
+            ...template,
+            applies: [
+              template.file.startsWith('.gitlab/')
+                ? 'merge request template'
+                : 'pull request template',
+            ],
+          },
+        ]
+      : []),
     ...(step === 'pr' || step === 'review' ? ownership(root).slice(0, 1) : []),
     ...(step === 'review'
       ? found(root, 'guidance', [

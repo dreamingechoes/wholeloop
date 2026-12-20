@@ -9,6 +9,7 @@ import { EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { detectSession } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
+import { hostFor } from '../hosts/index.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
 import { planAfter } from '../learn/follow-up.js'
 import { initiativeComplete, lastRolloutSlice, needs, sliceRuns } from '../plan/initiative.js'
@@ -92,7 +93,7 @@ const unrehearsedStep = (run: RunState) =>
     : ''
 
 /** What a run in progress says when another session is working on it: the person decides. */
-const IN_ANOTHER: Partial<Record<RunState['phase'], (run: RunState) => string>> = {
+const IN_ANOTHER: Partial<Record<RunState['phase'], (run: RunState, change: string) => string>> = {
   researching: ({ slug }) => `${slug} is being researched in another session.`,
   framing: ({ slug }) => `${slug} is being framed in another session.`,
   planning: ({ slug }) => `${slug} is being planned in another session.`,
@@ -100,9 +101,10 @@ const IN_ANOTHER: Partial<Record<RunState['phase'], (run: RunState) => string>> 
   building: ({ slug }) => `${slug} is being built in another session.`,
   blocked: ({ slug }) =>
     `${slug} reached its attempt limit in another session: the person decides how to go on.`,
-  committed: ({ slug }) => `${slug} was committed in another session and needs its pull request.`,
-  'in review': (run) =>
-    `${run.slug} is in review in another session at ${run.pr?.url ?? 'its pull request'}: ${unrehearsedStep(run)}once the person merges it, record the merge.`,
+  committed: ({ slug }, change) =>
+    `${slug} was committed in another session and needs its ${change}.`,
+  'in review': (run, change) =>
+    `${run.slug} is in review in another session at ${run.pr?.url ?? `its ${change}`}: ${unrehearsedStep(run)}once the person merges it, record the merge.`,
   released: ({ slug }) => `${slug} is waiting for its decision in another session.`,
 }
 
@@ -111,13 +113,18 @@ const IN_ANOTHER: Partial<Record<RunState['phase'], (run: RunState) => string>> 
  * is never followed by itself:
  * two agents would edit one worktree and record attempts on one run (#168).
  */
-function forSession(run: RunState, current: ClientSession | null, action: NextAction): NextAction {
+function forSession(
+  run: RunState,
+  current: ClientSession | null,
+  action: NextAction,
+  change: string,
+): NextAction {
   const other = IN_ANOTHER[run.phase]
   if (!other || !heldElsewhere(run, current)) return action
-  return { ...action, text: other(run), ready: false, otherSession: true }
+  return { ...action, text: other(run, change), ready: false, otherSession: true }
 }
 
-function unfinished(run: RunState, invoke: SkillInvoker): NextAction | null {
+function unfinished(run: RunState, invoke: SkillInvoker, change: string): NextAction | null {
   const slug = run.slug
   switch (run.phase) {
     // Research ends when its brief is written and checked; the budget says when to stop (#254).
@@ -196,8 +203,8 @@ function unfinished(run: RunState, invoke: SkillInvoker): NextAction | null {
         kind: 'pr',
         slug,
         text: run.pr
-          ? `${slug} has a follow-up commit for its pull request.`
-          : `${slug} is committed and needs its pull request.`,
+          ? `${slug} has a follow-up commit for its ${change}.`
+          : `${slug} is committed and needs its ${change}.`,
         command: `wl pr ${slug}`,
         ready: true,
       }
@@ -218,7 +225,10 @@ export function nextAction(
   current: ClientSession | null = null,
   invoke: SkillInvoker = defaultSkillInvoker,
   conflicting: (run: RunState) => boolean = () => false,
+  change = 'pull request',
 ): Next {
+  const forRun = (run: RunState, current: ClientSession | null, action: NextAction) =>
+    forSession(run, current, action, change)
   // A slug planned again leaves its earlier runs behind; like every command that takes a slug,
   // only the most recent one counts (#149).
   const latest = new Map<string, RunState>()
@@ -236,8 +246,8 @@ export function nextAction(
     {
       label: 'in progress',
       actions: sorted.flatMap((run) => {
-        const action = unfinished(run, invoke)
-        return action ? [forSession(run, current, action)] : []
+        const action = unfinished(run, invoke, change)
+        return action ? [forRun(run, current, action)] : []
       }),
     },
     {
@@ -245,7 +255,7 @@ export function nextAction(
       actions: sorted
         .filter((run) => run.phase === 'in review')
         .map((run) =>
-          forSession(
+          forRun(
             run,
             current,
             // A pull request that conflicts with its base cannot be merged until the base is in.
@@ -253,14 +263,14 @@ export function nextAction(
               ? {
                   kind: 'build',
                   slug: run.slug,
-                  text: `${run.slug}'s pull request conflicts with its base: merge the base into the build.`,
+                  text: `${run.slug}'s ${change} conflicts with its base: merge the base into the build.`,
                   command: `wl build start ${run.slug} --update`,
                   ready: true,
                 }
               : {
                   kind: 'release',
                   slug: run.slug,
-                  text: `${run.slug} is in review at ${run.pr?.url ?? 'its pull request'}: ${unrehearsedStep(run)}once the person merges it, record the merge.`,
+                  text: `${run.slug} is in review at ${run.pr?.url ?? `its ${change}`}: ${unrehearsedStep(run)}once the person merges it, record the merge.`,
                   command: `wl release ${run.slug}`,
                   ready: false,
                 },
@@ -275,7 +285,7 @@ export function nextAction(
             run.phase === 'released' && (run.deploymentPending || lastRolloutSlice(run, runs)),
         )
         .map((run) =>
-          forSession(run, current, {
+          forRun(run, current, {
             kind: 'learn',
             slug: run.slug,
             text: run.deploymentPending
@@ -297,7 +307,7 @@ export function nextAction(
               (run.kind === 'initiative' && initiativeComplete(run, runs))),
         )
         .map((run) =>
-          forSession(run, current, {
+          forRun(run, current, {
             kind: 'release',
             slug: run.slug,
             text: `${run.slug} rollout: ${rolloutLine(run)}.`,
@@ -312,7 +322,7 @@ export function nextAction(
       actions: sorted.flatMap((run): NextAction[] => {
         if (run.learned || !run.checkpoints?.next) return []
         return [
-          forSession(run, current, {
+          forRun(run, current, {
             kind: 'learn',
             slug: run.slug,
             text: `${run.slug}: ${checkpointStanding(run.checkpoints)}`,
@@ -332,7 +342,7 @@ export function nextAction(
         )
           return []
         return [
-          forSession(run, current, {
+          forRun(run, current, {
             kind: 'plan',
             slug: run.slug,
             text: `The person chose to ${decision} ${run.slug}. Its recorded evidence is ready for the next plan.`,
@@ -353,7 +363,7 @@ export function nextAction(
             (!run.rollout || run.rollout.due === 'complete'),
         )
         .map((run) =>
-          forSession(run, current, {
+          forRun(run, current, {
             kind: 'learn',
             slug: run.slug,
             text: `${run.slug} is released, and its Success checks are waiting for the person's decision.`,
@@ -469,8 +479,13 @@ export function nextForRepository(
   }
   const runs = addCheckpointProgress(store, listRuns(store, { repo: root }))
   const conflicting = askPrs ? conflictingRuns(root, env, runs) : new Set<string>()
-  return nextAction(runs, hasSuccess, detectSession(env), skillInvoker(env, root), (run) =>
-    conflicting.has(run.id),
+  return nextAction(
+    runs,
+    hasSuccess,
+    detectSession(env),
+    skillInvoker(env, root),
+    (run) => conflicting.has(run.id),
+    hostFor(root, env).change,
   )
 }
 

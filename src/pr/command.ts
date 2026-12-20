@@ -17,6 +17,7 @@ import { asRefusal, CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
+import { hostFor } from '../hosts/index.js'
 import { metricLines, metricOutput, readMetrics } from '../metrics/read.js'
 import { criterionLines } from '../plan/criteria.js'
 import { trackerReference } from '../plan/issue.js'
@@ -35,7 +36,6 @@ import { repositoryFile } from '../rules/files.js'
 import { rulesFor, rulesLines, rulesPayload } from '../rules/inventory.js'
 import { changedRulePaths } from '../rules/matching.js'
 import { suggestedReviewers } from '../rules/ownership.js'
-import { gh, requireGh } from '../shared/gh.js'
 import { defaultBranch, git, isClean, remoteUrl, uncommittedPaths } from '../shared/git.js'
 import { requireReply } from '../shared/heard.js'
 import { markdownSection } from '../shared/markdown-headings.js'
@@ -136,6 +136,7 @@ function refreshBody(
   template: string | null,
   note?: BodyNote,
 ): string {
+  const host = hostFor(root, io.env, open.url)
   const dir = mkdtempSync(join(tmpdir(), 'wl-pr-'))
   const generated = buildBody(
     root,
@@ -159,14 +160,14 @@ function refreshBody(
   try {
     const bodyFile = join(dir, 'body.md')
     writeFileSync(bodyFile, body)
-    gh(root, io.env, ['pr', 'edit', String(open.number), '--body-file', bodyFile])
+    host.editBody(open.number, bodyFile)
     // Store the generated version, not the merged text: the person's edits must still differ
     // from this comparison copy during the next refresh.
     writeRunFile(store, run.id, GENERATED_BODY, generated)
   } catch (error) {
     const detail = String((error as { stderr?: unknown }).stderr ?? '').trim()
     throw new CliError(
-      `gh could not update the description of ${open.url}${detail ? `: ${detail}` : '.'}`,
+      `${host.cli} could not update the description of ${open.url}${detail ? `: ${detail}` : '.'}`,
       EXIT.refused,
       `wl pr ${run.slug} --update, once the cause is fixed.`,
     )
@@ -243,6 +244,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       throw usageError('Give --update, --section and --note together.', USAGE)
     const context = loadRun(io, positionals[0], USAGE)
     const { root, store, run, work } = context
+    const host = hostFor(root, io.env, run.pr?.url)
     if (values.status) {
       if (
         values.ready ||
@@ -265,7 +267,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
     const delegated = actor(values.by)
     if (delegated && !values.ready) ask('The policy decision applies to --ready.')
     if (io.env[HEADLESS] && values.ready && !delegated)
-      ask('Marking a pull request ready needs a policy decision.')
+      ask(`Marking a ${host.change} ready needs a policy decision.`)
     // Without any approval, a person still reviews before anything merges (#55).
     if (
       run.approvals === 'none' &&
@@ -274,9 +276,9 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       !(run.review?.tree === run.committedTree && !run.review?.findings.length)
     )
       throw new CliError(
-        "This repository's approvals setting is none, so the pull request stays a draft until a person reviews it.",
+        `This repository's approvals setting is none, so the ${host.change} stays a draft until a person reviews it.`,
         EXIT.refused,
-        'ask the person to review the draft pull request and mark it ready themselves.',
+        `ask the person to review the draft ${host.change} and mark it ready themselves.`,
       )
     // Read from the run's events, never recomputed, so a changed branch pattern cannot break it.
     const branch = run.branch
@@ -288,7 +290,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       throw new CliError(
         `${branch} no longer holds the build of ${run.slug} as it was committed, so wl cannot vouch for it.`,
         EXIT.refused,
-        `ask the person whether to move ${branch} back to ${run.commit.slice(0, 7)}, or to open the pull request by hand.`,
+        `ask the person whether to move ${branch} back to ${run.commit.slice(0, 7)}, or to open the ${host.change} by hand.`,
       )
     // The build's own checkout: with a worktree, the person's may hold changes of its own (#157).
     verifyUsedSettings(work, run)
@@ -349,24 +351,13 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
     const reviewerLines = reviewers.length
       ? [`Suggested reviewers: ${reviewers.join(', ')} (${ownersFile}).`]
       : []
-    requireGh(root, io.env)
+    host.requireAuth()
 
-    const existing = JSON.parse(
-      gh(root, io.env, [
-        'pr',
-        'list',
-        '--head',
-        branch,
-        '--state',
-        'open',
-        '--json',
-        'url,number,isDraft,body',
-      ]) || '[]',
-    ) as { url: string; number: number; isDraft?: boolean; body?: string }[]
+    const existing = host.listOpen(branch)
     const open = existing[0]
     if (values.update && !open)
       throw new CliError(
-        'There is no open pull request to update.',
+        `There is no open ${host.change} to update.`,
         EXIT.refused,
         `run wl pr ${run.slug} to open it.`,
       )
@@ -379,7 +370,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
           EXIT.refused,
           "use a unique template heading and the person's text.",
         )
-      if (io.env[HEADLESS]) ask("A pull request section needs the person's words.")
+      if (io.env[HEADLESS]) ask(`A ${host.change} section needs the person's words.`)
       const { heard, reply } = requireReply(readRun(store, run.id), root, io.env)
       if (heard === 'unknown')
         throw new CliError(
@@ -457,11 +448,11 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       if (marked) {
         try {
           assertGrant()
-          gh(root, io.env, ['pr', 'ready', String(open.number)])
+          host.ready(open.number)
         } catch (error) {
           const detail = String((error as { stderr?: unknown }).stderr ?? '').trim()
           throw new CliError(
-            `gh could not mark ${open.url} ready for review${detail ? `: ${detail}` : '.'}`,
+            `${host.cli} could not mark ${open.url} ready for review${detail ? `: ${detail}` : '.'}`,
             EXIT.refused,
             `wl pr ${run.slug} --ready, once the cause is fixed.`,
           )
@@ -478,6 +469,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       const draft = marked ? false : (open.isDraft ?? null)
       if (values.json)
         printJson(io, 'wholeloop/pr@1', {
+          host: host.id,
           url: open.url,
           number: open.number,
           draft,
@@ -490,12 +482,12 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
         io.out(
           [
             followUp
-              ? `Pushed the follow-up ${head.slice(0, 7)} to the open pull request: ${open.url}`
+              ? `Pushed the follow-up ${head.slice(0, 7)} to the open ${host.change}: ${open.url}`
               : values.update
-                ? `Updated the pull request description: ${open.url}`
+                ? `Updated the ${host.change} description: ${open.url}`
                 : marked
-                  ? `Marked the pull request ready for review: ${open.url}`
-                  : `A pull request is already open${draft === false ? ' and ready for review' : draft ? ' as a draft' : ''}: ${open.url}${draft ? `\nTo mark it ready, run wl pr ${run.slug} --ready.` : ''}`,
+                  ? `Marked the ${host.change} ready for review: ${open.url}`
+                  : `A ${host.change} is already open${draft === false ? ' and ready for review' : draft ? ' as a draft' : ''}: ${open.url}${draft ? `\nTo mark it ready, run wl pr ${run.slug} --ready.` : ''}`,
             ...beforeChangeLines(beforeChange),
             ...rulesLines(rules),
             ...(policy ? [decisionLine(policy)] : []),
@@ -524,36 +516,29 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
         io.env,
       )
       writeFileSync(bodyFile, body)
-      let created: string
+      let created: { url: string; number: number }
       assertGrant()
       try {
-        created = gh(root, io.env, [
-          'pr',
-          'create',
-          ...(values.ready ? [] : ['--draft']),
-          '--base',
-          run.integrationBase ?? defaultBranch(root),
-          '--head',
+        created = host.create({
+          draft: !values.ready,
+          base: run.integrationBase ?? defaultBranch(root),
           branch,
-          '--title',
           // The commit's subject, so a squash merge keeps the Conventional Commit line (#30).
-          git(root, ['log', '-1', '--format=%s', head]),
-          '--body-file',
+          title: git(root, ['log', '-1', '--format=%s', head]),
           bodyFile,
-        ])
+        })
       } catch (error) {
         // The branch is already pushed. Running wl pr again pushes nothing new and retries only
         // the creation, so a failure here never leaves the person with work to undo.
         const detail = String((error as { stderr?: unknown }).stderr ?? '').trim()
         throw new CliError(
-          `${branch} is pushed, but gh could not open the pull request${detail ? `: ${detail}` : '.'}`,
+          `${branch} is pushed, but ${host.cli} could not open the ${host.change}${detail ? `: ${detail}` : '.'}`,
           EXIT.refused,
           `wl pr ${run.slug}, once the cause is fixed.`,
         )
       }
       writeRunFile(store, run.id, GENERATED_BODY, body)
-      const url = created.split('\n').at(-1) as string
-      const number = Number(/\/pull\/(\d+)/.exec(url)?.[1] ?? 0)
+      const { url, number } = created
       appendEvent(store, run.id, root, {
         type: 'pr.opened',
         url,
@@ -562,6 +547,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       })
       if (values.json)
         printJson(io, 'wholeloop/pr@1', {
+          host: host.id,
           url,
           number,
           draft: !values.ready,
@@ -572,7 +558,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       else
         io.out(
           [
-            `Opened ${values.ready ? 'a' : 'a draft'} pull request: ${url}`,
+            `Opened ${values.ready ? 'a' : 'a draft'} ${host.change}: ${url}`,
             ...rulesLines(rules),
             ...(policy ? [decisionLine(policy)] : []),
             ...reviewerLines,

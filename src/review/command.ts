@@ -7,13 +7,12 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import { hostFor } from '../hosts/index.js'
 import { workDir } from '../plan/workspace.js'
 import { ask } from '../policy/policy.js'
-import { hostComments, readHostPull } from '../pr/host.js'
 import { type RepositoryRule, rulesFor, rulesLines } from '../rules/inventory.js'
 import { changedRulePaths } from '../rules/matching.js'
 import { ownTerminal } from '../run/guard.js'
-import { gh } from '../shared/gh.js'
 import { git } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { type ReviewSession, readReviews, saveReviews } from '../state/reviews.js'
@@ -89,9 +88,9 @@ function start(
         }
   const answers =
     previous && resolved.pull
-      ? hostComments(root, io.env, resolved.pull).filter(
-          ({ at }) => at >= (previous.finished ?? previous.started),
-        )
+      ? hostFor(root, io.env)
+          .reviewComments(resolved.pull)
+          .filter(({ at }) => at >= (previous.finished ?? previous.started))
       : []
   const id = newRunId('review')
   const folder = join(workDir(root), id)
@@ -223,7 +222,7 @@ export const reviewCommand: Command = {
           return ask(
             'The earlier publication is unconfirmed. Check the pull request before posting again.',
           )
-        if (readHostPull(root, io.env, record.url).headRefOid !== record.head)
+        if (hostFor(root, io.env).reviewPull(record.url).headRefOid !== record.head)
           return ask('The pull request head changed. Review the current head before posting.')
       }
       record.finished ??= new Date().toISOString()
@@ -235,7 +234,7 @@ export const reviewCommand: Command = {
         record.posted = 'attempted'
         saveReviews(store, root, records)
         try {
-          gh(root, io.env, ['pr', 'comment', record.url, '--body-file', file], 30_000)
+          hostFor(root, io.env).comment(record.url, { file })
         } catch {
           return ask(
             'Publication could not be confirmed. Check the pull request before posting again.',

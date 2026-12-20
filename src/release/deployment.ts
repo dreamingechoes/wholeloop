@@ -2,22 +2,11 @@
 // before the merged code reaches production (#216).
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
-import { gh, pullRequestRepo } from '../shared/gh.js'
+import { hostFor } from '../hosts/index.js'
 
-type State = 'pending' | 'failed' | 'completed' | 'absent' | 'unknown'
-export interface Deployment {
-  commit: string
-  state: State
-  contexts: string[]
-}
+export type { Deployment } from '../hosts/types.js'
 
-interface StatusPage {
-  statuses: { state: string; context: string }[]
-}
-interface CheckPage {
-  check_runs: { status: string; conclusion: string | null; name: string }[]
-}
-const CHECK_OK = new Set(['success', 'neutral', 'skipped'])
+import type { Deployment } from '../hosts/types.js'
 
 export function readDeployment(
   root: string,
@@ -26,47 +15,9 @@ export function readDeployment(
   pr: string | undefined,
   deadline = Infinity,
 ): Deployment {
-  const result = (state: State, contexts: string[] = []) => ({
-    commit,
-    state,
-    contexts: [...new Set(contexts)],
-  })
-  if (!pr) return result('absent')
-  try {
-    const target = pullRequestRepo(pr)
-    if (!target) return result('unknown')
-    const { repo, hostname } = target
-    const endpoint = `repos/${repo}/commits/${encodeURIComponent(commit)}`
-    const page = <T>(path: string): T[] => {
-      const remaining = deadline - Date.now()
-      if (remaining <= 0) throw new Error('Deployment wait reached its deadline')
-      return JSON.parse(
-        gh(
-          root,
-          env,
-          ['api', `${endpoint}/${path}`, '--hostname', hostname, '--paginate', '--slurp'],
-          Math.min(8000, remaining),
-        ),
-      ) as T[]
-    }
-    const statuses = page<StatusPage>('status').flatMap((response) => response.statuses)
-    const checks = page<CheckPage>('check-runs').flatMap((response) => response.check_runs)
-    const pending = [
-      ...statuses.filter(({ state }) => state === 'pending').map(({ context }) => context),
-      ...checks.filter(({ status }) => status !== 'completed').map(({ name }) => name),
-    ]
-    if (pending.length) return result('pending', pending)
-    const failed = [
-      ...statuses
-        .filter(({ state }) => state === 'failure' || state === 'error')
-        .map(({ context }) => context),
-      ...checks.filter(({ conclusion }) => !CHECK_OK.has(conclusion ?? '')).map(({ name }) => name),
-    ]
-    if (failed.length) return result('failed', failed)
-    return result(statuses.length || checks.length ? 'completed' : 'absent')
-  } catch {
-    return result('unknown')
-  }
+  return pr
+    ? hostFor(root, env, pr).commitChecks(commit, pr, deadline)
+    : { commit, state: 'absent', contexts: [] }
 }
 
 export async function pollDeployment<T>(

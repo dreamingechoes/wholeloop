@@ -8,6 +8,9 @@
         "schema": {
           "const": "wholeloop/plan-start@1"
         },
+        "host": {
+          "enum": ["github", "gitlab"]
+        },
         "run": {
           "type": "string"
         },
@@ -704,6 +707,9 @@
       "properties": {
         "schema": {
           "const": "wholeloop/plan-start@1"
+        },
+        "host": {
+          "enum": ["github", "gitlab"]
         },
         "run": {
           "type": "string"

@@ -9,6 +9,7 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
+import { hostFor } from '../hosts/index.js'
 import { preparationLines, repositoryHandoffs } from '../integrations/repository-skill.js'
 import { criterionLines, parseSuccessCriterion } from '../plan/criteria.js'
 import { sliceOf } from '../plan/initiative.js'
@@ -16,7 +17,6 @@ import { parseSpec } from '../plan/spec.js'
 import { startingRollout } from '../rollout/state.js'
 import { rulesFor, rulesLines, rulesPayload } from '../rules/inventory.js'
 import { changedRulePaths } from '../rules/matching.js'
-import { gh, requireGh } from '../shared/gh.js'
 import {
   commitsBehind,
   currentBranch,
@@ -117,24 +117,21 @@ export const releaseCommand: Command = {
     const { values, positionals } = parse(args, { json: { type: 'boolean' } }, USAGE, true)
     const context = loadRun(io, positionals[0], USAGE)
     const { root, store, run, work } = context
+    const host = hostFor(root, io.env, run.pr?.url)
     if (!run.pr)
-      throw new CliError(`${run.slug} has no pull request yet.`, EXIT.refused, `wl pr ${run.slug}`)
-    requireGh(root, io.env)
+      throw new CliError(
+        `${run.slug} has no ${host.change} yet.`,
+        EXIT.refused,
+        `wl pr ${run.slug}`,
+      )
+    host.requireAuth()
     let view: PullRequestView
     try {
-      view = JSON.parse(
-        gh(root, io.env, [
-          'pr',
-          'view',
-          String(run.pr.number),
-          '--json',
-          'state,title,url,mergedAt,mergeCommit,body,headRefOid',
-        ]),
-      ) as PullRequestView
+      view = host.merge(run.pr)
     } catch (error) {
       const detail = String((error as { stderr?: unknown }).stderr ?? '').trim()
       throw new CliError(
-        `gh could not read ${run.pr.url}${detail ? `: ${detail}` : '.'}`,
+        `${host.cli} could not read ${run.pr.url}${detail ? `: ${detail}` : '.'}`,
         EXIT.refused,
         `wl release ${run.slug}, once the cause is fixed.`,
       )
@@ -150,6 +147,7 @@ export const releaseCommand: Command = {
         })
       if (values.json)
         printJson(io, 'wholeloop/release@1', {
+          host: host.id,
           run: run.id,
           slug: run.slug,
           url: view.url,
@@ -161,6 +159,12 @@ export const releaseCommand: Command = {
         )
       return EXIT.negative
     }
+    if (view.state === 'MERGED' && (!view.mergeCommit || !view.mergedAt))
+      throw new CliError(
+        `${view.url} is merged, but the host did not report a verifiable merge commit and time.`,
+        EXIT.refused,
+        `check the merge on the code host, then run wl release ${run.slug} again.`,
+      )
     if (view.state !== 'MERGED' || !view.mergeCommit || !view.mergedAt)
       throw new CliError(
         `${view.url} is still open.`,
@@ -242,6 +246,7 @@ export const releaseCommand: Command = {
       run,
       launch,
       url: view.url,
+      host: host.id,
       merge,
       followUps: run.buildCommits.slice(1).map((sha) => ({ sha, subject: subject(sha) })),
       earlier: earlierRelease(store, run),
@@ -267,6 +272,7 @@ export const releaseCommand: Command = {
     const unchecked = launch?.checklist.filter(({ checked }) => !checked) ?? []
     if (values.json)
       printJson(io, 'wholeloop/release@1', {
+        host: host.id,
         run: run.id,
         slug: run.slug,
         url: view.url,
@@ -313,7 +319,7 @@ export const releaseCommand: Command = {
               ]
             : []),
           ...(!launch && (planned.launch.length || planned.rollout)
-            ? ['Warning: the merged pull request has no launch notes or release checklist.']
+            ? [`Warning: the merged ${host.change} has no launch notes or release checklist.`]
             : []),
           deploymentLine(deployment),
           ...repositoryLines(repository, merge.commit),

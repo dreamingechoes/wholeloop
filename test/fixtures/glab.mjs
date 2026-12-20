@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+import { execFileSync } from 'node:child_process'
+// The fixture accepts only a disposable GitLab project and logs every request including its body.
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+
+const endpoint = 'projects/group%2Fsubgroup%2Ffixture/'
+const url = 'https://gitlab.invalid/group/subgroup/fixture/-/merge_requests/7'
+const args = process.argv.slice(2)
+const body = args.includes('--input') ? JSON.parse(readFileSync(0, 'utf8')) : null
+appendFileSync(process.env.GLAB_LOG, `${JSON.stringify({ args, body })}\n`)
+if (args[0] === 'auth') process.exit(process.env.GLAB_AUTH === 'fail' ? 1 : 0)
+if (
+  args[0] === 'mr' &&
+  args[1] === 'close' &&
+  args[2] === '7' &&
+  args[4] === 'https://gitlab.invalid/group/subgroup/fixture'
+) {
+  const file = process.env.GLAB_RECORD
+  writeFileSync(
+    file,
+    JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), state: 'closed' }),
+  )
+  process.exit(0)
+}
+if (
+  args[0] !== 'api' ||
+  args[args.indexOf('--hostname') + 1] !== 'gitlab.invalid' ||
+  !args[1].startsWith(endpoint)
+)
+  process.exit(2)
+const path = args[1].slice(endpoint.length)
+const file = process.env.GLAB_RECORD
+const mr = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null
+const update = (data) => {
+  writeFileSync(file, JSON.stringify(data))
+  console.log(JSON.stringify(data))
+}
+const head = () => execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+if (path === 'issues/42') {
+  console.log(
+    JSON.stringify({
+      iid: 42,
+      title: 'Collapse title spaces',
+      description: 'Keep words readable.',
+      labels: ['fix'],
+      web_url: 'https://gitlab.invalid/group/subgroup/fixture/-/issues/42',
+    }),
+  )
+} else if (path.startsWith('merge_requests?')) {
+  if (mr && mr.state === 'opened') console.log(JSON.stringify(mr))
+} else if (path === 'merge_requests' && body) {
+  update({
+    iid: 7,
+    web_url: url,
+    state: 'opened',
+    title: body.title,
+    description: body.description,
+    source_branch: body.source_branch,
+    target_branch: body.target_branch,
+    sha: head(),
+    merged_at: null,
+    merge_commit_sha: null,
+    draft: body.title.startsWith('Draft:'),
+  })
+} else if (path === 'merge_requests/7') {
+  if (body) update({ ...mr, ...body, draft: (body.title ?? mr.title).startsWith('Draft:') })
+  else console.log(JSON.stringify(mr))
+} else if (path === 'merge_requests/7/notes' && body) {
+  console.log(JSON.stringify({ id: 1, body: body.body }))
+} else if (path.startsWith('pipelines?sha=')) {
+  if (process.env.GLAB_PIPELINE !== 'absent')
+    console.log(
+      JSON.stringify({
+        id: 19,
+        sha: process.env.GLAB_SHA ?? path.split('=')[1],
+        status: process.env.GLAB_PIPELINE ?? 'success',
+      }),
+    )
+} else process.exit(2)

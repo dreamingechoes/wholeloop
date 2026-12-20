@@ -1,9 +1,10 @@
 // A refused rehearsal reaches the person on the pull request, where they review and merge (#276).
 // Every wl output already told the session to report it, and sessions still left it out of
 // their reply, so the one place the person always reads carries it.
+
+import { hostFor } from '../hosts/index.js'
 import { criterionLines } from '../plan/criteria.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
-import { gh } from '../shared/gh.js'
 import type { RehearsalGap, RunEvent } from '../state/events.js'
 
 /** The comment for a refusal: the reason, the Success lines to check by hand, and the way in. */
@@ -46,7 +47,7 @@ export const refusalCommented = (events: readonly RunEvent[]) =>
 /** Posts a comment on the pull request; false when gh fails, which the caller reports. */
 export function comment(cwd: string, env: NodeJS.ProcessEnv, url: string, body: string): boolean {
   try {
-    gh(cwd, env, ['pr', 'comment', url, '--body', body], 30_000)
+    hostFor(cwd, env, url).comment(url, { text: body })
     return true
   } catch {
     return false

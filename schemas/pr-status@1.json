@@ -12,6 +12,9 @@
     "slug": {
       "type": "string"
     },
+    "host": {
+      "enum": ["github", "gitlab"]
+    },
     "observation": {
       "type": "object",
       "properties": {

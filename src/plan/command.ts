@@ -18,6 +18,7 @@ import type { trackerItem } from '../contracts/policy.js'
 import type { Value } from '../contracts/schema.js'
 import { type BriefOrigin, briefLines, briefOrigin, finishedBrief } from '../discover/from-brief.js'
 import { type FramedProblem, framedLines, framedProblem, goProblem } from '../frame/plan-from.js'
+import { hostFor } from '../hosts/index.js'
 import { handoffLines, repositoryHandoffs } from '../integrations/repository-skill.js'
 import { followLessons } from '../learn/adopted.js'
 import { type ImpactRow, impactTable } from '../learn/impact.js'
@@ -274,6 +275,7 @@ export async function startPlan(
     : null
   if (values.json) {
     printJson(io, 'wholeloop/plan-start@1', {
+      host: hostFor(root, io.env).id,
       run,
       slug,
       kind: 'change',
@@ -632,6 +634,7 @@ function startInitiative(
   )
   if (values.json) {
     printJson(io, 'wholeloop/plan-start@1', {
+      host: hostFor(root, io.env).id,
       run,
       slug,
       kind: 'initiative',
