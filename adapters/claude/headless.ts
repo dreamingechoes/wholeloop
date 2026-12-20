@@ -1,6 +1,6 @@
 // A printed turn retains the session that recorded its commands and any permission refusals.
 import type { HeadlessClient, HeadlessTrace } from '../../src/install/adapter.js'
-import { message, object, records, string } from '../headless.js'
+import { fileCommands, message, object, records, refusedCommand, string } from '../headless.js'
 
 export const headless: HeadlessClient = {
   start({ prompt, session, model, writes, skills = [], readDirs = [] }) {
@@ -39,7 +39,7 @@ export const headless: HeadlessClient = {
       ],
     }
   },
-  trace(output) {
+  trace(output, context) {
     const report: HeadlessTrace = { commands: [] }
     for (const event of records(output)) {
       report.session ??= string(event.session_id)
@@ -54,14 +54,22 @@ export const headless: HeadlessClient = {
       }
       if (event.type === 'result' && Array.isArray(event.permission_denials)) {
         for (const denial of event.permission_denials) {
-          const command = string(object(object(denial)?.tool_input)?.command)
+          const input = object(denial)?.tool_input
+          const command = string(object(input)?.command)
+          const tool = string(object(denial)?.tool_name) ?? 'tool'
           const call = [...report.commands].reverse().find((item) => item.command === command)
-          if (call) call.refused = true
-          else
-            report.commands.push({
-              command: string(object(denial)?.tool_name) ?? 'tool',
-              refused: true,
-            })
+          if (call && command) {
+            call.refused = true
+            call.command = refusedCommand(command, context)
+          } else {
+            const paths = fileCommands(tool.toLowerCase(), input, context)
+            for (const label of command
+              ? [refusedCommand(command, context)]
+              : paths.length
+                ? paths
+                : [tool])
+              report.commands.push({ command: label, refused: true })
+          }
         }
       }
       if (event.type === 'result' && event.is_error === true)

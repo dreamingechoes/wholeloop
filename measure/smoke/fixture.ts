@@ -222,10 +222,11 @@ function configureClient(
     )
     return
   }
-  const config = join(work, 'opencode.json')
+  const configRoot = realpathSync(work)
+  const config = join(configRoot, 'opencode.json')
   env.OPENCODE_CONFIG = config
-  env.OPENCODE_CONFIG_DIR = join(work, 'opencode-config')
-  env.XDG_CONFIG_HOME = join(work, 'config')
+  env.OPENCODE_CONFIG_DIR = join(configRoot, 'opencode-config')
+  env.XDG_CONFIG_HOME = join(configRoot, 'config')
   // This client keeps provider login and session history in the same database.
   if (!model) env.OPENCODE_DB = join(work, 'opencode.db')
   delete env.OPENCODE_CONFIG_CONTENT
@@ -244,7 +245,7 @@ function configureClient(
         // The native directory check uses canonical paths, including on macOS temporary folders.
         {
           action: 'external_directory',
-          resource: join(realpathSync(work), 'opencode-config', 'skills', '*'),
+          resource: join(configRoot, 'opencode-config', 'skills', '*'),
           effect: 'allow',
         },
       ],

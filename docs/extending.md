@@ -305,6 +305,12 @@ export interface HeadlessTrace {
   error?: string
 }
 
+/** Known directories for displaying a refused file access without exposing absolute paths. */
+export interface HeadlessTraceContext {
+  cwd: string
+  roots: readonly string[]
+}
+
 export interface HeadlessRequest {
   prompt: string
   session?: string
@@ -322,7 +328,7 @@ export interface HeadlessRequest {
 
 export interface HeadlessClient {
   start(request: HeadlessRequest): { args: string[]; env?: NodeJS.ProcessEnv }
-  trace(output: string): HeadlessTrace
+  trace(output: string, context?: HeadlessTraceContext): HeadlessTrace
 }
 
 export interface ClientAdapter {

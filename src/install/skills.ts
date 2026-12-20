@@ -7,17 +7,41 @@ declare const __WL_SKILLS__: Record<string, Record<string, string>>
 
 export const SKILLS: Readonly<Record<string, Readonly<Record<string, string>>>> = __WL_SKILLS__
 
-/** Native clients check external paths after resolving symlinks, including shared skill installs. */
-export function skillReadDirs(adapter: ClientAdapter, context: AdapterContext): string[] {
+function skillRoots(adapter: ClientAdapter, context: AdapterContext): string[] {
   const locations =
     context.cwd && context.root !== context.cwd
       ? [context, { ...context, root: context.cwd }]
       : [context]
-  const roots = locations.flatMap((location) => [
-    adapter.skillsDir('user', location),
-    ...(location.root ? [adapter.skillsDir('project', location)] : []),
-    ...(adapter.extraSkillDirs?.(location) ?? []),
-  ])
+  return [
+    ...new Set(
+      locations.flatMap((location) => [
+        adapter.skillsDir('user', location),
+        ...(location.root ? [adapter.skillsDir('project', location)] : []),
+        ...(adapter.extraSkillDirs?.(location) ?? []),
+      ]),
+    ),
+  ]
+}
+
+/** Use skill directories rather than their reference subdirectories as trace roots. */
+export function skillTraceRoots(adapter: ClientAdapter, context: AdapterContext): string[] {
+  return [
+    ...new Set(
+      skillRoots(adapter, context).flatMap((root) => [
+        root,
+        ...(existsSync(root) ? [realpathSync(root)] : []),
+        ...Object.keys(SKILLS).flatMap((name) => {
+          const directory = join(root, name)
+          return existsSync(directory) ? [directory, realpathSync(directory)] : []
+        }),
+      ]),
+    ),
+  ]
+}
+
+/** Native clients check external paths after resolving symlinks, including shared skill installs. */
+export function skillReadDirs(adapter: ClientAdapter, context: AdapterContext): string[] {
+  const roots = skillRoots(adapter, context)
   return [
     ...new Set(
       roots.flatMap((root) => [
