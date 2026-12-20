@@ -288,7 +288,7 @@ export const statusCommand: Command = {
     const policy = root ? policySummary(store, root) : null
     const factory = root ? readFactory(store, root) : null
     if (values.json) {
-      printJson(io, 'wholeloop/status@1', {
+      printJson(io, 'wholeloop/status@2', {
         ...(policy?.policy ? { policy } : {}),
         ...(factory ? { factory } : {}),
         scope: all ? 'all' : 'repository',

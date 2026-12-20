@@ -25,7 +25,10 @@ import type {
   slice,
 } from '../contracts/shared.js'
 
-export type RunEvent = Value<typeof eventSchema>
+type CurrentEvent = Value<typeof eventSchema>
+export type RunEvent =
+  | CurrentEvent
+  | (DistributiveOmit<CurrentEvent, 'schema'> & { schema: 'wholeloop/event@1' })
 export type EventType = RunEvent['type']
 
 /** The fields a caller supplies. The store fills in the log envelope. */

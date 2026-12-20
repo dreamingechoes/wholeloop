@@ -62,6 +62,7 @@ const lastCheck = object({
   after: optional(string),
   checks: array(checkResult),
   criteria: nullable(array(criterionResult)),
+  sensitivityProblem: optional(string),
 })
 const finding = object({ name: string, ok: boolean, detail: string })
 const leftoverWorktree = object({
@@ -205,7 +206,7 @@ export const outputSchemas = {
     recovered: boolean,
     hooks: array(oneOf('pre-commit', 'commit-msg')),
   }),
-  'wholeloop/build-finish@1': object({
+  'wholeloop/build-finish@2': object({
     ...run,
     skill: optional(string),
     args: optional(string),
@@ -274,7 +275,7 @@ export const outputSchemas = {
     }),
     object({ slug: string, checks: array(check), criteria: strings }),
   ),
-  'wholeloop/check@1': union(
+  'wholeloop/check@2': union(
     object(checkReport),
     object({
       ...checkReport,
@@ -288,6 +289,7 @@ export const outputSchemas = {
         }),
       ),
       criteria: array(criterionResult),
+      sensitivityProblem: optional(string),
       attempt: number,
       limit: nullable(number),
     }),
@@ -723,7 +725,7 @@ export const outputSchemas = {
   }),
   'wholeloop/pr-status@1': object({ ...run, observation: prObservation }),
   'wholeloop/policy-review@1': object({ ...run, review: reviewEvidence }),
-  'wholeloop/status@1': object({
+  'wholeloop/status@2': object({
     factory: optional(factoryState),
     policy: optional(policySummary),
     leftoverWorktrees: optional(array(leftoverWorktree)),

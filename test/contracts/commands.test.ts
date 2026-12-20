@@ -72,7 +72,7 @@ const cases: Case[] = [
     args: ['config', 'bind', 'metric.signups', 'person', 'the weekly report'],
   },
   { name: name('check-list'), args: ['check', '--list'] },
-  { name: name('check'), args: ['check'] },
+  { name: 'wholeloop/check@2', args: ['check'] },
   {
     name: name('discover-start'),
     args: ['discover', 'start', brief, 'Which pages use old cards?'],
@@ -219,7 +219,7 @@ New styles.
   },
   { name: name('check-list'), args: ['check', '--for', SLUG, '--list'] },
   {
-    name: name('check'),
+    name: 'wholeloop/check@2',
     args: ['check', '--for', SLUG],
     before({ repo }) {
       writeFileSync(
@@ -232,7 +232,7 @@ New styles.
       )
     },
   },
-  { name: name('build-finish'), args: ['build', 'finish', SLUG] },
+  { name: 'wholeloop/build-finish@2', args: ['build', 'finish', SLUG] },
   { name: name('policy-review'), args: ['policy', 'review', SLUG] },
   {
     name: name('build-commit'),
@@ -333,7 +333,7 @@ Flag: flag.checkout
   { name: name('plan-start'), args: ['plan', 'start', 'other-change', 'Try another change'] },
   { name: name('drop'), args: ['drop', 'other-change', 'Leave it for later'] },
   { name: name('clean'), args: ['clean', 'other-change'] },
-  { name: name('status'), args: ['status', '--all'] },
+  { name: 'wholeloop/status@2', args: ['status', '--all'] },
   { name: name('error'), args: ['build', 'start', 'absent-slug'], code: 3 },
 ]
 

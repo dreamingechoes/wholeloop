@@ -666,7 +666,7 @@ async function finish(args: string[], io: Io): Promise<number> {
           .map((file) => file.path)
       : []
   if (values.json) {
-    printJson(io, 'wholeloop/build-finish@1', {
+    printJson(io, 'wholeloop/build-finish@2', {
       run: run.id,
       slug: run.slug,
       passed,
@@ -697,6 +697,7 @@ async function finish(args: string[], io: Io): Promise<number> {
           .join('  ')}`
       : `No checks recorded yet. Run wl check --for ${run.slug}.`,
     ...formatCriteria(last?.criteria ?? []),
+    ...(last?.sensitivityProblem ? [last.sensitivityProblem] : []),
     ...(changedSince
       ? [
           `Files changed after the last check. Run wl check --for ${run.slug} again.`,
@@ -771,9 +772,10 @@ async function commit(args: string[], io: Io): Promise<number> {
   if (!last?.passed) {
     const failed = (last?.criteria ?? []).filter((criterion) => criterion.status === 'failed')
     throw new CliError(
-      failed.length && last?.checks.every((check) => check.passed)
-        ? `The checks for ${run.slug} passed, but a criterion did not: ${failed.map((criterion) => criterion.text).join('; ')}.`
-        : `The last recorded check for ${run.slug} did not pass.`,
+      last?.sensitivityProblem ??
+        (failed.length && last?.checks.every((check) => check.passed)
+          ? `The checks for ${run.slug} passed, but a criterion did not: ${failed.map((criterion) => criterion.text).join('; ')}.`
+          : `The last recorded check for ${run.slug} did not pass.`),
       EXIT.refused,
       `fix the cause, then run wl check --for ${run.slug}`,
     )

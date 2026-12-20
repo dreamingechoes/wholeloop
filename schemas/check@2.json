@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "wholeloop/check@1",
+  "title": "wholeloop/check@2",
   "anyOf": [
     {
       "type": "object",
       "properties": {
         "schema": {
-          "const": "wholeloop/check@1"
+          "const": "wholeloop/check@2"
         },
         "passed": {
           "type": "boolean"
@@ -60,7 +60,7 @@
       "type": "object",
       "properties": {
         "schema": {
-          "const": "wholeloop/check@1"
+          "const": "wholeloop/check@2"
         },
         "passed": {
           "type": "boolean"
@@ -170,7 +170,7 @@
                       "type": "string"
                     },
                     "status": {
-                      "enum": ["sensitive", "insensitive", "not tried"]
+                      "enum": ["sensitive", "kept", "insensitive", "not tried"]
                     },
                     "base": {
                       "enum": ["passed", "failed", "skipped", "not reported"]
@@ -190,6 +190,9 @@
             "required": ["text", "status", "evidence"],
             "additionalProperties": false
           }
+        },
+        "sensitivityProblem": {
+          "type": "string"
         },
         "attempt": {
           "type": "number"

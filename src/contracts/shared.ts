@@ -30,7 +30,7 @@ export const criterionStatus = oneOf('passed', 'failed', 'not run', 'unverified'
 export const sensitivityResult = object({
   test: string,
   check: optional(string),
-  status: oneOf('sensitive', 'insensitive', 'not tried'),
+  status: oneOf('sensitive', 'kept', 'insensitive', 'not tried'),
   base: optional(oneOf('passed', 'failed', 'skipped', 'not reported')),
   change: optional(literal('passed')),
   reason: optional(string),

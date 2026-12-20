@@ -32,6 +32,25 @@ it('reads every recorded event shape against the published event contract', () =
     eventSchema.anyOf.map(({ properties }) => properties.type.const).sort(),
   )
   for (const record of records) expect(matches(event, record)).toBe(true)
+  const kept = appendEvent(store, run, '/fixture', {
+    type: 'check.recorded',
+    attempt: 2,
+    passed: true,
+    tree: 'guard-tree',
+    checks: [{ name: 'test', passed: true }],
+    criteria: [
+      {
+        text: 'Keep trimming',
+        status: 'passed',
+        evidence: 'passes with and without the change',
+        sensitivity: [{ test: 'trims titles', status: 'kept' }],
+      },
+    ],
+  })
+  expect(kept.schema).toBe('wholeloop/event@2')
+  expect(matches(eventSchema, kept)).toBe(true)
+  expect(readRun(store, run, invalid)).toEqual([...records, kept])
+  expect(invalid).toEqual([])
 })
 
 it('skips malformed lines, reports the run and line, and tolerates a partial final append', async () => {

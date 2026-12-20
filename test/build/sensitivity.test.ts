@@ -33,14 +33,19 @@ async function build({
   type = 'fix',
   test = sensitive,
   trialMode,
-  unchanged = false,
+  guards = false,
+  guardOnly = false,
 }: {
   mode?: string
   type?: string
   test?: string
   trialMode?: string
-  unchanged?: boolean
+  guards?: boolean
+  guardOnly?: boolean
 } = {}) {
+  const guard = "test('keeps single spaces', () => assert.equal(title('a b'), 'a b'))"
+  const baseTests = titleTests(...(guards ? [guard] : []))
+  const buildTests = guards ? titleTests(guard, test) : titleTests(test)
   const root = tempRepo({
     '.wholeloop/config.json': JSON.stringify({
       approvals: 'spec',
@@ -49,7 +54,7 @@ async function build({
     }),
     '.github/pull_request_template.md': '## Why\n\n## Verification\n',
     'titles.js': original,
-    'titles.test.js': titleTests(...(unchanged ? [insensitive] : [])),
+    'titles.test.js': baseTests,
     'runner.cjs': runner,
   })
   const store = tempDir()
@@ -73,7 +78,14 @@ async function build({
     return { code, out: output.stdout.join('\n'), err: output.stderr.join('\n') }
   }
   expect((await wl('plan', 'start', SLUG, '--type', type, 'Tidy titles')).code).toBe(0)
-  writeFileSync(specPath(root, SLUG), SPEC)
+  const guardCriteria =
+    '- [ ] Ends stay trimmed — checked by test "trims titles"\n- [ ] Single spaces stay — checked by test "keeps single spaces"'
+  const spec = guardOnly
+    ? SPEC.replace(/- \[ \] .*checked by test .*\n/, `${guardCriteria}\n`)
+    : guards
+      ? SPEC.replace('\n## Out of scope', `\n${guardCriteria}\n\n## Out of scope`)
+      : SPEC
+  writeFileSync(specPath(root, SLUG), spec)
   expect((await wl('plan', 'approve', SLUG)).code).toBe(0)
   const started = await wl('build', 'start', SLUG)
   expect(started.code, started.err).toBe(0)
@@ -81,9 +93,7 @@ async function build({
   const work = join(root, state()?.worktree ?? '')
   expect(work).not.toBe(root)
   writeFileSync(join(work, 'titles.js'), fixed)
-  if (unchanged)
-    writeFileSync(join(work, 'other.test.js'), "test('some other behaviour', () => {})\n")
-  else writeFileSync(join(work, 'titles.test.js'), titleTests(test))
+  if (!guardOnly) writeFileSync(join(work, 'titles.test.js'), buildTests)
   writeFileSync(join(root, 'person.txt'), 'The person is editing here.\n')
   const rootTree = workingTree(root)
   const buildTree = workingTree(work)
@@ -100,7 +110,7 @@ async function build({
   if (trial) {
     expect(trial.head).toBe(state()?.base)
     expect(trial.source).toBe(original)
-    expect(trial.tests).toBe(titleTests(test))
+    expect(trial.tests).toBe(guardOnly ? baseTests : buildTests)
     expect(existsSync(trial.cwd)).toBe(false)
   }
   const record = readRun(store, state()?.id ?? '')
@@ -193,23 +203,51 @@ it.each([
   { trialMode: 'unrelated', reason: 'the base check failed for another reason' },
 ])('does not claim sensitivity when the trial is $trialMode', async ({ trialMode, reason }) => {
   const f = await build({ trialMode })
-  expect(f.checked.code, f.checked.out).toBe(0)
+  expect(f.checked.code, f.checked.out).toBe(1)
   expect(f.trial).toBeDefined()
   expect(f.record).toMatchObject({
     criteria: [{ status: 'unverified', sensitivity: [{ status: 'not tried', reason }] }],
   })
 })
 
-it('does not try a named test in an unchanged file', async () => {
-  const f = await build({ unchanged: true })
+it('keeps existing guards even when the new test fails the same base check', async () => {
+  const f = await build({ guards: true })
   expect(f.checked.code, f.checked.out).toBe(0)
-  expect(f.trial).toBeUndefined()
   expect(f.record).toMatchObject({
+    passed: true,
     criteria: [
-      {
-        status: 'unverified',
-        sensitivity: [{ status: 'not tried', reason: 'the named test file did not change' }],
-      },
+      { status: 'passed', sensitivity: [{ status: 'sensitive' }] },
+      { status: 'passed', sensitivity: [{ status: 'kept' }] },
+      { status: 'passed', sensitivity: [{ status: 'kept' }] },
     ],
   })
+  expect(f.checked.out).not.toContain('another reason')
+  expect(
+    (await f.wl('build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces')).code,
+  ).toBe(0)
+  const pr = await f.wl('pr', SLUG)
+  expect(pr.code, pr.err).toBe(0)
+  const body = readFileSync(join(f.gh.bin, 'body.md'), 'utf8')
+  expect(body).toContain('test "collapses spaces" fails without the change, passes with it')
+  expect(body).toContain('test "trims titles" passes with and without the change')
+  expect(body).toContain('test "keeps single spaces" passes with and without the change')
+})
+
+it('keeps guards in unchanged files but requires sensitive proof for the spec', async () => {
+  const f = await build({ guards: true, guardOnly: true })
+  const problem = 'A fix or feature needs a criterion test that fails without the change.'
+  expect(f.checked.code, f.checked.out).toBe(1)
+  expect(f.trial).toBeDefined()
+  expect(f.record).toMatchObject({
+    passed: false,
+    sensitivityProblem: problem,
+    criteria: [
+      { status: 'passed', sensitivity: [{ status: 'kept' }] },
+      { status: 'passed', sensitivity: [{ status: 'kept' }] },
+    ],
+  })
+  expect(JSON.parse(f.checked.out).sensitivityProblem).toBe(problem)
+  const commit = await f.wl('build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces')
+  expect(commit.code).toBe(3)
+  expect(commit.err).toContain(problem)
 })

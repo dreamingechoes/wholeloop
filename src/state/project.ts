@@ -129,6 +129,7 @@ export interface RunState {
     checks: CheckResult[]
     /** Absent for attempts recorded before #38. */
     criteria: CriterionResult[] | null
+    sensitivityProblem?: string
   } | null
   /** Every attempt, oldest first, with the checks that failed in it. */
   history: {
@@ -392,20 +393,25 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           ...(event.after ? { after: event.after } : {}),
           checks: event.checks,
           criteria: event.criteria ?? null,
+          ...(event.sensitivityProblem ? { sensitivityProblem: event.sensitivityProblem } : {}),
         }
         state.history.push({
           followUp: state.followUp,
           attempt: event.attempt,
           passed: event.passed,
           failing: [
+            ...(event.sensitivityProblem ? ['test sensitivity'] : []),
             ...event.checks.filter((check) => !check.passed).map((check) => check.name),
             ...(event.criteria ?? []).flatMap((criterion, index) =>
               criterion.status === 'failed' ? [`criterion ${index + 1}`] : [],
             ),
           ],
-          failedEvidence: (event.criteria ?? [])
-            .filter((criterion) => criterion.status === 'failed')
-            .map((criterion) => criterion.evidence),
+          failedEvidence: [
+            ...(event.sensitivityProblem ? [event.sensitivityProblem] : []),
+            ...(event.criteria ?? [])
+              .filter((criterion) => criterion.status === 'failed')
+              .map((criterion) => criterion.evidence),
+          ],
         })
         break
       case 'check.baseline':

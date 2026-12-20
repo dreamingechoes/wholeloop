@@ -5,7 +5,7 @@ export function matches<const S extends Schema>(schema: S, value: unknown): valu
   return valid(schema, value)
 }
 
-function valid(schema: Schema, value: unknown): boolean {
+export function valid(schema: Schema, value: unknown): boolean {
   if ('const' in schema) return value === schema.const
   if ('enum' in schema) return schema.enum.some((item) => item === value)
   if ('anyOf' in schema) return schema.anyOf.some((variant) => valid(variant, value))
