@@ -235,7 +235,8 @@ it('keeps existing guards even when the new test fails the same base check', asy
 
 it('keeps guards in unchanged files but requires sensitive proof for the spec', async () => {
   const f = await build({ guards: true, guardOnly: true })
-  const problem = 'A fix or feature needs a criterion test that fails without the change.'
+  const problem =
+    'A fix or feature needs a criterion test or app command that fails without the change.'
   expect(f.checked.code, f.checked.out).toBe(1)
   expect(f.trial).toBeDefined()
   expect(f.record).toMatchObject({

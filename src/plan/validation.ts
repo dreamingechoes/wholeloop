@@ -1,9 +1,11 @@
 // A check and an approval must judge the same written plan, before any approval request is recorded.
-import { detectChecks } from '../check/detect.js'
+import { appSettings, readConfig } from '../check/config.js'
+import { detectAppStart, detectChecks } from '../check/detect.js'
 import { plannedMetrics } from '../metrics/plan.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { readRunFile } from '../state/store.js'
+import { criterionLines, parseCriterion } from './criteria.js'
 import { initiativeProblems, sliceRuns } from './initiative.js'
 import { hasPrd, PRD_DRAFT_HASH, prdProblems } from './prd.js'
 import { readPrdFields } from './prd-fields.js'
@@ -19,8 +21,28 @@ function hasChecks(root: string): boolean {
   }
 }
 
+/** An app criterion needs an app to start, so its spec waits until the repository declares one. */
+export function appProblems(root: string, spec: Spec): string[] {
+  const lines = criterionLines(spec.sections.get('Acceptance criteria') ?? '')
+  const numbers = lines.flatMap((line, index) =>
+    parseCriterion(line)?.checks.some((check) => check.kind === 'app') ? [index + 1] : [],
+  )
+  if (!numbers.length) return []
+  let declared = false
+  try {
+    declared = appSettings(readConfig(root)) !== null
+  } catch {
+    // A broken config is reported by wl check; it cannot start an app either.
+  }
+  if (declared) return []
+  const proposed = detectAppStart(root)
+  return [
+    `Acceptance ${numbers.length === 1 ? `criterion ${numbers[0]} is` : `criteria ${numbers.join(', ')} are`} checked by app command, but this repository has no app-start. Ask the person how the app starts on $PORT, then run wl config set app-start "${proposed ?? '<command>'}".`,
+  ]
+}
+
 export function changeApprovalProblems(root: string, store: string, run: RunState, spec: Spec) {
-  const problems = approvalProblems(spec, hasChecks(root))
+  const problems = [...approvalProblems(spec, hasChecks(root)), ...appProblems(root, spec)]
   if (run.partOf) {
     const own = readPrdFields(spec.sections).rollout
     const parent = readPrdFields(

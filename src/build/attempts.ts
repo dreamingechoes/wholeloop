@@ -11,7 +11,7 @@ import {
   runRepositoryChecks,
   warnMissingChecks,
 } from '../check/command.js'
-import { readConfig } from '../check/config.js'
+import { appSettings, readConfig } from '../check/config.js'
 import { formatCommand } from '../check/detect.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
@@ -54,19 +54,32 @@ export function listForBuild(slug: string, json: boolean | undefined, io: Io): n
   if (run.settingsDecision?.choice !== 'leave') warnMissingChecks(io, root, work, run.slug)
   const { checks } = detectOrRefuse(work)
   const spec = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '')
-  const criteria = criterionLines(spec.sections.get('Acceptance criteria') ?? '').flatMap((line) =>
-    (parseCriterion(line)?.checks ?? []).flatMap((check) =>
-      check.kind === 'command' ? [check.command.trim()] : [],
-    ),
+  const parsed = criterionLines(spec.sections.get('Acceptance criteria') ?? '').flatMap(
+    (line) => parseCriterion(line)?.checks ?? [],
   )
-  const commands = [...new Set(criteria)]
-  if (json) printJson(io, 'wholeloop/check-list@1', { slug: run.slug, checks, criteria: commands })
+  const commands = [
+    ...new Set(parsed.flatMap((check) => (check.kind === 'command' ? [check.command.trim()] : []))),
+  ]
+  const apps = parsed.flatMap((check) => (check.kind === 'app' ? [check.command.trim()] : []))
+  if (json)
+    printJson(io, 'wholeloop/check-list@1', {
+      slug: run.slug,
+      checks,
+      criteria: commands,
+      ...(apps.length ? { appCriteria: apps } : {}),
+    })
   else
     io.out(
       [
         ...checks.map((check) => `${check.name}: ${check.command}`),
         ...(commands.length
           ? ['Criterion commands:', ...commands.map((command) => `  ${command}`)]
+          : []),
+        ...(apps.length
+          ? [
+              'App criterion commands, in order, against the running app:',
+              ...apps.map((command) => `  ${command}`),
+            ]
           : []),
         `Nothing ran. Run them as one attempt with wl check --for ${run.slug}.`,
       ].join('\n'),
@@ -186,6 +199,7 @@ export async function checkForBuild(
     env: io.env,
     project,
     timeoutMs: checkTimeoutMs(detectOrRefuse(work), flags),
+    app: appSettings(readConfig(work)),
   }
   const verified = await verifyCriteria(spec, report, options)
   const after = workingTree(work)

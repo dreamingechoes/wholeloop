@@ -6,7 +6,14 @@ import { describeBaseline } from '../build/baseline.js'
 import { loadRun, requireActiveRun } from '../build/context.js'
 import { workingTree } from '../build/tree.js'
 import { NO_CHECKS, requireRoot } from '../check/command.js'
-import { approvalsLevel, chainOn, readConfig, siteOrigin } from '../check/config.js'
+import {
+  type AppSettings,
+  approvalsLevel,
+  appSettings,
+  chainOn,
+  readConfig,
+  siteOrigin,
+} from '../check/config.js'
 import { detectChecks } from '../check/detect.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
@@ -255,12 +262,14 @@ export async function startPlan(
   let pattern = DEFAULT_BRANCH_PATTERN
   let approvals = approvalsLevel(null)
   let site: string | null = null
+  let app: AppSettings | null = null
   try {
     const config = readConfig(root)
     const preferences = repositoryPreferences(root, io.env, config)
     pattern = preferences.branch?.value ?? pattern
     approvals = preferences.approvals.value
     site = siteOrigin(config?.site)
+    app = appSettings(config)
     checks = detectChecks(root).checks
   } catch {
     // A broken config is reported by wl check; planning can still go ahead.
@@ -288,6 +297,7 @@ export async function startPlan(
       guidance,
       ...rulesPayload(rules),
       ...(site ? { site } : {}),
+      ...(app ? { app: { start: app.start, ready: app.ready } } : {}),
       baseline,
       approvals,
       issueFile,
@@ -320,6 +330,11 @@ export async function startPlan(
         : NO_CHECKS,
       ...(baseline ? [describeBaseline(baseline, true)] : []),
       ...(site ? [`Site: ${site}`] : []),
+      ...(app
+        ? [
+            `App: ${app.start}, ready at ${app.ready.join(' and ')}. A criterion can check the running change — checked by app command "<command>", with WHOLELOOP_APP_URL.`,
+          ]
+        : []),
       ...rulesLines(rules),
       ...(read && 'text' in read && issueFile
         ? [`Issue: ${relative(io.cwd, issueFile) || issueFile} (#${issue}, ${read.title})`]

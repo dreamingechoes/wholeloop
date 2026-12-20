@@ -13,11 +13,13 @@ import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { ADAPTERS } from '../../adapters/index.js'
-import { sensitivityEvidence } from '../../src/build/sensitivity.js'
+import { appSensitivityEvidence, sensitivityEvidence } from '../../src/build/sensitivity.js'
 import type { JsonOutput } from '../../src/contracts/output.js'
 import { skillTraceRoots } from '../../src/install/skills.js'
+import { criterionLines, parseCriterion } from '../../src/plan/criteria.js'
+import { parseSpec } from '../../src/plan/spec.js'
 import { runTurn } from '../../src/shared/headless.js'
-import { readRun } from '../../src/state/store.js'
+import { readRun, readRunFile } from '../../src/state/store.js'
 import { standaloneRun } from './autonomy.js'
 import { factorySmoke } from './factory.js'
 import { prepareFixture, SLUG } from './fixture.js'
@@ -41,6 +43,8 @@ export interface Step {
   chained?: boolean
   stop?: string
   sensitivity?: string[]
+  /** Criteria the spec checked by app command, with what the attempt recorded (#411). */
+  appCriteria?: string[]
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -253,11 +257,28 @@ function sessionTurns(
     const attemptKey = attempt && `${state.id}:${attempt.attempt}`
     const sensitivity =
       attemptKey && !seenAttempts.has(attemptKey)
-        ? (attempt.criteria?.flatMap((criterion) =>
-            (criterion.sensitivity ?? []).map(sensitivityEvidence),
-          ) ?? [])
+        ? (attempt.criteria?.flatMap((criterion) => [
+            ...(criterion.sensitivity ?? []).map(sensitivityEvidence),
+            ...(criterion.appSensitivity ?? []).map(appSensitivityEvidence),
+          ]) ?? [])
         : []
-    if (attemptKey && sensitivity.length) seenAttempts.add(attemptKey)
+    // Whether the model chose an app criterion is reported, never required.
+    const appCriteria =
+      attemptKey && !seenAttempts.has(attemptKey)
+        ? criterionLines(
+            parseSpec(readRunFile(fixture.store, state.id, 'spec.md') ?? '').sections.get(
+              'Acceptance criteria',
+            ) ?? '',
+          ).flatMap((line) => {
+            const parsed = parseCriterion(line)
+            if (!parsed?.checks.some((check) => check.kind === 'app')) return []
+            const recorded = attempt.criteria?.find((result) => result.text === parsed.text)
+            return [
+              `${parsed.text}: ${recorded ? `${recorded.status}, ${recorded.evidence}` : 'no recorded result'}`,
+            ]
+          })
+        : []
+    if (attemptKey && (sensitivity.length || appCriteria.length)) seenAttempts.add(attemptKey)
     session = observed.session ?? session ?? state?.lastSession?.id
     const actions = (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []).map(
       (line) => {
@@ -273,6 +294,7 @@ function sessionTurns(
       name,
       phase: state?.phase ?? 'none',
       ...(sensitivity.length ? { sensitivity } : {}),
+      ...(appCriteria.length ? { appCriteria } : {}),
       actions: observed.commands.length
         ? observed.commands
             .map(({ command, refused }) => {
@@ -429,22 +451,28 @@ export function report(
     '',
     `Final phase: ${phase}. ${stopped ? `Stopped: ${inline(stopped)}` : success}`,
     `Chaining: ${chained.length && chained.every((step) => step.chained) ? (scenario === 'Standalone' ? 'spec approval led straight to the build' : 'slice approvals led to their builds and the last slice led to rollout') : 'see the observed stops below'}.`,
+    `App criteria: ${steps.some((step) => step.appCriteria?.length) ? 'used, with the results below' : 'none in the recorded specs'}.`,
     '',
-    ...steps.flatMap(({ name, phase: observed, actions, chained: followed, stop, sensitivity }) => [
-      `### ${name}`,
-      '',
-      `Stopped at ${observed}.${stop ? ` ${stop}` : ''}${followed === undefined ? '' : followed ? ' Continued as directed.' : ' Needed another prompt.'}`,
-      ...(actions.length
-        ? actions.flatMap((action) => {
-            const [command, ...message] = action.split('\n')
-            return [`- ${inline(command ?? '')}`, ...message.map((line) => `  - ${inline(line)}`)]
-          })
-        : ['- No shell commands observed.']),
-      ...(sensitivity?.length
-        ? ['', 'Recorded test sensitivity:', ...sensitivity.map((line) => `- ${inline(line)}`)]
-        : []),
-      '',
-    ]),
+    ...steps.flatMap(
+      ({ name, phase: observed, actions, chained: followed, stop, sensitivity, appCriteria }) => [
+        `### ${name}`,
+        '',
+        `Stopped at ${observed}.${stop ? ` ${stop}` : ''}${followed === undefined ? '' : followed ? ' Continued as directed.' : ' Needed another prompt.'}`,
+        ...(actions.length
+          ? actions.flatMap((action) => {
+              const [command, ...message] = action.split('\n')
+              return [`- ${inline(command ?? '')}`, ...message.map((line) => `  - ${inline(line)}`)]
+            })
+          : ['- No shell commands observed.']),
+        ...(sensitivity?.length
+          ? ['', 'Recorded test sensitivity:', ...sensitivity.map((line) => `- ${inline(line)}`)]
+          : []),
+        ...(appCriteria?.length
+          ? ['', 'App criteria:', ...appCriteria.map((line) => `- ${inline(line)}`)]
+          : []),
+        '',
+      ],
+    ),
     ...(scenario === 'Factory'
       ? []
       : [

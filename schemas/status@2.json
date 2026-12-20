@@ -1811,6 +1811,28 @@
                                 "required": ["test", "status"],
                                 "additionalProperties": false
                               }
+                            },
+                            "appSensitivity": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "command": {
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "enum": ["sensitive", "kept", "not tried"]
+                                  },
+                                  "base": {
+                                    "enum": ["passed", "failed"]
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["command", "status"],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": ["text", "status", "evidence"],

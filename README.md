@@ -62,6 +62,10 @@ otherwise fails to pass without the change. Existing tests that pass on both tre
 behaviour. Both kinds of evidence appear in the pull request. Use `reported` to report without blocking an insensitive
 test, or `off` to skip the trial.
 
+When the repository sets `app-start`, a criterion can be checked by app command: `wl` starts the
+change on a local port, runs the command against it with `WHOLELOOP_APP_URL`, and stops it. A
+list, a detail and a filter are three such criteria against one running app, in spec order.
+
 The same review skill accepts a teammate’s pull request number, URL or branch. `wl review start`
 pins the change and records findings locally; the person chooses whether to post them. For a
 wholeloop draft, `wl pr <slug> --status` records CI and reviewer feedback. `wl run <slug>` can

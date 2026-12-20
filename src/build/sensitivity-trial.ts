@@ -63,14 +63,18 @@ function independentEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return clean
 }
 
-export async function trialOnBase(
+/**
+ * Runs `use` in a detached checkout of the base with the build's changed test files applied and
+ * the base's own setup done. The checkout is removed afterwards, whatever happened.
+ */
+export async function onBase<T>(
   root: string,
   base: string,
   tree: string,
   files: string[],
-  check: Check,
   options: RunOptions,
-): Promise<TrialResult> {
+  use: (checkout: string, env: NodeJS.ProcessEnv) => Promise<T>,
+): Promise<T | { reason: string }> {
   const project = options.project ?? projectRunner(options.cwd, options.env)
   const folder = mkdtempSync(join(tmpdir(), 'wl-sensitivity-'))
   const checkout = join(folder, 'base')
@@ -131,9 +135,7 @@ export async function trialOnBase(
       if (prepared.exitCode !== 0 || prepared.timedOut)
         return { reason: `base setup did not pass: ${setup.command}` }
     }
-    const report = await runChecks([check], { ...options, cwd: checkout, env, project })
-    const outcome = report.checks[0]
-    return outcome ? { outcome } : { reason: 'the base check did not run' }
+    return await use(checkout, env)
   } catch (error) {
     if (error instanceof ProjectEnvironmentError) throw error
     return {
@@ -143,4 +145,20 @@ export async function trialOnBase(
     if (added) worktree(['remove', '--force', checkout])
     rmSync(folder, { recursive: true, force: true })
   }
+}
+
+export async function trialOnBase(
+  root: string,
+  base: string,
+  tree: string,
+  files: string[],
+  check: Check,
+  options: RunOptions,
+): Promise<TrialResult> {
+  const project = options.project ?? projectRunner(options.cwd, options.env)
+  return onBase(root, base, tree, files, options, async (checkout, env): Promise<TrialResult> => {
+    const report = await runChecks([check], { ...options, cwd: checkout, env, project })
+    const outcome = report.checks[0]
+    return outcome ? { outcome } : { reason: 'the base check did not run' }
+  })
 }

@@ -45,6 +45,9 @@ prints one line per criterion:
 - **`checked by test`**: `wl` confirms the test ran under that name and passed. A missing or
   skipped test fails the attempt.
 - **`checked by command`**: `wl` runs the command itself; do not run it yourself.
+- **`checked by app command`**: `wl` starts the app from the worktree and runs the command
+  against it; do not start the app yourself. A `not run` result says why, such as an app that
+  did not answer in time: fix the cause when it is in the change.
 - **`checked by the person`**: how far you look first depends on the `Verify:` level that
   `wl build start` printed, which the repository sets:
   - **`criteria`**: do not check these yourself. Tell the person which criteria are theirs.

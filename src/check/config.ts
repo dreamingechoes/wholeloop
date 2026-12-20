@@ -301,6 +301,39 @@ export const SETTINGS = {
         ? { value }
         : { problem: 'host must be github or gitlab.' },
   },
+  // The app an attempt starts for criteria checked by app command (#411). Empty means none.
+  'app-start': {
+    default: '',
+    help: 'the command that serves the app on $PORT for app criteria, such as "npm run dev"',
+    parse: (value: string): Parsed =>
+      value.trim()
+        ? { value: value.trim() }
+        : {
+            problem:
+              'app-start needs the command that serves the app on $PORT, such as "npm run dev".',
+          },
+  },
+  'app-ready': {
+    default: '/',
+    help: 'what answers once the app is ready: paths, or loopback URLs for other services, separated by spaces',
+    parse: (value: string): Parsed => {
+      const entries = value.split(/\s+/).filter(Boolean)
+      const bad = entries.find((entry) => !readyEntry(entry))
+      return entries.length && !bad
+        ? { value: entries.join(' ') }
+        : {
+            problem: `app-ready takes paths such as /health, or loopback URLs such as http://127.0.0.1:4000/health${bad ? `, not ${bad}` : ''}.`,
+          }
+    },
+  },
+  'app-timeout': {
+    default: 60,
+    help: 'the seconds to wait for app-ready, 1 to 600',
+    parse: (value: string): Parsed =>
+      /^[1-9]\d*$/.test(value) && Number(value) <= 600
+        ? { value: Number(value) }
+        : { problem: 'app-timeout must be a whole number of seconds from 1 to 600.' },
+  },
   'test-sensitivity': {
     default: 'required' as TestSensitivity,
     help: `one of ${TEST_SENSITIVITY.join(', ')}`,
@@ -339,6 +372,40 @@ export function settingValues(
       ? { key, value: stored, source: 'file' as const }
       : { key, value: SETTINGS[key].default, source: 'default' as const }
   })
+}
+
+// App criteria run on the person's machine, so readiness may only probe this machine.
+function readyEntry(entry: string): boolean {
+  if (entry.startsWith('/')) return !entry.startsWith('//')
+  try {
+    const url = new URL(entry)
+    return (
+      (url.protocol === 'http:' || url.protocol === 'https:') &&
+      ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
+    )
+  } catch {
+    return false
+  }
+}
+
+export interface AppSettings {
+  start: string
+  /** Paths under the app's address, or loopback URLs of other services. */
+  ready: string[]
+  timeoutMs: number
+}
+
+/** How the repository starts its app for app criteria, or null when it declares none (#411). */
+export function appSettings(config: Config | null): AppSettings | null {
+  const values = settingValues(config)
+  const value = (key: SettingKey) => values.find((setting) => setting.key === key)?.value
+  const start = String(value('app-start') ?? '')
+  if (!start) return null
+  return {
+    start,
+    ready: String(value('app-ready')).split(' '),
+    timeoutMs: Number(value('app-timeout')) * 1000,
+  }
 }
 
 /** The approvals level a repository set, or the default. */

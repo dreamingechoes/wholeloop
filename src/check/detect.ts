@@ -90,3 +90,24 @@ export function detectChecks(root: string): Detection {
   }
   return { source: checks.length ? 'package.json' : 'none', checks, timeoutSeconds }
 }
+
+/**
+ * The app-start a repository could adopt, from its dev or start script (#411). Only proposed: wl
+ * sets PORT, and whether the script serves on it is for the person to confirm.
+ */
+export function detectAppStart(root: string): string | null {
+  const packageFile = join(root, 'package.json')
+  if (!existsSync(packageFile)) return null
+  try {
+    const scripts = (JSON.parse(readFileSync(packageFile, 'utf8')).scripts ?? {}) as Record<
+      string,
+      unknown
+    >
+    const script = ['dev', 'start'].find((name) => typeof scripts[name] === 'string')
+    if (!script) return null
+    const manager = LOCKFILES.find(([file]) => existsSync(join(root, file)))?.[1] ?? 'npm'
+    return `${manager} run ${script}`
+  } catch {
+    return null
+  }
+}

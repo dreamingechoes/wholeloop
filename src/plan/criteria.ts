@@ -4,6 +4,8 @@
 export type CriterionCheck =
   | { kind: 'test'; name: string }
   | { kind: 'command'; command: string }
+  /** Runs against the app started from the build's worktree, with WHOLELOOP_APP_URL set (#411). */
+  | { kind: 'app'; command: string }
   /** `detail` says what the person looks at, such as "at 375px width". */
   | { kind: 'person'; detail: string }
 
@@ -18,6 +20,9 @@ type SuccessCriterion = { text: string; checks: SuccessCheck[] }
 
 export const CHECKED_BY_FORMS =
   '— checked by test "<name>", — checked by command "<command>" or — checked by the person'
+/** Acceptance criteria can also run against the app the build starts (#411); Success cannot. */
+export const ACCEPTANCE_FORMS =
+  '— checked by test "<name>", — checked by command "<command>", — checked by app command "<command>" or — checked by the person'
 
 /** The checklist lines of an Acceptance criteria section, without their checkbox. */
 export function criterionLines(section: string): string[] {
@@ -30,7 +35,7 @@ export function criterionLines(section: string): string[] {
 // A quoted name or command: "double quotes" or a `code span`.
 const QUOTED = /^(?:"([^"]+)"|`([^`]+)`)/
 // Where one check ends and the next begins: "and", optionally "and by", then a known form.
-const NEXT = /\s+and\s+(?:by\s+)?(?=test\s|command\s|metric\s|the person\b)/i
+const NEXT = /\s+and\s+(?:by\s+)?(?=test\s|command\s|app\s+command\s|metric\s|the person\b)/i
 
 /**
  * Parses the checks at the end of a criterion. `checked by X and checked by Y` reads as two
@@ -64,7 +69,7 @@ function parseLine(line: string, metrics: boolean): SuccessCriterion | null {
 }
 
 /** A check written in a criterion's text, where wl would never run it (#268). */
-export const HIDDEN_CHECK = /checked\s+by\s+(?:command|test|metric)\s+["`]/i
+export const HIDDEN_CHECK = /checked\s+by\s+(?:command|app\s+command|test|metric)\s+["`]/i
 
 /**
  * Parses the checks after a line's last "checked by". Returns null when there is no "checked by",
@@ -83,7 +88,7 @@ function parseChecks(line: string, metrics: boolean): SuccessCriterion | null {
   const checks: SuccessCheck[] = []
   while (rest) {
     rest = rest.replace(/^by\s+/i, '')
-    const kind = /^(test|command|metric)\s+/i.exec(rest)
+    const kind = /^(test|command|app\s+command|metric)\s+/i.exec(rest)
     if (kind?.[1]) {
       const quoted = QUOTED.exec(rest.slice(kind[0].length))
       const value = quoted?.[1] ?? quoted?.[2]
@@ -92,12 +97,15 @@ function parseChecks(line: string, metrics: boolean): SuccessCriterion | null {
         .slice(kind[0].length + quoted[0].length)
         .replace(/^[.,;]\s*$/, '')
         .trim()
-      switch (kind[1].toLowerCase()) {
+      switch (kind[1].toLowerCase().replace(/\s+/, ' ')) {
         case 'test':
           checks.push({ kind: 'test', name: value.trim() })
           break
         case 'command':
           checks.push({ kind: 'command', command: value.trim() })
+          break
+        case 'app command':
+          checks.push({ kind: 'app', command: value.trim() })
           break
         case 'metric': {
           if (!metrics || !rest) return null

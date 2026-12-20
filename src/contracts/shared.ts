@@ -41,11 +41,19 @@ export const sensitivityResult = object({
   change: optional(literal('passed')),
   reason: optional(string),
 })
+// An app command has no file on the base to be kept by, so it is sensitive, kept or not tried.
+export const appSensitivityResult = object({
+  command: string,
+  status: oneOf('sensitive', 'kept', 'not tried'),
+  base: optional(oneOf('passed', 'failed')),
+  reason: optional(string),
+})
 export const criterionResult = object({
   text: string,
   status: criterionStatus,
   evidence: string,
   sensitivity: optional(array(sensitivityResult)),
+  appSensitivity: optional(array(appSensitivityResult)),
 })
 // Rehearsals have always kept the originating line, so the PR can cite the approved spec.
 export const rehearsalResult = object({
