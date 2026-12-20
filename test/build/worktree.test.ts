@@ -8,7 +8,13 @@ import { specPath } from '../../src/plan/workspace.js'
 import { SLUG, titleTests } from '../helpers/flow.js'
 import { run as sh } from '../helpers/temp.js'
 
-import { approved, COLLAPSE, FIXED, implement, WORKTREE } from './worktree-fixture.js'
+import {
+  approvedWithDirectCheck as approved,
+  COLLAPSE,
+  FIXED,
+  implement,
+  WORKTREE,
+} from './worktree-fixture.js'
 
 describe('a build in its own worktree', () => {
   it('names the current directory when started again from inside its worktree', async () => {

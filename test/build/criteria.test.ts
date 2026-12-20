@@ -8,7 +8,7 @@ import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
 import { titleTests } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
-import { IN_CHECKOUT, run as sh, tempDir, tempRepo } from '../helpers/temp.js'
+import { IN_CHECKOUT, repeatFixture, run as sh, tempDir, tempRepo } from '../helpers/temp.js'
 
 const SLUG = 'collapse-title-spaces'
 const COLLAPSE = "test('collapses spaces', () => assert.equal(title('a  b'), 'a b'))"
@@ -33,7 +33,7 @@ npm test
 `
 
 /** A build of the given criteria, with the fix and its test in place, ready for an attempt. */
-async function build(criteria: string[], files: Record<string, string> = {}) {
+async function prepareBuild(criteria: string[], files: Record<string, string> = {}) {
   const repo = tempRepo({
     '.wholeloop/config.json': JSON.stringify({
       worktrees: 'off',
@@ -60,7 +60,20 @@ async function build(criteria: string[], files: Record<string, string> = {}) {
     const code = await run(['check', '--for', SLUG, ...extra], out)
     return { code, text: out.stdout.join('\n') }
   }
-  return { repo, io, state, check }
+  return { repo, store, io, state, check }
+}
+
+const reuseBuild = (criteria: string[], files: Record<string, string>) =>
+  repeatFixture(
+    () => prepareBuild(criteria, files),
+    ({ repo, store }) => [repo, store],
+  )
+const builds = new Map<string, ReturnType<typeof reuseBuild>>()
+function build(criteria: string[], files: Record<string, string> = {}) {
+  const key = JSON.stringify([criteria, files])
+  const existing = builds.get(key) ?? reuseBuild(criteria, files)
+  builds.set(key, existing)
+  return existing()
 }
 
 describe('verifying each criterion', () => {
@@ -137,11 +150,11 @@ describe('verifying each criterion', () => {
       "'a  b' becomes 'a b' — checked by test \"collapses spaces\"",
       'It answers — checked by command "sleep 30"',
     ])
-    expect((await check('--timeout', '3')).code).toBe(1)
+    expect((await check('--timeout', '1')).code).toBe(1)
     expect(state()?.lastCheck?.criteria?.[1]).toEqual({
       text: 'It answers',
       status: 'failed',
-      evidence: 'command "sleep 30" timed out after 3s',
+      evidence: 'command "sleep 30" timed out after 1s',
     })
   }, 20_000)
 

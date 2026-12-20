@@ -53,7 +53,7 @@ it.concurrent('takes two labelled items to drafts and reworks a review finding w
   expect(replies(f)).toHaveLength(2)
   const original = replies(f).find(({ tracker }) => tracker?.id === '31')
   const name = original?.slug ?? ''
-  f.wl(
+  await f.scripted(
     'policy',
     'grant',
     '--until',
@@ -67,8 +67,10 @@ it.concurrent('takes two labelled items to drafts and reworks a review finding w
     '--hours',
     '0.5,1',
   )
-  expect(f.wl('policy', 'show')).toContain('Practical endpoint: ready after your wl policy review.')
-  f.wl('policy', 'review', name, '--finding', 'Improve the wording.')
+  expect(await f.scripted('policy', 'show')).toContain(
+    'Practical endpoint: ready after your wl policy review.',
+  )
+  await f.scripted('policy', 'review', name, '--finding', 'Improve the wording.')
   const reworked = await f.command(['run', name, '--json'])
   expect(JSON.parse(reworked.output), reworked.output).toMatchObject({
     endpoint: 'draft',
@@ -88,7 +90,7 @@ it.concurrent('takes two labelled items to drafts and reworks a review finding w
     stop: { reason: 'endpoint' },
   })
   expect(f.pullRequests().find(({ head }) => head === original?.branch)?.isDraft).toBe(false)
-  f.wl('policy', 'review', name, '--finding', 'Another finding.')
+  await f.scripted('policy', 'review', name, '--finding', 'Another finding.')
   const exhausted = await f.command(['run', name, '--json'])
   expect(JSON.parse(exhausted.output), exhausted.output).toMatchObject({
     stop: { reason: 'limit' },

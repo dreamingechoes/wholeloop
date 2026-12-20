@@ -7,7 +7,7 @@ import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { titleTests } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
-import { IN_CHECKOUT, tempDir, tempRepo } from '../helpers/temp.js'
+import { repeatFixture, tempDir, tempRepo } from '../helpers/temp.js'
 
 const SLUG = 'collapse-title-spaces'
 const PACKAGE = (extra: Record<string, unknown> = {}) =>
@@ -32,9 +32,12 @@ Titles never contain repeated spaces.
 npm test
 `
 
-async function build() {
+async function prepareBuild() {
   const repo = tempRepo({
-    ...IN_CHECKOUT,
+    '.wholeloop/config.json': JSON.stringify({
+      worktrees: 'off',
+      checks: [{ name: 'test', command: 'node titles.test.js' }],
+    }),
     'package.json': PACKAGE(),
     'package-lock.json': '{ "lockfileVersion": 3 }\n',
     'titles.js': 'module.exports = (value) => value.trim()\n',
@@ -63,8 +66,10 @@ async function build() {
     await run(['build', 'finish', SLUG, '--json'], json)
     return { text: text.stdout.join('\n'), json: JSON.parse(json.stdout.join('')) }
   }
-  return { repo, finish }
+  return { repo, store, finish }
 }
+
+const build = repeatFixture(prepareBuild, ({ repo, store }) => [repo, store])
 
 describe('worth a look', () => {
   it('stays silent for a change inside the spec', async () => {

@@ -23,7 +23,7 @@ it.concurrent('requeues dropped and closed items, leaves open and merged items t
       url: `https://github.com/example/fixture/issues/${number}`,
     })),
   ]
-  configureFactory(f, tasks)
+  await configureFactory(f, tasks)
   const prior = tasks.map((item, index) => {
     const id = `prior-${item.number}`
     const slug = taskSlug(item.title, String(item.number), (name) =>
@@ -57,7 +57,7 @@ it.concurrent('requeues dropped and closed items, leaves open and merged items t
   expect((await f.command(['drop', dropped.slug, 'Correct the item first'])).code).toBe(0)
   // The recorded prior runs are synthetic and can suggest a two-second policy from their
   // elapsed time. The requeue scenario needs an explicit budget independent of runner speed.
-  f.wl(
+  await f.scripted(
     'policy',
     'grant',
     '--points',

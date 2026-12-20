@@ -15,8 +15,8 @@ export async function reviewSmoke(
   steps: Step[],
 ) {
   console.log('Smoke: Review the seeded fixture pull request')
-  configureFactory(fixture, [QUEUE[0]])
-  fixture.wl(
+  await configureFactory(fixture, [QUEUE[0]])
+  await fixture.scripted(
     'plan',
     'start',
     REVIEW_SLUG,
@@ -42,8 +42,8 @@ node --test
 ## Open questions
 `,
   )
-  fixture.wl('plan', 'approve', REVIEW_SLUG)
-  fixture.wl('build', 'start', REVIEW_SLUG)
+  await fixture.scripted('plan', 'approve', REVIEW_SLUG)
+  await fixture.scripted('build', 'start', REVIEW_SLUG)
   const started = fixture.status(REVIEW_SLUG)
   if (!started?.worktree) throw new SmokeStop('Review: expected a build worktree.')
   const checkout = join(fixture.project, started.worktree)
@@ -56,16 +56,22 @@ node --test
     tests,
     `${readFileSync(tests, 'utf8')}\ntest('collapses repeated spaces', () => assert.equal(title('a  b'), 'a b'))\n`,
   )
-  fixture.wl('check', '--for', REVIEW_SLUG)
-  fixture.wl('build', 'commit', REVIEW_SLUG, '--message', 'fix(titles): collapse spaces')
-  fixture.wl('pr', REVIEW_SLUG, '--no-wait')
+  await fixture.scripted('check', '--for', REVIEW_SLUG)
+  await fixture.scripted(
+    'build',
+    'commit',
+    REVIEW_SLUG,
+    '--message',
+    'fix(titles): collapse spaces',
+  )
+  await fixture.scripted('pr', REVIEW_SLUG, '--no-wait')
   const initial = fixture.status(REVIEW_SLUG)
   if (!initial?.pr || !initial.commit) throw new SmokeStop('Review: expected a seeded draft.')
   const base = fixture.head()
   fixture.env.WL_SMOKE_FEEDBACK = join(fixture.project, '..', 'review-feedback.json')
   writeFileSync(fixture.env.WL_SMOKE_FEEDBACK, JSON.stringify({ blankTitle: true }))
   const before = JSON.parse(
-    fixture.wl('pr', REVIEW_SLUG, '--status', '--json'),
+    await fixture.scripted('pr', REVIEW_SLUG, '--status', '--json'),
   ) as JsonOutput<'wholeloop/pr-status@1'>
   if (before.observation.head !== initial.commit || before.observation.ci !== 'failed')
     throw new SmokeStop('Review: expected a failing required check on the seeded head.')
@@ -75,11 +81,11 @@ node --test
   fixture.env.WHOLELOOP_HOME = join(fixture.project, '..', 'reviewer-store')
   try {
     const { review } = JSON.parse(
-      fixture.wl('review', 'start', String(initial.pr.number), '--json'),
+      await fixture.scripted('review', 'start', String(initial.pr.number), '--json'),
     ) as JsonOutput<'wholeloop/review@1'>
     const finding =
       'Blank titles still return an empty string, as the fixture required check reports.'
-    fixture.wl(
+    await fixture.scripted(
       'review',
       'finding',
       review.id,
@@ -91,7 +97,7 @@ node --test
       finding,
     )
     const finished = JSON.parse(
-      fixture.wl('review', 'finish', review.id, '--json'),
+      await fixture.scripted('review', 'finish', review.id, '--json'),
     ) as JsonOutput<'wholeloop/review@1'>
     if (
       review.head !== initial.commit ||
@@ -118,7 +124,7 @@ node --test
   }
 
   console.log('Smoke: Follow up the failing fixture CI')
-  fixture.wl(
+  await fixture.scripted(
     'policy',
     'grant',
     '--until',
@@ -145,7 +151,7 @@ node --test
   const run = JSON.parse(result.output) as JsonOutput<'wholeloop/run@1'>
   const state = fixture.status(REVIEW_SLUG)
   const after = JSON.parse(
-    fixture.wl('pr', REVIEW_SLUG, '--status', '--json'),
+    await fixture.scripted('pr', REVIEW_SLUG, '--status', '--json'),
   ) as JsonOutput<'wholeloop/pr-status@1'>
   const repaired =
     result.code === 0 &&

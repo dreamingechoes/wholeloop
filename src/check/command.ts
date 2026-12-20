@@ -5,7 +5,7 @@ import { CliError, EXIT, formatError, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import type { ProjectRunner } from '../integrations/project-runner.js'
-import { mainRoot, repoRoot } from '../shared/git.js'
+import { mainRoot, repoRoot, repositoryRoots } from '../shared/git.js'
 import { missingChecks, readConfig } from './config.js'
 import { type Detection, detectChecks } from './detect.js'
 import { type CheckReport, checkPassed, runChecks } from './run.js'
@@ -167,8 +167,9 @@ export const checkCommand: Command = {
       return (await import('../build/attempts.js')).listForBuild(values.for, values.json, io)
     if (values.for)
       return (await import('../build/attempts.js')).checkForBuild(values.for, values, io)
-    const root = requireRoot(io.cwd)
-    const work = repoRoot(io.cwd) ?? root
+    const roots = repositoryRoots(io.cwd)
+    const root = roots?.main ?? requireRoot(io.cwd)
+    const work = roots?.checkout ?? root
     warnMissingChecks(io, root, work)
     if (values.list) {
       const detection = detectOrRefuse(work)

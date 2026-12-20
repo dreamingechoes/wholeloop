@@ -6,8 +6,8 @@ const [firstTask] = QUEUE
 
 it.concurrent('answers the repository approval stop from the terminal', async () => {
   const f = fixture()
-  configureFactory(f, [firstTask], 'spec')
-  const grant = f.wl(
+  await configureFactory(f, [firstTask], 'spec')
+  const grant = await f.scripted(
     'policy',
     'grant',
     '--until',

@@ -9,7 +9,7 @@ import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
 import { SLUG, SPEC, titleTests } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
-import { IN_CHECKOUT, run as sh, tempDir, tempRepo } from '../helpers/temp.js'
+import { IN_CHECKOUT, repeatFixture, run as sh, tempDir, tempRepo } from '../helpers/temp.js'
 
 const MESSAGE = 'fix(titles): collapse repeated spaces'
 const COLLAPSE_TEST = "test('collapses spaces', () => assert.equal(title('a  b'), 'a b'))"
@@ -57,17 +57,24 @@ async function approved(
   await beforeApprove(io)
   expect(await run(['plan', 'approve', SLUG], io())).toBe(0)
   const state = () => findRun(store, repo, SLUG)
-  return { repo, io, state, hooks: join(repo, '.git', 'hooks') }
+  return { repo, store, io, state, hooks: join(repo, '.git', 'hooks') }
 }
 
-async function passing() {
-  const context = await approved()
+async function preparePassing() {
+  const context = await approved({
+    '.wholeloop/config.json': JSON.stringify({
+      worktrees: 'off',
+      checks: [{ name: 'test', command: 'node titles.test.js' }],
+    }),
+  })
   expect(await run(['build', 'start', SLUG], context.io())).toBe(0)
   writeFileSync(join(context.repo, 'titles.test.js'), titleTests(COLLAPSE_TEST))
   writeFileSync(join(context.repo, 'titles.js'), FIXED)
   expect(await run(['check', '--for', SLUG], context.io())).toBe(0)
   return context
 }
+
+const passing = repeatFixture(preparePassing, ({ repo, store }) => [repo, store])
 
 const commit = (io: () => ReturnType<typeof memoryIo>, ...extra: string[]) => {
   const out = io()
@@ -180,12 +187,15 @@ describe('commit-msg', () => {
 })
 
 describe('the commit that declares the checks', () => {
-  const withConfig = async () => {
-    // Approval needs a check to exist, so it is declared before, and left uncommitted.
-    return approved({ 'package.json': JSON.stringify({ name: 'fixture' }) }, async (io) =>
-      expect(await run(['config', 'add-check', 'test', 'node --test'], io())).toBe(0),
-    )
-  }
+  const withConfig = repeatFixture(
+    async () => {
+      // Approval needs a check to exist, so it is declared before, and left uncommitted.
+      return approved({ 'package.json': JSON.stringify({ name: 'fixture' }) }, async (io) =>
+        expect(await run(['config', 'add-check', 'test', 'node --test'], io())).toBe(0),
+      )
+    },
+    ({ repo, store }) => [repo, store],
+  )
 
   it('goes through the hooks', async () => {
     const { repo, io, hooks } = await withConfig()

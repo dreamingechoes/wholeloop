@@ -28,6 +28,12 @@ export function fixture() {
   return {
     ...project,
     log,
+    async scripted(...args: string[]) {
+      const io = memoryIo(project.project, project.env)
+      const code = await run(args, io)
+      if (code !== 0) throw new Error(io.stderr.join('\n') || io.stdout.join('\n'))
+      return io.stdout.join('\n').trim()
+    },
     async command(args: string[]) {
       const io = memoryIo(project.project, project.env)
       const code = await run(args, io)

@@ -11,13 +11,13 @@ const replies = (f: ReturnType<typeof fixture>) =>
 
 it.concurrent('runs a second item while one waits for the person, and honors daily intake and comments', async () => {
   const f = fixture()
-  const queue = configureFactory(f, [
+  const queue = await configureFactory(f, [
     { ...firstTask, body: `fixture question\n${firstTask.body}` },
     { ...secondTask, url: 'https://tracker.invalid/tasks/32' },
     { ...firstTask, number: 34, url: 'https://github.com/example/fixture/issues/34' },
   ])
   f.env.WL_TEST_RUN_WAVE = '2'
-  f.wl('policy', 'grant', '--points', 'spec', '--runs', '2', '--comment')
+  await f.scripted('policy', 'grant', '--points', 'spec', '--runs', '2', '--comment')
   const result = await f.command(['factory', '--parallel', '2', '--client', 'opencode', '--json'])
   const report = JSON.parse(result.output)
   expect(result.code, result.output).toBe(0)
@@ -60,9 +60,9 @@ it.concurrent('runs a second item while one waits for the person, and honors dai
   expect(comments).toContainEqual({ id: '32', body: expect.stringContaining('Pull request:') })
   await f.command(['factory', '--parallel', '2', '--client', 'opencode'])
   expect(readFileSync(`${queue}.comments`, 'utf8').trim().split('\n')).toHaveLength(2)
-  expect(f.wl('factory', 'report', '--since', '2099-01-01')).toBe(
+  expect(await f.scripted('factory', 'report', '--since', '2099-01-01')).toBe(
     'Factory stopped. The daily run limit is 2.\nTotal: 0s, 0 output tokens.',
   )
-  expect(f.wl('factory', 'report')).toContain('spec decided by policy')
-  expect(JSON.parse(f.wl('status', '--json')).factory.phase).toBe('stopped')
+  expect(await f.scripted('factory', 'report')).toContain('spec decided by policy')
+  expect(JSON.parse(await f.scripted('status', '--json')).factory.phase).toBe('stopped')
 }, 30_000)

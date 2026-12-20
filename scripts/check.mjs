@@ -28,7 +28,7 @@ function run() {
     const result = spawnSync(
       'npx',
       ['vitest', 'run', '--reporter', 'default', '--reporter', 'json', '--outputFile.json', report],
-      { stdio: 'inherit' },
+      { stdio: 'inherit', env: { ...process.env, WL_TEST_CLI_BUILT: '1' } },
     )
     let budget
     try {

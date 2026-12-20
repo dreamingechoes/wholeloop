@@ -9,7 +9,7 @@ import { startingRollout } from '../../src/rollout/state.js'
 import { findRun } from '../../src/state/runs.js'
 import { appendEvent, readRun, readRunFile } from '../../src/state/store.js'
 import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
-import { run as git, tempDir } from '../helpers/temp.js'
+import { run as git, repeatFixture, tempDir } from '../helpers/temp.js'
 
 const plan = [
   SPEC,
@@ -31,7 +31,7 @@ Flag: flag.checkout
 const pr = 'https://github.com/example/fixture/pull/7'
 const learn = ['learn', SLUG, '--no-wait']
 
-async function fixture(
+async function prepareFixture(
   options: { days?: string; flag?: boolean; person?: boolean; age?: number } = {},
 ) {
   const mergedAt = new Date(Date.now() - (options.age ?? 10) * DAY_MS).toISOString()
@@ -81,11 +81,24 @@ async function fixture(
   }
   expect((await invoke(['pr', SLUG])).code).toBe(0)
   expect((await invoke(['release', SLUG])).code).toBe(0)
-  return { ...f, mergedAt, windows, tracked, invoke }
+  return { ...f, temporary, mergedAt, windows, tracked, invoke }
 }
 
 const date = (anchor: string, days: number) =>
   new Date(Date.parse(anchor) + days * DAY_MS).toISOString()
+
+const reuseFixture = (options: Parameters<typeof prepareFixture>[0]) =>
+  repeatFixture(
+    () => prepareFixture(options),
+    ({ repo, remote, store, gh, temporary }) => [repo, remote, store, gh.bin, temporary],
+  )
+const fixtures = new Map<string, ReturnType<typeof reuseFixture>>()
+function fixture(options: Parameters<typeof prepareFixture>[0] = {}) {
+  const key = JSON.stringify(options)
+  const existing = fixtures.get(key) ?? reuseFixture(options)
+  fixtures.set(key, existing)
+  return existing()
+}
 
 it('records the pinned window and orders failed guardrails ahead of metrics with no data', async () => {
   const f = await fixture({ days: 'D+1, D+30' })

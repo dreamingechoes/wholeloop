@@ -62,6 +62,16 @@ export const approved = repeatFixture(prepareApproved, ({ repo, remote, store, g
   gh.bin,
 ])
 
+export const approvedWithDirectCheck = repeatFixture(
+  () =>
+    prepareApproved({
+      '.wholeloop/config.json': JSON.stringify({
+        checks: [{ name: 'test', command: 'node titles.test.js' }],
+      }),
+    }),
+  ({ repo, remote, store, gh }) => [repo, remote, store, gh.bin],
+)
+
 /** The build's change, made where the build runs. */
 export function implement(dir: string) {
   writeFileSync(join(dir, 'titles.test.js'), titleTests(COLLAPSE))
