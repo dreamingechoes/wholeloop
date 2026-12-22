@@ -17,6 +17,7 @@ import { feedbackBrief } from '../pr/status.js'
 import { runTurn } from '../shared/headless.js'
 import type { ClientSession } from '../state/events.js'
 import { readRun } from '../state/store.js'
+import { correctable, correctionText } from './correction.js'
 import { type HeadlessStep, REPLY, SECONDS, STEP, TOKENS } from './guard.js'
 import { projectWorkFiles } from './work-files.js'
 
@@ -27,6 +28,7 @@ interface TurnRequest {
   /** An answer to a question may change the spec. An approval may not. */
   reply?: { text: string; id: string; question: boolean }
   seconds: number
+  /** The refused turn's instructions, or the person's answer, are repeated with the rule. */
   correction?: boolean
   step: HeadlessStep
   policy: Policy
@@ -161,9 +163,13 @@ export async function takeTurn(
     roots: [root, store, ...skillTraceRoots(adapter, clientContext)],
   }
   const invocation = adapter.headless.start({
-    prompt: correction
-      ? `${instruction}\nRun each wl command on its own.`
-      : (reply?.text ?? instruction),
+    prompt: [
+      reply?.text ?? instruction,
+      ...(correction
+        ? // The person's words come first and stay apart, so the rule is not read as part of them.
+          [`${reply ? '\nFrom wl, not the person: ' : ''}${correctionText(relative(work, spec))}`]
+        : []),
+    ].join('\n'),
     skills: Object.keys(SKILLS),
     model,
     session: session?.id,
@@ -215,6 +221,9 @@ export async function takeTurn(
   const tokens = inTurn?.some(({ usage }) => usage)
     ? measure(inTurn, { from: started, to: ended + 1 }).tokens.output
     : null
+  const refused = observed.commands.filter((entry) => entry.refused).map(({ command }) => command)
+  // Calls sent together are refused together. One that needs a person decides for all of them.
+  const denied = refused.find((command) => !correctable(command)) ?? refused[0]
   const delivered = records.some(({ type }) => DELIVERED[step].includes(type))
   const report: Value<typeof headlessTurn> = {
     step,
@@ -224,6 +233,8 @@ export async function takeTurn(
     inputTokens: inTurn?.find(({ role, usage }) => role === 'agent' && usage)?.usage?.input ?? null,
     recorded: records.filter(({ type }) => !type.startsWith('headless.')).map(({ type }) => type),
     ...(observed.message && !delivered ? { message: shortened(observed.message) } : {}),
+    ...(denied ? { denied: shortened(denied, 300) } : {}),
+    ...(correction ? { corrected: true as const } : {}),
     ...(entry ? { session: entry } : {}),
   }
   return {
@@ -235,6 +246,6 @@ export async function takeTurn(
       (rootTree !== undefined && rootTree !== workingTree(root)),
 
     refusal: records.find(({ type }) => type === 'headless.refused'),
-    denied: observed.commands.find(({ refused }) => refused)?.command,
+    denied,
   }
 }

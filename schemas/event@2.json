@@ -2258,6 +2258,12 @@
             "refused": {
               "const": true
             },
+            "denied": {
+              "type": "string"
+            },
+            "corrected": {
+              "const": true
+            },
             "session": {
               "type": "object",
               "properties": {

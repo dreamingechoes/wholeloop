@@ -7,7 +7,7 @@ import { fixture, idea } from './headless-fixture.js'
 
 it.each([
   ['refusal', 'refused', 'outside the recorded headless step'],
-  ['permission', 'refused', 'client refused git status'],
+  ['permission', 'refused', 'client refused npm test'],
   ['client', 'client', 'Client unavailable'],
   ['idle', 'person', 'without the required recorded progress'],
   ['timeout', 'timeout', 'client timed out'],

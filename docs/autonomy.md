@@ -50,8 +50,17 @@ commit. With an initiative, the run selects a slice whose prerequisites are reco
 Each [headless turn](philosophy.md#headless-turn) works on one step. The run reads its records to choose the next step.
 It stops at the endpoint, on a refusal or a question, when a limit is reached, or
 when the client fails or times out. The report lists each step, the recorded
-decisions with their evidence, wall time, first-reply input tokens when recorded, and output tokens. `wl doctor <client>` shows the sample plan prompt and skill sizes and flags obsolete `wl-` skills. Headless skill permissions list the shipped names. A refused compound `wl` command gets one fresh turn with a correction to use plain commands; another refusal stops the run. `wl status`
+decisions with their evidence, wall time, first-reply input tokens when recorded, and output tokens. `wl doctor <client>` shows the sample plan prompt and skill sizes and flags obsolete `wl-` skills. Headless skill permissions list the shipped names. `wl status`
 shows the active or stopped [run](philosophy.md#run). An unavailable token cost stops further work.
+
+Only plain `wl` commands run in a headless turn. When the client refuses a chain around a
+`wl` command, or a look at the repository with `git status`, `git log`, `git diff` or
+`git show`, nothing has run and there is nothing for you to review. The run takes one more
+turn that repeats the instructions with that rule. If the refused turn was using your answer,
+the next one receives it again, as long as the step you answered has not changed. The client's
+permissions stay the same, both turns count towards the limits, and the report shows the
+refused command and the corrected turn. A second refusal in the same step stops the run. So
+does any other refused command, such as `git push`, and any refusal by `wl` itself.
 
 The grant and show reports name repository approval rules that narrow a grant, and the practical endpoint. Repository settings take precedence over personal settings. A ready endpoint requires a clear recorded review. If a checked draft has an open `wl policy review <slug> --finding "<finding>"`, resume with `wl run <slug>` to rework the same branch within the remaining policy attempts.
 `wl pr <slug> --status` reads required CI and review comments from the published head. A run

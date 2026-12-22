@@ -11,6 +11,8 @@ if (argv.includes('--version')) {
   process.exit(0)
 }
 const prompt = argv.at(-1)
+// A corrected turn repeats the person's answer first, then the rule that was missed.
+const words = prompt?.split('\n\nFrom wl, not the person: ')[0]
 const asks = (body = '') => /fixture question|Ask which text to use/.test(body)
 const step = process.env.WHOLELOOP_HEADLESS_STEP
 const mode = process.env.WL_TEST_RUN_MODE
@@ -72,6 +74,8 @@ if (
   mode === 'compound' ||
   (mode === 'compound-once' && !prompt.includes('Run each wl command on its own.'))
 ) {
+  if (env.WL_TEST_RUN_BEFORE_DENIAL)
+    execFileSync('wl', JSON.parse(env.WL_TEST_RUN_BEFORE_DENIAL), { env })
   console.log(
     JSON.stringify({
       type: 'tool_use',
@@ -81,7 +85,11 @@ if (
         state: {
           status: 'error',
           error: 'Permission denied',
-          input: { command: mode === 'permission' ? 'git status' : 'wl status; wl rules' },
+          input: {
+            command:
+              env.WL_TEST_RUN_DENIED ??
+              (mode === 'permission' ? 'npm test' : 'wl status; wl rules'),
+          },
         },
       },
     }),
@@ -138,11 +146,11 @@ if (mode === 'refusal') {
   const { permissions } = JSON.parse(env.OPENCODE_CONFIG_CONTENT)
   if (!permissions.some((rule) => rule.action === 'edit' && rule.resource === spec))
     throw new Error('The spec is not editable.')
-  writeFileSync(spec, readFileSync(spec, 'utf8').replace('## Goal\n', `## Goal\n${prompt}\n`))
+  writeFileSync(spec, readFileSync(spec, 'utf8').replace('## Goal\n', `## Goal\n${words}\n`))
   wl('plan', 'check', slug)
   wl('plan', 'approve', slug, '--by', 'policy')
 } else if (step === 'plan' && resumed) {
-  if (prompt !== 'I approve the spec as written.')
+  if (words !== 'I approve the spec as written.')
     throw new Error('Expected the person’s exact reply.')
   wl('plan', 'approve', slug)
 } else if (step === 'build') {
@@ -151,7 +159,7 @@ if (mode === 'refusal') {
     throw new Error('Build spec outside checkout.')
   const approvedSpec = readFileSync(path, 'utf8')
   if (resumed) {
-    if (prompt !== 'I approve the checked result.')
+    if (words !== 'I approve the checked result.')
       throw new Error('Expected the person’s exact result approval.')
     wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces')
     process.exit(0)

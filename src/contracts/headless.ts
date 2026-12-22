@@ -15,6 +15,10 @@ export const headlessTurn = object({
   /** The client's last message in a turn that did not finish its step, such as a question. */
   message: optional(string),
   refused: optional(literal(true)),
+  /** The command the client refused in this turn. */
+  denied: optional(string),
+  /** The turn repeated a refused one with the rule it had missed. */
+  corrected: optional(literal(true)),
   session: optional(clientSession),
 })
 export const headlessStop = object({

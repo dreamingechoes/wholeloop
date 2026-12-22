@@ -55,7 +55,7 @@ it.each(['compound', 'compound-once'])(
     expect(turns[1].argv).not.toContain('--session')
     expect(turns[1].config).toBe(turns[0].config)
     expect(result.result.stop.message).toContain(
-      mode === 'compound' ? 'second compound wl command' : 'approval',
+      mode === 'compound' ? 'second command after one correction' : 'approval',
     )
   },
 )
