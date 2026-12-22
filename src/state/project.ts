@@ -274,12 +274,21 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           turns: state.headless?.turns ?? [],
         }
         break
+      case 'headless.turn-started':
+        if (state.headless) state.headless.current = { step: event.step, at: event.at }
+        break
+      case 'headless.interrupted':
+        if (state.headless) state.headless.interrupted = event.interruption
+        break
       case 'headless.turn':
         state.headless?.turns.push({ ...event.turn })
+        delete state.headless?.current
         break
       case 'headless.stopped': {
         if (state.headless) {
           state.headless.stop = event.stop
+          delete state.headless.current
+          delete state.headless.interrupted
           // Older turns did not flag refusals. The stopped event identifies the last turn
           // when it is from the current invocation and the same step.
           const last = state.headless.turns.at(-1)

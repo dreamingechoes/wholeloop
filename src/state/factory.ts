@@ -1,13 +1,15 @@
 // The factory shares its intake signal through the repository's per-user state.
-import { execFileSync } from 'node:child_process'
+import { rmSync } from 'node:fs'
 import { CliError, EXIT } from '../cli/errors.js'
 import { factoryState, factoryWatch } from '../contracts/factory.js'
 import type { Value } from '../contracts/schema.js'
 import { matches } from '../contracts/validate.js'
+import { processState } from '../shared/processes.js'
 import {
-  clearRepositoryTask,
   lockRepositoryTask,
   readRepositoryState,
+  repositoryLock,
+  takeRepositoryTask,
   writeRepositoryState,
 } from './store.js'
 
@@ -41,39 +43,19 @@ export function requestStop(store: string, root: string) {
   if (previous?.phase === 'running') saveFactory(store, root, { ...previous, phase: 'stopping' })
 }
 
-/** When a process started, so a reused process id is not taken for the watch that recorded it. */
-export function processStart(pid: number, env: NodeJS.ProcessEnv): string | undefined {
-  try {
-    return (
-      execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], {
-        // The same instant must read the same after the machine changes its time zone.
-        env: { ...env, LC_ALL: 'C', TZ: 'UTC' },
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      }).trim() || undefined
-    )
-  } catch {
-    return undefined
-  }
-}
+export const watchGone = ({ pid, process }: FactoryWatch) =>
+  ['gone', 'reused'].includes(processState({ pid, process }))
 
-export function watchGone(watch: FactoryWatch, env: NodeJS.ProcessEnv): boolean {
-  try {
-    process.kill(watch.pid, 0)
-  } catch (error) {
-    // A process of another user still exists. Only a missing one frees the queue.
-    return (error as NodeJS.ErrnoException).code === 'ESRCH'
-  }
-  const started = watch.process && processStart(watch.pid, env)
-  return Boolean(started && started !== watch.process)
-}
-
-export function factoryStanding(store: string, root: string, env: NodeJS.ProcessEnv) {
+export function factoryStanding(store: string, root: string) {
   const state = readFactory(store, root)
-  return state?.watch && state.phase !== 'stopped' && watchGone(state.watch, env)
+  return state?.watch && state.phase !== 'stopped' && watchGone(state.watch)
     ? { ...state, watch: { ...state.watch, stale: true as const } }
     : state
 }
+
+/** How the person frees a lock that names no owner. wl never does it for them. */
+export const unownedLock = (path: string) =>
+  `check that no wl run or wl factory is working here, then remove ${path}.`
 
 /**
  * Hold the repository's queue for one controller. Only a watch may replace a stale watch, and
@@ -82,24 +64,33 @@ export function factoryStanding(store: string, root: string, env: NodeJS.Process
 export function claimFactory(
   store: string,
   root: string,
-  env: NodeJS.ProcessEnv,
   record?: () => void,
 ): { release: () => void; replaced?: string } {
-  const free = lockRepositoryTask(store, root, 'factory')
+  const watching = () => {
+    const state = readFactory(store, root)
+    return state?.phase === 'stopped' ? undefined : state?.watch
+  }
+  // A single pass that died leaves nothing to replace, so anyone may take its queue.
+  const free = watching()
+    ? lockRepositoryTask(store, root, 'factory')
+    : takeRepositoryTask(store, root, 'factory')
   if (free) {
     record?.()
     return { release: free }
   }
   const holder = () => {
-    const state = readFactory(store, root)
-    const watch = state?.phase === 'stopped' ? undefined : state?.watch
-    if (!watch)
+    const watch = watching()
+    if (!watch) {
+      const lock = repositoryLock(store, root, 'factory')
       throw new CliError(
         'A factory already has this repository’s queue.',
         EXIT.refused,
-        'ask the person to decide, or to change the policy.',
+        lock?.state === 'unknown'
+          ? unownedLock(lock.path)
+          : 'ask the person to decide, or to change the policy.',
       )
-    if (!watchGone(watch, env))
+    }
+    if (!watchGone(watch))
       throw new CliError(
         `A factory watch already has this repository’s queue. It started at ${watch.started} (process ${watch.pid}).`,
         EXIT.refused,
@@ -114,7 +105,7 @@ export function claimFactory(
       EXIT.refused,
       'replace it with wl factory --watch.',
     )
-  const done = lockRepositoryTask(store, root, 'factory takeover')
+  const done = takeRepositoryTask(store, root, 'factory takeover')
   if (!done)
     throw new CliError(
       'Another watch is replacing the stale one.',
@@ -123,7 +114,9 @@ export function claimFactory(
     )
   try {
     const { started } = holder()
-    clearRepositoryTask(store, root, 'factory')
+    // The watch's own record shows that it is gone, even when its lock names no owner.
+    const lock = repositoryLock(store, root, 'factory')
+    if (lock) rmSync(lock.path, { recursive: true })
     const release = lockRepositoryTask(store, root, 'factory')
     if (!release)
       throw new CliError(

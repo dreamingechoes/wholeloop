@@ -9,6 +9,8 @@ export function runTurn(
   env: NodeJS.ProcessEnv,
   timeout = 15 * 60 * 1000,
   stopOnLine?: (line: string) => boolean,
+  /** Called with the process that leads the client's group, before anything is read from it. */
+  started?: (pid: number) => void,
 ): Promise<{ output: string; code: number | null; error?: string }> {
   const directory = realpathSync(cwd)
   return new Promise((resolve) => {
@@ -19,6 +21,7 @@ export function runTurn(
       detached: true,
       stdio: ['ignore', 'pipe', 'pipe'],
     })
+    if (child.pid) started?.(child.pid)
     let output = ''
     let error: string | undefined
     let tail = ''

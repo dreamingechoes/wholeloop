@@ -69,3 +69,7 @@
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"factory.answered","id":"answer-fixture","text":"Use sentence case."}
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"factory.resumed","answer":"answer-fixture"}
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"factory.answer-refused","answer":"answer-fixture","message":"The run moved on after the answer was recorded."}
+{"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"headless.turn-started","step":"build","reserved":{"tokens":1000,"seconds":60}}
+{"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"headless.client","pid":4321,"process":"Tue Dec  1 10:00:00 2026"}
+{"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"headless.conversation","conversation":{"client":"codex","id":"fixture"}}
+{"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"headless.interrupted","interruption":{"at":"2026-12-01T10:00:00.000Z","step":"build"},"found":["The build turn had no recorded end."],"done":["Put the link to the work files back."]}

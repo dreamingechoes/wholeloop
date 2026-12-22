@@ -83,7 +83,8 @@ function trackStop({ root, store }: Factory, slug: string, error: unknown) {
   })
 }
 
-async function finishComment({ root, store, io, authorized }: Factory, slug: string) {
+/** Leave the run's single comment on its tracker item, when the policy allows one. */
+export async function finishComment({ root, store, io, authorized }: Factory, slug: string) {
   const run = findRun(store, root, slug)
   if (!run?.tracker || run.trackerComment) return
   const { current, comment } = authorized()

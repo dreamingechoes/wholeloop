@@ -3,7 +3,7 @@
 import { checkpoint, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
 import { escalationKind, notificationState } from './factory.js'
-import { headlessStep, headlessStop, headlessTurn } from './headless.js'
+import { headlessInterruption, headlessStep, headlessStop, headlessTurn } from './headless.js'
 import {
   metricDefinition,
   metricReport,
@@ -204,11 +204,24 @@ export const eventSchema = union(
   event('factory.resumed', { answer: string }),
   event('factory.answer-refused', { answer: string, message: string }),
   event('headless.started', { client: string, model: nullable(string) }),
+  // Written before and during a turn, so another controller can finish what a dead one left.
+  event('headless.turn-started', {
+    step: headlessStep,
+    reserved: object({ tokens: number, seconds: number }),
+  }),
+  event('headless.client', { pid: number, process: optional(string) }),
+  event('headless.conversation', { conversation: clientSession }),
+  event('headless.interrupted', {
+    interruption: headlessInterruption,
+    found: strings,
+    done: strings,
+  }),
   event('headless.turn', { turn: headlessTurn }),
   event('headless.stopped', { stop: headlessStop }),
   event('headless.refused', { step: headlessStep, message: string, next: string }),
   event('headless.replied', {
     id: string,
+    text: optional(string),
     fingerprint: optional(string),
     conversation: clientSession,
   }),

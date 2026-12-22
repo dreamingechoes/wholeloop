@@ -2496,6 +2496,9 @@
                     "corrected": {
                       "const": true
                     },
+                    "interrupted": {
+                      "const": true
+                    },
                     "session": {
                       "type": "object",
                       "properties": {
@@ -2535,6 +2538,35 @@
                 },
                 "required": ["reason", "message", "next"],
                 "additionalProperties": false
+              },
+              "current": {
+                "type": "object",
+                "properties": {
+                  "step": {
+                    "enum": ["plan", "build", "pull request"]
+                  },
+                  "at": {
+                    "type": "string"
+                  }
+                },
+                "required": ["step", "at"],
+                "additionalProperties": false
+              },
+              "interrupted": {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "step": {
+                    "enum": ["plan", "build", "pull request"]
+                  }
+                },
+                "required": ["at"],
+                "additionalProperties": false
+              },
+              "lock": {
+                "type": "string"
               }
             },
             "required": ["started", "client", "model", "turns"],

@@ -177,7 +177,7 @@ export async function main(argv: string[]): Promise<number> {
         cost,
         stopped,
         values.factory
-          ? 'Reached two draft pull requests in one watch, one after a scripted answer.'
+          ? 'Reached two draft pull requests across a killed watch and its replacement, one after a scripted answer.'
           : values.autonomy
             ? 'Reached the policy endpoint at a draft pull request.'
             : undefined,

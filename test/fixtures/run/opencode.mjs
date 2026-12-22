@@ -100,6 +100,13 @@ if (
 }
 
 if (mode === 'idle') process.exit(0)
+// Wait part way through the named step, once, so a test can kill the controller there.
+const hang = async (at) => {
+  if (env.WL_TEST_RUN_HANG !== at || readFileSync(env.WL_TEST_RUN_LOG, 'utf8').includes('"hung"'))
+    return
+  appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify({ hung: process.pid })}\n`)
+  await new Promise((resolve) => setTimeout(resolve, 60_000))
+}
 const wl = (...args) => execFileSync('wl', args, { env, encoding: 'utf8' })
 const { runs } = JSON.parse(wl('status', '--json'))
 const run = runs.find((row) => row.id === env.WHOLELOOP_HEADLESS)
@@ -125,6 +132,7 @@ if (mode === 'refusal') {
     ? `# ${run.tracker.title}\n\n## Goal\n${run.tracker.title}.\n\n## Acceptance criteria\n${criteria}\n\n## Checks\nnpm test\n\n## Open questions\n`
     : env.WL_TEST_RUN_SPEC
   writeFileSync(spec, text)
+  await hang('plan')
   wl('plan', 'check', slug)
   if (asks(run.tracker?.body))
     console.log(
@@ -190,10 +198,12 @@ if (mode === 'refusal') {
         ? "test('blank title CI', () => assert.equal(titles(' '), 'Untitled'))\n"
         : ''),
   )
+  await hang('build')
   wl('check', '--for', slug)
   if (run.approvals === 'spec-and-result') process.exit(0)
   wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces')
 } else if (step === 'pull request') {
+  await hang('pull request')
   wl(
     'pr',
     slug,

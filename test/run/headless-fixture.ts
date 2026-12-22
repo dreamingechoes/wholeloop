@@ -1,7 +1,7 @@
 // Temporary repositories and a native fixture verify the controller through its ordinary commands.
 import { readFileSync } from 'node:fs'
 import { delimiter, dirname, join, resolve } from 'node:path'
-import { writeExecutable } from '../../measure/smoke/executable.js'
+import { LOGIN, writeExecutable } from '../../measure/smoke/executable.js'
 import { run } from '../../src/cli/run.js'
 import { fakeGh, SPEC, titleTests } from '../helpers/flow.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
@@ -33,7 +33,7 @@ function prepareFixture(approvals = 'spec') {
   const bin = join(dir, 'opencode')
   const wl = join(dir, 'wl')
   const log = join(dir, 'turns.jsonl')
-  writeExecutable(join(dir, 'ps'), '#!/bin/sh\nprintf "1 login\\n"\n')
+  writeExecutable(join(dir, 'ps'), LOGIN)
   writeExecutable(bin, readFileSync('test/fixtures/run/opencode.mjs', 'utf8'))
   writeExecutable(
     wl,
@@ -42,9 +42,9 @@ process.argv[1] = ${JSON.stringify(cli)}
 import(require('node:url').pathToFileURL(${JSON.stringify(cli)}).href).catch(error => { console.error(error); process.exitCode = 4 })
 `,
   )
-  const invoke = async (args: string[], extra: NodeJS.ProcessEnv = {}) => {
+  const environment = (extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => {
     const env = isolatedClientEnv()
-    const io = memoryIo(root, {
+    return {
       ...env,
       WHOLELOOP_HOME: store,
       PATH: [dir, gh.bin, env.PATH].join(delimiter),
@@ -52,12 +52,15 @@ import(require('node:url').pathToFileURL(${JSON.stringify(cli)}).href).catch(err
       WL_TEST_RUN_LOG: log,
       WL_TEST_RUN_SPEC: SPEC,
       ...extra,
-    })
+    }
+  }
+  const invoke = async (args: string[], extra: NodeJS.ProcessEnv = {}) => {
+    const io = memoryIo(root, environment(extra))
     const code = await run([...args, '--json'], io)
     const result = JSON.parse(io.stdout.join(''))
     return { code, result, err: io.stderr.join('\n') }
   }
-  return { root, remote, store, log, gh, invoke }
+  return { root, remote, store, log, gh, invoke, environment }
 }
 
 const reuse = (approvals: string) =>

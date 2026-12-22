@@ -42,7 +42,7 @@ export function recordAnswer(io: Io, slug: string, text: string) {
     )
   const id = newRunId('answer')
   appendEvent(store, run.id, root, { type: 'factory.answered', id, text })
-  const factory = factoryStanding(store, root, io.env)
+  const factory = factoryStanding(store, root)
   const watching = Boolean(factory?.phase === 'running' && factory.watch && !factory.watch.stale)
   return {
     run: run.id,

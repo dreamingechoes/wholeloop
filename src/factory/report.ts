@@ -6,6 +6,7 @@ import type { Value } from '../contracts/schema.js'
 import { decisionLine } from '../policy/decision.js'
 import { policySummary, projectCosts } from '../policy/policy.js'
 import { endpoint } from '../run/command.js'
+import { interruptionLine, withInterruption } from '../run/interruption.js'
 import { factoryStanding } from '../state/factory.js'
 import { listRuns } from '../state/runs.js'
 import { escalationLines, escalationsOf, watchLines } from './escalation.js'
@@ -23,6 +24,7 @@ export function factoryReportFor(
     ({ run, output, seconds }) => {
       if (!run.tracker) return []
       const stop = run.factoryStop ?? run.headless?.stop
+      const { interrupted } = withInterruption(store, run).headless ?? {}
       return [
         {
           ...run.tracker,
@@ -33,6 +35,7 @@ export function factoryReportFor(
           pullRequest: run.pr?.url ?? null,
           decisions: run.policyDecisions ?? [],
           ...(stop ? { stop } : {}),
+          ...(interrupted ? { interrupted } : {}),
           cost: { tokens: output, seconds },
           ...(run.trackerComment ? { comment: run.trackerComment } : {}),
         },
@@ -42,7 +45,7 @@ export function factoryReportFor(
   const warning = policySummary(store, root).warning
   const escalations = escalationsOf(store, claimed, io.clock?.now() ?? Date.now())
   return {
-    factory: factoryStanding(store, root, io.env),
+    factory: factoryStanding(store, root),
     items,
     total: {
       seconds: items.reduce((sum, item) => sum + item.cost.seconds, 0),
@@ -70,6 +73,9 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
       ...items.flatMap((item) => [
         `- ${item.id} ${item.title}: ${item.endpoint} (${item.cost.seconds}s, ${item.cost.tokens ?? 'unknown'} output tokens).`,
         ...(item.requeuedFrom ? [`  Requeued from: ${item.requeuedFrom.slug}`] : []),
+        ...(item.interrupted
+          ? [`  Interrupted: ${interruptionLine(item.interrupted, item.slug)}.`]
+          : []),
         ...(item.pullRequest ? [`  Pull request: ${item.pullRequest}`] : []),
         ...item.decisions.map(
           (record) =>

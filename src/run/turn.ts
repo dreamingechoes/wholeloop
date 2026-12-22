@@ -15,10 +15,12 @@ import { specPath } from '../plan/workspace.js'
 import { approvalRestriction, ask, HEADLESS, type Policy } from '../policy/policy.js'
 import { feedbackBrief } from '../pr/status.js'
 import { runTurn } from '../shared/headless.js'
-import type { ClientSession } from '../state/events.js'
-import { readRun } from '../state/store.js'
+import { processStart } from '../shared/processes.js'
+import type { ClientSession, NewEvent } from '../state/events.js'
+import { appendEvent, readRun } from '../state/store.js'
 import { correctable, correctionText } from './correction.js'
 import { type HeadlessStep, REPLY, SECONDS, STEP, TOKENS } from './guard.js'
+import { DELIVERED } from './interruption.js'
 import { projectWorkFiles } from './work-files.js'
 
 interface TurnRequest {
@@ -28,6 +30,8 @@ interface TurnRequest {
   /** An answer to a question may change the spec. An approval may not. */
   reply?: { text: string; id: string; question: boolean }
   seconds: number
+  /** What the turn may spend. It counts as spent when a dead turn cannot be measured. */
+  reserved: { tokens: number; seconds: number }
   /** The refused turn's instructions, or the person's answer, are repeated with the rule. */
   correction?: boolean
   step: HeadlessStep
@@ -62,12 +66,6 @@ export function planPrompt(
   ].join('\n')
 }
 
-const DELIVERED: Record<HeadlessStep, readonly string[]> = {
-  plan: ['plan.approved'],
-  build: ['build.committed'],
-  'pull request': ['pr.opened', 'pr.updated', 'pr.ready'],
-}
-
 // A question comes last, so a long message keeps its end.
 const shortened = (text: string, limit = 1500) => {
   const trimmed = text.trim()
@@ -75,7 +73,18 @@ const shortened = (text: string, limit = 1500) => {
 }
 
 export async function takeTurn(
-  { adapter, model, session, reply, seconds, step, policy, context, correction }: TurnRequest,
+  {
+    adapter,
+    model,
+    session,
+    reply,
+    seconds,
+    reserved,
+    step,
+    policy,
+    context,
+    correction,
+  }: TurnRequest,
   io: Io,
 ) {
   const { root, work, store, run } = context
@@ -179,6 +188,9 @@ export async function takeTurn(
     cwd: work,
   })
   const restore = projectWorkFiles(context, step === 'plan')
+  const record = (event: NewEvent) => appendEvent(store, run.id, root, event)
+  let conversation = session?.id
+  record({ type: 'headless.turn-started', step, reserved })
   const result = await runTurn(
     adapter.id,
     invocation.args,
@@ -195,6 +207,13 @@ export async function takeTurn(
     Math.max(1, seconds * 1000),
     (line) => {
       const observed = adapter.headless.trace(line, traceContext)
+      if (observed.session && observed.session !== conversation) {
+        conversation = observed.session
+        record({
+          type: 'headless.conversation',
+          conversation: { client: adapter.id, id: conversation },
+        })
+      }
       return (
         observed.commands.some(({ refused }) => refused) ||
         (observed.commands.some(({ command }) => command.startsWith('wl ')) &&
@@ -202,6 +221,10 @@ export async function takeTurn(
             .slice(before.length)
             .some(({ type }) => type === 'headless.refused'))
       )
+    },
+    (pid) => {
+      const started = processStart(pid)
+      record({ type: 'headless.client', pid, ...(started ? { process: started } : {}) })
     },
   ).finally(restore)
   const observed = adapter.headless.trace(result.output, traceContext)

@@ -19,6 +19,8 @@ export const headlessTurn = object({
   denied: optional(string),
   /** The turn repeated a refused one with the rule it had missed. */
   corrected: optional(literal(true)),
+  /** The controller died during the turn. A later one measured it from the client's own record. */
+  interrupted: optional(literal(true)),
   session: optional(clientSession),
 })
 export const headlessStop = object({
@@ -28,18 +30,30 @@ export const headlessStop = object({
   fingerprint: optional(string),
   step: optional(headlessStep),
 })
+/** When a controller was last known to work on a run it never finished, and at which step. */
+export const headlessInterruption = object({ at: string, step: optional(headlessStep) })
 export const headlessState = object({
   started: string,
   client: string,
   model: nullable(string),
   turns: array(headlessTurn),
   stop: optional(headlessStop),
+  /** The turn in progress. */
+  current: optional(object({ step: headlessStep, at: string })),
+  /** Set when read, or once recovered: the controller is gone and the work waits to go on. */
+  interrupted: optional(headlessInterruption),
+  /** Set when read: a lock that does not say who holds it, for the person to look at. */
+  lock: optional(string),
 })
 export const headlessReport = object({
   run: string,
   slug: string,
   endpoint: string,
-  ...headlessState.properties,
+  started: string,
+  client: string,
+  model: nullable(string),
+  turns: array(headlessTurn),
+  stop: headlessStop,
   decisions: array(policyRecord),
   pullRequest: nullable(string),
   warning: optional(string),
