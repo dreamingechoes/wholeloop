@@ -27,6 +27,8 @@ export const modelCost = object({
   tokens: nullable(number),
   seconds: number,
 })
+/** Refused commands that only looked at the repository, so the turn could go on. */
+export const refusedLooks = object({ count: number, first: string })
 export const headlessTurn = object({
   step: headlessStep,
   at: string,
@@ -39,8 +41,9 @@ export const headlessTurn = object({
   /** The client's last message in a turn that did not finish its step, such as a question. */
   message: optional(string),
   refused: optional(literal(true)),
-  /** The command the client refused in this turn. */
+  /** The refused command that ended this turn. */
   denied: optional(string),
+  looks: optional(refusedLooks),
   /** The turn repeated a refused one with the rule it had missed. */
   corrected: optional(literal(true)),
   /** The controller died during the turn. A later one measured it from the client's own record. */

@@ -727,12 +727,15 @@ async function finish(args: string[], io: Io): Promise<number> {
       : next === 'approve'
         ? `Ready to commit once the person approves: ${commitCommand}\n${reviewLine}`
         : next === 'commit'
-          ? `${reviewLine}\nNext: commit now with ${commitCommand} --why "<paragraph>", then open the ${hostFor(root, io.env, run.pr?.url).change} with wl pr ${run.slug}.`
+          ? `${reviewLine}\nNext: commit now with ${commitCommand} --why "<paragraph>"${io.env[HEADLESS] ? '' : `, then open the ${hostFor(root, io.env, run.pr?.url).change} with wl pr ${run.slug}`}.`
           : 'Not ready to commit.',
   ]
   io.out(lines.join('\n'))
   return passed ? EXIT.ok : EXIT.negative
 }
+
+/** A headless build ends at its commit. Naming the next command there would lead it to a refusal. */
+const STEP_DONE = 'The step is done: end the turn here, and the run goes on by itself.'
 
 async function commit(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
@@ -898,7 +901,7 @@ function recordCommit(
   else
     io.out(
       [
-        `${recovered ? 'Recorded the existing commit' : 'Committed'} ${sha.slice(0, 7)} on ${run.branch}. Open a ${hostFor(root, io.env, run.pr?.url).change} with wl pr ${run.slug}.`,
+        `${recovered ? 'Recorded the existing commit' : 'Committed'} ${sha.slice(0, 7)} on ${run.branch}. ${io.env[HEADLESS] ? STEP_DONE : `Open a ${hostFor(root, io.env, run.pr?.url).change} with wl pr ${run.slug}.`}`,
         ...rulesLines(rules),
         ...(policy ? [decisionLine(policy)] : []),
         ...(hooks.length

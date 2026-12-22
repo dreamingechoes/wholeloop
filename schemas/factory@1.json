@@ -261,6 +261,19 @@
             "required": ["seconds", "tokens"],
             "additionalProperties": false
           },
+          "looks": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "number"
+              },
+              "first": {
+                "type": "string"
+              }
+            },
+            "required": ["count", "first"],
+            "additionalProperties": false
+          },
           "comment": {
             "enum": ["attempted", "sent", "unconfirmed"]
           }

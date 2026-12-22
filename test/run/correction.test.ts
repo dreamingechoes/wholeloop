@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { configureFactory, QUEUE } from '../../measure/smoke/factory.js'
 import { reportLines } from '../../src/run/command.js'
-import { correctable, strayRead } from '../../src/run/correction.js'
+import { correctable, onlyLooks, strayRead } from '../../src/run/correction.js'
 import { findRun } from '../../src/state/runs.js'
 import { readRun } from '../../src/state/store.js'
 import { watchFixture } from '../factory/watch-fixture.js'
@@ -22,10 +22,24 @@ it.each([
   'git --no-pager diff main...HEAD -- src && git show HEAD',
   'git -C . status 2>&1',
   'git status 2>/dev/null; wl status',
-  'wl status; wl rules',
+  'git log --oneline -20; echo ---; git status --short',
+  'git log | head -5',
+  'ls -la',
+  "ls -la && find . -type f -not -path './.git/*' -not -path './node_modules/*' | head -50",
+  'ls -R . -I .wholeloop | head -50',
+  'cat titles.js | wc -l',
+  'grep -rnE "trim|title" . 2>/dev/null',
+  "rg 'a > b; $(x)' src",
+  'tree -L 2; pwd',
+  'wl policy show; echo ---; wl plan check tidy-titles; echo exit:$?',
   'wl check --for tidy-titles | tail -5',
-])('corrects %s', (command) => {
-  expect(correctable(command)).toBe(true)
+])('lets a turn go on after %s', (command) => {
+  expect(onlyLooks(command)).toBe(true)
+})
+
+it('corrects a chain of wl calls', () => {
+  expect(onlyLooks('wl status; wl rules')).toBe(false)
+  expect(correctable('wl status; wl rules')).toBe(true)
 })
 
 it.each([
@@ -33,8 +47,22 @@ it.each([
   'git',
   'git stash; git status',
   'git status; npm test',
-  'git log | head -5',
   'wl status; git push',
+  'ls; git push',
+  'ls && npm test',
+  'ls > files.txt',
+  'echo done >> notes.md',
+  'cat <<EOF',
+  'cat $(npm test)',
+  'echo "$(npm test)"',
+  'echo `npm test`',
+  'find . -name "*.tmp" -delete',
+  'find . -exec rm {} +',
+  'find . -fprint files.txt',
+  'tree -o files.txt',
+  'rg --pre ./run.sh title',
+  'lsof',
+  'sed -i s/a/b/ titles.js',
   'wl status; git status; npm test',
   'git diff > changes.patch',
   'git diff --output=changes.patch',
@@ -47,6 +75,7 @@ it.each([
   'edit README.md',
 ])('stops at %s', (command) => {
   expect(correctable(command)).toBe(false)
+  expect(onlyLooks(command)).toBe(false)
 })
 
 it.each([
@@ -100,6 +129,8 @@ it.each([
   ['compound', 'read <root>/titles.js', 2, 'a second command after one correction: read titles.js'],
   ['compound', 'edit <root>/titles.js', 1, 'client refused edit titles.js'],
   ['compound', 'read /etc/hosts', 1, 'client refused read '],
+  // The file tool of the same name is not the shell command.
+  ['compound', 'grep /etc', 1, 'client refused grep '],
 ])(
   'stops a %s turn refused on %s after %i turn(s) of files',
   async (mode, file, count, message) => {
@@ -144,7 +175,12 @@ it('gives a refused inspection one corrected turn with the same permissions', as
 })
 
 it.each([
-  ['compound', 'git status', 2, 'a second command after one correction: git status'],
+  [
+    'compound',
+    'wl status; wl rules',
+    2,
+    'a second command after one correction: wl status; wl rules',
+  ],
   ['compound', 'git push', 1, 'client refused git push'],
   ['compound', 'git status; npm test', 1, 'client refused git status; npm test'],
   ['refusal', 'git status', 1, 'outside the recorded headless step'],
@@ -190,12 +226,13 @@ it('does not repeat an answer once the refused turn has moved its step', async (
   const { slug } = (await f.invoke(idea)).result
   const { result } = await f.invoke(['run', slug, '--reply', 'I approve the spec as written.'], {
     ...REFUSED,
+    WL_TEST_RUN_DENIED: 'wl status; wl rules',
     WL_TEST_RUN_BEFORE_DENIAL: JSON.stringify(['plan', 'check', slug]),
   })
   expect(result.stop, JSON.stringify(result)).toMatchObject({
     reason: 'refused',
     message:
-      'The client refused git status after the plan changed, so the answer was not repeated.',
+      'The client refused wl status; wl rules after the plan changed, so the answer was not repeated.',
   })
   expect(turnsIn(f.log)).toHaveLength(2)
 })

@@ -6,15 +6,24 @@ import type { Value } from '../contracts/schema.js'
 import { modelCosts, modelLine } from '../cost/models.js'
 import { decisionLine } from '../policy/decision.js'
 import { policySummary, projectCosts } from '../policy/policy.js'
-import { endpoint } from '../run/command.js'
+import { endpoint, looksLine } from '../run/command.js'
 import { interruptionLine, withInterruption } from '../run/interruption.js'
 import { factoryStanding } from '../state/factory.js'
+import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { escalationLines, escalationsOf, watchLines } from './escalation.js'
 
 const spentOn = (turns: Parameters<typeof modelCosts>[0]) => {
   const models = modelCosts(turns)
   return models.length ? { models } : {}
+}
+
+function looksIn(turns: NonNullable<RunState['headless']>['turns']) {
+  const looks = turns.flatMap(({ looks }) => looks ?? [])
+  if (!looks[0]) return {}
+  return {
+    looks: { count: looks.reduce((sum, { count }) => sum + count, 0), first: looks[0].first },
+  }
 }
 
 export function factoryReportFor(
@@ -43,6 +52,7 @@ export function factoryReportFor(
           ...(stop ? { stop } : {}),
           ...(interrupted ? { interrupted } : {}),
           cost: { tokens: output, seconds, ...spentOn(run.headless?.turns ?? []) },
+          ...looksIn(run.headless?.turns ?? []),
           ...(run.trackerComment ? { comment: run.trackerComment } : {}),
         },
       ]
@@ -80,6 +90,7 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
       ...items.flatMap((item) => [
         `- ${item.id} ${item.title}: ${item.endpoint} (${item.cost.seconds}s, ${item.cost.tokens ?? 'unknown'} output tokens).`,
         ...(item.cost.models ? [`  ${modelLine(item.cost.models)}`] : []),
+        ...(item.looks ? [`  ${looksLine(item.looks)}`] : []),
         ...(item.requeuedFrom ? [`  Requeued from: ${item.requeuedFrom.slug}`] : []),
         ...(item.interrupted
           ? [`  Interrupted: ${interruptionLine(item.interrupted, item.slug)}.`]
