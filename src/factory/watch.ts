@@ -13,15 +13,18 @@ import {
   policySummary,
   usageFor,
 } from '../policy/policy.js'
+import { interruptionLine, interruptionOf } from '../run/interruption.js'
+import { recoverRun } from '../run/recovery.js'
 import { nextUtcDay, systemClock } from '../shared/clock.js'
+import { ownProcess } from '../shared/processes.js'
 import {
   claimFactory,
   type FactoryState,
-  processStart,
   readFactory,
   requestStop,
   saveFactory,
   saveWatch,
+  unownedLock,
 } from '../state/factory.js'
 import type { RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
@@ -38,6 +41,7 @@ import {
   type Candidate,
   cause as causeOf,
   type Factory,
+  finishComment,
   requireIntake,
   type Share,
   spentSince,
@@ -83,7 +87,6 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
 
   const started = iso(clock.now())
   const id = newRunId('watch')
-  const identity = processStart(process.pid, io.env)
   const notes: string[] = []
   const active = new Map<string, Active>()
   const working = new Set<Promise<void>>()
@@ -105,8 +108,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
   const publish = (nextPass?: number) =>
     saveWatch(store, root, {
       started,
-      pid: process.pid,
-      ...(identity ? { process: identity } : {}),
+      ...ownProcess(),
       interval,
       pass,
       ...(nextPass ? { nextPass: iso(nextPass) } : {}),
@@ -242,10 +244,29 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
     }
   }
 
+  /** Settle a run whose controller died, before it or anything new takes a slot. */
+  const recover = async ({ slug, id, repo, headless }: RunState, current: Policy) => {
+    const seen = interruptionOf(store, { id, repo })
+    if (seen?.lock) notes.push(`${slug}: nothing shows who holds it. ${unownedLock(seen.lock)}`)
+    if (!seen?.interrupted) return false
+    // A run that waits for the day's allowance was recovered in an earlier pass.
+    if (!headless?.interrupted)
+      say(`Recovering ${slug}: ${interruptionLine(seen.interrupted, slug)}.`)
+    try {
+      if (!(await recoverRun(slug, io, current))) return true
+      await finishComment(factory, slug)
+      return false
+    } catch (error) {
+      notes.push(`${slug}: ${causeOf(error)} The next pass tries again.`)
+      return false
+    }
+  }
+
   const open = async (now: number) => {
     pass += 1
     notes.length = 0
     jobs = []
+    const interrupted: Job[] = []
     let queued = 0
     let answered = 0
     try {
@@ -255,7 +276,15 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       for (const run of openRuns(store, root)) {
         if (busy.has(run.slug)) continue
         const state = standing(run, readRun(store, run.id))
-        if (state.running) continue
+        if (state.running) {
+          if (await recover(run, current)) interrupted.push({ key: run.id, run })
+          continue
+        }
+        // This queue has one controller, so an item it claimed and never began has none now.
+        if (!run.headless && !state.stop && run.phase === 'planning') {
+          interrupted.push({ key: run.id, run })
+          continue
+        }
         if (state.answer) {
           answered += 1
           jobs.push({ key: run.id, run, answer: state.answer.id })
@@ -266,6 +295,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
         )
           jobs.push({ key: run.id, run })
       }
+      jobs.unshift(...interrupted)
       let queue: Task[] = []
       if (!waiting) {
         try {
@@ -342,7 +372,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       say(`Parked ${slug} (${kind}): ${message} Next: ${next}`)
   }
 
-  const claim = claimFactory(store, root, io.env, () => {
+  const claim = claimFactory(store, root, () => {
     saveFactory(store, root, {
       phase: 'running',
       started,

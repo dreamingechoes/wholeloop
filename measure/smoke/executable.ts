@@ -33,3 +33,7 @@ function publish(shared: string, file: string, content: string): void {
     rmSync(pending, { recursive: true, force: true })
   }
 }
+
+/** A `ps` that shows a person's terminal as the parent. When a process started is still real. */
+export const LOGIN =
+  '#!/bin/sh\ncase "$*" in *lstart*) exec /bin/ps "$@" ;; esac\nprintf "1 login\\n"\n'

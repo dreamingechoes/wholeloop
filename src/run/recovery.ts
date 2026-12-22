@@ -1,0 +1,340 @@
+// A controller can die in the middle of a step. This takes its run back to the last recorded state:
+// it stops the client left behind, measures its turn, restores the checkout and adopts what Git and
+// the host already have. Whatever it cannot settle safely parks the run for the person.
+import { existsSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { ADAPTERS } from '../../adapters/index.js'
+import { buildCommand } from '../build/command.js'
+import { loadRun, type RunContext } from '../build/context.js'
+import { leavesSettingsUncommitted } from '../build/settings-choice.js'
+import { treeWithoutSettings, workingTree } from '../build/tree.js'
+import { CliError, EXIT } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
+import type { headlessStop, headlessTurn } from '../contracts/headless.js'
+import type { Value } from '../contracts/schema.js'
+import { measure } from '../cost/steps.js'
+import { hostFor } from '../hosts/index.js'
+import { checkedDiff, reviewedTree } from '../policy/decision.js'
+import { approvalRestriction, type Policy } from '../policy/policy.js'
+import { prCommand } from '../pr/command.js'
+import { git, uncommittedPaths } from '../shared/git.js'
+import { stopGroup } from '../shared/processes.js'
+import { checkedTree, type RunState } from '../state/project.js'
+import { appendEvent, closePartialEvent, readRun, takeRepositoryTask } from '../state/store.js'
+import { answerInUse, DELIVERED, latest, type Of, openAttempt } from './interruption.js'
+import { restoreWorkFiles } from './work-files.js'
+
+type Stop = Value<typeof headlessStop>
+type Turn = Value<typeof headlessTurn>
+
+const USAGE = 'wl run <slug>'
+
+const revision = (root: string, name: string) => {
+  try {
+    return git(root, ['rev-parse', '--verify', '--quiet', name])
+  } catch {
+    return null
+  }
+}
+
+/** Measure the interrupted turn from the client's own record, or count all it was allowed. */
+function measureTurn(
+  { root, store, run, work }: RunContext,
+  io: Io,
+  opened: Of<'headless.turn-started'>,
+  alive: boolean,
+): Turn {
+  // Read again, because the client could record more until it was stopped.
+  const events = readRun(store, run.id)
+  const during = events.slice(events.map(({ type }) => type).lastIndexOf(opened.type) + 1)
+  const own = during.filter(({ type }) => !/^(?:headless|factory)\./.test(type))
+  const session =
+    latest(during, 'headless.conversation')?.conversation ??
+    latest(events, 'headless.replied')?.conversation ??
+    own
+      .slice()
+      .reverse()
+      .find((event) => event.session)?.session
+  const from = Date.parse(opened.at)
+  const now = Date.now()
+  let entries: ReturnType<NonNullable<(typeof ADAPTERS)[string]['readSession']>> | null = null
+  try {
+    entries =
+      (session &&
+        ADAPTERS[session.client]?.readSession?.(session.id, {
+          home: io.env.HOME || homedir(),
+          cwd: opened.step === 'plan' ? planFolder(root, run) : work,
+          root,
+          env: io.env,
+        })) ||
+      null
+  } catch {
+    // An unreadable record counts the reserved share, as a missing one does.
+  }
+  const inTurn = entries?.filter(({ at }) => Date.parse(at) >= from && Date.parse(at) <= now) ?? []
+  const readable = inTurn.some(({ usage }) => usage)
+  // A client that ended by itself spent no time after the last thing it recorded.
+  const last = Math.max(from, ...[...inTurn, ...during].map(({ at }) => Date.parse(at)))
+  return {
+    step: opened.step,
+    at: opened.at,
+    seconds: readable
+      ? Math.max(1, Math.ceil(((alive ? now : last) - from) / 1000))
+      : opened.reserved.seconds,
+    tokens: readable
+      ? measure(inTurn, { from, to: now + 1 }).tokens.output
+      : opened.reserved.tokens,
+    recorded: own.map(({ type }) => type),
+    interrupted: true,
+    ...(session ? { session } : {}),
+  }
+}
+
+const planFolder = (root: string, run: RunState) =>
+  run.planningWorktree ? join(root, run.planningWorktree) : root
+
+/** The host could not be asked now, which says nothing about the run. It is tried again later. */
+class Unreachable extends CliError {}
+/** Raised to park the run. The words are for the person, like those of any other stop. */
+class Unsettled extends CliError {}
+const park = (message: string, next: string): never => {
+  throw new Unsettled(message, EXIT.refused, next)
+}
+
+const reviewed = (run: RunState, tree: string) => {
+  try {
+    reviewedTree(run, run.lastCheck?.after ?? run.lastCheck?.tree ?? tree)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Record a commit that was made but not recorded, when it is exactly what passed the checks. */
+async function adoptCommit(context: RunContext, io: Io, grant: Policy): Promise<string[]> {
+  const { root, store, run, work } = context
+  if (!run.branch || !run.base) return []
+  const head = revision(root, `refs/heads/${run.branch}`)
+  const known = run.commit ?? run.setupCommits.at(-1) ?? run.base
+  if (!head || head === known) return []
+  const tree = revision(root, `${head}^{tree}`)
+  // A reworded commit keeps the tree that was checked, and wl pr accepts it (#31).
+  if (run.phase === 'committed' && tree === run.committedTree) return []
+  const last = run.lastCheck
+  const parent = revision(root, `${head}^1`)
+  const passed = last?.after ?? last?.tree
+  const expected =
+    passed && leavesSettingsUncommitted(run) ? treeWithoutSettings(work, passed) : passed
+  const short = head.slice(0, 7)
+  const next = `inspect ${run.branch}, then continue with wl run ${run.slug}.`
+  if (!last?.passed || !tree || parent !== known || tree !== expected)
+    return park(
+      `${run.branch} has the unrecorded commit ${short}, which does not match the checked tree.`,
+      next,
+    )
+  const restricted =
+    approvalRestriction(root, io.env, 'result') ?? approvalRestriction(work, io.env, 'result')
+  let approved = false
+  let delegated = false
+  if (run.approvals === 'spec-and-result' || restricted) {
+    const events = readRun(store, run.id)
+    const reply = answerInUse(events) && latest(events, 'headless.replied')
+    approved = Boolean(reply?.fingerprint && checkedTree(last, reply.fingerprint))
+    delegated = !approved && !restricted && grant.points.includes('result') && reviewed(run, tree)
+    if (!approved && !delegated)
+      return park(
+        `${run.branch} has the unrecorded commit ${short}. It matches the checked tree, but nothing records its approval.`,
+        next,
+      )
+  }
+  const message = git(root, ['log', '-1', '--format=%B', head]).split('\n\n')
+  const why = message[1]?.replace(/\s+/g, ' ').trim()
+  await quietly(io, (quiet) =>
+    buildCommand.run(
+      [
+        'commit',
+        run.slug,
+        '--message',
+        message[0] ?? '',
+        ...(why ? ['--why', why] : []),
+        ...(delegated ? ['--by', 'policy'] : []),
+      ],
+      quiet,
+    ),
+  )
+  return [
+    `Recorded the commit ${short}, which matches the checked tree${approved ? ' that the person approved' : ''}.`,
+  ]
+}
+
+/** Record a pull request that was opened but not recorded, when it shows the recorded commit. */
+async function adoptPullRequest(context: RunContext, io: Io): Promise<string[]> {
+  const { root, run } = context
+  if (run.phase !== 'committed' || run.pr || !run.branch) return []
+  const host = hostFor(root, io.env)
+  let open: ReturnType<typeof host.listOpen>[number] | undefined
+  let headRefOid: string | undefined
+  try {
+    host.requireAuth()
+    open = host.listOpen(run.branch)[0]
+    if (!open) return []
+    headRefOid = host.view(open.url, ['headRefOid'], 20_000).headRefOid
+  } catch {
+    throw new Unreachable(
+      `${host.cli} could not show whether ${run.branch} has a ${host.change}.`,
+      EXIT.refused,
+      `try wl run ${run.slug} again.`,
+    )
+  }
+  if (headRefOid !== revision(root, `refs/heads/${run.branch}`))
+    return park(
+      `The ${host.change} ${open.url} is open for ${run.branch}, but it does not show the checked commit.`,
+      `inspect it, then continue with wl run ${run.slug}.`,
+    )
+  await quietly(io, (quiet) => prCommand.run([run.slug, '--no-wait'], quiet))
+  return [`Recorded the ${host.change} ${open.url}, which was already open.`]
+}
+
+/** The same commands the client would use, so an adopted result passes the same checks. */
+async function quietly(io: Io, command: (quiet: Io) => unknown) {
+  try {
+    await command({ ...io, out() {}, err() {} })
+  } catch (error) {
+    if (!(error instanceof CliError)) throw error
+    return park(error.message, error.next ?? 'inspect the recorded work.')
+  }
+}
+
+/** What the turn left in its checkout has to be something the policy lets the next one build on. */
+function inspectChanges(context: RunContext, io: Io, grant: Policy, plan: boolean) {
+  const { root, run, work } = context
+  const folder = plan ? planFolder(root, run) : work
+  if (folder === root || !existsSync(folder)) return
+  const lock = resolve(folder, git(folder, ['rev-parse', '--git-path', 'index.lock']))
+  if (existsSync(lock))
+    park(
+      'An interrupted Git command left its lock in the checkout.',
+      `remove ${lock} once no Git command is running, then continue with wl run ${run.slug}.`,
+    )
+  const [path] = plan ? uncommittedPaths(folder) : []
+  if (path)
+    park(
+      `The interrupted plan changed ${path}, outside the spec.`,
+      `review ${folder}, then continue with wl run ${run.slug}.`,
+    )
+  if (plan || !run.branch || !run.base || (run.phase !== 'building' && run.phase !== 'blocked'))
+    return
+  try {
+    checkedDiff(context, io, grant, workingTree(work))
+  } catch (error) {
+    if (!(error instanceof CliError)) throw error
+    park(error.message, `review ${work}, then continue with wl run ${run.slug}.`)
+  }
+}
+
+/**
+ * Settle a run whose controller is gone. Returns the stop when it was parked, and null when there
+ * was nothing to settle or the run can go on. Doing it again changes nothing, so a controller that
+ * dies here is recovered like any other.
+ */
+export async function recoverRun(slug: string, io: Io, grant: Policy): Promise<Stop | null> {
+  const { root, store, run } = loadRun(io, slug, USAGE)
+  if (openAttempt(readRun(store, run.id)) < 0) return null
+  const release = takeRepositoryTask(store, root, run.id)
+  if (!release) return null
+  try {
+    return await settleRun(slug, io, grant)
+  } finally {
+    release()
+  }
+}
+
+/** The same, for a caller that already holds the run. */
+export async function settleRun(slug: string, io: Io, grant: Policy): Promise<Stop | null> {
+  const context = loadRun(io, slug, USAGE)
+  const { root, store, run } = context
+  closePartialEvent(store, run.id)
+  const events = readRun(store, run.id)
+  const start = openAttempt(events)
+  const attempt = events.slice(start)
+  if (start < 0 || attempt.at(-1)?.type === 'headless.interrupted') return null
+  const record = (event: Parameters<typeof appendEvent>[3]) =>
+    appendEvent(store, run.id, root, event)
+  const before = latest(attempt, 'headless.turn')
+  const opened = latest(
+    before ? attempt.slice(attempt.indexOf(before)) : attempt,
+    'headless.turn-started',
+  )
+  // A recovery that was itself interrupted had already measured the turn.
+  const measured = before?.turn.interrupted ? before.turn : undefined
+  const step = opened?.step ?? measured?.step
+  const at = opened?.at ?? measured?.at ?? attempt[0]?.at ?? new Date().toISOString()
+  const found: string[] = []
+  const done: string[] = []
+  let parked: Stop | null = null
+  try {
+    let client: Awaited<ReturnType<typeof stopGroup>> = 'gone'
+    if (opened) {
+      const leader = latest(attempt.slice(attempt.indexOf(opened)), 'headless.client')
+      client = leader ? await stopGroup({ pid: leader.pid, process: leader.process }) : false
+      record({
+        type: 'headless.turn',
+        turn: measureTurn(context, io, opened, client !== 'gone'),
+      })
+      found.push(`The ${opened.step} turn had no recorded end.`)
+      if (!client)
+        park(
+          leader
+            ? `The client of the interrupted ${opened.step} turn may still be running (process ${leader.pid}).`
+            : `Nothing shows whether the interrupted ${opened.step} turn had started its client.`,
+          `make sure that it has ended, then continue with wl run ${slug}.`,
+        )
+      if (client === 'stopped') done.push(`Stopped its client, process ${leader?.pid}.`)
+    }
+    const current = loadRun(io, slug, USAGE)
+    // The client may have approved its spec before it ended, so the step decides and not the record.
+    const plan = step ? step === 'plan' : !current.run.specHash
+    done.push(...restoreWorkFiles(current, planFolder(root, current.run), plan))
+    done.push(...restoreWorkFiles(current, current.work, false))
+    // First, because the commands that record a result only check the policy inside a turn.
+    inspectChanges(current, io, grant, plan)
+    done.push(...(await adoptCommit(current, io, grant)))
+    done.push(...(await adoptPullRequest(loadRun(io, slug, USAGE), io)))
+    const now = readRun(store, run.id)
+    const previous =
+      step &&
+      latest(
+        now.filter(
+          (event) => event.type !== 'headless.interrupted' || event.interruption.step === step,
+        ),
+        'headless.interrupted',
+      )
+    if (
+      step &&
+      previous &&
+      !now.slice(now.indexOf(previous)).some(({ type }) => DELIVERED[step].includes(type))
+    )
+      park(
+        `The ${step} step was interrupted twice without progress, at ${previous.interruption.at} and ${at}.`,
+        `look for what ended the process, then continue with wl run ${slug}.`,
+      )
+  } catch (error) {
+    if (!(error instanceof CliError) || error instanceof Unreachable) throw error
+    found.push(error.message)
+    parked = {
+      reason: 'refused',
+      message: error.message,
+      next: error.next ?? `continue with wl run ${slug}.`,
+      ...(step ? { step } : {}),
+    }
+  }
+  record({
+    type: 'headless.interrupted',
+    interruption: { at, ...(step ? { step } : {}) },
+    found,
+    done,
+  })
+  if (parked) record({ type: 'headless.stopped', stop: parked })
+  return parked
+}

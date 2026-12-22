@@ -63,6 +63,7 @@ it.each(Object.values(BUNDLED_ADAPTERS))(
     const result = await takeTurn(
       {
         adapter,
+        reserved: { tokens: 1000, seconds: 20 },
         seconds: 30,
         step: 'plan',
         policy: activePolicy(store, root),

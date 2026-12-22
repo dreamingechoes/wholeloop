@@ -1,5 +1,8 @@
 // The factory smoke takes two labelled local inputs and checks that both branches stay in draft.
 // As a watch, the first input asks a question, and the second reaches its draft before the answer.
+// The first watch is killed while the second input is being built, and another one takes over.
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { JsonOutput } from '../../src/contracts/output.js'
@@ -77,6 +80,56 @@ export async function scriptedAnswer(fixture: Fixture, slug: string): Promise<st
 }
 
 const WATCH_LIMIT_MS = 28 * 60_000
+
+/** Kill a watch while the client builds the second item, as a closed terminal would. */
+export async function killWatch(fixture: Fixture, args: string[], interval: number) {
+  const watch = spawn(
+    process.execPath,
+    [
+      join(fixture.project, '..', 'wl.mjs'),
+      'factory',
+      '--watch',
+      '--interval',
+      String(interval),
+      ...args,
+    ],
+    { cwd: fixture.project, env: fixture.env, stdio: 'ignore' },
+  )
+  const exited = once(watch, 'exit')
+  const until = Date.now() + WATCH_LIMIT_MS / 2
+  const building = () => {
+    const run = listRuns(fixture.store).find(
+      ({ tracker }) => tracker?.id === String(QUEUE[0].number),
+    )
+    const events = run?.headless?.current?.step === 'build' ? readRun(fixture.store, run.id) : []
+    // Its session is known, so the client is at work and what it has used can be measured.
+    return events.at(-1)?.type === 'headless.conversation' ? run : undefined
+  }
+  try {
+    while (watch.exitCode === null && Date.now() < until) {
+      const run = building()
+      if (run) {
+        watch.kill('SIGKILL')
+        await exited
+        return [`Killed the watch (process ${watch.pid}) during the build turn of ${run.slug}.`]
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+    throw new SmokeStop('Factory: the watch never reached the build turn it is killed in.')
+  } finally {
+    watch.kill('SIGKILL')
+  }
+}
+
+/** What the second watch recorded when it took the interrupted item over. */
+function recoveryLines(fixture: Fixture) {
+  const run = listRuns(fixture.store).find(({ tracker }) => tracker?.id === String(QUEUE[0].number))
+  return (run ? readRun(fixture.store, run.id) : []).flatMap((event) =>
+    event.type === 'headless.interrupted'
+      ? [`Recovered ${run?.slug}: ${[...event.found, ...event.done].join(' ')}`]
+      : [],
+  )
+}
 
 /** Run the watch until the answered item stops for good, then end it as the person would. */
 export async function watchQueue(
@@ -168,21 +221,25 @@ export async function factorySmoke(
   )
   const base = fixture.head()
   const args = ['--client', client, ...(model ? ['--model', model] : []), '--json']
+  const killed = interval ? await killWatch(fixture, args, interval) : []
   const { shell, actions, meantime } = interval
     ? await watchQueue(fixture, args, interval)
     : { shell: await fixture.command(['factory', ...args]), actions: [], meantime: true }
   const report = JSON.parse(shell.output) as JsonOutput<'wholeloop/factory@1'>
+  const recovered = recoveryLines(fixture)
   if (!report.items || !report.factory)
     throw new SmokeStop('Factory: no queue report was returned.')
   steps.push({
     name: interval
-      ? 'Watch two labelled fixture items, one with a question'
+      ? 'Watch two labelled fixture items, one with a question, through a killed watch'
       : 'Take two labelled fixture items',
     phase:
       report.items.every(({ endpoint }) => endpoint === 'draft') && report.items.length === 2
         ? 'draft'
         : 'stopped',
     actions: [
+      ...killed,
+      ...recovered,
       ...actions,
       ...(report.escalations ?? []).map(
         (entry) =>
@@ -214,6 +271,8 @@ export async function factorySmoke(
     throw new SmokeStop(
       'Factory: expected the answered question to resume after the other item reached its draft.',
     )
+  if (interval && recovered.length !== 1)
+    throw new SmokeStop('Factory: expected the second watch to recover the interrupted item once.')
   const pulls = fixture.pullRequests()
   if (fixture.head() !== base || pulls.length !== 2 || pulls.some(({ isDraft }) => !isDraft))
     throw new SmokeStop(

@@ -35,7 +35,7 @@ async function intake(
   options: { client?: string; model?: string; json?: boolean },
 ) {
   requireIntake(root, io, grant)
-  const { release: unlock } = claimFactory(store, root, io.env)
+  const { release: unlock } = claimFactory(store, root)
   const started = new Date().toISOString()
   const notes: string[] = []
   let integrationPull = readFactory(store, root)?.integrationPullRequest

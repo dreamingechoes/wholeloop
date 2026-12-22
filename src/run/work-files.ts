@@ -5,12 +5,14 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  readFileSync,
   readlinkSync,
   rmSync,
+  statSync,
   symlinkSync,
   unlinkSync,
 } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import type { RunContext } from '../build/context.js'
 import { specPath, WORK_DIR } from '../plan/workspace.js'
 import { ask } from '../policy/policy.js'
@@ -49,6 +51,36 @@ export function projectWorkFiles({ root, work, run }: RunContext, plan: boolean)
       restore()
     }
   }
+}
+
+/**
+ * Put back the link that a dead controller had replaced with copies. A plan's spec is kept, and
+ * when the person changed their own copy since, both are.
+ */
+export function restoreWorkFiles(
+  { root, run }: Pick<RunContext, 'root' | 'run'>,
+  work: string,
+  plan: boolean,
+): string[] {
+  const folder = join(work, WORK_DIR)
+  const found = lstatSync(folder, { throwIfNoEntry: false })
+  if (root === work || !existsSync(work) || found?.isSymbolicLink()) return []
+  const done = ['Put the link to the work files back.']
+  const [draft, spec] = [specPath(work, run.slug), specPath(root, run.slug)]
+  if (plan && existsSync(draft)) {
+    const theirs = existsSync(spec) ? readFileSync(spec, 'utf8') : null
+    if (theirs === null || statSync(spec).mtimeMs <= statSync(draft).mtimeMs)
+      syncPlanFile(work, root, run.slug)
+    else if (theirs !== readFileSync(draft, 'utf8')) {
+      const kept = join(dirname(spec), 'spec.interrupted.md')
+      copy(draft, kept)
+      done.push(`Kept your newer spec, and the client's draft as ${relative(root, kept)}.`)
+    }
+  }
+  rmSync(folder, { recursive: true, force: true })
+  mkdirSync(dirname(folder), { recursive: true })
+  symlinkSync(join(root, WORK_DIR), folder, 'dir')
+  return done
 }
 
 export function syncPlanFile(from: string, to: string, slug: string) {

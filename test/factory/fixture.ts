@@ -1,7 +1,7 @@
 // All factory tests share the same isolated native client and tracker fixture.
 import { readFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
-import { writeExecutable } from '../../measure/smoke/executable.js'
+import { LOGIN, writeExecutable } from '../../measure/smoke/executable.js'
 import { prepareFixture } from '../../measure/smoke/fixture.js'
 import { run } from '../../src/cli/run.js'
 import { memoryIo } from '../helpers/io.js'
@@ -11,7 +11,7 @@ export function fixture() {
   const bin = tempDir()
   writeExecutable(join(bin, 'opencode'), readFileSync('test/fixtures/run/opencode.mjs', 'utf8'))
   // The scripted person answers in a fixture terminal, even when the gate runs inside a client.
-  writeExecutable(join(bin, 'ps'), '#!/bin/sh\nprintf "1 login\\n"\n')
+  writeExecutable(join(bin, 'ps'), LOGIN)
   const project = prepareFixture(
     process.cwd(),
     tempDir(),

@@ -17,7 +17,7 @@ import { git } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { type ReviewSession, readReviews, saveReviews } from '../state/reviews.js'
 import { listRuns } from '../state/runs.js'
-import { lockRepositoryTask, newRunId, readRunFile } from '../state/store.js'
+import { newRunId, readRunFile, takeRepositoryTask } from '../state/store.js'
 import { lineInChange, pullIntent, reviewDiff, reviewTarget } from './target.js'
 
 const START = 'wl review start <target> [--json]'
@@ -152,7 +152,7 @@ export const reviewCommand: Command = {
     const root = requireRoot(io.cwd)
     const store = storeRoot(io.env)
     const unlock =
-      lockRepositoryTask(store, root, 'reviews') ??
+      takeRepositoryTask(store, root, 'reviews') ??
       ask('Another review command is recording evidence. Try again.')
     try {
       const records = readReviews(store, root)

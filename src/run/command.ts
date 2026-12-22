@@ -31,19 +31,23 @@ import {
 } from '../policy/policy.js'
 import { prCommand } from '../pr/command.js'
 import { feedbackFor, readPrStatus, unplacedFeedback } from '../pr/status.js'
+import { unownedLock } from '../state/factory.js'
 import { storeRoot } from '../state/location.js'
 import { checkedTree, type RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
 import {
   appendEvent,
-  lockRepositoryTask,
   newRunId,
   readRun,
   readUserConfig,
+  repositoryLock,
+  takeRepositoryTask,
 } from '../state/store.js'
 import { correctable } from './correction.js'
 import { type HeadlessStep, isOwnTerminal, ownTerminal } from './guard.js'
+import { answerInUse, openAttempt } from './interruption.js'
 import { limitDetails } from './limit.js'
+import { settleRun } from './recovery.js'
 import {
   AnswerRefused,
   isQuestion,
@@ -246,7 +250,45 @@ interface Options {
   answer?: string
 }
 
+function holdRun(store: string, root: string, run: string): () => void {
+  const release = takeRepositoryTask(store, root, run)
+  if (release) return release
+  const lock = repositoryLock(store, root, run)
+  if (lock?.state === 'unknown')
+    throw new RunBusy(
+      'This run has a lock that does not show whether its controller is still running.',
+      EXIT.refused,
+      unownedLock(lock.path),
+    )
+  throw new RunBusy(
+    'A controller already holds this run. Check whether it is still running.',
+    EXIT.refused,
+    'ask the person to decide, or to change the policy.',
+  )
+}
+
 export async function drive(slug: string, io: Io, given: Options): Promise<HeadlessReport> {
+  if (given.reply !== undefined) ownTerminal(io.env)
+  const { root, store, run } = loadRun(io, slug, USAGE)
+  if (openAttempt(readRun(store, run.id)) < 0) return control(slug, io, given)
+  const grant = activePolicy(store, root)
+  // The record of a dead controller reads like that of a live one. Only the lock tells them apart,
+  // so it is held from before the recovery until the run stops.
+  const unlock = holdRun(store, root, run.id)
+  try {
+    const parked = await settleRun(slug, io, grant)
+    return await control(slug, io, given, { unlock, parked })
+  } finally {
+    unlock()
+  }
+}
+
+async function control(
+  slug: string,
+  io: Io,
+  given: Options,
+  recovered?: { unlock: () => void; parked: Stop | null },
+): Promise<HeadlessReport> {
   let initial = loadRun(io, slug, USAGE)
   const { root, store } = initial
   const grant = activePolicy(store, root)
@@ -275,10 +317,13 @@ export async function drive(slug: string, io: Io, given: Options): Promise<Headl
     return ask(
       'Headless builds need an available worktree and the repository’s worktree setting on.',
     )
-  const last = run.headless?.turns.at(-1)
-  const priorStop = run.headless?.stop
   const events = readRun(store, run.id)
-  if (given.reply !== undefined) ownTerminal(io.env)
+  // What a dead controller was doing with the person's words is judged from the stop they answered.
+  const interrupted = openAttempt(events) >= 0
+  const inUse = given.reply === undefined && given.answer === undefined ? answerInUse(events) : null
+  const asked = inUse?.asked ?? run
+  const last = asked.headless?.turns.at(-1)
+  const priorStop = asked.headless?.stop
   // The answer is read from the record, so no caller can supply the person's words itself.
   const answer = given.answer === undefined ? null : recordedAnswer(events, given.answer)
   if (given.answer !== undefined && answer === null)
@@ -287,7 +332,12 @@ export async function drive(slug: string, io: Io, given: Options): Promise<Headl
       EXIT.refused,
       `continue with wl run ${slug}.`,
     )
-  const options = answer === null ? given : { ...given, reply: answer }
+  const options: Options = inUse
+    ? // The words only count in the session that asked for them, whatever client was named since.
+      { ...given, reply: inUse.text, client: undefined, model: undefined }
+    : answer === null
+      ? given
+      : { ...given, reply: answer }
   const repository = readConfig(root)
   const user = readUserConfig(store)
   const preferred = (key: string) => String(repository?.[key] ?? user?.[key] ?? '') || undefined
@@ -327,10 +377,21 @@ export async function drive(slug: string, io: Io, given: Options): Promise<Headl
       ...(warning ? { warning } : {}),
     }
   }
+  if (recovered?.parked) return format(initial, recovered.parked)
   const lookup = () => loadRun(io, slug, USAGE)
   const readyReply = Boolean(options.reply && readyDecision(priorStop))
   if (options.reply) {
-    const problem = replyProblem(run, events, options.reply, initial.work, client, model ?? null)
+    const problem = replyProblem(asked, events, options.reply, initial.work, client, model ?? null)
+    if (problem && inUse) {
+      const refusal = stop(
+        'refused',
+        `The work moved on while your answer was in use, so it was not used again: "${inUse.text}"`,
+        `Continue from the recorded state with wl run ${slug}.`,
+        priorStop?.step,
+      )
+      appendEvent(store, run.id, root, { type: 'headless.stopped', stop: refusal })
+      return format(loadRun(io, slug, USAGE), refusal)
+    }
     if (problem && answer !== null)
       throw new AnswerRefused(problem, EXIT.refused, `continue with wl run ${slug}.`)
     if (problem) return ask(problem)
@@ -343,13 +404,7 @@ export async function drive(slug: string, io: Io, given: Options): Promise<Headl
     !((options.person || grant.points.includes('result')) && feedbackFor(run))
   )
     return format(initial, priorStop)
-  const unlock = lockRepositoryTask(store, root, run.id)
-  if (!unlock)
-    throw new RunBusy(
-      'A controller already holds this run. Check whether it is still running.',
-      EXIT.refused,
-      'ask the person to decide, or to change the policy.',
-    )
+  const unlock = recovered?.unlock ?? holdRun(store, root, run.id)
   const record = (event: Parameters<typeof appendEvent>[3]) =>
     appendEvent(store, run.id, root, event)
   const finish = (outcome: Stop) => {
@@ -358,7 +413,7 @@ export async function drive(slug: string, io: Io, given: Options): Promise<Headl
   }
   try {
     const admit =
-      lockRepositoryTask(store, root, 'headless admission') ??
+      takeRepositoryTask(store, root, 'headless admission') ??
       ask('Another run is being admitted. Try again.')
     if (given.answer !== undefined) record({ type: 'factory.resumed', answer: given.answer })
     try {
@@ -371,7 +426,9 @@ export async function drive(slug: string, io: Io, given: Options): Promise<Headl
     // A session that met a refusal remembers it and tries the same read another way, so a
     // resumed run starts a new session once the person has dealt with the cause.
     let session =
-      last?.session?.client === client && priorStop?.reason !== 'refused' ? last.session : undefined
+      last?.session?.client === client && priorStop?.reason !== 'refused' && (!interrupted || inUse)
+        ? last.session
+        : undefined
     let conversationStep = last?.step
     let correction = false
     let correctedStep: typeof conversationStep
@@ -405,6 +462,7 @@ export async function drive(slug: string, io: Io, given: Options): Promise<Headl
       record({
         type: 'headless.replied',
         id: reply.id,
+        text: reply.text,
         conversation: session,
         ...(fingerprint ? { fingerprint } : {}),
       })
@@ -488,7 +546,24 @@ export async function drive(slug: string, io: Io, given: Options): Promise<Headl
         context = { ...lookup(), work }
       }
       const result = await takeTurn(
-        { adapter, model, session, reply, seconds, step, policy: current, context, correction },
+        {
+          adapter,
+          model,
+          session,
+          reply,
+          seconds,
+          reserved: {
+            tokens: Math.min(
+              current.tokens.run - (usage.current.tokens ?? 0),
+              current.tokens.day - (usage.day.tokens ?? 0),
+            ),
+            seconds,
+          },
+          step,
+          policy: current,
+          context,
+          correction,
+        },
         io,
       )
       conversationStep = step
@@ -640,7 +715,7 @@ export function reportLines(report: HeadlessReport) {
     `${report.slug}: ${report.endpoint}.`,
     ...report.turns.map(
       (turn) =>
-        `- ${turn.step}${turn.corrected ? ', corrected' : ''}: ${turn.recorded.join(', ') || 'no recorded step'} (${turn.seconds}s, ${turn.tokens ?? 'unknown'} output tokens).${turn.denied ? ` The client refused ${turn.denied}.` : ''}`,
+        `- ${turn.step}${turn.corrected ? ', corrected' : ''}${turn.interrupted ? ', interrupted' : ''}: ${turn.recorded.join(', ') || 'no recorded step'} (${turn.seconds}s, ${turn.tokens ?? 'unknown'} output tokens).${turn.denied ? ` The client refused ${turn.denied}.` : ''}`,
     ),
     ...report.decisions.map((decision) => `- ${decisionLine(decision)}`),
     ...(report.pullRequest ? [report.pullRequest] : []),

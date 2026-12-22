@@ -4,6 +4,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import {
   appendFileSync,
   existsSync,
+  linkSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -17,6 +18,7 @@ import type { Config } from '../check/config.js'
 import { eventSchema, eventSchemaName } from '../contracts/events.js'
 import type { Schema } from '../contracts/schema.js'
 import { matches, valid } from '../contracts/validate.js'
+import { ownProcess, type ProcessRecord, processState } from '../shared/processes.js'
 import type { ClientSession, NewEvent, RunEvent } from './events.js'
 
 export interface RepoEntry {
@@ -77,6 +79,12 @@ export function appendEvent(
   return full
 }
 
+/** End a line that a crash cut short. The next event would otherwise join it and be lost too. */
+export function closePartialEvent(store: string, run: string): void {
+  const file = eventsFile(store, run)
+  if (!readFileSync(file, 'utf8').endsWith('\n')) appendFileSync(file, '\n')
+}
+
 export interface InvalidEvent {
   run: string
   line: number
@@ -113,22 +121,71 @@ function lockPath(store: string, root: string, task: string) {
   return join(store, 'locks', key)
 }
 
-/** An exclusive directory prevents two unattended controllers from advancing the same run. */
+interface RepositoryLock {
+  path: string
+  /** `unknown` when the lock has no readable owner, or its owner cannot be told from another. */
+  state: 'held' | 'gone' | 'unknown'
+  owner?: ProcessRecord & { at: string }
+}
+
+/** Who holds a task, or null when nobody does. */
+export function repositoryLock(store: string, root: string, task: string): RepositoryLock | null {
+  const path = lockPath(store, root, task)
+  if (!existsSync(path)) return null
+  let owner: RepositoryLock['owner']
+  try {
+    const { pid, process, at } = JSON.parse(readFileSync(path, 'utf8'))
+    if (Number.isSafeInteger(pid) && pid > 0 && typeof at === 'string')
+      owner = { pid, at, ...(typeof process === 'string' ? { process } : {}) }
+  } catch {
+    // Released a moment ago, or left by a version that recorded no owner.
+    if (!existsSync(path)) return null
+  }
+  if (!owner) return { path, state: 'unknown' }
+  const state = processState(owner)
+  return {
+    path,
+    owner,
+    state: state === 'same' ? 'held' : state === 'unknown' ? 'unknown' : 'gone',
+  }
+}
+
+/**
+ * One file prevents two unattended controllers from advancing the same run. It names its owner
+ * from the moment it exists, because a crash could otherwise leave a lock that says nothing.
+ */
 export function lockRepositoryTask(store: string, root: string, task: string): (() => void) | null {
   const path = lockPath(store, root, task)
   mkdirSync(dirname(path), { recursive: true })
+  const content = `${JSON.stringify({ ...ownProcess(), at: new Date().toISOString(), id: randomBytes(6).toString('hex') })}\n`
+  const pending = `${path}.${randomBytes(6).toString('hex')}`
+  writeFileSync(pending, content)
   try {
-    mkdirSync(path)
+    linkSync(pending, path)
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'EEXIST') return null
     throw error
+  } finally {
+    rmSync(pending)
   }
-  return () => rmSync(path, { recursive: true })
+  return () => {
+    // Only its own lock: another controller may have replaced this one.
+    if (existsSync(path) && readFileSync(path, 'utf8') === content) rmSync(path)
+  }
 }
 
-/** Clear a lock whose holder is known to be gone, so a new controller can take it. */
-export function clearRepositoryTask(store: string, root: string, task: string) {
-  rmSync(lockPath(store, root, task), { recursive: true, force: true })
+/** Take a task that is free or whose owner is gone. A second lock keeps two from replacing it. */
+export function takeRepositoryTask(store: string, root: string, task: string): (() => void) | null {
+  const free = lockRepositoryTask(store, root, task)
+  if (free || repositoryLock(store, root, task)?.state !== 'gone') return free
+  const done = takeRepositoryTask(store, root, `${task} takeover`)
+  if (!done) return null
+  try {
+    if (repositoryLock(store, root, task)?.state === 'gone') rmSync(lockPath(store, root, task))
+    return lockRepositoryTask(store, root, task)
+  } finally {
+    done()
+  }
 }
 
 export function listRunIds(store: string): string[] {

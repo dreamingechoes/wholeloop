@@ -183,6 +183,19 @@
             "required": ["reason", "message", "next"],
             "additionalProperties": false
           },
+          "interrupted": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "step": {
+                "enum": ["plan", "build", "pull request"]
+              }
+            },
+            "required": ["at"],
+            "additionalProperties": false
+          },
           "cost": {
             "type": "object",
             "properties": {

@@ -18,9 +18,10 @@ import { decisionLine } from '../policy/decision.js'
 import { policySummary } from '../policy/policy.js'
 import { conflictingRuns } from '../pr/conflicts.js'
 import { rolloutLine } from '../rollout/state.js'
+import { interruptionLine, withInterruption } from '../run/interruption.js'
 import { count } from '../shared/count.js'
 import { mainRoot } from '../shared/git.js'
-import { factoryStanding } from './factory.js'
+import { factoryStanding, unownedLock } from './factory.js'
 import { leftoverWorktrees, statusLeftoverLine } from './leftover-worktrees.js'
 import { storeRoot } from './location.js'
 import type { Phase, RunState } from './project.js'
@@ -147,7 +148,11 @@ export function describe(
   const headless = run.headless
     ? run.headless.stop
       ? `headless stopped: ${run.headless.stop.message}`
-      : 'headless run in progress'
+      : run.headless.interrupted
+        ? `headless ${interruptionLine(run.headless.interrupted, run.slug)}`
+        : run.headless.lock
+          ? `headless run with a lock that shows no owner: ${unownedLock(run.headless.lock).replace(/\.$/, '')}`
+          : 'headless run in progress'
     : null
   const text = [change, headless, rollout && `rollout ${rollout}`, checkpoint, confirmations]
     .filter(Boolean)
@@ -287,7 +292,10 @@ export const statusCommand: Command = {
     const recorded = listRuns(store, { repo: all ? undefined : (root ?? ''), invalidEvents })
     const conflicting = conflictingRuns(root ?? io.cwd, io.env, recorded)
     const runs = statusRuns(addCheckpointProgress(store, recorded), existsSync).map((run) =>
-      conflicting.has(run.id) ? { ...run, conflicting: true as const } : run,
+      withInterruption(
+        store,
+        conflicting.has(run.id) ? { ...run, conflicting: true as const } : run,
+      ),
     )
     const roots = new Set(root ? [root] : [])
     for (const run of recorded) roots.add(run.repo)
@@ -295,7 +303,7 @@ export const statusCommand: Command = {
       leftoverWorktrees(repo, recorded, io.cwd).map((worktree) => ({ repo, worktree })),
     )
     const policy = root ? policySummary(store, root) : null
-    const factory = root ? factoryStanding(store, root, io.env) : null
+    const factory = root ? factoryStanding(store, root) : null
     const parked = root
       ? escalationsOf(store, openRuns(store, root), io.clock?.now() ?? Date.now()).filter(
           ({ ended }) => !ended,

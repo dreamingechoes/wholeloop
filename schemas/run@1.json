@@ -83,6 +83,9 @@
           "corrected": {
             "const": true
           },
+          "interrupted": {
+            "const": true
+          },
           "session": {
             "type": "object",
             "properties": {
