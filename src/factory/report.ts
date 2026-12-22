@@ -3,6 +3,7 @@ import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import type { factoryReport } from '../contracts/factory.js'
 import type { Value } from '../contracts/schema.js'
+import { modelCosts, modelLine } from '../cost/models.js'
 import { decisionLine } from '../policy/decision.js'
 import { policySummary, projectCosts } from '../policy/policy.js'
 import { endpoint } from '../run/command.js'
@@ -10,6 +11,11 @@ import { interruptionLine, withInterruption } from '../run/interruption.js'
 import { factoryStanding } from '../state/factory.js'
 import { listRuns } from '../state/runs.js'
 import { escalationLines, escalationsOf, watchLines } from './escalation.js'
+
+const spentOn = (turns: Parameters<typeof modelCosts>[0]) => {
+  const models = modelCosts(turns)
+  return models.length ? { models } : {}
+}
 
 export function factoryReportFor(
   root: string,
@@ -36,7 +42,7 @@ export function factoryReportFor(
           decisions: run.policyDecisions ?? [],
           ...(stop ? { stop } : {}),
           ...(interrupted ? { interrupted } : {}),
-          cost: { tokens: output, seconds },
+          cost: { tokens: output, seconds, ...spentOn(run.headless?.turns ?? []) },
           ...(run.trackerComment ? { comment: run.trackerComment } : {}),
         },
       ]
@@ -52,6 +58,7 @@ export function factoryReportFor(
       tokens: items.some(({ cost }) => cost.tokens === null)
         ? null
         : items.reduce((sum, item) => sum + (item.cost.tokens ?? 0), 0),
+      ...spentOn(claimed.flatMap(({ headless }) => headless?.turns ?? [])),
     },
     ...(escalations.length ? { escalations } : {}),
     ...(warning ? { warning } : {}),
@@ -72,6 +79,7 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
       ...watchLines(factory),
       ...items.flatMap((item) => [
         `- ${item.id} ${item.title}: ${item.endpoint} (${item.cost.seconds}s, ${item.cost.tokens ?? 'unknown'} output tokens).`,
+        ...(item.cost.models ? [`  ${modelLine(item.cost.models)}`] : []),
         ...(item.requeuedFrom ? [`  Requeued from: ${item.requeuedFrom.slug}`] : []),
         ...(item.interrupted
           ? [`  Interrupted: ${interruptionLine(item.interrupted, item.slug)}.`]
@@ -92,6 +100,7 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
         ? [`Integration pull request: ${factory.integrationPullRequest}`]
         : []),
       `Total: ${total.seconds}s, ${total.tokens ?? 'unknown'} output tokens.`,
+      ...((total.models?.length ?? 0) > 1 ? [modelLine(total.models ?? [])] : []),
       ...(warning ? [warning] : []),
     ].join('\n'),
   )

@@ -2444,6 +2444,53 @@
                   }
                 ]
               },
+              "steps": {
+                "type": "object",
+                "properties": {
+                  "plan": {
+                    "type": "object",
+                    "properties": {
+                      "client": {
+                        "type": "string"
+                      },
+                      "model": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["client", "model"],
+                    "additionalProperties": false
+                  },
+                  "build": {
+                    "type": "object",
+                    "properties": {
+                      "client": {
+                        "type": "string"
+                      },
+                      "model": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["client", "model"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["plan", "build"],
+                "additionalProperties": false
+              },
               "turns": {
                 "type": "array",
                 "items": {
@@ -2511,6 +2558,19 @@
                       },
                       "required": ["client", "id"],
                       "additionalProperties": false
+                    },
+                    "client": {
+                      "type": "string"
+                    },
+                    "model": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": ["step", "at", "seconds", "tokens", "recorded"],

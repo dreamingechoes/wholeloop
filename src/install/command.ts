@@ -30,6 +30,8 @@ import { restrictionLines } from '../policy/policy.js'
 import { repositoryConflicts, repositoryPreferences, repositoryRules } from '../rules/inventory.js'
 import { conflictLine } from '../rules/order.js'
 import { unreadGuidance, unreadLines } from '../rules/unread.js'
+import { stepSourceLine, stepSources } from '../run/choice-lines.js'
+import { currentChoices } from '../run/clients.js'
 import { repoRoot } from '../shared/git.js'
 import { findOnPath } from '../shared/path-command.js'
 import { leftoverLine, leftoverWorktrees } from '../state/leftover-worktrees.js'
@@ -372,6 +374,21 @@ export const doctorCommand: Command = {
       ok: writable,
       detail: writable ? store : `cannot write ${store}`,
     })
+    // Only a client someone chose is a problem when missing: others may never run headless.
+    let headless: ReturnType<typeof stepSources> = []
+    try {
+      headless = selected ? [] : stepSources(currentChoices(ctx.root, store, io.env))
+    } catch {
+      // A config that cannot be read has its own error elsewhere.
+    }
+    for (const source of headless) {
+      const ready = Object.hasOwn(ADAPTERS, source.client) && findOnPath(source.client, io.env)
+      findings.push({
+        name: `headless ${source.step}`,
+        ok: Boolean(ready) || !/-client in /.test(source.clientFrom),
+        detail: `${stepSourceLine(source)}${ready ? '' : `; ${source.client} is not on your PATH`}`,
+      })
+    }
     const preview = previewFinding(ctx.root, io.env)
     if (preview) findings.push(preview)
     if (ctx.root) findings.push(formatFinding(ctx.root))
@@ -471,6 +488,7 @@ export const doctorCommand: Command = {
         ...(policyRestrictions.length ? { policyRestrictions } : {}),
         ...(proposals.length ? { recipes: proposals } : {}),
         recipeCatalog: catalog,
+        ...(headless.length ? { headless } : {}),
         ...(modules.length ? { clientModules: modules } : {}),
         ...(invalidEvents.length ? { invalidEvents } : {}),
         ...(session && !selected ? { session } : {}),

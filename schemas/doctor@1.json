@@ -189,6 +189,45 @@
         "additionalProperties": false
       }
     },
+    "headless": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "enum": ["plan", "build"]
+          },
+          "client": {
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clientFrom": {
+            "type": "string"
+          },
+          "modelFrom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["step", "client", "model", "clientFrom", "modelFrom"],
+        "additionalProperties": false
+      }
+    },
     "clientModules": {
       "type": "array",
       "items": {

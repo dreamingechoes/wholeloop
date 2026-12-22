@@ -1,6 +1,7 @@
 // Every smoke run owns its own checkout, bare origin and records, so merge can be scripted locally.
 import { execFileSync } from 'node:child_process'
 import { cpSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import { runTurn } from '../../src/shared/headless.js'
@@ -28,6 +29,7 @@ export function prepareFixture(
   client: SmokeClient,
   model?: string,
   compiledCli?: string,
+  buildModel?: string,
 ) {
   const project = join(work, 'project')
   const store = join(work, 'store')
@@ -125,7 +127,7 @@ import(require('node:url').pathToFileURL(process.argv[1]).href).catch((error) =>
   git('init', '--quiet', '--template=', '--initial-branch=main')
   git('init', '--quiet', '--template=', '--bare', '--initial-branch=main', origin)
   git('remote', 'add', 'origin', origin)
-  configureClient(client, project, work, env, model)
+  configureClient(client, project, work, env, model, buildModel)
   wl('install', client, '--scope', client === 'opencode' ? 'user' : 'project')
   // Factory tests exercise queue and policy. The native smoke still detects the package script.
   // The task list is served over HTTP, so a spec can check it against the running change (#411).
@@ -200,12 +202,36 @@ import(require('node:url').pathToFileURL(process.argv[1]).href).catch((error) =>
   }
 }
 
+/**
+ * A model on the person's own hardware is only known through the provider they declared for it.
+ * The isolated configuration gets its address and models, and nothing that could be a credential.
+ */
+function declaredProviders(models: (string | undefined)[]) {
+  const wanted = new Set(models.flatMap((model) => model?.split('/')[0] ?? []))
+  if (!wanted.size) return {}
+  const providers: Record<string, unknown> = {}
+  try {
+    const folder = process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
+    const file = join(folder, 'opencode', 'opencode.json')
+    const { provider = {} } = JSON.parse(readFileSync(file, 'utf8'))
+    for (const id of wanted) {
+      const { npm, name, options, models: known } = provider[id] ?? {}
+      if (known)
+        providers[id] = { npm, name, options: { baseURL: options?.baseURL }, models: known }
+    }
+  } catch {
+    // Without a readable configuration, the client only offers the providers it ships.
+  }
+  return Object.keys(providers).length ? { provider: providers } : {}
+}
+
 function configureClient(
   client: SmokeClient,
   project: string,
   work: string,
   env: NodeJS.ProcessEnv,
   model?: string,
+  buildModel?: string,
 ) {
   if (client === 'claude') {
     mkdirSync(join(project, '.claude'), { recursive: true })
@@ -226,6 +252,7 @@ function configureClient(
   writeFileSync(
     config,
     JSON.stringify({
+      ...declaredProviders([model, buildModel]),
       permissions: [
         { action: 'shell', resource: '*', effect: 'deny' },
         { action: 'shell', resource: 'wl *', effect: 'allow' },

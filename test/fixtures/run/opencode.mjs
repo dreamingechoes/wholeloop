@@ -1,28 +1,42 @@
 #!/usr/bin/env node
 // Emits native records and uses the real CLI so the controller has to observe each recorded step.
+// Called as claude, it speaks that client's formats, so one fixture gives a run two clients.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { appendFileSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
-import { isAbsolute, join, relative } from 'node:path'
+import { appendFileSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { basename, isAbsolute, join, relative } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
+const claude = basename(process.argv[1]) === 'claude'
 const argv = process.argv.slice(2)
 if (argv.includes('--version')) {
   console.log('opencode run fixture')
   process.exit(0)
 }
-const prompt = argv.at(-1)
+const prompt = claude ? argv[argv.indexOf('-p') + 1] : argv.at(-1)
 // A corrected turn repeats the person's answer first, then the rule that was missed.
 const words = prompt?.split('\n\nFrom wl, not the person: ')[0]
+const QUESTION = 'Which character should mark a shortened title?'
 const asks = (body = '') => /fixture question|Ask which text to use/.test(body)
 const step = process.env.WHOLELOOP_HEADLESS_STEP
 const mode = process.env.WL_TEST_RUN_MODE
-const resumed = argv.includes('--session')
-const session = resumed ? argv[argv.indexOf('--session') + 1] : `fixture-${process.pid}-${step}`
-const env = { ...process.env, OPENCODE_SESSION_ID: session }
+const resume = claude ? '--resume' : '--session'
+const resumed = argv.includes(resume)
+const session = resumed ? argv[argv.indexOf(resume) + 1] : `fixture-${process.pid}-${step}`
+const env = {
+  ...process.env,
+  [claude ? 'CLAUDE_CODE_SESSION_ID' : 'OPENCODE_SESSION_ID']: session,
+}
 appendFileSync(
   env.WL_TEST_RUN_LOG,
-  JSON.stringify({ step, prompt, argv, cwd: process.cwd(), config: env.OPENCODE_CONFIG_CONTENT }) +
-    '\n',
+  `${JSON.stringify({
+    step,
+    prompt,
+    argv,
+    cwd: process.cwd(),
+    config: env.OPENCODE_CONFIG_CONTENT,
+    client: claude ? 'claude' : 'opencode',
+    model: argv.includes('--model') ? argv[argv.indexOf('--model') + 1] : null,
+  })}\n`,
 )
 if (step === 'plan' && env.WL_TEST_RUN_WAVE) {
   const count = () =>
@@ -43,32 +57,55 @@ if (mode === 'client') {
   process.exit(1)
 }
 
-const db = new DatabaseSync(env.OPENCODE_DB)
-db.exec(`
+if (claude) {
+  const folder = join(env.CLAUDE_CONFIG_DIR ?? join(env.HOME, '.claude'), 'projects', 'fixture')
+  mkdirSync(folder, { recursive: true })
+  const timestamp = new Date().toISOString()
+  for (const line of [
+    { type: 'user', message: { content: prompt } },
+    {
+      type: 'assistant',
+      message: {
+        id: `reply-${process.pid}`,
+        content: [{ type: 'text', text: 'Ready.' }],
+        usage: { input_tokens: 5, output_tokens: 6 },
+      },
+    },
+  ])
+    appendFileSync(
+      join(folder, `${session}.jsonl`),
+      `${JSON.stringify({ ...line, timestamp, cwd: process.cwd() })}\n`,
+    )
+  console.log(JSON.stringify({ type: 'system', session_id: session }))
+} else record()
+function record() {
+  const db = new DatabaseSync(env.OPENCODE_DB)
+  db.exec(`
 PRAGMA busy_timeout = 3000;
 CREATE TABLE IF NOT EXISTS session_v2 (id TEXT PRIMARY KEY, parent_id TEXT, directory TEXT);
 CREATE TABLE IF NOT EXISTS session_message (
   id TEXT PRIMARY KEY, session_id TEXT, type TEXT, seq INTEGER, time_created INTEGER, data TEXT
 );
 `)
-db.prepare('INSERT OR IGNORE INTO session_v2 VALUES (?, NULL, ?)').run(session, process.cwd())
-const seq = Number(
-  db.prepare('SELECT count(*) AS n FROM session_message WHERE session_id = ?').get(session).n,
-)
-for (const [index, [type, data]] of [
-  ['user', { text: prompt }],
-  ['assistant', { tokens: { input: 5, output: 4 }, content: [{ type: 'text', text: 'Ready.' }] }],
-].entries())
-  db.prepare('INSERT INTO session_message VALUES (?, ?, ?, ?, ?, ?)').run(
-    `${session}-${seq + index}`,
-    session,
-    type,
-    seq + index,
-    Date.now(),
-    JSON.stringify(data),
+  db.prepare('INSERT OR IGNORE INTO session_v2 VALUES (?, NULL, ?)').run(session, process.cwd())
+  const seq = Number(
+    db.prepare('SELECT count(*) AS n FROM session_message WHERE session_id = ?').get(session).n,
   )
-db.close()
-console.log(JSON.stringify({ type: 'step_finish', sessionID: session }))
+  for (const [index, [type, data]] of [
+    ['user', { text: prompt }],
+    ['assistant', { tokens: { input: 5, output: 4 }, content: [{ type: 'text', text: 'Ready.' }] }],
+  ].entries())
+    db.prepare('INSERT INTO session_message VALUES (?, ?, ?, ?, ?, ?)').run(
+      `${session}-${seq + index}`,
+      session,
+      type,
+      seq + index,
+      Date.now(),
+      JSON.stringify(data),
+    )
+  db.close()
+  console.log(JSON.stringify({ type: 'step_finish', sessionID: session }))
+}
 if (
   mode === 'permission' ||
   mode === 'compound' ||
@@ -136,11 +173,11 @@ if (mode === 'refusal') {
   wl('plan', 'check', slug)
   if (asks(run.tracker?.body))
     console.log(
-      JSON.stringify({
-        type: 'text',
-        sessionID: session,
-        part: { type: 'text', text: 'Which character should mark a shortened title?' },
-      }),
+      JSON.stringify(
+        claude
+          ? { type: 'result', session_id: session, result: QUESTION }
+          : { type: 'text', sessionID: session, part: { type: 'text', text: QUESTION } },
+      ),
     )
   if (
     run.tracker &&
@@ -151,8 +188,8 @@ if (mode === 'refusal') {
 } else if (step === 'plan' && resumed && asks(run.tracker?.body)) {
   // An answer to a question becomes part of the spec, so the client needs to edit it.
   const spec = join('.wholeloop', 'work', slug, 'spec.md')
-  const { permissions } = JSON.parse(env.OPENCODE_CONFIG_CONTENT)
-  if (!permissions.some((rule) => rule.action === 'edit' && rule.resource === spec))
+  const { permissions } = JSON.parse(env.OPENCODE_CONFIG_CONTENT ?? '{}')
+  if (!claude && !permissions.some((rule) => rule.action === 'edit' && rule.resource === spec))
     throw new Error('The spec is not editable.')
   writeFileSync(spec, readFileSync(spec, 'utf8').replace('## Goal\n', `## Goal\n${words}\n`))
   wl('plan', 'check', slug)

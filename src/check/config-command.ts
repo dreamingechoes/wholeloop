@@ -21,6 +21,9 @@ import { isMetricBinding } from '../metrics/bindings.js'
 import { branchName } from '../plan/naming.js'
 import { repositoryPreferences } from '../rules/inventory.js'
 import { APPROVAL_DEFAULT, USER_CONFIG } from '../rules/order.js'
+import { resolveChoices } from '../run/choice.js'
+import { stepSourceLine, stepSources } from '../run/choice-lines.js'
+import { fallbackClient } from '../run/clients.js'
 import { repoRoot, validBranchName } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { readUserConfig, writeUserConfig } from '../state/store.js'
@@ -30,6 +33,7 @@ import {
   type Config,
   configuredChecks,
   missingChecks,
+  RUN_SETTINGS,
   readConfig,
   SETTING_KEYS,
   SETTINGS,
@@ -83,7 +87,7 @@ function show(
         ? resolved?.branch
         : setting.key === 'approvals'
           ? resolved?.approvals
-          : ['run-client', 'run-model'].includes(setting.key) &&
+          : RUN_SETTINGS.includes(setting.key) &&
               config?.[setting.key] === undefined &&
               typeof user?.[setting.key] === 'string'
             ? { file: USER_CONFIG, value: String(user[setting.key]) }
@@ -107,6 +111,9 @@ function show(
   )
   // Shown next to the settings, as detected checks are: what a new worktree would run (#158).
   const setup = setupCommand(config, (file) => root !== null && existsSync(join(root, file)))
+  const headless = stepSources(
+    resolveChoices({ repository: config, user, fallback: fallbackClient(io.env) }),
+  )
   if (json) {
     // Consumers of config@1 still see the original metric fields and channel values.
     const metrics = bindings.filter(isMetricBinding)
@@ -119,6 +126,7 @@ function show(
       ...(metrics.length ? { bindings: metrics } : {}),
       ...(integrations.length ? { integrations } : {}),
       ...(unbound.length ? { unbound } : {}),
+      headless,
     })
     return EXIT.ok
   }
@@ -130,6 +138,7 @@ function show(
         ({ key, value, source, sourceFile }) =>
           `  ${key.padEnd(width)}  ${value === '' ? 'unset' : value}${sourceFile ? `  (${sourceFile})` : source === 'default' ? '  (default)' : ''}`,
       ),
+      ...headless.map((source) => `Headless ${source.step}: ${stepSourceLine(source)}.`),
       setup
         ? `Setup for a new worktree: ${setup.command}${setup.source === 'declared' ? '' : `, detected from ${setup.source}`}.`
         : 'Setup for a new worktree: none.',
@@ -255,8 +264,11 @@ async function set(args: string[], io: Io): Promise<number> {
   const root = requireCheckout(io.cwd)
   const repository = current(root)
   const preference = key === 'branch' || key === 'approvals'
-  if (values.user && !preference && key !== 'run-client' && key !== 'run-model')
-    throw usageError('--user is available for branch, approvals, run-client and run-model.', SET)
+  if (values.user && !preference && !RUN_SETTINGS.includes(key))
+    throw usageError(
+      `--user is available for branch, approvals, ${RUN_SETTINGS.slice(0, -1).join(', ')} and ${RUN_SETTINGS.at(-1)}.`,
+      SET,
+    )
   if (preference) {
     const resolved = repositoryPreferences(root, io.env, repository)[key]
     if (

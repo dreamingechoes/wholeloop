@@ -19,7 +19,15 @@ import { integrationPullRequest, prepareIntegration } from './integration.js'
 import { readQueue, type Task, taskBindings } from './queue.js'
 import { factoryReportFor, printFactory } from './report.js'
 import { WATCH, watchFactory } from './watch.js'
-import { advance, awaitsIntegration, cause, type Factory, requireIntake, take } from './work.js'
+import {
+  advance,
+  awaitsIntegration,
+  cause,
+  type Factory,
+  requireIntake,
+  requireNewClients,
+  take,
+} from './work.js'
 
 const START = 'wl factory [--parallel <n>] [--client <id>] [--model <id>] [--json]'
 const REPORT = 'wl factory report [--since <date>] [--json]'
@@ -35,6 +43,7 @@ async function intake(
   options: { client?: string; model?: string; json?: boolean },
 ) {
   requireIntake(root, io, grant)
+  requireNewClients({ root, store, io, options, usage: START }, grant)
   const { release: unlock } = claimFactory(store, root)
   const started = new Date().toISOString()
   const notes: string[] = []

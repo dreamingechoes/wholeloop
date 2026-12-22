@@ -12,7 +12,8 @@ import { startPlan } from '../plan/command.js'
 import { isWorkType, slugProblem, taskSlug } from '../plan/naming.js'
 import { specPath } from '../plan/workspace.js'
 import { ask, type Policy } from '../policy/policy.js'
-import { drive, endpoint } from '../run/command.js'
+import { currentChoices, requireClients } from '../run/clients.js'
+import { drive, endpoint, modelSteps } from '../run/command.js'
 import { AnswerRefused, RunBusy } from '../run/reply.js'
 import { openPlanWorktree } from '../run/workspace.js'
 import type { RunState } from '../state/project.js'
@@ -38,6 +39,19 @@ export interface Factory {
   notes: string[]
   /** The policy and bindings in force now. Throws once intake has to close. */
   authorized(): { current: Policy; comment?: Binding }
+}
+
+/** New work starts only when every client it will need is there. */
+export function requireNewClients(
+  { root, store, io, options, usage }: Pick<Factory, 'root' | 'store' | 'io' | 'options' | 'usage'>,
+  grant: Policy,
+) {
+  requireClients(
+    modelSteps(null, grant.until),
+    currentChoices(root, store, io.env, options),
+    io.env,
+    usage,
+  )
 }
 
 export function requireIntake(root: string, io: Io, grant: Policy) {
@@ -161,6 +175,7 @@ export async function take(
   const { root, store, io, usage, notes } = factory
   let slug: string | undefined
   try {
+    requireNewClients(factory, current)
     const work = workFrom(item, current, root, store, Boolean(earlier))
     slug = work.slug
     const quiet = { ...io, out() {}, err() {} }

@@ -24,7 +24,8 @@ import { projectWorkFiles } from './work-files.js'
 
 interface TurnRequest {
   adapter: ClientAdapter
-  model?: string
+  /** The client's own default without one. */
+  model?: string | null
   session?: ClientSession
   /** An answer to a question may change the spec. An approval may not. */
   reply?: { text: string; id: string; question: boolean }
@@ -171,7 +172,7 @@ export async function takeTurn(
         : []),
     ].join('\n'),
     skills: Object.keys(SKILLS),
-    model,
+    model: model ?? undefined,
     session: session?.id,
     writes,
     reads: [spec, ...(tracker ? [tracker] : []), ...(feedback ? [feedback] : [])],
@@ -246,6 +247,8 @@ export async function takeTurn(
     ...(denied ? { denied: shortened(denied, 300) } : {}),
     ...(correction ? { corrected: true as const } : {}),
     ...(entry ? { session: entry } : {}),
+    client: adapter.id,
+    model: model ?? null,
   }
   return {
     report,

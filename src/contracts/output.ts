@@ -4,7 +4,7 @@
 import { checkpoints, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
 import { answerReport, escalation, factoryReport, factoryState } from './factory.js'
-import { headlessReport, headlessState, headlessStop } from './headless.js'
+import { headlessReport, headlessState, headlessStop, modelCost, stepSource } from './headless.js'
 import { integrationBinding, recipeProposal, recipeSource } from './integrations.js'
 import { metricBinding, metricReport, toolMetricReport } from './metrics.js'
 import {
@@ -126,6 +126,8 @@ const costReport = object({
     }),
   ),
   total: costTotal,
+  /** What each client and model spent in the headless turns. */
+  models: optional(array(modelCost)),
   dropped: optional(object({ reason: string })),
   between: object({ turns: number, outputTokens: number }),
 })
@@ -328,6 +330,7 @@ export const outputSchemas = {
       bindings: optional(array(metricBinding)),
       integrations: optional(array(integrationBinding)),
       unbound: optional(strings),
+      headless: optional(array(stepSource)),
     }),
     object({ file: string, checks: array(check) }),
   ),
@@ -347,7 +350,10 @@ export const outputSchemas = {
     appStart: optional(string),
   }),
   'wholeloop/confirm@1': object({ ...run, confirmation: personCheck }),
-  'wholeloop/cost@1': union(costReport, object({ runs: array(costReport), total: costTotal })),
+  'wholeloop/cost@1': union(
+    costReport,
+    object({ runs: array(costReport), total: costTotal, models: optional(array(modelCost)) }),
+  ),
   'wholeloop/discover-check@1': object({
     ...run,
     next: string,
@@ -382,6 +388,7 @@ export const outputSchemas = {
     conflicts: optional(array(ruleConflict)),
     recipes: optional(array(recipeProposal)),
     recipeCatalog: optional(array(recipeSource)),
+    headless: optional(array(stepSource)),
     clientModules: optional(
       array(object({ id: string, source: string, loaded: boolean, findings: array(finding) })),
     ),

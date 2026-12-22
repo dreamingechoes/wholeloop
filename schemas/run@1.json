@@ -31,6 +31,53 @@
         }
       ]
     },
+    "steps": {
+      "type": "object",
+      "properties": {
+        "plan": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": ["client", "model"],
+          "additionalProperties": false
+        },
+        "build": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": ["client", "model"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["plan", "build"],
+      "additionalProperties": false
+    },
     "turns": {
       "type": "array",
       "items": {
@@ -98,9 +145,67 @@
             },
             "required": ["client", "id"],
             "additionalProperties": false
+          },
+          "client": {
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": ["step", "at", "seconds", "tokens", "recorded"],
+        "additionalProperties": false
+      }
+    },
+    "models": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "client": {
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "enum": ["plan", "build", "pull request"]
+            }
+          },
+          "turns": {
+            "type": "number"
+          },
+          "tokens": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seconds": {
+            "type": "number"
+          }
+        },
+        "required": ["client", "model", "steps", "turns", "tokens", "seconds"],
         "additionalProperties": false
       }
     },

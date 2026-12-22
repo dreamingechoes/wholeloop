@@ -43,6 +43,7 @@ import {
   type Factory,
   finishComment,
   requireIntake,
+  requireNewClients,
   type Share,
   spentSince,
   take,
@@ -79,6 +80,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
   const clock = io.clock ?? systemClock
   const every = interval * 60_000
   requireIntake(root, io, grant)
+  requireNewClients({ root, store, io, options, usage: WATCH }, grant)
   const pinned = taskBindings(root, store).fingerprint
   if (!pinned || grant.queue !== pinned)
     return ask(

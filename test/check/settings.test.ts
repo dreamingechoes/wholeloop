@@ -40,7 +40,7 @@ describe('withSetting', () => {
     [
       'colour',
       'blue',
-      'Unknown setting colour. The settings are approvals, branch, verify, limit, research-budget, plan-budget, prd-budget, chain, checkpoints, site, preview-header, run-client, run-model, worktrees, setup, format, worktree-links, test-paths, host, app-start, app-ready, app-timeout, test-sensitivity.',
+      'Unknown setting colour. The settings are approvals, branch, verify, limit, research-budget, plan-budget, prd-budget, chain, checkpoints, site, preview-header, run-client, run-model, plan-client, plan-model, build-client, build-model, worktrees, setup, format, worktree-links, test-paths, host, app-start, app-ready, app-timeout, test-sensitivity.',
     ],
   ])('refuses %s %s', (key, value, problem) => {
     expect(withSetting(null, key, value)).toEqual({ problem })
@@ -73,6 +73,10 @@ describe('wl config set and show', () => {
         '  preview-header    none  (default)',
         '  run-client        unset  (default)',
         '  run-model         unset  (default)',
+        '  plan-client       unset  (default)',
+        '  plan-model        unset  (default)',
+        '  build-client      unset  (default)',
+        '  build-model       unset  (default)',
         '  worktrees         on  (default)',
         '  setup             detect  (default)',
         '  format            detect  (default)',
@@ -83,6 +87,8 @@ describe('wl config set and show', () => {
         '  app-ready         /  (default)',
         '  app-timeout       60  (default)',
         '  test-sensitivity  required  (default)',
+        'Headless plan: claude with its default model (the default client).',
+        'Headless build: claude with its default model (the default client).',
         'Setup for a new worktree: none.',
         'Checks: detected from the project; declare them with wl config add-check.',
         'Bindings:',
@@ -114,6 +120,10 @@ describe('wl config set and show', () => {
       { key: 'preview-header', value: 'none', source: 'default' },
       { key: 'run-client', value: '', source: 'default' },
       { key: 'run-model', value: '', source: 'default' },
+      { key: 'plan-client', value: '', source: 'default' },
+      { key: 'plan-model', value: '', source: 'default' },
+      { key: 'build-client', value: '', source: 'default' },
+      { key: 'build-model', value: '', source: 'default' },
       { key: 'worktrees', value: 'on', source: 'default' },
       { key: 'setup', value: 'detect', source: 'default' },
       { key: 'format', value: 'detect', source: 'default' },
@@ -140,7 +150,7 @@ describe('wl config set and show', () => {
     const [problem, next] = out.stderr.join('').split('\n')
     expect(problem).toBe('approvals must be one of spec-and-result, spec, none.')
     expect(next).toBe(
-      'Next: run it as wl config set <approvals|branch|verify|limit|research-budget|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|worktrees|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user] [--json], where approvals is one of spec-and-result, spec, none; branch is a pattern with {slug}, and optionally {type} and {issue}; verify is one of criteria, standard, thorough; limit is a whole number of attempts, 1 or more; research-budget is the output tokens a researched brief may spend, such as 30000 or 30k; plan-budget is the output tokens a plan may spend, questions included, such as 10000 or 10k; prd-budget is the output tokens a PRD may spend, such as 25000 or 25k; chain is one of on, off; checkpoints is the post-release observation days, such as D+7, D+30, or none; site is the production HTTP or HTTPS origin for rehearsing Success checks; preview-header is none, or "<Header-Name>:<ENV_VAR>": a header rehearsals send to a protected preview, its value read from that variable; run-client is the installed client to use for headless runs; run-model is the model to use for headless runs; worktrees is one of on, off; setup is detect, none, or the command that installs what the checks need in a new worktree; format is detect, none, or the command that formats the files before wl check --for runs the checks; worktree-links is none, or the ignored paths to link into a new worktree, separated by spaces; test-paths is comma-separated repository-relative test file glob patterns; host is github or gitlab, overriding the origin remote; app-start is the command that serves the app on $PORT for app criteria, such as "npm run dev"; app-ready is what answers once the app is ready: paths, or loopback URLs for other services, separated by spaces; app-timeout is the seconds to wait for app-ready, 1 to 600; test-sensitivity is one of required, reported, off',
+      'Next: run it as wl config set <approvals|branch|verify|limit|research-budget|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|worktrees|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user] [--json], where approvals is one of spec-and-result, spec, none; branch is a pattern with {slug}, and optionally {type} and {issue}; verify is one of criteria, standard, thorough; limit is a whole number of attempts, 1 or more; research-budget is the output tokens a researched brief may spend, such as 30000 or 30k; plan-budget is the output tokens a plan may spend, questions included, such as 10000 or 10k; prd-budget is the output tokens a PRD may spend, such as 25000 or 25k; chain is one of on, off; checkpoints is the post-release observation days, such as D+7, D+30, or none; site is the production HTTP or HTTPS origin for rehearsing Success checks; preview-header is none, or "<Header-Name>:<ENV_VAR>": a header rehearsals send to a protected preview, its value read from that variable; run-client is the installed client to use for headless runs; run-model is the model to use for headless runs; plan-client is the installed client to use for the plan step of headless runs; plan-model is the model to use for the plan step of headless runs; build-client is the installed client to use for the build step of headless runs; build-model is the model to use for the build step of headless runs; worktrees is one of on, off; setup is detect, none, or the command that installs what the checks need in a new worktree; format is detect, none, or the command that formats the files before wl check --for runs the checks; worktree-links is none, or the ignored paths to link into a new worktree, separated by spaces; test-paths is comma-separated repository-relative test file glob patterns; host is github or gitlab, overriding the origin remote; app-start is the command that serves the app on $PORT for app criteria, such as "npm run dev"; app-ready is what answers once the app is ready: paths, or loopback URLs for other services, separated by spaces; app-timeout is the seconds to wait for app-ready, 1 to 600; test-sensitivity is one of required, reported, off',
     )
   })
 

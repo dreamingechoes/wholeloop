@@ -271,6 +271,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           started: event.at,
           client: event.client,
           model: event.model,
+          ...(event.steps ? { steps: event.steps } : {}),
           turns: state.headless?.turns ?? [],
         }
         break
@@ -281,7 +282,13 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         if (state.headless) state.headless.interrupted = event.interruption
         break
       case 'headless.turn':
-        state.headless?.turns.push({ ...event.turn })
+        // Older turns did not say what they ran with, but the run around them did.
+        state.headless?.turns.push({
+          ...event.turn,
+          ...(event.turn.client || !event.turn.session
+            ? {}
+            : { client: event.turn.session.client, model: state.headless.model }),
+        })
         delete state.headless?.current
         break
       case 'headless.stopped': {

@@ -6,6 +6,7 @@ import { once } from 'node:events'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { JsonOutput } from '../../src/contracts/output.js'
+import { modelLine } from '../../src/cost/models.js'
 import { recordAnswer } from '../../src/factory/answer.js'
 import { standing } from '../../src/factory/escalation.js'
 import { listRuns } from '../../src/state/runs.js'
@@ -194,6 +195,26 @@ export async function watchQueue(
   return { shell, actions, meantime }
 }
 
+/**
+ * How the factory and run commands of the smoke choose their models. A second model for the build
+ * goes through the settings, as a person would set it, because the flags cover every step.
+ */
+export async function modelArgs(
+  fixture: Pick<Fixture, 'scripted'>,
+  client: string,
+  model?: string,
+  buildModel?: string,
+) {
+  if (!buildModel) return ['--client', client, ...(model ? ['--model', model] : [])]
+  for (const [key, value] of [
+    ['run-client', client],
+    ['plan-model', model],
+    ['build-model', buildModel],
+  ])
+    if (key && value) await fixture.scripted('config', 'set', key, value, '--user')
+  return []
+}
+
 export async function factorySmoke(
   fixture: Fixture,
   client: string,
@@ -201,6 +222,7 @@ export async function factorySmoke(
   steps: Step[],
   /** Minutes between passes. Without it, the factory makes its single pass. */
   interval?: number,
+  buildModel?: string,
 ) {
   await configureFactory(fixture, interval ? [OPEN_QUESTION, QUEUE[0]] : QUEUE)
   await fixture.scripted(
@@ -220,7 +242,7 @@ export async function factorySmoke(
     'titles.js,titles.test.js',
   )
   const base = fixture.head()
-  const args = ['--client', client, ...(model ? ['--model', model] : []), '--json']
+  const args = [...(await modelArgs(fixture, client, model, buildModel)), '--json']
   const killed = interval ? await killWatch(fixture, args, interval) : []
   const { shell, actions, meantime } = interval
     ? await watchQueue(fixture, args, interval)
@@ -247,11 +269,13 @@ export async function factorySmoke(
       ),
       ...report.items.flatMap((item) => [
         `Item ${item.id}: ${item.endpoint} (${item.cost.seconds}s, ${item.cost.tokens ?? 'unknown'} output tokens).`,
+        ...(item.cost.models ? [modelLine(item.cost.models)] : []),
         ...(item.pullRequest ? [`Pull request: ${item.pullRequest}`] : []),
         ...item.decisions.map((record) => `${record.point}: ${record.evidence}`),
         ...(item.stop ? [`${item.stop.message}\nNext: ${item.stop.next}`] : []),
       ]),
       `Total from wl factory report: ${report.total.seconds}s, ${report.total.tokens ?? 'unknown'} output tokens.`,
+      ...(report.total.models ? [modelLine(report.total.models)] : []),
       ...(report.factory.notes ?? []),
       report.factory.message ?? '',
     ].filter(Boolean),
