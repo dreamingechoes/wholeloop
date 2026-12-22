@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { configureFactory, QUEUE } from '../../measure/smoke/factory.js'
 import { reportLines } from '../../src/run/command.js'
-import { correctable } from '../../src/run/correction.js'
+import { correctable, strayRead } from '../../src/run/correction.js'
 import { findRun } from '../../src/state/runs.js'
 import { readRun } from '../../src/state/store.js'
 import { watchFixture } from '../factory/watch-fixture.js'
@@ -48,6 +48,74 @@ it.each([
 ])('stops at %s', (command) => {
   expect(correctable(command)).toBe(false)
 })
+
+it.each([
+  ['/project/.wholeloop/work/tidy/spec.md', true],
+  ['/project/titles.js', true],
+  ['../../work/tidy/spec.md', true],
+  ['../other/titles.js', true],
+  ['/project', true],
+  ['titles.js', false],
+  ['/project/.wholeloop/worktrees/tidy/titles.js', false],
+  ['/project-two/titles.js', false],
+  ['/elsewhere/titles.js', false],
+  ['../../../../elsewhere', false],
+])('knows whether %s is a file of the main checkout', (path, stray) => {
+  const place = { root: '/project', work: '/project/.wholeloop/worktrees/tidy' }
+  expect(strayRead(path, place)).toBe(stray)
+})
+
+const built = ['policy', 'grant', '--points', 'spec', '--until', 'built', '--hours', '0.1']
+
+it('explains a read of the main checkout once in each step, and the step goes on', async () => {
+  const f = watchFixture()
+  await configureFactory(f, [firstTask])
+  await f.scripted(...built)
+  Object.assign(f.env, {
+    WL_TEST_RUN_MODE: 'compound-once',
+    WL_TEST_RUN_DENIED_FILE: `read ${f.project}/.wholeloop/work/<slug>/spec.md`,
+  })
+  const { report } = await f.watch([f.stop])
+  expect(report.items).toEqual([expect.objectContaining({ id: '31', endpoint: 'built' })])
+  const { slug, headless } = f.runFor('31')
+  const denied = `read .wholeloop/work/${slug}/spec.md`
+  expect(headless?.turns).toMatchObject([
+    { step: 'plan', refused: true, denied },
+    { step: 'plan', corrected: true },
+    { step: 'build', refused: true, denied },
+    { step: 'build', corrected: true },
+  ])
+  const turns = turnsIn(f.log)
+  for (const { prompt } of turns) {
+    expect(prompt).toContain('The repository is checked out in the current directory')
+    expect(prompt).not.toMatch(/(?:^|\s)\/(?!\/)\w/m)
+  }
+  expect(turns[3]?.prompt).toContain(`the spec is at .wholeloop/work/${slug}/spec.md`)
+  // The main checkout stays closed to the step.
+  expect(turns[1]?.config).toBe(turns[0]?.config)
+  expect(turns[3]?.config).toBe(turns[2]?.config)
+}, 20_000)
+
+it.each([
+  ['compound', 'read <root>/titles.js', 2, 'a second command after one correction: read titles.js'],
+  ['compound', 'edit <root>/titles.js', 1, 'client refused edit titles.js'],
+  ['compound', 'read /etc/hosts', 1, 'client refused read '],
+])(
+  'stops a %s turn refused on %s after %i turn(s) of files',
+  async (mode, file, count, message) => {
+    const f = await fixture()
+    await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.01'])
+    const { result } = await f.invoke(idea, {
+      WL_TEST_RUN_MODE: mode,
+      WL_TEST_RUN_DENIED_FILE: file.replace('<root>', f.root),
+    })
+    expect(result.stop).toMatchObject({
+      reason: 'refused',
+      message: expect.stringContaining(message),
+    })
+    expect(turnsIn(f.log)).toHaveLength(count)
+  },
+)
 
 it('gives a refused inspection one corrected turn with the same permissions', async () => {
   const f = await fixture()

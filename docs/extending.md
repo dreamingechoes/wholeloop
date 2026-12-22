@@ -318,7 +318,12 @@ export interface AdapterContext {
 
 export interface HeadlessTrace {
   session?: string
-  commands: { command: string; refused: boolean }[]
+  commands: {
+    command: string
+    refused: boolean
+    /** The file or folder a refused file tool was asked to read, as the client named it. */
+    read?: string
+  }[]
   /** The client's last message, so a question it stopped at can reach the person. */
   message?: string
   error?: string

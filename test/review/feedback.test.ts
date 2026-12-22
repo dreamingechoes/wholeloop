@@ -143,7 +143,13 @@ it('runs the review smoke, then answers reviewer changes and stops for questions
   expect(readRun(f.store, checked.id)).toContainEqual(
     expect.objectContaining({ type: 'build.committed', feedback: ['inline:101'] }),
   )
-  expect(readFileSync(f.log, 'utf8')).toContain('Address the recorded host feedback')
+  const prompts = readFileSync(f.log, 'utf8')
+    .split('\n')
+    .filter((line) => line.startsWith('{"step":"build"'))
+    .map((line) => JSON.parse(line).prompt as string)
+  expect(prompts.at(-1)).toContain('Address the recorded host feedback')
+  expect(prompts.at(-1)).toContain('The repository is checked out in the current directory')
+  expect(prompts.at(-1)).not.toContain(f.project)
   writeFileSync(
     file,
     JSON.stringify({

@@ -1,5 +1,5 @@
 // Take one native turn and measure what the client recorded in that turn through the cost reader.
-import { lstatSync, writeFileSync } from 'node:fs'
+import { lstatSync, realpathSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import type { RunContext } from '../build/context.js'
@@ -17,7 +17,7 @@ import { runTurn } from '../shared/headless.js'
 import { processStart } from '../shared/processes.js'
 import type { ClientSession, NewEvent } from '../state/events.js'
 import { appendEvent, readRun } from '../state/store.js'
-import { correctable, correctionText } from './correction.js'
+import { type Correction, correctable, correctionText, strayRead } from './correction.js'
 import { type HeadlessStep, stepLimits, withoutSessions } from './guard.js'
 import { DELIVERED } from './interruption.js'
 import { turnEntries, usedTokens } from './turn-usage.js'
@@ -34,7 +34,7 @@ interface TurnRequest {
   /** What the turn may spend. It counts as spent when the turn cannot be measured. */
   reserved: { tokens: number; seconds: number }
   /** The refused turn's instructions, or the person's answer, are repeated with the rule. */
-  correction?: boolean
+  correction?: Correction
   step: Exclude<HeadlessStep, 'pull request'>
   policy: Policy
   context: RunContext
@@ -127,6 +127,7 @@ export async function takeTurn(
         ].join('\n')
       : [
           adapter.invoke('wl-build', run.slug),
+          CHECKOUT,
           `Read the approved spec at ${relative(work, spec)} in the current checkout.`,
           'Complete this build only. Stop after the checked commit or if the person is needed.',
           // The client allows only wl calls here; the skill's advice to run criteria by hand is for a person's session.
@@ -169,7 +170,9 @@ export async function takeTurn(
       reply?.text ?? instruction,
       ...(correction
         ? // The person's words come first and stay apart, so the rule is not read as part of them.
-          [`${reply ? '\nFrom wl, not the person: ' : ''}${correctionText(relative(work, spec))}`]
+          [
+            `${reply ? '\nFrom wl, not the person: ' : ''}${correctionText(correction, relative(work, spec))}`,
+          ]
         : []),
     ].join('\n'),
     skills: Object.keys(SKILLS),
@@ -227,9 +230,19 @@ export async function takeTurn(
   const tokens = measured
     ? measure(inTurn, { from: started, to: ended + 1 }).tokens.output
     : inTurn && reserved.tokens
-  const refused = observed.commands.filter((entry) => entry.refused).map(({ command }) => command)
+  // A client can name a path before or after resolving its links.
+  const places = [context, { root: realpathSync(root), work: realpathSync(work) }]
+  const refused = observed.commands
+    .filter((entry) => entry.refused)
+    .map(({ command, read }) => ({
+      command,
+      correction: (read && places.some((place) => strayRead(read, place))
+        ? 'read'
+        : correctable(command) && 'command') as Correction | false,
+    }))
   // Calls sent together are refused together. One that needs a person decides for all of them.
-  const denied = refused.find((command) => !correctable(command)) ?? refused[0]
+  const deciding = refused.find(({ correction }) => !correction) ?? refused[0]
+  const denied = deciding?.command
   const delivered = records.some(({ type }) => DELIVERED[step].includes(type))
   const report: Value<typeof headlessTurn> = {
     step,
@@ -256,5 +269,6 @@ export async function takeTurn(
 
     refusal: records.find(({ type }) => type === 'headless.refused'),
     denied,
+    correction: deciding?.correction || undefined,
   }
 }

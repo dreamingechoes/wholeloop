@@ -66,7 +66,8 @@ Only plain `wl` commands run in a headless turn. When the client refuses a chain
 turn that repeats the instructions with that rule. If the refused turn was using your answer,
 the next one receives it again, as long as the step you answered has not changed. The client's
 permissions stay the same, both turns count towards the limits, and the report shows the
-refused command and the corrected turn. A second refusal in the same step stops the run. So
+refused command and the corrected turn. The same happens when a step tries to read a file of the
+main checkout: its own checkout has the spec and the source, and the turn is told so. A second refusal in the same step stops the run. So
 does any other refused command, such as `git push`, and any refusal by `wl` itself.
 
 The grant and show reports name repository approval rules that narrow a grant, and the practical endpoint. Repository settings take precedence over personal settings. A ready endpoint requires a clear recorded review. If a checked draft has an open `wl policy review <slug> --finding "<finding>"`, resume with `wl run <slug>` to rework the same branch within the remaining policy attempts.
