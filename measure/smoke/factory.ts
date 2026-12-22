@@ -4,7 +4,9 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { ADAPTERS } from '../../adapters/index.js'
 import type { JsonOutput } from '../../src/contracts/output.js'
 import { modelLine } from '../../src/cost/models.js'
 import { recordAnswer } from '../../src/factory/answer.js'
@@ -103,8 +105,17 @@ export async function killWatch(fixture: Fixture, args: string[], interval: numb
       ({ tracker }) => tracker?.id === String(QUEUE[0].number),
     )
     const events = run?.headless?.current?.step === 'build' ? readRun(fixture.store, run.id) : []
-    // Its session is known, so the client is at work and what it has used can be measured.
-    return events.at(-1)?.type === 'headless.conversation' ? run : undefined
+    const last = events.at(-1)
+    if (last?.type !== 'headless.conversation') return undefined
+    // Without a first answer on record, the recovery counts all the turn was allowed. A model can
+    // take a while to give one, so the client's own record says when there is something to measure.
+    const { client, id } = last.conversation
+    const entries = ADAPTERS[client]?.readSession?.(id, {
+      home: fixture.env.HOME || homedir(),
+      env: fixture.env,
+      root: fixture.project,
+    })
+    return entries?.some(({ usage }) => usage) ? run : undefined
   }
   try {
     while (watch.exitCode === null && Date.now() < until) {
