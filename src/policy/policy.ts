@@ -76,7 +76,10 @@ export function projectCosts(
       const turnOutput = turns.reduce((sum, { tokens }) => sum + (tokens ?? 0), 0)
       const output = turns.some(({ tokens }) => tokens === null)
         ? null
-        : measuredOutput === null && log.some(({ session }) => session)
+        : // The step's session is known to hold no usage, and the turn already counts all it had.
+          measuredOutput === null &&
+            log.some(({ session }) => session) &&
+            !turns.some(({ allowance }) => allowance)
           ? null
           : Math.max(measuredOutput ?? 0, turnOutput)
       const turnSeconds = turns.reduce((sum, { seconds }) => sum + seconds, 0)

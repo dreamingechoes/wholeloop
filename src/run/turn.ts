@@ -20,6 +20,7 @@ import { appendEvent, readRun } from '../state/store.js'
 import { correctable, correctionText } from './correction.js'
 import { type HeadlessStep, stepLimits, withoutSessions } from './guard.js'
 import { DELIVERED } from './interruption.js'
+import { turnEntries, usedTokens } from './turn-usage.js'
 import { projectWorkFiles } from './work-files.js'
 
 interface TurnRequest {
@@ -30,7 +31,7 @@ interface TurnRequest {
   /** An answer to a question may change the spec. An approval may not. */
   reply?: { text: string; id: string; question: boolean }
   seconds: number
-  /** What the turn may spend. It counts as spent when a dead turn cannot be measured. */
+  /** What the turn may spend. It counts as spent when the turn cannot be measured. */
   reserved: { tokens: number; seconds: number }
   /** The refused turn's instructions, or the person's answer, are repeated with the rule. */
   correction?: boolean
@@ -220,18 +221,12 @@ export async function takeTurn(
   const ended = Date.now()
   const records = readRun(store, run.id).slice(before.length)
   const entry = native ? { client: adapter.id, id: native } : undefined
-  const entries = native
-    ? adapter.readSession?.(native, {
-        home: env.HOME || homedir(),
-        cwd: work,
-        root,
-        env,
-      })
-    : null
-  const inTurn = entries?.filter(({ at }) => Date.parse(at) >= started && Date.parse(at) <= ended)
-  const tokens = inTurn?.some(({ usage }) => usage)
+  const inTurn = await turnEntries(adapter, native, clientContext, { from: started, to: ended })
+  const measured = inTurn && usedTokens(inTurn)
+  // Counting nothing would let the policy be exceeded unseen, so the turn counts all it had.
+  const tokens = measured
     ? measure(inTurn, { from: started, to: ended + 1 }).tokens.output
-    : null
+    : inTurn && reserved.tokens
   const refused = observed.commands.filter((entry) => entry.refused).map(({ command }) => command)
   // Calls sent together are refused together. One that needs a person decides for all of them.
   const denied = refused.find((command) => !correctable(command)) ?? refused[0]
@@ -241,6 +236,7 @@ export async function takeTurn(
     at: new Date(started).toISOString(),
     seconds: Math.max(1, Math.ceil((ended - started) / 1000)),
     tokens,
+    ...(inTurn && !measured ? { allowance: true as const } : {}),
     inputTokens: inTurn?.find(({ role, usage }) => role === 'agent' && usage)?.usage?.input ?? null,
     recorded: records.filter(({ type }) => !type.startsWith('headless.')).map(({ type }) => type),
     ...(observed.message && !delivered ? { message: shortened(observed.message) } : {}),

@@ -32,6 +32,8 @@ export const headlessTurn = object({
   at: string,
   seconds: number,
   tokens: nullable(number),
+  /** The client recorded no usage for the turn, so tokens is all it was allowed to use. */
+  allowance: optional(literal(true)),
   inputTokens: optional(nullable(number)),
   recorded: strings,
   /** The client's last message in a turn that did not finish its step, such as a question. */
