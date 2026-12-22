@@ -42,7 +42,7 @@ import {
 } from '../state/store.js'
 import { choiceName, choicesFor, type ModelStep } from './choice.js'
 import { clientAdapter, currentChoices, requireClients } from './clients.js'
-import { correctable } from './correction.js'
+import type { Correction } from './correction.js'
 import { type HeadlessStep, isOwnTerminal, ownTerminal } from './guard.js'
 import { answerInUse, openAttempt } from './interruption.js'
 import { limitDetails } from './limit.js'
@@ -427,7 +427,7 @@ async function control(
         ? last.session
         : undefined
     let conversationStep = last?.step
-    let correction = false
+    let correction: Correction | undefined
     let correctedStep: typeof conversationStep
     let reply: { id: string; text: string; question: boolean } | undefined
     if (readyReply && run.committedTree) {
@@ -579,7 +579,7 @@ async function control(
       session = result.report.session ?? session
       const answered = reply
       reply = undefined
-      correction = false
+      correction = undefined
       if (result.refusal?.type === 'headless.refused') {
         const decisionRefusal =
           /(?:requires the person's approval at (?:spec|result)|policy does not cover (?:spec|result)|no verified reply for the current|spec still has open questions|spec does not preserve the tracker item|spec did not start from a tracker item|checked tree needs a recorded review)/.test(
@@ -592,13 +592,13 @@ async function control(
         }
         return finish(stop('refused', result.refusal.message, result.refusal.next, step))
       }
-      if (result.denied && correctable(result.denied) && !result.changedCheckout) {
+      if (result.correction && !result.changedCheckout) {
         if (correctedStep === step)
           return finish(
             stop(
               'refused',
               `The client refused a second command after one correction: ${result.denied}.`,
-              'Only plain wl commands run in this step. Resume to try again in a new session.',
+              `${result.correction === 'read' ? 'A step reads only its own checkout.' : 'Only plain wl commands run in this step.'} Resume to try again in a new session.`,
               step,
             ),
           )
@@ -612,7 +612,7 @@ async function control(
               step,
             ),
           )
-        correction = true
+        correction = result.correction
         correctedStep = step
         // A fresh session forgets the refusal, but an answer only means something, and only
         // counts as heard, in the session that asked for it.

@@ -63,12 +63,10 @@ export const headless: HeadlessClient = {
             call.command = refusedCommand(command, context)
           } else {
             const paths = fileCommands(tool.toLowerCase(), input, context)
-            for (const label of command
-              ? [refusedCommand(command, context)]
-              : paths.length
-                ? paths
-                : [tool])
-              report.commands.push({ command: label, refused: true })
+            if (command)
+              report.commands.push({ command: refusedCommand(command, context), refused: true })
+            else
+              report.commands.push(...(paths.length ? paths : [{ command: tool, refused: true }]))
           }
         }
       }

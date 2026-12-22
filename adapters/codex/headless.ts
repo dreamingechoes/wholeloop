@@ -52,8 +52,7 @@ export const headless: HeadlessClient = {
           }
         } else {
           const tool = string(item?.tool) ?? 'tool'
-          for (const command of fileCommands(tool, item?.arguments, context))
-            report.commands.push({ command, refused: true })
+          report.commands.push(...fileCommands(tool, item?.arguments, context))
         }
       }
       if (event.type === 'error' || event.type === 'turn.failed')

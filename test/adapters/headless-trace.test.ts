@@ -22,7 +22,7 @@ it('names the refused Claude file tool and preserves its other native commands',
       ],
     }),
   ).toEqual([
-    { command: 'read references/spec-guide.md', refused: true },
+    { command: 'read references/spec-guide.md', refused: true, read: reference },
     { command: 'edit src/title.ts', refused: true },
     { command: 'cat references/spec-guide.md', refused: true },
   ])
@@ -49,7 +49,7 @@ it('names the refused Codex read command and file-tool paths', () => {
         error: { message: 'Permission denied' },
       },
     }),
-  ).toEqual([{ command: 'read_file references/spec-guide.md', refused: true }])
+  ).toEqual([{ command: 'read_file references/spec-guide.md', refused: true, read: reference }])
   expect(
     command('codex', {
       type: 'item.completed',
@@ -74,7 +74,7 @@ it.each([
       type: 'tool_use',
       part: { tool: 'read', state: { status: 'error', input, error: 'Permission rejected' } },
     }),
-  ).toEqual([{ command: `read ${label}`, refused: true }])
+  ).toEqual([{ command: `read ${label}`, refused: true, read: Object.values(input)[0] }])
 })
 
 it('does not make a missing file into a permission refusal', () => {

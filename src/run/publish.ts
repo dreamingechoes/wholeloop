@@ -57,5 +57,6 @@ export async function publish(
     changedCheckout: false,
     refusal: records.find(({ type }) => type === 'headless.refused'),
     denied: undefined,
+    correction: undefined,
   }
 }

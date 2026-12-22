@@ -26,11 +26,7 @@ export function tracePath(path: string, context?: HeadlessTraceContext): string 
 }
 
 /** Native file tools use different spellings for paths, including patches with several files. */
-export function fileCommands(
-  tool: string,
-  input: unknown,
-  context?: HeadlessTraceContext,
-): string[] {
+export function fileCommands(tool: string, input: unknown, context?: HeadlessTraceContext) {
   let fields = object(input)
   if (typeof input === 'string') {
     try {
@@ -60,7 +56,11 @@ export function fileCommands(
     /^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm,
   ))
     if (match[1]) paths.push(match[1])
-  return [...new Set(paths.filter(Boolean))].map((path) => `${tool} ${tracePath(path, context)}`)
+  return [...new Set(paths.filter(Boolean))].map((path) => ({
+    command: `${tool} ${tracePath(path, context)}`,
+    refused: true,
+    ...(/^(?:read|read_file|glob|grep|list)$/i.test(tool) ? { read: path } : {}),
+  }))
 }
 
 /** Shell traces still name the command; their absolute path arguments use the same display. */

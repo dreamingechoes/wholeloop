@@ -132,20 +132,25 @@ if (
 ) {
   if (env.WL_TEST_RUN_BEFORE_DENIAL)
     execFileSync('wl', JSON.parse(env.WL_TEST_RUN_BEFORE_DENIAL), { env })
+  // A file tool names its path, where the slug stands for the one in the instructions.
+  const [tool, path] = env.WL_TEST_RUN_DENIED_FILE?.split(' ') ?? ['bash']
+  const own = /\.wholeloop\/work\/([\w-]+)\/spec\.md/.exec(prompt)?.[1]
   console.log(
     JSON.stringify({
       type: 'tool_use',
       sessionID: session,
       part: {
-        tool: 'bash',
+        tool,
         state: {
           status: 'error',
           error: 'Permission denied',
-          input: {
-            command:
-              env.WL_TEST_RUN_DENIED ??
-              (mode === 'permission' ? 'npm test' : 'wl status; wl rules'),
-          },
+          input: path
+            ? { path: path.replace('<slug>', own) }
+            : {
+                command:
+                  env.WL_TEST_RUN_DENIED ??
+                  (mode === 'permission' ? 'npm test' : 'wl status; wl rules'),
+              },
         },
       },
     }),

@@ -95,8 +95,7 @@ export const headless: HeadlessClient = {
       else if (refused) {
         const tool = string(part?.tool) ?? 'tool'
         const paths = fileCommands(tool, state.input, context)
-        for (const label of paths.length ? paths : [tool])
-          report.commands.push({ command: label, refused: true })
+        report.commands.push(...(paths.length ? paths : [{ command: tool, refused: true }]))
       }
       if (event.type === 'error')
         report.error = message(event.error) ?? string(object(event.error)?.name) ?? 'client error'
