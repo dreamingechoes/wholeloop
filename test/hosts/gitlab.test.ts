@@ -1,15 +1,9 @@
 import { execFileSync } from 'node:child_process'
 // A real local Git transport and a fixture glab exercise the complete host boundary.
-import {
-  chmodSync,
-  copyFileSync,
-  existsSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { expect, it } from 'vitest'
+import { writeExecutable } from '../../measure/smoke/executable.js'
 import { configureFactory } from '../../measure/smoke/factory.js'
 import { run } from '../../src/cli/run.js'
 import { hostChoice, hostFor } from '../../src/hosts/index.js'
@@ -28,8 +22,7 @@ function fixture() {
   const bin = tempDir()
   const log = join(bin, 'glab.log')
   const record = join(bin, 'mr.json')
-  copyFileSync('test/fixtures/glab.mjs', join(bin, 'glab'))
-  chmodSync(join(bin, 'glab'), 0o755)
+  writeExecutable(join(bin, 'glab'), readFileSync('test/fixtures/glab.mjs', 'utf8'))
   const env = { GLAB_LOG: log, GLAB_RECORD: record }
   const calls = () =>
     existsSync(log)

@@ -53,6 +53,8 @@ repository's own checks, commit exactly what passed, open a pull request. Read i
   checkout, index, records and local remote, and are restored before each case. Run the CLI
   in-process through `memoryIo` unless the case exercises a native process boundary. Use the
   single-file Node test command for a fixture with one test file, keeping discovery scenarios.
+- Create fixture commands with `writeExecutable`. A new executable costs about 150 ms on its first
+  run on macOS, so fixtures link to one shared copy and find their folder from how they were called.
 - The gate (`npm run check`) should stay under one minute. The total warns locally, and the
   20-second per-file limit fails locally. CI reports timings without enforcing either limit.
   Live measurement is never part of the gate.

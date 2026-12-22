@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { expect, it } from 'vitest'
+import { writeExecutable } from '../../measure/smoke/executable.js'
 import { configureFactory } from '../../measure/smoke/factory.js'
 import { prepareFixture } from '../../measure/smoke/fixture.js'
 import { run } from '../../src/cli/run.js'
@@ -19,7 +20,7 @@ it('pins number, URL and branch reviews, records findings and only posts on expl
     join(process.cwd(), 'dist/wl.mjs'),
   )
   const bin = tempDir()
-  writeFileSync(join(bin, 'ps'), '#!/bin/sh\nprintf "1 login\\n"\n', { mode: 0o755 })
+  writeExecutable(join(bin, 'ps'), '#!/bin/sh\nprintf "1 login\\n"\n')
   f.env.PATH = `${bin}${delimiter}${f.env.PATH}`
   const gh = (...args: string[]) =>
     execFileSync('gh', args, { cwd: f.project, env: f.env, encoding: 'utf8' }).trim()

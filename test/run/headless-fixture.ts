@@ -1,6 +1,7 @@
 // Temporary repositories and a native fixture verify the controller through its ordinary commands.
-import { chmodSync, copyFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { delimiter, dirname, join, resolve } from 'node:path'
+import { writeExecutable } from '../../measure/smoke/executable.js'
 import { run } from '../../src/cli/run.js'
 import { fakeGh, SPEC, titleTests } from '../helpers/flow.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
@@ -32,16 +33,14 @@ function prepareFixture(approvals = 'spec') {
   const bin = join(dir, 'opencode')
   const wl = join(dir, 'wl')
   const log = join(dir, 'turns.jsonl')
-  writeFileSync(join(dir, 'ps'), '#!/bin/sh\nprintf "1 login\\n"\n', { mode: 0o755 })
-  copyFileSync('test/fixtures/run/opencode.mjs', bin)
-  chmodSync(bin, 0o755)
-  writeFileSync(
+  writeExecutable(join(dir, 'ps'), '#!/bin/sh\nprintf "1 login\\n"\n')
+  writeExecutable(bin, readFileSync('test/fixtures/run/opencode.mjs', 'utf8'))
+  writeExecutable(
     wl,
     `#!/usr/bin/env node
 process.argv[1] = ${JSON.stringify(cli)}
 import(require('node:url').pathToFileURL(${JSON.stringify(cli)}).href).catch(error => { console.error(error); process.exitCode = 4 })
 `,
-    { mode: 0o755 },
   )
   const invoke = async (args: string[], extra: NodeJS.ProcessEnv = {}) => {
     const env = isolatedClientEnv()

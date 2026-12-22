@@ -8,6 +8,9 @@ case "${1:-}:${2:-}" in
   pr:list) mode=list ;;
   pr:view) mode=view ;;
   pr:checks) mode=checks ;;
+  api:*/commits/*/check-runs) if [[ -z ${FAKE_GH_DEPLOYMENT:-} ]]; then mode=runs; fi ;;
+  api:*/commits/*/status) if [[ -z ${FAKE_GH_DEPLOYMENT:-} ]]; then mode=statuses; fi ;;
+  api:*/deployments*) if [[ -z ${FAKE_GH_PREVIEW:-} ]]; then mode=deployments; fi ;;
   api:*/pulls/*/comments|api:*/pulls/*/reviews|api:*/issues/*/comments) mode=comments ;;
 esac
 # The JSON log is part of the test evidence. Let the original fixture handle unusual arguments.
@@ -35,5 +38,8 @@ case "$mode" in
     else printf '%s\n' '{"state":"OPEN","title":"x","url":"https://github.com/example/fixture/pull/7","mergedAt":null,"mergeCommit":null}'
     fi ;;
   checks) printf '%s\n' '[]' ;;
+  runs) printf '%s\n' '[{"check_runs":[]}]' ;;
+  statuses) printf '%s\n' '[{"statuses":[]}]' ;;
+  deployments) printf '%s\n' '[[]]' ;;
   comments) printf '%s\n' '[[]]' ;;
 esac

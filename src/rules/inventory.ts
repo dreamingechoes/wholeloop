@@ -2,7 +2,7 @@
 import { homedir } from 'node:os'
 import { join, relative } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
-import { findHook, type HookName } from '../build/hooks.js'
+import { findHook, type HookName, hooksFolder } from '../build/hooks.js'
 import { CONFIG_PATH, type Config, readConfig } from '../check/config.js'
 import { detectSession } from '../cli/session.js'
 import type { repositoryRule } from '../contracts/rules.js'
@@ -112,8 +112,9 @@ export function commitSources(root: string): RepositoryRule[] {
       /^\s*["']?commitlint["']?\s*:/m.test(repositoryFile(root, file) ?? '') ||
       /"commitlint"\s*:\s*\{/.test(repositoryFile(root, file) ?? ''),
   )
+  const folder = hooksFolder(root)
   const hooks = HOOKS.flatMap((name): RepositoryRule[] => {
-    const path = findHook(root, name)
+    const path = findHook(root, name, folder)
     const local = !path || inside(root, path) ? root : mainRoot(root)
     if (!local) return []
     const file = path && inside(local, path) ? relative(local, path) : null

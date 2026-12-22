@@ -1,5 +1,4 @@
 // Use the configured origin identity even when Git rewrites its transport URL to a local mirror.
-import { git } from '../shared/git.js'
 
 export interface RepositoryAddress {
   hostname: string
@@ -25,13 +24,5 @@ export function repositoryAddress(remote: string): RepositoryAddress | null {
     }
   } catch {
     return null
-  }
-}
-
-export function configuredOrigin(root: string): string {
-  try {
-    return git(root, ['config', '--get', 'remote.origin.url'])
-  } catch {
-    return ''
   }
 }

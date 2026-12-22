@@ -3,9 +3,9 @@
 // runs no hooks: without this, a project's pre-commit and commit-msg rules would be skipped.
 import { spawnSync } from 'node:child_process'
 import { accessSync, constants, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { CliError, EXIT } from '../cli/errors.js'
-import { git } from '../shared/git.js'
+import { git, indexFile } from '../shared/git.js'
 import { workingTree } from './tree.js'
 
 export type HookName = 'pre-commit' | 'commit-msg'
@@ -18,9 +18,14 @@ export interface HookSteps {
   message: string
 }
 
-/** The hook git would run, honouring core.hooksPath; null when it is missing or not executable. */
-export function findHook(root: string, name: HookName): string | null {
-  const path = resolve(root, git(root, ['rev-parse', '--git-path', `hooks/${name}`]))
+/** Where git looks for hooks, honouring core.hooksPath. */
+export function hooksFolder(root: string): string {
+  return resolve(root, git(root, ['rev-parse', '--git-path', 'hooks']))
+}
+
+/** The hook git would run; null when it is missing or not executable. */
+export function findHook(root: string, name: HookName, folder = hooksFolder(root)): string | null {
+  const path = join(folder, name)
   try {
     accessSync(path, constants.X_OK)
     return statSync(path).isFile() ? path : null
@@ -92,7 +97,7 @@ export function runCommitHooks(
 }
 
 function runHook(root: string, path: string, args: string[]): { status: number; output: string } {
-  const index = resolve(root, git(root, ['rev-parse', '--git-path', 'index']))
+  const index = indexFile(root)
   const result = spawnSync(path, args, {
     cwd: root,
     encoding: 'utf8',

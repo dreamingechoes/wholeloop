@@ -1,23 +1,15 @@
-import {
-  chmodSync,
-  copyFileSync,
-  existsSync,
-  readFileSync,
-  realpathSync,
-  symlinkSync,
-} from 'node:fs'
+import { existsSync, readFileSync, realpathSync, symlinkSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { standaloneRun } from '../../measure/smoke/autonomy.js'
+import { writeExecutable } from '../../measure/smoke/executable.js'
 import { prepareFixture } from '../../measure/smoke/fixture.js'
 import type { Step } from '../../measure/smoke/run.js'
 import { tempDir } from '../helpers/temp.js'
 
 it('drives the standalone policy scenario through the shared native turns', async () => {
   const bin = tempDir()
-  const client = join(bin, 'opencode')
-  copyFileSync('test/fixtures/run/opencode.mjs', client)
-  chmodSync(client, 0o755)
+  writeExecutable(join(bin, 'opencode'), readFileSync('test/fixtures/run/opencode.mjs', 'utf8'))
   const fixture = prepareFixture(process.cwd(), tempDir(), 'opencode')
   fixture.env.PATH = `${bin}${delimiter}${fixture.env.PATH}`
   fixture.env.WL_TEST_RUN_LOG = join(bin, 'turns')
