@@ -24,8 +24,8 @@ import {
   awaitsIntegration,
   cause,
   type Factory,
+  requireChosenClients,
   requireIntake,
-  requireNewClients,
   take,
 } from './work.js'
 
@@ -43,7 +43,7 @@ async function intake(
   options: { client?: string; model?: string; json?: boolean },
 ) {
   requireIntake(root, io, grant)
-  requireNewClients({ root, store, io, options, usage: START }, grant)
+  requireChosenClients({ root, store, io, options, usage: START }, grant)
   const { release: unlock } = claimFactory(store, root)
   const started = new Date().toISOString()
   const notes: string[] = []
