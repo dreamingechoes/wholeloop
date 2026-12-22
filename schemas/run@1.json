@@ -102,6 +102,9 @@
               }
             ]
           },
+          "allowance": {
+            "const": true
+          },
           "inputTokens": {
             "anyOf": [
               {

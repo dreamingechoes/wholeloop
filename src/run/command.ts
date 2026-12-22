@@ -724,7 +724,7 @@ export function reportLines(report: HeadlessReport) {
     `${report.slug}: ${report.endpoint}.`,
     ...report.turns.map(
       (turn) =>
-        `- ${turn.step}${turn.corrected ? ', corrected' : ''}${turn.interrupted ? ', interrupted' : ''}: ${turn.recorded.join(', ') || 'no recorded step'} (${turn.client ? `${choiceName({ client: turn.client, model: turn.model ?? null })}, ` : ''}${turn.seconds}s, ${turn.tokens ?? 'unknown'} output tokens).${turn.denied ? ` The client refused ${turn.denied}.` : ''}`,
+        `- ${turn.step}${turn.corrected ? ', corrected' : ''}${turn.interrupted ? ', interrupted' : ''}: ${turn.recorded.join(', ') || 'no recorded step'} (${turn.client ? `${choiceName({ client: turn.client, model: turn.model ?? null })}, ` : ''}${turn.seconds}s, ${turn.tokens ?? 'unknown'} output tokens${turn.allowance ? ', all it was allowed, because the client recorded no usage' : ''}).${turn.denied ? ` The client refused ${turn.denied}.` : ''}`,
     ),
     ...(report.models && report.models.length > 1 ? [modelLine(report.models)] : []),
     ...report.decisions.map((decision) => `- ${decisionLine(decision)}`),

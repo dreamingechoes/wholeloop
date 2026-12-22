@@ -101,6 +101,7 @@ function measureTurn(
     tokens: readable
       ? measure(inTurn, { from, to: now + 1 }).tokens.output
       : opened.reserved.tokens,
+    ...(readable ? {} : { allowance: true as const }),
     recorded,
     interrupted: true,
     ...(session ? { session } : {}),

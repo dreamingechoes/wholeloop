@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Emits native records and uses the real CLI so the controller has to observe each recorded step.
 // Called as claude, it speaks that client's formats, so one fixture gives a run two clients.
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { appendFileSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { basename, isAbsolute, join, relative } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -93,7 +93,13 @@ CREATE TABLE IF NOT EXISTS session_message (
   )
   for (const [index, [type, data]] of [
     ['user', { text: prompt }],
-    ['assistant', { tokens: { input: 5, output: 4 }, content: [{ type: 'text', text: 'Ready.' }] }],
+    [
+      'assistant',
+      {
+        ...(env.WL_TEST_RUN_USAGE ? {} : { tokens: { input: 5, output: 4 } }),
+        content: [{ type: 'text', text: 'Ready.' }],
+      },
+    ],
   ].entries())
     db.prepare('INSERT INTO session_message VALUES (?, ?, ?, ?, ?, ?)').run(
       `${session}-${seq + index}`,
@@ -104,6 +110,19 @@ CREATE TABLE IF NOT EXISTS session_message (
       JSON.stringify(data),
     )
   db.close()
+  // A killed client can still have its usage written, by a process outside its group.
+  if (env.WL_TEST_RUN_USAGE === 'late')
+    spawn(
+      process.execPath,
+      [
+        '-e',
+        `setTimeout(() => {
+  const db = new (require('node:sqlite').DatabaseSync)(process.env.OPENCODE_DB)
+  db.exec("UPDATE session_message SET data = json_set(data, '$.tokens', json('{\\"input\\":5,\\"output\\":4}')) WHERE type = 'assistant'")
+}, 500)`,
+      ],
+      { env, detached: true, stdio: 'ignore' },
+    ).unref()
   console.log(JSON.stringify({ type: 'step_finish', sessionID: session }))
 }
 if (

@@ -52,7 +52,9 @@ Each [headless turn](philosophy.md#headless-turn) works on one step. The run rea
 It stops at the endpoint, on a refusal or a question, when a limit is reached, or
 when the client fails or times out. The report lists each step, the recorded
 decisions with their evidence, wall time, first-reply input tokens when recorded, and output tokens. `wl doctor <client>` shows the sample plan prompt and skill sizes and flags obsolete `wl-` skills. Headless skill permissions list the shipped names. `wl status`
-shows the active or stopped [run](philosophy.md#run). An unavailable token cost stops further work.
+shows the active or stopped [run](philosophy.md#run). When the client recorded no usage for a turn, the turn counts all the tokens it was allowed,
+and the report says so. A client whose records `wl` cannot read leaves the cost unavailable, which
+stops further work.
 
 Only the plan and the build use a model. `wl` opens, updates and marks ready the pull request by
 itself, under the same policy and with the same checks, because nothing is left to decide at that
