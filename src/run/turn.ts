@@ -24,7 +24,8 @@ interface TurnRequest {
   adapter: ClientAdapter
   model?: string
   session?: ClientSession
-  reply?: { text: string; id: string }
+  /** An answer to a question may change the spec. An approval may not. */
+  reply?: { text: string; id: string; question: boolean }
   seconds: number
   correction?: boolean
   step: HeadlessStep
@@ -57,6 +58,18 @@ export function planPrompt(
       ? `With no question, use wl plan approve ${slug} --by policy.`
       : 'Stop before approval and ask for the person’s decision.',
   ].join('\n')
+}
+
+const DELIVERED: Record<HeadlessStep, readonly string[]> = {
+  plan: ['plan.approved'],
+  build: ['build.committed'],
+  'pull request': ['pr.opened', 'pr.updated', 'pr.ready'],
+}
+
+// A question comes last, so a long message keeps its end.
+const shortened = (text: string, limit = 1500) => {
+  const trimmed = text.trim()
+  return trimmed.length > limit ? `…${trimmed.slice(1 - limit)}` : trimmed
 }
 
 export async function takeTurn(
@@ -132,7 +145,7 @@ export async function takeTurn(
             'Do only this step and stop when it is recorded.',
           ].join('\n')
   const writes =
-    step === 'plan' && !reply
+    step === 'plan' && (!reply || reply.question)
       ? [spec]
       : step === 'build'
         ? policy.paths.flatMap((path) =>
@@ -202,6 +215,7 @@ export async function takeTurn(
   const tokens = inTurn?.some(({ usage }) => usage)
     ? measure(inTurn, { from: started, to: ended + 1 }).tokens.output
     : null
+  const delivered = records.some(({ type }) => DELIVERED[step].includes(type))
   const report: Value<typeof headlessTurn> = {
     step,
     at: new Date(started).toISOString(),
@@ -209,6 +223,7 @@ export async function takeTurn(
     tokens,
     inputTokens: inTurn?.find(({ role, usage }) => role === 'agent' && usage)?.usage?.input ?? null,
     recorded: records.filter(({ type }) => !type.startsWith('headless.')).map(({ type }) => type),
+    ...(observed.message && !delivered ? { message: shortened(observed.message) } : {}),
     ...(entry ? { session: entry } : {}),
   }
   return {

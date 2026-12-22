@@ -3,7 +3,7 @@
 
 import { checkpoints, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
-import { factoryReport, factoryState } from './factory.js'
+import { answerReport, escalation, factoryReport, factoryState } from './factory.js'
 import { headlessReport, headlessState, headlessStop } from './headless.js'
 import { integrationBinding, recipeProposal, recipeSource } from './integrations.js'
 import { metricBinding, metricReport, toolMetricReport } from './metrics.js'
@@ -729,6 +729,7 @@ export const outputSchemas = {
   }),
   'wholeloop/run@1': headlessReport,
   'wholeloop/factory@1': factoryReport,
+  'wholeloop/answer@1': answerReport,
   'wholeloop/policy@1': object({
     ...policySummaryFields,
     usage: policyUsage,
@@ -756,6 +757,7 @@ export const outputSchemas = {
   'wholeloop/policy-review@1': object({ ...run, review: reviewEvidence }),
   'wholeloop/status@2': object({
     factory: optional(factoryState),
+    parked: optional(array(escalation)),
     policy: optional(policySummary),
     leftoverWorktrees: optional(array(leftoverWorktree)),
     scope: oneOf('all', 'repository'),

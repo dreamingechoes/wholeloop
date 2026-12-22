@@ -97,7 +97,7 @@ export async function main(argv: string[]): Promise<number> {
     }).trim()
     try {
       if (values.factory) {
-        await factorySmoke(fixture, client, model, steps)
+        await factorySmoke(fixture, client, model, steps, 0.25)
         phase = 'draft'
       } else if (values.autonomy) await standaloneRun(fixture, client, model, steps)
       else await smoke(client, fixture, work, steps, model)
@@ -177,7 +177,7 @@ export async function main(argv: string[]): Promise<number> {
         cost,
         stopped,
         values.factory
-          ? 'Reached two draft pull requests.'
+          ? 'Reached two draft pull requests in one watch, one after a scripted answer.'
           : values.autonomy
             ? 'Reached the policy endpoint at a draft pull request.'
             : undefined,

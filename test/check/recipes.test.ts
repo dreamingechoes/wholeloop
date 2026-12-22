@@ -1,7 +1,15 @@
 // Recipe evidence comes from local files and executables, and applying it only writes bindings.
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { createServer } from 'node:http'
 import { delimiter, join } from 'node:path'
 import { expect, it } from 'vitest'
@@ -10,6 +18,7 @@ import { recipeSchema } from '../../src/contracts/integrations.js'
 import { matches } from '../../src/contracts/validate.js'
 import { resolveBindings } from '../../src/integrations/bindings.js'
 import { commandValue } from '../../src/integrations/tool-value.js'
+import { findOnPath } from '../../src/shared/path-command.js'
 import { runCommand } from '../../src/shared/process.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
@@ -69,6 +78,7 @@ it('keeps repository choices, fills the user layer separately and reads explicit
       'tasks.queue',
       'tasks.comment',
       'run.project',
+      'notify.person',
     ],
     bindings: [{ point: 'metric.page-weight', source: 'printf 42' }],
     integrations: [{ point: 'flag.checkout' }],
@@ -99,7 +109,14 @@ it('proposes from native MCP settings, a PATH executable and four manifest forma
   writeFileSync(join(bin, 'docker'), '#!/bin/sh\nexit 99\n', { mode: 0o755 })
   const detected = await invoke('config', 'detect', '--json')
   expect(detected.code, detected.err).toBe(0)
-  const { mcp, cli, dependencies, proposals } = JSON.parse(detected.out)
+  const found = JSON.parse(detected.out)
+  const { mcp, dependencies } = found
+  // Desktop notifiers ship with the machine running the gate. Their own test isolates PATH.
+  const desktop = (name: string) => ['osascript', 'notify-send'].includes(name)
+  const cli = found.cli.filter((name: string) => !desktop(name))
+  const proposals = found.proposals.filter(
+    ({ recipe }: { recipe: string }) => !recipe.startsWith('notify-'),
+  )
   expect(mcp).toEqual(
     ['claude', 'codex', 'opencode'].map((client) => ({ client, server: 'posthog' })),
   )
@@ -120,7 +137,7 @@ it('proposes from native MCP settings, a PATH executable and four manifest forma
     'wl config apply posthog-signups',
   ])
   const doctor = await invoke('doctor', '--json')
-  expect(JSON.parse(doctor.out).recipes).toEqual(proposals)
+  expect(JSON.parse(doctor.out).recipes).toEqual(found.proposals)
   expect((await invoke('config', 'apply', 'posthog-signups')).code).toBe(0)
   expect(JSON.parse((await invoke('config', 'detect', '--json')).out).proposals).not.toContainEqual(
     expect.objectContaining({ recipe: 'posthog-signups' }),
@@ -278,4 +295,50 @@ it('ships recipe declarations with sources and detection only, using environment
       expect(source).not.toMatch(/(?:token|secret|api[_-]?key)\s*[:=]\s*['"][^'"]+/i)
     }
   }
+})
+
+it.each([
+  ['notify-macos', 'osascript'],
+  ['notify-linux', 'notify-send'],
+])('proposes %s for its own tool and passes the message to it literally', async (name, tool) => {
+  const { repo, store, bin, env, invoke } = workspace()
+  const log = join(bin, 'arguments')
+  writeFileSync(join(bin, tool), `#!/bin/sh\nprintf '%s\\n' "$@" > '${log}'\n`, { mode: 0o755 })
+  // Only this directory and the shell's own, so the machine's real notifier is never found.
+  for (const command of ['sh', 'git', 'env', 'ps'])
+    symlinkSync(findOnPath(command, process.env) ?? '', join(bin, command))
+  env.PATH = bin
+  const detected = JSON.parse((await invoke('config', 'detect', '--json')).out)
+  expect(
+    detected.proposals.filter(({ recipe }: { recipe: string }) => recipe.startsWith('notify-')),
+  ).toEqual([
+    {
+      recipe: name,
+      evidence: [`${tool} on PATH`],
+      unbound: ['notify.person'],
+      command: `wl config apply ${name}`,
+    },
+  ])
+  expect(resolveBindings(repo, store)).toEqual([])
+  expect((await invoke('config', 'apply', name, '--user')).code).toBe(0)
+  const [binding] = resolveBindings(repo, store)
+  expect(binding).toMatchObject({ point: 'notify.person', channel: 'command' })
+  const text = 'Use "quotes" or $(touch injected)?'
+  const result = await runCommand(binding?.source ?? '', {
+    cwd: repo,
+    env: {
+      ...env,
+      WHOLELOOP_NOTIFY_SLUG: 'shorten-titles',
+      WHOLELOOP_NOTIFY_KIND: 'question',
+      WHOLELOOP_NOTIFY_TEXT: text,
+    },
+    timeoutMs: 2000,
+  })
+  expect(result.exitCode, result.output).toBe(0)
+  expect(readFileSync(log, 'utf8').trimEnd().split('\n').slice(-2)).toEqual([
+    'wholeloop: shorten-titles (question)',
+    text,
+  ])
+  expect(existsSync(join(repo, 'injected'))).toBe(false)
+  expect((await invoke('config', 'bind', 'notify.person', 'person', 'me')).code).toBe(2)
 })

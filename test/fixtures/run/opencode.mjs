@@ -11,6 +11,7 @@ if (argv.includes('--version')) {
   process.exit(0)
 }
 const prompt = argv.at(-1)
+const asks = (body = '') => /fixture question|Ask which text to use/.test(body)
 const step = process.env.WHOLELOOP_HEADLESS_STEP
 const mode = process.env.WL_TEST_RUN_MODE
 const resumed = argv.includes('--session')
@@ -117,12 +118,29 @@ if (mode === 'refusal') {
     : env.WL_TEST_RUN_SPEC
   writeFileSync(spec, text)
   wl('plan', 'check', slug)
+  if (asks(run.tracker?.body))
+    console.log(
+      JSON.stringify({
+        type: 'text',
+        sessionID: session,
+        part: { type: 'text', text: 'Which character should mark a shortened title?' },
+      }),
+    )
   if (
     run.tracker &&
-    !run.tracker.body.includes('fixture question') &&
+    !asks(run.tracker.body) &&
     (prompt.includes('--by policy') || mode === 'force-policy')
   )
     wl('plan', 'approve', slug, '--by', 'policy')
+} else if (step === 'plan' && resumed && asks(run.tracker?.body)) {
+  // An answer to a question becomes part of the spec, so the client needs to edit it.
+  const spec = join('.wholeloop', 'work', slug, 'spec.md')
+  const { permissions } = JSON.parse(env.OPENCODE_CONFIG_CONTENT)
+  if (!permissions.some((rule) => rule.action === 'edit' && rule.resource === spec))
+    throw new Error('The spec is not editable.')
+  writeFileSync(spec, readFileSync(spec, 'utf8').replace('## Goal\n', `## Goal\n${prompt}\n`))
+  wl('plan', 'check', slug)
+  wl('plan', 'approve', slug, '--by', 'policy')
 } else if (step === 'plan' && resumed) {
   if (prompt !== 'I approve the spec as written.')
     throw new Error('Expected the person’s exact reply.')

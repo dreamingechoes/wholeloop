@@ -1,57 +1,30 @@
 // One controller claims each eligible item. A stop signal closes intake without interrupting a build.
-import { existsSync } from 'node:fs'
-import { dirname } from 'node:path'
-import { loadRun } from '../build/context.js'
 import { requireRoot } from '../check/command.js'
-import { readConfig, worktreesOn } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
+import { EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
-import { hostFor } from '../hosts/index.js'
-import { startPlan } from '../plan/command.js'
-import { isWorkType, slugProblem, taskSlug } from '../plan/naming.js'
-import { specPath } from '../plan/workspace.js'
 import { activePolicy, ask, budgetProblem, type Policy, usageFor } from '../policy/policy.js'
-import { drive, endpoint } from '../run/command.js'
-import { openPlanWorktree } from '../run/workspace.js'
-import { type FactoryState, readFactory, saveFactory } from '../state/factory.js'
+import {
+  claimFactory,
+  type FactoryState,
+  readFactory,
+  requestStop,
+  saveFactory,
+} from '../state/factory.js'
 import { storeRoot } from '../state/location.js'
-import { findRun, listRuns } from '../state/runs.js'
-import { appendEvent, lockRepositoryTask } from '../state/store.js'
+import { listRuns } from '../state/runs.js'
 import { availableItem } from './claims.js'
-import { integrateRun, integrationPullRequest, prepareIntegration } from './integration.js'
-import { commentOnTask, readQueue, type Task, taskBindings } from './queue.js'
+import { integrationPullRequest, prepareIntegration } from './integration.js'
+import { readQueue, type Task, taskBindings } from './queue.js'
 import { factoryReportFor, printFactory } from './report.js'
+import { WATCH, watchFactory } from './watch.js'
+import { advance, awaitsIntegration, cause, type Factory, requireIntake, take } from './work.js'
 
 const START = 'wl factory [--parallel <n>] [--client <id>] [--model <id>] [--json]'
 const REPORT = 'wl factory report [--since <date>] [--json]'
 const STOP = 'wl factory stop [--json]'
 type Reason = NonNullable<FactoryState['reason']>
-
-function cause(error: unknown) {
-  return error instanceof CliError ? error.message : 'A repository command failed.'
-}
-
-function workFrom(item: Task, grant: Policy, root: string, store: string, requeued: boolean) {
-  const kind =
-    /^Type:\s*(\w+)\s*$/im.exec(item.body)?.[1]?.toLowerCase() ??
-    (grant.kinds.length === 1 ? grant.kinds[0] : undefined)
-  if (!kind || !isWorkType(kind) || !grant.kinds.includes(kind))
-    return ask(`Item ${item.id} needs one work type covered by the policy.`)
-  const initiative = /^Initiative:\s*([a-z0-9-]+)\s*$/im.exec(item.body)?.[1]
-  const slice = /^Slice:\s*([a-z0-9-]+)\s*$/im.exec(item.body)?.[1]
-  if (Boolean(initiative) !== Boolean(slice) || (slice && slugProblem(slice)))
-    return ask(`Item ${item.id} needs both a valid initiative and slice or neither.`)
-  const slug =
-    (!requeued ? slice : undefined) ??
-    taskSlug(
-      slice ?? item.title,
-      item.id,
-      (name) => Boolean(findRun(store, root, name)) || existsSync(dirname(specPath(root, name))),
-    )
-  return { kind, slug, initiative, slice }
-}
 
 async function intake(
   root: string,
@@ -61,13 +34,8 @@ async function intake(
   parallel: number,
   options: { client?: string; model?: string; json?: boolean },
 ) {
-  if (grant.until === 'integrated' && !hostFor(root, io.env).integration)
-    return ask('Factory integration needs GitHub for now.')
-  if (!worktreesOn(readConfig(root)))
-    return ask('The factory needs worktrees enabled in this repository.')
-  const unlock =
-    lockRepositoryTask(store, root, 'factory') ??
-    ask('A factory already has this repository’s queue.')
+  requireIntake(root, io, grant)
+  const { release: unlock } = claimFactory(store, root, io.env)
   const started = new Date().toISOString()
   const notes: string[] = []
   let integrationPull = readFactory(store, root)?.integrationPullRequest
@@ -100,59 +68,7 @@ async function intake(
       )
     return { current, queue: bindings.queue, comment: bindings.comment }
   }
-  const trackStop = (slug: string, error: unknown) => {
-    const run = findRun(store, root, slug)
-    if (!run?.tracker) return
-    appendEvent(store, run.id, root, {
-      type: 'factory.stopped',
-      stop: {
-        reason: 'refused',
-        message: cause(error),
-        next: error instanceof CliError ? error.next : 'Inspect the recorded work.',
-      },
-    })
-  }
-  const finishComment = async (slug: string) => {
-    const run = findRun(store, root, slug)
-    if (!run?.tracker || run.trackerComment) return
-    const { current, comment } = authorized()
-    if (!current.comment || !comment) return
-    const next = run.factoryStop?.next ?? run.headless?.stop?.next ?? 'Review the recorded run.'
-    // An interrupted tracker call may have succeeded. Reserve the attempt before sending it.
-    appendEvent(store, run.id, root, { type: 'factory.commented', state: 'attempted' })
-    const sent = await commentOnTask(
-      root,
-      io.env,
-      comment.source,
-      run.tracker,
-      [
-        `${run.slug}: ${endpoint(run)}.`,
-        ...(run.pr ? [`Pull request: ${run.pr.url}`] : []),
-        `Next: ${next}`,
-      ].join('\n'),
-    )
-    appendEvent(store, run.id, root, {
-      type: 'factory.commented',
-      state: sent ? 'sent' : 'unconfirmed',
-    })
-  }
-  const advance = async (slug: string, share?: { tokens: number; seconds: number }) => {
-    try {
-      const current = authorized().current
-      const run = findRun(store, root, slug)
-      if (!run?.integrated) await drive(slug, io, { ...options, share })
-      const checked = findRun(store, root, slug)
-      if (current.until === 'integrated' && checked?.ready && !checked.integrated)
-        integrateRun(io, slug, current)
-    } catch (error) {
-      trackStop(slug, error)
-    }
-    try {
-      await finishComment(slug)
-    } catch (error) {
-      notes.push(`${slug}: ${cause(error)}`)
-    }
-  }
+  const factory: Factory = { root, store, io, usage: START, options, notes, authorized }
   try {
     saveFactory(store, root, state('running'))
     let queue: Task[]
@@ -177,18 +93,7 @@ async function intake(
       }
       // A person who recorded a clear review changed the evidence. Unanswered work stays stopped.
       for (const run of attached())
-        if (
-          running() &&
-          run.integrationBase === grant.integration &&
-          !run.integrated &&
-          !['dropped', 'closed'].includes(run.phase) &&
-          (run.ready ||
-            (run.pr &&
-              run.review &&
-              !run.review.findings.length &&
-              run.review.tree === run.committedTree))
-        )
-          await advance(run.slug)
+        if (running() && awaitsIntegration(run, grant)) await advance(factory, run.slug)
     }
     const history = attached()
     const remaining = queue.flatMap((item) =>
@@ -225,36 +130,8 @@ async function intake(
         seconds: Math.floor(seconds / selected.length),
       }
       await Promise.all(
-        selected.map(async ({ item, earlier }) => {
-          if (!running()) return
-          let slug: string | undefined
-          try {
-            const work = workFrom(item, current, root, store, Boolean(earlier))
-            slug = work.slug
-            const quiet = { ...io, out() {}, err() {} }
-            await startPlan(
-              [
-                '--type',
-                work.kind,
-                ...(work.initiative ? ['--in', work.initiative] : []),
-                '--',
-                slug,
-                item.title,
-              ],
-              quiet,
-              {
-                tracker: item,
-                integrationBase: current.integration ?? undefined,
-                ...(earlier ? { requeuedFrom: { run: earlier.id, slug: earlier.slug } } : {}),
-                ...(work.slice && work.slice !== slug ? { sliceSlug: work.slice } : {}),
-              },
-            )
-            openPlanWorktree(loadRun(io, slug, START))
-            await advance(slug, share)
-          } catch (error) {
-            if (slug && findRun(store, root, slug)?.tracker?.id === item.id) trackStop(slug, error)
-            else notes.push(`Item ${item.id}: ${cause(error)}`)
-          }
+        selected.map(async (candidate) => {
+          if (running()) await take(factory, candidate, current, share)
         }),
       )
     }
@@ -276,7 +153,7 @@ async function intake(
 
 export const factoryCommand: Command = {
   summary: 'Take queued items through the repository policy',
-  usage: [START, REPORT, STOP],
+  usage: [START, WATCH, REPORT, STOP],
   async run(args, io) {
     const root = requireRoot(io.cwd)
     const store = storeRoot(io.env)
@@ -294,15 +171,15 @@ export const factoryCommand: Command = {
     }
     if (sub === 'stop') {
       const { values } = parse(remaining, { json: { type: 'boolean' } }, STOP)
-      const previous = readFactory(store, root)
-      if (previous?.phase === 'running')
-        saveFactory(store, root, { ...previous, phase: 'stopping' })
+      requestStop(store, root)
       printFactory(io, factoryReportFor(root, store, io), values.json)
       return EXIT.ok
     }
     const { values } = parse(
       args,
       {
+        watch: { type: 'boolean' },
+        interval: { type: 'string' },
         parallel: { type: 'string' },
         client: { type: 'string' },
         model: { type: 'string' },
@@ -317,6 +194,13 @@ export const factoryCommand: Command = {
         `Choose a parallel count between 1 and the policy’s ${grant.runs} daily runs.`,
         START,
       )
-    return intake(root, store, io, grant, parallel, values)
+    if (!values.watch) {
+      if (values.interval !== undefined) throw usageError('--interval belongs to --watch.', WATCH)
+      return intake(root, store, io, grant, parallel, values)
+    }
+    const interval = Number(values.interval ?? '5')
+    if (!(interval > 0) || interval > 1440)
+      throw usageError('Choose an interval between 0 and 1440 minutes.', WATCH)
+    return watchFactory({ root, store, io, grant, parallel, interval, options: values })
   },
 }

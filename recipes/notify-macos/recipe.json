@@ -1,0 +1,11 @@
+{
+  "bindings": {
+    "notify.person": {
+      "channel": "command",
+      "source": "osascript -e 'on run argv' -e 'display notification (item 2 of argv) with title (item 1 of argv)' -e 'end run' \"wholeloop: $WHOLELOOP_NOTIFY_SLUG ($WHOLELOOP_NOTIFY_KIND)\" \"$WHOLELOOP_NOTIFY_TEXT\""
+    }
+  },
+  "detect": {
+    "cli": ["osascript"]
+  }
+}

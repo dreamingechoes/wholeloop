@@ -11,7 +11,7 @@ import { outputSchemas } from '../../src/contracts/output.js'
 import type { Schema } from '../../src/contracts/schema.js'
 import { matches } from '../../src/contracts/validate.js'
 import { findRun } from '../../src/state/runs.js'
-import { readRunFile, writeRunFile } from '../../src/state/store.js'
+import { appendEvent, readRunFile, writeRunFile } from '../../src/state/store.js'
 import { fakeGh, SLUG, SPEC, titleTests } from '../helpers/flow.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 import { prdFields } from '../helpers/prd.js'
@@ -59,6 +59,51 @@ const cases: Case[] = [
   { name: name('policy'), args: ['policy', 'grant'] },
   { name: name('policy-report'), args: ['policy', 'report'] },
   { name: name('factory'), args: ['factory', 'report'] },
+  {
+    name: name('answer'),
+    args: ['answer', 'parked-change', 'Use sentence case.'],
+    before({ repo, env }) {
+      const session = { client: 'opencode', id: 'fixture-parked' }
+      const add = (event: Parameters<typeof appendEvent>[3]) =>
+        appendEvent(env.WHOLELOOP_HOME ?? '', 'parked-change-fixture', repo, event)
+      add({
+        type: 'plan.started',
+        slug: 'parked-change',
+        workType: 'fix',
+        tracker: { id: '7', title: 'Titles', body: '', url: 'https://tracker.invalid/7' },
+      })
+      add({ type: 'headless.started', client: 'opencode', model: null })
+      add({
+        type: 'headless.turn',
+        turn: {
+          step: 'plan',
+          at: '2026-12-01T10:00:00.000Z',
+          seconds: 1,
+          tokens: 4,
+          recorded: [],
+          message: 'Which format should titles use?',
+          session,
+        },
+      })
+      add({
+        type: 'headless.stopped',
+        stop: {
+          reason: 'person',
+          step: 'plan',
+          message: 'The plan turn ended without the required recorded progress.',
+          next: 'wl run parked-change --reply "<answer>"',
+        },
+      })
+      add({
+        type: 'factory.escalated',
+        kind: 'question',
+        message: 'Which format should titles use?',
+        next: 'wl answer parked-change "<answer>"',
+      })
+    },
+  },
+  { name: name('factory'), args: ['factory', 'report'] },
+  { name: 'wholeloop/status@2', args: ['status'] },
   {
     name: name('config'),
     args: ['config', 'bind', 'comms.readers', 'repository-skill', 'reader-notes', '--user'],
@@ -359,6 +404,8 @@ beforeAll(async () => {
   const env = isolatedClientEnv()
   env.WHOLELOOP_HOME = tempDir()
   env.PATH = `${gh.bin}${delimiter}${env.PATH}`
+  // Answers come from the person's terminal, even when the gate runs inside a client.
+  writeFileSync(join(gh.bin, 'ps'), '#!/bin/sh\nprintf "1 login\\n"\n', { mode: 0o755 })
   env.FAKE_GH_VIEW = JSON.stringify(open)
   env.FAKE_GH_PREVIEW = join(tempDir(), 'preview.json')
   writeFileSync(

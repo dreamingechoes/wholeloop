@@ -1,0 +1,74 @@
+// The person's words resume a run only while the step they were asked about is unchanged. A reply
+// typed at the terminal and an answer recorded for the watch go through the same check.
+import { workingTree } from '../build/tree.js'
+import { CliError } from '../cli/errors.js'
+import type { headlessStop } from '../contracts/headless.js'
+import type { Value } from '../contracts/schema.js'
+import type { RunEvent } from '../state/events.js'
+import { checkedTree, type RunState } from '../state/project.js'
+
+type Stop = Value<typeof headlessStop>
+
+/** The recorded answer no longer fits the run, so the person has to be asked again. */
+export class AnswerRefused extends CliError {}
+/** Another controller has the run for now. A recorded answer stays valid until it lets go. */
+export class RunBusy extends CliError {}
+
+export const SPEC_DECISION = 'The checked spec needs the person’s approval.'
+export const RESULT_DECISION = 'The result needs a person’s review or approval.'
+
+/** A stop where the client asked something, as opposed to one asking to approve checked work. */
+export const isQuestion = (stop: Pick<Stop, 'reason' | 'step' | 'message'>) =>
+  stop.reason === 'person' &&
+  (stop.step === 'plan' || stop.step === 'build') &&
+  stop.message !== SPEC_DECISION &&
+  stop.message !== RESULT_DECISION
+
+export const workSinceStop = (events: readonly RunEvent[]) =>
+  events
+    .slice(events.map(({ type }) => type).lastIndexOf('headless.stopped') + 1)
+    .some(({ type }) => !type.startsWith('headless.') && !type.startsWith('factory.'))
+
+/** A ready decision approves one committed tree instead of answering a client's session. */
+export const readyDecision = (stop: Stop | undefined) =>
+  Boolean(stop?.reason === 'person' && stop.step === 'pull request' && stop.fingerprint)
+
+export function replyProblem(
+  run: RunState,
+  events: readonly RunEvent[],
+  text: string,
+  work: string,
+  client = run.headless?.client,
+  model: string | null = run.headless?.model ?? null,
+): string | null {
+  const stop = run.headless?.stop
+  const session = run.headless?.turns.at(-1)?.session
+  const changed = workSinceStop(events)
+  if (readyDecision(stop))
+    return changed ||
+      text.trim().toLowerCase() !== 'approve' ||
+      stop?.fingerprint !== run.committedTree ||
+      workingTree(work) !== run.committedTree ||
+      !run.lastCheck?.passed ||
+      !checkedTree(run.lastCheck, run.committedTree ?? '')
+      ? 'Review the unchanged committed tree and answer approve, or record a finding with wl policy review.'
+      : null
+  return stop?.reason !== 'person' ||
+    (stop.step !== 'plan' && stop.step !== 'build') ||
+    !session ||
+    session.client !== client ||
+    model !== run.headless?.model ||
+    changed
+    ? 'There is no unchanged step waiting for a reply in this session.'
+    : null
+}
+
+/** The answer an event recorded, unless the run stopped again after the person gave it. */
+export function recordedAnswer(events: readonly RunEvent[], id: string): string | null {
+  const index = events.findIndex((event) => event.type === 'factory.answered' && event.id === id)
+  const event = events[index]
+  const later = events
+    .slice(index + 1)
+    .some(({ type }) => type === 'headless.started' || type === 'headless.stopped')
+  return event?.type === 'factory.answered' && !later ? event.text : null
+}

@@ -2,9 +2,63 @@
 
 import { headlessStop } from './headless.js'
 import { policyRecord, trackerItem } from './policy.js'
-import { array, nullable, number, object, oneOf, optional, string } from './schema.js'
-import { runLink } from './shared.js'
+import {
+  array,
+  boolean,
+  literal,
+  nullable,
+  number,
+  object,
+  oneOf,
+  optional,
+  string,
+} from './schema.js'
+import { runLink, strings } from './shared.js'
 
+export const escalationKind = oneOf('question', 'decision', 'refusal', 'limit')
+export const notificationState = oneOf('attempted', 'sent', 'failed')
+/** One stop that needed the person, from the moment the run was parked to how it ended. */
+export const escalation = object({
+  run: string,
+  slug: string,
+  kind: escalationKind,
+  message: string,
+  next: string,
+  url: optional(string),
+  since: string,
+  waited: number,
+  sends: number,
+  notification: optional(notificationState),
+  answered: optional(string),
+  ended: optional(
+    object({
+      at: string,
+      how: oneOf(
+        'answered',
+        'answer refused',
+        'continued by the person',
+        'stopped again',
+        'integrated',
+        'merged',
+        'closed',
+        'dropped',
+      ),
+    }),
+  ),
+})
+export const factoryWatch = object({
+  started: string,
+  pid: number,
+  process: optional(string),
+  interval: number,
+  pass: number,
+  nextPass: optional(string),
+  waiting: optional(string),
+  active: strings,
+  notes: optional(strings),
+  /** Set when read: the recorded process is no longer running. */
+  stale: optional(literal(true)),
+})
 export const factoryState = object({
   phase: oneOf('running', 'stopping', 'stopped'),
   started: string,
@@ -12,6 +66,7 @@ export const factoryState = object({
   message: optional(string),
   notes: optional(array(string)),
   integrationPullRequest: optional(string),
+  watch: optional(factoryWatch),
 })
 const factoryCost = object({ seconds: number, tokens: nullable(number) })
 export const factoryReport = object({
@@ -31,5 +86,14 @@ export const factoryReport = object({
     }),
   ),
   total: factoryCost,
+  escalations: optional(array(escalation)),
   warning: optional(string),
+})
+export const answerReport = object({
+  run: string,
+  slug: string,
+  answer: string,
+  question: string,
+  watching: boolean,
+  next: string,
 })

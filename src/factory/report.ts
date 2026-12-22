@@ -6,8 +6,9 @@ import type { Value } from '../contracts/schema.js'
 import { decisionLine } from '../policy/decision.js'
 import { policySummary, projectCosts } from '../policy/policy.js'
 import { endpoint } from '../run/command.js'
-import { readFactory } from '../state/factory.js'
+import { factoryStanding } from '../state/factory.js'
 import { listRuns } from '../state/runs.js'
+import { escalationLines, escalationsOf, watchLines } from './escalation.js'
 
 export function factoryReportFor(
   root: string,
@@ -39,8 +40,9 @@ export function factoryReportFor(
     },
   )
   const warning = policySummary(store, root).warning
+  const escalations = escalationsOf(store, claimed, io.clock?.now() ?? Date.now())
   return {
-    factory: readFactory(store, root),
+    factory: factoryStanding(store, root, io.env),
     items,
     total: {
       seconds: items.reduce((sum, item) => sum + item.cost.seconds, 0),
@@ -48,6 +50,7 @@ export function factoryReportFor(
         ? null
         : items.reduce((sum, item) => sum + (item.cost.tokens ?? 0), 0),
     },
+    ...(escalations.length ? { escalations } : {}),
     ...(warning ? { warning } : {}),
   }
 }
@@ -57,12 +60,13 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
     printJson(io, 'wholeloop/factory@1', report)
     return
   }
-  const { factory, items, total, warning } = report
+  const { factory, items, total, warning, escalations = [] } = report
   io.out(
     [
       factory
         ? `Factory ${factory.phase}.${factory.message ? ` ${factory.message}` : ''}`
         : 'No factory run recorded.',
+      ...watchLines(factory),
       ...items.flatMap((item) => [
         `- ${item.id} ${item.title}: ${item.endpoint} (${item.cost.seconds}s, ${item.cost.tokens ?? 'unknown'} output tokens).`,
         ...(item.requeuedFrom ? [`  Requeued from: ${item.requeuedFrom.slug}`] : []),
@@ -76,6 +80,7 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
           : []),
         ...(item.comment ? [`  Tracker comment: ${item.comment}.`] : []),
       ]),
+      ...(escalations.length ? ['Escalations:', ...escalationLines(escalations)] : []),
       ...(factory?.notes ?? []),
       ...(factory?.integrationPullRequest
         ? [`Integration pull request: ${factory.integrationPullRequest}`]

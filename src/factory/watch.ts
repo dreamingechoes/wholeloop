@@ -1,0 +1,415 @@
+// Keep taking work within the policy until it ends or the person stops it. Active runs hold a slot
+// each. A run that needs the person gives its slot back, and only their answer resumes it.
+
+import { EXIT } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
+import { type Binding, resolveBindings } from '../integrations/bindings.js'
+import {
+  activeOn,
+  activePolicy,
+  ask,
+  budgetProblem,
+  type Policy,
+  policySummary,
+  usageFor,
+} from '../policy/policy.js'
+import { nextUtcDay, systemClock } from '../shared/clock.js'
+import {
+  claimFactory,
+  type FactoryState,
+  processStart,
+  readFactory,
+  requestStop,
+  saveFactory,
+  saveWatch,
+} from '../state/factory.js'
+import type { RunState } from '../state/project.js'
+import { findRun, listRuns } from '../state/runs.js'
+import { appendWatchEvent, newRunId, readRun } from '../state/store.js'
+import { availableItem } from './claims.js'
+import { openRuns, standing } from './escalation.js'
+import { integrationPullRequest, prepareIntegration } from './integration.js'
+import { tellPerson } from './notify.js'
+import { readQueue, type Task, taskBindings } from './queue.js'
+import { factoryReportFor, printFactory } from './report.js'
+import {
+  advance,
+  awaitsIntegration,
+  type Candidate,
+  cause as causeOf,
+  type Factory,
+  requireIntake,
+  type Share,
+  spentSince,
+  take,
+} from './work.js'
+
+export const WATCH =
+  'wl factory --watch [--interval <minutes>] [--parallel <n>] [--client <id>] [--model <id>] [--json]'
+
+type Ending = { reason: NonNullable<FactoryState['reason']>; message: string }
+/** A run to carry on, with the person's answer when it has one, or a queue item to take. */
+type Job =
+  | { key: string; run: RunState; answer?: string; candidate?: undefined }
+  | { key: string; run?: undefined; candidate: Candidate }
+interface Active {
+  slug: string
+  since: number
+  reserved: Share
+}
+
+export interface WatchOptions {
+  root: string
+  store: string
+  io: Io
+  grant: Policy
+  parallel: number
+  interval: number
+  options: { client?: string; model?: string; json?: boolean }
+}
+
+const iso = (at: number) => new Date(at).toISOString()
+
+export async function watchFactory(input: WatchOptions): Promise<number> {
+  const { root, store, io, grant, parallel, interval, options } = input
+  const clock = io.clock ?? systemClock
+  const every = interval * 60_000
+  requireIntake(root, io, grant)
+  const pinned = taskBindings(root, store).fingerprint
+  if (!pinned || grant.queue !== pinned)
+    return ask(
+      'The task bindings changed or were never granted. Review them and grant a policy again.',
+    )
+
+  const started = iso(clock.now())
+  const id = newRunId('watch')
+  const identity = processStart(process.pid, io.env)
+  const notes: string[] = []
+  const active = new Map<string, Active>()
+  const working = new Set<Promise<void>>()
+  let jobs: Job[] = []
+  let pass = 0
+  let next = clock.now()
+  let waiting: string | undefined
+  let settled = false
+  let closing: Ending | undefined
+  let pull = readFactory(store, root)?.integrationPullRequest
+  let integrated = -1
+  let announced: string | undefined
+
+  const say = (line: string) => {
+    if (!options.json) io.out(`${iso(clock.now()).slice(0, 16)}Z ${line}`)
+  }
+  const log = (event: Parameters<typeof appendWatchEvent>[3]) =>
+    appendWatchEvent(store, id, root, event, new Date(clock.now()))
+  const publish = (nextPass?: number) =>
+    saveWatch(store, root, {
+      started,
+      pid: process.pid,
+      ...(identity ? { process: identity } : {}),
+      interval,
+      pass,
+      ...(nextPass ? { nextPass: iso(nextPass) } : {}),
+      ...(waiting ? { waiting } : {}),
+      active: [...active.values()].map(({ slug }) => slug),
+      ...(notes.length ? { notes: [...new Set(notes)] } : {}),
+    })
+  const authorized = () => {
+    const current = activePolicy(store, root, clock.now())
+    const { queue, comment, fingerprint } = taskBindings(root, store)
+    if (!queue || fingerprint !== pinned || current.queue !== pinned)
+      return ask(
+        'The task bindings changed or were never granted. Review them and grant a policy again.',
+      )
+    return { current, queue, comment }
+  }
+  const factory: Factory = { root, store, io, usage: WATCH, options, notes, authorized }
+
+  /** A new grant replaces the limits without a restart. Only these three end the watch. */
+  const ending = (): Ending | undefined => {
+    if (readFactory(store, root)?.phase !== 'running')
+      return { reason: 'requested', message: 'Intake stopped at the person’s request.' }
+    try {
+      activePolicy(store, root, clock.now())
+    } catch (error) {
+      return { reason: 'policy', message: causeOf(error) }
+    }
+    try {
+      if (taskBindings(root, store).fingerprint !== pinned)
+        return { reason: 'queue', message: 'The task queue binding changed. Grant a policy again.' }
+    } catch {
+      // A settings file can be half written while the person edits it. The next pass reads it again.
+    }
+    return undefined
+  }
+
+  const spentDay = (current: Policy, now: number) => {
+    const limit = budgetProblem(current, usageFor(current, store, io.env, undefined, now), true)
+    return limit ? `${limit} Work resumes at ${iso(nextUtcDay(now))}.` : undefined
+  }
+
+  /** The part of the day's allowance a job may use, or null while there is none for it. */
+  const allowance = (job: Job, current: Policy, slots: number, now: number) => {
+    const date = iso(now).slice(0, 10)
+    const { current: prior, day } = usageFor(current, store, io.env, job.run, now)
+    const counted = Boolean(job.run && activeOn(job.run, date))
+    if (budgetProblem(current, { day, current: { tokens: 0, seconds: 0 } }, !counted)) return null
+    const used = { tokens: day.tokens ?? 0, seconds: day.seconds }
+    let runs = day.runs
+    // Active runs have not recorded all they will use, and a new one may not count as a run yet.
+    for (const entry of active.values()) {
+      const run = findRun(store, root, entry.slug)
+      if (!run || !activeOn(run, date)) runs += 1
+      const spent = spentSince(store, run, entry.since)
+      used.tokens += Math.max(0, entry.reserved.tokens - spent.tokens)
+      used.seconds += Math.max(0, entry.reserved.seconds - spent.seconds)
+    }
+    if (!counted && runs >= current.runs) return null
+    const left = {
+      tokens: current.tokens.day - used.tokens,
+      seconds: current.seconds.day - used.seconds,
+    }
+    const among = Math.max(
+      1,
+      Math.min(slots, left.tokens, left.seconds, counted ? slots : current.runs - runs),
+    )
+    const part = (kind: keyof Share) => {
+      const free = Math.floor(left[kind] / among)
+      return free < 1 ? null : Math.min(free, Math.max(0, current[kind].run - (prior[kind] ?? 0)))
+    }
+    const tokens = part('tokens')
+    const seconds = part('seconds')
+    if (tokens === null || seconds === null) return null
+    return {
+      reserved: { tokens, seconds },
+      // A resumed run is measured from its first turn, so its share starts at what it has spent.
+      share: { tokens: (prior.tokens ?? 0) + tokens, seconds: prior.seconds + seconds },
+    }
+  }
+
+  const begin = (
+    job: Job,
+    current: Policy,
+    { reserved, share }: { reserved: Share; share: Share },
+  ) => {
+    const entry: Active = {
+      slug: job.candidate ? `item ${job.candidate.item.id}` : job.run.slug,
+      since: Date.now(),
+      reserved,
+    }
+    active.set(job.key, entry)
+    say(`${job.candidate ? 'Taking' : 'Resuming'} ${entry.slug}.`)
+    const work = job.candidate
+      ? take(factory, job.candidate, current, share, (slug) => {
+          entry.slug = slug
+        })
+      : advance(factory, job.run.slug, { share, answer: job.answer })
+    const settle = work
+      .catch((error) => {
+        notes.push(`${entry.slug}: ${causeOf(error)}`)
+      })
+      .then(() => {
+        active.delete(job.key)
+        working.delete(settle)
+        settled = true
+      })
+    working.add(settle)
+  }
+
+  const busySlugs = () => new Set([...active.values()].map(({ slug }) => slug))
+
+  /** Give free slots to answered runs first, then to queue items. */
+  const fill = (now: number) => {
+    while (jobs.length && !closing) {
+      closing = ending()
+      if (closing) return
+      const { current } = authorized()
+      const lanes = current.until === 'integrated' ? 1 : Math.min(parallel, current.runs)
+      const slots = Math.min(lanes - active.size, jobs.length)
+      if (slots < 1) return
+      const [job] = jobs
+      if (!job) return
+      const granted = allowance(job, current, slots, now)
+      if (!granted) {
+        waiting = spentDay(current, now)
+        // Later items need the same allowance. A run counted today may still go on.
+        if (!job.run) return
+        jobs.shift()
+        continue
+      }
+      jobs.shift()
+      begin(job, current, granted)
+    }
+  }
+
+  const open = async (now: number) => {
+    pass += 1
+    notes.length = 0
+    jobs = []
+    let queued = 0
+    let answered = 0
+    try {
+      const { current, queue: binding } = authorized()
+      waiting = spentDay(current, now)
+      const busy = busySlugs()
+      for (const run of openRuns(store, root)) {
+        if (busy.has(run.slug)) continue
+        const state = standing(run, readRun(store, run.id))
+        if (state.running) continue
+        if (state.answer) {
+          answered += 1
+          jobs.push({ key: run.id, run, answer: state.answer.id })
+        } else if (
+          current.until === 'integrated' &&
+          awaitsIntegration(run, current) &&
+          (!state.stop || state.reviewed)
+        )
+          jobs.push({ key: run.id, run })
+      }
+      let queue: Task[] = []
+      if (!waiting) {
+        try {
+          queue = await readQueue(root, io.env, binding.source)
+        } catch (error) {
+          notes.push(`${causeOf(error)} The next pass tries again.`)
+        }
+      }
+      queued = queue.length
+      const history = listRuns(store, { repo: root }).filter((run) => run.tracker)
+      for (const item of queue) {
+        if (active.has(`item ${item.id}`)) continue
+        for (const candidate of availableItem(item, history, root, store, io.env, notes))
+          jobs.push({ key: `item ${item.id}`, candidate })
+      }
+      if (current.until === 'integrated' && jobs.length && !active.size) {
+        try {
+          prepareIntegration(root, store, io, current)
+        } catch (error) {
+          jobs = []
+          notes.push(`${causeOf(error)} The next pass tries again.`)
+        }
+      }
+    } catch (error) {
+      jobs = []
+      notes.push(`${causeOf(error)} The next pass tries again.`)
+    }
+    log({
+      type: 'factory.passed',
+      pass,
+      queued,
+      answered,
+      ...(waiting ? { waiting } : {}),
+      ...(notes.length ? { notes: [...new Set(notes)] } : {}),
+    })
+  }
+
+  /** Collect integrated work for review once nothing is moving the branch. */
+  const publishIntegration = () => {
+    const current = policySummary(store, root, clock.now()).policy
+    if (current?.until !== 'integrated' || active.size) return
+    const count = listRuns(store, { repo: root }).filter(
+      (run) => run.integrated?.branch === current.integration,
+    ).length
+    if (!count || count === integrated) return
+    integrated = count
+    try {
+      pull = integrationPullRequest(root, store, io, current) ?? pull
+    } catch (error) {
+      notes.push(causeOf(error))
+    }
+  }
+
+  const tell = async (retry: boolean) => {
+    let binding: Binding | undefined
+    try {
+      binding = resolveBindings(root, store).find(
+        ({ point, channel }) => point === 'notify.person' && channel === 'command',
+      )
+    } catch (error) {
+      notes.push(causeOf(error))
+    }
+    const busy = busySlugs()
+    const runs = openRuns(store, root).filter(({ slug }) => !busy.has(slug))
+    for (const { slug, kind, message, next } of await tellPerson(
+      io,
+      store,
+      root,
+      runs,
+      binding,
+      retry,
+      notes,
+    ))
+      say(`Parked ${slug} (${kind}): ${message} Next: ${next}`)
+  }
+
+  const claim = claimFactory(store, root, io.env, () => {
+    saveFactory(store, root, {
+      phase: 'running',
+      started,
+      ...(pull ? { integrationPullRequest: pull } : {}),
+    })
+    publish(next)
+  })
+  const interrupted = () => requestStop(store, root)
+  process.once('SIGINT', interrupted)
+  process.once('SIGTERM', interrupted)
+  try {
+    log({ type: 'factory.watch-started', interval, parallel, pid: process.pid })
+    if (claim.replaced) say(`Replaced the stale watch started at ${claim.replaced}.`)
+    say(`Watching the queue every ${interval} minutes. End it with wl factory stop.`)
+    for (;;) {
+      settled = false
+      const now = clock.now()
+      closing ??= ending()
+      const due = !closing && now >= next
+      if (due) {
+        await open(now)
+        next = clock.now() + every
+      }
+      try {
+        if (!closing) fill(now)
+      } catch (error) {
+        // Settings can be unreadable for a moment while the person edits them.
+        jobs = []
+        notes.push(`${causeOf(error)} The next pass tries again.`)
+      }
+      if (closing) jobs = []
+      publishIntegration()
+      await tell(due)
+      if (closing && !active.size) break
+      if (waiting) next = Math.min(next, nextUtcDay(now))
+      if (waiting !== announced && waiting) say(waiting)
+      announced = waiting
+      publish(closing ? undefined : next)
+      const wake = () =>
+        settled ||
+        (!closing &&
+          (readFactory(store, root)?.phase !== 'running' ||
+            !policySummary(store, root, clock.now()).active))
+      await clock.sleep(closing ? clock.now() + every : next, wake)
+    }
+    return EXIT.ok
+  } finally {
+    // The queue stays held until every run this watch started has recorded where it stopped.
+    await Promise.all(working)
+    process.removeListener('SIGINT', interrupted)
+    process.removeListener('SIGTERM', interrupted)
+    const { reason, message } = closing ?? {
+      reason: undefined,
+      message: 'The watch ended unexpectedly.',
+    }
+    waiting = undefined
+    publish()
+    saveFactory(store, root, {
+      phase: 'stopped',
+      started,
+      ...(reason ? { reason } : {}),
+      message,
+      ...(pull ? { integrationPullRequest: pull } : {}),
+      ...(notes.length ? { notes: [...new Set(notes)] } : {}),
+    })
+    log({ type: 'factory.watch-ended', reason: reason ?? 'unexpected', message })
+    claim.release()
+    printFactory(io, factoryReportFor(root, store, io, Date.parse(started)), options.json)
+  }
+}

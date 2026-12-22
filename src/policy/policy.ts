@@ -44,11 +44,11 @@ export function policySummary(store: string, root: string, now = Date.now()) {
   }
 }
 
-export function activePolicy(store: string, root: string): Policy {
+export function activePolicy(store: string, root: string, now = Date.now()): Policy {
   const policy = storedPolicy(store, root)
   if (!policy) return ask('There is no policy for this repository.')
   if (policy.revoked) return ask(`Policy ${policy.id} was revoked.`)
-  if (Date.parse(policy.expiresAt) <= Date.now()) return ask(`Policy ${policy.id} expired.`)
+  if (Date.parse(policy.expiresAt) <= now) return ask(`Policy ${policy.id} expired.`)
   return policy
 }
 
@@ -132,20 +132,24 @@ export function costDefaults(
   }
 }
 
-const today = () => new Date().toISOString().slice(0, 10)
+/** Whether a run counts towards a UTC day's allowance. */
+export const activeOn = (run: RunState, date: string) =>
+  Boolean(
+    run.headless?.started.startsWith(date) ||
+      run.headless?.turns.some(({ at }) => at.startsWith(date)) ||
+      run.policyDecisions?.some(({ at }) => at.startsWith(date)),
+  )
+
 export function usageFor(
   policy: Policy,
   store: string,
   env: NodeJS.ProcessEnv,
   current?: RunState,
+  now = Date.now(),
 ) {
-  const date = today()
+  const date = new Date(now).toISOString().slice(0, 10)
   const roster = listRuns(store, { repo: policy.root }).filter(
-    (run) =>
-      run.id === current?.id ||
-      run.headless?.started.startsWith(date) ||
-      run.headless?.turns.some(({ at }) => at.startsWith(date)) ||
-      run.policyDecisions?.some(({ at }) => at.startsWith(date)),
+    (run) => run.id === current?.id || activeOn(run, date),
   )
   const items = projectCosts(policy.root, store, env, new Set(roster.map(({ id }) => id)))
   const currentCost = items.find(({ run }) => run.id === current?.id)

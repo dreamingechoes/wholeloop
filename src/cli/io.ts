@@ -1,10 +1,14 @@
 // Commands receive their environment explicitly, so tests can run them without touching the real
 // process, terminal or working directory.
+import type { Clock } from '../shared/clock.js'
+
 export interface Io {
   cwd: string
   env: NodeJS.ProcessEnv
   out(text: string): void
   err(text: string): void
+  /** Only a command that waits reads it. Absent, waiting uses the system clock. */
+  clock?: Clock
 }
 
 export function processIo(): Io {

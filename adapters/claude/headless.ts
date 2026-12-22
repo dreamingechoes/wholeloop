@@ -72,6 +72,8 @@ export const headless: HeadlessClient = {
           }
         }
       }
+      if (event.type === 'result' && event.is_error !== true)
+        report.message = string(event.result)?.trim() || report.message
       if (event.type === 'result' && event.is_error === true)
         report.error =
           (Array.isArray(event.errors) && event.errors.map(message).filter(Boolean).join('\n')) ||

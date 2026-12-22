@@ -1,0 +1,11 @@
+{
+  "bindings": {
+    "notify.person": {
+      "channel": "command",
+      "source": "notify-send -- \"wholeloop: $WHOLELOOP_NOTIFY_SLUG ($WHOLELOOP_NOTIFY_KIND)\" \"$WHOLELOOP_NOTIFY_TEXT\""
+    }
+  },
+  "detect": {
+    "cli": ["notify-send"]
+  }
+}

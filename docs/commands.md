@@ -4,6 +4,14 @@ Generated from the CLI usage. Run `npm run docs` after changing a command.
 
 Use `wl --help` for the command list, `wl <command> --help` for its usage, and `wl --version` for the installed version.
 
+## wl answer
+
+Answer a parked run, for the factory watch to resume it
+
+```text
+wl answer <slug> "<answer>" [--json]
+```
+
 ## wl build
 
 Start, finish or commit the build of an approved spec, and remove files from it
@@ -95,6 +103,7 @@ Take queued items through the repository policy
 
 ```text
 wl factory [--parallel <n>] [--client <id>] [--model <id>] [--json]
+wl factory --watch [--interval <minutes>] [--parallel <n>] [--client <id>] [--model <id>] [--json]
 wl factory report [--since <date>] [--json]
 wl factory stop [--json]
 ```
