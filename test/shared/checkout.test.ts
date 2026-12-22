@@ -1,5 +1,5 @@
 // The quick lookup may decline, but whenever it answers it must say exactly what Git says.
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
@@ -35,6 +35,10 @@ const folder = (root: string, ...path: string[]) => {
   const made = join(root, ...path)
   mkdirSync(made, { recursive: true })
   return made
+}
+const leavesToGit = (cwd: string) => {
+  expect(knownCheckout(cwd)).toBeNull()
+  expect(repositoryRoots(cwd)?.checkout ?? null).toBe(asked(cwd)?.checkout ?? null)
 }
 const linked = () => {
   const work = join(tempDir(), 'linked')
@@ -114,14 +118,6 @@ it.each<[string, () => string]>([
     },
   ],
   [
-    'branches kept in another format',
-    () => {
-      const repo = tempDir()
-      git(repo, 'init', '--quiet', '--ref-format=reftable')
-      return repo
-    },
-  ],
-  [
     'a repository declared bare',
     () => {
       const repo = tempRepo()
@@ -177,10 +173,18 @@ it.each<[string, () => string]>([
       return tempRepo()
     },
   ],
-])('leaves %s to Git', (_name, prepare) => {
-  const cwd = prepare()
-  expect(knownCheckout(cwd)).toBeNull()
-  expect(repositoryRoots(cwd)?.checkout ?? null).toBe(asked(cwd)?.checkout ?? null)
+])('leaves %s to Git', (_name, prepare) => leavesToGit(prepare()))
+
+it('leaves branches kept in another format to Git', ({ skip }) => {
+  const repo = tempDir()
+  const made = spawnSync('git', ['init', '--quiet', '--ref-format=reftable'], {
+    cwd: repo,
+    encoding: 'utf8',
+  })
+  // Git can create this format since 2.45. An older one cannot meet such a repository either.
+  if (/unknown option/.test(made.stderr)) skip('This Git does not know the reftable format.')
+  expect(made.status, made.stderr).toBe(0)
+  leavesToGit(repo)
 })
 
 it('declines a checkout it cannot read', () => {

@@ -7,7 +7,11 @@ import { git } from '../../src/shared/git.js'
 import { findRun } from '../../src/state/runs.js'
 import { hangPublishing } from '../helpers/crash.js'
 import { tempDir } from '../helpers/temp.js'
-import { type Fixture, finished, grant } from './recovery-fixture.js'
+import { type Fixture, finished, grant as grantUntil } from './recovery-fixture.js'
+
+// The default time limit is a few seconds here, which a busy machine can spend on the fixture.
+const grant = (f: Fixture, until: string, ...more: string[]) =>
+  grantUntil(f, until, '--hours', '0.1,0.2', ...more)
 
 const clients = (f: Fixture) =>
   readFileSync(f.log, 'utf8')
@@ -121,7 +125,7 @@ it('stops a pull request step that outlives the time left', async () => {
   hangPublishing(env)
   const used = findRun(f.store, f.root, slug)?.headless?.turns ?? []
   const limit = used.reduce((sum, { seconds }) => sum + seconds, 0) + 1
-  await grant(f, 'draft', '--hours', String(limit / 3600))
+  await grantUntil(f, 'draft', '--hours', String(limit / 3600))
   const { result } = await f.invoke(['run', slug], {
     WL_TEST_RUN_HANG: 'pull request',
     WL_TEST_RUN_WL: env.WL_TEST_RUN_WL,
