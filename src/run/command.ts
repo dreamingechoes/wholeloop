@@ -43,6 +43,17 @@ import {
 } from '../state/store.js'
 import { type HeadlessStep, isOwnTerminal, ownTerminal } from './guard.js'
 import { limitDetails } from './limit.js'
+import {
+  AnswerRefused,
+  isQuestion,
+  RESULT_DECISION,
+  RunBusy,
+  readyDecision,
+  recordedAnswer,
+  replyProblem,
+  SPEC_DECISION,
+  workSinceStop,
+} from './reply.js'
 import { takeTurn } from './turn.js'
 import { openPlanWorktree, removePlanWorktree } from './workspace.js'
 
@@ -160,7 +171,7 @@ function nextStep(
         approvalRestriction(root, env, 'spec') ||
         (work !== root && approvalRestriction(work, env, 'spec')))
     )
-      return needsPerson(run.slug, 'plan', 'The checked spec needs the person’s approval.')
+      return needsPerson(run.slug, 'plan', SPEC_DECISION)
     return 'plan'
   }
   if (building(run)) {
@@ -193,7 +204,7 @@ function nextStep(
       return needsPerson(
         run.slug,
         'build',
-        'The result needs a person’s review or approval.',
+        RESULT_DECISION,
         `Review with wl build finish ${run.slug}, then answer with wl run ${run.slug} --reply "<answer>".`,
       )
     return 'build'
@@ -230,9 +241,11 @@ interface Options {
   reply?: string
   share?: { tokens: number; seconds: number }
   person?: boolean
+  /** The id of an answer wl answer recorded from the person's own terminal. */
+  answer?: string
 }
 
-export async function drive(slug: string, io: Io, options: Options): Promise<HeadlessReport> {
+export async function drive(slug: string, io: Io, given: Options): Promise<HeadlessReport> {
   let initial = loadRun(io, slug, USAGE)
   const { root, store } = initial
   const grant = activePolicy(store, root)
@@ -264,7 +277,16 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
   const last = run.headless?.turns.at(-1)
   const priorStop = run.headless?.stop
   const events = readRun(store, run.id)
-  if (options.reply !== undefined) ownTerminal(io.env)
+  if (given.reply !== undefined) ownTerminal(io.env)
+  // The answer is read from the record, so no caller can supply the person's words itself.
+  const answer = given.answer === undefined ? null : recordedAnswer(events, given.answer)
+  if (given.answer !== undefined && answer === null)
+    throw new AnswerRefused(
+      'The run moved on after the answer was recorded.',
+      EXIT.refused,
+      `continue with wl run ${slug}.`,
+    )
+  const options = answer === null ? given : { ...given, reply: answer }
   const repository = readConfig(root)
   const user = readUserConfig(store)
   const preferred = (key: string) => String(repository?.[key] ?? user?.[key] ?? '') || undefined
@@ -305,49 +327,28 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
     }
   }
   const lookup = () => loadRun(io, slug, USAGE)
-  const hasWorkSinceStop = events
-    .slice(events.map(({ type }) => type).lastIndexOf('headless.stopped') + 1)
-    .some(({ type }) => !type.startsWith('headless.') && !type.startsWith('factory.'))
-  const readyReply = Boolean(
-    options.reply &&
-      priorStop?.reason === 'person' &&
-      priorStop.step === 'pull request' &&
-      priorStop.fingerprint,
-  )
-  if (
-    options.reply &&
-    !readyReply &&
-    (priorStop?.reason !== 'person' ||
-      (priorStop.step !== 'plan' && priorStop.step !== 'build') ||
-      !last?.session ||
-      last.session.client !== client ||
-      (model ?? null) !== run.headless?.model ||
-      hasWorkSinceStop)
-  )
-    return ask('There is no unchanged step waiting for a reply in this session.')
-  if (
-    readyReply &&
-    (hasWorkSinceStop ||
-      options.reply?.trim().toLowerCase() !== 'approve' ||
-      priorStop?.fingerprint !== run.committedTree ||
-      workingTree(initial.work) !== run.committedTree ||
-      !run.lastCheck?.passed ||
-      !checkedTree(run.lastCheck, run.committedTree ?? ''))
-  )
-    return ask(
-      'Review the unchanged committed tree and answer approve, or record a finding with wl policy review.',
-    )
+  const readyReply = Boolean(options.reply && readyDecision(priorStop))
+  if (options.reply) {
+    const problem = replyProblem(run, events, options.reply, initial.work, client, model ?? null)
+    if (problem && answer !== null)
+      throw new AnswerRefused(problem, EXIT.refused, `continue with wl run ${slug}.`)
+    if (problem) return ask(problem)
+  }
   if (
     !options.reply &&
     priorStop?.reason === 'person' &&
-    !hasWorkSinceStop &&
+    !workSinceStop(events) &&
     !inspectionError &&
     !((options.person || grant.points.includes('result')) && feedbackFor(run))
   )
     return format(initial, priorStop)
-  const unlock =
-    lockRepositoryTask(store, root, run.id) ??
-    ask('A controller already holds this run. Check whether it is still running.')
+  const unlock = lockRepositoryTask(store, root, run.id)
+  if (!unlock)
+    throw new RunBusy(
+      'A controller already holds this run. Check whether it is still running.',
+      EXIT.refused,
+      'ask the person to decide, or to change the policy.',
+    )
   const record = (event: Parameters<typeof appendEvent>[3]) =>
     appendEvent(store, run.id, root, event)
   const finish = (outcome: Stop) => {
@@ -358,6 +359,7 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
     const admit =
       lockRepositoryTask(store, root, 'headless admission') ??
       ask('Another run is being admitted. Try again.')
+    if (given.answer !== undefined) record({ type: 'factory.resumed', answer: given.answer })
     try {
       record({ type: 'headless.started', client, model: model ?? null })
     } finally {
@@ -371,7 +373,7 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
       last?.session?.client === client && priorStop?.reason !== 'refused' ? last.session : undefined
     let conversationStep = last?.step
     let correction = false
-    let reply: { id: string; text: string } | undefined
+    let reply: { id: string; text: string; question: boolean } | undefined
     if (readyReply && run.committedTree) {
       record({
         type: 'policy.reviewed',
@@ -393,7 +395,11 @@ export async function drive(slug: string, io: Io, options: Options): Promise<Hea
           : shown?.type === 'plan.checked'
             ? shown.approvalHash
             : undefined
-      reply = { id: newRunId('reply'), text: options.reply }
+      reply = {
+        id: newRunId('reply'),
+        text: options.reply,
+        question: Boolean(priorStop && isQuestion(priorStop)),
+      }
       record({
         type: 'headless.replied',
         id: reply.id,

@@ -19,6 +19,7 @@ export const FILE_POINTS = [
   'tasks.queue',
   'tasks.comment',
   'run.project',
+  'notify.person',
 ] as const
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
@@ -63,6 +64,8 @@ export function bindingFor(
     return 'Use a command binding for the task queue and tracker comments.'
   if (point === 'run.project' && channel !== 'command')
     return 'Use a command binding for run.project, or none for local execution.'
+  if (point === 'notify.person' && channel !== 'command')
+    return 'Use a command binding for notify.person, or none to send nothing.'
   if (!source.trim()) return 'Give the command, tool or source for the channel.'
   if (channel === 'client-tool' && (tool || match?.[1] === 'metric' || match?.[1] === 'flag')) {
     if (!TOOL_NAME.test(source.trim())) return 'Name the tool as server.tool.'

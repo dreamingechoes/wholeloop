@@ -13,7 +13,7 @@ import { tempDir, tempRepo } from '../helpers/temp.js'
 const corpus = readFileSync(new URL('../fixtures/events/recorded.jsonl', import.meta.url), 'utf8')
 const event = JSON.parse(
   readFileSync(new URL('../../schemas/event@1.json', import.meta.url), 'utf8'),
-) as Schema
+) as Schema & { title: string }
 
 it('reads every recorded event shape against the published event contract', () => {
   const store = tempDir()
@@ -31,7 +31,9 @@ it('reads every recorded event shape against the published event contract', () =
   expect([...new Set(records.map(({ type }) => type))].sort()).toEqual(
     eventSchema.anyOf.map(({ properties }) => properties.type.const).sort(),
   )
-  for (const record of records) expect(matches(event, record)).toBe(true)
+  // Types added after the first schema was frozen are recorded only under the current one.
+  for (const record of records)
+    expect(matches(record.schema === event.title ? event : eventSchema, record)).toBe(true)
   const kept = appendEvent(store, run, '/fixture', {
     type: 'check.recorded',
     attempt: 2,

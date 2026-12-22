@@ -265,6 +265,7 @@ to change an effective binding for yourself. `wl config show` lists the effectiv
 | `comms.<audience>` | Where the team prepares a message for that audience |
 | `prd.import`, `prd.publish` | Where a document is read or prepared for publication |
 | `tasks.track` | Where slices are created and followed |
+| `notify.person` | A command that tells the person about a [parked run](#tell-the-person-about-a-parked-run) |
 
 A `command` names a read command, `person` names its source or handoff, `client-tool` names a
 tool, `repository-skill` names a repository skill, and `none` skips the point. Applying a
@@ -318,6 +319,8 @@ export interface AdapterContext {
 export interface HeadlessTrace {
   session?: string
   commands: { command: string; refused: boolean }[]
+  /** The client's last message, so a question it stopped at can reach the person. */
+  message?: string
   error?: string
 }
 
@@ -574,6 +577,50 @@ export interface SessionEntry {
 <!-- end: recipe -->
 
 </details>
+
+## Tell the person about a parked run
+
+A [factory watch](autonomy.md#keep-the-factory-watching) runs the `notify.person` command once for
+each stop that needs the person. The point accepts a `command` binding, or `none` to send nothing.
+The command runs in the repository, has ten seconds to finish, and reads the message from its
+environment:
+
+| Variable | Value |
+| --- | --- |
+| `WHOLELOOP_NOTIFY_SLUG` | The run that is waiting |
+| `WHOLELOOP_NOTIFY_KIND` | `question`, `decision`, `refusal` or `limit` |
+| `WHOLELOOP_NOTIFY_TEXT` | The question, or why the run stopped |
+| `WHOLELOOP_NOTIFY_NEXT` | The command or step that continues it |
+| `WHOLELOOP_NOTIFY_URL` | The pull request or tracker item, when there is one |
+
+An exit status of 0 records the notification as sent. Any other status records a failure, which
+is tried again at later passes, three times in all. The text can quote the client, so quote each
+variable and never evaluate it. Values of environment variables named like credentials are
+replaced with `<hidden>` before the message is recorded or sent.
+
+`wl config detect` proposes [notify-macos](../recipes/notify-macos/recipe.json) when `osascript` is
+on PATH and [notify-linux](../recipes/notify-linux/recipe.json) when `notify-send` is. Apply one with
+`--user`, since the desktop is yours and not the repository's.
+
+To send the message to a webhook instead, save this script as `notify-webhook.sh` in a directory
+of your own. It needs `jq` and `curl`, and reads the address from the environment of the watch:
+
+```sh
+#!/bin/sh
+set -eu
+: "${NOTIFY_WEBHOOK_URL:?Set the webhook address.}"
+# jq builds the JSON, so no character of the question can change its structure.
+jq -n '{text: "\(env.WHOLELOOP_NOTIFY_SLUG) (\(env.WHOLELOOP_NOTIFY_KIND)): \(env.WHOLELOOP_NOTIFY_TEXT)\n\(env.WHOLELOOP_NOTIFY_NEXT)"}' |
+  curl -fsS -m 8 -H 'Content-Type: application/json' --data-binary @- "$NOTIFY_WEBHOOK_URL"
+```
+
+Bind it for yourself, with the path where you saved it:
+
+```sh
+wl config bind notify.person command 'sh "$HOME/.config/wholeloop/notify-webhook.sh"' --user
+```
+
+The question then leaves your machine, so choose a destination that may receive it.
 
 ## Project commands in another environment
 

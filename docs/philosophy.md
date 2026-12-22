@@ -195,6 +195,14 @@ The boundary a policy permits a run to reach, such as a checked commit, draft pu
 
 A controller that takes eligible tracker items, starts isolated runs and advances them under the repository's policy.
 
+### Watch
+
+A factory that repeats its pass over the queue until the policy ends or the person stops it.
+
+### Parked run
+
+A factory run that stopped for the person. It frees its place for other work and resumes only with the person's answer or their own command.
+
 ### Headless turn
 
 A bounded invocation of a client's native model session for a single recorded step, with its permitted commands and paths.

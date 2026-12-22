@@ -12,6 +12,8 @@ export const headlessTurn = object({
   tokens: nullable(number),
   inputTokens: optional(nullable(number)),
   recorded: strings,
+  /** The client's last message in a turn that did not finish its step, such as a question. */
+  message: optional(string),
   refused: optional(literal(true)),
   session: optional(clientSession),
 })

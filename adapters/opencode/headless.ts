@@ -83,6 +83,7 @@ export const headless: HeadlessClient = {
     for (const event of records(output)) {
       report.session ??= string(event.sessionID ?? event.sessionId ?? event.session_id)
       const part = object(event.part)
+      if (event.type === 'text') report.message = string(part?.text)?.trim() || report.message
       const state = object(part?.state)
       const command = string(object(state?.input)?.command)
       const refused = state?.status === 'error' && permissionRefused(state.error)

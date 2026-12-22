@@ -10,6 +10,7 @@ import { printJson } from '../cli/output.js'
 import { missingSessionAdapter } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { personCheckLines } from '../confirm/evidence.js'
+import { escalationsOf, openRuns, parkedLines, watchLines } from '../factory/escalation.js'
 import { hostFor } from '../hosts/index.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
 import { initiativeComplete, needs, problemDone, sliceOf, sliceRuns } from '../plan/initiative.js'
@@ -19,7 +20,7 @@ import { conflictingRuns } from '../pr/conflicts.js'
 import { rolloutLine } from '../rollout/state.js'
 import { count } from '../shared/count.js'
 import { mainRoot } from '../shared/git.js'
-import { readFactory } from './factory.js'
+import { factoryStanding } from './factory.js'
 import { leftoverWorktrees, statusLeftoverLine } from './leftover-worktrees.js'
 import { storeRoot } from './location.js'
 import type { Phase, RunState } from './project.js'
@@ -294,11 +295,17 @@ export const statusCommand: Command = {
       leftoverWorktrees(repo, recorded, io.cwd).map((worktree) => ({ repo, worktree })),
     )
     const policy = root ? policySummary(store, root) : null
-    const factory = root ? readFactory(store, root) : null
+    const factory = root ? factoryStanding(store, root, io.env) : null
+    const parked = root
+      ? escalationsOf(store, openRuns(store, root), io.clock?.now() ?? Date.now()).filter(
+          ({ ended }) => !ended,
+        )
+      : []
     if (values.json) {
       printJson(io, 'wholeloop/status@2', {
         ...(policy?.policy ? { policy } : {}),
         ...(factory ? { factory } : {}),
+        ...(parked.length ? { parked } : {}),
         scope: all ? 'all' : 'repository',
         runs,
         ...(invalidEvents.length ? { invalidEvents } : {}),
@@ -340,6 +347,7 @@ export const statusCommand: Command = {
         )
     if (policy?.warning) io.out(policy.warning)
     if (factory) io.out(`Factory ${factory.phase}.${factory.message ? ` ${factory.message}` : ''}`)
+    for (const line of [...watchLines(factory), ...parkedLines(parked)]) io.out(line)
     for (const { repo, worktree } of leftovers)
       io.out(statusLeftoverLine(worktree, repo === root ? undefined : repo))
     if (replaced)

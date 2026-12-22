@@ -90,6 +90,58 @@ Use `wl factory stop` to stop taking items while active work finishes.
 pull request, decisions with their evidence, stops and cost. `wl status`
 shows the current factory state. A changed queue binding needs a fresh grant.
 
+### Keep the factory watching
+
+`wl factory` makes one pass over the queue and ends. `wl factory --watch` repeats the pass, every
+5 minutes or at the `--interval <minutes>` you choose. Each pass reads the queue, takes new items
+within the limits and resumes the runs you have answered.
+
+```sh
+wl factory --watch --parallel 2
+```
+
+The watch ends when the policy expires or is revoked, when you run `wl factory stop`, or when the
+queue binding changes. An interrupt such as Ctrl-C asks for the same end as `wl factory stop`:
+active runs finish first. A new grant with the same queue replaces the limits without a restart.
+When the queue cannot be read, the pass records why and the next one tries again.
+
+A repository has one watch at a time, and a second is refused with the time the first one started.
+If the process of a watch is gone, `wl status` reports it as stale and `wl factory --watch`
+replaces it. A run that process left in the middle of a step stays as it was recorded, so look at
+it with `wl status` before you continue it.
+
+A spent daily allowance does not end the watch. It waits for the next UTC day, when the
+allowance is counted from zero, and `wl status` says when that is. The limits for each run stay
+the same.
+
+### Answer a parked run
+
+A run that needs you is parked. It gives its place to the next item, and only your answer or your
+own `wl run <slug>` resumes it. `wl status` lists each parked run with its question and how long it
+has waited. Answer from your own terminal:
+
+```sh
+wl answer shorten-titles "Mark a shortened title with an ellipsis."
+```
+
+The command records the answer and returns. The watch resumes the run with it at its next pass,
+in the client session that asked. A ready decision takes only `approve`, for the committed tree
+you reviewed. If the run moved on after you were asked, the answer is refused and you are asked
+again with the reason. A stop that an answer cannot resolve, such as a limit, names its own next
+step. `wl run <slug> --reply "<answer>"` still answers and waits for the turn.
+
+To hear about a parked run without looking, bind `notify.person` to a command. Run
+`wl config detect` to see the recipe for your desktop, and apply it if you want it, with
+`wl config apply notify-macos --user` or `wl config apply notify-linux --user`. The
+[extending guide](extending.md#tell-the-person-about-a-parked-run) describes the variables and
+shows a webhook. Each stop is sent once. A failed send is tried again at later passes, three times
+in all. A send that was interrupted is not repeated, because it may have arrived. Without a
+binding nothing is sent.
+
+`wl factory report` lists the escalations with how long each waited and how it ended.
+
+### Integrate reviewed work
+
 With `--until integrated --integration <branch>`, reviewed ready work advances
 the named branch in order. The factory uses fast-forwards so the resulting tree
 is the one that passed checks and review. If the branch diverges or a change

@@ -11,7 +11,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import eventV1 from '../../schemas/event@1.json' with { type: 'json' }
 import type { Config } from '../check/config.js'
 import { eventSchema, eventSchemaName } from '../contracts/events.js'
@@ -108,12 +108,15 @@ export function readRun(store: string, run: string, invalid?: InvalidEvent[]): R
   return events
 }
 
+function lockPath(store: string, root: string, task: string) {
+  const key = createHash('sha256').update(root).update('\0').update(task).digest('hex')
+  return join(store, 'locks', key)
+}
+
 /** An exclusive directory prevents two unattended controllers from advancing the same run. */
 export function lockRepositoryTask(store: string, root: string, task: string): (() => void) | null {
-  const parent = join(store, 'locks')
-  const key = createHash('sha256').update(root).update('\0').update(task).digest('hex')
-  const path = join(parent, key)
-  mkdirSync(parent, { recursive: true })
+  const path = lockPath(store, root, task)
+  mkdirSync(dirname(path), { recursive: true })
   try {
     mkdirSync(path)
   } catch (error) {
@@ -121,6 +124,11 @@ export function lockRepositoryTask(store: string, root: string, task: string): (
     throw error
   }
   return () => rmSync(path, { recursive: true })
+}
+
+/** Clear a lock whose holder is known to be gone, so a new controller can take it. */
+export function clearRepositoryTask(store: string, root: string, task: string) {
+  rmSync(lockPath(store, root, task), { recursive: true, force: true })
 }
 
 export function listRunIds(store: string): string[] {
@@ -186,31 +194,44 @@ function writeAtomic(file: string, content: string): void {
   renameSync(temporary, file)
 }
 
+type RepositoryState = 'policy' | 'factory' | 'watch' | 'runner' | 'reviews'
+
 /** Repository-scoped authorization and queue state stay out of branch-controlled files. */
-function repositoryStatePath(
-  store: string,
-  kind: 'policy' | 'factory' | 'runner' | 'reviews',
-  root: string,
-) {
+function repositoryStatePath(store: string, kind: RepositoryState, root: string) {
   const key = createHash('sha256').update(root).digest('hex')
   return join(store, kind, `${key}.json`)
 }
 
-export function readRepositoryState(
-  store: string,
-  kind: 'policy' | 'factory' | 'runner' | 'reviews',
-  root: string,
-): unknown {
+export function readRepositoryState(store: string, kind: RepositoryState, root: string): unknown {
   const path = repositoryStatePath(store, kind, root)
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null
 }
 
 export function writeRepositoryState(
   store: string,
-  kind: 'policy' | 'factory' | 'runner' | 'reviews',
+  kind: RepositoryState,
   root: string,
   value: unknown,
 ): void {
   mkdirSync(join(store, kind), { recursive: true })
   writeAtomic(repositoryStatePath(store, kind, root), `${JSON.stringify(value, null, 2)}\n`)
+}
+
+/**
+ * A watch's passes belong to no run. They have a log of their own because every command reads
+ * all run logs, and a week of passes there would slow each one down.
+ */
+export function appendWatchEvent(
+  store: string,
+  watch: string,
+  repo: string,
+  event: NewEvent,
+  now: Date,
+): void {
+  const directory = join(store, 'watch-logs')
+  mkdirSync(directory, { recursive: true })
+  appendFileSync(
+    join(directory, `${watch}.jsonl`),
+    `${JSON.stringify(fullEvent(watch, repo, event, now))}\n`,
+  )
 }

@@ -29,10 +29,118 @@
         },
         "integrationPullRequest": {
           "type": "string"
+        },
+        "watch": {
+          "type": "object",
+          "properties": {
+            "started": {
+              "type": "string"
+            },
+            "pid": {
+              "type": "number"
+            },
+            "process": {
+              "type": "string"
+            },
+            "interval": {
+              "type": "number"
+            },
+            "pass": {
+              "type": "number"
+            },
+            "nextPass": {
+              "type": "string"
+            },
+            "waiting": {
+              "type": "string"
+            },
+            "active": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "stale": {
+              "const": true
+            }
+          },
+          "required": ["started", "pid", "interval", "pass", "active"],
+          "additionalProperties": false
         }
       },
       "required": ["phase", "started"],
       "additionalProperties": false
+    },
+    "parked": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": ["question", "decision", "refusal", "limit"]
+          },
+          "message": {
+            "type": "string"
+          },
+          "next": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string"
+          },
+          "waited": {
+            "type": "number"
+          },
+          "sends": {
+            "type": "number"
+          },
+          "notification": {
+            "enum": ["attempted", "sent", "failed"]
+          },
+          "answered": {
+            "type": "string"
+          },
+          "ended": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "how": {
+                "enum": [
+                  "answered",
+                  "answer refused",
+                  "continued by the person",
+                  "stopped again",
+                  "integrated",
+                  "merged",
+                  "closed",
+                  "dropped"
+                ]
+              }
+            },
+            "required": ["at", "how"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["run", "slug", "kind", "message", "next", "since", "waited", "sends"],
+        "additionalProperties": false
+      }
     },
     "policy": {
       "type": "object",
@@ -2375,6 +2483,9 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "message": {
+                      "type": "string"
                     },
                     "refused": {
                       "const": true

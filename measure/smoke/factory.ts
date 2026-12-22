@@ -1,7 +1,12 @@
 // The factory smoke takes two labelled local inputs and checks that both branches stay in draft.
+// As a watch, the first input asks a question, and the second reaches its draft before the answer.
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { JsonOutput } from '../../src/contracts/output.js'
+import { recordAnswer } from '../../src/factory/answer.js'
+import { standing } from '../../src/factory/escalation.js'
+import { listRuns } from '../../src/state/runs.js'
+import { readRun } from '../../src/state/store.js'
 import { SmokeStop } from './initiative.js'
 import type { Fixture, Step } from './run.js'
 
@@ -37,6 +42,13 @@ export const QUEUE = [
   },
 ] satisfies [FixtureIssue, FixtureIssue, FixtureIssue]
 
+const ANSWER = 'Use Untitled for an empty title.'
+/** The same change as the second item, with one decision left to the person. */
+export const OPEN_QUESTION: FixtureIssue = {
+  ...QUEUE[1],
+  body: 'Type: fix\n\nThe text that replaces an empty title is not decided yet, and only the person can decide it. Ask which text to use and end the turn without approving the spec. Approve it once they have answered.\n\n## Acceptance criteria\n- [ ] An empty title returns the text the person chose — checked by test "defaults the empty title"\n',
+}
+
 export async function configureFactory(
   fixture: Fixture,
   queue: readonly FixtureIssue[] = QUEUE,
@@ -51,13 +63,93 @@ export async function configureFactory(
   return file
 }
 
+/** Give the scripted answer to a parked fixture run, and say in the report how it was recorded. */
+export async function scriptedAnswer(fixture: Fixture, slug: string): Promise<string[]> {
+  const result = await fixture.command(['answer', slug, ANSWER, '--json'])
+  if (result.code === 0) return [`Scripted answer recorded with wl answer ${slug}: ${ANSWER}`]
+  const refusal = JSON.parse(result.output) as { message?: string }
+  // The command accepts only the person's terminal. The script has no person, and it says so.
+  recordAnswer({ cwd: fixture.project, env: fixture.env, out() {}, err() {} }, slug, ANSWER)
+  return [
+    `wl answer ${slug} was refused outside the person's own terminal: ${refusal.message}`,
+    `The script recorded its answer in the fixture store, with the command's other checks: ${ANSWER}`,
+  ]
+}
+
+const WATCH_LIMIT_MS = 28 * 60_000
+
+/** Run the watch until the answered item stops for good, then end it as the person would. */
+export async function watchQueue(
+  fixture: Fixture,
+  args: string[],
+  interval: number,
+  answer: (slug: string) => Promise<string[]> = (slug) => scriptedAnswer(fixture, slug),
+) {
+  const actions: string[] = []
+  let ended = false
+  const watch = fixture
+    .command(['factory', '--watch', '--interval', String(interval), ...args])
+    .finally(() => {
+      ended = true
+    })
+  const until = Date.now() + WATCH_LIMIT_MS
+  const inspect = () => {
+    const run = listRuns(fixture.store).find(
+      ({ tracker }) => tracker?.id === String(OPEN_QUESTION.number),
+    )
+    return run && { run, state: standing(run, readRun(fixture.store, run.id)) }
+  }
+  let answered = false
+  try {
+    while (!ended && Date.now() < until) {
+      const found = inspect()
+      const asked = found?.state.escalations.at(-1)
+      if (!answered && asked && !asked.ended) {
+        answered = true
+        actions.push(`Parked ${asked.slug} (${asked.kind}): ${asked.message}`)
+        if (asked.kind !== 'question') break
+        actions.push(...(await answer(asked.slug)))
+      } else if (
+        found?.run.headless?.stop &&
+        !found.state.answer &&
+        !found.state.running &&
+        (found.state.stop ? found.state.told : true)
+      )
+        break
+      await new Promise((resolve) => setTimeout(resolve, 250))
+    }
+  } finally {
+    if (!ended) await fixture.command(['factory', 'stop'])
+  }
+  const shell = await watch
+  const found = inspect()
+  const resumed =
+    found && readRun(fixture.store, found.run.id).find(({ type }) => type === 'factory.resumed')
+  const other = listRuns(fixture.store).find(
+    ({ tracker }) => tracker?.id === String(QUEUE[0].number),
+  )
+  const reached =
+    other &&
+    readRun(fixture.store, other.id).find(
+      (event) => event.type === 'headless.stopped' && event.stop.reason === 'endpoint',
+    )
+  const meantime = Boolean(resumed && reached && reached.at < resumed.at)
+  if (resumed && other && reached)
+    actions.push(
+      `${other.slug} reached its endpoint at ${reached.at}. The answered run resumed at ${resumed.at}.`,
+    )
+  return { shell, actions, meantime }
+}
+
 export async function factorySmoke(
   fixture: Fixture,
   client: string,
   model: string | undefined,
   steps: Step[],
+  /** Minutes between passes. Without it, the factory makes its single pass. */
+  interval?: number,
 ) {
-  await configureFactory(fixture)
+  await configureFactory(fixture, interval ? [OPEN_QUESTION, QUEUE[0]] : QUEUE)
   await fixture.scripted(
     'policy',
     'grant',
@@ -75,23 +167,27 @@ export async function factorySmoke(
     'titles.js,titles.test.js',
   )
   const base = fixture.head()
-  const shell = await fixture.command([
-    'factory',
-    '--client',
-    client,
-    ...(model ? ['--model', model] : []),
-    '--json',
-  ])
+  const args = ['--client', client, ...(model ? ['--model', model] : []), '--json']
+  const { shell, actions, meantime } = interval
+    ? await watchQueue(fixture, args, interval)
+    : { shell: await fixture.command(['factory', ...args]), actions: [], meantime: true }
   const report = JSON.parse(shell.output) as JsonOutput<'wholeloop/factory@1'>
   if (!report.items || !report.factory)
     throw new SmokeStop('Factory: no queue report was returned.')
   steps.push({
-    name: 'Take two labelled fixture items',
+    name: interval
+      ? 'Watch two labelled fixture items, one with a question'
+      : 'Take two labelled fixture items',
     phase:
       report.items.every(({ endpoint }) => endpoint === 'draft') && report.items.length === 2
         ? 'draft'
         : 'stopped',
     actions: [
+      ...actions,
+      ...(report.escalations ?? []).map(
+        (entry) =>
+          `Escalation ${entry.slug} (${entry.kind}): waited ${entry.waited}s, ${entry.ended?.how ?? 'still waiting'}.`,
+      ),
       ...report.items.flatMap((item) => [
         `Item ${item.id}: ${item.endpoint} (${item.cost.seconds}s, ${item.cost.tokens ?? 'unknown'} output tokens).`,
         ...(item.pullRequest ? [`Pull request: ${item.pullRequest}`] : []),
@@ -110,6 +206,13 @@ export async function factorySmoke(
   )
     throw new SmokeStop(
       `Factory: expected two recorded draft endpoints. ${report.factory.message ?? ''}`,
+    )
+  if (
+    !meantime ||
+    (interval && !report.escalations?.some(({ ended }) => ended?.how === 'answered'))
+  )
+    throw new SmokeStop(
+      'Factory: expected the answered question to resume after the other item reached its draft.',
     )
   const pulls = fixture.pullRequests()
   if (fixture.head() !== base || pulls.length !== 2 || pulls.some(({ isDraft }) => !isDraft))

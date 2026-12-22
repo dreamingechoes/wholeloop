@@ -35,6 +35,8 @@ export const headless: HeadlessClient = {
       report.session ??= string(event.thread_id)
       const item = object(event.item)
       const command = string(item?.command)
+      if (event.type === 'item.completed' && item?.type === 'agent_message')
+        report.message = string(item.text)?.trim() || report.message
       if (event.type === 'item.completed' && command) {
         const refused = permissionRefused(item?.aggregated_output)
         report.commands.push({

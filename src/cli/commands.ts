@@ -8,6 +8,7 @@ import { confirmCommand } from '../confirm/command.js'
 import { costCommand } from '../cost/command.js'
 import { discoverCommand } from '../discover/command.js'
 import { dropCommand } from '../drop/command.js'
+import { answerCommand } from '../factory/answer.js'
 import { factoryCommand } from '../factory/command.js'
 import { frameCommand } from '../frame/command.js'
 import { doctorCommand, installCommand, uninstallCommand } from '../install/command.js'
@@ -35,6 +36,7 @@ export interface Command {
 }
 
 export const COMMANDS: Record<string, Command> = {
+  answer: answerCommand,
   build: buildCommand,
   check: checkCommand,
   clean: cleanCommand,

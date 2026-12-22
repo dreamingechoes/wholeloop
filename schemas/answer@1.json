@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/answer@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/answer@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "answer": {
+      "type": "string"
+    },
+    "question": {
+      "type": "string"
+    },
+    "watching": {
+      "type": "boolean"
+    },
+    "next": {
+      "type": "string"
+    }
+  },
+  "required": ["schema", "run", "slug", "answer", "question", "watching", "next"],
+  "additionalProperties": false
+}

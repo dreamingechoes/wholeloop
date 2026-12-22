@@ -1,0 +1,214 @@
+// Take one queue item, or carry a recorded run on, and record why it stopped. A single pass and a
+// watch share this, so both leave the same evidence behind.
+import { existsSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { loadRun } from '../build/context.js'
+import { readConfig, worktreesOn } from '../check/config.js'
+import { CliError } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
+import { hostFor } from '../hosts/index.js'
+import type { Binding } from '../integrations/bindings.js'
+import { startPlan } from '../plan/command.js'
+import { isWorkType, slugProblem, taskSlug } from '../plan/naming.js'
+import { specPath } from '../plan/workspace.js'
+import { ask, type Policy } from '../policy/policy.js'
+import { drive, endpoint } from '../run/command.js'
+import { AnswerRefused, RunBusy } from '../run/reply.js'
+import { openPlanWorktree } from '../run/workspace.js'
+import type { RunState } from '../state/project.js'
+import { findRun } from '../state/runs.js'
+import { appendEvent, readRun } from '../state/store.js'
+import { integrateRun } from './integration.js'
+import { commentOnTask, type Task } from './queue.js'
+
+export interface Candidate {
+  item: Task
+  earlier?: RunState
+}
+export interface Share {
+  tokens: number
+  seconds: number
+}
+export interface Factory {
+  root: string
+  store: string
+  io: Io
+  usage: string
+  options: { client?: string; model?: string }
+  notes: string[]
+  /** The policy and bindings in force now. Throws once intake has to close. */
+  authorized(): { current: Policy; comment?: Binding }
+}
+
+export function requireIntake(root: string, io: Io, grant: Policy) {
+  if (grant.until === 'integrated' && !hostFor(root, io.env).integration)
+    ask('Factory integration needs GitHub for now.')
+  if (!worktreesOn(readConfig(root))) ask('The factory needs worktrees enabled in this repository.')
+}
+
+export function cause(error: unknown) {
+  return error instanceof CliError ? error.message : 'A repository command failed.'
+}
+
+function workFrom(item: Task, grant: Policy, root: string, store: string, requeued: boolean) {
+  const kind =
+    /^Type:\s*(\w+)\s*$/im.exec(item.body)?.[1]?.toLowerCase() ??
+    (grant.kinds.length === 1 ? grant.kinds[0] : undefined)
+  if (!kind || !isWorkType(kind) || !grant.kinds.includes(kind))
+    return ask(`Item ${item.id} needs one work type covered by the policy.`)
+  const initiative = /^Initiative:\s*([a-z0-9-]+)\s*$/im.exec(item.body)?.[1]
+  const slice = /^Slice:\s*([a-z0-9-]+)\s*$/im.exec(item.body)?.[1]
+  if (Boolean(initiative) !== Boolean(slice) || (slice && slugProblem(slice)))
+    return ask(`Item ${item.id} needs both a valid initiative and slice or neither.`)
+  const slug =
+    (!requeued ? slice : undefined) ??
+    taskSlug(
+      slice ?? item.title,
+      item.id,
+      (name) => Boolean(findRun(store, root, name)) || existsSync(dirname(specPath(root, name))),
+    )
+  return { kind, slug, initiative, slice }
+}
+
+function trackStop({ root, store }: Factory, slug: string, error: unknown) {
+  const run = findRun(store, root, slug)
+  if (!run?.tracker) return
+  appendEvent(store, run.id, root, {
+    type: 'factory.stopped',
+    stop: {
+      reason: 'refused',
+      message: cause(error),
+      next: error instanceof CliError ? error.next : 'Inspect the recorded work.',
+    },
+  })
+}
+
+async function finishComment({ root, store, io, authorized }: Factory, slug: string) {
+  const run = findRun(store, root, slug)
+  if (!run?.tracker || run.trackerComment) return
+  const { current, comment } = authorized()
+  if (!current.comment || !comment) return
+  const next = run.factoryStop?.next ?? run.headless?.stop?.next ?? 'Review the recorded run.'
+  // An interrupted tracker call may have succeeded. Reserve the attempt before sending it.
+  appendEvent(store, run.id, root, { type: 'factory.commented', state: 'attempted' })
+  const sent = await commentOnTask(
+    root,
+    io.env,
+    comment.source,
+    run.tracker,
+    [
+      `${run.slug}: ${endpoint(run)}.`,
+      ...(run.pr ? [`Pull request: ${run.pr.url}`] : []),
+      `Next: ${next}`,
+    ].join('\n'),
+  )
+  appendEvent(store, run.id, root, {
+    type: 'factory.commented',
+    state: sent ? 'sent' : 'unconfirmed',
+  })
+}
+
+/** Whether an unused answer explains the failure, so the run keeps the stop it was asked at. */
+function keepsStop({ root, store, notes }: Factory, slug: string, answer: string, error: unknown) {
+  if (error instanceof RunBusy) {
+    // The person may be driving the run by hand. The answer waits until that turn ends.
+    notes.push(`${slug}: ${error.message}`)
+    return true
+  }
+  const run = findRun(store, root, slug)
+  if (!run || !(error instanceof AnswerRefused)) return false
+  appendEvent(store, run.id, root, {
+    type: 'factory.answer-refused',
+    answer,
+    message: error.message,
+  })
+  return true
+}
+
+export async function advance(
+  factory: Factory,
+  slug: string,
+  { share, answer }: { share?: Share; answer?: string } = {},
+) {
+  const { root, store, io, options, notes, authorized } = factory
+  try {
+    const current = authorized().current
+    const run = findRun(store, root, slug)
+    // An answer belongs to the session that asked, whatever client the factory uses for new work.
+    if (!run?.integrated) await drive(slug, io, answer ? { answer, share } : { ...options, share })
+    const checked = findRun(store, root, slug)
+    if (current.until === 'integrated' && checked?.ready && !checked.integrated)
+      integrateRun(io, slug, current)
+  } catch (error) {
+    if (answer && keepsStop(factory, slug, answer, error)) return
+    trackStop(factory, slug, error)
+  }
+  try {
+    await finishComment(factory, slug)
+  } catch (error) {
+    notes.push(`${slug}: ${cause(error)}`)
+  }
+}
+
+export async function take(
+  factory: Factory,
+  { item, earlier }: Candidate,
+  current: Policy,
+  share: Share,
+  started?: (slug: string) => void,
+) {
+  const { root, store, io, usage, notes } = factory
+  let slug: string | undefined
+  try {
+    const work = workFrom(item, current, root, store, Boolean(earlier))
+    slug = work.slug
+    const quiet = { ...io, out() {}, err() {} }
+    await startPlan(
+      [
+        '--type',
+        work.kind,
+        ...(work.initiative ? ['--in', work.initiative] : []),
+        '--',
+        slug,
+        item.title,
+      ],
+      quiet,
+      {
+        tracker: item,
+        integrationBase: current.integration ?? undefined,
+        ...(earlier ? { requeuedFrom: { run: earlier.id, slug: earlier.slug } } : {}),
+        ...(work.slice && work.slice !== slug ? { sliceSlug: work.slice } : {}),
+      },
+    )
+    openPlanWorktree(loadRun(io, slug, usage))
+    started?.(slug)
+    await advance(factory, slug, { share })
+  } catch (error) {
+    if (slug && findRun(store, root, slug)?.tracker?.id === item.id) trackStop(factory, slug, error)
+    else notes.push(`Item ${item.id}: ${cause(error)}`)
+  }
+}
+
+/** Reviewed work an integration policy can carry on without another word from the person. */
+export const awaitsIntegration = (run: RunState, grant: Policy) =>
+  run.integrationBase === grant.integration &&
+  !run.integrated &&
+  !['dropped', 'closed'].includes(run.phase) &&
+  Boolean(
+    run.ready ||
+      (run.pr &&
+        run.review &&
+        !run.review.findings.length &&
+        run.review.tree === run.committedTree),
+  )
+
+/** What a run used since a moment, for the share of the day it may still be using. */
+export function spentSince(store: string, run: RunState | null, since: number): Share {
+  const spent = { tokens: 0, seconds: 0 }
+  for (const event of run ? readRun(store, run.id) : [])
+    if (event.type === 'headless.turn' && Date.parse(event.turn.at) >= since) {
+      spent.tokens += event.turn.tokens ?? 0
+      spent.seconds += event.turn.seconds
+    }
+  return spent
+}

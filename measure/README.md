@@ -29,8 +29,13 @@ including a preview rehearsal. The initiative report marks preview rehearsal as 
 With `--autonomy`, the standalone scenario begins with a scripted spec approval
 and runs `wl run` under a policy that ends at a draft pull request. The initiative
 scenario still exercises both slices and the observation window. With `--factory`, the first
-scenario keeps two labelled tracker items and opens their drafts through `wl factory`. It shows
-each item's cost and the total from the factory report.
+scenario watches two labelled tracker items with `wl factory --watch`. The first item leaves one
+decision to the person, so its run is parked with a question. The second reaches its draft in the
+meantime. The runner then gives a scripted answer, the watch resumes the first run to its draft,
+and the runner stops the watch. The answer goes through `wl answer`. That command accepts only the
+person's own terminal, so when a client is among the runner's parent processes it refuses, and the
+runner records the scripted answer in the isolated fixture store with the same checks on the run.
+The report says which of the two happened, and shows each item's cost and the total.
 
 The path printed at the end leads to `smoke.md`, or pass `--out <directory>` to place it there. The
 report lists the recorded phase after each turn, observed commands, refusal messages and their

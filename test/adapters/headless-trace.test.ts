@@ -89,3 +89,13 @@ it('does not make a missing file into a permission refusal', () => {
   ).toEqual([])
   expect(tracePath(reference)).toBe('spec-guide.md')
 })
+
+it.each([
+  ['claude', { type: 'result', result: 'Which format?' }],
+  ['codex', { type: 'item.completed', item: { type: 'agent_message', text: 'Which format?' } }],
+  ['opencode', { type: 'text', part: { type: 'text', text: 'Which format?' } }],
+])('keeps the last message of a %s turn', (client, event) => {
+  expect(BUNDLED_ADAPTERS[client]?.headless.trace(JSON.stringify(event)).message).toBe(
+    'Which format?',
+  )
+})

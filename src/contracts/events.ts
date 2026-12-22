@@ -2,6 +2,7 @@
 
 import { checkpoint, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
+import { escalationKind, notificationState } from './factory.js'
 import { headlessStep, headlessStop, headlessTurn } from './headless.js'
 import {
   metricDefinition,
@@ -182,6 +183,26 @@ export const eventSchema = union(
   event('factory.worktree', { path: string }),
   event('factory.stopped', { stop: headlessStop }),
   event('factory.commented', { state: oneOf('attempted', 'sent', 'unconfirmed') }),
+  // A watch keeps its own log. These have no run: `run` carries the watch's id.
+  event('factory.watch-started', { interval: number, parallel: number, pid: number }),
+  event('factory.passed', {
+    pass: number,
+    queued: number,
+    answered: number,
+    waiting: optional(string),
+    notes: optional(strings),
+  }),
+  event('factory.watch-ended', { reason: string, message: string }),
+  event('factory.escalated', {
+    kind: escalationKind,
+    message: string,
+    next: string,
+    url: optional(string),
+  }),
+  event('factory.notified', { state: notificationState }),
+  event('factory.answered', { id: string, text: string }),
+  event('factory.resumed', { answer: string }),
+  event('factory.answer-refused', { answer: string, message: string }),
   event('headless.started', { client: string, model: nullable(string) }),
   event('headless.turn', { turn: headlessTurn }),
   event('headless.stopped', { stop: headlessStop }),
