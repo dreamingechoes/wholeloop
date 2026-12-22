@@ -38,6 +38,9 @@ const revision = (root: string, name: string) => {
   }
 }
 
+/** A step that wl runs by itself reserves no tokens, and has no session to measure. */
+const usesModel = (opened: Of<'headless.turn-started'>) => opened.reserved.tokens > 0
+
 /** Measure the interrupted turn from the client's own record, or count all it was allowed. */
 function measureTurn(
   { root, store, run, work }: RunContext,
@@ -76,16 +79,18 @@ function measureTurn(
   const readable = inTurn.some(({ usage }) => usage)
   // A client that ended by itself spent no time after the last thing it recorded.
   const last = Math.max(from, ...[...inTurn, ...during].map(({ at }) => Date.parse(at)))
+  const seconds = Math.max(1, Math.ceil(((alive ? now : last) - from) / 1000))
+  const recorded = own.map(({ type }) => type)
+  if (!usesModel(opened))
+    return { step: opened.step, at: opened.at, seconds, tokens: 0, recorded, interrupted: true }
   return {
     step: opened.step,
     at: opened.at,
-    seconds: readable
-      ? Math.max(1, Math.ceil(((alive ? now : last) - from) / 1000))
-      : opened.reserved.seconds,
+    seconds: readable ? seconds : opened.reserved.seconds,
     tokens: readable
       ? measure(inTurn, { from, to: now + 1 }).tokens.output
       : opened.reserved.tokens,
-    recorded: own.map(({ type }) => type),
+    recorded,
     interrupted: true,
     ...(session ? { session } : {}),
   }
@@ -283,14 +288,15 @@ export async function settleRun(slug: string, io: Io, grant: Policy): Promise<St
         turn: measureTurn(context, io, opened, client !== 'gone'),
       })
       found.push(`The ${opened.step} turn had no recorded end.`)
+      const worker = usesModel(opened) ? 'client' : 'wl pr command'
       if (!client)
         park(
           leader
-            ? `The client of the interrupted ${opened.step} turn may still be running (process ${leader.pid}).`
-            : `Nothing shows whether the interrupted ${opened.step} turn had started its client.`,
+            ? `The ${worker} of the interrupted ${opened.step} turn may still be running (process ${leader.pid}).`
+            : `Nothing shows whether the interrupted ${opened.step} turn had started its ${worker}.`,
           `make sure that it has ended, then continue with wl run ${slug}.`,
         )
-      if (client === 'stopped') done.push(`Stopped its client, process ${leader?.pid}.`)
+      if (client === 'stopped') done.push(`Stopped its ${worker}, process ${leader?.pid}.`)
     }
     const current = loadRun(io, slug, USAGE)
     // The client may have approved its spec before it ended, so the step decides and not the record.

@@ -1,7 +1,8 @@
 // Temporary repositories and a native fixture verify the controller through its ordinary commands.
 import { readFileSync } from 'node:fs'
-import { expect, it } from 'vitest'
-
+import { expect, it, vi } from 'vitest'
+import { ADAPTERS } from '../../adapters/index.js'
+import { STEP } from '../../src/run/guard.js'
 import { fixture, idea, slug } from './headless-fixture.js'
 
 it('reports token limit use by step and refusal, with both next steps', async () => {
@@ -59,3 +60,22 @@ it.each(['compound', 'compound-once'])(
     )
   },
 )
+
+it('keeps the limits of a step whatever environment the client asks for', async () => {
+  const f = await fixture()
+  await f.invoke(['policy', 'grant', '--until', 'planned'])
+  const headless = ADAPTERS.opencode?.headless
+  if (!headless) throw new Error('The fixture client has no headless adapter.')
+  const start = headless.start
+  const spy = vi.spyOn(headless, 'start').mockImplementation((request) => {
+    const invocation = start(request)
+    return { ...invocation, env: { ...invocation.env, [STEP]: 'build' } }
+  })
+  try {
+    await f.invoke(idea)
+  } finally {
+    spy.mockRestore()
+  }
+  const [line = '{}'] = readFileSync(f.log, 'utf8').split('\n')
+  expect(JSON.parse(line).step).toBe('plan')
+})

@@ -6,7 +6,7 @@ import type { Io } from '../cli/io.js'
 import { detectSession, resolveSession } from '../cli/session.js'
 import type { headlessStep } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
-import { activePolicy, applyBudget, ask, HEADLESS } from '../policy/policy.js'
+import { activePolicy, applyBudget, ask, HEADLESS, type Policy } from '../policy/policy.js'
 import { ancestorNames } from '../shared/ancestry.js'
 import { repositoryRoots } from '../shared/git.js'
 import { personSpoke } from '../shared/heard.js'
@@ -21,6 +21,28 @@ export const STEP = 'WHOLELOOP_HEADLESS_STEP'
 export const REPLY = 'WHOLELOOP_HEADLESS_REPLY'
 export const TOKENS = 'WHOLELOOP_HEADLESS_TOKENS'
 export const SECONDS = 'WHOLELOOP_HEADLESS_SECONDS'
+
+/** The caller's environment without its own client session, which no step may act for. */
+export function withoutSessions(own: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const env = { ...own }
+  for (const known of Object.values(ADAPTERS))
+    for (const variable of known.environment.sessionVariables) delete env[variable]
+  return env
+}
+
+/** What limits the wl commands of one step. Spread it last, so that no client can replace it. */
+export const stepLimits = (
+  run: string,
+  step: HeadlessStep,
+  policy: Policy,
+  reply?: string,
+): NodeJS.ProcessEnv => ({
+  [HEADLESS]: run,
+  [STEP]: step,
+  [REPLY]: reply,
+  [TOKENS]: String(policy.tokens.run),
+  [SECONDS]: String(policy.seconds.run),
+})
 
 const inspect = new Set(['status', 'rules', 'next', 'cost', 'doctor'])
 

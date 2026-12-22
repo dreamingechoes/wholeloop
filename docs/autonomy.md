@@ -53,6 +53,10 @@ when the client fails or times out. The report lists each step, the recorded
 decisions with their evidence, wall time, first-reply input tokens when recorded, and output tokens. `wl doctor <client>` shows the sample plan prompt and skill sizes and flags obsolete `wl-` skills. Headless skill permissions list the shipped names. `wl status`
 shows the active or stopped [run](philosophy.md#run). An unavailable token cost stops further work.
 
+Only the plan and the build use a model. `wl` opens, updates and marks ready the pull request by
+itself, under the same policy and with the same checks, because nothing is left to decide at that
+point. The report shows the step with its time and 0 output tokens.
+
 Only plain `wl` commands run in a headless turn. When the client refuses a chain around a
 `wl` command, or a look at the repository with `git status`, `git log`, `git diff` or
 `git show`, nothing has run and there is nothing for you to review. The run takes one more
