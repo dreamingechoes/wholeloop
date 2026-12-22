@@ -1,0 +1,154 @@
+// A refused look around costs one corrected turn. Anything else stops the run for the person.
+import { readFileSync } from 'node:fs'
+import { expect, it } from 'vitest'
+import { configureFactory, QUEUE } from '../../measure/smoke/factory.js'
+import { reportLines } from '../../src/run/command.js'
+import { correctable } from '../../src/run/correction.js'
+import { findRun } from '../../src/state/runs.js'
+import { readRun } from '../../src/state/store.js'
+import { watchFixture } from '../factory/watch-fixture.js'
+import { fixture, idea } from './headless-fixture.js'
+
+const [firstTask] = QUEUE
+const turnsIn = (log: string) =>
+  readFileSync(log, 'utf8')
+    .split('\n')
+    .filter((line) => line.startsWith('{'))
+    .map((line) => JSON.parse(line) as { prompt: string; argv: string[]; config: string })
+
+it.each([
+  'git status',
+  'git status --porcelain; git log --oneline -5',
+  'git --no-pager diff main...HEAD -- src && git show HEAD',
+  'git -C . status 2>&1',
+  'git status 2>/dev/null; wl status',
+  'wl status; wl rules',
+  'wl check --for tidy-titles | tail -5',
+])('corrects %s', (command) => {
+  expect(correctable(command)).toBe(true)
+})
+
+it.each([
+  'git push',
+  'git',
+  'git stash; git status',
+  'git status; npm test',
+  'git log | head -5',
+  'wl status; git push',
+  'wl status; git status; npm test',
+  'git diff > changes.patch',
+  'git diff --output=changes.patch',
+  'git log $(npm test)',
+  'git show `npm test`',
+  'git -c core.pager=less log',
+  'git status-all',
+  'npm test',
+  'wl status',
+  'edit README.md',
+])('stops at %s', (command) => {
+  expect(correctable(command)).toBe(false)
+})
+
+it('gives a refused inspection one corrected turn with the same permissions', async () => {
+  const f = await fixture()
+  await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.01'])
+  const denied = 'git status; git log'
+  const { result } = await f.invoke(idea, {
+    WL_TEST_RUN_MODE: 'compound-once',
+    WL_TEST_RUN_DENIED: denied,
+  })
+  // The corrected turn checks its spec and stops where any plan does: at the person's approval.
+  expect(result, JSON.stringify(result)).toMatchObject({
+    stop: { reason: 'person', step: 'plan' },
+    turns: [
+      { refused: true, denied, recorded: [], tokens: 4 },
+      { corrected: true, recorded: ['plan.checked'] },
+    ],
+  })
+  const report = reportLines(result).join('\n')
+  expect(report).toContain(`4 output tokens). The client refused ${denied}.`)
+  expect(report).toContain('- plan, corrected: plan.checked')
+  const [first, second] = turnsIn(f.log)
+  expect(second?.config).toBe(first?.config)
+  expect(second?.argv).not.toContain('--session')
+  expect(second?.prompt).toContain('only plain wl commands run in this step')
+  expect(second?.prompt).toContain(`The spec is at .wholeloop/work/${result.slug}/spec.md`)
+})
+
+it.each([
+  ['compound', 'git status', 2, 'a second command after one correction: git status'],
+  ['compound', 'git push', 1, 'client refused git push'],
+  ['compound', 'git status; npm test', 1, 'client refused git status; npm test'],
+  ['refusal', 'git status', 1, 'outside the recorded headless step'],
+])('stops a %s turn refused on %s after %i turn(s)', async (mode, denied, turns, message) => {
+  const f = await fixture()
+  await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.01'])
+  const { result } = await f.invoke(idea, { WL_TEST_RUN_MODE: mode, WL_TEST_RUN_DENIED: denied })
+  expect(result.stop).toMatchObject({
+    reason: 'refused',
+    message: expect.stringContaining(message),
+  })
+  expect(turnsIn(f.log)).toHaveLength(turns)
+})
+
+const REFUSED = { WL_TEST_RUN_MODE: 'compound-once', WL_TEST_RUN_DENIED: 'git status' }
+
+it('repeats a typed answer in the session that asked', async () => {
+  const f = await fixture('spec')
+  await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.01'])
+  const { slug } = (await f.invoke(idea)).result
+  const words = 'I approve the spec as written.'
+  const answered = await f.invoke(['run', slug, '--reply', words], REFUSED)
+  expect(answered, JSON.stringify(answered.result)).toMatchObject({
+    code: 0,
+    result: { endpoint: 'planned', stop: { reason: 'endpoint' } },
+  })
+  const [, refused, corrected] = turnsIn(f.log)
+  expect(refused?.prompt).toBe(words)
+  expect(corrected?.prompt.startsWith(`${words}\n\nFrom wl, not the person: `)).toBe(true)
+  expect(corrected?.config).toBe(refused?.config)
+  const session = (turn?: { argv: string[] }) => turn?.argv[turn.argv.indexOf('--session') + 1]
+  expect(session(corrected)).toBe(session(refused))
+  const events = readRun(f.store, findRun(f.store, f.root, slug)?.id ?? '')
+  expect(events.filter(({ type }) => type === 'headless.replied')).toHaveLength(1)
+  expect(events).toContainEqual(
+    expect.objectContaining({ type: 'plan.approved', heard: 'yes', by: 'person' }),
+  )
+})
+
+it('does not repeat an answer once the refused turn has moved its step', async () => {
+  const f = await fixture('spec')
+  await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.01'])
+  const { slug } = (await f.invoke(idea)).result
+  const { result } = await f.invoke(['run', slug, '--reply', 'I approve the spec as written.'], {
+    ...REFUSED,
+    WL_TEST_RUN_BEFORE_DENIAL: JSON.stringify(['plan', 'check', slug]),
+  })
+  expect(result.stop, JSON.stringify(result)).toMatchObject({
+    reason: 'refused',
+    message:
+      'The client refused git status after the plan changed, so the answer was not repeated.',
+  })
+  expect(turnsIn(f.log)).toHaveLength(2)
+})
+
+it('repeats a recorded answer when the watch resumes the run', async () => {
+  const f = watchFixture()
+  await configureFactory(f, [{ ...firstTask, body: `fixture question\n${firstTask.body}` }])
+  await f.scripted(...['policy', 'grant', '--points', 'spec', '--until', 'planned'])
+  const words = 'Use an ellipsis.'
+  const result = await f.watch([
+    async () => {
+      await f.scripted('answer', f.runFor('31').slug, words)
+      Object.assign(f.env, REFUSED)
+    },
+    f.stop,
+  ])
+  expect(result.report.items, result.text).toEqual([
+    expect.objectContaining({ id: '31', endpoint: 'planned' }),
+  ])
+  const [, refused, corrected] = turnsIn(f.log)
+  expect(refused?.prompt).toBe(words)
+  expect(corrected?.prompt.startsWith(`${words}\n\n`)).toBe(true)
+  expect(corrected?.config).toBe(refused?.config)
+}, 30_000)

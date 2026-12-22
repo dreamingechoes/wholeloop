@@ -41,6 +41,7 @@ import {
   readRun,
   readUserConfig,
 } from '../state/store.js'
+import { correctable } from './correction.js'
 import { type HeadlessStep, isOwnTerminal, ownTerminal } from './guard.js'
 import { limitDetails } from './limit.js'
 import {
@@ -373,6 +374,7 @@ export async function drive(slug: string, io: Io, given: Options): Promise<Headl
       last?.session?.client === client && priorStop?.reason !== 'refused' ? last.session : undefined
     let conversationStep = last?.step
     let correction = false
+    let correctedStep: typeof conversationStep
     let reply: { id: string; text: string; question: boolean } | undefined
     if (readyReply && run.committedTree) {
       record({
@@ -477,7 +479,10 @@ export async function drive(slug: string, io: Io, given: Options): Promise<Headl
         current.seconds.run - usage.current.seconds,
         current.seconds.day - usage.day.seconds,
       )
-      if (step !== conversationStep) session = undefined
+      if (step !== conversationStep) {
+        session = undefined
+        correctedStep = undefined
+      }
       if (step === 'plan') {
         const work = openPlanWorktree(context)
         context = { ...lookup(), work }
@@ -497,7 +502,9 @@ export async function drive(slug: string, io: Io, given: Options): Promise<Headl
         },
       })
       session = result.report.session ?? session
+      const answered = reply
       reply = undefined
+      correction = false
       if (result.refusal?.type === 'headless.refused') {
         const decisionRefusal =
           /(?:requires the person's approval at (?:spec|result)|policy does not cover (?:spec|result)|no verified reply for the current|spec still has open questions|spec does not preserve the tracker item|spec did not start from a tracker item|checked tree needs a recorded review)/.test(
@@ -510,21 +517,34 @@ export async function drive(slug: string, io: Io, given: Options): Promise<Headl
         }
         return finish(stop('refused', result.refusal.message, result.refusal.next, step))
       }
-      if (result.denied && compoundWl(result.denied)) {
-        if (correction)
+      if (result.denied && correctable(result.denied) && !result.changedCheckout) {
+        if (correctedStep === step)
           return finish(
             stop(
               'refused',
-              'The client refused a second compound wl command.',
-              'Run each wl command on its own and resume.',
+              `The client refused a second command after one correction: ${result.denied}.`,
+              'Only plain wl commands run in this step. Resume to try again in a new session.',
+              step,
+            ),
+          )
+        // An answer is only valid for the step the person saw, which the refused turn may have moved.
+        if (answered && workSinceStop(readRun(store, run.id)))
+          return finish(
+            stop(
+              'refused',
+              `The client refused ${result.denied} after the ${step} changed, so the answer was not repeated.`,
+              'Resume to see the current state and answer again if it asks.',
               step,
             ),
           )
         correction = true
-        session = undefined
+        correctedStep = step
+        // A fresh session forgets the refusal, but an answer only means something, and only
+        // counts as heard, in the session that asked for it.
+        reply = answered
+        if (!answered) session = undefined
         continue
       }
-      correction = false
       if (result.denied)
         return finish(
           stop(
@@ -620,18 +640,13 @@ export function reportLines(report: HeadlessReport) {
     `${report.slug}: ${report.endpoint}.`,
     ...report.turns.map(
       (turn) =>
-        `- ${turn.step}: ${turn.recorded.join(', ') || 'no recorded step'} (${turn.seconds}s, ${turn.tokens ?? 'unknown'} output tokens).`,
+        `- ${turn.step}${turn.corrected ? ', corrected' : ''}: ${turn.recorded.join(', ') || 'no recorded step'} (${turn.seconds}s, ${turn.tokens ?? 'unknown'} output tokens).${turn.denied ? ` The client refused ${turn.denied}.` : ''}`,
     ),
     ...report.decisions.map((decision) => `- ${decisionLine(decision)}`),
     ...(report.pullRequest ? [report.pullRequest] : []),
     ...(report.stop ? [report.stop.message, `Next: ${report.stop.next}`] : []),
     ...(report.warning ? [report.warning] : []),
   ]
-}
-
-// Recovery grants no new command permissions. Only a compound call containing a plain wl call gets one fresh turn.
-function compoundWl(command: string) {
-  return /(?:^|[;|&]\s*)wl\s/.test(command.trim()) && /[;|&]/.test(command)
 }
 
 function ideaSlug(text: string) {
