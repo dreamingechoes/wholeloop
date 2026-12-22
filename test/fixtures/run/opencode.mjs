@@ -202,12 +202,4 @@ if (mode === 'refusal') {
   wl('check', '--for', slug)
   if (run.approvals === 'spec-and-result') process.exit(0)
   wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces')
-} else if (step === 'pull request') {
-  await hang('pull request')
-  wl(
-    'pr',
-    slug,
-    '--no-wait',
-    ...(prompt.includes('--ready --by policy') ? ['--ready', '--by', 'policy'] : []),
-  )
-}
+} else if (step === 'pull request') throw new Error('The pull request step needs no client.')

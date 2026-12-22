@@ -1,8 +1,9 @@
-// Kill a real controller in the middle of a client turn, as a closed terminal or a full memory would.
+// Kill a real controller in the middle of a step, as a closed terminal or a full memory would.
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
+import { writeExecutable } from '../../measure/smoke/executable.js'
 import { processStart } from '../../src/shared/processes.js'
 
 export const alive = (pid: number) => {
@@ -43,7 +44,27 @@ export function controller(args: string[], cwd: string, env: NodeJS.ProcessEnv) 
   })
 }
 
-/** Start a controller, wait until its client hangs in the named step and kill only the controller. */
+/** wl itself runs the pull request step, so its command is what waits there and not the client. */
+export function hangPublishing(env: NodeJS.ProcessEnv) {
+  const bin = dirname(env.WL_TEST_RUN_LOG ?? '')
+  const real = (env.PATH ?? '')
+    .split(delimiter)
+    .map((folder) => join(folder, 'wl'))
+    .find((path) => existsSync(path))
+  env.WL_TEST_RUN_WL = real
+  writeExecutable(
+    join(bin, 'wl'),
+    `#!/bin/sh
+if [ "$1" = pr ] && [ "$WL_TEST_RUN_HANG" = "pull request" ] && ! grep -q '"hung"' "$WL_TEST_RUN_LOG"; then
+  printf '{"hung":%s}\\n' "$$" >> "$WL_TEST_RUN_LOG"
+  exec sleep 60
+fi
+exec "$WL_TEST_RUN_WL" "$@"
+`,
+  )
+}
+
+/** Start a controller, wait until its client or its own command hangs in the named step and kill only the controller. */
 export async function crashDuring(
   step: string,
   args: string[],

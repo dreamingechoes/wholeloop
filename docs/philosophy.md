@@ -205,7 +205,7 @@ A factory run that stopped for the person. It frees its place for other work and
 
 ### Headless turn
 
-A bounded invocation of a client's native model session for a single recorded step, with its permitted commands and paths.
+A bounded invocation of a client's native model session for a single recorded step, with its permitted commands and paths. The pull request step has a turn in the record too, but `wl` runs it without a model.
 
 ### Cost
 

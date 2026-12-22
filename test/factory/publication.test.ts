@@ -23,7 +23,7 @@ it.concurrent('takes two labelled items to drafts and reworks a review finding w
   expect(steps[0]?.phase).toBe('draft')
   const markdown = report('Factory', 'fixture v1', 'fixture/local', 'fixture store', steps, 'draft')
   expect(markdown).toContain('The queue, origin and pull requests were fixtures.')
-  expect(markdown).toMatch(/Total from wl factory report: \d+s, 24 output tokens\./)
+  expect(markdown).toMatch(/Total from wl factory report: \d+s, 16 output tokens\./)
   expect(markdown).not.toContain('No cost was recorded.')
   const runs = replies(f)
   expect(new Set(runs.map(({ worktree }) => worktree)).size).toBe(2)

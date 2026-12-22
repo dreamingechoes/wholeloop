@@ -47,6 +47,7 @@ import { correctable } from './correction.js'
 import { type HeadlessStep, isOwnTerminal, ownTerminal } from './guard.js'
 import { answerInUse, openAttempt } from './interruption.js'
 import { limitDetails } from './limit.js'
+import { publish } from './publish.js'
 import { settleRun } from './recovery.js'
 import {
   AnswerRefused,
@@ -545,27 +546,30 @@ async function control(
         const work = openPlanWorktree(context)
         context = { ...lookup(), work }
       }
-      const result = await takeTurn(
-        {
-          adapter,
-          model,
-          session,
-          reply,
-          seconds,
-          reserved: {
-            tokens: Math.min(
-              current.tokens.run - (usage.current.tokens ?? 0),
-              current.tokens.day - (usage.day.tokens ?? 0),
-            ),
-            seconds,
-          },
-          step,
-          policy: current,
-          context,
-          correction,
-        },
-        io,
-      )
+      const result =
+        step === 'pull request'
+          ? await publish({ context, policy: current, seconds }, io)
+          : await takeTurn(
+              {
+                adapter,
+                model,
+                session,
+                reply,
+                seconds,
+                reserved: {
+                  tokens: Math.min(
+                    current.tokens.run - (usage.current.tokens ?? 0),
+                    current.tokens.day - (usage.day.tokens ?? 0),
+                  ),
+                  seconds,
+                },
+                step,
+                policy: current,
+                context,
+                correction,
+              },
+              io,
+            )
       conversationStep = step
       record({
         type: 'headless.turn',
@@ -645,10 +649,19 @@ async function control(
         const details = limitDetails(
           timed,
           usageFor(current, store, io.env, timed),
-          `The ${scope} reached its ${current.seconds[scope]}s time limit: client timed out.`,
+          `The ${scope} reached its ${current.seconds[scope]}s time limit: ${result.error}.`,
         )
         return finish(stop('timeout', details.message, details.next, step))
       }
+      if (result.error && step === 'pull request')
+        return finish(
+          stop(
+            'refused',
+            `The pull request step failed: ${result.error}`,
+            `Fix the cause, then continue with wl run ${slug}.`,
+            step,
+          ),
+        )
       if (result.error)
         return finish(
           stop(
@@ -658,7 +671,7 @@ async function control(
             step,
           ),
         )
-      if (!session)
+      if (!session && step !== 'pull request')
         return finish(
           stop(
             'client',

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { configureFactory, killWatch, QUEUE } from '../../measure/smoke/factory.js'
 import { git } from '../../src/shared/git.js'
-import { alive, controller, crashDuring, eventually } from '../helpers/crash.js'
+import { alive, controller, crashDuring, eventually, hangPublishing } from '../helpers/crash.js'
 import { watchFixture } from './watch-fixture.js'
 
 const [task] = QUEUE
@@ -14,6 +14,7 @@ it.concurrent.each(['plan', 'build', 'pull request'])(
   'takes an item to its draft after the watch died in its %s turn',
   async (step) => {
     const f = watchFixture()
+    hangPublishing(f.env)
     await configureFactory(f, [task])
     await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'draft', '--comment')
     let working = ''
@@ -55,7 +56,11 @@ it.concurrent.each(['plan', 'build', 'pull request'])(
     expect(events[recovery]).toMatchObject({
       interruption: { step },
       found: [`The ${step} turn had no recorded end.`],
-      done: [`Stopped its client, process ${client}.`, 'Put the link to the work files back.'],
+      done: [
+        `Stopped its ${step === 'pull request' ? 'wl pr command' : 'client'}, process ${client}.`,
+        // The pull request reads the recorded spec, so no work files are lent to its checkout.
+        ...(step === 'pull request' ? [] : ['Put the link to the work files back.']),
+      ],
     })
     expect(types.indexOf('headless.started', recovery)).toBeGreaterThan(recovery)
     for (const single of ['plan.approved', 'build.committed', 'pr.opened'])

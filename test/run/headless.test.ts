@@ -69,7 +69,7 @@ it('requires a grant, stops for a spec reply and reaches the configured draft fr
         { step: 'plan', tokens: 4, recorded: ['plan.approved'] },
         { step: 'build', tokens: 4, recorded: expect.arrayContaining(['check.recorded']) },
         { step: 'build', tokens: 4, recorded: ['build.committed'] },
-        { step: 'pull request', tokens: 4, recorded: expect.arrayContaining(['pr.opened']) },
+        { step: 'pull request', tokens: 0, recorded: expect.arrayContaining(['pr.opened']) },
       ],
     },
   })
