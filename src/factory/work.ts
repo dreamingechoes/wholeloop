@@ -12,7 +12,7 @@ import { startPlan } from '../plan/command.js'
 import { isWorkType, slugProblem, taskSlug } from '../plan/naming.js'
 import { specPath } from '../plan/workspace.js'
 import { ask, type Policy } from '../policy/policy.js'
-import { currentChoices, requireClients } from '../run/clients.js'
+import { currentChoices, fallbackClient, requireClients } from '../run/clients.js'
 import { drive, endpoint, modelSteps } from '../run/command.js'
 import { AnswerRefused, RunBusy } from '../run/reply.js'
 import { openPlanWorktree } from '../run/workspace.js'
@@ -41,17 +41,23 @@ export interface Factory {
   authorized(): { current: Policy; comment?: Binding }
 }
 
+type Clients = Pick<Factory, 'root' | 'store' | 'io' | 'options' | 'usage'>
+
 /** New work starts only when every client it will need is there. */
-export function requireNewClients(
-  { root, store, io, options, usage }: Pick<Factory, 'root' | 'store' | 'io' | 'options' | 'usage'>,
-  grant: Policy,
-) {
-  requireClients(
-    modelSteps(null, grant.until),
-    currentChoices(root, store, io.env, options),
-    io.env,
-    usage,
-  )
+function requireNewClients({ root, store, io, options, usage }: Clients, grant: Policy) {
+  const choices = currentChoices(root, store, io.env, options)
+  requireClients(modelSteps(null, grant.until), choices, io.env, usage)
+}
+
+/**
+ * A client someone chose has to be there before intake starts. The default one may be missing
+ * where nothing needs it, such as an empty queue, so each item checks it before it is claimed.
+ */
+export function requireChosenClients({ root, store, io, options, usage }: Clients, grant: Policy) {
+  const choices = currentChoices(root, store, io.env, options)
+  const { from } = fallbackClient(io.env)
+  const chosen = modelSteps(null, grant.until).filter((step) => choices[step].clientFrom !== from)
+  requireClients(chosen, choices, io.env, usage)
 }
 
 export function requireIntake(root: string, io: Io, grant: Policy) {

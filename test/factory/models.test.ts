@@ -1,5 +1,5 @@
 // The factory plans and builds each item with the models chosen for the steps.
-import { readFileSync, symlinkSync } from 'node:fs'
+import { readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { writeExecutable } from '../../measure/smoke/executable.js'
@@ -64,15 +64,35 @@ it('plans in one client and builds in another, and an answer goes back to the fi
   )
 }, 20_000)
 
+/** Only what the fixture needs, so a client installed on this machine is not found. */
+function isolatePath(f: Fixture) {
+  const bin = tempDir()
+  symlinkSync(process.execPath, join(bin, 'node'))
+  const own = (f.env.PATH ?? '').split(delimiter).slice(0, 2)
+  f.env.PATH = [...own, bin, '/usr/bin', '/bin'].join(delimiter)
+}
+
+it('needs the default client only for an item to take', async () => {
+  const f = fixture()
+  isolatePath(f)
+  const queue = await configureFactory(f, [])
+  await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'draft')
+  const empty = await factory(f)
+  expect(empty).toMatchObject({ items: [], factory: { reason: 'empty' } })
+  expect(empty.factory.notes).toBeUndefined()
+  writeFileSync(queue, JSON.stringify(QUEUE.slice(0, 1)))
+  expect((await factory(f)).factory.notes).toEqual([
+    'Item 31: The plan step needs claude, which is not on your PATH.',
+  ])
+  expect(listRuns(f.store)).toEqual([])
+})
+
 it('claims nothing while the client of a later step is missing', async () => {
   const f = fixture()
   await configureFactory(f, QUEUE.slice(0, 1))
   await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'draft')
   await personal(f, { 'plan-client': 'opencode', 'build-client': 'claude' })
-  const bin = tempDir()
-  symlinkSync(process.execPath, join(bin, 'node'))
-  const own = (f.env.PATH ?? '').split(delimiter).slice(0, 2)
-  f.env.PATH = [...own, bin, '/usr/bin', '/bin'].join(delimiter)
+  isolatePath(f)
   for (const args of [['factory'], ['factory', '--watch']]) {
     const { code, output } = await f.command([...args, '--json'])
     expect(code).toBe(3)
