@@ -30,7 +30,7 @@ import { REVIEW_SLUG, reviewSmoke } from './review.js'
 const IDEA =
   'Collapse repeated spaces in task titles, keep trimming the ends, and leave tabs unchanged.'
 const USAGE =
-  'npm run smoke -- --client <claude|opencode> [--model <model>] [--autonomy|--factory] --confirm [--out <directory>]'
+  'npm run smoke -- --client <claude|opencode> [--model <model>] [--autonomy|--factory [--build-model <model>]] --confirm [--out <directory>]'
 
 export type SmokeClient = 'claude' | 'opencode'
 export type Fixture = ReturnType<typeof prepareFixture>
@@ -53,6 +53,7 @@ export async function main(argv: string[]): Promise<number> {
     options: {
       client: { type: 'string' },
       model: { type: 'string' },
+      'build-model': { type: 'string' },
       confirm: { type: 'boolean' },
       autonomy: { type: 'boolean' },
       factory: { type: 'boolean' },
@@ -64,7 +65,8 @@ export async function main(argv: string[]): Promise<number> {
     return 3
   }
   const client = values.client
-  if (values.factory && values.autonomy) {
+  const buildModel = values['build-model']
+  if ((values.factory && values.autonomy) || (buildModel && !values.factory)) {
     console.error(`Use ${USAGE}.`)
     return 2
   }
@@ -84,7 +86,7 @@ export async function main(argv: string[]): Promise<number> {
   const origins = await smokeOrigins()
   let clientStore = 'unavailable'
   try {
-    const fixture = prepareFixture(process.cwd(), work, client, model)
+    const fixture = prepareFixture(process.cwd(), work, client, model, undefined, buildModel)
     clientStore = fixture.clientStore
     fixture.env.WL_SMOKE_PREVIEW = origins.preview
     fixture.env.WL_SMOKE_SITE = origins.site
@@ -97,7 +99,7 @@ export async function main(argv: string[]): Promise<number> {
     }).trim()
     try {
       if (values.factory) {
-        await factorySmoke(fixture, client, model, steps, 0.25)
+        await factorySmoke(fixture, client, model, steps, 0.25, buildModel)
         phase = 'draft'
       } else if (values.autonomy) await standaloneRun(fixture, client, model, steps)
       else await smoke(client, fixture, work, steps, model)
@@ -118,9 +120,16 @@ export async function main(argv: string[]): Promise<number> {
   let reviewCost: Cost | undefined
   if (values.factory) {
     try {
-      const fixture = prepareFixture(process.cwd(), join(work, 'review'), client, model)
+      const fixture = prepareFixture(
+        process.cwd(),
+        join(work, 'review'),
+        client,
+        model,
+        undefined,
+        buildModel,
+      )
       try {
-        await reviewSmoke(fixture, client, model, reviewSteps)
+        await reviewSmoke(fixture, client, model, reviewSteps, buildModel)
         reviewPhase = 'repaired'
       } finally {
         const state = fixture.status(REVIEW_SLUG)
@@ -162,6 +171,7 @@ export async function main(argv: string[]): Promise<number> {
   } finally {
     origins.close()
   }
+  const models = buildModel ? `${model ?? 'client default'} to plan, ${buildModel} to build` : model
   mkdirSync(out, { recursive: true })
   const path = join(out, 'smoke.md')
   writeFileSync(
@@ -170,7 +180,7 @@ export async function main(argv: string[]): Promise<number> {
       report(
         values.factory ? 'Factory' : 'Standalone',
         `${client} (${version})`,
-        model,
+        models,
         clientStore,
         steps,
         phase,
@@ -187,7 +197,7 @@ export async function main(argv: string[]): Promise<number> {
             report(
               'Review',
               `${client} (${version})`,
-              model,
+              models,
               clientStore,
               reviewSteps,
               reviewPhase,

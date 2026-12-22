@@ -1,6 +1,6 @@
 // Factory status and reports share the recorded queue, stop and cost shapes.
 
-import { headlessInterruption, headlessStop } from './headless.js'
+import { headlessInterruption, headlessStop, modelCost } from './headless.js'
 import { policyRecord, trackerItem } from './policy.js'
 import {
   array,
@@ -68,7 +68,12 @@ export const factoryState = object({
   integrationPullRequest: optional(string),
   watch: optional(factoryWatch),
 })
-const factoryCost = object({ seconds: number, tokens: nullable(number) })
+const factoryCost = object({
+  seconds: number,
+  tokens: nullable(number),
+  /** The same cost for each client and model of the headless turns. */
+  models: optional(array(modelCost)),
+})
 export const factoryReport = object({
   factory: nullable(factoryState),
   items: array(

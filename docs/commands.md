@@ -46,7 +46,7 @@ Declare the checks and set the preferences for this repository
 
 ```text
 wl config add-check <name> "<command>" [--replace] [--json]
-wl config set <approvals|branch|verify|limit|research-budget|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|worktrees|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user] [--json]
+wl config set <approvals|branch|verify|limit|research-budget|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|worktrees|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user] [--json]
 wl config set client.<id> <path> [--json]
 wl config show [--json]
 wl config copy-checks [--for <slug>] [--json]

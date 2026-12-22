@@ -134,6 +134,30 @@ export function siteOrigin(value: unknown): string | null {
   return url && url.pathname === '/' && !url.search && !url.hash ? url.origin : null
 }
 
+const clientSetting = (use: string) => ({
+  default: '',
+  help: `the installed client to use for ${use}`,
+  parse: (value: string): Parsed =>
+    /^[a-z][a-z0-9-]*$/.test(value) ? { value } : { problem: 'Name a client by its id.' },
+})
+const modelSetting = (use: string) => ({
+  default: '',
+  help: `the model to use for ${use}`,
+  parse: (value: string): Parsed =>
+    value.trim()
+      ? { value }
+      : { problem: 'Name a model or omit --model to use the client default.' },
+})
+/** The settings a person can also keep for every repository, besides branch and approvals. */
+export const RUN_SETTINGS: readonly string[] = [
+  'run-client',
+  'run-model',
+  'plan-client',
+  'plan-model',
+  'build-client',
+  'build-model',
+]
+
 /**
  * Every preference a repository can set, with its default (#55): a team changes them with
  * wl config set. Guarantees, such as committing exactly the tree that passed, are never here.
@@ -228,20 +252,12 @@ export const SETTINGS = {
               'preview-header takes none or "<Header-Name>:<ENV_VAR>", such as "x-preview-bypass:PREVIEW_SECRET". The secret stays in the environment.',
           },
   },
-  'run-client': {
-    default: '',
-    help: 'the installed client to use for headless runs',
-    parse: (value: string): Parsed =>
-      /^[a-z][a-z0-9-]*$/.test(value) ? { value } : { problem: 'Name a client by its id.' },
-  },
-  'run-model': {
-    default: '',
-    help: 'the model to use for headless runs',
-    parse: (value: string): Parsed =>
-      value.trim()
-        ? { value }
-        : { problem: 'Name a model or omit --model to use the client default.' },
-  },
+  'run-client': clientSetting('headless runs'),
+  'run-model': modelSetting('headless runs'),
+  'plan-client': clientSetting('the plan step of headless runs'),
+  'plan-model': modelSetting('the plan step of headless runs'),
+  'build-client': clientSetting('the build step of headless runs'),
+  'build-model': modelSetting('the build step of headless runs'),
   worktrees: {
     default: 'on',
     help: `one of ${WORKTREES.join(', ')}`,

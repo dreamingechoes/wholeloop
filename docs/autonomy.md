@@ -43,7 +43,8 @@ Only your explicit `--comment` grant can allow one tracker comment per item at i
 
 Use `wl run <slug>` to continue a change, or `wl run --idea "<text>" --type fix` to
 start one. Set `run-client` and `run-model` with `wl config set`, or select them for
-one run with `--client` and `--model`. Use `wl config set run-client <id> --user` and `wl config set run-model <model> --user` for personal defaults. Headless plans and builds use their own worktree. The turn reads its spec and tracker item at relative paths in that checkout, with the main work folder synchronized by `wl`. A
+one run with `--client` and `--model`. Add `--user` to keep a setting for every repository. The
+plan and the build can use [different models](#choose-a-model-for-each-step). Headless plans and builds use their own worktree. The turn reads its spec and tracker item at relative paths in that checkout, with the main work folder synchronized by `wl`. A
 planned endpoint requires an approved spec and a built endpoint requires a checked
 commit. With an initiative, the run selects a slice whose prerequisites are recorded.
 
@@ -76,6 +77,39 @@ Answer a stopped plan or build from your own terminal with `wl run <slug> --repl
 The reply resumes the native session and is checked against the spec or checked
 result it was asked about. Use `wl run <slug>` again after resolving a stop that
 does not need a reply. For a ready decision, review the named committed tree and reply `approve` from your terminal, or record the finding with `wl policy review`.
+
+### Choose a model for each step
+
+A spec needs judgement and a wide view of the repository. A build follows an approved spec, and
+`wl` checks its result with the project's own commands. So a large model can plan and a smaller
+one, for example on your own hardware, can build:
+
+```sh
+wl config set run-client opencode --user
+wl config set plan-model example/large --user
+wl config set build-model local/small --user
+```
+
+`plan-client` and `build-client` choose another client for a step. The build includes the
+follow-up of a review finding or a failed check. For each step, the first of these that names a
+client or a model decides:
+
+1. `--client` and `--model`, which cover every step of the run.
+2. The settings of the step, such as `plan-model`.
+3. `run-client` and `run-model`.
+4. The client you are in, or the default client, with its own default model.
+
+At each level the repository's settings come before yours. A model is used only with the client it
+was chosen for: when a step changes the client and names no model, it uses the default of that
+client. `wl config show` and `wl doctor` tell what each step would use and which setting decides it.
+
+A run keeps the choice it started with, so changing a setting does not affect work in progress. Use
+`wl run <slug> --model <id>` to change it for a stopped run. An answer goes back to the client and
+model that asked. A run does not start while the client of a later step is missing. Only the client
+knows which models exist, so an unknown one stops the run at its step with the client's error.
+
+The reports and `wl cost` add up the tokens of each model. All of them count the same towards the
+policy, and the checks and approvals do not depend on the model.
 
 ### Take work from a tracker
 

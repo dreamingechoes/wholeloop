@@ -1,7 +1,5 @@
 // The controller advances from recorded state. Native summaries never stand in for a step.
 
-import { ADAPTERS, DEFAULT_ADAPTER } from '../../adapters/index.js'
-import { clientModules } from '../../adapters/registry.js'
 import { buildCommand } from '../build/command.js'
 import { loadRun, type RunContext } from '../build/context.js'
 import { workingTree } from '../build/tree.js'
@@ -12,9 +10,9 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
-import { detectSession } from '../cli/session.js'
 import type { headlessReport, headlessStop } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
+import { modelCosts, modelLine } from '../cost/models.js'
 import { startPlan } from '../plan/command.js'
 import { needs, sliceRuns } from '../plan/initiative.js'
 import { isWorkType } from '../plan/naming.js'
@@ -39,10 +37,11 @@ import {
   appendEvent,
   newRunId,
   readRun,
-  readUserConfig,
   repositoryLock,
   takeRepositoryTask,
 } from '../state/store.js'
+import { choiceName, choicesFor, type ModelStep } from './choice.js'
+import { clientAdapter, currentChoices, requireClients } from './clients.js'
 import { correctable } from './correction.js'
 import { type HeadlessStep, isOwnTerminal, ownTerminal } from './guard.js'
 import { answerInUse, openAttempt } from './interruption.js'
@@ -90,6 +89,12 @@ function needsRework(run: RunState) {
 function building(run: RunState) {
   return !run.commit || run.phase === 'building' || run.phase === 'blocked' || needsRework(run)
 }
+
+/** The steps of a run that will still need a model to reach the policy's endpoint. */
+export const modelSteps = (run: RunState | null, until: Policy['until']): ModelStep[] => [
+  ...(run?.specHash ? [] : (['plan'] as const)),
+  ...(until !== 'planned' && (!run || building(run)) ? (['build'] as const) : []),
+]
 
 export function endpoint(run: RunState): Policy['until'] | 'none' {
   if (run.integrated) return 'integrated'
@@ -339,39 +344,24 @@ async function control(
     : answer === null
       ? given
       : { ...given, reply: answer }
-  const repository = readConfig(root)
-  const user = readUserConfig(store)
-  const preferred = (key: string) => String(repository?.[key] ?? user?.[key] ?? '') || undefined
-  const client =
-    options.client ||
-    run.headless?.client ||
-    preferred('run-client') ||
-    detectSession(io.env)?.client ||
-    DEFAULT_ADAPTER.id
-  const model = options.model ?? run.headless?.model ?? preferred('run-model')
-  const adapter = Object.hasOwn(ADAPTERS, client) ? ADAPTERS[client] : undefined
-  const failure = clientModules().find((module) => module.id === client && !module.loaded)
-  if (failure)
-    throw new CliError(
-      `The client module ${client} failed: ${failure.findings
-        .filter(({ ok }) => !ok)
-        .map(({ name }) => name)
-        .join(', ')}.`,
-      EXIT.refused,
-      `run wl doctor ${client} to inspect the module.`,
-    )
-  if (!adapter) throw usageError(`Name a client: ${Object.keys(ADAPTERS).join(', ')}.`, USAGE)
+  const choices = choicesFor(run, options, currentChoices(root, store, io.env, options))
+  const { client, model, steps } = choices
+  if (options.client) clientAdapter(options.client, USAGE)
   const format = (state: RunContext, outcome: Stop): HeadlessReport => {
     const { run } = state
     const warning = policySummary(store, root).warning
+    const turns = run.headless?.turns ?? []
+    const models = modelCosts(turns)
     return {
       run: run.id,
       slug: run.slug,
       endpoint: endpoint(run),
       started: run.headless?.started ?? new Date().toISOString(),
       client,
-      model: model ?? null,
-      turns: run.headless?.turns ?? [],
+      model,
+      steps,
+      turns,
+      ...(models.length ? { models } : {}),
       stop: outcome,
       decisions: run.policyDecisions ?? [],
       pullRequest: run.pr?.url ?? null,
@@ -382,7 +372,8 @@ async function control(
   const lookup = () => loadRun(io, slug, USAGE)
   const readyReply = Boolean(options.reply && readyDecision(priorStop))
   if (options.reply) {
-    const problem = replyProblem(asked, events, options.reply, initial.work, client, model ?? null)
+    const step = priorStop?.step === 'plan' ? 'plan' : 'build'
+    const problem = replyProblem(asked, events, options.reply, initial.work, steps[step])
     if (problem && inUse) {
       const refusal = stop(
         'refused',
@@ -405,6 +396,7 @@ async function control(
     !((options.person || grant.points.includes('result')) && feedbackFor(run))
   )
     return format(initial, priorStop)
+  requireClients(modelSteps(run, grant.until), steps, io.env, USAGE)
   const unlock = recovered?.unlock ?? holdRun(store, root, run.id)
   const record = (event: Parameters<typeof appendEvent>[3]) =>
     appendEvent(store, run.id, root, event)
@@ -418,7 +410,7 @@ async function control(
       ask('Another run is being admitted. Try again.')
     if (given.answer !== undefined) record({ type: 'factory.resumed', answer: given.answer })
     try {
-      record({ type: 'headless.started', client, model: model ?? null })
+      record({ type: 'headless.started', client, model, steps })
     } finally {
       admit()
     }
@@ -427,7 +419,11 @@ async function control(
     // A session that met a refusal remembers it and tries the same read another way, so a
     // resumed run starts a new session once the person has dealt with the cause.
     let session =
-      last?.session?.client === client && priorStop?.reason !== 'refused' && (!interrupted || inUse)
+      last?.session &&
+      last.step !== 'pull request' &&
+      last.session.client === steps[last.step].client &&
+      priorStop?.reason !== 'refused' &&
+      (!interrupted || inUse)
         ? last.session
         : undefined
     let conversationStep = last?.step
@@ -551,8 +547,8 @@ async function control(
           ? await publish({ context, policy: current, seconds }, io)
           : await takeTurn(
               {
-                adapter,
-                model,
+                adapter: clientAdapter(steps[step].client, USAGE),
+                model: steps[step].model,
                 session,
                 reply,
                 seconds,
@@ -728,8 +724,9 @@ export function reportLines(report: HeadlessReport) {
     `${report.slug}: ${report.endpoint}.`,
     ...report.turns.map(
       (turn) =>
-        `- ${turn.step}${turn.corrected ? ', corrected' : ''}${turn.interrupted ? ', interrupted' : ''}: ${turn.recorded.join(', ') || 'no recorded step'} (${turn.seconds}s, ${turn.tokens ?? 'unknown'} output tokens).${turn.denied ? ` The client refused ${turn.denied}.` : ''}`,
+        `- ${turn.step}${turn.corrected ? ', corrected' : ''}${turn.interrupted ? ', interrupted' : ''}: ${turn.recorded.join(', ') || 'no recorded step'} (${turn.client ? `${choiceName({ client: turn.client, model: turn.model ?? null })}, ` : ''}${turn.seconds}s, ${turn.tokens ?? 'unknown'} output tokens).${turn.denied ? ` The client refused ${turn.denied}.` : ''}`,
     ),
+    ...(report.models && report.models.length > 1 ? [modelLine(report.models)] : []),
     ...report.decisions.map((decision) => `- ${decisionLine(decision)}`),
     ...(report.pullRequest ? [report.pullRequest] : []),
     ...(report.stop ? [report.stop.message, `Next: ${report.stop.next}`] : []),
@@ -743,7 +740,12 @@ function ideaSlug(text: string) {
   return newRunId(stem)
 }
 
-async function initiativeSlug(io: Io, context: RunContext, integrationBase?: string) {
+async function initiativeSlug(
+  io: Io,
+  context: RunContext,
+  starting: () => void,
+  integrationBase?: string,
+) {
   const { root, store, run } = context
   if (!run.slices || !run.specHash) return ask('The initiative needs the person’s approved PRD.')
   const slices = sliceRuns(run, listRuns(store, { repo: root }))
@@ -760,10 +762,12 @@ async function initiativeSlug(io: Io, context: RunContext, integrationBase?: str
       ),
   )
   if (!ready) return ask('The initiative has no next slice with all prerequisites recorded.')
-  if (!ready.run)
+  if (!ready.run) {
+    starting()
     await startPlan(['--in', run.slug, '--', ready.slice.slug, ready.slice.delivers], io, {
       integrationBase,
     })
+  }
   return ready.slice.slug
 }
 
@@ -801,6 +805,14 @@ export const runCommand: Command = {
     const store = storeRoot(io.env)
     const grant = activePolicy(store, root)
     const quiet = { ...io, out() {}, err() {} }
+    // Before anything is recorded, so a refusal leaves no run behind.
+    const starting = () =>
+      requireClients(
+        modelSteps(null, grant.until),
+        currentChoices(root, store, io.env, values),
+        io.env,
+        USAGE,
+      )
     let slug = named ?? ideaSlug(idea ?? '')
     if (idea) {
       if (!values.type || !isWorkType(values.type))
@@ -808,10 +820,16 @@ export const runCommand: Command = {
       if (!grant.kinds.includes(values.type))
         return ask(`The policy does not cover ${values.type} work.`)
       applyBudget(grant, store, io.env)
+      starting()
       await startPlan(['--type', values.type, '--', slug, idea], quiet)
     } else if (findRun(store, root, slug)?.kind === 'initiative') {
       applyBudget(grant, store, io.env)
-      slug = await initiativeSlug(quiet, loadRun(io, slug, USAGE), grant.integration ?? undefined)
+      slug = await initiativeSlug(
+        quiet,
+        loadRun(io, slug, USAGE),
+        starting,
+        grant.integration ?? undefined,
+      )
     }
     const report = await drive(slug, io, {
       ...values,

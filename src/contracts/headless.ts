@@ -5,6 +5,28 @@ import { array, literal, nullable, number, object, oneOf, optional, string } fro
 import { clientSession, strings } from './shared.js'
 
 export const headlessStep = oneOf('plan', 'build', 'pull request')
+/** The steps that use a model. wl runs the pull request step by itself. */
+export const modelStep = oneOf('plan', 'build')
+/** A null model is the client's own default. */
+export const stepChoice = object({ client: string, model: nullable(string) })
+export const stepChoices = object({ plan: stepChoice, build: stepChoice })
+/** What a step would run with now, and the settings that decide it. */
+export const stepSource = object({
+  step: modelStep,
+  client: string,
+  model: nullable(string),
+  clientFrom: string,
+  modelFrom: nullable(string),
+})
+/** What one client and model spent, over the steps it worked on. */
+export const modelCost = object({
+  client: string,
+  model: nullable(string),
+  steps: array(headlessStep),
+  turns: number,
+  tokens: nullable(number),
+  seconds: number,
+})
 export const headlessTurn = object({
   step: headlessStep,
   at: string,
@@ -22,6 +44,9 @@ export const headlessTurn = object({
   /** The controller died during the turn. A later one measured it from the client's own record. */
   interrupted: optional(literal(true)),
   session: optional(clientSession),
+  /** What the turn ran with. Absent when the step uses no model. */
+  client: optional(string),
+  model: optional(nullable(string)),
 })
 export const headlessStop = object({
   reason: oneOf('endpoint', 'refused', 'person', 'limit', 'client', 'timeout'),
@@ -36,6 +61,8 @@ export const headlessState = object({
   started: string,
   client: string,
   model: nullable(string),
+  /** Fixed when the run starts, so a setting changed later does not affect it. */
+  steps: optional(stepChoices),
   turns: array(headlessTurn),
   stop: optional(headlessStop),
   /** The turn in progress. */
@@ -52,7 +79,9 @@ export const headlessReport = object({
   started: string,
   client: string,
   model: nullable(string),
+  steps: optional(stepChoices),
   turns: array(headlessTurn),
+  models: optional(array(modelCost)),
   stop: headlessStop,
   decisions: array(policyRecord),
   pullRequest: nullable(string),

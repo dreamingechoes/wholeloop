@@ -1,0 +1,114 @@
+// Which client and model each step of a headless run uses, and where that choice came from. A model
+// belongs to the client it was chosen for, so changing the client never carries over a model that
+// the new one does not know.
+import type { modelStep, stepChoice } from '../contracts/headless.js'
+import type { Value } from '../contracts/schema.js'
+import type { RunState } from '../state/project.js'
+
+export type ModelStep = Value<typeof modelStep>
+export type Choice = Value<typeof stepChoice>
+export interface Given {
+  client?: string
+  model?: string
+}
+type Settings = Record<string, unknown> | null | undefined
+interface Source extends Given {
+  from: string
+}
+export interface Resolved extends Choice {
+  clientFrom: string
+  modelFrom: string | null
+}
+
+export const MODEL_STEPS = ['plan', 'build'] as const satisfies readonly ModelStep[]
+export const REPOSITORY = 'the repository settings'
+export const PERSONAL = 'your settings'
+
+const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value : undefined)
+
+/** Both files at one level, with the repository's first. */
+const level = (prefix: string, repository: Settings, user: Settings): Source[] =>
+  [
+    { settings: repository, from: REPOSITORY },
+    { settings: user, from: PERSONAL },
+  ].map(({ settings, from }) => ({
+    client: text(settings?.[`${prefix}-client`]),
+    model: text(settings?.[`${prefix}-model`]),
+    from: `${prefix}-%s in ${from}`,
+  }))
+
+function choose(levels: Source[][]): Resolved {
+  const clientAt = (index: number) =>
+    levels
+      .slice(index)
+      .flat()
+      .find(({ client }) => client)
+  const chosen = clientAt(0)
+  const client = chosen?.client ?? ''
+  // A source that names only a model chose it for the client in force at its own level.
+  const model = levels
+    .flatMap((sources, index) =>
+      sources.map((source) => ({ ...source, owner: source.client ?? clientAt(index)?.client })),
+    )
+    .find((source) => source.model && source.owner === client)
+  return {
+    client,
+    model: model?.model ?? null,
+    clientFrom: chosen?.from.replace('%s', 'client') ?? '',
+    modelFrom: model?.from.replace('%s', 'model') ?? null,
+  }
+}
+
+/** The choice for each step and, as the reports have always shown, the one for the whole run. */
+export function resolveChoices({
+  given = {},
+  repository,
+  user,
+  fallback,
+}: {
+  given?: Given
+  repository: Settings
+  user: Settings
+  fallback: { client: string; from: string }
+}): Record<ModelStep | 'run', Resolved> {
+  const command: Source[] = [{ client: text(given.client), model: text(given.model), from: '--%s' }]
+  const whole = [level('run', repository, user), [fallback]]
+  return {
+    run: choose([command, ...whole]),
+    plan: choose([command, level('plan', repository, user), ...whole]),
+    build: choose([command, level('build', repository, user), ...whole]),
+  }
+}
+
+export interface Choices extends Choice {
+  steps: Record<ModelStep, Choice>
+}
+
+const plain = ({ client, model }: Choice): Choice => ({ client, model })
+
+/**
+ * A run keeps the choice it started with. Only a command that names another client or model
+ * changes it, and a new client then gets its own model from the settings.
+ */
+export function choicesFor(
+  run: Pick<RunState, 'headless'>,
+  given: Given,
+  resolved: Record<ModelStep | 'run', Resolved>,
+): Choices {
+  const recorded = run.headless
+  const kept = (before: Choice | undefined, fresh: Choice) =>
+    !before || (given.client && given.client !== before.client)
+      ? plain(fresh)
+      : { client: before.client, model: given.model ?? before.model }
+  const all = recorded && plain(recorded)
+  return {
+    ...kept(all, resolved.run),
+    steps: {
+      plan: kept(recorded?.steps?.plan ?? all, resolved.plan),
+      build: kept(recorded?.steps?.build ?? all, resolved.build),
+    },
+  }
+}
+
+export const choiceName = ({ client, model }: Choice) =>
+  model ? `${client} ${model}` : `${client} with its default model`

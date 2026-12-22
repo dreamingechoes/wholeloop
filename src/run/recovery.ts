@@ -22,6 +22,7 @@ import { git, uncommittedPaths } from '../shared/git.js'
 import { stopGroup } from '../shared/processes.js'
 import { checkedTree, type RunState } from '../state/project.js'
 import { appendEvent, closePartialEvent, readRun, takeRepositoryTask } from '../state/store.js'
+import type { Choice } from './choice.js'
 import { answerInUse, DELIVERED, latest, type Of, openAttempt } from './interruption.js'
 import { restoreWorkFiles } from './work-files.js'
 
@@ -52,9 +53,19 @@ function measureTurn(
   const events = readRun(store, run.id)
   const during = events.slice(events.map(({ type }) => type).lastIndexOf(opened.type) + 1)
   const own = during.filter(({ type }) => !/^(?:headless|factory)\./.test(type))
+  const attempt = events.slice(openAttempt(events))
+  const using = latest(attempt, 'headless.started')
+  const choice: Partial<Choice> | undefined =
+    opened.step === 'pull request' ? undefined : (using?.steps?.[opened.step] ?? using)
+  // An answer belongs to the step it was given for, and a later one may run in another client.
+  const replied = attempt.some(
+    (event) => event.type === 'headless.turn' && event.turn.step !== opened.step,
+  )
+    ? undefined
+    : latest(events, 'headless.replied')?.conversation
   const session =
     latest(during, 'headless.conversation')?.conversation ??
-    latest(events, 'headless.replied')?.conversation ??
+    replied ??
     own
       .slice()
       .reverse()
@@ -93,6 +104,7 @@ function measureTurn(
     recorded,
     interrupted: true,
     ...(session ? { session } : {}),
+    ...(choice?.client ? { client: choice.client, model: choice.model ?? null } : {}),
   }
 }
 

@@ -6,6 +6,7 @@ import type { headlessStop } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import type { RunEvent } from '../state/events.js'
 import { checkedTree, type RunState } from '../state/project.js'
+import type { Choice } from './choice.js'
 
 type Stop = Value<typeof headlessStop>
 
@@ -38,11 +39,12 @@ export function replyProblem(
   events: readonly RunEvent[],
   text: string,
   work: string,
-  client = run.headless?.client,
-  model: string | null = run.headless?.model ?? null,
+  /** What the reply would run with. Without one, the session that asked goes on as it was. */
+  using?: Choice,
 ): string | null {
   const stop = run.headless?.stop
-  const session = run.headless?.turns.at(-1)?.session
+  const last = run.headless?.turns.at(-1)
+  const session = last?.session
   const changed = workSinceStop(events)
   if (readyDecision(stop))
     return changed ||
@@ -56,8 +58,7 @@ export function replyProblem(
   return stop?.reason !== 'person' ||
     (stop.step !== 'plan' && stop.step !== 'build') ||
     !session ||
-    session.client !== client ||
-    model !== run.headless?.model ||
+    (using && (session.client !== using.client || using.model !== (last.model ?? null))) ||
     changed
     ? 'There is no unchanged step waiting for a reply in this session.'
     : null

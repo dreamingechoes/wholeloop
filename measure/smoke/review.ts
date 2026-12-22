@@ -2,8 +2,9 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { JsonOutput } from '../../src/contracts/output.js'
+import { modelLine } from '../../src/cost/models.js'
 import { specPath } from '../../src/plan/workspace.js'
-import { configureFactory, QUEUE } from './factory.js'
+import { configureFactory, modelArgs, QUEUE } from './factory.js'
 import { SmokeStop } from './initiative.js'
 import type { Fixture, Step } from './run.js'
 
@@ -13,6 +14,7 @@ export async function reviewSmoke(
   client: string,
   model: string | undefined,
   steps: Step[],
+  buildModel?: string,
 ) {
   console.log('Smoke: Review the seeded fixture pull request')
   await configureFactory(fixture, [QUEUE[0]])
@@ -143,9 +145,7 @@ node --test
   const result = await fixture.command([
     'run',
     REVIEW_SLUG,
-    '--client',
-    client,
-    ...(model ? ['--model', model] : []),
+    ...(await modelArgs(fixture, client, model, buildModel)),
     '--json',
   ])
   const run = JSON.parse(result.output) as JsonOutput<'wholeloop/run@1'>
@@ -169,6 +169,7 @@ node --test
         (turn) =>
           `${turn.step}: ${turn.recorded.join(', ') || 'no recorded step'} (${turn.seconds}s, ${turn.tokens ?? 'unknown'} output tokens).`,
       ),
+      ...(run.models ? [modelLine(run.models)] : []),
       ...(run.stop ? [`${run.stop.message}\nNext: ${run.stop.next}`] : []),
       `Published head ${after.observation.head}: CI ${after.observation.ci}.`,
       ...after.observation.checks.map((check) => `${check.name}: ${check.state}`),

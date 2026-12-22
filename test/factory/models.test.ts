@@ -1,0 +1,99 @@
+// The factory plans and builds each item with the models chosen for the steps.
+import { readFileSync, symlinkSync } from 'node:fs'
+import { delimiter, dirname, join } from 'node:path'
+import { expect, it } from 'vitest'
+import { writeExecutable } from '../../measure/smoke/executable.js'
+import {
+  configureFactory,
+  factorySmoke,
+  OPEN_QUESTION,
+  QUEUE,
+} from '../../measure/smoke/factory.js'
+import type { Step } from '../../measure/smoke/run.js'
+import { listRuns } from '../../src/state/runs.js'
+import { tempDir } from '../helpers/temp.js'
+import { fixture } from './fixture.js'
+
+type Fixture = ReturnType<typeof fixture>
+const started = (f: Fixture) =>
+  readFileSync(f.log, 'utf8')
+    .split('\n')
+    .filter((line) => line.startsWith('{"step"'))
+    .map((line) => JSON.parse(line))
+    .map(({ step, client, model }) => `${step}: ${client} ${model}`)
+const personal = async (f: Fixture, settings: Record<string, string>) => {
+  for (const [key, value] of Object.entries(settings))
+    await f.scripted('config', 'set', key, value, '--user')
+}
+const factory = async (f: Fixture) => JSON.parse((await f.command(['factory', '--json'])).output)
+
+it('plans in one client and builds in another, and an answer goes back to the first', async () => {
+  const f = fixture()
+  writeExecutable(
+    join(dirname(f.log), 'claude'),
+    readFileSync('test/fixtures/run/opencode.mjs', 'utf8'),
+  )
+  await configureFactory(f, [OPEN_QUESTION])
+  await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'draft', '--hours', '0.5,1')
+  await personal(f, {
+    'plan-client': 'claude',
+    'plan-model': 'large',
+    'build-client': 'opencode',
+    'build-model': 'small',
+  })
+  const [parked] = (await factory(f)).items
+  expect(parked.stop, JSON.stringify(parked)).toMatchObject({ reason: 'person', step: 'plan' })
+  await personal(f, { 'plan-client': 'opencode', 'plan-model': 'later', 'build-model': 'later' })
+  await f.scripted('answer', parked.slug, 'Use Untitled for an empty title.')
+  // The watch resumes an answer by its id. Without one, a run does the same for its own item.
+  const answered = f.command(['factory', '--watch', '--interval', '0.001', '--json'])
+  while (listRuns(f.store)[0]?.headless?.stop?.reason !== 'endpoint')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  await f.command(['factory', 'stop'])
+  const { items, total } = JSON.parse((await answered).output)
+  expect(items[0]).toMatchObject({ endpoint: 'draft' })
+  expect(started(f)).toEqual(['plan: claude large', 'plan: claude large', 'build: opencode small'])
+  const models = [
+    { client: 'claude', model: 'large', steps: ['plan'], turns: 2, tokens: 12 },
+    { client: 'opencode', model: 'small', steps: ['build'], turns: 1, tokens: 4 },
+  ]
+  expect(items[0].cost.models).toMatchObject(models)
+  expect(total.models).toMatchObject(models)
+  expect(await f.scripted('factory', 'report')).toContain(
+    '  Models: claude large (plan) 12 output tokens in 2 turns; opencode small (build) 4 output tokens in 1 turn.',
+  )
+}, 20_000)
+
+it('claims nothing while the client of a later step is missing', async () => {
+  const f = fixture()
+  await configureFactory(f, QUEUE.slice(0, 1))
+  await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'draft')
+  await personal(f, { 'plan-client': 'opencode', 'build-client': 'claude' })
+  const bin = tempDir()
+  symlinkSync(process.execPath, join(bin, 'node'))
+  const own = (f.env.PATH ?? '').split(delimiter).slice(0, 2)
+  f.env.PATH = [...own, bin, '/usr/bin', '/bin'].join(delimiter)
+  for (const args of [['factory'], ['factory', '--watch']]) {
+    const { code, output } = await f.command([...args, '--json'])
+    expect(code).toBe(3)
+    expect(JSON.parse(output).message).toBe(
+      'The build step needs claude, which is not on your PATH.',
+    )
+  }
+  expect(listRuns(f.store)).toEqual([])
+})
+
+it('lets the smoke build with a second model', async () => {
+  const f = fixture()
+  const steps: Step[] = []
+  await factorySmoke(f, 'opencode', 'large', steps, undefined, 'small')
+  expect(started(f).sort()).toEqual([
+    'build: opencode small',
+    'build: opencode small',
+    'plan: opencode large',
+    'plan: opencode large',
+  ])
+  expect(steps[0]?.actions).toContain(
+    'Models: opencode large (plan) 8 output tokens in 2 turns; opencode small (build) 8 output tokens in 2 turns.',
+  )
+}, 20_000)

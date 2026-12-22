@@ -17,6 +17,7 @@ import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { readRun } from '../state/store.js'
+import { modelCosts, modelLine } from './models.js'
 import {
   addTokens,
   type Measure,
@@ -282,6 +283,7 @@ export function formatCost(
   costs: readonly StepCost[],
   between: Between = { turns: 0, outputTokens: 0 },
   dropped?: { reason: string },
+  models?: ReturnType<typeof modelCosts>,
 ): string {
   const header = [
     'Step',
@@ -355,6 +357,7 @@ export function formatCost(
           `Subagents: ${subagents.threads.size} ${subagents.threads.size === 1 ? 'thread' : 'threads'}, ${count(subagents.tokens.output)} output and ${count(subagents.tokens.input)} input tokens of the totals above.`,
         ]
       : []),
+    ...(models?.length ? [modelLine(models)] : []),
     ...(dropped ? [`Dropped: ${dropped.reason}`] : []),
     ...(between.turns || between.outputTokens
       ? [
@@ -382,6 +385,7 @@ export function costReport(run: RunState, context: AdapterContext, all: Map<stri
           })),
         ),
   )
+  const models = modelCosts(run.headless?.turns ?? [])
   const { costs, between } = costSteps(
     steps,
     steps.map((step) => locate(step, run.repo, context)),
@@ -392,6 +396,7 @@ export function costReport(run: RunState, context: AdapterContext, all: Map<stri
     slug: run.slug,
     steps: costs,
     total: costTotal(costs),
+    ...(models.length ? { models } : {}),
     between,
     ...(run.dropReason === undefined ? {} : { dropped: { reason: run.dropReason } }),
   }
@@ -449,14 +454,17 @@ export const costCommand: Command = {
     if (selected) {
       const report = costReport(selected, context, steps)
       if (values.json) printJson(io, 'wholeloop/cost@1', reportPayload(report))
-      else io.out(formatCost(report.slug, report.steps, report.between, report.dropped))
+      else
+        io.out(formatCost(report.slug, report.steps, report.between, report.dropped, report.models))
     } else {
       const reports = runs.map((run) => costReport(run, context, steps))
       const total = costTotal(reports.flatMap((report) => report.steps))
+      const models = modelCosts(runs.flatMap(({ headless }) => headless?.turns ?? []))
       if (values.json)
         printJson(io, 'wholeloop/cost@1', {
           runs: reports.map(reportPayload),
           total: costPayload(total),
+          ...(models.length ? { models } : {}),
         })
       else
         io.out(
@@ -469,6 +477,7 @@ export const costCommand: Command = {
               return `${slug}${dropped ? ' (dropped)' : ''}: ${total.tokens ? count(total.tokens.output) : '?'} output tokens${reason ? ` (${reason})` : ''}`
             }),
             `Total: ${total.tokens ? count(total.tokens.output) : '?'} output tokens`,
+            ...(models.length ? [modelLine(models)] : []),
           ].join('\n'),
         )
     }

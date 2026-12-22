@@ -263,6 +263,51 @@
           "required": ["tokens", "seconds", "activeSeconds", "messages", "toolCalls"],
           "additionalProperties": false
         },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "client": {
+                "type": "string"
+              },
+              "model": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "enum": ["plan", "build", "pull request"]
+                }
+              },
+              "turns": {
+                "type": "number"
+              },
+              "tokens": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "seconds": {
+                "type": "number"
+              }
+            },
+            "required": ["client", "model", "steps", "turns", "tokens", "seconds"],
+            "additionalProperties": false
+          }
+        },
         "dropped": {
           "type": "object",
           "properties": {
@@ -556,6 +601,51 @@
                 "required": ["tokens", "seconds", "activeSeconds", "messages", "toolCalls"],
                 "additionalProperties": false
               },
+              "models": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "client": {
+                      "type": "string"
+                    },
+                    "model": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "enum": ["plan", "build", "pull request"]
+                      }
+                    },
+                    "turns": {
+                      "type": "number"
+                    },
+                    "tokens": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "seconds": {
+                      "type": "number"
+                    }
+                  },
+                  "required": ["client", "model", "steps", "turns", "tokens", "seconds"],
+                  "additionalProperties": false
+                }
+              },
               "dropped": {
                 "type": "object",
                 "properties": {
@@ -678,6 +768,51 @@
           },
           "required": ["tokens", "seconds", "activeSeconds", "messages", "toolCalls"],
           "additionalProperties": false
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "client": {
+                "type": "string"
+              },
+              "model": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "enum": ["plan", "build", "pull request"]
+                }
+              },
+              "turns": {
+                "type": "number"
+              },
+              "tokens": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "seconds": {
+                "type": "number"
+              }
+            },
+            "required": ["client", "model", "steps", "turns", "tokens", "seconds"],
+            "additionalProperties": false
+          }
         }
       },
       "required": ["schema", "runs", "total"],
