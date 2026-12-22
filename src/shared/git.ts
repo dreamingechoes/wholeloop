@@ -1,7 +1,8 @@
 // Git queries and commands, always through execFile with explicit arguments so paths and messages
 // are never interpreted by a shell.
 import { execFileSync } from 'node:child_process'
-import { basename, dirname } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
+import { knownBranch, knownCheckout, knownDefaultBranch, knownOrigin } from './checkout.js'
 
 export function git(cwd: string, args: string[]): string {
   return execFileSync('git', args, {
@@ -27,6 +28,8 @@ export function changedFiles(root: string, commit: string): string[] | null {
 
 /** The root of the checkout containing cwd, or null outside a git working tree. */
 export function repoRoot(cwd: string): string | null {
+  const known = knownCheckout(cwd)
+  if (known) return known.checkout
   try {
     return git(cwd, ['rev-parse', '--show-toplevel'])
   } catch {
@@ -36,6 +39,8 @@ export function repoRoot(cwd: string): string | null {
 
 /** Both roots come from one Git process in the ordinary case. Work is recorded against main. */
 export function repositoryRoots(cwd: string): { checkout: string; main: string } | null {
+  const known = knownCheckout(cwd)
+  if (known) return { checkout: known.checkout, main: known.main }
   const roots = (checkout: string, common: string) => ({
     checkout,
     main: basename(common) === '.git' && dirname(common) !== checkout ? dirname(common) : checkout,
@@ -62,6 +67,14 @@ export function repositoryRoots(cwd: string): { checkout: string; main: string }
   }
 }
 
+/** The checkout's index, which a linked worktree keeps apart from the main one. */
+export function indexFile(root: string): string {
+  const known = knownCheckout(root)
+  return known?.checkout === root
+    ? join(known.directory, 'index')
+    : resolve(root, git(root, ['rev-parse', '--git-path', 'index']))
+}
+
 /** The main checkout, including when invoked from a linked worktree (#157). */
 export function mainRoot(cwd: string): string | null {
   return repositoryRoots(cwd)?.main ?? null
@@ -83,6 +96,21 @@ export function gitWorktrees(root: string): { path: string; branch: string | nul
   }
 }
 
+/** Origin's address as configured, before any rewrite; empty when there is none. */
+export function configuredOrigin(root: string): string {
+  const known = knownOrigin(root)
+  if (known) return known
+  try {
+    return git(root, ['config', '--get', 'remote.origin.url'])
+  } catch {
+    return ''
+  }
+}
+
+export function hasOrigin(root: string): boolean {
+  return Boolean(knownOrigin(root) ?? remoteUrl(root))
+}
+
 export function remoteUrl(root: string): string | null {
   try {
     return git(root, ['remote', 'get-url', 'origin']) || null
@@ -92,6 +120,8 @@ export function remoteUrl(root: string): string | null {
 }
 
 export function currentBranch(root: string): string | null {
+  const known = knownBranch(root)
+  if (known) return known
   try {
     return git(root, ['symbolic-ref', '--quiet', '--short', 'HEAD'])
   } catch {
@@ -101,6 +131,8 @@ export function currentBranch(root: string): string | null {
 
 /** The branch work starts from: origin's default if known, otherwise main or master. */
 export function defaultBranch(root: string): string {
+  const known = knownDefaultBranch(root)
+  if (known) return known
   try {
     return git(root, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']).replace(
       /^origin\//,
@@ -139,7 +171,7 @@ export function fetchBranch(
   root: string,
   branch: string,
 ): { ok: true } | { ok: false; missing: boolean; detail: string } {
-  if (!remoteUrl(root)) return { ok: false, missing: true, detail: 'there is no origin' }
+  if (!hasOrigin(root)) return { ok: false, missing: true, detail: 'there is no origin' }
   try {
     execFileSync('git', ['fetch', '--quiet', 'origin', branch], {
       cwd: root,
@@ -172,7 +204,7 @@ export function commitsBehind(root: string, branch: string): number | null {
 
 /** Whether origin has the branch right now, asking it rather than the last fetch; null if unknown. */
 export function remoteHasBranch(root: string, branch: string): boolean | null {
-  if (!remoteUrl(root)) return null
+  if (!hasOrigin(root)) return null
   try {
     execFileSync('git', ['ls-remote', '--exit-code', '--heads', 'origin', branch], {
       cwd: root,

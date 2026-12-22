@@ -5,16 +5,16 @@
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { CONFIG_PATH } from '../check/config.js'
-import { git } from '../shared/git.js'
+import { git, indexFile } from '../shared/git.js'
 
 export function workingTree(root: string): string {
   const dir = mkdtempSync(join(tmpdir(), 'wl-index-'))
   const index = join(dir, 'index')
   try {
     // Copying the real index keeps git's stat cache, so unchanged files are not hashed again.
-    const real = resolve(root, git(root, ['rev-parse', '--git-path', 'index']))
+    const real = indexFile(root)
     if (existsSync(real)) copyFileSync(real, index)
     const env = { ...process.env, GIT_INDEX_FILE: index }
     const run = (args: string[]) =>

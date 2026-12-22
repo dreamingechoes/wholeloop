@@ -1,9 +1,10 @@
 // Select from the repository's configured origin, with a repository setting taking precedence.
 import { readConfig } from '../check/config.js'
 import { CliError, EXIT } from '../cli/errors.js'
+import { configuredOrigin } from '../shared/git.js'
 import { github } from './github.js'
 import { gitlab } from './gitlab.js'
-import { configuredOrigin, repositoryAddress } from './remote.js'
+import { repositoryAddress } from './remote.js'
 import type { HostId } from './types.js'
 
 export function hostChoice(root: string) {

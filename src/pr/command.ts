@@ -36,7 +36,7 @@ import { repositoryFile } from '../rules/files.js'
 import { rulesFor, rulesLines, rulesPayload } from '../rules/inventory.js'
 import { changedRulePaths } from '../rules/matching.js'
 import { suggestedReviewers } from '../rules/ownership.js'
-import { defaultBranch, git, isClean, remoteUrl, uncommittedPaths } from '../shared/git.js'
+import { defaultBranch, git, hasOrigin, isClean, uncommittedPaths } from '../shared/git.js'
 import { requireReply } from '../shared/heard.js'
 import { markdownSection } from '../shared/markdown-headings.js'
 import type { Heard, RehearsalResult } from '../state/events.js'
@@ -306,7 +306,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
         EXIT.refused,
         'ask the person to commit or stash them, then run wl pr again.',
       )
-    if (!remoteUrl(root))
+    if (!hasOrigin(root))
       throw new CliError(
         'This repository has no origin remote to push to.',
         EXIT.refused,

@@ -1,6 +1,7 @@
 // A repository with a committed wholeloop build, for tests of what comes after the build.
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, delimiter, join } from 'node:path'
+import { writeExecutable } from '../../measure/smoke/executable.js'
 import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
 import {
@@ -57,14 +58,15 @@ export function titleTests(...cases: string[]): string {
 export function fakeGh(): { bin: string; log: string } {
   const bin = tempDir('wl-bin-')
   const log = join(bin, 'gh.log')
-  writeFileSync(
+  writeExecutable(
     join(bin, 'gh-slow'),
     `#!/usr/bin/env node
 const fs = require('node:fs')
+const file = (name) => require('node:path').join(require('node:path').dirname(process.argv[1]), name)
 const git = (...args) => require('node:child_process').execFileSync('git', args, {encoding:'utf8'}).trim()
-const prFile = ${JSON.stringify(join(bin, 'pr-record.json'))}
+const prFile = file('pr-record.json')
 const args = process.argv.slice(2)
-fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n')
+fs.appendFileSync(file('gh.log'), JSON.stringify(args) + '\\n')
 if (args[0] === 'auth') process.exit(process.env.FAKE_GH_AUTH === 'fail' ? 1 : 0)
 if (args[0] === 'api' && (args[1].includes('/pulls/') || args[1].includes('/issues/')) && (args[1].endsWith('/comments') || args[1].endsWith('/reviews'))) { console.log('[[]]'); process.exit(0) }
 if (args[0] === 'pr' && args[1] === 'checks') { console.log('[]'); process.exit(0) }
@@ -91,7 +93,7 @@ if (args[0] === 'pr' && args[1] === 'create') {
     process.exit(1)
   }
   const body = args[args.indexOf('--body-file') + 1]
-  fs.copyFileSync(body, ${JSON.stringify(join(bin, 'body.md'))})
+  fs.copyFileSync(body, file('body.md'))
   const head = args[args.indexOf('--head') + 1]
   const base = args[args.indexOf('--base') + 1]
   fs.writeFileSync(prFile, JSON.stringify({ number: 7, state: 'OPEN', title: 'Fixture pull request', url: 'https://github.com/example/fixture/pull/7', headRefName: head, headRefOid: git('rev-parse', head), baseRefName: base, baseRefOid: git('rev-parse', base), body: fs.readFileSync(body, 'utf8'), mergedAt: null, mergeCommit: null, reviews: [], comments: [] }))
@@ -110,7 +112,7 @@ if (args[0] === 'pr' && args[1] === 'view') {
 if (args[0] === 'pr' && args[1] === 'edit') {
   if (process.env.FAKE_GH_EDIT === 'fail') { console.error('HTTP 502: Bad Gateway'); process.exit(1) }
   const body = args[args.indexOf('--body-file') + 1]
-  fs.copyFileSync(body, ${JSON.stringify(join(bin, 'edited.md'))})
+  fs.copyFileSync(body, file('edited.md'))
   if (fs.existsSync(prFile)) { const record = JSON.parse(fs.readFileSync(prFile, 'utf8')); fs.writeFileSync(prFile, JSON.stringify({...record, headRefOid: git('rev-parse', record.headRefName), body: fs.readFileSync(body, 'utf8')})) }
   process.exit(0)
 }
@@ -120,9 +122,7 @@ if (args[0] === 'pr' && args[1] === 'comment') process.exit(process.env.FAKE_GH_
 process.exit(2)
 `,
   )
-  chmodSync(join(bin, 'gh-slow'), 0o755)
-  copyFileSync('test/fixtures/gh-fast.sh', join(bin, 'gh'))
-  chmodSync(join(bin, 'gh'), 0o755)
+  writeExecutable(join(bin, 'gh'), readFileSync('test/fixtures/gh-fast.sh', 'utf8'))
   return { bin, log }
 }
 

@@ -1,18 +1,11 @@
 // Every smoke run owns its own checkout, bare origin and records, so merge can be scripted locally.
 import { execFileSync } from 'node:child_process'
-import {
-  chmodSync,
-  cpSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  writeFileSync,
-} from 'node:fs'
+import { cpSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import { runTurn } from '../../src/shared/headless.js'
 import { findRun } from '../../src/state/runs.js'
+import { writeExecutable } from './executable.js'
 import type { SmokeClient } from './run.js'
 
 export const SLUG = 'collapse-repeated-spaces-in-titles'
@@ -85,13 +78,14 @@ export function prepareFixture(
   // The gate already built the exact CLI once. A live smoke still builds its own copy.
   if (compiledCli) cpSync(compiledCli, cli)
   else execFileSync(process.execPath, ['scripts/build.mjs', '--outfile', cli], { cwd: repo })
-  writeFileSync(
+  writeExecutable(
     join(bin, 'wl'),
     `#!/usr/bin/env node
 const { appendFileSync, realpathSync } = require('node:fs')
-const { relative, isAbsolute, sep } = require('node:path')
+const { dirname, join, relative, isAbsolute, sep } = require('node:path')
+const work = dirname(dirname(process.argv[1]))
 const cwd = realpathSync(process.cwd())
-const path = relative(${JSON.stringify(repoRoot)}, cwd)
+const path = relative(realpathSync(join(work, 'project')), cwd)
 if (isAbsolute(path) || path === '..' || path.startsWith('..' + sep)) {
   process.stderr.write('Smoke commands must stay in the fixture checkout.\\n')
   process.exit(3)
@@ -115,23 +109,18 @@ if (log) {
     appendFileSync(log, JSON.stringify({ args, code, message }) + '\\n')
   })
 }
-process.argv[1] = ${JSON.stringify(cli)}
-import(require('node:url').pathToFileURL(${JSON.stringify(cli)}).href).catch((error) => {
+process.argv[1] = join(work, 'wl.mjs')
+import(require('node:url').pathToFileURL(process.argv[1]).href).catch((error) => {
   process.stderr.write(String(error) + '\\n')
   process.exitCode = 4
 })
 `,
   )
-  const gh = join(bin, 'gh')
-  const slowGh = join(bin, 'gh-slow')
-  writeFileSync(
-    slowGh,
+  writeExecutable(
+    join(bin, 'gh-slow'),
     `#!/usr/bin/env node\n${readFileSync(join(repo, 'measure/smoke/gh.mjs'), 'utf8')}`,
   )
-  chmodSync(slowGh, 0o755)
-  cpSync(join(repo, 'measure/smoke/gh-fast.sh'), gh)
-  chmodSync(gh, 0o755)
-  chmodSync(join(bin, 'wl'), 0o755)
+  writeExecutable(join(bin, 'gh'), readFileSync(join(repo, 'measure/smoke/gh-fast.sh'), 'utf8'))
 
   git('init', '--quiet', '--template=', '--initial-branch=main')
   git('init', '--quiet', '--template=', '--bare', '--initial-branch=main', origin)

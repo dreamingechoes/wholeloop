@@ -1,8 +1,9 @@
 // The smoke harness can run its whole fixture in the gate without spending any client quota.
 import { spawnSync } from 'node:child_process'
-import { chmodSync, copyFileSync, existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { expect, it } from 'vitest'
+import { writeExecutable } from '../../measure/smoke/executable.js'
 import { findRun } from '../../src/state/runs.js'
 import { readRun } from '../../src/state/store.js'
 import { run, tempDir, tempRepo } from '../helpers/temp.js'
@@ -21,9 +22,7 @@ it(
     const personal = tempDir()
     const unrelated = tempRepo()
     const database = join(personal, 'records.db')
-    const client = join(bin, 'opencode')
-    copyFileSync('test/fixtures/smoke/opencode.mjs', client)
-    chmodSync(client, 0o755)
+    writeExecutable(join(bin, 'opencode'), readFileSync('test/fixtures/smoke/opencode.mjs', 'utf8'))
     const result = spawnSync(
       process.execPath,
       [...script, '--model', 'test-model', '--confirm', '--out', out],

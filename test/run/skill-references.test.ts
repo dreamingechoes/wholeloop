@@ -1,17 +1,16 @@
 // Real installed files and native fixture permissions exercise the plan turn's external reads.
 import {
-  chmodSync,
   copyFileSync,
   mkdirSync,
   readFileSync,
   realpathSync,
   renameSync,
   symlinkSync,
-  writeFileSync,
 } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { BUNDLED_ADAPTERS } from '../../adapters/index.js'
+import { writeExecutable } from '../../measure/smoke/executable.js'
 import { loadRun } from '../../src/build/context.js'
 import { run } from '../../src/cli/run.js'
 import { activePolicy } from '../../src/policy/policy.js'
@@ -26,10 +25,8 @@ it.each(Object.values(BUNDLED_ADAPTERS))(
     const root = tempRepo({ 'package.json': '{"scripts":{"test":"node --test"}}' })
     const store = tempDir()
     const bin = tempDir()
-    const native = join(bin, adapter.id)
-    copyFileSync('test/fixtures/run/skill-read.mjs', native)
-    chmodSync(native, 0o755)
-    writeFileSync(join(bin, 'ps'), '#!/bin/sh\nprintf "1 login\\n"\n', { mode: 0o755 })
+    writeExecutable(join(bin, adapter.id), readFileSync('test/fixtures/run/skill-read.mjs', 'utf8'))
+    writeExecutable(join(bin, 'ps'), '#!/bin/sh\nprintf "1 login\\n"\n')
     const env = isolatedClientEnv()
     const io = memoryIo(root, {
       ...env,

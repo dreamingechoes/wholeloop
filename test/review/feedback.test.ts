@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
+import { writeExecutable } from '../../measure/smoke/executable.js'
 import { REVIEW_SLUG, reviewSmoke } from '../../measure/smoke/review.js'
 import type { Step } from '../../measure/smoke/run.js'
 import { readRun } from '../../src/state/store.js'
@@ -11,10 +12,9 @@ it('runs the review smoke, then answers reviewer changes and stops for questions
   const f = fixture()
   const steps: Step[] = []
   const ancestry = (client: boolean) =>
-    writeFileSync(
+    writeExecutable(
       join(f.log, '..', 'ps'),
       client ? '#!/bin/sh\nprintf "0 opencode\\n"\n' : '#!/bin/sh\nprintf "1 login\\n"\n',
-      { mode: 0o755 },
     )
   // The smoke's scripted setup runs from a terminal. Its native repair runs with only the result grant.
   const native = {
