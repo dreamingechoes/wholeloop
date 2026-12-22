@@ -17,7 +17,14 @@ import { runTurn } from '../shared/headless.js'
 import { processStart } from '../shared/processes.js'
 import type { ClientSession, NewEvent } from '../state/events.js'
 import { appendEvent, readRun } from '../state/store.js'
-import { type Correction, correctable, correctionText, strayRead } from './correction.js'
+import {
+  type Correction,
+  correctable,
+  correctionText,
+  MAX_LOOKS,
+  onlyLooks,
+  strayRead,
+} from './correction.js'
 import { type HeadlessStep, stepLimits, withoutSessions } from './guard.js'
 import { DELIVERED } from './interruption.js'
 import { turnEntries, usedTokens } from './turn-usage.js'
@@ -66,6 +73,10 @@ export function planPrompt(
       : 'Stop before approval and ask for the person’s decision.',
   ].join('\n')
 }
+
+// A file tool can share its name with a shell command, and names what it was asked to read.
+const isLook = ({ command, read }: { command: string; read?: string }) =>
+  read === undefined && onlyLooks(command)
 
 // A question comes last, so a long message keeps its end.
 const shortened = (text: string, limit = 1500) => {
@@ -186,6 +197,9 @@ export async function takeTurn(
   const restore = projectWorkFiles(context, step === 'plan')
   const record = (event: NewEvent) => appendEvent(store, run.id, root, event)
   let conversation = session?.id
+  let looks = 0
+  /** The turn was ended at a refusal, rather than by its client. */
+  let cut = false
   record({ type: 'headless.turn-started', step, reserved })
   const result = await runTurn(
     adapter.id,
@@ -206,8 +220,12 @@ export async function takeTurn(
           conversation: { client: adapter.id, id: conversation },
         })
       }
+      const refused = observed.commands.filter((entry) => entry.refused)
+      const seen = refused.filter(isLook).length
+      looks += seen
+      cut ||= looks >= MAX_LOOKS || refused.length > seen
       return (
-        observed.commands.some(({ refused }) => refused) ||
+        cut ||
         (observed.commands.some(({ command }) => command.startsWith('wl ')) &&
           readRun(store, run.id)
             .slice(before.length)
@@ -236,14 +254,26 @@ export async function takeTurn(
     .filter((entry) => entry.refused)
     .map(({ command, read }) => ({
       command,
-      correction: (read && places.some((place) => strayRead(read, place))
-        ? 'read'
-        : correctable(command) && 'command') as Correction | false,
+      look: isLook({ command, read }),
+      correction: (read === undefined
+        ? correctable(command) && 'command'
+        : places.some((place) => strayRead(read, place)) && 'read') as Correction | false,
     }))
-  // Calls sent together are refused together. One that needs a person decides for all of them.
-  const deciding = refused.find(({ correction }) => !correction) ?? refused[0]
-  const denied = deciding?.command
+  const looked = refused.filter(({ look }) => look)
+  const others = refused.filter(({ look }) => !look)
   const delivered = records.some(({ type }) => DELIVERED[step].includes(type))
+  // Calls sent together are refused together. One that needs a person decides for all of them.
+  const serious = others.find(({ correction }) => !correction)
+  // A model can also end its turn at a refused look, with nothing recorded to go on from.
+  const gaveUp =
+    looked.length >= MAX_LOOKS ||
+    (!correction &&
+      !result.error &&
+      !observed.error &&
+      !records.some(({ type }) => !type.startsWith('headless.')))
+  const deciding =
+    serious ?? (delivered ? undefined : (others[0] ?? (gaveUp ? looked[0] : undefined)))
+  const denied = deciding?.command
   const report: Value<typeof headlessTurn> = {
     step,
     at: new Date(started).toISOString(),
@@ -254,6 +284,9 @@ export async function takeTurn(
     recorded: records.filter(({ type }) => !type.startsWith('headless.')).map(({ type }) => type),
     ...(observed.message && !delivered ? { message: shortened(observed.message) } : {}),
     ...(denied ? { denied: shortened(denied, 300) } : {}),
+    ...(looked[0]
+      ? { looks: { count: looked.length, first: shortened(looked[0].command, 300) } }
+      : {}),
     ...(correction ? { corrected: true as const } : {}),
     ...(entry ? { session: entry } : {}),
     client: adapter.id,
@@ -261,7 +294,8 @@ export async function takeTurn(
   }
   return {
     report,
-    error: observed.error ?? result.error,
+    // Ending a turn that had reached its step is not a failure of its client.
+    error: observed.error ?? (cut && !denied ? undefined : result.error),
     timeout: result.error === 'client timed out',
     changedCheckout:
       (planTree !== undefined && planTree !== workingTree(work)) ||

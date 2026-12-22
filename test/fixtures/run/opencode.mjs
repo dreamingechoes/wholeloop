@@ -125,11 +125,36 @@ CREATE TABLE IF NOT EXISTS session_message (
     ).unref()
   console.log(JSON.stringify({ type: 'step_finish', sessionID: session }))
 }
-if (
-  mode === 'permission' ||
-  mode === 'compound' ||
-  (mode === 'compound-once' && !prompt.includes('Run each wl command on its own.'))
-) {
+// Refused looks around, after which the client goes on with its work.
+const looks = JSON.parse(env.WL_TEST_RUN_LOOKS ?? '[]')
+const corrected = prompt.includes('Run each wl command on its own.')
+if (looks.length && !(corrected && env.WL_TEST_RUN_LOOKS_ONCE)) {
+  if (claude)
+    // This client names its refusals only in the result that closes the turn.
+    process.on('exit', () =>
+      console.log(
+        JSON.stringify({
+          type: 'result',
+          session_id: session,
+          permission_denials: looks.map((command) => ({
+            tool_name: 'Bash',
+            tool_input: { command },
+          })),
+        }),
+      ),
+    )
+  else
+    for (const command of looks) {
+      const state = { status: 'error', error: 'Permission denied', input: { command } }
+      const part = { tool: 'bash', state }
+      console.log(JSON.stringify({ type: 'tool_use', sessionID: session, part }))
+    }
+  if (looks.length >= 5) {
+    await new Promise((resolve) => setTimeout(resolve, 750))
+    appendFileSync(env.WL_TEST_RUN_LOG, 'The fixture continued after a permission refusal.\n')
+  }
+}
+if (mode === 'permission' || mode === 'compound' || (mode === 'compound-once' && !corrected)) {
   if (env.WL_TEST_RUN_BEFORE_DENIAL)
     execFileSync('wl', JSON.parse(env.WL_TEST_RUN_BEFORE_DENIAL), { env })
   // A file tool names its path, where the slug stands for the one in the instructions.
@@ -262,5 +287,6 @@ if (mode === 'refusal') {
   await hang('build')
   wl('check', '--for', slug)
   if (run.approvals === 'spec-and-result') process.exit(0)
-  wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces')
+  const told = wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces')
+  appendFileSync(env.WL_TEST_RUN_LOG, `Told: ${told}`)
 } else if (step === 'pull request') throw new Error('The pull request step needs no client.')
