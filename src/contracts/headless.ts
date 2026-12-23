@@ -80,6 +80,8 @@ export const refusedLooks = object({
   /** Attempts to commit, which only wl does. */
   commits: optional(number),
 })
+/** Refused reads and searches of files, which changed nothing. The run went on after them. */
+export const refusedReads = object({ count: number, first: string })
 export const headlessTurn = object({
   step: headlessStep,
   /** The id of the review, when the turn read a build instead of making it. */
@@ -97,6 +99,7 @@ export const headlessTurn = object({
   /** The refused command that ended this turn. */
   denied: optional(string),
   looks: optional(refusedLooks),
+  reads: optional(refusedReads),
   /** The turn repeated a refused one with the rule it had missed. */
   corrected: optional(literal(true)),
   /** The controller died during the turn. A later one measured it from the client's own record. */

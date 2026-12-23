@@ -77,6 +77,41 @@ it.each([
   ).toEqual([{ command: `read ${label}`, refused: true, read: Object.values(input)[0] }])
 })
 
+it.each([
+  [
+    'claude',
+    (tool: string, input: object) => ({
+      type: 'result',
+      permission_denials: [{ tool_name: tool, tool_input: input }],
+    }),
+  ],
+  [
+    'codex',
+    (tool: string, input: object) => ({
+      type: 'item.completed',
+      item: {
+        type: 'mcp_tool_call',
+        tool,
+        arguments: input,
+        error: { message: 'Permission denied' },
+      },
+    }),
+  ],
+  [
+    'opencode',
+    (tool: string, input: object) => ({
+      type: 'tool_use',
+      part: { tool, state: { status: 'error', input, error: 'Permission rejected' } },
+    }),
+  ],
+])('says where a refused search of %s was', (client, event) => {
+  const read = (tool: string, input: object) => command(client, event(tool, input))?.[0]?.read
+  expect(read('grep', { pattern: '/title/', path: '/elsewhere' })).toBe('/elsewhere')
+  expect(read('grep', { pattern: '/title/' })).toBe('.')
+  expect(read('glob', { pattern: '/elsewhere/**' })).toBe('/elsewhere/**')
+  expect(read('edit', { path: '/elsewhere/a.ts' })).toBeUndefined()
+})
+
 it('does not make a missing file into a permission refusal', () => {
   expect(
     command('opencode', {

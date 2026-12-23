@@ -56,10 +56,14 @@ export function fileCommands(tool: string, input: unknown, context?: HeadlessTra
     /^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm,
   ))
     if (match[1]) paths.push(match[1])
+  const reads = /^(?:read|read_file|glob|grep|list)$/i.test(tool)
+  // A search without a folder is of the current one, unless its pattern names another.
+  if (reads && !paths.some(Boolean))
+    paths.push((/^glob$/i.test(tool) && string(fields?.pattern)) || '.')
   return [...new Set(paths.filter(Boolean))].map((path) => ({
     command: `${tool} ${tracePath(path, context)}`,
     refused: true,
-    ...(/^(?:read|read_file|glob|grep|list)$/i.test(tool) ? { read: path } : {}),
+    ...(reads ? { read: path } : {}),
   }))
 }
 

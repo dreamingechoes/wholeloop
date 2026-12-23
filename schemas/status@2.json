@@ -2998,6 +2998,19 @@
                       "required": ["count", "first"],
                       "additionalProperties": false
                     },
+                    "reads": {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "number"
+                        },
+                        "first": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["count", "first"],
+                      "additionalProperties": false
+                    },
                     "corrected": {
                       "const": true
                     },

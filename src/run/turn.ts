@@ -334,15 +334,16 @@ export async function takeTurn(
     ? measure(inTurn, { from: started, to: ended + 1 }).tokens.output
     : inTurn && reserved.tokens
   // A client can name a path before or after resolving its links.
-  const places = [context, { root: realpathSync(root), work: realpathSync(work) }]
+  const places = [work, realpathSync(work)]
   const refused = observed.commands
     .filter((entry) => entry.refused)
     .map(({ command, read }) => ({
       command,
+      reads: read !== undefined,
       harmless: tolerated({ command, read }, project),
       correction: (read === undefined
         ? correctable(command) && 'command'
-        : places.some((place) => strayRead(read, place)) && 'read') as Correction | false,
+        : places.every((place) => strayRead(read, place)) && 'read') as Correction | false,
     }))
   const looked = refused.filter(({ harmless }) => harmless)
   const others = refused.filter(({ harmless }) => !harmless)
@@ -353,7 +354,9 @@ export async function takeTurn(
     ? Boolean(review.current()?.finished)
     : records.some(({ type }) => DELIVERED[step].includes(type))
   // Calls sent together are refused together. One that needs a person decides for all of them.
-  const serious = others.find(({ correction }) => !correction)
+  // A read changes nothing, so after the result it has nothing left to decide.
+  const ignored = delivered ? others.filter(({ reads }) => reads) : []
+  const serious = others.find((entry) => !entry.correction && !ignored.includes(entry))
   // A model can also end its turn at a refused look, with nothing recorded to go on from, or at a
   // refused check or start of the app that it never replaced with the recorded check. After the checks
   // it can want to see the app or to commit by itself and end there too, unless they were its last
@@ -418,6 +421,9 @@ export async function takeTurn(
             ...(refusedCommits.length ? { commits: refusedCommits.length } : {}),
           },
         }
+      : {}),
+    ...(ignored[0] && !denied
+      ? { reads: { count: ignored.length, first: shortened(ignored[0].command, 300) } }
       : {}),
     ...(correction ? { corrected: true as const } : {}),
     ...(entry ? { session: entry } : {}),
