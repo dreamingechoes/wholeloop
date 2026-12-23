@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # These fixture queries have constant answers until host feedback is configured.
 set -euo pipefail
 folder=${0%/*}
@@ -6,6 +6,19 @@ case "${1:-}:${2:-}" in
   auth:*) exit 0 ;;
   repo:view) printf '%s\n' '{"url":"https://github.com/example/fixture"}'; exit 0 ;;
 esac
+# Every pass of a factory reads the queue. When all of it has the only label asked for, the answer is
+# the file as it is. A queue with other labels is left to the full fixture.
+if [[ ${1:-}:${2:-} == issue:list && -z ${WL_SMOKE_TASK_SIGNAL:-} && -f ${WL_SMOKE_TASKS:-} ]]; then
+  queue=$(<"$WL_SMOKE_TASKS")
+  others=${queue//'"labels":["wl-autonomous"]'/}
+  if [[ $* == *'--label wl-autonomous'* && $others != *'"labels"'* ]]; then
+    printf '%s\n' "$queue"; exit 0
+  fi
+fi
+# Without any pull request there is none to list.
+if [[ ${1:-}:${2:-} == pr:list && ! -f ${WL_SMOKE_PR:-} && ! -d ${WL_SMOKE_PR:-}.items ]]; then
+  printf '%s\n' '[]'; exit 0
+fi
 if [[ -z ${WL_SMOKE_FEEDBACK:-} || ! -f $WL_SMOKE_FEEDBACK ]]; then
   case "${1:-}:${2:-}" in
     pr:checks)
