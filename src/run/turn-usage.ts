@@ -1,7 +1,9 @@
 // Find what a finished turn used. A client killed at a refusal can record its usage a moment after
 // it is gone, and one that never does must not leave the cost of the whole day unknown.
 import type { AdapterContext, ClientAdapter, SessionEntry } from '../install/adapter.js'
+import { patience } from '../shared/clock.js'
 
+/** WHOLELOOP_LATE_USAGE_MS shortens it for tests of turns that never record any. */
 const LATE_MS = 2000
 const EVERY_MS = 200
 
@@ -17,7 +19,7 @@ export async function turnEntries(
   context: AdapterContext,
   { from, to }: { from: number; to: number },
 ): Promise<SessionEntry[] | null> {
-  const until = Date.now() + LATE_MS
+  const until = Date.now() + patience(context.env, 'WHOLELOOP_LATE_USAGE_MS', LATE_MS)
   for (;;) {
     const entries = session ? (adapter.readSession?.(session, context) ?? null) : null
     const own = (entries ?? []).filter(({ at }) => Date.parse(at) >= from && Date.parse(at) <= to)

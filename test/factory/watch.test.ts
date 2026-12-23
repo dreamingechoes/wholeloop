@@ -85,7 +85,11 @@ it.concurrent('parks a question, gives its slot to the next item and resumes wit
       async command(args) {
         if (!args.includes('--watch')) return f.command(args)
         const result = await f.watch([
-          () => until(() => f.events(f.runFor('32').slug).at(-1)?.type === 'factory.answered'),
+          // The notification of the question can still be recorded after its answer.
+          () =>
+            until(() =>
+              f.events(f.runFor('32').slug).some(({ type }) => type === 'factory.answered'),
+            ),
           () => until(() => readFactory(f.store, f.project)?.phase === 'stopping'),
         ])
         report = result.report

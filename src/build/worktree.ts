@@ -12,7 +12,7 @@ import {
 } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { type Config, worktreeLinks } from '../check/config.js'
-import { git } from '../shared/git.js'
+import { excludeFile, git } from '../shared/git.js'
 import type { SetupResult } from './setup.js'
 
 export const WORKTREES_DIR = join('.wholeloop', 'worktrees')
@@ -69,7 +69,7 @@ function linkWorkFolder(root: string, dir: string): void {
   mkdirSync(target, { recursive: true })
   mkdirSync(join(dir, '.wholeloop'), { recursive: true })
   if (!existsSync(join(dir, WORK_LINK))) symlinkSync(target, join(dir, WORK_LINK), 'dir')
-  const exclude = resolve(root, git(root, ['rev-parse', '--git-path', 'info/exclude']))
+  const exclude = excludeFile(root)
   const line = `/${WORK_LINK.split('\\').join('/')}`
   const current = existsSync(exclude) ? readFileSync(exclude, 'utf8') : ''
   if (!current.split('\n').includes(line)) {

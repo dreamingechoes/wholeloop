@@ -7,6 +7,7 @@ const grant = ['policy', 'grant', '--until', 'planned', '--tokens', '500,1200', 
 const unmeasured = (usage: 'late' | 'never') => ({
   WL_TEST_RUN_MODE: 'permission',
   WL_TEST_RUN_USAGE: usage,
+  WHOLELOOP_LATE_USAGE_MS: usage === 'late' ? '2000' : '300',
 })
 
 it('measures a client that records its usage after it was killed', async () => {

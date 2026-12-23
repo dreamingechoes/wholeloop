@@ -5,7 +5,7 @@ import type { Check } from '../check/config.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { type ProjectRunner, projectRunner } from '../integrations/project-runner.js'
-import { git } from '../shared/git.js'
+import { headCommit } from '../shared/git.js'
 import type { RunState } from '../state/project.js'
 import { latestBaseline } from '../state/runs.js'
 import { appendEvent } from '../state/store.js'
@@ -62,7 +62,7 @@ export async function checkBase(
 
   const report = await runRepositoryChecks(work, {}, io, runner)
   const observed = {
-    commit: git(work, ['rev-parse', 'HEAD']),
+    commit: headCommit(work),
     tree,
     passed: report.passed,
     checks: report.checks.map((check) => ({

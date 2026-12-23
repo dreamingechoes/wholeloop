@@ -36,7 +36,14 @@ import { repositoryFile } from '../rules/files.js'
 import { rulesFor, rulesLines, rulesPayload } from '../rules/inventory.js'
 import { changedRulePaths } from '../rules/matching.js'
 import { suggestedReviewers } from '../rules/ownership.js'
-import { defaultBranch, git, hasOrigin, isClean, uncommittedPaths } from '../shared/git.js'
+import {
+  defaultBranch,
+  git,
+  hasOrigin,
+  isClean,
+  revision,
+  uncommittedPaths,
+} from '../shared/git.js'
 import { requireReply } from '../shared/heard.js'
 import { markdownSection } from '../shared/markdown-headings.js'
 import type { Heard, RehearsalResult } from '../state/events.js'
@@ -76,14 +83,6 @@ function rehearsalLine(store: string, run: RunState): string | null {
   const success = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '').sections.get(SUCCESS)
   if (!success || !criterionLines(success).length) return null
   return `Next: rehearse its Success checks with wl learn ${run.slug} --rehearse, then tell the person the result in your reply: rehearsed and passed, rehearsed and failed, or not rehearsed and why.`
-}
-
-function resolve(root: string, revision: string): string | null {
-  try {
-    return git(root, ['rev-parse', '--verify', '--quiet', revision])
-  } catch {
-    return null
-  }
 }
 
 /** The description of the build's pull request, from the base to the latest build commit. */
@@ -284,9 +283,9 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
     const branch = run.branch
     // The build is identified by its tree, not its SHA: rewording the commit message keeps the
     // tree that passed the checks, so it is accepted; changing the content is not (#31).
-    const head = resolve(root, branch)
-    const committedTree = run.committedTree ?? resolve(root, `${run.commit}^{tree}`)
-    if (!head || !committedTree || resolve(root, `${head}^{tree}`) !== committedTree)
+    const head = revision(root, `refs/heads/${branch}`)
+    const committedTree = run.committedTree ?? revision(root, `${run.commit}^{tree}`)
+    if (!head || !committedTree || revision(root, `${head}^{tree}`) !== committedTree)
       throw new CliError(
         `${branch} no longer holds the build of ${run.slug} as it was committed, so wl cannot vouch for it.`,
         EXIT.refused,

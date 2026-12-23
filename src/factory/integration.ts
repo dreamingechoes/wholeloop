@@ -11,20 +11,12 @@ import { trackerReference } from '../plan/issue.js'
 import { authorize, checkedDiff, proof, reviewedTree } from '../policy/decision.js'
 import { activePolicy, ask, type Policy } from '../policy/policy.js'
 import { readPrStatus } from '../pr/status.js'
-import { fetchBranch, git, gitWorktrees, validBranchName } from '../shared/git.js'
+import { fetchBranch, git, gitWorktrees, revision, validBranchName } from '../shared/git.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent } from '../state/store.js'
 
 const branchRef = (name: string) => `refs/heads/${name}`
 const originRef = (name: string) => `refs/remotes/origin/${name}`
-
-function ref(root: string, name: string) {
-  try {
-    return git(root, ['rev-parse', '--verify', name])
-  } catch {
-    return null
-  }
-}
 
 function contains(root: string, base: string, tip: string) {
   try {
@@ -83,11 +75,11 @@ export function prepareIntegration(root: string, store: string, io: Io, grant: P
   const { branch, main } = target(root, grant, io.env)
   if (!grant.points.includes('integrate')) return ask('The policy does not cover integrate.')
   if (!fetchBranch(root, main).ok) return ask(`Cannot verify origin/${main} for integration.`)
-  const defaultHead = ref(root, originRef(main)) ?? ask(`Cannot read origin/${main}.`)
+  const defaultHead = revision(root, originRef(main)) ?? ask(`Cannot read origin/${main}.`)
   const fetched = fetchBranch(root, branch)
   if (!fetched.ok && !fetched.missing) return ask(`Cannot verify origin/${branch} for integration.`)
-  const remote = fetched.ok ? ref(root, originRef(branch)) : null
-  const local = ref(root, branchRef(branch))
+  const remote = fetched.ok ? revision(root, originRef(branch)) : null
+  const local = revision(root, branchRef(branch))
   if (local && remote && !contains(root, local, remote))
     return ask(`Inspect the local integration branch ${branch} before publishing it.`)
   if (local && !remote && local !== defaultHead)
@@ -122,14 +114,14 @@ export function integrateRun(io: Io, slug: string, expected: Policy) {
     ['state', 'isDraft', 'baseRefName', 'headRefOid'],
     20_000,
   )
-  const head = ref(root, branchRef(run.branch))
+  const head = revision(root, branchRef(run.branch))
   if (
     !head ||
     pull.isDraft !== false ||
     pull.baseRefName !== base.branch ||
     pull.headRefOid !== head ||
     !['OPEN', 'MERGED'].includes(pull.state ?? '') ||
-    ref(root, `${head}^{tree}`) !== run.committedTree
+    revision(root, `${head}^{tree}`) !== run.committedTree
   )
     return ask('The current pull request and its base must match the reviewed result.')
   const status = readPrStatus(context, io)

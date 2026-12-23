@@ -54,12 +54,14 @@ import {
 import { changedRulePaths } from '../rules/matching.js'
 import { requireHeadlessReply } from '../run/guard.js'
 import {
+  baseCommit,
   branchExists,
   commitsBehind,
   currentBranch,
   defaultBranch,
   fetchBranch,
   git,
+  headCommit,
   remoteBranchExists,
   uncommittedPaths,
   validBranchName,
@@ -190,7 +192,7 @@ async function start(args: string[], io: Io): Promise<number> {
       appendEvent(store, run.id, root, {
         type: 'build.started',
         branch,
-        base: run.base ?? git(root, ['rev-parse', base]),
+        base: run.base ?? baseCommit(root, base),
         limit,
         approvals,
         verify,
@@ -268,7 +270,7 @@ async function start(args: string[], io: Io): Promise<number> {
       appendEvent(store, run.id, root, {
         type: 'build.started',
         branch,
-        base: run.base ?? git(root, ['rev-parse', base]),
+        base: run.base ?? baseCommit(root, base),
         limit,
         approvals,
         verify,
@@ -388,7 +390,7 @@ async function startInWorktree(
     ? {
         branch,
         worktree: worktreePath(run.slug),
-        base: git(root, ['rev-parse', base]),
+        base: baseCommit(root, base),
         pid: process.pid,
       }
     : null
@@ -825,17 +827,7 @@ async function commit(args: string[], io: Io): Promise<number> {
         EXIT.refused,
         'ask the person whether the build still needs a change.',
       )
-    return recordCommit(
-      io,
-      context,
-      git(work, ['rev-parse', 'HEAD']),
-      why,
-      values.json,
-      true,
-      rules,
-      [],
-      audit,
-    )
+    return recordCommit(io, context, headCommit(work), why, values.json, true, rules, [], audit)
   }
   const message = commitMessage({
     subject,

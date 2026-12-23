@@ -28,13 +28,15 @@ export default defineConfig({
       GIT_COMMITTER_EMAIL: 'test@example.invalid',
       GIT_CONFIG_GLOBAL: '/dev/null',
       GIT_CONFIG_NOSYSTEM: '1',
-      GIT_CONFIG_COUNT: '3',
+      GIT_CONFIG_COUNT: '4',
       GIT_CONFIG_KEY_0: 'commit.gpgsign',
       GIT_CONFIG_VALUE_0: 'false',
       GIT_CONFIG_KEY_1: 'maintenance.auto',
       GIT_CONFIG_VALUE_1: 'false',
       GIT_CONFIG_KEY_2: 'gc.auto',
       GIT_CONFIG_VALUE_2: '0',
+      GIT_CONFIG_KEY_3: 'receive.autogc',
+      GIT_CONFIG_VALUE_3: 'false',
       // Run from inside a client, the tests would otherwise read that client's live session, and a
       // person's decision would be checked against it (#275). Tests that need a session set one.
       CLAUDE_CODE_SESSION_ID: '',
@@ -43,6 +45,8 @@ export default defineConfig({
       // The last read for a deployment waits up to 20 seconds in real use (#285); tests that
       // exercise it set their own.
       WHOLELOOP_LAST_READ_MS: '0',
+      // The same for a usage that a finished turn may still record (#428).
+      WHOLELOOP_LATE_USAGE_MS: '0',
     },
     testTimeout: 15000,
   },
