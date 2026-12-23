@@ -1,7 +1,7 @@
 // The controller advances from recorded state. Native summaries never stand in for a step.
 
 import { buildCommand } from '../build/command.js'
-import { loadRun, type RunContext } from '../build/context.js'
+import { loadRun, type RunContext, requireOwnPlan } from '../build/context.js'
 import { workingTree } from '../build/tree.js'
 import { requireRoot } from '../check/command.js'
 import { readConfig, worktreesOn } from '../check/config.js'
@@ -14,7 +14,7 @@ import type { headlessReport, headlessStop } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { modelCosts, modelLine } from '../cost/models.js'
 import { startPlan } from '../plan/command.js'
-import { needs, sliceRuns } from '../plan/initiative.js'
+import { sliceRuns, waitingFor } from '../plan/initiative.js'
 import { isWorkType } from '../plan/naming.js'
 import { decisionLine } from '../policy/decision.js'
 import {
@@ -800,27 +800,49 @@ function ideaSlug(text: string) {
   return newRunId(stem)
 }
 
+/** Whether a run asked the person something and still waits for the answer. */
+const asked = (store: string, run: RunState | null) =>
+  run?.headless?.stop?.reason === 'person' && !workSinceStop(readRun(store, run.id))
+
+/** Whether a run has nothing to do until the person answers it or merges it. */
+const waits = (store: string, run: RunState | null, until: Policy['until']) =>
+  asked(store, run) ||
+  (run !== null &&
+    !needsRework(run) &&
+    endpoints.indexOf(endpoint(run)) >= endpoints.indexOf(until))
+
 async function initiativeSlug(
   io: Io,
   context: RunContext,
   starting: () => void,
-  integrationBase?: string,
+  { until, integration }: Pick<Policy, 'until' | 'integration'>,
+  replying: boolean,
 ) {
+  const integrationBase = integration ?? undefined
   const { root, store, run } = context
+  requireOwnPlan(run)
   if (!run.slices || !run.specHash) return ask('The initiative needs the person’s approved PRD.')
   const slices = sliceRuns(run, listRuns(store, { repo: root }))
-  const ready = slices.find(
+  const done = (slice: RunState) =>
+    Boolean(slice.merge || (integrationBase && slice.integrated?.branch === integrationBase))
+  const open = slices.filter(
     ({ run: current }, index) =>
-      !current?.merge &&
-      !(integrationBase && current?.integrated?.branch === integrationBase) &&
-      needs(run.slices ?? [], index).every((slug) =>
-        slices.some(
-          ({ slice: prior, run: done }) =>
-            prior.slug === slug &&
-            (done?.merge || (integrationBase && done?.integrated?.branch === integrationBase)),
-        ),
-      ),
+      !(current && (done(current) || current.scopeOf)) &&
+      !waitingFor(run, slices, index, done).length,
   )
+  // One scope must not hold the others while its slice waits for the person.
+  const asking = run.scopes ? open.filter(({ run: current }) => asked(store, current)) : []
+  if (replying && asking.length > 1)
+    throw new CliError(
+      `${asking.map(({ slice }) => slice.slug).join(' and ')} wait for an answer, and it can only be for one.`,
+      EXIT.refused,
+      `answer each with wl run <slug> --reply "<answer>".`,
+    )
+  const [ready = open[0]] = !run.scopes
+    ? open
+    : replying
+      ? asking
+      : open.filter(({ run: current }) => !waits(store, current, until))
   if (!ready) return ask('The initiative has no next slice with all prerequisites recorded.')
   if (!ready.run) {
     starting()
@@ -888,7 +910,8 @@ export const runCommand: Command = {
         quiet,
         loadRun(io, slug, USAGE),
         starting,
-        grant.integration ?? undefined,
+        grant,
+        values.reply !== undefined,
       )
     }
     const report = await drive(slug, io, {

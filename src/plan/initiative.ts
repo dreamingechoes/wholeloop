@@ -27,12 +27,14 @@ export function parseSlices(section: string): { slices: Slice[]; problems: strin
     number++
     const match = SLICE_LINE.exec(line)
     const [, slug = '', inside = '', delivers = ''] = match ?? []
-    const [type = '', ...parts] = inside.split(',').map((part) => part.trim())
+    const [type = '', ...all] = inside.split(',').map((part) => part.trim())
+    const scopes = all.flatMap((part) => /^in\s+(\S+)$/.exec(part)?.[1] ?? [])
+    const parts = all.filter((part) => !/^in\s+\S+$/.test(part))
     // "measures" marks the slice that delivers the framed problem's success measure (#258). No
     // slug is one word, so it cannot be taken for a slice named after "after".
     const measures = parts.includes(MEASURES)
     const after = parseAfter(parts.filter((part) => part !== MEASURES))
-    if (!match || !delivers.trim() || after === undefined) {
+    if (!match || !delivers.trim() || after === undefined || scopes.length > 1) {
       problems.push(
         `Slice ${number} must read - [ ] <slug> (<type>): <what it delivers>, or (<type>, after <slug>) or (<type>, after none), with ", ${MEASURES}" on the slice that delivers the success measure, such as - [ ] signup-form (feat): Readers can subscribe from any post.`,
       )
@@ -51,6 +53,7 @@ export function parseSlices(section: string): { slices: Slice[]; problems: strin
         slug,
         type: type as Slice['type'],
         delivers: delivers.trim(),
+        ...(scopes[0] ? { scope: scopes[0] } : {}),
         ...(after ? { after } : {}),
         ...(measures ? { measures: true as const } : {}),
         ...(covers ? { covers } : {}),
@@ -80,11 +83,14 @@ function parseAfter(parts: string[]): string[] | null | undefined {
   return names.every((name) => /^\S+$/.test(name) && name !== 'none') ? names : undefined
 }
 
-/** The slugs a slice needs merged before it starts: what it names, or the one before it. */
+/** The slugs a slice needs merged before it starts: what it names, or the one before it in its scope. */
 export function needs(slices: readonly Slice[], index: number): string[] {
   const slice = slices[index]
   if (slice?.after) return slice.after
-  const before = slices[index - 1]
+  const before = slices
+    .slice(0, index)
+    .filter(({ scope }) => scope === slice?.scope)
+    .at(-1)
   return before ? [before.slug] : []
 }
 
@@ -96,6 +102,7 @@ export function initiativeProblems(
   spec: Spec,
   taken: ReadonlySet<string>,
   revision?: { slug: string; dropped: ReadonlySet<string>; started: ReadonlySet<string> },
+  scoped = false,
 ): { slices: Slice[]; problems: string[] } {
   const problems: string[] = []
   if (!spec.title) problems.push('The initiative needs a title (# Title).')
@@ -117,7 +124,8 @@ export function initiativeProblems(
     problems.push(
       `Drop the initiative with wl drop ${revision.slug} "<reason>" if no slices remain.`,
     )
-  else if (listed && (listed < minimum || listed > MAX_SLICES))
+  // The size of each scope is limited instead.
+  else if (!scoped && listed && (listed < minimum || listed > MAX_SLICES))
     problems.push(
       `There are ${listed} slices. An initiative has ${MIN_SLICES} to ${MAX_SLICES}: with one, plan it as a change; with more, split the initiative.`,
     )
@@ -142,6 +150,8 @@ export function initiativeProblems(
 
 export interface SliceOf {
   initiative: string
+  /** The scope it is in, when the initiative has them. */
+  scope?: string
   position: number
   of: number
   delivers: string
@@ -156,6 +166,7 @@ export function sliceOf(run: RunState, runs: readonly RunState[]): SliceOf | nul
   if (index < 0) return null
   return {
     initiative: run.partOf.slug,
+    ...(slices[index]?.scope ? { scope: slices[index].scope } : {}),
     position: index + 1,
     of: slices.length,
     delivers: slices[index]?.delivers ?? '',
@@ -164,18 +175,47 @@ export function sliceOf(run: RunState, runs: readonly RunState[]): SliceOf | nul
 
 /** A sentence naming the slice, ending with one full stop however the slice was written. */
 export const sliceLine = (slice: SliceOf) =>
-  `Slice ${slice.position} of ${slice.of} of ${slice.initiative}: ${slice.delivers.replace(/[.!?]*$/, '')}.`
+  `Slice ${slice.position} of ${slice.of} of ${slice.initiative}${slice.scope ? `, in ${slice.scope}` : ''}: ${slice.delivers.replace(/[.!?]*$/, '')}.`
 
-/** Each slice of an initiative with the run that took it, if any, in order. */
+/** Each scope of an initiative with its own run, in order. */
+export function scopeRuns(initiative: RunState, runs: readonly RunState[]) {
+  return (initiative.scopes ?? []).map((scope) => {
+    // A scope that left the plan can come back later, with a run of its own.
+    const own = runs.filter((run) => run.scopeOf?.run === initiative.id && run.slug === scope.slug)
+    return { scope, run: own.find(({ phase }) => phase !== 'dropped') ?? own[0] ?? null }
+  })
+}
+
+/** Whose plan a slice belongs to for its release: its scope, or its initiative without scopes. */
+export function ownerOf(run: RunState, runs: readonly RunState[]): RunState | null {
+  const initiative = runs.find(({ id }) => id === run.partOf?.run)
+  if (!initiative) return null
+  const scope = initiative.slices?.find(({ slug }) => slug === (run.sliceSlug ?? run.slug))?.scope
+  return (
+    scopeRuns(initiative, runs).find(({ scope: { slug } }) => slug === scope)?.run ?? initiative
+  )
+}
+
+/**
+ * Each slice of an initiative, or of one of its scopes, with the run that took it, if any, in order.
+ * Dropping a scope leaves its unstarted slices out, so they have the run of the scope.
+ */
 export function sliceRuns(
   initiative: RunState,
   runs: readonly RunState[],
 ): { slice: Slice; run: RunState | null }[] {
+  const whole = initiative.scopeOf?.run ?? initiative.id
+  const left = new Map(
+    [
+      ...scopeRuns(initiative, runs),
+      ...(initiative.scopeOf ? [{ scope: { slug: initiative.slug }, run: initiative }] : []),
+    ].flatMap(({ scope, run }) => (run?.phase === 'dropped' ? [[scope.slug, run] as const] : [])),
+  )
   const superseded = new Set(
     runs.flatMap((run) => {
-      if (!run.requeuedFrom || run.partOf?.run !== initiative.id) return []
+      if (!run.requeuedFrom || run.partOf?.run !== whole) return []
       const earlier = runs.find((candidate) => candidate.id === run.requeuedFrom?.run)
-      return earlier?.partOf?.run === initiative.id &&
+      return earlier?.partOf?.run === whole &&
         (earlier.sliceSlug ?? earlier.slug) === (run.sliceSlug ?? run.slug)
         ? [earlier.id]
         : []
@@ -186,23 +226,59 @@ export function sliceRuns(
     run:
       runs.find(
         (candidate) =>
-          candidate.partOf?.run === initiative.id &&
+          candidate.partOf?.run === whole &&
           (candidate.sliceSlug ?? candidate.slug) === slice.slug &&
           !superseded.has(candidate.id),
-      ) ?? null,
+      ) ??
+      left.get(slice.scope ?? '') ??
+      null,
   }))
 }
 
+const settled = (run: RunState | null) => Boolean(run?.merge) || run?.phase === 'dropped'
+
+/**
+ * The slices that one still waits for: those it needs, and all of the scopes that its own comes
+ * after. `done` says when a slice counts as delivered, which is its merge outside an integration.
+ */
+export function waitingFor(
+  initiative: RunState,
+  items: ReturnType<typeof sliceRuns>,
+  index: number,
+  done: (run: RunState) => boolean = (run) => Boolean(run.merge),
+) {
+  const slices = items.map(({ slice }) => slice)
+  const needed = needs(slices, index)
+  const earlier = initiative.scopes?.find(({ slug }) => slug === slices[index]?.scope)?.after ?? []
+  return items.filter(
+    ({ slice, run }) =>
+      !(run && done(run)) &&
+      (needed.includes(slice.slug) ||
+        // A slice left out of an earlier scope no longer has anything to deliver.
+        (earlier.includes(slice.scope ?? '') && run?.phase !== 'dropped')),
+  )
+}
+
+/** Merged or dropped, slice by slice. The release starts here, for an initiative or for a scope. */
 export const initiativeComplete = (initiative: RunState, runs: readonly RunState[]) =>
   initiative.kind === 'initiative' &&
   initiative.phase !== 'dropped' &&
   Boolean(initiative.slices?.length) &&
-  sliceRuns(initiative, runs).every(({ run }) => run?.merge || run?.phase === 'dropped')
+  sliceRuns(initiative, runs).every(({ run }) => settled(run))
 
-/** The merge that completes a flagged initiative moves it into rollout, including parallel slices. */
+/** Nothing left to do. With scopes, each one has its decision or was dropped. */
+export const initiativeDone = (initiative: RunState, runs: readonly RunState[]) =>
+  initiative.scopes
+    ? initiative.phase !== 'dropped' &&
+      scopeRuns(initiative, runs).every(
+        ({ run }) => run?.phase === 'learned' || run?.phase === 'dropped',
+      )
+    : initiativeComplete(initiative, runs)
+
+/** The merge that completes a flagged initiative or scope moves it into rollout, including parallel slices. */
 export function lastRolloutSlice(run: RunState, runs: readonly RunState[]): RunState | null {
   if (!run.merge || !run.partOf) return null
-  const parent = runs.find(({ id }) => id === run.partOf?.run)
+  const parent = ownerOf(run, runs)
   if (!parent?.rollout || !initiativeComplete(parent, runs)) return null
   const last = sliceRuns(parent, runs)
     .map((slice) => slice.run)
@@ -219,7 +295,7 @@ export function lastRolloutSlice(run: RunState, runs: readonly RunState[]): RunS
 export function problemDone(problem: RunState, runs: readonly RunState[]): boolean {
   if (problem.kind !== 'problem' || problem.phase !== 'go') return false
   const plans = runs.filter((run) => run.from?.run === problem.id && !run.partOf)
-  const delivered = (run: RunState) => Boolean(run.merge) || initiativeComplete(run, runs)
+  const delivered = (run: RunState) => Boolean(run.merge) || initiativeDone(run, runs)
   return plans.some(delivered) && plans.every((run) => delivered(run) || run.phase === 'dropped')
 }
 

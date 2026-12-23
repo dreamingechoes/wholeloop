@@ -8,8 +8,9 @@ import { readRunFile } from '../state/store.js'
 import { criterionLines, parseCriterion } from './criteria.js'
 import { initiativeProblems, sliceRuns } from './initiative.js'
 import { hasPrd, PRD_DRAFT_HASH, prdProblems } from './prd.js'
-import { readPrdFields } from './prd-fields.js'
+import { hasScopes, readPrdFields } from './prd-fields.js'
 import { revisionProblems } from './revise-initiative.js'
+import { scopePlans, scopeProblems } from './scopes.js'
 import { approvalProblems, parseSpec, type Spec } from './spec.js'
 
 /** A broken config counts as no checks; wl check explains the config problem. */
@@ -45,12 +46,11 @@ export function changeApprovalProblems(root: string, store: string, run: RunStat
   const problems = [...approvalProblems(spec, hasChecks(root)), ...appProblems(root, spec)]
   if (run.partOf) {
     const own = readPrdFields(spec.sections).rollout
-    const parent = readPrdFields(
-      parseSpec(readRunFile(store, run.partOf.run, 'initiative.md') ?? '').sections,
-    ).rollout
-    if (own && own.flag === parent?.flag)
+    const prd = parseSpec(readRunFile(store, run.partOf.run, 'initiative.md') ?? '')
+    const scope = scopePlans(prd).find(({ scope: { flag } }) => flag && flag === own?.flag)?.scope
+    if (own && (scope || own.flag === readPrdFields(prd.sections).rollout?.flag))
       problems.push(
-        `Initiative ${run.partOf.slug} owns the rollout of ${own.flag}. Remove the Rollout section because this slice inherits it.`,
+        `${scope ? `Scope ${scope.slug}` : `Initiative ${run.partOf.slug}`} owns the rollout of ${own.flag}. Remove the Rollout section because this slice inherits it.`,
       )
   }
   if (!problems.length) problems.push(...plannedMetrics({ root, store, run }, spec).problems)
@@ -61,29 +61,34 @@ export function initiativeApprovalProblems(root: string, store: string, run: Run
   const runs = listRuns(store, { repo: root })
   // Its own slices may already exist when an approved initiative is changed and approved again.
   const taken = new Set(
-    runs.filter((other) => other.partOf?.run !== run.id).map((other) => other.slug),
+    runs
+      .filter((other) => other.partOf?.run !== run.id && other.scopeOf?.run !== run.id)
+      .map((other) => other.slug),
   )
-  const own = run.slices ? sliceRuns(run, runs).flatMap(({ run }) => run ?? []) : []
+  const own = run.slices ? sliceRuns(run, runs) : []
   const revision = run.slices
     ? {
         slug: run.slug,
         dropped: new Set(
-          own
-            .filter((slice) => slice.phase === 'dropped')
-            .map((slice) => slice.sliceSlug ?? slice.slug),
+          own.filter(({ run }) => run?.phase === 'dropped').map(({ slice }) => slice.slug),
         ),
         started: new Set(
           own
-            .filter((slice) => slice.merge || !['dropped', 'closed'].includes(slice.phase))
-            .map((slice) => slice.sliceSlug ?? slice.slug),
+            .filter(({ run }) => run && (run.merge || !['dropped', 'closed'].includes(run.phase)))
+            .map(({ slice }) => slice.slug),
         ),
       }
     : undefined
-  const { slices, problems } = initiativeProblems(spec, taken, revision)
-  if (readRunFile(store, run.id, PRD_DRAFT_HASH) || hasPrd(spec))
+  const scoped = hasScopes(spec.sections)
+  const { slices, problems } = initiativeProblems(spec, taken, revision, scoped)
+  if (scoped || readRunFile(store, run.id, PRD_DRAFT_HASH) || hasPrd(spec))
     problems.push(...prdProblems(spec, slices))
-  if (!problems.length && run.slices) problems.push(...revisionProblems(run, slices, runs))
-  return { runs, slices, problems }
+  problems.push(
+    ...scopeProblems(spec, slices, { taken, dropped: revision?.dropped ?? new Set<string>() }),
+  )
+  const scopes = scopePlans(spec).map(({ scope }) => scope)
+  if (!problems.length && run.slices) problems.push(...revisionProblems(run, slices, runs, scopes))
+  return { runs, slices, scopes, problems }
 }
 
 export const approvalProblemMessage = (file: 'spec' | 'initiative', problems: string[]) =>

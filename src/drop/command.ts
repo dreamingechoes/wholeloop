@@ -7,10 +7,12 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { hostFor } from '../hosts/index.js'
+import { initiativeComplete, scopeRuns, sliceRuns } from '../plan/initiative.js'
 import { branchExists, currentBranch, defaultBranch, remoteHasBranch } from '../shared/git.js'
 import { shellWord } from '../shared/shell.js'
 import { worktreeDiscardNotice, worktreeRemoval } from '../shared/worktree-removal.js'
 import type { RunState } from '../state/project.js'
+import { listRuns } from '../state/runs.js'
 import { appendEvent } from '../state/store.js'
 
 const USAGE = 'wl drop <slug> "<reason>" [--json]'
@@ -67,6 +69,41 @@ function cleanupCommands(root: string, run: RunState, closeDraft: string | null)
   }
 }
 
+/** What dropping a scope leaves out, once nothing in progress and no other scope depends on it. */
+function unstartedSlices(run: RunState, runs: readonly RunState[]): string[] {
+  const slices = sliceRuns(run, runs)
+  const unstarted = slices.filter((item) => !item.run || item.run === run)
+  if (run.phase === 'dropped') return unstarted.map(({ slice }) => slice.slug)
+  if (initiativeComplete(run, runs))
+    throw new CliError(
+      `Every slice of ${run.slug} has merged or was dropped, so there is nothing left to leave out.`,
+      EXIT.refused,
+      `record what the person decides with wl learn ${run.slug}.`,
+    )
+  const going = slices.filter(
+    (item) => item.run && !item.run.merge && !['dropped', 'closed'].includes(item.run.phase),
+  )
+  if (going.length)
+    throw new CliError(
+      `${run.slug} has a slice in progress: ${going.map(({ slice }) => slice.slug).join(', ')}.`,
+      EXIT.refused,
+      `finish it, or drop it first with wl drop ${going[0]?.slice.slug} "<reason>".`,
+    )
+  const initiative = runs.find(({ id }) => id === run.scopeOf?.run)
+  const waiting = initiative
+    ? scopeRuns(initiative, runs).filter(
+        (other) => other.scope.after?.includes(run.slug) && other.run?.phase !== 'dropped',
+      )
+    : []
+  if (waiting.length)
+    throw new CliError(
+      `${waiting.map(({ scope }) => scope.slug).join(', ')} comes after ${run.slug}.`,
+      EXIT.refused,
+      `drop it first, or change its after in ${initiative?.slug} and approve the initiative again.`,
+    )
+  return unstarted.map(({ slice }) => slice.slug)
+}
+
 export const dropCommand: Command = {
   summary: 'Drop work before its merge and show what it left',
   usage: [USAGE],
@@ -81,8 +118,16 @@ export const dropCommand: Command = {
       allowQuestion: true,
     })
     if (run.merge) throw merged(slug, true)
+    const runs = run.kind === 'initiative' ? listRuns(store, { repo: root }) : []
+    const leftOut = run.scopeOf ? unstartedSlices(run, runs) : []
     const cleanup = cleanupCommands(root, run, draftToClose(root, io.env, run))
     const recorded = run.dropReason ?? why
+    // Its scopes go first, so a drop that is interrupted can be repeated.
+    const scopes = scopeRuns(run, runs).flatMap(({ run: scope }) =>
+      scope && scope.phase !== 'dropped' && scope.phase !== 'learned' ? [scope] : [],
+    )
+    for (const scope of scopes)
+      appendEvent(store, scope.id, root, { type: 'run.dropped', reason: why })
     if (run.phase !== 'dropped')
       appendEvent(store, run.id, root, { type: 'run.dropped', reason: why })
     if (values.json)
@@ -91,6 +136,8 @@ export const dropCommand: Command = {
         run: run.id,
         slug,
         reason: recorded,
+        ...(leftOut.length ? { leftOut } : {}),
+        ...(scopes.length ? { scopes: scopes.map((scope) => scope.slug) } : {}),
         cleanup,
       })
     else {
@@ -99,6 +146,10 @@ export const dropCommand: Command = {
       io.out(
         [
           `Dropped ${slug}. Reason: ${recorded}`,
+          ...(leftOut.length ? [`Left out: ${leftOut.join(', ')}.`] : []),
+          ...(scopes.length
+            ? [`Dropped with its scopes: ${scopes.map((scope) => scope.slug).join(', ')}.`]
+            : []),
           ...worktreeDiscardNotice(uncommitted),
           ...(commands.length
             ? [

@@ -50,7 +50,10 @@ start one. Set `run-client` and `run-model` with `wl config set`, or select them
 one run with `--client` and `--model`. Add `--user` to keep a setting for every repository. The
 plan and the build can use [different models](#choose-a-model-for-each-step). Headless plans and builds use their own worktree. The turn reads its spec and tracker item at relative paths in that checkout, with the main work folder synchronized by `wl`. A
 planned endpoint requires an approved spec and a built endpoint requires a checked
-commit. With an initiative, the run selects a slice whose prerequisites are recorded.
+commit. With an initiative, the run selects a slice whose prerequisites are recorded. When the
+initiative has [scopes](loop.md#releasing-an-initiative-in-parts), it goes on with another one
+while a slice waits for you. If two slices wait for an answer, name the slice in your reply.
+A policy never approves a PRD, its scopes or a rollout step.
 
 Each [headless turn](philosophy.md#headless-turn) works on one step. The run reads its records to choose the next step.
 It stops at the endpoint, on a refusal or a question, when a limit is reached, or

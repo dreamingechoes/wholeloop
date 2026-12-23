@@ -15,6 +15,7 @@ import { appendEvent, readRunFile, writeRunFile } from '../../src/state/store.js
 import { fakeGh, SLUG, SPEC, titleTests } from '../helpers/flow.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 import { prdFields } from '../helpers/prd.js'
+import { PRD, NAME as SCOPED } from '../helpers/scopes.js'
 import { run as gitRun, IN_CHECKOUT, tempDir, tempRepo } from '../helpers/temp.js'
 
 const brief = 'card-component-usage'
@@ -399,7 +400,40 @@ Flag: flag.checkout
   { name: name('plan-start'), args: ['plan', 'start', 'other-change', 'Try another change'] },
   { name: name('drop'), args: ['drop', 'other-change', 'Leave it for later'] },
   { name: name('clean'), args: ['clean', 'other-change'] },
+  // An initiative in parts, its revision, and what leaving a part out reports.
+  {
+    name: name('plan-start'),
+    args: ['plan', 'start', SCOPED, '--type', 'initiative', 'Readers follow the site by email'],
+  },
+  {
+    name: name('plan-approve'),
+    args: ['plan', 'approve', SCOPED],
+    before({ repo }) {
+      writeDoc(repo, SCOPED, 'initiative.md', PRD)
+    },
+  },
+  {
+    name: name('plan-check'),
+    args: ['plan', 'check', SCOPED],
+    before({ repo }) {
+      writeDoc(
+        repo,
+        SCOPED,
+        'initiative.md',
+        PRD.replace('weekly-digest (after email-signup)', 'weekly-digest'),
+      )
+    },
+  },
+  { name: name('plan-approve'), args: ['plan', 'approve', SCOPED] },
+  {
+    name: name('plan-start'),
+    args: ['plan', 'start', 'signup-form', '--in', SCOPED, 'Add the form'],
+  },
+  { name: name('next'), args: ['next'] },
   { name: 'wholeloop/status@2', args: ['status', '--all'] },
+  { name: name('log'), args: ['log', 'email-signup'] },
+  { name: name('drop'), args: ['drop', 'weekly-digest', 'Nobody asked for it'] },
+  { name: name('drop'), args: ['drop', SCOPED, 'The site closes'] },
   { name: name('log'), args: ['log'] },
   { name: name('log'), args: ['log', 'parked-change'] },
   { name: name('error'), args: ['build', 'start', 'absent-slug'], code: 3 },

@@ -545,6 +545,9 @@
               "delivers": {
                 "type": "string"
               },
+              "scope": {
+                "type": "string"
+              },
               "after": {
                 "type": "array",
                 "items": {
@@ -578,6 +581,37 @@
               }
             },
             "required": ["slug", "type", "delivers"],
+            "additionalProperties": false
+          }
+        },
+        "scopes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string"
+              },
+              "delivers": {
+                "type": "string"
+              },
+              "after": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "metrics": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "flag": {
+                "type": "string"
+              }
+            },
+            "required": ["slug", "delivers", "metrics"],
             "additionalProperties": false
           }
         },
@@ -625,6 +659,173 @@
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "hash"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "scope.started"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "initiative": {
+          "type": "object",
+          "properties": {
+            "run": {
+              "type": "string"
+            },
+            "slug": {
+              "type": "string"
+            }
+          },
+          "required": ["run", "slug"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "slug", "initiative"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "scope.approved"
+        },
+        "scope": {
+          "type": "object",
+          "properties": {
+            "slug": {
+              "type": "string"
+            },
+            "delivers": {
+              "type": "string"
+            },
+            "after": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "metrics": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "flag": {
+              "type": "string"
+            }
+          },
+          "required": ["slug", "delivers", "metrics"],
+          "additionalProperties": false
+        },
+        "slices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string"
+              },
+              "type": {
+                "enum": ["feat", "fix", "refactor", "perf", "docs", "test", "build", "ci", "chore"]
+              },
+              "delivers": {
+                "type": "string"
+              },
+              "scope": {
+                "type": "string"
+              },
+              "after": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "measures": {
+                "const": true
+              },
+              "covers": {
+                "type": "object",
+                "properties": {
+                  "acceptance": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "metrics": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "flag": {
+                    "type": "string"
+                  }
+                },
+                "required": ["acceptance", "metrics"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["slug", "type", "delivers"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "scope", "slices"],
       "additionalProperties": false
     },
     {

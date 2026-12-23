@@ -5,6 +5,7 @@ import { checkpointDays } from './checkpoint-days.js'
 export const MEASUREMENT = 'Measurement plan'
 export const ROLLOUT = 'Rollout'
 export const LAUNCH = 'Launch'
+export const SCOPES = 'Scopes'
 export const MEASUREMENT_COLUMNS = [
   'Metric',
   'Kind',
@@ -43,6 +44,11 @@ const NAME = '[a-z][a-z0-9]*(?:-[a-z0-9]+)*'
 const validName = new RegExp(`^${NAME}$`)
 const point = (name: string) => new RegExp(`^${name}\\.${NAME}$`)
 const flagLine = new RegExp(`^Flag:\\s*\`?(flag\\.${NAME})\`?$`, 'i')
+/** Whether an initiative is released in parts, which most are not. */
+export const hasScopes = (sections: ReadonlyMap<string, string>) => {
+  const text = sections.get(SCOPES)
+  return text !== undefined && !notApplicable(text)
+}
 const stripCode = (cell: string) => cell.replace(/^`([^`]+)`$/, '$1')
 
 export function table(columns: readonly string[], rows: readonly (readonly string[])[]): string {
@@ -54,14 +60,18 @@ export function table(columns: readonly string[], rows: readonly (readonly strin
     .join('\n')
 }
 
+const cells = (line: string | undefined) =>
+  line
+    ?.trim()
+    .replace(/^\||(?<!\\)\|$/g, '')
+    .split(/(?<!\\)\|/)
+    .map((cell) => cell.trim().replaceAll('\\|', '|')) ?? []
+
+/** The cells of one row, without the code marks that a name can have. */
+export const tableCells = (line: string) => cells(line).map(stripCode)
+
 function tableRows(text: string, columns: readonly string[], section: string, problems: string[]) {
   const lines = text.split('\n')
-  const cells = (line: string | undefined) =>
-    line
-      ?.trim()
-      .replace(/^\||(?<!\\)\|$/g, '')
-      .split(/(?<!\\)\|/)
-      .map((cell) => cell.trim().replaceAll('\\|', '|')) ?? []
   const header = lines.findIndex((line) => {
     const names = cells(line)
     return (
@@ -148,8 +158,10 @@ export function readPrdFields(sections: ReadonlyMap<string, string>) {
     .filter((line) => !/^Checkpoints:/i.test(line.trim()))
     .join('\n')
     .trim()
-  const rollout = content(ROLLOUT)
-  const launch = content(LAUNCH)
+  // With scopes each part has a rollout and a launch of its own, and the whole has none.
+  const split = hasScopes(sections)
+  const rollout = split ? '' : content(ROLLOUT)
+  const launch = split ? '' : content(LAUNCH)
   const metrics: Measurement[] = []
   if (measurement) {
     const seen = new Set<string>()

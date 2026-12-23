@@ -88,6 +88,8 @@ for the current session, or for the only client installed when you run them from
    an abandoned slice before removing it. Update any dependencies on a dropped slice. Approval
    lists what was added, removed or moved and which dependencies changed. A revision can leave
    one merged or in-progress slice. If none remain, drop the initiative. `wl next` uses the revised plan.
+   An initiative with parts that are useful on their own can
+   [release and measure each one](#releasing-an-initiative-in-parts).
 2. `/wl-build <slug>`: `wl` first checks that the base passes, so an existing failure never costs
    an attempt, and refuses a base that is behind origin, so the change never builds on code that
    is already out of date. Without a network it says so and builds on the local base. The agent then implements the spec on its own branch and runs `wl check` until the
@@ -634,6 +636,62 @@ person's step.
 slug for a rollout shared by its slices, after the slices merge. Learn records the last slice as
 done and directs the session to rollout. The initiative's checkpoint is where the person
 decides whether to keep, iterate or remove.
+
+## Releasing an initiative in parts
+
+An initiative has one rollout, which starts when every slice is merged. When some parts are useful
+before the rest, the PRD can list them as [scopes](philosophy.md#scope). Each scope has its own
+flag, metrics and decision, and does not wait for the others.
+
+In this example, the signup form reaches readers, and shows whether they subscribe, before the
+weekly digest exists:
+
+```markdown
+## Scopes
+- [ ] email-signup: Readers can subscribe from any post.
+  Measured by: signup-rate, form-errors
+- [ ] weekly-digest (after email-signup): Subscribers receive one email a week.
+  Measured by: open-rate
+
+## Slices
+- [ ] signup-form (feat, in email-signup): Add the form to every post.
+  Covers: acceptance 1; instruments signup-rate; adds flag email-signup
+- [ ] confirm-address (feat, in email-signup): Confirm the address before the first email.
+  Covers: acceptance 2
+- [ ] send-digest (feat, in weekly-digest): Send the posts of the week.
+  Covers: acceptance 3; instruments open-rate; adds flag weekly-digest
+```
+
+Under Rollout, a `### email-signup` and a `### weekly-digest` heading give each scope its flag and
+exposure steps. Launch can use the same headings. A scope without a flag or without metrics says
+`N/A — <reason>` in that place. An initiative has two to four scopes, with one to seven slices
+each, and most need none.
+
+Every metric belongs to a scope. A guardrail can belong to several, and is read for each one in its
+own window. Scopes are independent unless one names another with `after`. Here, `send-digest` starts
+when `signup-form` and `confirm-address` are merged. `wl plan check` lists every mistake in the
+split before you approve it.
+
+After the approval, use the slug of the scope:
+
+```sh
+wl rollout email-signup
+wl learn email-signup
+wl log email-signup
+wl drop weekly-digest "<why>"
+```
+
+The rollout of a scope starts when its slices are merged or dropped. Its checkpoints count from its
+own full exposure, or from its last merge when it has no flag, and read only its metrics. `wl status`
+shows one line for each scope under the initiative, and `wl next` offers the work of all of them. The
+initiative is done when every scope has a decision or was dropped.
+
+Dropping a scope leaves out the slices that have not started. `wl drop` refuses it while one of its
+slices is in progress, or while another scope comes after it.
+
+A revision can add a scope, move a slice that has not started, or split an initiative that had no
+scopes, until its rollout starts. A slice in progress goes on as it was. Once the rollout of a scope
+has started, that scope keeps its flag and its metrics.
 
 
 ## Learning at checkpoints

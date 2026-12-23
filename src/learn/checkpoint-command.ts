@@ -36,6 +36,7 @@ import {
   impactRows,
 } from './impact.js'
 import { pendingSuccessChecks, successCheckLines } from './person-checks.js'
+import { openScopesLine } from './scope-standing.js'
 import { checkSuccess, type SuccessCommandResults } from './success.js'
 
 type Context = ReturnType<typeof loadRun>
@@ -286,6 +287,7 @@ async function runCheckpoint(
               `Ask the person for ${metric}, then run wl learn ${run.slug} --metric ${metric} --value "<reading>".`,
           ),
         ...(heard === 'unknown' ? [UNHEARD_LINE] : []),
+        ...(final && decision ? openScopesLine(store, root, run) : []),
         ...(followUp
           ? [
               `Flag removal proposal: ${followUp.file} (${followUp.evidence}).`,

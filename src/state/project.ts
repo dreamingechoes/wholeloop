@@ -23,6 +23,7 @@ import type {
   PersonCheck,
   RehearsalGap,
   RunEvent,
+  Scope,
   Slice,
   ToolMetricReport,
 } from './events.js'
@@ -103,6 +104,10 @@ export interface RunState {
   from?: { run: string; slug: string }
   /** An initiative's slices, in order, once approved (#138). */
   slices: Slice[] | null
+  /** The parts it is released in, when it was approved with any. */
+  scopes?: Scope[]
+  /** The initiative this is a scope of. A scope is an initiative with some of its slices. */
+  scopeOf?: { run: string; slug: string }
   /** The initiative this change is a slice of (#138). */
   partOf: { run: string; slug: string } | null
   phase: Phase
@@ -189,6 +194,18 @@ export interface RunState {
   updatedAt: string
 }
 
+/** Whether anything after the merge was done with its flag, its checkpoints or its decision. */
+export function releaseStarted(run: RunState): boolean {
+  const { rollout, checkpoints, learned } = run
+  return Boolean(
+    learned ||
+      checkpoints?.history.length ||
+      rollout?.steps.length ||
+      rollout?.pending ||
+      rollout?.exposure.percent,
+  )
+}
+
 export function isUncommittedBuild(run: RunState): boolean {
   return (run.phase === 'building' || run.phase === 'blocked') && run.commit === null
 }
@@ -202,12 +219,14 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
   const first = events[0]
   if (
     first?.type !== 'plan.started' &&
+    first?.type !== 'scope.started' &&
     first?.type !== 'frame.started' &&
     first?.type !== 'discover.started'
   )
     return null
   const plan = first.type === 'plan.started' ? first : null
   const question = first.type === 'discover.started' ? first : null
+  const scope = first.type === 'scope.started' ? first : null
   const state: RunState = {
     id: first.run,
     repo: first.repo,
@@ -220,15 +239,16 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     ...(plan?.integrationBase ? { integrationBase: plan.integrationBase } : {}),
     after: plan?.after ?? null,
     lesson: plan?.lesson ?? null,
-    kind: plan ? (plan.kind ?? 'change') : question ? 'question' : 'problem',
+    kind: plan ? (plan.kind ?? 'change') : scope ? 'initiative' : question ? 'question' : 'problem',
+    ...(scope ? { scopeOf: scope.initiative } : {}),
     ...(question
       ? { research: { question: question.question, budget: question.budget, spent: null } }
       : {}),
     ...(plan?.budget === undefined ? {} : { planBudget: { budget: plan.budget, spent: null } }),
     slices: null,
     partOf: plan?.partOf ?? null,
-    ...(first.type !== 'discover.started' && first.from ? { from: first.from } : {}),
-    phase: plan ? 'planning' : question ? 'researching' : 'framing',
+    ...('from' in first && first.from ? { from: first.from } : {}),
+    phase: plan || scope ? 'planning' : question ? 'researching' : 'framing',
     specHash: null,
     branch: null,
     worktree: null,
@@ -399,6 +419,12 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.workType = event.workType ?? state.workType
         state.issue = event.issue === undefined ? state.issue : event.issue
         state.slices = event.slices ?? state.slices
+        if (event.slices) {
+          // Each scope has a rollout of its own, and this one had not started.
+          if (event.scopes) delete state.rollout
+          if (event.scopes) state.scopes = event.scopes
+          else delete state.scopes
+        }
         heardFrom(state, event.heard)
         if (event.budget !== undefined)
           state.planBudget = {
@@ -407,6 +433,11 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
             spent: event.spent ?? null,
             writing: event.writing ?? null,
           }
+        break
+      case 'scope.approved':
+        if (!releaseStarted(state)) delete state.rollout
+        state.slices = event.slices
+        if (state.phase === 'planning') state.phase = 'approved'
         break
       case 'build.preparing':
         state.preparing = {

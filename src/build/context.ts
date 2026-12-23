@@ -69,12 +69,34 @@ export function requireActiveRun(run: RunState): void {
     throw new CliError(`${run.slug} was dropped.`, EXIT.refused, 'wl next shows what to do next.')
 }
 
+/** A scope is approved with its initiative, which is the document the person reads. */
+export function requireOwnPlan({ slug, scopeOf }: RunState): void {
+  if (scopeOf)
+    throw new CliError(
+      `${slug} is a scope of ${scopeOf.slug}, and is planned there.`,
+      EXIT.refused,
+      `change initiative.md of ${scopeOf.slug}, then run wl plan check ${scopeOf.slug}.`,
+    )
+}
+
+/** An initiative with scopes has no release of its own: each scope has one. */
+export function requireOneRelease({ slug, scopes }: RunState, command: string): void {
+  if (scopes)
+    throw new CliError(
+      `${slug} is released in scopes: ${scopes.map((scope) => scope.slug).join(', ')}.`,
+      EXIT.refused,
+      `name one of them, such as ${command} ${scopes[0]?.slug}.`,
+    )
+}
+
 /** Refuses unless the spec is approved and unchanged since its approval. */
 export function requireApprovedSpec({ root, run }: RunContext): void {
   // An initiative only plans; each of its slices is built as a change of its own (#138).
   if (run.kind === 'initiative')
     throw new CliError(
-      `${run.slug} is an initiative, so its slices are built, not the initiative itself.`,
+      run.scopeOf
+        ? `${run.slug} is a scope of ${run.scopeOf.slug}, so its slices are built, not the scope itself.`
+        : `${run.slug} is an initiative, so its slices are built, not the initiative itself.`,
       EXIT.refused,
       'wl next shows the slice to plan or finish next.',
     )

@@ -135,6 +135,10 @@ A product requirements document holding the problem, hypothesis, audience, goal,
 
 A change delivering part of an initiative, with its own spec and dependencies on other slices where necessary.
 
+### Scope
+
+A part of an initiative that is released, measured and decided on its own, with its own flag, metrics and slices.
+
 ### Pull request
 
 The code host's proposed merge. It carries the change, observed checks, review information and the spec.

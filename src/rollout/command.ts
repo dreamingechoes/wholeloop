@@ -1,5 +1,5 @@
 // Rollout prepares what the person will do. Only an observed or declared read-back advances it.
-import { loadRun } from '../build/context.js'
+import { loadRun, requireOneRelease } from '../build/context.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
@@ -12,7 +12,7 @@ import {
   type SkillHandoff,
 } from '../integrations/repository-skill.js'
 import { readMetrics } from '../metrics/read.js'
-import { initiativeComplete } from '../plan/initiative.js'
+import { initiativeComplete, ownerOf, sliceRuns } from '../plan/initiative.js'
 import { baselineProblem, readPrdFields } from '../plan/prd-fields.js'
 import { draftFor, releasePlan } from '../release/launch.js'
 import { writeReleaseSection } from '../release/sections.js'
@@ -23,6 +23,7 @@ import {
 } from '../shared/decision-state.js'
 import { heardReply, requireReply } from '../shared/heard.js'
 import { inputState, priorInputs } from '../shared/reply-inputs.js'
+import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, newRunId, readRun } from '../state/store.js'
 import { proposeFlagBinding } from './binding-proposal.js'
@@ -138,13 +139,10 @@ function messagesFor(
   percent: number,
 ) {
   const { root, store, run } = scope
+  const runs = run.kind === 'initiative' ? listRuns(store, { repo: root }) : []
   const notes =
     run.launch?.notes ??
-    (run.kind === 'initiative'
-      ? listRuns(store, { repo: root }).find(
-          ({ partOf, launch }) => partOf?.run === run.id && launch?.notes,
-        )?.launch?.notes
-      : null)
+    runs.find((slice) => slice.launch?.notes && ownerOf(slice, runs)?.id === run.id)?.launch?.notes
   return plan.launch.flatMap(({ audience, channel, message }) => {
     const target = bindings.find(({ point }) => point === `comms.${audience}`)
     if (target?.channel === 'none') return []
@@ -162,6 +160,13 @@ function messagesFor(
     }
   })
 }
+
+/** What a scope still waits for, since the rest of its initiative has no say in it. */
+const missingSlices = (scope: RunState, runs: readonly RunState[]) =>
+  `Missing: ${sliceRuns(scope, runs)
+    .filter(({ run }) => !run?.merge && run?.phase !== 'dropped')
+    .map(({ slice, run }) => `${slice.slug} (${run?.phase ?? 'not started'})`)
+    .join(', ')}.`
 
 export const rolloutCommand: Command = {
   summary: 'Read flag exposure and prepare the next rollout step',
@@ -205,6 +210,7 @@ export const rolloutCommand: Command = {
       )
     const context = loadRun(io, slug, USAGE)
     const { root, store, run } = context
+    requireOneRelease(run, 'wl rollout')
     const plan = releasePlan(context)
     const rollout = plan.rollout
     if (!rollout)
@@ -215,16 +221,16 @@ export const rolloutCommand: Command = {
       )
     if (plan.inherited && run.partOf)
       throw new CliError(
-        `The rollout belongs to ${run.partOf.slug}.`,
+        `The rollout belongs to ${plan.owner}.`,
         EXIT.refused,
-        `run wl rollout ${run.partOf.slug}.`,
+        `run wl rollout ${plan.owner}.`,
       )
-    if (
-      !run.merge &&
-      !(run.kind === 'initiative' && initiativeComplete(run, listRuns(store, { repo: root })))
-    )
+    const runs = run.kind === 'initiative' ? listRuns(store, { repo: root }) : []
+    if (!run.merge && !initiativeComplete(run, runs))
       throw new CliError(
-        'The rollout starts after the change merges.',
+        run.scopeOf
+          ? `The rollout starts after every slice of ${run.slug} merges. ${missingSlices(run, runs)}`
+          : 'The rollout starts after the change merges.',
         EXIT.refused,
         run.kind === 'initiative'
           ? 'record the merges of the initiative slices.'

@@ -12,7 +12,13 @@ import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/ski
 import { hostFor } from '../hosts/index.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
 import { planAfter } from '../learn/follow-up.js'
-import { initiativeComplete, lastRolloutSlice, needs, sliceRuns } from '../plan/initiative.js'
+import {
+  initiativeComplete,
+  lastRolloutSlice,
+  ownerOf,
+  sliceRuns,
+  waitingFor,
+} from '../plan/initiative.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { conflictingRuns } from '../pr/conflicts.js'
 import { rolloutLine } from '../rollout/state.js'
@@ -119,7 +125,8 @@ function forSession(
   action: NextAction,
   change: string,
 ): NextAction {
-  const other = IN_ANOTHER[run.phase]
+  // What a scope waits for comes days after the session that approved it, and holds no checkout.
+  const other = run.scopeOf ? undefined : IN_ANOTHER[run.phase]
   if (!other || !heldElsewhere(run, current)) return action
   return { ...action, text: other(run, change), ready: false, otherSession: true }
 }
@@ -290,7 +297,7 @@ export function nextAction(
             slug: run.slug,
             text: run.deploymentPending
               ? `${run.slug} is released. Learn waits for its deployment.`
-              : `${run.slug} is the last slice. Learn records it as done so the initiative can start rollout.`,
+              : `${run.slug} is the last slice${ownerOf(run, runs)?.scopeOf ? ` of ${ownerOf(run, runs)?.slug}` : ''}. Learn records it as done so the ${ownerOf(run, runs)?.scopeOf ? 'scope' : 'initiative'} can start rollout.`,
             ...invoke('wl-learn', run.slug),
             ready: true,
           }),
@@ -357,8 +364,10 @@ export function nextAction(
       actions: sorted
         .filter(
           (run) =>
-            run.phase === 'released' &&
-            hasSuccess(run) &&
+            // A scope closes with a decision even when nothing else asks for one.
+            (run.scopeOf
+              ? initiativeComplete(run, runs) && !run.learned
+              : run.phase === 'released' && hasSuccess(run)) &&
             !run.checkpoints &&
             (!run.rollout || run.rollout.due === 'complete'),
         )
@@ -366,7 +375,9 @@ export function nextAction(
           forRun(run, current, {
             kind: 'learn',
             slug: run.slug,
-            text: `${run.slug} is released, and its Success checks are waiting for the person's decision.`,
+            text: run.scopeOf
+              ? `${run.slug} is released, and waits for the person's decision.`
+              : `${run.slug} is released, and its Success checks are waiting for the person's decision.`,
             ...invoke('wl-learn', run.slug),
             ready: false,
           }),
@@ -375,21 +386,19 @@ export function nextAction(
     {
       label: 'slices ready',
       actions: sorted.flatMap((run) => {
-        if (run.kind !== 'initiative' || run.phase === 'dropped' || !run.slices) return []
-        const all = run.slices
+        // The initiative lists the slices of all its scopes, in the order of the PRD.
+        if (run.kind !== 'initiative' || run.scopeOf || run.phase === 'dropped' || !run.slices)
+          return []
         const slices = sliceRuns(run, runs)
-        const merged = new Set(
-          slices.filter((item) => item.run?.merge).map((item) => item.slice.slug),
-        )
         // A slice is ready once every slice it needs is merged (#159): by default the one before it.
         return slices.flatMap((item, index) => {
-          if (item.run || !needs(all, index).every((name) => merged.has(name))) return []
-          const { slug, type, delivers } = item.slice
+          if (item.run || waitingFor(run, slices, index).length) return []
+          const { slug, type, delivers, scope } = item.slice
           return [
             {
               kind: 'slice' as const,
               slug,
-              text: `Slice ${index + 1} of ${slices.length} of ${run.slug} is next: ${delivers.replace(/[.!?]*$/, '')}.`,
+              text: `Slice ${index + 1} of ${slices.length} of ${run.slug}${scope ? `, in ${scope},` : ''} is next: ${delivers.replace(/[.!?]*$/, '')}.`,
               ...invoke('wl-plan', `--in ${run.slug} ${slug} (${type}): ${delivers}`),
               ready: true,
               initiative: run.slug,

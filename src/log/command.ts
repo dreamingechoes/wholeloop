@@ -4,6 +4,7 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
+import { ownerOf } from '../plan/initiative.js'
 import { isOwnTerminal } from '../run/guard.js'
 import { oneLine, spentLine } from '../state/attention.js'
 import type { RunEvent } from '../state/events.js'
@@ -19,6 +20,7 @@ import { type Entry, tell } from './story.js'
 
 const USAGE = 'wl log [<slug>] [--since <date>] [--json]'
 const DAY = 86_400_000
+const ENDS = ['pr.merged', 'pr.closed', 'run.dropped']
 
 const two = (value: number) => String(value).padStart(2, '0')
 // The person reads these next to their own clock. The JSON output keeps the recorded UTC times.
@@ -91,6 +93,17 @@ export const logCommand: Command = {
         : run
           ? null
           : (seen ?? new Date(now.getTime() - DAY).toISOString())
+    // What a scope did is also what its slices delivered, so its story has how each one ended.
+    const slices = run?.scopeOf ? runs.filter((other) => ownerOf(other, runs)?.id === run.id) : []
+    const ended = slices.flatMap((slice) =>
+      tell(events.get(slice.id) ?? [], {
+        slug: slice.slug,
+        all: false,
+        ...(since ? { since } : {}),
+      }).flatMap((entry) =>
+        ENDS.includes(entry.type) ? [{ ...entry, text: `${slice.slug}: ${entry.text}` }] : [],
+      ),
+    )
     const entries = (run ? [run] : runs)
       .flatMap((known) =>
         tell(events.get(known.id) ?? [], {
@@ -99,6 +112,7 @@ export const logCommand: Command = {
           ...(since ? { since } : {}),
         }),
       )
+      .concat(ended)
       .filter(({ at }) => run || asked !== undefined || at < now.toISOString())
       // The order within a run is the recorded one, also for two events of the same millisecond.
       .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
