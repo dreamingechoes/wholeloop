@@ -1,5 +1,6 @@
 // Recorded events are the source of truth for projection. Optional fields keep older logs readable.
 
+import { boardContent } from './board.js'
 import { checkpoint, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
 import { escalationKind, notificationState } from './factory.js'
@@ -326,6 +327,17 @@ export const eventSchema = union(
     inputChange: optional(string),
   }),
   event('learn.flag-removal', { followUp: flagRemoval }),
+  // What the person was shown before creating the board. The creation refuses anything else (#496).
+  event('learn.board-shown', { digest: string }),
+  event('learn.board', {
+    destination: string,
+    evidence: oneOf('observed', 'declared by the person', 'prepared'),
+    url: optional(string),
+    file: optional(string),
+    content: boardContent,
+    heard: optional(heard),
+    replyAt: optional(string),
+  }),
   event('release.launch', { launch: releaseLaunch }),
   event('release.deployment-pending', {}),
   event('release.deployment-settled', {}),

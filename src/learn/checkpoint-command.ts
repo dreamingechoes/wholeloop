@@ -1,5 +1,6 @@
 // A checkpoint captures its table once, then records the person's decision against that evidence.
 
+import { BOARD_NOTES, boardLines, boardNotes, boardStandingOf } from '../board/standing.js'
 import type { loadRun } from '../build/context.js'
 import { formatCriteria } from '../build/criteria.js'
 import { chainOn } from '../check/config.js'
@@ -245,6 +246,8 @@ async function runCheckpoint(
     CHECKPOINT_NOTES,
     checkpointNotes(progress?.history ?? [checkpoint]),
   )
+  writeReleaseSection(store, run.id, run.slug, BOARD_NOTES, boardNotes(run.board))
+  const board = boardStandingOf({ ...context, run: actual })
   const followUp =
     final !== 'keep'
       ? undefined
@@ -269,11 +272,13 @@ async function runCheckpoint(
       ...(followUp ? { followUp } : {}),
       ...(follow ? { follow } : {}),
       ...(heard ? { heard } : {}),
+      ...(board ? { board } : {}),
     })
   else
     io.out(
       [
         ...checkpointLines(checkpoint),
+        ...boardLines(board),
         ...personCheckLines(run.confirmations),
         ...formatCriteria(checkpoint.success),
         ...successCheckLines(pendingChecks),

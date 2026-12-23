@@ -33,6 +33,9 @@ export function parseTarget(text: string): Target | null {
 
 type MaybeValue = { value: number | null; unit?: string }
 
+export const amountText = ({ value, unit }: MaybeValue) =>
+  value === null ? 'unavailable' : `${value}${unit === '%' ? '%' : unit ? ` ${unit}` : ''}`
+
 export function relativeChange(current: MaybeValue, baseline: MaybeValue | null) {
   if (
     current.value === null ||
@@ -69,6 +72,30 @@ export function meetsTarget(current: MaybeValue, baseline: MaybeValue | null, ta
   if (change === null) return null
   const precise = Number(change.toPrecision(14))
   return target.direction === 'down' ? precise <= -target.value : precise >= target.value
+}
+
+/** Whether a target needs the baseline to say a number. */
+export const isRelative = (text: string) =>
+  /^(?:up|down)\s/i.test(text.trim()) || baselineLimit(text) !== null
+
+/** Where the line of a target goes. A relative target has no place until its baseline has a number. */
+export function targetLine(
+  text: string,
+  baseline: MaybeValue | null,
+): (MaybeValue & { limit: 'at least' | 'at most' }) | null {
+  const target = parseTarget(text)
+  if (!target) return null
+  const { direction, value, unit } = target
+  const limit = direction === 'up' || direction === 'at least' ? 'at least' : 'at most'
+  if (!isRelative(text)) return { limit, value, ...(unit ? { unit } : {}) }
+  if (baseline?.value == null) return { limit, value: null }
+  const change = (Math.abs(baseline.value) * (direction === 'down' ? -value : value)) / 100
+  return {
+    limit,
+    // Enough digits to keep the number, and too few for the noise of the multiplication.
+    value: Number((baseline.value + change).toPrecision(12)),
+    ...(baseline.unit ? { unit: baseline.unit } : {}),
+  }
 }
 
 // A cap relative to baseline is different from a target that requires growth.

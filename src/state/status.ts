@@ -4,6 +4,7 @@
 
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
+import { boardNotes } from '../board/standing.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
@@ -20,6 +21,7 @@ import { maintenanceStanding } from '../maintenance/routines.js'
 import {
   initiativeComplete,
   initiativeDone,
+  ownerOf,
   problemDone,
   scopeRuns,
   sliceOf,
@@ -398,6 +400,16 @@ function publicationLines(publication: RunState['publication']): string[] {
   ]
 }
 
+/** Where the team follows each launch: of the work, of its scopes, or of what a slice is part of. */
+function boardAddresses(named: StatusRun[], shown: StatusRun[], all: StatusRun[]): string[] {
+  const owners = named.flatMap((run) => ownerOf(run as RunState, all as RunState[]) ?? [])
+  const scopes = shown.filter(({ scopeOf }) => named.some(({ id }) => id === scopeOf?.run))
+  const found = new Map([...named, ...owners, ...scopes].map(({ slug, board }) => [slug, board]))
+  return [...found].flatMap(([slug, board]) =>
+    boardNotes(board).map((line) => `Board of ${slug}: ${line}`),
+  )
+}
+
 export const statusCommand: Command = {
   summary: 'Show where each piece of work is',
   usage: [USAGE, ONE_USAGE],
@@ -502,6 +514,7 @@ export const statusCommand: Command = {
     }
     for (const { publication } of named)
       for (const line of publicationLines(publication)) io.out(line)
+    for (const line of boardAddresses(named, runs, everything)) io.out(line)
     // The rest is about the repository and not about one piece of work.
     if (slug) return EXIT.ok
     if (policy?.warning) io.out(policy.warning)

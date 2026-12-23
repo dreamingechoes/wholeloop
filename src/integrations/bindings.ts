@@ -20,6 +20,7 @@ export const FILE_POINTS = [
   'tasks.comment',
   'run.project',
   'notify.person',
+  'board.publish',
 ] as const
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
@@ -73,7 +74,10 @@ export function bindingFor(
   if (point === 'notify.person' && channel !== 'command')
     return 'Use a command binding for notify.person, or none to send nothing.'
   if (!source.trim()) return 'Give the command, tool or source for the channel.'
-  if (channel === 'client-tool' && (tool || match?.[1] === 'metric' || match?.[1] === 'flag')) {
+  if (
+    channel === 'client-tool' &&
+    (tool || match?.[1] === 'metric' || match?.[1] === 'flag' || point === 'board.publish')
+  ) {
     if (!TOOL_NAME.test(source.trim())) return 'Name the tool as server.tool.'
     const args = tool && toolArguments(tool.args)
     if (!args || !tool || !validSelector(tool.value))

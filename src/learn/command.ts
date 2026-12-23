@@ -2,6 +2,8 @@
 // person decided: keep the change, iterate on it, or remove it (#90). The decision is theirs; wl
 // records it with the evidence it had.
 
+import { BOARD_USAGE, boardCommand } from '../board/command.js'
+import { boardLines, boardStandingOf } from '../board/standing.js'
 import { loadRun, requireOneRelease } from '../build/context.js'
 import { formatCriteria } from '../build/criteria.js'
 import { chainOn } from '../check/config.js'
@@ -55,7 +57,7 @@ const TIMEOUT_MS = 10 * 60 * 1000
 
 export const learnCommand: Command = {
   summary: 'Check whether a released change succeeded, and record the decision',
-  usage: [USAGE, REHEARSAL_USAGE, METRIC_USAGE],
+  usage: [USAGE, REHEARSAL_USAGE, METRIC_USAGE, BOARD_USAGE],
   async run(args, io) {
     const { values, positionals } = parse(
       args,
@@ -69,10 +71,19 @@ export const learnCommand: Command = {
         metric: { type: 'string' },
         value: { type: 'string' },
         redefine: { type: 'string' },
+        board: { type: 'boolean' },
+        create: { type: 'boolean' },
+        at: { type: 'string' },
       },
       USAGE,
       true,
     )
+    if (values.board || values.create || values.at !== undefined) {
+      const { board, create, at, json, ...others } = values
+      if (!board || positionals.length > 1 || Object.keys(others).length)
+        throw usageError('Follow a board separately from readings and decisions.', BOARD_USAGE)
+      return boardCommand(positionals[0], { create, at, json }, io)
+    }
     const decision = values.decision
     const declaration =
       values.metric && values.value !== undefined
@@ -288,6 +299,7 @@ export const learnCommand: Command = {
       (decision === 'iterate' || decision === 'remove') && chainOn(root)
         ? planAfter(run, decision, skillInvoker(io.env, root))
         : undefined
+    const board = boardStandingOf(context)
     if (values.json) {
       printJson(io, 'wholeloop/learn@1', {
         host: hostFor(root, io.env, run.pr?.url).id,
@@ -304,6 +316,7 @@ export const learnCommand: Command = {
         ...(run.confirmations ? { confirmations: run.confirmations } : {}),
         ...(pendingChecks.length ? { pendingChecks } : {}),
         ...(run.merge?.confirmed === undefined ? {} : { confirmed: run.merge.confirmed }),
+        ...(board ? { board } : {}),
       })
       return EXIT.ok
     }
@@ -329,6 +342,7 @@ export const learnCommand: Command = {
         : []),
       ...personCheckLines(run.confirmations),
       ...metricLines(metrics),
+      ...boardLines(board),
       ...(!decision && followUp
         ? [
             `Flag removal proposal: ${followUp.file} (${followUp.evidence}).`,

@@ -290,6 +290,19 @@ const TELL: Tell = {
   'learn.slice-completed': () => ({ text: 'Slice complete', matters: true }),
   'learn.checkpoint': ({ checkpoint: { day } }) => ({ text: `Measured at D+${day}` }),
   'learn.flag-removal': null,
+  'learn.board-shown': null,
+  'learn.board': ({ evidence, url, file }, before) => ({
+    text:
+      evidence === 'prepared'
+        ? 'Prepared the text of the board'
+        : before.some((event) => event.type === 'learn.board' && event.url === url)
+          ? 'Updated the board'
+          : evidence === 'observed'
+            ? 'Created the board'
+            : 'Recorded the address of the board',
+    details: [url ?? file],
+    matters: true,
+  }),
   'release.launch': null,
   'release.deployment-pending': null,
   'release.deployment-settled': null,

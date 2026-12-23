@@ -9,7 +9,7 @@ import type { Value } from '../contracts/schema.js'
 import { type ClientToolBinding, isToolBinding, resolveBindings } from '../integrations/bindings.js'
 import { observedToolCall, toolKey } from '../integrations/read-tool.js'
 import { preparationLines, skillHandoffFor } from '../integrations/repository-skill.js'
-import { selectedToolResult, toolArguments } from '../integrations/tool-value.js'
+import { filledArguments, selectedToolResult } from '../integrations/tool-value.js'
 import { workFolder } from '../plan/workspace.js'
 import { runCommand } from '../shared/process.js'
 import type { RunState } from '../state/project.js'
@@ -101,19 +101,11 @@ function trackThroughClient(
   file: string,
 ): FlagRemoval {
   const taskKey = `${scope.run.id}:remove-flag`
-  const placeholders = {
+  const args = filledArguments(binding.tool.args, {
     '{task-key}': taskKey,
     '{task-file}': file,
     '{task-body}': readFileSync(file, 'utf8'),
-  }
-  const args = JSON.stringify(toolArguments(binding.tool.args), (_key, value: unknown) =>
-    typeof value === 'string'
-      ? value.replace(
-          /\{task-(?:key|file|body)\}/g,
-          (name) => placeholders[name as keyof typeof placeholders],
-        )
-      : value,
-  )
+  })
   const task = { ...binding, tool: { ...binding.tool, args } }
   try {
     const call = observedToolCall(

@@ -208,6 +208,7 @@ Check whether a released change succeeded, and record the decision
 wl learn <slug> [--no-wait] [--decision continue|keep|iterate|remove] [--note "<why>"] [--json]
 wl learn <slug> --rehearse [--json]
 wl learn <slug> [--baseline] [--metric <name> --value "<number or no data>" | --redefine <name> --note "<why>"] [--json]
+wl learn <slug> --board [--create | --at <url>] [--json]
 ```
 
 ### wl lessons

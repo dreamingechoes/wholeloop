@@ -3,7 +3,7 @@
 import { CliError, EXIT } from '../cli/errors.js'
 import type { ClientToolBinding } from '../integrations/bindings.js'
 import { readTool, TOOL_UNAVAILABLE, toolKey } from '../integrations/read-tool.js'
-import { commandValue, toolArguments } from '../integrations/tool-value.js'
+import { commandValue, filledArguments } from '../integrations/tool-value.js'
 import { previewCommand } from '../learn/success.js'
 import { ownerOf } from '../plan/initiative.js'
 import { baselineProvenance, baselineValue } from '../plan/prd-fields.js'
@@ -22,7 +22,7 @@ import type {
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRun } from '../state/store.js'
 import { type MetricScope, metricName, plannedMetrics } from './plan.js'
-import { meetsTarget, metricValue, relativeChange } from './value.js'
+import { amountText, meetsTarget, metricValue, relativeChange } from './value.js'
 
 type ObservationFields = 'value' | 'unit' | 'state' | 'channel' | 'evidence' | 'detail'
 type Observation =
@@ -264,22 +264,12 @@ function toolForReading(
   if (args === null) return null
   const window = options.window
   if (!window) return { ...binding, tool: { ...binding.tool, args } }
-  const input = toolArguments(args)
-  const placeholders = {
+  const expanded = filledArguments(args, {
     '{window-start}': window.start,
     '{window-end}': window.end,
     '{window}': definition.window ?? '',
     '{closing-rule}': definition.closingRule ?? '',
-  }
-  // Replace within string values so a rule containing quotes cannot change the call's argument shape.
-  const expanded = JSON.stringify(input, (_name, value: unknown) =>
-    typeof value === 'string'
-      ? value.replace(
-          /\{(?:window-start|window-end|window|closing-rule)\}/g,
-          (name) => placeholders[name as keyof typeof placeholders],
-        )
-      : value,
-  )
+  })
   return { ...binding, tool: { ...binding.tool, args: expanded } }
 }
 
@@ -307,6 +297,57 @@ function earlierSliceBaseline(
         events.filter(({ run }) => run === matching.run),
       )
     : null
+}
+
+/** A metric keeps the definition of its first reading, here or in a slice that read it before. */
+function keptDefinition(
+  candidate: MetricDefinition,
+  recorded: ReturnType<typeof definitionEvents>,
+  inherited: RunEvent[],
+) {
+  const same = ({ definition }: { definition: MetricDefinition }) =>
+    definition.metric === candidate.metric
+  const pinned = [...recorded].reverse().find(same)
+  const earlier = definitionEvents(inherited).find(same)
+  return { pinned, definition: pinned?.definition ?? earlier?.definition ?? candidate }
+}
+
+/**
+ * The pin keeps readings comparable. The written baseline is plan text, so a plan approved again
+ * after the first read must supply it rather than the pinned copy.
+ */
+function baselineBefore(
+  candidate: MetricDefinition,
+  prior: MetricBaseline | null,
+  changed: boolean,
+  redefined: boolean,
+): MetricBaseline | null {
+  if (changed || (redefined && prior?.value == null))
+    return { value: null, provenance: 'unverified — definition changed' }
+  return prior?.value != null ? prior : (plannedBaseline(candidate.plannedBaseline) ?? prior)
+}
+
+/** What is known about each metric now. It reads the record and runs no channel. */
+export function knownMetrics(scope: MetricScope) {
+  const { definitions } = plannedMetrics(scope)
+  const history = readRun(scope.store, scope.run.id)
+  const inherited = definitions.length ? earlierSliceReadings(scope) : []
+  return definitions.map((candidate) => {
+    const { pinned, definition } = keptDefinition(candidate, definitionEvents(history), inherited)
+    const prior = latestBaseline(definition, history) ?? earlierSliceBaseline(definition, inherited)
+    const reading = readings(history)
+      .reverse()
+      .find(
+        ({ report }) =>
+          report.metric === candidate.metric && report.when === 'current' && report.value !== null,
+      )
+    return {
+      metric: candidate.metric,
+      binding: definition.binding,
+      baseline: baselineBefore(candidate, prior, false, Boolean(pinned?.note)),
+      reading: reading ? { ...reading.report, at: reading.at } : null,
+    }
+  })
 }
 
 function requireMetric(definitions: MetricDefinition[], requested: string): MetricDefinition {
@@ -337,15 +378,8 @@ export async function readMetrics(
   const recorded = definitionEvents(history)
   const reports: MetricReport[] = []
   for (const candidate of selected) {
-    const pinned = [...recorded]
-      .reverse()
-      .find(({ definition }) => definition.metric === candidate.metric)
-    const earlier = definitionEvents(inherited).find(
-      ({ definition }) => definition.metric === candidate.metric,
-    )
-    const definition = options.redefine
-      ? candidate
-      : (pinned?.definition ?? earlier?.definition ?? candidate)
+    const { pinned, definition: kept } = keptDefinition(candidate, recorded, inherited)
+    const definition = options.redefine ? candidate : kept
     if (options.declaration && definition.binding.channel === 'command')
       throw new CliError(
         `${definition.metric} is bound to ${definition.binding.channel}.`,
@@ -382,14 +416,7 @@ export async function readMetrics(
       options.redefine && pinned && !comparable(pinned.definition, definition),
     )
     const prior = latestBaseline(definition, history) ?? earlierSliceBaseline(definition, inherited)
-    // The pin keeps readings comparable; the written baseline is plan text, so a plan
-    // approved again after the first read must supply it rather than the pinned copy.
-    const before =
-      changed || (pinned?.note && prior?.value == null)
-        ? { value: null, provenance: 'unverified — definition changed' }
-        : prior?.value != null
-          ? prior
-          : (plannedBaseline(candidate.plannedBaseline) ?? prior)
+    const before = baselineBefore(candidate, prior, changed, Boolean(pinned?.note))
     if (
       old &&
       !options.declaration &&
@@ -479,9 +506,6 @@ export function metricOutput(reports: readonly MetricReport[]) {
 const displayChannel = (channel: MetricReport['channel']) =>
   channel === 'client-tool' ? 'client tool' : channel
 
-const displayValue = (value: number | null, unit?: string) =>
-  value === null ? 'unavailable' : `${value}${unit === '%' ? '%' : unit ? ` ${unit}` : ''}`
-
 export function metricLines(reports: readonly MetricReport[]): string[] {
   return reports.map(
     ({
@@ -499,9 +523,9 @@ export function metricLines(reports: readonly MetricReport[]): string[] {
       when,
     }) => {
       const before = baseline
-        ? `${displayValue(baseline.value, baseline.unit)} before (${baseline.provenance})`
+        ? `${amountText(baseline)} before (${baseline.provenance})`
         : 'baseline unavailable'
-      const latest = `${state === 'value' ? displayValue(value, unit) : state} ${when === 'preview' ? 'on preview' : 'now'} (${evidence} · ${displayChannel(channel)})`
+      const latest = `${state === 'value' ? amountText({ value, unit }) : state} ${when === 'preview' ? 'on preview' : 'now'} (${evidence} · ${displayChannel(channel)})`
       const comparison =
         change === null ? '' : `, ${change < 0 ? '' : '+'}${Number(change.toPrecision(4))}%`
       const outcome = target

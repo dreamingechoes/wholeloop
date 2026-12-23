@@ -1,6 +1,7 @@
 // Turns a run's events into its current state. Pure, so phases are easy to test and every reader
 // (terminal, skills, a future app) gets the same answer from the same log.
 
+import type { recordedBoard } from '../contracts/board.js'
 import type { headlessState, headlessStop } from '../contracts/headless.js'
 import type { maintenanceRun } from '../contracts/maintenance.js'
 import type { policyRecord, reviewEvidence, trackerItem } from '../contracts/policy.js'
@@ -203,6 +204,8 @@ export interface RunState {
   checkpoints?: Checkpoints
   impact?: ImpactRow[]
   flagRemoval?: FlagRemoval
+  /** Where the team follows the launch, and what that board showed when it was recorded (#496). */
+  board?: Value<typeof recordedBoard>
   launch?: ReleaseLaunch
   rollout?: RolloutState
   metrics?: LegacyMetricReport[]
@@ -709,6 +712,16 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       case 'learn.flag-removal':
         state.flagRemoval = event.followUp
         break
+      case 'learn.board': {
+        const { destination, evidence, url, file, content, at } = event
+        heardFrom(state, event.heard)
+        // Text for somebody else to use leaves the board as it was until they say that it is done.
+        state.board =
+          evidence === 'prepared'
+            ? { destination, ...state.board, prepared: { file: file ?? '', content } }
+            : { destination, ...(url ? { url } : {}), evidence, at, content }
+        break
+      }
       case 'learn.checkpoint':
         delete state.deploymentPending
         if (event.decisionState)

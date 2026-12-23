@@ -17,6 +17,14 @@ export function toolArguments(source: string): Record<string, unknown> | null {
   }
 }
 
+/** Fills the placeholders inside string values, so a quote in a text cannot change the call. */
+export const filledArguments = (args: string, values: Readonly<Record<string, string>>): string =>
+  JSON.stringify(toolArguments(args), (_name, value: unknown) =>
+    typeof value === 'string'
+      ? value.replace(/\{[a-z]+(?:-[a-z]+)*\}/g, (name) => values[name] ?? name)
+      : value,
+  )
+
 export function validSelector(value: string): boolean {
   if (PATH.test(value)) return true
   if (!value.startsWith(PATTERN) || value.length <= PATTERN.length) return false
