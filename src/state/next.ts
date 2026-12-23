@@ -12,7 +12,13 @@ import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/ski
 import { hostFor } from '../hosts/index.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
 import { planAfter } from '../learn/follow-up.js'
-import { initiativeComplete, lastRolloutSlice, needs, sliceRuns } from '../plan/initiative.js'
+import {
+  initiativeComplete,
+  lastRolloutSlice,
+  ownerOf,
+  sliceRuns,
+  waitingFor,
+} from '../plan/initiative.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { conflictingRuns } from '../pr/conflicts.js'
 import { rolloutLine } from '../rollout/state.js'
@@ -58,6 +64,8 @@ export interface NextAction {
   ready: boolean
   /** The initiative a slice belongs to, so its ready siblings are listed with it (#159). */
   initiative?: string
+  /** The scope it releases, measures or decides, which goes on whatever the others do. */
+  scoped?: string
   /** Set when the run's latest step ran in another recognised session (#168). */
   otherSession?: true
 }
@@ -65,7 +73,8 @@ export interface NextAction {
 export interface Next {
   action: NextAction
   /**
-   * Other slices ready at the same time, which can each run in a session of their own (#159).
+   * Other slices ready at the same time, which can each run in a session of their own (#159), after
+   * what the scopes of an initiative are waiting for (#450).
    * Listed with their commands, since the person starts them.
    */
   also: NextAction[]
@@ -119,7 +128,8 @@ function forSession(
   action: NextAction,
   change: string,
 ): NextAction {
-  const other = IN_ANOTHER[run.phase]
+  // What a scope waits for comes days after the session that approved it, and holds no checkout.
+  const other = run.scopeOf ? undefined : IN_ANOTHER[run.phase]
   if (!other || !heldElsewhere(run, current)) return action
   return { ...action, text: other(run, change), ready: false, otherSession: true }
 }
@@ -229,6 +239,10 @@ export function nextAction(
 ): Next {
   const forRun = (run: RunState, current: ClientSession | null, action: NextAction) =>
     forSession(run, current, action, change)
+  const scoped = (run: RunState) => {
+    const scope = run.scopeOf ? run : ownerOf(run, runs)
+    return scope?.scopeOf ? { scoped: scope.slug } : {}
+  }
   // A slug planned again leaves its earlier runs behind; like every command that takes a slug,
   // only the most recent one counts (#149).
   const latest = new Map<string, RunState>()
@@ -290,9 +304,10 @@ export function nextAction(
             slug: run.slug,
             text: run.deploymentPending
               ? `${run.slug} is released. Learn waits for its deployment.`
-              : `${run.slug} is the last slice. Learn records it as done so the initiative can start rollout.`,
+              : `${run.slug} is the last slice${ownerOf(run, runs)?.scopeOf ? ` of ${ownerOf(run, runs)?.slug}` : ''}. Learn records it as done so the ${ownerOf(run, runs)?.scopeOf ? 'scope' : 'initiative'} can start rollout.`,
             ...invoke('wl-learn', run.slug),
             ready: true,
+            ...scoped(run),
           }),
         ),
     },
@@ -314,6 +329,7 @@ export function nextAction(
             ...invoke('wl-rollout', run.slug),
             ready:
               run.kind === 'initiative' && run.rollout?.due === 'observe' && !run.rollout.drift,
+            ...scoped(run),
           }),
         ),
     },
@@ -328,6 +344,8 @@ export function nextAction(
             text: `${run.slug}: ${checkpointStanding(run.checkpoints)}`,
             ...invoke('wl-learn', run.slug),
             ready: run.checkpoints.next.ready,
+            // One that is not due yet has nothing to offer beside other work.
+            ...(run.checkpoints.next.ready ? scoped(run) : {}),
           }),
         ]
       }),
@@ -357,8 +375,10 @@ export function nextAction(
       actions: sorted
         .filter(
           (run) =>
-            run.phase === 'released' &&
-            hasSuccess(run) &&
+            // A scope closes with a decision even when nothing else asks for one.
+            (run.scopeOf
+              ? initiativeComplete(run, runs) && !run.learned
+              : run.phase === 'released' && hasSuccess(run)) &&
             !run.checkpoints &&
             (!run.rollout || run.rollout.due === 'complete'),
         )
@@ -366,30 +386,31 @@ export function nextAction(
           forRun(run, current, {
             kind: 'learn',
             slug: run.slug,
-            text: `${run.slug} is released, and its Success checks are waiting for the person's decision.`,
+            text: run.scopeOf
+              ? `${run.slug} is released, and waits for the person's decision.`
+              : `${run.slug} is released, and its Success checks are waiting for the person's decision.`,
             ...invoke('wl-learn', run.slug),
             ready: false,
+            ...scoped(run),
           }),
         ),
     },
     {
       label: 'slices ready',
       actions: sorted.flatMap((run) => {
-        if (run.kind !== 'initiative' || run.phase === 'dropped' || !run.slices) return []
-        const all = run.slices
+        // The initiative lists the slices of all its scopes, in the order of the PRD.
+        if (run.kind !== 'initiative' || run.scopeOf || run.phase === 'dropped' || !run.slices)
+          return []
         const slices = sliceRuns(run, runs)
-        const merged = new Set(
-          slices.filter((item) => item.run?.merge).map((item) => item.slice.slug),
-        )
         // A slice is ready once every slice it needs is merged (#159): by default the one before it.
         return slices.flatMap((item, index) => {
-          if (item.run || !needs(all, index).every((name) => merged.has(name))) return []
-          const { slug, type, delivers } = item.slice
+          if (item.run || waitingFor(run, slices, index).length) return []
+          const { slug, type, delivers, scope } = item.slice
           return [
             {
               kind: 'slice' as const,
               slug,
-              text: `Slice ${index + 1} of ${slices.length} of ${run.slug} is next: ${delivers.replace(/[.!?]*$/, '')}.`,
+              text: `Slice ${index + 1} of ${slices.length} of ${run.slug}${scope ? `, in ${scope},` : ''} is next: ${delivers.replace(/[.!?]*$/, '')}.`,
               ...invoke('wl-plan', `--in ${run.slug} ${slug} (${type}): ${delivers}`),
               ready: true,
               initiative: run.slug,
@@ -406,11 +427,19 @@ export function nextAction(
     if (!action) continue
     // Ready slices run in parallel, each in a session of its own, so they are listed whatever
     // comes first (#167); a slice first lists only its own initiative's, and counts the rest.
-    const also = action.initiative
+    const slices = action.initiative
       ? rest.filter((other) => other.initiative === action.initiative)
       : ready
-    const counted = action.initiative ? rest.length - also.length : rest.length
-    return { action, also, elsewhere, more: counted, label: level.label }
+    // A draft of one scope must not hide that another one waits for its rollout or its decision.
+    // Only the first step of each is listed, since its next one comes after it.
+    const scopes = levels
+      .flatMap((other) => other.actions)
+      .filter((held) => held.scoped && !held.otherSession)
+      .filter((held, index, all) => all.findIndex(({ scoped }) => scoped === held.scoped) === index)
+      .filter((held) => held.scoped !== action.scoped)
+    const also = [...scopes, ...slices]
+    const counted = rest.filter((other) => !also.includes(other))
+    return { action, also, elsewhere, more: counted.length, label: level.label }
   }
   const [held] = elsewhere
   return {
@@ -450,7 +479,7 @@ export function formatNext(next: Next, chain = false): string {
 
 /** The wholeloop/next@1 object: the first action without its internal fields. */
 export function nextPayload(next: Next, chain: boolean) {
-  const { ready: _ready, initiative: _initiative, ...action } = next.action
+  const { ready: _ready, initiative: _initiative, scoped: _scoped, ...action } = next.action
   const listed = ({ slug, command, skill, args }: NextAction) => ({
     slug,
     command,

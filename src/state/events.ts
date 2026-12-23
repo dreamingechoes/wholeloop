@@ -22,6 +22,7 @@ import type {
   heard,
   rehearsalGap,
   rehearsalResult,
+  scope,
   slice,
 } from '../contracts/shared.js'
 
@@ -43,6 +44,7 @@ export type FrameDecision = Value<typeof frameDecision>
 export type RehearsalGap = Value<typeof rehearsalGap>
 export type AfterRun = Value<typeof afterRun>
 export type Slice = Value<typeof slice>
+export type Scope = Value<typeof scope>
 export type AdoptedLesson = Value<typeof adoptedLesson>
 export type CriterionStatus = Value<typeof criterionStatus>
 export type CriterionResult = Value<typeof criterionResult>

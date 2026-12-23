@@ -18,6 +18,18 @@
     "reason": {
       "type": "string"
     },
+    "leftOut": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "scopes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "cleanup": {
       "type": "object",
       "properties": {

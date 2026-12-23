@@ -48,6 +48,7 @@ import {
   rehearsalGap,
   rehearsalResult,
   runLink,
+  scope,
   slice,
   strings,
   workType,
@@ -113,6 +114,7 @@ export const eventSchema = union(
     workType: optional(workType),
     issue: optional(nullable(number)),
     slices: optional(array(slice)),
+    scopes: optional(array(scope)),
     successOnly: optional(literal(true)),
     by: optional(oneOf('person', 'agent')),
     heard: optional(heard),
@@ -121,6 +123,10 @@ export const eventSchema = union(
     exploring: optional(nullable(number)),
     writing: optional(nullable(number)),
   }),
+  // A scope keeps a log of its own, as a change does, so its rollout, its readings and its decision
+  // never mix with those of the others. Each approval of the initiative records it as it is now.
+  event('scope.started', { slug: string, initiative: runLink }),
+  event('scope.approved', { scope, slices: array(slice) }),
   // Write the preparation before Git creates either part of a first worktree (#215).
   event('build.settings-requested', { hash: string }),
   event('build.settings-decided', {

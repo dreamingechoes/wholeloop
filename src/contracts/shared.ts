@@ -67,10 +67,19 @@ export const deployment = object({
   state: oneOf('unknown', 'failed', 'absent', 'pending', 'completed'),
   contexts: strings,
 })
+// A part of an initiative with a release, a measurement and a decision of its own.
+export const scope = object({
+  slug: string,
+  delivers: string,
+  after: optional(strings),
+  metrics: strings,
+  flag: optional(string),
+})
 export const slice = object({
   slug: string,
   type: workType,
   delivers: string,
+  scope: optional(string),
   // Absent still means the previous slice. An empty list means no dependencies (#159).
   after: optional(strings),
   measures: optional(literal(true)),

@@ -14,7 +14,15 @@ import { personCheckLines } from '../confirm/evidence.js'
 import { escalationsOf, openRuns, watchLines } from '../factory/escalation.js'
 import { hostFor } from '../hosts/index.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
-import { initiativeComplete, needs, problemDone, sliceOf, sliceRuns } from '../plan/initiative.js'
+import {
+  initiativeComplete,
+  initiativeDone,
+  problemDone,
+  scopeRuns,
+  sliceOf,
+  sliceRuns,
+  waitingFor,
+} from '../plan/initiative.js'
 import { policySummary } from '../policy/policy.js'
 import { rolloutLine } from '../rollout/state.js'
 import { withInterruption } from '../run/interruption.js'
@@ -49,9 +57,12 @@ export function statusRuns(runs: RunState[], exists: (path: string) => boolean):
   return runs.map((run) => {
     const phase: StatusPhase = !exists(run.repo)
       ? 'missing'
-      : initiativeComplete(run, runs) || problemDone(run, runs)
+      : (!run.scopeOf && initiativeDone(run, runs)) || problemDone(run, runs)
         ? 'done'
-        : run.phase
+        : // Its slices are out, and what is left is to release, measure and decide.
+          (run.scopeOf || run.scopes) && run.phase === 'approved' && initiativeComplete(run, runs)
+          ? 'released'
+          : run.phase
     const sessionReason = missingSessionAdapter(run.lastSession)
     return {
       ...run,
@@ -104,26 +115,32 @@ const fromNote = (run: StatusRun) => (run.from ? ` (from ${run.from.slug})` : ''
 function describeInitiative(run: StatusRun, runs: readonly RunState[]): string {
   if (run.phase === 'missing') return 'repository not found'
   if (!run.slices) return 'initiative in progress'
+  const kind = run.scopeOf ? '' : 'initiative, '
   const slices = sliceRuns(run as RunState, runs)
-  const done = new Set(slices.filter((item) => item.run?.merge).map((item) => item.slice.slug))
+  const done = slices.filter((item) => item.run?.merge)
   const dropped = slices.filter((item) => item.run?.phase === 'dropped').length
-  const count = `${done.size} of ${slices.length} slices merged${dropped ? `, ${dropped} dropped` : ''}`
+  const count = `${done.length} of ${slices.length} slices merged${dropped ? `, ${dropped} dropped` : ''}`
   const open = slices.filter((item) => !item.run?.merge && item.run?.phase !== 'dropped')
-  if (!open.length) return `initiative, ${count}${fromNote(run)}`
+  if (!open.length) return `${kind}${count}${fromNote(run)}`
   // Every slice in progress or ready to start, since independent ones run at once (#159).
-  const all = run.slices ?? []
+  // What a scope waits for can be in another one, so its initiative says what is ready.
+  const whole = (runs.find(({ id }) => id === run.scopeOf?.run) ?? run) as RunState
+  const listed = sliceRuns(whole, runs)
   const current = open.filter(
     (item) =>
       item.run ||
-      needs(
-        all,
-        all.findIndex((slice) => slice.slug === item.slice.slug),
-      ).every((name) => done.has(name)),
+      !waitingFor(
+        whole,
+        listed,
+        listed.findIndex(({ slice }) => slice.slug === item.slice.slug),
+      ).length,
   )
+  const after = whole.scopes?.find(({ slug }) => slug === run.slug)?.after
+  if (!current.length && after) return `${count}; starts after ${after.join(', ')}`
   const shown = (current.length ? current : open.slice(0, 1)).map(
     (item) => `${item.slice.slug}${item.run ? ` (${item.run.phase})` : ''}`,
   )
-  return `initiative, ${count}; next ${shown.join(', ')}${fromNote(run)}`
+  return `${kind}${count}; next ${shown.join(', ')}${fromNote(run)}`
 }
 
 export function describe(
@@ -267,22 +284,32 @@ export function formatRuns(
   },
 ): string {
   const states = runs as RunState[]
-  const width = Math.max(4, ...runs.map((run) => run.slug.length))
+  const width = Math.max(4, ...runs.map((run) => run.slug.length + (run.scopeOf ? 2 : 0)))
   const phaseWidth = Math.max(...runs.map((run) => run.phase.length))
-  const line = (run: StatusRun, attention: Attention) => {
+  // Each scope goes right under its initiative, whatever group that is in.
+  const nested = new Map(
+    runs.map((run) => [
+      run.id,
+      scopeRuns(run as RunState, states).flatMap(
+        ({ run: scope }) => runs.find(({ id }) => id === scope?.id) ?? [],
+      ),
+    ]),
+  )
+  const inside = new Set([...nested.values()].flat())
+  const line = (run: StatusRun, attention: Attention, name = run.slug) => {
     const where = attention.text ?? describe(run, states, invoke, requestFor(run))
     const merged =
       run.phase === 'in review' && attention.group === 'review'
         ? `, then wl release ${run.slug} once it is merged`
         : ''
     const notes = [...attentionNotes(attention, now), ...policyNote(run)].join(', ')
-    return `${run.slug.padEnd(width)}  ${run.phase.padEnd(phaseWidth)}  ${where}${merged}${unheardNote(run)}${run.sessionReason ? ` (${run.sessionReason})` : ''} (${notes})`
+    return `${name.padEnd(width)}  ${run.phase.padEnd(phaseWidth)}  ${where}${merged}${unheardNote(run)}${run.sessionReason ? ` (${run.sessionReason})` : ''} (${notes})`
   }
+  const standing = (run: StatusRun) => attentionOf(run, events.get(run.id) ?? [], runs)
   const block = (list: StatusRun[], indent: string) => {
-    const placed = list.map((run) => ({
-      run,
-      attention: attentionOf(run, events.get(run.id) ?? [], runs),
-    }))
+    const placed = list
+      .filter((run) => !inside.has(run))
+      .map((run) => ({ run, attention: standing(run) }))
     const groups = (Object.keys(GROUPS) as Group[])
       .map((group) => ({ group, items: placed.filter((item) => item.attention.group === group) }))
       .filter(({ items }) => items.length)
@@ -292,8 +319,13 @@ export function formatRuns(
       .map(({ group, items }) =>
         [
           ...(plain ? [] : [`${indent}${GROUPS[group]}`]),
-          ...items.map(
-            ({ run, attention }) => `${indent}${plain ? '' : '  '}${line(run, attention)}`,
+          ...items.flatMap(({ run, attention }) =>
+            [
+              line(run, attention),
+              ...(nested.get(run.id) ?? []).map((scope) =>
+                line(scope, standing(scope), `  ${scope.slug}`),
+              ),
+            ].map((text) => `${indent}${plain ? '' : '  '}${text}`),
           ),
         ].join('\n'),
       )

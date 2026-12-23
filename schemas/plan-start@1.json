@@ -343,6 +343,19 @@
             "goal": {
               "type": "string"
             },
+            "scope": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string"
+                },
+                "delivers": {
+                  "type": "string"
+                }
+              },
+              "required": ["slug", "delivers"],
+              "additionalProperties": false
+            },
             "acceptance": {
               "type": "array",
               "items": {
@@ -423,6 +436,9 @@
                   "type": "number"
                 },
                 "delivers": {
+                  "type": "string"
+                },
+                "scope": {
                   "type": "string"
                 }
               },

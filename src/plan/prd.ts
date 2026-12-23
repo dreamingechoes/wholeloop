@@ -2,6 +2,7 @@
 import type { Slice } from '../state/events.js'
 import {
   baselineProvenance,
+  hasScopes,
   LAUNCH,
   LAUNCH_COLUMNS,
   MEASUREMENT,
@@ -10,8 +11,10 @@ import {
   ROLLOUT,
   ROLLOUT_COLUMNS,
   readPrdFields,
+  SCOPES,
   table,
 } from './prd-fields.js'
+import { scopePlans } from './scopes.js'
 import { parseSpec, placeholderLine, placeholderProblem, type Spec } from './spec.js'
 
 const PRD_SECTIONS = [
@@ -77,7 +80,10 @@ export function prdDraft(
   const supplied = new Map(
     [...(source?.sections ?? [])].map(([name, text]) => [name.toLowerCase(), text]),
   )
-  const headings = new Map<string, string>(PRD_SECTIONS.map((name) => [name.toLowerCase(), name]))
+  // Scopes are kept from a document that has them, and not offered to one that does not.
+  const headings = new Map<string, string>(
+    [...PRD_SECTIONS, SCOPES].map((name) => [name.toLowerCase(), name]),
+  )
   const missing = PRD_SECTIONS.filter((name) => !supplied.get(name.toLowerCase()))
   const sections = [
     ...[...supplied].flatMap(([key, text]) => {
@@ -149,7 +155,7 @@ export function prdProblems(spec: Spec, slices: readonly Slice[]): string[] {
     for (const metric of covers.metrics)
       if (!metrics.some((entry) => entry.metric === metric))
         problems.push(`${slug} instruments ${metric}, which is not in the Measurement plan.`)
-    if (covers.flag && rollout?.flag !== `flag.${covers.flag}`)
+    if (!hasScopes(readable) && covers.flag && rollout?.flag !== `flag.${covers.flag}`)
       problems.push(`${slug} adds flag ${covers.flag}, which is not the Rollout flag.`)
   }
   return problems
@@ -157,11 +163,13 @@ export function prdProblems(spec: Spec, slices: readonly Slice[]): string[] {
 
 export function slicePrd(spec: Spec, slice: Slice) {
   const { sections } = spec
-  const { metrics, rollout } = readPrdFields(sections)
+  const plan = scopePlans(spec).find(({ scope }) => scope.slug === slice.scope)
+  const { metrics, rollout } = readPrdFields(plan?.sections ?? sections)
   const criteria = acceptanceItems(sections.get('Acceptance') ?? '')
   return {
     problem: sections.get('Problem') ?? '',
     goal: sections.get('Goal') ?? '',
+    ...(plan ? { scope: { slug: plan.scope.slug, delivers: plan.scope.delivers } } : {}),
     acceptance: (slice.covers?.acceptance ?? []).flatMap((number) =>
       criteria[number - 1] ? [{ number, text: criteria[number - 1] ?? '' }] : [],
     ),
@@ -174,6 +182,7 @@ export function slicePrdLines(prd: ReturnType<typeof slicePrd>) {
   return [
     `PRD Problem: ${prd.problem}`,
     `PRD Goal: ${prd.goal}`,
+    ...(prd.scope ? [`Scope ${prd.scope.slug}: ${prd.scope.delivers}`] : []),
     ...prd.acceptance.map(({ number, text }) => `Acceptance ${number}: ${text}`),
     ...prd.metrics.map(
       (metric) =>

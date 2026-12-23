@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { relative } from 'node:path'
-import { requireActiveRun } from '../build/context.js'
+import { requireActiveRun, requireOwnPlan } from '../build/context.js'
 import { requireRoot } from '../check/command.js'
 import { planBudget, prdBudget, readConfig } from '../check/config.js'
 import { parse } from '../cli/args.js'
@@ -129,6 +129,7 @@ export function planCheck(args: string[], io: Io): number {
       `wl plan start ${slug} "<idea>"`,
     )
   requireActiveRun(run)
+  requireOwnPlan(run)
   const file = run.kind === 'initiative' ? 'PRD' : 'spec'
   const path = run.kind === 'initiative' ? initiativePath(root, run.slug) : specPath(root, run.slug)
   const text = existsSync(path) ? readFileSync(path, 'utf8') : null

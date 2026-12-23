@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { describeBaseline } from '../build/baseline.js'
-import { loadRun, requireActiveRun } from '../build/context.js'
+import { loadRun, requireActiveRun, requireOwnPlan } from '../build/context.js'
 import { workingTree } from '../build/tree.js'
 import { NO_CHECKS, requireRoot } from '../check/command.js'
 import {
@@ -72,11 +72,11 @@ import {
 } from './budget.js'
 import {
   initiativeComplete,
-  needs,
   type SliceOf,
   sliceCommand,
   sliceLine,
   sliceRuns,
+  waitingFor,
 } from './initiative.js'
 import { readIssue, trackerIssueNumber } from './issue.js'
 import { type KeptCheck, keptCandidates, keptLines } from './kept.js'
@@ -90,7 +90,8 @@ import {
 } from './naming.js'
 import { hasPrd, PRD_DRAFT_HASH, prdDraft, slicePrd, slicePrdLines } from './prd.js'
 import { readPrdFields } from './prd-fields.js'
-import { sliceChanges } from './revise-initiative.js'
+import { scopeChanges, sliceChanges } from './revise-initiative.js'
+import { recordScopes } from './scope-runs.js'
 import { bodyHash, bodyWithoutSuccess, parseSpec, withFrontMatter } from './spec.js'
 import {
   approvalProblemMessage,
@@ -152,6 +153,7 @@ export async function startPlan(
     )
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
+  requireFreeSlug(store, root, slug)
   const slice =
     values.in === undefined
       ? null
@@ -391,6 +393,17 @@ export async function startPlan(
   return EXIT.ok
 }
 
+/** Work has a folder that shows its name is taken. A scope has none, so its run is asked for. */
+function requireFreeSlug(store: string, root: string, slug: string) {
+  const scope = findRun(store, root, slug)
+  if (scope?.scopeOf && scope.phase !== 'dropped')
+    throw new CliError(
+      `${slug} is a scope of ${scope.scopeOf.slug}.`,
+      EXIT.refused,
+      'choose another slug.',
+    )
+}
+
 /** The checks earlier released work kept in its folder, with what it delivered and changed. */
 function keptChecks(store: string, root: string, runs: readonly RunState[]) {
   const files = (slug: string) => {
@@ -439,6 +452,12 @@ function sliceToStart(
       'check the name with wl status, or plan without --in.',
     )
   requireActiveRun(initiative)
+  if (initiative.scopeOf)
+    throw new CliError(
+      `${name} is a scope of ${initiative.scopeOf.slug}, which its slices belong to.`,
+      EXIT.refused,
+      `use --in ${initiative.scopeOf.slug}.`,
+    )
   if (!initiative.slices)
     throw new CliError(
       `${name} is not approved yet.`,
@@ -456,17 +475,19 @@ function sliceToStart(
       'plan one of those slices, or change the initiative and approve it again.',
     )
   const existing = slices[index]?.run
+  if (existing?.scopeOf)
+    throw new CliError(
+      `${existing.slug} was dropped, and ${slug} with it.`,
+      EXIT.refused,
+      `move the slice to another scope of ${name}, then run wl plan approve ${name}.`,
+    )
   if (requeuedFrom && existing && existing.id !== requeuedFrom)
     ask(
       `Slice ${slug} already belongs to ${existing.slug}. Review the initiative and tracker item.`,
     )
   // Only the slices this one needs: absent "after", the one before it, as slices first were (#159).
-  const required = new Set(needs(initiative.slices, index))
-  const waiting = slices.find(
-    (item) =>
-      required.has(item.slice.slug) &&
-      !item.run?.merge &&
-      !(integrationBase && item.run?.integrated?.branch === integrationBase),
+  const [waiting] = waitingFor(initiative, slices, index, (run) =>
+    Boolean(run.merge || (integrationBase && run.integrated?.branch === integrationBase)),
   )
   if (waiting)
     throw new CliError(
@@ -483,6 +504,7 @@ function sliceToStart(
     slice,
     position: {
       initiative: name,
+      ...(slice.scope ? { scope: slice.scope } : {}),
       position: index + 1,
       of: slices.length,
       delivers: slice.delivers,
@@ -583,6 +605,7 @@ function startInitiative(
     throw usageError('The issue must be a positive number, such as --issue 42.', START_USAGE)
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
+  requireFreeSlug(store, root, slug)
   const origin = values.from === undefined ? null : originRun(store, root, values.from)
   const framed = origin?.kind === 'problem' ? framedProblem(store, origin) : null
   const brief = origin?.kind === 'question' ? briefOrigin(store, origin) : null
@@ -698,7 +721,7 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
   const spec = parseSpec(text)
   const history = readRun(store, run.id)
   const hash = bodyHash(spec)
-  const { runs, slices, problems } = initiativeApprovalProblems(root, store, run, spec)
+  const { runs, slices, scopes, problems } = initiativeApprovalProblems(root, store, run, spec)
   if (problems.length)
     throw new CliError(
       approvalProblemMessage('initiative', problems),
@@ -708,11 +731,12 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
   requireRequestedPlan(history, run.slug, text, run.specHash !== hash)
   const first = slices[0] as Slice
   const chain = chainOn(root)
-  const revised = { ...run, slices }
+  const { scopes: _earlier, ...unsplit } = run
+  const split = scopes.length ? { scopes } : {}
+  const revised: RunState = { ...unsplit, slices, ...split }
   const work = sliceRuns(revised, runs)
-  const merged = new Set(work.filter((item) => item.run?.merge).map(({ slice }) => slice.slug))
   const unplanned = work.find(
-    (item, index) => !item.run && needs(slices, index).every((slug) => merged.has(slug)),
+    (item, index) => !item.run && !waitingFor(revised, work, index).length,
   )
   const follow = unplanned
     ? sliceCommand(run.slug, unplanned.slice)
@@ -729,6 +753,7 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
     // The body's hash is already approved. Restore a missing snapshot without a new decision.
     if (!stored || bodyHash(parseSpec(stored)) !== hash)
       writeRunFile(store, run.id, 'initiative.md', withFrontMatter(text, { status: 'approved' }))
+    recordScopes(store, root, run, spec)
     if (json)
       printJson(io, 'wholeloop/plan-approve@1', {
         run: run.id,
@@ -736,6 +761,7 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
         hash,
         changed: false,
         slices,
+        ...split,
       })
     else io.out(`${run.slug} is already approved. ${next}`)
     return EXIT.ok
@@ -757,23 +783,29 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
     approved: new Date().toISOString().slice(0, 10),
   })
   writeFileSync(file, approvedText)
-  const approval = (spent: number | null, split: Split = null): NewEvent => ({
+  const approval = (spent: number | null, parts: Split = null): NewEvent => ({
     type: 'plan.approved',
     hash,
     issue: run.issue,
     slices,
+    ...split,
     by,
     ...(hearing?.reply ? { replyAt: hearing.reply.at } : {}),
     ...(heard ? { heard } : {}),
-    ...(run.slices ? {} : { spent, budget: budgetOf(root, run), ...splitFields(split) }),
+    ...(run.slices ? {} : { spent, budget: budgetOf(root, run), ...splitFields(parts) }),
   })
   // Only a first approval closes the plan step; a revision is not measured against it.
   const spend = run.slices ? null : measurePlan(io, store, root, run, approval(null))
-  const split = spend ? splitSpend(spend.spent, run.planBudget?.explored) : null
-  appendEvent(store, run.id, root, approval(spend?.spent ?? null, split))
-  const planned = spend ? plannedLine(spend.spent, spend.budget, split, 'initiative') : null
+  const parts = spend ? splitSpend(spend.spent, run.planBudget?.explored) : null
+  appendEvent(store, run.id, root, approval(spend?.spent ?? null, parts))
+  const planned = spend ? plannedLine(spend.spent, spend.budget, parts, 'initiative') : null
   writeRunFile(store, run.id, 'initiative.md', approvedText)
-  const changes = run.slices ? sliceChanges(run.slices, slices) : null
+  recordScopes(store, root, run, spec)
+  const moved = scopeChanges(run, slices, scopes)
+  const changes = run.slices
+    ? { ...sliceChanges(run.slices, slices), ...(moved ? { scopes: moved } : {}) }
+    : null
+  const amount = `${slices.length} slices${scopes.length ? ` in ${scopes.length} scopes` : ''}`
   if (json)
     printJson(io, 'wholeloop/plan-approve@1', {
       run: run.id,
@@ -781,16 +813,22 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
       hash,
       changed: true,
       slices,
+      ...split,
       ...(run.slices && follow ? { chain, next } : {}),
       approvedBy: by,
       ...(heard ? { heard } : {}),
-      ...(spend ? { spent: spend.spent, budget: spend.budget, ...splitFields(split) } : {}),
+      ...(spend ? { spent: spend.spent, budget: spend.budget, ...splitFields(parts) } : {}),
       ...(changes ? { changes } : {}),
     })
   else if (changes)
     io.out(
       [
-        `Approved ${run.slug} again with ${slices.length} slices.`,
+        `Approved ${run.slug} again with ${amount}.`,
+        ...(changes.scopes?.added ?? []).map((slug) => `Added scope ${slug}.`),
+        ...(changes.scopes?.removed ?? []).map((slug) => `Removed scope ${slug}.`),
+        ...(changes.scopes?.slices ?? []).map(
+          ({ slug, after }) => `${slug} is now in ${after ?? 'no scope'}.`,
+        ),
         ...changes.added.map((slug) => `Added slice ${slug}.`),
         ...changes.removed.map((slug) => `Removed slice ${slug}.`),
         ...changes.dependencies.map(
@@ -805,7 +843,7 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
     io.out(
       [
         ...(planned ? [planned] : []),
-        `${approvedLine(by, run.slug)}, with ${slices.length} slices. ${next}`,
+        `${approvedLine(by, run.slug)}, with ${amount}. ${next}`,
         ...(heard === 'unknown' ? [UNHEARD_LINE] : []),
       ].join('\n'),
     )
@@ -920,6 +958,7 @@ async function approve(args: string[], io: Io): Promise<number> {
       `wl discover finish ${slug}`,
     )
   requireActiveRun(run)
+  requireOwnPlan(run)
   const delegated = actor(values.by)
   if ((delegated || io.env[HEADLESS]) && run.kind === 'initiative')
     ask('A policy cannot approve an initiative’s PRD.')

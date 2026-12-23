@@ -6,6 +6,7 @@ import type { RunEvent } from '../state/events.js'
 import { criterionLines } from './criteria.js'
 import { acceptanceItems } from './prd.js'
 import { baselineProblem, baselineValue, readPrdFields } from './prd-fields.js'
+import { scopePlans } from './scopes.js'
 import { parseSpec } from './spec.js'
 
 export interface Approval {
@@ -17,6 +18,8 @@ export interface Approval {
   assumptions: string[]
   questions: string[]
   baselines?: string[]
+  /** Each scope with what will say whether it worked, and its flag. */
+  scopes?: string[]
 }
 
 // The request pins the entire file: front matter can change the linked issue or work type.
@@ -65,8 +68,13 @@ export function approvalOf(text: string, file: string): Approval {
         : `${row.metric}: no written comparison value (${row.baseline})`)
     )
   })
+  const scopes = scopePlans(spec).map(
+    ({ scope: { slug, delivers, metrics, flag } }) =>
+      `${slug}: ${delivers} Measured by ${metrics.join(', ') || 'nothing of its own'}; ${flag ?? 'no flag'}.`,
+  )
   return {
     file,
+    ...(scopes.length ? { scopes } : {}),
     ...(baselines.length ? { baselines } : {}),
     goal: (spec.sections.get('Goal') ?? '').replace(/\s+/g, ' ').trim(),
     criteria: spec.sections.has('Acceptance')
@@ -84,6 +92,7 @@ export function approvalLines(approval: Approval): string[] {
     `To approve: ${approval.file}`,
     `Goal: ${approval.goal}`,
     ...list('Criteria', approval.criteria, (index) => `${index + 1}.`),
+    ...list('Scopes', approval.scopes ?? [], () => '-'),
     ...list('Baselines', approval.baselines ?? [], () => '-'),
     ...list('Assumptions', approval.assumptions, () => '-'),
     ...list('Open questions', approval.questions, () => '-'),

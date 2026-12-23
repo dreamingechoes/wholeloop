@@ -12,7 +12,7 @@ import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/ski
 import { hostFor } from '../hosts/index.js'
 import { preparationLines, repositoryHandoffs } from '../integrations/repository-skill.js'
 import { criterionLines, parseSuccessCriterion } from '../plan/criteria.js'
-import { sliceOf } from '../plan/initiative.js'
+import { ownerOf, sliceOf } from '../plan/initiative.js'
 import { parseSpec } from '../plan/spec.js'
 import { startingRollout } from '../rollout/state.js'
 import { rulesFor, rulesLines, rulesPayload } from '../rules/inventory.js'
@@ -200,7 +200,7 @@ export const releaseCommand: Command = {
       })
     const planned = releasePlan({ root, store, run })
     const warning = planned.ignoredRollout
-      ? `Ignoring the slice's Rollout section. Initiative ${run.partOf?.slug} owns the rollout of ${planned.rollout?.flag}.`
+      ? `Ignoring the slice's Rollout section. ${planned.owner === run.partOf?.slug ? 'Initiative' : 'Scope'} ${planned.owner} owns the rollout of ${planned.rollout?.flag}.`
       : null
     const rules = rulesFor(
       work,
@@ -223,7 +223,7 @@ export const releaseCommand: Command = {
     if (rollout && !run.rollout)
       appendEvent(store, run.id, root, { type: 'rollout.updated', rollout })
     const runs = listRuns(store, { repo: root })
-    const parent = run.partOf && runs.find(({ id }) => id === run.partOf?.run)
+    const parent = ownerOf(run, runs)
     if (parent && !parent.rollout) {
       const initiative = releasePlan({ root, store, run: parent }).rollout
       if (initiative)
@@ -305,7 +305,9 @@ export const releaseCommand: Command = {
           ...handoffs.flatMap((handoff) => preparationLines(context, handoff)),
           ...(warning ? [`Warning: ${warning}`] : []),
           ...(planned.inherited
-            ? [`Follow the rollout of initiative ${run.partOf?.slug} through wl next.`]
+            ? [
+                `Follow the rollout of ${planned.owner === run.partOf?.slug ? 'initiative' : 'scope'} ${planned.owner} through wl next.`,
+              ]
             : []),
           // Merging with a box unticked is the person's call, but it should never pass unnoticed.
           ...(unconfirmed.length

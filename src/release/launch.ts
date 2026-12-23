@@ -5,6 +5,7 @@ import { CliError, EXIT } from '../cli/errors.js'
 import type { releaseLaunch } from '../contracts/rollout.js'
 import type { Value } from '../contracts/schema.js'
 import { criterionLines, parseSuccessCriterion } from '../plan/criteria.js'
+import { ownerOf } from '../plan/initiative.js'
 import { readPrdFields } from '../plan/prd-fields.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { WORK_DIR } from '../plan/workspace.js'
@@ -24,14 +25,15 @@ export function releasePlan({ root, store, run }: PlanScope) {
   const name = run.kind === 'initiative' ? 'initiative.md' : 'spec.md'
   const spec = parseSpec(readRunFile(store, run.id, name) ?? '')
   const mine = readPrdFields(spec.sections)
+  const runs = run.partOf ? listRuns(store, { repo: root }) : []
+  const owner = ownerOf(run, runs)
   const parent = run.partOf
-    ? readPrdFields(parseSpec(readRunFile(store, run.partOf.run, 'initiative.md') ?? '').sections)
+    ? readPrdFields(
+        parseSpec(readRunFile(store, owner?.id ?? run.partOf.run, 'initiative.md') ?? '').sections,
+      )
     : null
-  const covered = run.partOf
-    ? listRuns(store, { repo: root })
-        .find(({ id }) => id === run.partOf?.run)
-        ?.slices?.find(({ slug }) => slug === (run.sliceSlug ?? run.slug))?.covers?.flag
-    : undefined
+  const covered = owner?.slices?.find(({ slug }) => slug === (run.sliceSlug ?? run.slug))?.covers
+    ?.flag
   // An older approved slice can still declare the parent's flag. The initiative owns its rollout
   // even when that recorded spec would otherwise override it.
   const inherits =
@@ -42,6 +44,8 @@ export function releasePlan({ root, store, run }: PlanScope) {
   return {
     spec,
     inherited: Boolean(inherits),
+    /** Whose rollout and launch it inherits. */
+    owner: owner?.slug ?? run.partOf?.slug,
     ignoredRollout: Boolean(inherits && mine.rollout),
     rollout: inherits ? parent.rollout : mine.rollout,
     launch: inherits ? parent.launch : mine.launch,

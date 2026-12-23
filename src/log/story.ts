@@ -100,9 +100,20 @@ const TELL: Tell = {
   }),
   'plan.checked': null,
   'plan.approved': (event) => ({
-    text: `${event.slices ? 'Initiative' : 'Spec'} approved${decidedBy(event)}${event.slices ? `, with ${amount(event.slices.length, 'slice')}` : ''}`,
+    text: `${event.slices ? 'Initiative' : 'Spec'} approved${decidedBy(event)}${event.slices ? `, with ${amount(event.slices.length, 'slice')}` : ''}${event.scopes ? ` in ${amount(event.scopes.length, 'scope')}` : ''}`,
     details: [event.policy?.evidence],
     matters: true,
+  }),
+  'scope.started': ({ initiative }) => ({
+    text: `Started as a scope of ${initiative.slug}`,
+    matters: true,
+  }),
+  'scope.approved': ({ scope: { delivers, metrics, flag }, slices }, before) => ({
+    text: `${last(before, 'scope.approved') ? 'Changed' : 'Approved'} with its initiative, with ${amount(slices.length, 'slice')}: ${delivers}`,
+    details: [
+      ...(metrics.length ? [`Measured by ${metrics.join(', ')}`] : []),
+      ...(flag ? [`Released behind ${flag}`] : []),
+    ],
   }),
   'build.settings-requested': null,
   'build.settings-decided': null,

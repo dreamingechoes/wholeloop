@@ -55,7 +55,8 @@ export function checkpointProgress(
   runs: readonly RunState[],
   now = Date.now(),
 ): Checkpoints | undefined {
-  if (!run.merge && !(run.kind === 'initiative' && initiativeComplete(run, runs)))
+  // An initiative with scopes is measured in each of them.
+  if (run.scopes || (!run.merge && !(run.kind === 'initiative' && initiativeComplete(run, runs))))
     return run.checkpoints
   const { days, plan } = checkpointPlan(store, run)
   if (!days.length || run.learned) return run.checkpoints

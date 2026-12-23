@@ -3,6 +3,8 @@
 Plan an initiative when a spec would need more than seven criteria, when a reviewer should judge
 parts separately, or when part of the change can ship usefully before the rest. An initiative has
 two to seven slices, each a small change that leaves the project working after it merges.
+When some parts are useful and measurable before the rest, read `scopes-guide.md` as well. Most
+initiatives need no scopes.
 
 ## Start the PRD
 

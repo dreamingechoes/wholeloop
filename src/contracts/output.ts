@@ -55,6 +55,7 @@ import {
   rehearsalGap,
   rehearsalResult,
   runLink,
+  scope,
   slice,
   strings,
   workType,
@@ -104,6 +105,8 @@ const approvePlan = object({
   assumptions: strings,
   questions: strings,
   baselines: optional(strings),
+  /** Each part of the initiative with its metrics and its flag. */
+  scopes: optional(strings),
 })
 const invalidEvent = object({ run: string, line: number })
 
@@ -171,6 +174,7 @@ const planStart = {
 const slicePrd = object({
   problem: string,
   goal: string,
+  scope: optional(object({ slug: string, delivers: string })),
   acceptance: array(object({ number, text: string })),
   metrics: array(
     object({
@@ -453,6 +457,10 @@ export const outputSchemas = {
     host: optional(oneOf('github', 'gitlab')),
     ...run,
     reason: string,
+    /** The slices that were not started, when a scope was dropped. */
+    leftOut: optional(strings),
+    /** The scopes dropped with their initiative. */
+    scopes: optional(strings),
     cleanup: object({
       deleteRemoteBranch: optional(string),
       closeDraft: optional(string),
@@ -570,10 +578,21 @@ export const outputSchemas = {
     hash: string,
     changed: boolean,
     slices: optional(array(slice)),
+    scopes: optional(array(scope)),
     changes: optional(
       object({
         added: strings,
         removed: strings,
+        /** Set when the revision changed the scopes, or the scope of a slice. */
+        scopes: optional(
+          object({
+            added: strings,
+            removed: strings,
+            slices: array(
+              object({ slug: string, before: nullable(string), after: nullable(string) }),
+            ),
+          }),
+        ),
         dependencies: array(object({ slug: string, before: strings, after: strings })),
         moved: strings,
       }),
@@ -648,6 +667,7 @@ export const outputSchemas = {
           position: number,
           of: number,
           delivers: string,
+          scope: optional(string),
         }),
       ),
       branch: string,
@@ -833,6 +853,8 @@ export const outputSchemas = {
         issue: nullable(number),
         lesson: nullable(adoptedLesson),
         slices: nullable(array(slice)),
+        scopes: optional(array(scope)),
+        scopeOf: optional(runLink),
         workType: workType,
         partOf: nullable(runLink),
         why: nullable(string),

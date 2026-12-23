@@ -2102,6 +2102,9 @@
                     "delivers": {
                       "type": "string"
                     },
+                    "scope": {
+                      "type": "string"
+                    },
                     "after": {
                       "type": "array",
                       "items": {
@@ -2142,6 +2145,50 @@
                 "type": "null"
               }
             ]
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string"
+                },
+                "delivers": {
+                  "type": "string"
+                },
+                "after": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "metrics": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "flag": {
+                  "type": "string"
+                }
+              },
+              "required": ["slug", "delivers", "metrics"],
+              "additionalProperties": false
+            }
+          },
+          "scopeOf": {
+            "type": "object",
+            "properties": {
+              "run": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              }
+            },
+            "required": ["run", "slug"],
+            "additionalProperties": false
           },
           "workType": {
             "enum": ["feat", "fix", "refactor", "perf", "docs", "test", "build", "ci", "chore"]

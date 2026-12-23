@@ -2,7 +2,7 @@
 // person decided: keep the change, iterate on it, or remove it (#90). The decision is theirs; wl
 // records it with the evidence it had.
 
-import { loadRun } from '../build/context.js'
+import { loadRun, requireOneRelease } from '../build/context.js'
 import { formatCriteria } from '../build/criteria.js'
 import { chainOn } from '../check/config.js'
 import { parse } from '../cli/args.js'
@@ -16,6 +16,8 @@ import { metricLines, metricOutput, readMetrics } from '../metrics/read.js'
 import {
   initiativeComplete,
   lastRolloutSlice,
+  missingSlices,
+  ownerOf,
   sliceLine,
   sliceOf,
   sliceRuns,
@@ -40,6 +42,7 @@ import { planAfter, prepareFlagRemoval, rolloutReachedFull } from './follow-up.j
 import { type CheckpointDecision, impactRows } from './impact.js'
 import { pendingSuccessChecks, requireSuccessChecks, successCheckLines } from './person-checks.js'
 import { rehearseSuccess } from './rehearse.js'
+import { openScopesLine } from './scope-standing.js'
 import { checkSuccess, type SuccessCommandResults } from './success.js'
 
 const USAGE =
@@ -102,6 +105,7 @@ export const learnCommand: Command = {
       throw usageError(`The decision must be one of ${DECISIONS.join(', ')}.`, USAGE)
     const context = loadRun(io, positionals[0], USAGE)
     const { root, store, run } = context
+    requireOneRelease(run, 'wl learn')
     const released =
       run.phase === 'released' ||
       run.phase === 'learned' ||
@@ -111,6 +115,12 @@ export const learnCommand: Command = {
         'A baseline is read before the change merges.',
         EXIT.refused,
         `read the current values with wl learn ${run.slug}.`,
+      )
+    if (!values.baseline && !released && run.scopeOf)
+      throw new CliError(
+        `${run.slug} is measured after every slice of it merges. ${missingSlices(run, listRuns(store, { repo: root }))}`,
+        EXIT.refused,
+        'record the merges of its slices.',
       )
     if (!values.baseline && !released)
       throw new CliError(
@@ -299,13 +309,14 @@ export const learnCommand: Command = {
     }
     const slice = sliceOf(run, runs)
     const initiative = runs.find((candidate) => candidate.id === run.partOf?.run)
+    const owner = ownerOf(run, runs)
     const merged = initiative
       ? sliceRuns(initiative, runs).filter((item) => item.run?.merge).length
       : 0
     const lines = [
       ...(slice ? [sliceLine(slice), `${merged} of ${slice.of} slices merged.`] : []),
-      ...(initiative && initiativeComplete(initiative, runs)
-        ? [`Initiative ${initiative.slug} is complete.`]
+      ...(owner && initiativeComplete(owner, runs)
+        ? [`${owner.scopeOf ? 'Scope' : 'Initiative'} ${owner.slug} is complete.`]
         : []),
       ...(run.merge?.confirmed?.length
         ? [
@@ -342,6 +353,7 @@ export const learnCommand: Command = {
                   ...(followUp.detail ? [followUp.detail] : []),
                 ]
               : []),
+            ...openScopesLine(store, root, run),
             // A slice's decision leads to the next slice of its initiative (#140).
             ...(follow
               ? [`Next: plan it now with ${follow.command}, in this turn, up to its approval.`]

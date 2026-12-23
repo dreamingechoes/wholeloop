@@ -32,6 +32,9 @@
           "delivers": {
             "type": "string"
           },
+          "scope": {
+            "type": "string"
+          },
           "after": {
             "type": "array",
             "items": {
@@ -68,6 +71,37 @@
         "additionalProperties": false
       }
     },
+    "scopes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "delivers": {
+            "type": "string"
+          },
+          "after": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "flag": {
+            "type": "string"
+          }
+        },
+        "required": ["slug", "delivers", "metrics"],
+        "additionalProperties": false
+      }
+    },
     "changes": {
       "type": "object",
       "properties": {
@@ -82,6 +116,58 @@
           "items": {
             "type": "string"
           }
+        },
+        "scopes": {
+          "type": "object",
+          "properties": {
+            "added": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "removed": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "slices": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "slug": {
+                    "type": "string"
+                  },
+                  "before": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "after": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": ["slug", "before", "after"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["added", "removed", "slices"],
+          "additionalProperties": false
         },
         "dependencies": {
           "type": "array",

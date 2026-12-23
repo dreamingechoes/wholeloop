@@ -5,6 +5,7 @@ import type { ClientToolBinding } from '../integrations/bindings.js'
 import { readTool, TOOL_UNAVAILABLE, toolKey } from '../integrations/read-tool.js'
 import { commandValue, toolArguments } from '../integrations/tool-value.js'
 import { previewCommand } from '../learn/success.js'
+import { ownerOf } from '../plan/initiative.js'
 import { baselineProvenance, baselineValue } from '../plan/prd-fields.js'
 import { withFailureOutput } from '../shared/evidence.js'
 import { requireReply } from '../shared/heard.js'
@@ -282,11 +283,12 @@ function toolForReading(
   return { ...binding, tool: { ...binding.tool, args: expanded } }
 }
 
-/** An initiative uses the production baseline already read by a slice for the same definition. */
+/** An initiative or a scope uses the production baseline that a slice of its own already read. */
 function earlierSliceReadings(scope: MetricScope): RunEvent[] {
   if (scope.run.kind !== 'initiative') return []
-  return listRuns(scope.store, { repo: scope.root })
-    .filter(({ partOf }) => partOf?.run === scope.run.id)
+  const runs = listRuns(scope.store, { repo: scope.root })
+  return runs
+    .filter((run) => ownerOf(run, runs)?.id === scope.run.id)
     .flatMap(({ id }) => readRun(scope.store, id))
     .sort((a, b) => a.at.localeCompare(b.at))
 }

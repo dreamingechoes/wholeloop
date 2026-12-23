@@ -48,6 +48,12 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "scopes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 }
               },
               "required": ["file", "goal", "criteria", "assumptions", "questions"],
@@ -156,6 +162,12 @@
               }
             },
             "baselines": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "scopes": {
               "type": "array",
               "items": {
                 "type": "string"
