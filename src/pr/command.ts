@@ -598,7 +598,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
 }
 
 export const prCommand: Command = {
-  summary: 'Open or update a pull request, mark it ready, or read CI and feedback',
+  summary: 'Open or update a pull request, mark it ready, or read its feedback',
   usage: [USAGE, STATUS],
   async run(args, io) {
     try {

@@ -108,7 +108,7 @@ it('uses the first repository rule for a branch and keeps approvals and commit c
         },
       ]),
     )
-    expect((await invoke(repo, command)).out).toContain(
+    expect((await invoke(repo, command, ...(command === 'doctor' ? ['--all'] : []))).out).toContain(
       'AGENTS.md (team/{slug}) takes precedence over CONTRIBUTING.md (topic/{slug}) by repository order.',
     )
   }
@@ -246,7 +246,7 @@ it('lists each rule and uses it from plan through release', async () => {
   )
   expect(inventory.find(({ name }: { name?: string }) => name === 'private-notes')).toBeUndefined()
   expect((await invoke('rules')).out).toContain('commit hook: .hooks/commit-msg')
-  expect((await invoke('doctor')).out).toContain('Rules:')
+  expect((await invoke('doctor', '--all')).out).toContain('Rules:')
   expect(JSON.parse((await invoke('doctor', '--json')).out).rules).toEqual(inventory)
 
   expect(
@@ -451,7 +451,7 @@ it('reports an unread commitment rule and its possible approvals conflict', asyn
       },
     ])
     const human = memoryIo(repo, env)
-    await run([command], human)
+    await run(command === 'doctor' ? [command, '--all'] : [command], human)
     expect(human.stdout.join('\n')).toContain(
       'Unread rule in AGENTS.md: Never commit or push unless the person asks.',
     )

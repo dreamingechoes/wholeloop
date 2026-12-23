@@ -36,7 +36,7 @@ interface Kept extends Artifact {
 }
 
 export const cleanCommand: Command = {
-  summary: 'Remove the local worktree and branch of a merged or dropped build, or old work folders',
+  summary: 'Remove the worktree and branch of a finished build, or old folders',
   usage: [USAGE, FOLDERS_USAGE],
   async run(args, io) {
     const { values, positionals } = parse(

@@ -191,7 +191,7 @@ function decide(args: string[], io: Io): number {
 }
 
 export const frameCommand: Command = {
-  summary: 'Frame a problem before any plan, and record whether to go ahead, hold or drop it',
+  summary: 'Frame a problem, and record whether to go ahead, hold or drop it',
   usage: [START_USAGE, DECIDE_USAGE],
   async run(args, io) {
     const [sub, ...rest] = args

@@ -524,7 +524,7 @@ the default. `wl config detect` can propose `container-docker`; explicitly apply
 local image with the worktree mounted and no container network or forwarded host variables.
 An SSH wrapper can use a build host with a shared worktree. See the [extension guide](extending.md#project-commands-in-another-environment)
 for both recipes and how a wrapper reports an unavailable environment. Such a failure spends
-no attempt. The check record and pull request name the environment used, and `wl doctor`
+no attempt. The check record and pull request name the environment used, and `wl doctor --all`
 shows the effective binding.
 
 If the spec needs correcting before the build's first commit, the person approves the change
@@ -610,7 +610,7 @@ A guide can add an approval. Skipping one requires an explicit approvals prefere
 person. Use `` Commit cadence: `single` `` or `` Commit cadence: `small` `` to describe how to
 group work. Every commit still needs the checks and approval that apply to it.
 
-`wl rules` and `wl doctor` report conflicting declarations and the source that takes precedence.
+`wl rules` and `wl doctor --all` report conflicting declarations and the source that takes precedence.
 `Rules:` marks the source applied to each decision. `wl config show` names the source of a
 repository-controlled setting, and `wl config set` points to the rule when it owns the value.
 
@@ -655,7 +655,7 @@ guidance about committing and name possible conflicts with the approval setting.
 
 Bind the metric named by an approved Measurement plan or Success check. A command binding
 prints a number, with an optional unit, on its last output line. A person binding names where
-they read the value. `wl config show` lists both.
+they read the value. `wl config show --all` lists both.
 
 ```sh
 wl config bind metric.signup-rate command "node scripts/signup-rate.mjs"
@@ -1012,7 +1012,7 @@ the manifest.
 ## Settings
 
 Every preference has a default, and a repository changes only what it needs, with `wl config set`.
-`wl config show` lists each setting and where its value comes from.
+`wl config show` starts with what was changed and which file sets it, and `--all` lists every setting.
 [`wl setup`](getting-started.md#get-a-repository-ready) proposes the few that a repository usually needs.
 
 | Setting | Default | What it decides |
@@ -1031,10 +1031,10 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `pr-template` | `detect` | The Markdown file that a pull request description follows. `detect` uses the one the code host reads, or the built-in shape without one. It can also be a personal setting, with `--user` |
 | `attribution` | `drop` | Whether a commit names the co-authors that the reason of a build adds. Some clients sign the work of their model: `drop` leaves those lines out and says so, and `keep` writes the co-authors as trailers at the end of the commit. It can also be a personal setting, with `--user` |
 | `setup` | `detect` | The command that installs what the checks need in a new worktree. `detect` uses the lockfile's, `none` runs nothing |
-| `format` | `detect` | The command `wl check --for` runs before the checks, so a commit hook has nothing left to reformat: `detect` uses the package `format` script, `none` runs nothing. It lists the files it changed; `wl doctor` shows it |
+| `format` | `detect` | The command `wl check --for` runs before the checks, so a commit hook has nothing left to reformat: `detect` uses the package `format` script, `none` runs nothing. It lists the files it changed; `wl doctor --all` shows it |
 | `worktree-links` | `none` | Ignored files to link, never copy, into a new worktree, such as `.env`, separated by spaces. Only paths git ignores are linked |
 | `test-paths` | `**/test/**,**/tests/**,**/__tests__/**,**/*.test.*,**/*.spec.*` | Comma-separated repository-relative test file glob patterns for sensitivity trials |
-| `app-start` | Unset | The command that serves the app on `$PORT` for criteria checked by app command, such as `npm run dev`. `wl doctor` shows it |
+| `app-start` | Unset | The command that serves the app on `$PORT` for criteria checked by app command, such as `npm run dev`. `wl doctor --all` shows it |
 | `app-ready` | `/` | What answers once the app is ready: paths under its address, or loopback URLs of other services it starts, separated by spaces |
 | `app-timeout` | `60` | Seconds to wait for `app-ready`, from 1 to 600 |
 | `test-sensitivity` | `required` | `required` needs sensitive proof for test-backed fixes and features, and fails new insensitive tests; `reported` records it without failing the attempt; `off` skips the trial |

@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-export function commandDocument(commands) {
+export function commandDocument(commands, moments) {
   return [
     '# Command reference',
     '',
@@ -13,10 +13,11 @@ export function commandDocument(commands) {
     '',
     'Use `wl --help` for the command list, `wl <command> --help` for its usage, and `wl --version` for the installed version.',
     '',
-    ...Object.keys(commands)
-      .sort()
-      .flatMap((name) => [
-        `## wl ${name}`,
+    ...moments.flatMap(({ title, commands: names }) => [
+      `## ${title}`,
+      '',
+      ...names.flatMap((name) => [
+        `### wl ${name}`,
         '',
         commands[name].summary,
         '',
@@ -25,6 +26,7 @@ export function commandDocument(commands) {
         '```',
         '',
       ]),
+    ]),
   ].join('\n')
 }
 
@@ -112,10 +114,10 @@ function documents(root) {
 }
 
 const read = (root, path) => readFileSync(join(root, path), 'utf8')
-export function documentationProblems(root, commands) {
+export function documentationProblems(root, commands, moments) {
   const problems = []
   const actual = read(root, 'docs/commands.md')
-  if (actual !== commandDocument(commands))
+  if (actual !== commandDocument(commands, moments))
     problems.push('docs/commands.md is stale; run npm run docs.')
   const extension = read(root, 'docs/extending.md')
   if (
@@ -133,30 +135,45 @@ export function documentationProblems(root, commands) {
   ]
 }
 
+/** The forms as they are written, from the lines that the help breaks them into. */
+function forms(lines) {
+  const found = []
+  for (const line of lines) {
+    const text = line.trim()
+    if (/^ {2}\S/.test(line)) {
+      found.push(text)
+      continue
+    }
+    const before = found.pop()
+    // Only a list of names is broken without a space, always after its bar.
+    found.push(`${before}${/\S\|$/.test(before) ? '' : ' '}${text}`)
+  }
+  return found
+}
+
 function cliCommands(root) {
   const help = (...args) =>
     execFileSync(process.execPath, [join(root, 'dist/wl.mjs'), ...args], {
       cwd: root,
       encoding: 'utf8',
     }).trimEnd()
-  return Object.fromEntries(
-    [...help('--help').matchAll(/^ {2}([a-z][a-z-]+)\s+(.+)$/gm)].map(([, name, summary]) => [
-      name,
-      {
-        summary,
-        usage: help(name, '--help')
-          .split('\n')
-          .slice(3)
-          .map((line) => line.trim()),
-      },
-    ]),
-  )
+  const commands = {}
+  const moments = []
+  for (const line of help('--help').split('\n')) {
+    const title = /^([A-Z][^:]+):$/.exec(line)?.[1]
+    if (title) moments.push({ title, commands: [] })
+    const [, name, summary] = /^ {2}([a-z][a-z-]*)\s+(.+)$/.exec(line) ?? []
+    if (!name) continue
+    moments.at(-1).commands.push(name)
+    commands[name] = { summary, usage: forms(help(name, '--help').split('\n').slice(3)) }
+  }
+  return [commands, moments.filter((moment) => moment.commands.length)]
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const root = fileURLToPath(new URL('..', import.meta.url))
   const extension = read(root, 'docs/extending.md')
-  writeFileSync(join(root, 'docs/commands.md'), commandDocument(cliCommands(root)))
+  writeFileSync(join(root, 'docs/commands.md'), commandDocument(...cliCommands(root)))
   writeFileSync(
     join(root, 'docs/extending.md'),
     extensionDocument(

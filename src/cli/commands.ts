@@ -41,6 +41,30 @@ export interface Command {
   run(args: string[], io: Io): Promise<number>
 }
 
+/** The help and the command reference list each command under the moment when a person needs it. */
+export const MOMENTS: readonly { title: string; commands: readonly string[] }[] = [
+  { title: 'Get ready', commands: ['setup', 'doctor', 'install', 'uninstall'] },
+  { title: 'Follow the work', commands: ['next', 'status', 'log', 'open', 'cost'] },
+  {
+    title: 'Take a change to its pull request',
+    commands: [
+      'discover',
+      'frame',
+      'plan',
+      'build',
+      'check',
+      'confirm',
+      'review',
+      'prepare',
+      'pr',
+      'drop',
+    ],
+  },
+  { title: 'Release and learn', commands: ['release', 'rollout', 'learn', 'lessons', 'clean'] },
+  { title: 'Let it work alone', commands: ['policy', 'run', 'factory', 'answer', 'maintain'] },
+  { title: 'Settings', commands: ['config', 'rules', 'template', 'repo'] },
+]
+
 export const COMMANDS: Record<string, Command> = {
   answer: answerCommand,
   build: buildCommand,

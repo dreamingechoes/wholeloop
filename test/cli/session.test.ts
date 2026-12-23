@@ -51,7 +51,7 @@ describe('the client session on events', () => {
       WHOLELOOP_HOME: tempDir(),
       CODEX_THREAD_ID: 'thread-1',
     })
-    await run(['doctor'], io)
+    await run(['doctor', '--all'], io)
     expect(io.stdout.join('\n').split('\n')).toContain('Session: codex thread-1 (session variable)')
   })
 
@@ -106,7 +106,7 @@ describe('nested client sessions', () => {
       WHOLELOOP_HOME: tempDir(),
     }
     const human = memoryIo(repo, env)
-    await run(['doctor'], human)
+    await run(['doctor', '--all'], human)
     expect(
       human.stdout
         .join('\n')

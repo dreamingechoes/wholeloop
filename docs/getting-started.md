@@ -44,7 +44,7 @@ Add the [permission rule](philosophy.md#permission-rule) that the command prints
 client. `wl install <claude|codex|opencode>` adds one more client, and `--scope project` installs the
 skills for one repository. See the [Codex sandbox settings](../adapters/codex/README.md#sandbox-permissions)
 and [OpenCode permissions](../adapters/opencode/README.md#sandbox-permissions) for what each one asks.
-`wl doctor <client>` checks one installation, and whether its session can be read for the cost report.
+`wl doctor` starts with what is in the way and the command for it, and `wl doctor --all` shows every check. `wl doctor <client>` checks one installation, and whether its session can be read for the cost report.
 
 ## Your first change
 

@@ -63,7 +63,7 @@ describe('leftover worktrees', () => {
     ]
     for (const cmd of ['status', 'doctor']) {
       const human = memoryIo(repo, env)
-      await run([cmd], human)
+      await run(cmd === 'doctor' ? [cmd, '--all'] : [cmd], human)
       expect(
         human.stdout
           .join('\n')

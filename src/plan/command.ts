@@ -1182,7 +1182,7 @@ async function approve(args: string[], io: Io): Promise<number> {
 }
 
 export const planCommand: Command = {
-  summary: 'Start a spec for an idea, check what planning spent, approve it, or publish a PRD',
+  summary: 'Start, check and approve the spec of an idea, or publish a PRD',
   usage: [START_USAGE, CHECK_USAGE, 'wl plan approve <slug> [--by policy] [--json]', PUBLISH_USAGE],
   async run(args, io) {
     const [sub, ...rest] = args

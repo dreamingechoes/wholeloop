@@ -34,6 +34,7 @@ import { restrictionLines } from '../policy/policy.js'
 import { repositoryConflicts, repositoryPreferences, repositoryRules } from '../rules/inventory.js'
 import { conflictLine } from '../rules/order.js'
 import { unreadGuidance, unreadLines } from '../rules/unread.js'
+import { choiceName } from '../run/choice.js'
 import {
   checkSourceLine,
   checkSourceOf,
@@ -58,6 +59,7 @@ import type { AdapterContext, ClientAdapter, Scope } from './adapter.js'
 import { installClient, installedLines, refusedText, ruleFile, skillsState } from './client.js'
 import { clientStatus } from './client-status.js'
 import { adapterContext } from './context.js'
+import { type Checked, type Finding, published, type Ready, shortLines } from './doctor-lines.js'
 import { readRecord, uninstallFiles } from './files.js'
 
 function adapterFor(id: string | undefined, usage: string): ClientAdapter {
@@ -103,7 +105,7 @@ const accessJson = ({ status, file, folder, ...rest }: AccessResult) => ({
 
 const INSTALL_USAGE = 'wl install <client> [--scope user|project] [--json]'
 const UNINSTALL_USAGE = 'wl uninstall <client> [--scope user|project] [--json]'
-const DOCTOR_USAGE = 'wl doctor [<client>] [--json]'
+const DOCTOR_USAGE = 'wl doctor [<client> | --all] [--json]'
 
 export const installCommand: Command = {
   summary: 'Install the skills into a coding agent',
@@ -199,17 +201,16 @@ export const uninstallCommand: Command = {
   },
 }
 
-interface Finding {
-  name: string
-  ok: boolean
-  detail: string
-}
-
 export const doctorCommand: Command = {
   summary: 'Check that wl, the skills and the store are ready',
   usage: [DOCTOR_USAGE],
   async run(args, io) {
-    const { values, positionals } = parse(args, { json: { type: 'boolean' } }, DOCTOR_USAGE, true)
+    const { values, positionals } = parse(
+      args,
+      { all: { type: 'boolean' }, json: { type: 'boolean' } },
+      DOCTOR_USAGE,
+      true,
+    )
     if (positionals.length > 1) throw usageError('Name at most one client.', DOCTOR_USAGE)
     const ctx = adapterContext(io)
     const checkout = repoRoot(io.cwd)
@@ -229,21 +230,27 @@ export const doctorCommand: Command = {
     const modules = clientModules().filter(
       (module) => !positionals.length || module.id === positionals[0],
     )
-    const findings: Finding[] = modules.flatMap((module) => [
+    const findings: Checked[] = modules.flatMap((module) => [
       {
         name: `client ${module.id}`,
         ok: module.loaded,
         detail: `${module.loaded ? 'loaded from' : 'not loaded from'} ${module.source}`,
+        ...(module.loaded ? {} : { next: `run wl doctor ${module.id} and correct the module` }),
       },
       ...module.findings.map((finding) => ({
         ...finding,
         name: `${module.id} ${finding.name}`,
         detail: `${finding.detail} (${module.source})`,
+        ...(finding.ok ? {} : { next: `correct the module, then run wl doctor ${module.id}` }),
       })),
     ])
     if (positionals.length && modules.some((module) => !module.loaded)) {
       if (values.json)
-        printJson(io, 'wholeloop/doctor@1', { ok: false, findings, clientModules: modules })
+        printJson(io, 'wholeloop/doctor@1', {
+          ok: false,
+          findings: published(findings),
+          clientModules: modules,
+        })
       else
         io.out(
           findings.map(({ name, ok, detail }) => `${ok ? '✓' : '✗'} ${name}  ${detail}`).join('\n'),
@@ -266,7 +273,7 @@ export const doctorCommand: Command = {
         ? `${wl} (${VERSION})`
         : 'not on PATH; run npm install -g wholeloop (or npm link in a clone)',
     })
-    let installedSomewhere = false
+    const installed: Ready['clients'] = []
     for (const adapter of selected ? [selected] : Object.values(ADAPTERS)) {
       let needsFolder = false
       for (const scope of ['user', 'project'] as const) {
@@ -277,10 +284,10 @@ export const doctorCommand: Command = {
             name: `${adapter.id} ${scope}`,
             ok: true,
             detail: 'skills not installed',
+            absent: true,
           })
           continue
         }
-        installedSomewhere = true
         const { dir, record, edited, missing, older, changed } = state
         const reinstall = `run wl install ${adapter.id}${scope === 'project' ? ' --scope project' : ''}`
         findings.push({
@@ -296,6 +303,8 @@ export const doctorCommand: Command = {
             ...(missing.length ? [`missing ${missing.join(', ')}`] : []),
             ...(edited.length ? [`edited ${edited.join(', ')}`] : []),
           ].join('; '),
+          ...(missing.length && !older && !changed ? { next: reinstall } : {}),
+          ...(edited.length ? { offer: true } : {}),
         })
         const settings = adapter.settingsFile(scope, ctx)
         const matchedRule = ruleFile(adapter, scope, ctx, settings)
@@ -308,6 +317,11 @@ export const doctorCommand: Command = {
         })
         needsFolder = true
       }
+      if (needsFolder)
+        installed.push({
+          id: adapter.id,
+          parts: ['rule', ...(adapter.folderAccess && usesOwnFolder(ctx.root) ? ['folder'] : [])],
+        })
       if (needsFolder && adapter.folderAccess && usesOwnFolder(ctx.root)) {
         const allowed = allowedIn(adapter, ctx)
         const folder = projectsRoot(io.env)
@@ -320,7 +334,7 @@ export const doctorCommand: Command = {
         })
       }
     }
-    if (!installedSomewhere)
+    if (!installed.length)
       findings.push({
         name: 'skills',
         ok: false,
@@ -341,6 +355,9 @@ export const doctorCommand: Command = {
       name: 'store',
       ok: writable,
       detail: writable ? store : `cannot write ${store}`,
+      ...(writable
+        ? {}
+        : { next: 'make the folder writable, or set WHOLELOOP_HOME to another one' }),
     })
     let headless: ReturnType<typeof stepSources> = []
     let review: ReturnType<typeof reviewSourceOf> = null
@@ -368,6 +385,7 @@ export const doctorCommand: Command = {
         ? [{ source: research, name: 'check of a brief', line: checkSourceLine(research) }]
         : []),
     ]
+    const steps: Ready['steps'] = []
     for (const { source, name, line } of shown) {
       const ready = Object.hasOwn(ADAPTERS, source.client) && findOnPath(source.client, io.env)
       // Nobody chose the default client, so the person may not know that another can take its place.
@@ -376,7 +394,15 @@ export const doctorCommand: Command = {
         name,
         ok: Boolean(ready),
         detail: `${line}${ready ? '' : `; ${source.client} is not on your PATH${hint}`}`,
+        ...(ready
+          ? {}
+          : { next: `install ${source.client}, or choose another with wl config set` }),
       })
+      if (ready)
+        steps.push({
+          step: `the ${name.replace(/^headless /, '')}`,
+          choice: source.model ? choiceName(source) : source.client,
+        })
     }
     const preview = previewFinding(ctx.root, io.env)
     if (preview) findings.push(preview)
@@ -402,7 +428,12 @@ export const doctorCommand: Command = {
       // Without the store, a checkout in use could look unowned. The store finding is above.
     }
     for (const invalid of invalidEvents)
-      findings.push({ name: 'store event', ok: false, detail: invalidEventLine(invalid) })
+      findings.push({
+        name: 'store event',
+        ok: false,
+        detail: invalidEventLine(invalid),
+        next: 'correct or remove that line. wl still reads the others',
+      })
     let proposals: ReturnType<typeof detectRecipes>['proposals'] = []
     let catalog = recipeCatalog(ctx.root, store).sources
     if (ctx.root) {
@@ -419,7 +450,12 @@ export const doctorCommand: Command = {
       }
     }
     for (const recipe of catalog.filter((entry) => !entry.valid))
-      findings.push({ name: `recipe ${recipe.name}`, ok: false, detail: recipeSourceLine(recipe) })
+      findings.push({
+        name: `recipe ${recipe.name}`,
+        ok: false,
+        detail: recipeSourceLine(recipe),
+        next: `correct ${recipe.file ?? 'the recipe'}, or remove it`,
+      })
     if (checkout) {
       try {
         const runner = projectRunner(checkout, io.env)
@@ -433,6 +469,7 @@ export const doctorCommand: Command = {
           name: 'run.project',
           ok: false,
           detail: error instanceof Error ? error.message : String(error),
+          next: 'choose how commands run with wl config bind run.project',
         })
       }
     }
@@ -445,6 +482,7 @@ export const doctorCommand: Command = {
           detail: app
             ? `${app.start}, ready at ${app.ready.join(' and ')} within ${app.timeoutMs / 1000}s (repository)`
             : 'none (default): app criteria need wl config set app-start "<command>"',
+          ...(app ? {} : { absent: true }),
         })
       } catch {
         // A broken config is reported by wl check; doctor still shows the rest.
@@ -470,6 +508,7 @@ export const doctorCommand: Command = {
       for (const { name, detail, next } of blockers(ctx.root, io, codeHost?.hostSignedIn))
         findings.push({ name: name.toLowerCase(), ok: false, detail: `${detail} Next: ${next}` })
     const ok = findings.every((finding) => finding.ok)
+    const width = Math.max(...findings.map((finding) => finding.name.length))
     const rules = checkout ? repositoryRules(checkout, io.env) : []
     const conflicts = checkout ? repositoryConflicts(checkout, io.env, rules) : []
     const unread = checkout
@@ -479,7 +518,7 @@ export const doctorCommand: Command = {
     if (values.json)
       printJson(io, 'wholeloop/doctor@1', {
         ok,
-        findings,
+        findings: published(findings),
         ...codeHost,
         ...(checkout ? { rules } : {}),
         ...(conflicts.length ? { conflicts } : {}),
@@ -497,7 +536,7 @@ export const doctorCommand: Command = {
           ? {
               client: {
                 ...targeted.client,
-                installation: findings.filter((finding) =>
+                installation: published(findings).filter((finding) =>
                   finding.name.startsWith(`${targeted.client.id} `),
                 ),
               },
@@ -505,13 +544,33 @@ export const doctorCommand: Command = {
           : {}),
         ...(leftovers.length ? { leftoverWorktrees: leftovers } : {}),
       })
-    else {
-      const width = Math.max(...findings.map((finding) => finding.name.length))
+    else if (!selected && !values.all)
+      io.out(
+        shortLines(findings, notes({ conflicts, unread, leftovers, policyRestrictions }), {
+          version: VERSION,
+          store: tilde(store, io.env),
+          clients: installed,
+          steps,
+          ...(checkout
+            ? {
+                repository: {
+                  host: codeHost?.hostSignedIn ? codeHost.host : null,
+                  rules: rules.length,
+                },
+              }
+            : {}),
+          recipes: {
+            loaded: catalog.filter((entry) => entry.valid && entry.loaded).length,
+            proposed: proposals.length,
+          },
+        }).join('\n'),
+      )
+    else
       io.out(
         [
           ...findings.map(
             (finding) =>
-              `${finding.ok ? '✓' : '✗'} ${finding.name.padEnd(width)}  ${finding.detail}`,
+              `${finding.ok ? (values.all && finding.absent ? '·' : '✓') : '✗'} ${finding.name.padEnd(width)}  ${finding.detail}`,
           ),
           ...(codeHost
             ? [
@@ -546,9 +605,54 @@ export const doctorCommand: Command = {
           ...proposals.map(proposalLine),
         ].join('\n'),
       )
-    }
     return ok ? EXIT.ok : EXIT.negative
   },
+}
+
+/** The store as the person writes it, so that its line stays short. */
+const tilde = (path: string, env: NodeJS.ProcessEnv) =>
+  env.HOME && path.startsWith(`${env.HOME}/`) ? `~${path.slice(env.HOME.length)}` : path
+
+/** What the full list says in several lines each, as one line with the command that shows them. */
+function notes(found: {
+  conflicts: unknown[]
+  unread: ReturnType<typeof unreadGuidance>
+  leftovers: unknown[]
+  policyRestrictions: string[]
+}): [string, string][] {
+  const several = (amount: number, one: string, more: string) =>
+    `${amount} ${amount === 1 ? one : more}`
+  const { conflicts, unread, leftovers, policyRestrictions } = found
+  return [
+    ...(conflicts.length
+      ? [
+          [
+            'rules',
+            `${several(conflicts.length, 'rule has', 'rules have')} two sources that disagree. wl rules shows which one wins.`,
+          ] as [string, string],
+        ]
+      : []),
+    ...(unread.length
+      ? [
+          [
+            'guidance',
+            `${several(unread.length, 'sentence reads', 'sentences read')} like a rule that wl does not follow. wl rules shows ${unread.length === 1 ? 'it' : 'them'}.`,
+          ] as [string, string],
+        ]
+      : []),
+    ...(leftovers.length
+      ? [
+          [
+            'worktrees',
+            `${several(leftovers.length, 'is', 'are')} left over from earlier builds. wl status shows how to remove ${leftovers.length === 1 ? 'it' : 'them'}.`,
+          ] as [string, string],
+        ]
+      : []),
+    ...policyRestrictions.map((line): [string, string] => [
+      'policy',
+      line.replace(/^Policy: /, ''),
+    ]),
+  ]
 }
 
 /**
@@ -556,7 +660,7 @@ export const doctorCommand: Command = {
  * set in this environment, never its value. A broken config is wl check's to report.
  */
 /** The format command wl check --for runs before the checks (#259), so the person can see it. */
-function formatFinding(root: string): Finding {
+function formatFinding(root: string): Checked {
   let format: ReturnType<typeof formatCommand> = null
   try {
     format = formatCommand(root)
@@ -569,18 +673,20 @@ function formatFinding(root: string): Finding {
     detail: format
       ? `${format.command}, run before the checks of each attempt (${format.source === 'declared' ? 'the format setting' : 'the package format script'})`
       : 'none; set one with wl config set format "<command>" if a commit hook reformats files',
+    ...(format ? {} : { absent: true }),
   }
 }
 
 /** What the person's own folder leaves behind in a repository that did not use it before (#463). */
-function folderFindings(root: string, store: string): Finding[] {
+function folderFindings(root: string, store: string): Checked[] {
   if (!usesOwnFolder(root)) return []
-  const offers: Finding[] = []
+  const offers: Checked[] = []
   if (unsharedConfig(root))
     offers.push({
       name: 'settings',
       ok: true,
       detail: `${CONFIG_PATH} is not committed; run wl config personal to keep it as your own settings, or commit it to share it`,
+      offer: true,
     })
   let old: ReturnType<typeof oldFolders> = null
   try {
@@ -593,6 +699,7 @@ function folderFindings(root: string, store: string): Finding[] {
       name: 'old folders',
       ok: true,
       detail: `no open work needs ${old.folders.join(' and ')}; run wl clean to see what is in them`,
+      offer: true,
     })
   return offers
 }

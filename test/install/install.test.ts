@@ -122,7 +122,7 @@ describe('wl doctor', () => {
       '{"permissions":{"allow":["Bash(wl:*)"]}}',
     )
     const out = io()
-    expect(await run(['doctor'], out)).toBe(0)
+    expect(await run(['doctor', '--all'], out)).toBe(0)
     expect(out.stdout.join('\n')).toMatch(
       /✓ wl .*\n[\s\S]*✓ claude user +skills [\d.]+ in [\s\S]*✓ claude user rule[\s\S]*✓ store[\s\S]*Everything is in place\.(?:\nwl config apply [^\n]+)*$/,
     )

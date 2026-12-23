@@ -144,7 +144,7 @@ export async function holdReviews(store: string, root: string, wait: boolean) {
 }
 
 export const reviewCommand: Command = {
-  summary: 'Review a pull request or branch and record findings at its pinned head',
+  summary: 'Review a pull request or branch, and record what it finds',
   usage: [START, FINDING, FINISH],
   async run(args, io) {
     const [sub, ...rest] = args

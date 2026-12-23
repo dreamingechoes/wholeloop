@@ -1,9 +1,10 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { COMMANDS } from '../../src/cli/commands.js'
+import { COMMANDS, MOMENTS } from '../../src/cli/commands.js'
 import { EXIT } from '../../src/cli/errors.js'
 import { commandHelp, helpText, run } from '../../src/cli/run.js'
+import { wrapForm } from '../../src/cli/wrap.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 
@@ -31,6 +32,46 @@ describe('wl dispatch', () => {
   })
 })
 
+describe('the list of commands', () => {
+  it('has every command once, under the moment when it is needed', () => {
+    const listed = MOMENTS.flatMap(({ commands }) => commands)
+    expect([...listed].sort()).toEqual(Object.keys(COMMANDS).sort())
+  })
+
+  it('fits in a narrow terminal', () => {
+    expect(
+      helpText()
+        .split('\n')
+        .filter((line) => line.length > 80),
+    ).toEqual([])
+  })
+})
+
+describe('wrapForm', () => {
+  it.each([
+    ['wl next [--json]', ['  wl next [--json]']],
+    [
+      'wl plan start <slug> [--type <type>|initiative] "<an idea>"',
+      [
+        '  wl plan start <slug>',
+        '                [--type <type>|initiative]',
+        '                "<an idea>"',
+      ],
+    ],
+    // A group and a list of names that do not fit are broken inside.
+    [
+      'wl set <first-setting|second-setting|third-setting>',
+      ['  wl set <first-setting|second-setting|', '         third-setting>'],
+    ],
+    [
+      'wl go [--one <first value> | --two "<second value>"]',
+      ['  wl go [--one <first value>', '        | --two "<second value>"]'],
+    ],
+  ])('breaks %s between its options', (form, lines) => {
+    expect(wrapForm(form, 42)).toEqual(lines)
+  })
+})
+
 describe('help for each command', () => {
   const cases = Object.keys(COMMANDS).flatMap((name) => [
     [name, '--help'],
@@ -44,7 +85,10 @@ describe('help for each command', () => {
     const text = io.stdout.join('\n')
     expect(text).toBe(commandHelp(name, command))
     expect(text.startsWith(`wl ${name}: ${command.summary}`)).toBe(true)
-    for (const form of command.usage) expect(text).toContain(`  ${form}`)
+    // A long form is broken into lines, and keeps every word.
+    const words = (value: string) => value.replace(/\s+/g, '')
+    for (const form of command.usage) expect(words(text)).toContain(words(form))
+    expect(text.split('\n').filter((line) => line.length > 80)).toEqual([])
     expect(command.usage.length).toBeGreaterThan(0)
   })
 

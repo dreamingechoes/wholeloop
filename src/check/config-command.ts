@@ -53,6 +53,7 @@ import {
   readSharedConfig,
   readTarget,
   SETTING_KEYS,
+  SETTING_MOMENTS,
   SETTINGS,
   settingValues,
   setupCommand,
@@ -67,7 +68,7 @@ import {
 const ADD_CHECK = 'wl config add-check <name> "<command>" [--replace] [--shared] [--json]'
 const SET = `wl config set <${SETTING_KEYS.join('|')}> <value> [--user | --shared] [--json]`
 const SET_CLIENT = 'wl config set client.<id> <path> [--json]'
-const SHOW = 'wl config show [--json]'
+const SHOW = 'wl config show [--all] [--json]'
 const COPY = 'wl config copy-checks [--for <slug>] [--json]'
 const BIND = `wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--change "<template>"] [--user | --shared] [--json]`
 const PERSONAL = 'wl config personal [--json]'
@@ -92,6 +93,7 @@ function show(
   root: string | null,
   config: Config | null,
   json: boolean | undefined,
+  all = false,
 ): number {
   const resolved = root ? repositoryPreferences(root, io.env, config) : null
   const user = readUserConfig(storeRoot(io.env))
@@ -172,14 +174,37 @@ function show(
     })
     return EXIT.ok
   }
-  const width = Math.max(...settings.map(({ key }) => key.length))
+  const line = ({ key, value, source, sourceFile }: (typeof settings)[number], width: number) =>
+    `  ${key.padEnd(width)}  ${value === '' ? 'unset' : value}  (${source === 'default' ? 'default' : sourceFile === USER_CONFIG ? 'your settings for every repository' : (sourceFile ?? CONFIG_PATH)})`
+  const widthOf = (shown: typeof settings) => Math.max(...shown.map(({ key }) => key.length))
+  const changed = settings.filter(({ source }) => source === 'file')
+  const same = settings.length - changed.length
+  const width = widthOf(settings)
   io.out(
     [
-      `Settings (${file}):`,
-      ...settings.map(
-        ({ key, value, source, sourceFile }) =>
-          `  ${key.padEnd(width)}  ${value === '' ? 'unset' : value}${sourceFile ? `  (${sourceFile})` : source === 'default' ? '  (default)' : ''}`,
-      ),
+      ...(all
+        ? [
+            `Settings (${file}):`,
+            ...SETTING_MOMENTS.flatMap(({ title, keys }) => [
+              title,
+              ...settings
+                .filter(
+                  ({ key }) =>
+                    (keys as readonly string[]).includes(key) ||
+                    // A client module of the person has no moment of its own.
+                    (keys.includes('workspace') && clientKey(key) !== null),
+                )
+                .map((setting) => line(setting, width)),
+            ]),
+          ]
+        : [
+            'Changed',
+            ...(changed.length
+              ? changed.map((setting) => line(setting, widthOf(changed)))
+              : ['  Nothing.']),
+            `${same} settings keep their default. wl config show --all lists them.`,
+            '',
+          ]),
       ...headless.map((source) => `Headless ${stepSourceName(source)}: ${stepSourceLine(source)}.`),
       ...(review ? [`Headless review: ${reviewSourceLine(review)}.`] : []),
       ...(research ? [`Check of a brief: ${checkSourceLine(research)}.`] : []),
@@ -189,14 +214,14 @@ function show(
       checks.length
         ? `Checks:\n${checks.map((check) => `  ${check.name}: ${check.command}`).join('\n')}`
         : 'Checks: detected from the project; declare them with wl config add-check.',
-      ...(bindings.length || unbound.length
+      ...(bindings.length || (all && unbound.length)
         ? [
             'Bindings:',
             ...bindings.map(
               ({ point, channel, source, change, value }) =>
                 `  ${point}: ${channel}${source ? ` · ${source}` : ''}${value ? ` · selects ${value}` : ''}${change ? ` · prepares ${change}` : ''}`,
             ),
-            ...unbound.map((point) => `  ${point}: unbound`),
+            ...(all ? unbound.map((point) => `  ${point}: unbound`) : []),
           ]
         : []),
     ].join('\n'),
@@ -426,9 +451,9 @@ export const configCommand: Command = {
     if (sub === 'copy-checks') return copyChecks(rest, io)
     if (sub === 'personal') return personal(rest, io)
     if (sub === 'show') {
-      const { values } = parse(rest, { json: { type: 'boolean' } }, SHOW)
+      const { values } = parse(rest, { all: { type: 'boolean' }, json: { type: 'boolean' } }, SHOW)
       const root = requireCheckout(io.cwd)
-      return show(io, root, current(root), values.json)
+      return show(io, root, current(root), values.json, values.all)
     }
     throw usageError(
       'Choose add-check, set, show, personal, copy-checks, bind, apply or detect.',

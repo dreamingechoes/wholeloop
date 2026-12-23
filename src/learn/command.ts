@@ -54,7 +54,7 @@ const DECISIONS = ['continue', 'keep', 'iterate', 'remove'] as const
 const TIMEOUT_MS = 10 * 60 * 1000
 
 export const learnCommand: Command = {
-  summary: 'Check whether a released change succeeded, and record what the person decided',
+  summary: 'Check whether a released change succeeded, and record the decision',
   usage: [USAGE, REHEARSAL_USAGE, METRIC_USAGE],
   async run(args, io) {
     const { values, positionals } = parse(
