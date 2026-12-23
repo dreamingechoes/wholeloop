@@ -128,6 +128,11 @@ describe.each([...Object.values(ADAPTERS), databaseAdapter])('adapter $id', (ada
     expect(entry(4)?.role).toBe('other')
     expect(entry(3)?.message).toBeTruthy()
     expect(entry(5)?.message).toBe(entry(3)?.message)
+    // The entry that carries the usage names the model that spent it.
+    if (Object.hasOwn(ADAPTERS, adapter.id))
+      expect(
+        entries?.filter(({ model, subagent }) => model === 'fixture/fixture-model' && !subagent),
+      ).toHaveLength(1)
     expect(entry(6)).toMatchObject({
       role: 'other',
       subagent: true,
@@ -171,6 +176,20 @@ it('isolates and reports variables for an added adapter', async () => {
   } finally {
     delete registry[databaseAdapter.id]
   }
+})
+
+it('gives a turn without pages no way to open one', () => {
+  const start = (id: string, pages?: false) =>
+    ADAPTERS[id]?.headless.start({ prompt: 'Check it.', cwd: '/fixture', writes: [], pages })
+  // The sandbox has no network, but the model's own search does not go through it.
+  expect(start('codex', false)?.args).toContain('web_search="disabled"')
+  expect(start('codex')?.args).not.toContain('web_search="disabled"')
+  const claude = start('claude', false)?.args ?? []
+  expect(claude[claude.indexOf('--tools') + 1]).toBe('Read,Glob,Grep,Edit,Write,Skill,Bash')
+  expect(claude[claude.indexOf('--allowedTools') + 1]).toBe('Bash(wl:*)')
+  const opencode = JSON.parse(start('opencode', false)?.env?.OPENCODE_CONFIG_CONTENT ?? '{}')
+  expect(opencode.permissions[0]).toEqual({ action: '*', resource: '*', effect: 'deny' })
+  expect(JSON.stringify(opencode)).not.toMatch(/web|fetch/)
 })
 
 it('scopes headless file edits to the current location and reads to the planned evidence', () => {

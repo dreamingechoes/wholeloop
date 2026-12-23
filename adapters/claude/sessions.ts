@@ -16,7 +16,7 @@ type Line = Record<string, unknown> & {
   isMeta?: boolean
   isSidechain?: boolean
   isCompactSummary?: boolean
-  message?: { id?: string; content?: unknown; usage?: Record<string, number> }
+  message?: { id?: string; model?: unknown; content?: unknown; usage?: Record<string, number> }
   toolUseResult?: unknown
 }
 
@@ -60,6 +60,7 @@ export function parseLine(text: string, subagent = false): SessionEntry | null {
       role: 'agent',
       ...(!subagent && question ? { question: true } : {}),
       message: line.message.id ?? at,
+      ...(typeof line.message.model === 'string' ? { model: line.message.model } : {}),
       toolCalls: content.filter((block) => (block as { type?: string })?.type === 'tool_use')
         .length,
       usage: {

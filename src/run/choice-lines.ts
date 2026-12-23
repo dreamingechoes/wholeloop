@@ -1,5 +1,5 @@
 // How wl config show and wl doctor tell which client and model each step of a headless run would use.
-import type { reviewSource, stepSource } from '../contracts/headless.js'
+import type { checkSource, reviewSource, stepSource } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { choiceName, MODEL_STEPS, type ModelStep, type Resolved } from './choice.js'
 
@@ -23,3 +23,12 @@ export function reviewSourceOf(
 
 export const reviewSourceLine = (source: Value<typeof reviewSource>) =>
   `${stepSourceLine({ step: 'build', ...source })}${source.sameAsBuild ? ', the same model that builds' : ''}`
+
+/** The check of a brief uses the reviewer, and shows nothing while verify-research is off. */
+export const checkSourceOf = (
+  { review }: Record<ModelStep | 'run', Resolved>,
+  on: boolean,
+): Value<typeof checkSource> | null => (on ? { ...review } : null)
+
+export const checkSourceLine = (source: Value<typeof checkSource>) =>
+  stepSourceLine({ step: 'plan', ...source })

@@ -26,6 +26,10 @@ pass their checks and hold one known defect each, described in `review/README.md
 review of a headless run, and writes what the model found and its tokens to `seeded.md`. Compare
 those findings with the known defects by hand.
 
+`npm run smoke -- --client <client> --brief --review-model <model> --confirm` checks a finished brief
+with two false findings and an answer that does not follow from them, described in `brief/README.md`.
+It writes what the model caught, its false alarms and its tokens to `brief.md`.
+
 Each scenario copies the task-title project to a temporary repository with a bare local origin,
 a local pull request record and an isolated wholeloop store. The runner sets the shell directory to
 the fixture before launching the client. The fixture command refuses calls outside that checkout.

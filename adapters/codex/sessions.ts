@@ -111,8 +111,10 @@ export function parseRollout(content: string, id: string, subagent = false): Ses
   const calls = new Set<string>()
   let previous: TokenUsage | null = null
   const entries: SessionEntry[] = []
+  let model = ''
   for (const { at, type, payload } of lines) {
     const item = text(payload.type)
+    if (type === 'turn_context') model = text(payload.model)
     if (type === 'event_msg' && item === 'token_count') {
       const info = object(payload.info)
       const total = usage(object(info?.total_token_usage))
@@ -125,7 +127,13 @@ export function parseRollout(content: string, id: string, subagent = false): Ses
           : (last ?? total)
       // Repeated snapshots carry the previous response's usage again.
       if (more && (!increment || Object.values(increment).some(Boolean)))
-        entries.push({ at, role: 'agent', message: `${id}:${entries.length}`, usage: more })
+        entries.push({
+          at,
+          role: 'agent',
+          message: `${id}:${entries.length}`,
+          ...(model ? { model } : {}),
+          usage: more,
+        })
     } else if (
       type === 'response_item' &&
       ['function_call', 'custom_tool_call', 'web_search_call', 'local_shell_call'].includes(item)

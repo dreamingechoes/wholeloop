@@ -17,6 +17,7 @@ import {
   toolMetricReport,
 } from './metrics.js'
 import { policyDecision, policyPoint, reviewEvidence, trackerItem } from './policy.js'
+import { checkEnded, checkResultFields, checkStarted } from './research.js'
 import { hostFeedback, prObservation, reviewFinding } from './review.js'
 import { releaseLaunch, rollout } from './rollout.js'
 import { preparation } from './rules.js'
@@ -72,7 +73,16 @@ function event<const T extends string, const F extends Shape>(type: T, fields: F
 export const eventSchema = union(
   event('discover.started', { slug: string, question: string, budget: number }),
   event('discover.checked', { spent: nullable(number), budget: number }),
-  event('discover.finished', { spent: nullable(number), budget: number }),
+  event('discover.finished', {
+    spent: nullable(number),
+    budget: number,
+    // The words that a later check judges, so a result is dropped when they change (#456).
+    answer: optional(string),
+    findings: optional(strings),
+  }),
+  event('discover.verifying', checkStarted),
+  event('discover.result', checkResultFields),
+  event('discover.verified', checkEnded),
   // A frame may take its evidence from an earlier brief (#256).
   event('frame.started', { slug: string, problem: string, from: optional(runLink) }),
   event('frame.decided', {

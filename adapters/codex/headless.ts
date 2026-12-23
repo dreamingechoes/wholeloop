@@ -12,7 +12,7 @@ import {
 } from '../headless.js'
 
 export const headless: HeadlessClient = {
-  start({ prompt, session, model }) {
+  start({ prompt, session, model, pages }) {
     const options = ['--json', ...(model ? ['--model', model] : [])]
     return {
       args: [
@@ -22,6 +22,8 @@ export const headless: HeadlessClient = {
         'workspace-write',
         '-c',
         'sandbox_workspace_write.network_access=false',
+        // The model's own web search runs outside the sandbox, so its network rule does not stop it.
+        ...(pages === false ? ['-c', 'web_search="disabled"'] : []),
         'exec',
         ...(session ? ['resume', ...options, session] : options),
         '--',

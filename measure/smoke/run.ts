@@ -21,6 +21,7 @@ import { parseSpec } from '../../src/plan/spec.js'
 import { runTurn } from '../../src/shared/headless.js'
 import { readRun, readRunFile } from '../../src/state/store.js'
 import { standaloneRun } from './autonomy.js'
+import { seededBrief, seededBriefReport } from './brief.js'
 import { factorySmoke, type StepModels } from './factory.js'
 import { prepareFixture, SLUG } from './fixture.js'
 import { INITIATIVE, initiativeSmoke, SmokeStop } from './initiative.js'
@@ -31,7 +32,7 @@ import { CASES, seededReport, seededReview } from './seeded.js'
 const IDEA =
   'Collapse repeated spaces in task titles, keep trimming the ends, and leave tabs unchanged.'
 const USAGE =
-  'npm run smoke -- --client <claude|opencode> [--model <model>] [--autonomy|--factory [--build-model <model>] [--review-model <model>]|--seeded --review-model <model>] --confirm [--out <directory>]'
+  'npm run smoke -- --client <claude|opencode> [--model <model>] [--autonomy|--factory [--build-model <model>] [--review-model <model>]|--seeded --review-model <model>|--brief --review-model <model>] --confirm [--out <directory>]'
 
 export type SmokeClient = 'claude' | 'opencode'
 export type Fixture = ReturnType<typeof prepareFixture>
@@ -57,6 +58,7 @@ export async function main(argv: string[]): Promise<number> {
       'build-model': { type: 'string' },
       'review-model': { type: 'string' },
       seeded: { type: 'boolean' },
+      brief: { type: 'boolean' },
       confirm: { type: 'boolean' },
       autonomy: { type: 'boolean' },
       factory: { type: 'boolean' },
@@ -69,12 +71,15 @@ export async function main(argv: string[]): Promise<number> {
   }
   const client = values.client
   const models: StepModels = { build: values['build-model'], review: values['review-model'] }
-  const modes = [values.factory, values.autonomy, values.seeded].filter(Boolean).length
+  const modes = [values.factory, values.autonomy, values.seeded, values.brief].filter(
+    Boolean,
+  ).length
+  const seeded = values.seeded || values.brief
   if (
     modes > 1 ||
     (models.build && !values.factory) ||
-    (models.review && !values.factory && !values.seeded) ||
-    (values.seeded && !models.review)
+    (models.review && !values.factory && !seeded) ||
+    (seeded && !models.review)
   ) {
     console.error(`Use ${USAGE}.`)
     return 2
@@ -95,6 +100,13 @@ export async function main(argv: string[]): Promise<number> {
     writeFileSync(join(out, 'seeded.md'), seededReport(reviewer, results))
     console.log(`Seeded review report: ${join(out, 'seeded.md')}`)
     return results.every(({ finished }) => finished) ? 0 : 1
+  }
+  if (values.brief && models.review) {
+    const checked = await seededBrief(join(work, 'brief'), client, models.review)
+    mkdirSync(out, { recursive: true })
+    writeFileSync(join(out, 'brief.md'), seededBriefReport(models.review, checked))
+    console.log(`Seeded brief report: ${join(out, 'brief.md')}`)
+    return checked.problem ? 1 : 0
   }
   const steps: Step[] = []
   let cost: Cost | undefined

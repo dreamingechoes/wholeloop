@@ -1,6 +1,7 @@
 // What each client and model spent, from the recorded headless turns. Both reports and wl cost use
 // it, so they never disagree about which model did what.
 import type { headlessTurn, modelCost } from '../contracts/headless.js'
+import type { checkCost } from '../contracts/research.js'
 import type { Value } from '../contracts/schema.js'
 import { choiceName } from '../run/choice.js'
 import { count } from '../shared/count.js'
@@ -9,7 +10,11 @@ type Turn = Value<typeof headlessTurn>
 type ModelCost = Value<typeof modelCost>
 
 /** Only turns that used a model. An unmeasured turn leaves its model's tokens unknown. */
-export function modelCosts(turns: readonly Turn[]): ModelCost[] {
+export function modelCosts(
+  turns: readonly Turn[],
+  /** Checks of briefs, which the person asks for outside any headless run. */
+  checks: readonly Value<typeof checkCost>[] = [],
+): ModelCost[] {
   const costs = new Map<string, ModelCost>()
   for (const { client, model = null, step, tokens, seconds, review } of turns) {
     if (!client) continue
@@ -29,6 +34,19 @@ export function modelCosts(turns: readonly Turn[]): ModelCost[] {
     cost.seconds += seconds
     costs.set(key, cost)
   }
+  for (const { client, model, tokens, seconds } of checks) {
+    const key = JSON.stringify([client, model, 'check'])
+    const cost = costs.get(key)
+    costs.set(key, {
+      client,
+      model,
+      steps: [],
+      check: true,
+      turns: (cost?.turns ?? 0) + 1,
+      tokens: cost?.tokens === null || tokens === null ? null : (cost?.tokens ?? 0) + tokens,
+      seconds: (cost?.seconds ?? 0) + seconds,
+    })
+  }
   return [...costs.values()]
 }
 
@@ -39,6 +57,6 @@ export const modelLine = (
   `Models: ${costs
     .map(
       (cost) =>
-        `${choiceName(cost)} (${cost.review ? 'review' : cost.steps.join(', ')}) ${cost.tokens === null ? 'unknown' : count(cost.tokens)} output tokens in ${cost.turns} ${cost.turns === 1 ? 'turn' : 'turns'}`,
+        `${choiceName(cost)} (${cost.check ? 'check of the brief' : cost.review ? 'review' : cost.steps.join(', ')}) ${cost.tokens === null ? 'unknown' : count(cost.tokens)} output tokens in ${cost.turns} ${cost.turns === 1 ? 'turn' : 'turns'}`,
     )
     .join('; ')}.`

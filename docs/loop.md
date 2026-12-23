@@ -8,7 +8,7 @@ a team's tools, see [Extending](extending.md).
 
 | Phase | Skill | Commands and decisions |
 | --- | --- | --- |
-| Discover | `wl-discover` | `wl discover start`, `check`, `finish`: research a [brief](philosophy.md#brief). |
+| Discover | `wl-discover` | `wl discover start`, `check`, `finish`, `verify`: research a [brief](philosophy.md#brief). |
 | Frame | `wl-frame` | `wl frame start`, `decide`: decide go, hold or drop on a [problem](philosophy.md#problem). |
 | Define | `wl-plan` | `wl plan start`, `check`, `approve`: approve a [spec](philosophy.md#spec) or [PRD](philosophy.md#prd). |
 | Build | `wl-build` | `wl build start`, `wl check --for`, `wl build finish`, `commit`, `wl pr`: verify and approve the change. |
@@ -279,7 +279,10 @@ It reads what the research spent from the client's own session records, as `wl c
 says to keep going, to start writing up past 80% of the budget, or to stop past it. When the
 client keeps no readable records it says so, and the research keeps to three rounds instead.
 `wl discover finish <slug>` refuses a brief with a missing section or a finding without its
-source, and records what it spent. A brief informs a decision and takes none: you decide whether
+source, and records what it spent. It also refuses a source written as `path:line` or `path:from-to`
+when that file or line is not in the repository. Sources in prose are accepted as they are.
+
+A brief informs a decision and takes none: you decide whether
 a frame, a plan or nothing follows. With `chain` on, once you choose, the agent goes on with that
 step in the same turn. `wl frame start <slug> --from <brief> "<problem>"` prints the
 brief's question, answer, findings with their sources, and unknowns, as candidate evidence;
@@ -289,6 +292,44 @@ them as context, and an initiative's PRD starts its Problem from the answer. Whe
 `briefed` with what it spent and `framed as` or `planned as` what started from it, `wl next`
 points to research in progress and to a finished brief until something starts from it, and
 `wl cost` reports research as a step of its own. `/wl-discover` follows `skills/wl-discover/references/research-guide.md`.
+
+### Check a brief with another model
+
+A source can exist and still say something else. To have another model read the sources of a
+finished brief, run:
+
+```
+wl discover verify <slug>
+```
+
+It uses `review-client` and `review-model`, in a new conversation. The checker gets the question, the
+answer, the findings and the repository, but nothing of the conversation that wrote them. `wl` adds
+the text of the issues that the findings cite. For each finding, and for whether the answer follows
+from them, it records one result:
+
+| Result | Meaning |
+| --- | --- |
+| `supported` | The source says what the finding says |
+| `unsupported` | The source says something else, or nothing about it. A note says what it does say |
+| `unchecked` | The source was not read. A note says why |
+
+A search of the files can be repeated. Web pages, other commands and what a person said are never
+checked, so they stay `unchecked`. The checker can read files and record results. It cannot edit the brief, run commands of
+the project or open pages. Codex has no rule for each command, so there the limits are its sandbox
+and the lack of network, and `wl` says when the checkout changed. The check is one turn of ten
+minutes at most, and keeps what it recorded if it ends early.
+
+The results come first in the report, starting with what is unsupported. `wl frame start --from` and
+`wl plan start --from` print them beside each finding, `wl status` counts the unsupported ones, and
+`wl cost` shows what the checks spent apart from the research. When the client's records show that
+the same model wrote the brief, the report says it.
+
+The check is advice, and a brief with unsupported findings can still be used. If you correct the brief
+and finish it again, only the findings that changed lose their result. The answer is open again when
+it or any finding changes. Nothing is checked again until you ask.
+
+With `verify-research` on, `wl discover finish` asks for the check as its next step. It is off by
+default, because each check costs a turn.
 
 
 ## Framing a problem
@@ -835,6 +876,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `verify` | `standard` | How far the agent checks the person's criteria before handing over: `criteria` (not at all), `standard` (builds or runs the project, no browser) or `thorough` (also a browser for visual changes) |
 | `limit` | `3` | Attempts per build, unless `wl build start --limit` says otherwise |
 | `research-budget` | `30000` | The output tokens a researched brief may spend, such as `30000` or `30k`. `wl discover check` measures it from the client's records; `wl doctor <client>` says whether they can be read |
+| `verify-research` | `off` | Whether `wl discover finish` asks for a [check of the brief](#check-a-brief-with-another-model) by `review-client` and `review-model`. It can also be a personal setting, with `--user` |
 | `plan-budget` | `10000` | The output tokens a plan may spend, questions included, such as `10000` or `10k`. `wl plan check` measures it as `wl discover check` measures research; `wl plan approve` prints what was spent |
 | `prd-budget` | `25000` | The output tokens an initiative may spend on its PRD, measured by `wl plan check` |
 | `worktrees` | `on` | Whether a new build runs in its own worktree under `.wholeloop/worktrees/`, leaving your checkout untouched. `off` builds on your checkout, switching it to the build's branch |

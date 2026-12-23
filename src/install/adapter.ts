@@ -42,6 +42,8 @@ export interface HeadlessRequest {
   skills?: string[]
   /** Files from the run's common work folder that the current checkout needs to read. */
   reads?: string[]
+  /** False for a turn that must not search the web or open its pages. */
+  pages?: false
   /** Directories outside the workspace the skills read from, such as their references. */
   readDirs?: string[]
 }
@@ -156,6 +158,8 @@ export interface SessionEntry {
   question?: true
   /** For agent entries, the response's id: a response split over several entries counts once. */
   message?: string
+  /** For agent entries, the model that answered, as the client names it. */
+  model?: string
   /** For agent entries, the tool calls the entry makes. */
   toolCalls?: number
   /** For agent entries, the response's token usage. */

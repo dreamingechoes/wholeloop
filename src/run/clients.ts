@@ -8,7 +8,14 @@ import { detectSession } from '../cli/session.js'
 import type { ClientAdapter } from '../install/adapter.js'
 import { findOnPath } from '../shared/path-command.js'
 import { readUserConfig } from '../state/store.js'
-import { type Choice, type Given, type ModelStep, resolveChoices, reviewOn } from './choice.js'
+import {
+  type Choice,
+  type Given,
+  type ModelStep,
+  resolveChoices,
+  reviewOn,
+  verifyResearchOn,
+} from './choice.js'
 
 /** The client for a step that no command or setting names one for. */
 export function fallbackClient(env: NodeJS.ProcessEnv) {
@@ -34,6 +41,9 @@ export function currentChoices(
 
 export const reviewsOn = (root: string | null, store: string) =>
   reviewOn(root ? readConfig(root) : null, readUserConfig(store))
+
+export const checksResearch = (root: string | null, store: string) =>
+  verifyResearchOn(root ? readConfig(root) : null, readUserConfig(store))
 
 export function clientAdapter(client: string, usage: string): ClientAdapter {
   const failure = clientModules().find((module) => module.id === client && !module.loaded)

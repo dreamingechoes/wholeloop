@@ -159,6 +159,7 @@ export const RUN_SETTINGS: readonly string[] = [
   'run-review',
   'review-client',
   'review-model',
+  'verify-research',
 ]
 
 /**
@@ -267,8 +268,16 @@ export const SETTINGS = {
     parse: (value: string): Parsed =>
       value === 'on' || value === 'off' ? { value } : { problem: 'run-review must be on or off.' },
   },
-  'review-client': clientSetting('the review of headless builds'),
-  'review-model': modelSetting('the review of headless builds'),
+  'review-client': clientSetting('the review of headless builds and the check of briefs'),
+  'review-model': modelSetting('the review of headless builds and the check of briefs'),
+  'verify-research': {
+    default: 'off',
+    help: 'on or off: whether a finished brief asks for a check of its sources by the reviewer',
+    parse: (value: string): Parsed =>
+      value === 'on' || value === 'off'
+        ? { value }
+        : { problem: 'verify-research must be on or off.' },
+  },
   worktrees: {
     default: 'on',
     help: `one of ${WORKTREES.join(', ')}`,

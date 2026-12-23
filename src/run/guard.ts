@@ -20,6 +20,9 @@ export type HeadlessStep = Value<typeof headlessStep>
 /** The review runs with limits of its own, and is recorded as part of the build step. */
 export type RunStep = HeadlessStep | 'review'
 export const STEP = 'WHOLELOOP_HEADLESS_STEP'
+/** The check of a brief that a command records its results for (#456). */
+export const CHECK = 'WHOLELOOP_HEADLESS_CHECK'
+export const VERIFY = 'verify'
 export const REPLY = 'WHOLELOOP_HEADLESS_REPLY'
 export const TOKENS = 'WHOLELOOP_HEADLESS_TOKENS'
 export const SECONDS = 'WHOLELOOP_HEADLESS_SECONDS'
@@ -74,8 +77,27 @@ function scopedRun(io: Io) {
   return { root, checkout, store, id, events, run }
 }
 
+/** The check that this command runs in, or null when it is over or belongs to other work. */
+export function openCheck(io: Io, slug: string | undefined) {
+  const { [HEADLESS]: id, [STEP]: step, [CHECK]: check } = io.env
+  const root = repositoryRoots(io.cwd)?.main
+  if (!root || !check || step !== VERIFY || !id || !/^[a-z0-9-]+$/.test(id)) return null
+  const store = storeRoot(io.env)
+  const run = projectRun(readRun(store, id))
+  const current = run?.research?.check
+  return run?.repo === root && run.slug === slug && current?.id === check && !current.ended
+    ? { root, store, run, check: current }
+    : null
+}
+
 export function guardHeadless(command: string, args: string[], io: Io) {
   if (!io.env[HEADLESS]) return
+  // The checker has no run of its own to stop, so a refused command only does not happen.
+  if (io.env[STEP] === VERIFY) {
+    const [sub, slug] = args
+    if (command === 'discover' && sub === 'result' && openCheck(io, slug)) return
+    return ask('A check of a brief can only record its own results with wl discover result.')
+  }
   const scope = scopedRun(io) ?? ask('There is no active headless turn for this repository.')
   const [sub, target, ...options] = args
   const step = io.env[STEP]

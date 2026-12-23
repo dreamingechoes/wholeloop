@@ -21,8 +21,10 @@ import { isMetricBinding } from '../metrics/bindings.js'
 import { branchName } from '../plan/naming.js'
 import { repositoryPreferences } from '../rules/inventory.js'
 import { APPROVAL_DEFAULT, USER_CONFIG } from '../rules/order.js'
-import { resolveChoices, reviewOn } from '../run/choice.js'
+import { resolveChoices, reviewOn, verifyResearchOn } from '../run/choice.js'
 import {
+  checkSourceLine,
+  checkSourceOf,
   reviewSourceLine,
   reviewSourceOf,
   stepSourceLine,
@@ -123,6 +125,7 @@ function show(
   })
   const headless = stepSources(choices)
   const review = reviewSourceOf(choices, reviewOn(config, user))
+  const research = checkSourceOf(choices, verifyResearchOn(config, user))
   if (json) {
     // Consumers of config@1 still see the original metric fields and channel values.
     const metrics = bindings.filter(isMetricBinding)
@@ -137,6 +140,7 @@ function show(
       ...(unbound.length ? { unbound } : {}),
       headless,
       ...(review ? { headlessReview: review } : {}),
+      ...(research ? { researchCheck: research } : {}),
     })
     return EXIT.ok
   }
@@ -150,6 +154,7 @@ function show(
       ),
       ...headless.map((source) => `Headless ${source.step}: ${stepSourceLine(source)}.`),
       ...(review ? [`Headless review: ${reviewSourceLine(review)}.`] : []),
+      ...(research ? [`Check of a brief: ${checkSourceLine(research)}.`] : []),
       setup
         ? `Setup for a new worktree: ${setup.command}${setup.source === 'declared' ? '' : `, detected from ${setup.source}`}.`
         : 'Setup for a new worktree: none.',

@@ -86,6 +86,10 @@ export function resolveChoices({
 export const reviewOn = (repository: Settings, user: Settings) =>
   (text(repository?.['run-review']) ?? text(user?.['run-review'])) === 'on'
 
+/** Whether a finished brief asks for a check of its sources, in the same order. */
+export const verifyResearchOn = (repository: Settings, user: Settings) =>
+  (text(repository?.['verify-research']) ?? text(user?.['verify-research'])) === 'on'
+
 export interface Choices extends Choice {
   steps: Record<Value<typeof modelStep>, Choice> & { review?: Choice }
 }

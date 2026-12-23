@@ -5,6 +5,7 @@ import { checkpoints, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
 import { answerReport, escalation, factoryReport, factoryState } from './factory.js'
 import {
+  checkSource,
   headlessReport,
   headlessState,
   headlessStop,
@@ -24,6 +25,7 @@ import {
   reviewEvidence,
   trackerItem,
 } from './policy.js'
+import { briefCheck, briefResults, checkCost, checkResultFields } from './research.js'
 import { hostFeedback, modelReview, prObservation, reviewSession } from './review.js'
 import { releaseLaunch, rollout } from './rollout.js'
 import { preparation, repositoryRule, ruleConflict, skillHandoff, unreadRule } from './rules.js'
@@ -148,6 +150,7 @@ const briefOrigin = object({
   answer: string,
   findings: strings,
   unknowns: string,
+  results: optional(briefResults),
 })
 const frameOrigin = object({
   kind: literal('problem'),
@@ -344,6 +347,7 @@ export const outputSchemas = {
       unbound: optional(strings),
       headless: optional(array(stepSource)),
       headlessReview: optional(reviewSource),
+      researchCheck: optional(checkSource),
     }),
     object({ file: string, checks: array(check) }),
   ),
@@ -381,8 +385,11 @@ export const outputSchemas = {
     spent: nullable(number),
     budget: number,
     standing: budgetStanding,
+    /** What the last check said about what is still in the brief. */
+    results: optional(briefResults),
     next: string,
   }),
+  'wholeloop/discover-result@1': object({ ...run, ...checkResultFields }),
   'wholeloop/discover-start@1': object({
     ...run,
     site: optional(string),
@@ -390,6 +397,16 @@ export const outputSchemas = {
     sections: array(oneOf('Question', 'Answer', 'Findings', 'Unknowns')),
     budget: number,
     guidance: nullable(string),
+  }),
+  'wholeloop/discover-verify@1': object({
+    ...run,
+    check: string,
+    ...checkCost.properties,
+    results: briefResults,
+    sameModel: optional(literal(true)),
+    changedCheckout: optional(literal(true)),
+    problem: optional(string),
+    next: string,
   }),
   'wholeloop/doctor@1': object({
     host: optional(oneOf('github', 'gitlab')),
@@ -403,6 +420,7 @@ export const outputSchemas = {
     recipeCatalog: optional(array(recipeSource)),
     headless: optional(array(stepSource)),
     headlessReview: optional(reviewSource),
+    researchCheck: optional(checkSource),
     clientModules: optional(
       array(object({ id: string, source: string, loaded: boolean, findings: array(finding) })),
     ),
@@ -865,6 +883,8 @@ export const outputSchemas = {
             question: string,
             budget: number,
             spent: nullable(number),
+            check: optional(briefCheck),
+            checkCosts: optional(array(checkCost)),
           }),
         ),
         planBudget: optional(

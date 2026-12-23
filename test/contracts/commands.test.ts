@@ -5,6 +5,7 @@ import { createServer } from 'node:http'
 import { delimiter, join } from 'node:path'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { ADAPTERS } from '../../adapters/index.js'
+import { writeExecutable } from '../../measure/smoke/executable.js'
 import { COMMANDS } from '../../src/cli/commands.js'
 import { run } from '../../src/cli/run.js'
 import { outputSchemas } from '../../src/contracts/output.js'
@@ -150,7 +151,40 @@ Whether it builds more at runtime.
     },
   },
   {
+    name: name('discover-verify'),
+    args: ['discover', 'verify', brief],
+    // The client ends its turn without recording anything.
+    code: 1,
+    before({ env }) {
+      const bin = tempDir()
+      writeExecutable(join(bin, client), '#!/bin/sh\n')
+      env.PATH = `${bin}${delimiter}${env.PATH}`
+    },
+  },
+  {
+    name: name('discover-result'),
+    args: ['discover', 'result', brief, 'answer', 'supported'],
+    before({ repo, env }) {
+      const store = env.WHOLELOOP_HOME ?? ''
+      const id = findRun(store, repo, brief)?.id ?? ''
+      appendEvent(store, id, repo, {
+        type: 'discover.verifying',
+        check: 'check-fixture',
+        client,
+        model: null,
+        answer: 'Only the archive.',
+        findings: [],
+      })
+      env.WHOLELOOP_HEADLESS = id
+      env.WHOLELOOP_HEADLESS_STEP = 'verify'
+      env.WHOLELOOP_HEADLESS_CHECK = 'check-fixture'
+    },
+  },
+  {
     name: name('frame-start'),
+    before({ env }) {
+      for (const variable of ['', '_STEP', '_CHECK']) delete env[`WHOLELOOP_HEADLESS${variable}`]
+    },
     args: ['frame', 'start', frame, '--from', brief, 'Old cards linger'],
   },
   {
