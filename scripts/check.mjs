@@ -10,6 +10,7 @@ const steps = [
   ['typecheck', ['npx', 'tsc', '--noEmit']],
   ['build', ['node', 'scripts/build.mjs']],
 ]
+const GATE_LIMIT_MS = 60_000
 const started = Date.now()
 // Hosted runners vary in speed. They report the same timings and still require passing tests.
 const enforce = !process.env.CI
@@ -51,10 +52,15 @@ async function run() {
       return failed('test')
     }
     const elapsed = Date.now() - started
-    const slowGate = enforce && elapsed >= 60_000
+    const slowGate = enforce && elapsed >= GATE_LIMIT_MS
     if (slowGate)
       console.log(`The gate took ${(elapsed / 1000).toFixed(1)}s. Reduce the work in the gate.`)
     console.log(budget.lines.join('\n'))
+    // Seen in every run, so that a loss of margin is noticed before the limit is reached.
+    if (enforce && !slowGate)
+      console.log(
+        `Margin: ${((GATE_LIMIT_MS - elapsed) / 1000).toFixed(1)}s left before the gate's ${GATE_LIMIT_MS / 1000}s limit.`,
+      )
     if (result.status !== 0) return failed('test')
     if (!budget.passed) return failed('test budget')
     console.log(`CHECK PASS (${(elapsed / 1000).toFixed(1)}s)`)

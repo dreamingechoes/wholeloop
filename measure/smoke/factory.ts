@@ -89,14 +89,7 @@ const WATCH_LIMIT_MS = 28 * 60_000
 export async function killWatch(fixture: Fixture, args: string[], interval: number) {
   const watch = spawn(
     process.execPath,
-    [
-      join(fixture.project, '..', 'wl.mjs'),
-      'factory',
-      '--watch',
-      '--interval',
-      String(interval),
-      ...args,
-    ],
+    [fixture.cli, 'factory', '--watch', '--interval', String(interval), ...args],
     { cwd: fixture.project, env: fixture.env, stdio: 'ignore' },
   )
   const exited = once(watch, 'exit')

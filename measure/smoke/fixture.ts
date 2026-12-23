@@ -1,14 +1,6 @@
 // Every smoke run owns its own checkout, bare origin and records, so merge can be scripted locally.
 import { execFileSync } from 'node:child_process'
-import {
-  cpSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
+import { cpSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
@@ -16,6 +8,7 @@ import { runTurn } from '../../src/shared/headless.js'
 import { findRun } from '../../src/state/runs.js'
 import { writeExecutable } from './executable.js'
 import type { StepModels } from './factory.js'
+import { firstPush, pushMain } from './origin.js'
 import type { SmokeClient } from './run.js'
 
 export const SLUG = 'collapse-repeated-spaces-in-titles'
@@ -32,24 +25,6 @@ interface PullRequest {
   baseRefName: string
 }
 
-/**
- * What a first push with `-u` leaves on both sides, without the processes that Git starts for it.
- * Every later push of the fixture is a real one.
- */
-function publish(project: string, origin: string) {
-  const own = join(project, '.git')
-  const config = readFileSync(join(own, 'config'), 'utf8')
-  cpSync(own, origin, { recursive: true })
-  rmSync(join(origin, 'index'))
-  writeFileSync(join(origin, 'config'), config.replace('bare = false', 'bare = true'))
-  writeFileSync(
-    join(own, 'config'),
-    `${config}[remote "origin"]\n\turl = ${origin}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n[branch "main"]\n\tremote = origin\n\tmerge = refs/heads/main\n`,
-  )
-  mkdirSync(join(own, 'refs/remotes/origin'), { recursive: true })
-  cpSync(join(own, 'refs/heads/main'), join(own, 'refs/remotes/origin/main'))
-}
-
 export function prepareFixture(
   repo: string,
   work: string,
@@ -57,12 +32,15 @@ export function prepareFixture(
   model?: string,
   compiledCli?: string,
   models?: StepModels,
+  /** A folder that this function prepared before with the same arguments, to copy it. */
+  prepared?: { folder: string; from: string },
 ) {
   const project = join(work, 'project')
   const store = join(work, 'store')
   const projects = join(work, 'projects')
   const bin = join(work, 'bin')
-  const cli = join(work, 'wl.mjs')
+  // The gate already built the exact CLI once. A live smoke still builds its own copy.
+  const cli = compiledCli ?? join(work, 'wl.mjs')
   const origin = join(work, 'origin.git')
   const pr = join(work, 'pull-request.json')
   const gitConfig = join(work, 'gitconfig')
@@ -104,21 +82,24 @@ export function prepareFixture(
   const wl = (...args: string[]) => sh(process.execPath, [cli, ...args])
   const git = (...args: string[]) => sh('git', args)
 
-  cpSync(join(repo, 'measure', 'fixture'), project, { recursive: true })
-  mkdirSync(bin)
-  mkdirSync(projects)
-  const repoRoot = realpathSync(project)
-  // These repositories live for one run, and every push would start Git's maintenance twice.
-  writeFileSync(
-    gitConfig,
-    '[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n[receive]\n\tautogc = false\n',
-  )
-  // The gate already built the exact CLI once. A live smoke still builds its own copy.
-  if (compiledCli) cpSync(compiledCli, cli)
-  else execFileSync(process.execPath, ['scripts/build.mjs', '--outfile', cli], { cwd: repo })
-  writeExecutable(
-    join(bin, 'wl'),
-    `#!/usr/bin/env node
+  if (prepared) {
+    // Sets what the client reads from the environment. The files it writes come from the copy.
+    configureClient(client, project, work, env, model, models)
+    copyPrepared(prepared, work)
+  } else {
+    cpSync(join(repo, 'measure', 'fixture'), project, { recursive: true })
+    mkdirSync(bin)
+    mkdirSync(projects)
+    // These repositories live for one run, and every push would start Git's maintenance twice.
+    writeFileSync(
+      gitConfig,
+      '[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n[receive]\n\tautogc = false\n',
+    )
+    if (!compiledCli)
+      execFileSync(process.execPath, ['scripts/build.mjs', '--outfile', cli], { cwd: repo })
+    writeExecutable(
+      join(bin, 'wl'),
+      `#!/usr/bin/env node
 const { appendFileSync, realpathSync } = require('node:fs')
 const { dirname, join, relative, isAbsolute, sep } = require('node:path')
 const work = dirname(dirname(process.argv[1]))
@@ -150,55 +131,61 @@ if (log) {
     appendFileSync(log, JSON.stringify({ args, code, message }) + '\\n')
   })
 }
-process.argv[1] = join(work, 'wl.mjs')
+process.argv[1] = ${JSON.stringify(cli)}
+// The gate starts one build of this command hundreds of times.
+if (${Boolean(compiledCli)} && process.env.WL_TEST_REPO_SEEDS)
+  require('node:module').enableCompileCache(join(process.env.WL_TEST_REPO_SEEDS, 'compiled'))
 import(require('node:url').pathToFileURL(process.argv[1]).href).catch((error) => {
   process.stderr.write(String(error) + '\\n')
   process.exitCode = 4
 })
 `,
-  )
-  writeExecutable(
-    join(bin, 'gh-slow'),
-    `#!/usr/bin/env node\n${readFileSync(join(repo, 'measure/smoke/gh.mjs'), 'utf8')}`,
-  )
-  writeExecutable(join(bin, 'gh'), readFileSync(join(repo, 'measure/smoke/gh-fast.sh'), 'utf8'))
+    )
+    writeExecutable(
+      join(bin, 'gh-slow'),
+      `#!/usr/bin/env node\n${readFileSync(join(repo, 'measure/smoke/gh.mjs'), 'utf8')}`,
+    )
+    writeExecutable(join(bin, 'gh'), readFileSync(join(repo, 'measure/smoke/gh-fast.sh'), 'utf8'))
 
-  git('init', '--quiet', '--template=', '--initial-branch=main')
-  configureClient(client, project, work, env, model, models)
-  // Only the isolated OpenCode configuration may receive the folder. For Claude Code the entry
-  // would go to the person's real settings, so the fixture's own project settings hold it.
-  execFileSync(
-    process.execPath,
-    [cli, 'install', client, '--scope', client === 'opencode' ? 'user' : 'project'],
-    {
-      cwd: project,
-      env: client === 'opencode' ? env : { ...env, WHOLELOOP_WORKSPACE: 'repository' },
-      stdio: 'pipe',
-    },
-  )
-  // Factory tests exercise queue and policy. The native smoke still detects the package script, and
-  // runs each new test without the change.
-  // The task list is served over HTTP, so a spec can check it against the running change (#411).
-  mkdirSync(join(project, '.wholeloop'), { recursive: true })
-  writeFileSync(
-    join(project, '.wholeloop', 'config.json'),
-    JSON.stringify({
-      ...(compiledCli
-        ? {
-            checks: [{ name: 'test', command: 'node titles.test.js' }],
-            'test-sensitivity': 'off',
-          }
-        : {}),
-      'app-start': 'node server.js',
-      'app-ready': '/health',
-    }),
-  )
-  git('add', '-A')
-  git('commit', '--quiet', '-m', 'chore: prepare the smoke fixture')
-  publish(project, origin)
+    git('init', '--quiet', '--template=', '--initial-branch=main')
+    configureClient(client, project, work, env, model, models)
+    // Only the isolated OpenCode configuration may receive the folder. For Claude Code the entry
+    // would go to the person's real settings, so the fixture's own project settings hold it.
+    execFileSync(
+      process.execPath,
+      [cli, 'install', client, '--scope', client === 'opencode' ? 'user' : 'project'],
+      {
+        cwd: project,
+        env: client === 'opencode' ? env : { ...env, WHOLELOOP_WORKSPACE: 'repository' },
+        stdio: 'pipe',
+      },
+    )
+    // Factory tests exercise queue and policy. The native smoke still detects the package script, and
+    // runs each new test without the change.
+    // The task list is served over HTTP, so a spec can check it against the running change (#411).
+    mkdirSync(join(project, '.wholeloop'), { recursive: true })
+    writeFileSync(
+      join(project, '.wholeloop', 'config.json'),
+      JSON.stringify({
+        ...(compiledCli
+          ? {
+              checks: [{ name: 'test', command: 'node titles.test.js' }],
+              'test-sensitivity': 'off',
+            }
+          : {}),
+        'app-start': 'node server.js',
+        'app-ready': '/health',
+      }),
+    )
+    git('add', '-A')
+    git('commit', '--quiet', '-m', 'chore: prepare the smoke fixture')
+    firstPush(project, origin)
+  }
+  const repoRoot = realpathSync(project)
 
   return {
     project,
+    cli,
     env,
     store,
     clientStore:
@@ -223,7 +210,7 @@ import(require('node:url').pathToFileURL(process.argv[1]).href).catch((error) =>
     saveSetup() {
       git('add', '-A')
       git('commit', '--quiet', '-m', 'chore: configure the initiative smoke fixture')
-      git('push', '--quiet', 'origin', 'main')
+      pushMain(project, origin)
     },
     status(slug = SLUG) {
       // The script needs the recorded phase, without repeating the conflict probes in wl status.
@@ -252,6 +239,19 @@ import(require('node:url').pathToFileURL(process.argv[1]).href).catch((error) =>
         }),
       )
     },
+  }
+}
+
+/** Copies a prepared folder, and names the new one in the three files that hold its address. */
+function copyPrepared({ folder, from }: { folder: string; from: string }, work: string) {
+  cpSync(folder, work, { recursive: true, verbatimSymlinks: true })
+  for (const name of [
+    'project/.git/config',
+    'opencode.json',
+    'opencode-config/skills/.wholeloop-install.json',
+  ]) {
+    const file = join(work, name)
+    writeFileSync(file, readFileSync(file, 'utf8').replaceAll(from, realpathSync(work)))
   }
 }
 

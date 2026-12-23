@@ -1,7 +1,7 @@
 // Criteria checked by app command through wl itself (#411): approval refuses them until the app is
 // declared, an attempt checks them against the running change, and the trial proves their need.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { withSetting } from '../../src/check/config.js'
 import { run } from '../../src/cli/run.js'
@@ -9,7 +9,7 @@ import { parseCriterion } from '../../src/plan/criteria.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
 import { PROBE, SERVER } from '../helpers/app.js'
-import { titleTests } from '../helpers/flow.js'
+import { fakeGh, titleTests } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 
@@ -56,7 +56,9 @@ function repository(config: Record<string, unknown> = {}) {
     'probe.mjs': PROBE,
   })
   const store = tempDir()
-  const io = () => memoryIo(repo, { ...process.env, WHOLELOOP_HOME: store })
+  // Detecting the settings asks whether gh is signed in, which must not reach the real one.
+  const PATH = `${fakeGh().bin}${delimiter}${process.env.PATH}`
+  const io = () => memoryIo(repo, { ...process.env, WHOLELOOP_HOME: store, PATH })
   return { repo, store, io }
 }
 

@@ -1,8 +1,9 @@
 // A build runs in its own worktree, so the person's checkout keeps its branch and its uncommitted
 // changes from the start of the build to its pull request (#157).
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { expect } from 'vitest'
+import { firstPush } from '../../measure/smoke/origin.js'
 import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
@@ -24,10 +25,7 @@ export async function prepareApproved(extra: Record<string, string> = {}) {
     ...extra,
   })
   const remote = join(tempDir('wl-remote-'), 'origin.git')
-  mkdirSync(remote)
-  sh(remote, 'git', ['init', '--quiet', '--template=', '--bare', '--initial-branch=main'])
-  sh(repo, 'git', ['remote', 'add', 'origin', remote])
-  sh(repo, 'git', ['push', '--quiet', '-u', 'origin', 'main'])
+  firstPush(repo, remote)
   const store = tempDir()
   const gh = fakeGh()
   const env = {

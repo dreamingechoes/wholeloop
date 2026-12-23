@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // Emits native records and uses the real CLI so the controller has to observe each recorded step.
 // Called as claude, it speaks that client's formats, so one fixture gives a run two clients.
-import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { appendFileSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { enableCompileCache } from 'node:module'
 import { basename, isAbsolute, join, relative } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { pathToFileURL } from 'node:url'
 
 const claude = basename(process.argv[1]) === 'claude'
 const argv = process.argv.slice(2)
@@ -25,6 +27,44 @@ const session = resumed ? argv[argv.indexOf(resume) + 1] : `fixture-${process.pi
 const env = {
   ...process.env,
   [claude ? 'CLAUDE_CODE_SESSION_ID' : 'OPENCODE_SESSION_ID']: session,
+}
+let commands = 0
+/**
+ * Runs one wl command and says how it ended. Where a test names the built CLI, it runs in this
+ * process: a second Node for each command took longer than the command. The smoke cases do not name
+ * it, so they keep a client that starts wl as a program, and so do the refusals below.
+ */
+async function call(...args) {
+  if (!env.WL_TEST_CLI) return spawnSync('wl', args, { env, encoding: 'utf8' })
+  const { argv: own, stdout, stderr } = process
+  const write = [stdout.write, stderr.write]
+  const written = { stdout: '', stderr: '' }
+  stdout.write = (text) => {
+    written.stdout += text
+    return true
+  }
+  stderr.write = (text) => {
+    written.stderr += text
+    return true
+  }
+  process.argv = [own[0], env.WL_TEST_CLI, ...args]
+  Object.assign(process.env, env)
+  commands += 1
+  if (env.WL_TEST_REPO_SEEDS) enableCompileCache(join(env.WL_TEST_REPO_SEEDS, 'compiled'))
+  try {
+    // Each address is a module of its own, so every command starts with nothing in memory.
+    await import(`${pathToFileURL(env.WL_TEST_CLI).href}?command=${commands}`)
+    return { status: process.exitCode, ...written }
+  } finally {
+    process.argv = own
+    process.exitCode = undefined
+    ;[stdout.write, stderr.write] = write
+  }
+}
+async function wl(...args) {
+  const { status, stdout, stderr } = await call(...args)
+  if (status !== 0) throw new Error(`wl ${args.join(' ')} exited ${status}: ${stderr}`)
+  return stdout
 }
 appendFileSync(
   env.WL_TEST_RUN_LOG,
@@ -156,8 +196,7 @@ if (looks.length && !(corrected && env.WL_TEST_RUN_LOOKS_ONCE)) {
   }
 }
 if (mode === 'permission' || mode === 'compound' || (mode === 'compound-once' && !corrected)) {
-  if (env.WL_TEST_RUN_BEFORE_DENIAL)
-    execFileSync('wl', JSON.parse(env.WL_TEST_RUN_BEFORE_DENIAL), { env })
+  if (env.WL_TEST_RUN_BEFORE_DENIAL) await wl(...JSON.parse(env.WL_TEST_RUN_BEFORE_DENIAL))
   // A file tool names its path, where the slug stands for the one in the instructions.
   const [tool, path] = env.WL_TEST_RUN_DENIED_FILE?.split(' ') ?? ['bash']
   const own = /\.wholeloop\/work\/([\w-]+)\/spec\.md/.exec(prompt)?.[1]
@@ -190,11 +229,7 @@ if (step === 'verify') {
   // The checker has nothing but its prompt, and records with the command that the prompt names.
   const own = /wl discover result ([\w-]+) <number>/.exec(prompt)?.[1]
   for (const args of JSON.parse(env.WL_TEST_CHECK ?? '[]')) {
-    const { status, stderr, stdout } = spawnSync(
-      'wl',
-      args.map((arg) => arg.replace('<slug>', own)),
-      { env, encoding: 'utf8' },
-    )
+    const { status, stderr, stdout } = await call(...args.map((arg) => arg.replace('<slug>', own)))
     appendFileSync(
       env.WL_TEST_RUN_LOG,
       `Check call ${args.join(' ')}: ${status} ${stderr}${stdout}\n`,
@@ -224,9 +259,8 @@ if (step === 'review') {
       await new Promise((resolve) => setTimeout(resolve, 60_000))
     }
   }
-  const call = (...args) => spawnSync('wl', args, { env, encoding: 'utf8' })
   for (const args of JSON.parse(env.WL_TEST_RUN_REVIEW_CALLS ?? '[]')) {
-    const { status, stderr, stdout } = call(...args.map((arg) => arg.replace('<id>', id)))
+    const { status, stderr, stdout } = await call(...args.map((arg) => arg.replace('<id>', id)))
     appendFileSync(
       env.WL_TEST_RUN_LOG,
       `Review call ${args.join(' ')}: ${status} ${stderr}${stdout}\n`,
@@ -238,8 +272,8 @@ if (step === 'review') {
     ? JSON.parse(env.WL_TEST_RUN_REVIEW ?? '[]')
     : []
   for (const { file, line, note } of rounds[round - 1] ?? [])
-    call('review', 'finding', id, '--file', file, '--line', String(line), '--note', note)
-  call('review', 'finish', id)
+    await call('review', 'finding', id, '--file', file, '--line', String(line), '--note', note)
+  await call('review', 'finish', id)
   process.exit(0)
 }
 if (mode === 'idle' || (mode === 'idle-once' && !corrected)) process.exit(0)
@@ -250,7 +284,6 @@ const hang = async (at) => {
   appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify({ hung: process.pid })}\n`)
   await new Promise((resolve) => setTimeout(resolve, 60_000))
 }
-const wl = (...args) => execFileSync('wl', args, { env, encoding: 'utf8' })
 // The turn's own record already names its work. Asking wl status would start one more process in
 // every turn, only for the fixture.
 const records = join(env.WHOLELOOP_HOME, 'runs', env.WHOLELOOP_HEADLESS, 'events.jsonl')
@@ -285,7 +318,7 @@ if (mode === 'refusal') {
     : env.WL_TEST_RUN_SPEC
   writeFileSync(spec, text)
   await hang('plan')
-  wl('plan', 'check', slug)
+  await wl('plan', 'check', slug)
   // A model can take the decision itself instead of asking.
   const hasty = mode === 'hasty'
   if (asks(run.tracker?.body) && !hasty)
@@ -301,7 +334,7 @@ if (mode === 'refusal') {
     (!asks(run.tracker.body) || hasty) &&
     (prompt.includes('--by policy') || mode === 'force-policy')
   )
-    wl('plan', 'approve', slug, '--by', 'policy')
+    await wl('plan', 'approve', slug, '--by', 'policy')
 } else if (step === 'plan' && resumed && asks(run.tracker?.body)) {
   // An answer to a question becomes part of the spec, so the client needs to edit it.
   const spec = join('.wholeloop', 'work', slug, 'spec.md')
@@ -312,18 +345,18 @@ if (mode === 'refusal') {
   // A model can write the answer into the criterion, and restore it once the check names it.
   const own = 'the text the person chose'
   writeFileSync(spec, mode?.startsWith('rewrite') ? answered.replace(own, '`Untitled`') : answered)
-  const checked = wl('plan', 'check', slug)
+  const checked = await wl('plan', 'check', slug)
   const kept = checked.split('\n').find((line) => line.startsWith('- [ ] ') && line.includes(own))
   if (mode === 'rewrite' && kept) {
     const text = readFileSync(spec, 'utf8')
     writeFileSync(spec, text.replace(/^- \[ \] .*`Untitled`.*$/m, kept))
-    wl('plan', 'check', slug)
+    await wl('plan', 'check', slug)
   }
-  wl('plan', 'approve', slug, '--by', 'policy')
+  await wl('plan', 'approve', slug, '--by', 'policy')
 } else if (step === 'plan' && resumed) {
   if (words !== 'I approve the spec as written.')
     throw new Error('Expected the person’s exact reply.')
-  wl('plan', 'approve', slug)
+  await wl('plan', 'approve', slug)
 } else if (step === 'build') {
   const path = join('.wholeloop', 'work', slug, 'spec.md')
   if (relative(process.cwd(), realpathSync(path)).startsWith('..'))
@@ -332,14 +365,14 @@ if (mode === 'refusal') {
   if (resumed) {
     if (words !== 'I approve the checked result.')
       throw new Error('Expected the person’s exact result approval.')
-    wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces')
+    await wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces')
     process.exit(0)
   }
   const reviewed = prompt.includes('Another model reviewed your commit')
   if (reviewed && env.WL_TEST_RUN_ANSWER) {
-    wl('build', 'answer', slug, '1', env.WL_TEST_RUN_ANSWER)
+    await wl('build', 'answer', slug, '1', env.WL_TEST_RUN_ANSWER)
     if (env.WL_TEST_RUN_ANSWER_COMMITS)
-      wl('build', 'commit', slug, '--message', 'fix(titles): keep the change')
+      await wl('build', 'commit', slug, '--message', 'fix(titles): keep the change')
     process.exit(0)
   }
   const defaultsEmpty = run.tracker?.id === '32'
@@ -369,8 +402,8 @@ if (mode === 'refusal') {
         : ''),
   )
   await hang('build')
-  wl('check', '--for', slug)
+  await wl('check', '--for', slug)
   if (run.approvals === 'spec-and-result') process.exit(0)
-  const told = wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces')
+  const told = await wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces')
   appendFileSync(env.WL_TEST_RUN_LOG, `Told: ${told}`)
 } else if (step === 'pull request') throw new Error('The pull request step needs no client.')
