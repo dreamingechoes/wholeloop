@@ -2,12 +2,13 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { withSetting } from '../../src/check/config.js'
+import { SETTING_KEYS, SETTING_MOMENTS, withSetting } from '../../src/check/config.js'
 import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
 import { fakeGh, SLUG, SPEC, titleTests } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
+import { person } from '../helpers/own-folder.js'
 import { run as sh, tempDir, tempRepo } from '../helpers/temp.js'
 
 describe('withSetting', () => {
@@ -53,28 +54,76 @@ describe('wl config set and show', () => {
     return { dir, io: () => memoryIo(dir, {}) }
   }
 
+  it('puts every setting under one moment', () => {
+    const listed = SETTING_MOMENTS.flatMap(({ keys }) => keys)
+    expect([...listed].sort()).toEqual([...SETTING_KEYS].sort())
+  })
+
+  it('says first what was changed and which layer sets it', async () => {
+    const who = person()
+    const dir = tempRepo()
+    await who.wl(dir, 'config', 'set', 'chain', 'off')
+    await who.wl(dir, 'config', 'set', 'limit', '5', '--shared')
+    await who.wl(dir, 'config', 'set', 'build-model', 'small', '--user')
+    await who.wl(dir, 'config', 'bind', 'tasks.queue', 'command', 'list')
+    const shown = await who.wl(dir, 'config', 'show')
+    expect(shown.split('\n').slice(0, 5)).toEqual([
+      'Changed',
+      '  limit        5  (.wholeloop/config.json)',
+      '  chain        off  (your settings for this repository)',
+      '  build-model  small  (your settings for every repository)',
+      `${SETTING_KEYS.length - 3} settings keep their default. wl config show --all lists them.`,
+    ])
+    expect(shown.split('\n').length).toBeLessThanOrEqual(20)
+    expect(shown).toContain('  tasks.queue: command · list')
+    expect(shown).not.toContain('unbound')
+    const every = await who.wl(dir, 'config', 'show', '--all')
+    expect(every).toContain('  limit              5  (.wholeloop/config.json)')
+    expect(every).toContain('  notify.person: unbound')
+  })
+
   it('shows defaults, then what the file sets', async () => {
     const { dir, io } = repo()
+    const rest = [
+      'Headless plan: claude with its default model (the default client).',
+      'Headless build: claude with its default model (the default client).',
+      'Setup for a new worktree: none.',
+      'Checks: detected from the project; declare them with wl config add-check.',
+    ]
     const before = io()
     expect(await run(['config', 'show'], before)).toBe(0)
+    const count = SETTING_KEYS.length
     expect(before.stdout.join('\n')).toBe(
       [
+        'Changed',
+        '  Nothing.',
+        `${count} settings keep their default. wl config show --all lists them.`,
+        '',
+        ...rest,
+      ].join('\n'),
+    )
+    const every = io()
+    expect(await run(['config', 'show', '--all'], every)).toBe(0)
+    expect(every.stdout.join('\n')).toBe(
+      [
         'Settings (.wholeloop/config.json):',
+        'Plan',
         '  approvals          spec-and-result  (default)',
         '  branch             {type}/{issue}-{slug}  (default)',
         '  verify             standard  (default)',
-        '  limit              3  (default)',
         '  research-budget    30000  (default)',
         '  plan-budget        10000  (default)',
         '  prd-budget         25000  (default)',
-        '  chain              on  (default)',
-        '  checkpoints        none  (default)',
-        '  site               unset  (default)',
-        '  preview-header     none  (default)',
         '  run-client         unset  (default)',
         '  run-model          unset  (default)',
         '  plan-client        unset  (default)',
         '  plan-model         unset  (default)',
+        '  verify-research    off  (default)',
+        '  spec-template      built-in  (default)',
+        '  prd-template       built-in  (default)',
+        'Build',
+        '  limit              3  (default)',
+        '  chain              on  (default)',
         '  build-client       unset  (default)',
         '  build-model        unset  (default)',
         '  build-easy-client  unset  (default)',
@@ -82,29 +131,29 @@ describe('wl config set and show', () => {
         '  build-hard-client  unset  (default)',
         '  build-hard-model   unset  (default)',
         '  escalate           on  (default)',
-        '  run-review         off  (default)',
-        '  review-client      unset  (default)',
-        '  review-model       unset  (default)',
-        '  verify-research    off  (default)',
         '  worktrees          on  (default)',
-        '  workspace          user  (default)',
-        '  spec-template      built-in  (default)',
-        '  prd-template       built-in  (default)',
-        '  pr-template        detect  (default)',
         '  attribution        drop  (default)',
         '  setup              detect  (default)',
         '  format             detect  (default)',
         '  worktree-links     none  (default)',
         '  test-paths         **/test/**,**/tests/**,**/__tests__/**,**/*.test.*,**/*.spec.*  (default)',
-        '  host               github  (default)',
         '  app-start          unset  (default)',
         '  app-ready          /  (default)',
         '  app-timeout        60  (default)',
         '  test-sensitivity   required  (default)',
-        'Headless plan: claude with its default model (the default client).',
-        'Headless build: claude with its default model (the default client).',
-        'Setup for a new worktree: none.',
-        'Checks: detected from the project; declare them with wl config add-check.',
+        'Review',
+        '  run-review         off  (default)',
+        '  review-client      unset  (default)',
+        '  review-model       unset  (default)',
+        '  pr-template        detect  (default)',
+        '  host               github  (default)',
+        'Release',
+        '  checkpoints        none  (default)',
+        '  site               unset  (default)',
+        '  preview-header     none  (default)',
+        'Where things live',
+        '  workspace          user  (default)',
+        ...rest,
         'Bindings:',
         '  prd.import: unbound',
         '  prd.publish: unbound',
@@ -117,7 +166,9 @@ describe('wl config set and show', () => {
     )
     const set = io()
     expect(await run(['config', 'set', 'approvals', 'spec'], set)).toBe(0)
-    expect(set.stdout.join('\n')).toContain(`  ${'approvals'.padEnd(17)}  spec\n`)
+    expect(set.stdout.join('\n')).toContain(
+      `Changed\n  approvals  spec  (.wholeloop/config.json)\n${count - 1} settings keep`,
+    )
     const json = io()
     expect(await run(['config', 'show', '--json'], json)).toBe(0)
     expect(JSON.parse(json.stdout.join('')).settings).toEqual([

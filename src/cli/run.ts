@@ -5,28 +5,30 @@ import { guardHeadless, recordHeadlessRefusal } from '../run/guard.js'
 import { withLocationEnv } from '../state/location.js'
 import { setEventSession } from '../state/store.js'
 import { VERSION } from '../version.js'
-import { COMMANDS, type Command } from './commands.js'
+import { COMMANDS, type Command, MOMENTS } from './commands.js'
 import { CliError, EXIT, formatError } from './errors.js'
 import type { Io } from './io.js'
 import { printJson } from './output.js'
 import { detectSession } from './session.js'
+import { wrapForm } from './wrap.js'
 
 export function helpText(): string {
-  const names = Object.keys(COMMANDS).sort()
-  const width = Math.max(8, ...names.map((name) => name.length))
-  const lines = [
+  const names = MOMENTS.flatMap(({ commands }) => commands)
+  const width = Math.max(...names.map((name) => name.length))
+  return [
     'wl: take an idea to a reviewed pull request with a coding agent.',
     '',
     'Usage: wl <command> [options]',
-    '',
-    'Commands:',
-    ...names.map((name) => `  ${name.padEnd(width)}  ${COMMANDS[name]?.summary ?? ''}`),
+    ...MOMENTS.flatMap(({ title, commands }) => [
+      '',
+      `${title}:`,
+      ...commands.map((name) => `  ${name.padEnd(width)}  ${COMMANDS[name]?.summary ?? ''}`),
+    ]),
     '',
     'Options:',
-    `  ${'--help'.padEnd(width)}  Show this help`,
+    `  ${'--help'.padEnd(width)}  Show this help, or the forms of one command after its name`,
     `  ${'--version'.padEnd(width)}  Show the version`,
-  ]
-  return lines.join('\n')
+  ].join('\n')
 }
 
 export function commandHelp(name: string, command: Command): string {
@@ -34,7 +36,7 @@ export function commandHelp(name: string, command: Command): string {
     `wl ${name}: ${command.summary}`,
     '',
     'Usage:',
-    ...command.usage.map((form) => `  ${form}`),
+    ...command.usage.flatMap((form) => wrapForm(form)),
   ].join('\n')
 }
 

@@ -80,7 +80,7 @@ function named(positionals: string[], usage: string) {
 }
 
 export const maintainCommand: Command = {
-  summary: 'See the maintenance that the routines propose, and start or dismiss it',
+  summary: 'See the maintenance that routines propose, and start or dismiss it',
   usage: [LIST, SHOW, START, DISMISS],
   async run(args, io) {
     const place = { root: requireRoot(io.cwd), store: storeRoot(io.env) }

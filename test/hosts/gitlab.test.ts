@@ -186,7 +186,7 @@ it.each([
       hostSignedIn: signedIn,
     })
     const human = io()
-    await run(['doctor'], human)
+    await run(['doctor', '--all'], human)
     expect(human.stdout.join('\n').split('\n')).toContain(
       `Code host: ${id} (${source}), CLI ${signedIn ? 'signed in' : 'not signed in'}.`,
     )

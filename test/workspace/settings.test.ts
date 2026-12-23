@@ -58,7 +58,9 @@ describe('wl config set', () => {
     const repo = tempRepo()
     await who.wl(repo, 'config', 'add-check', 'test', 'true')
     const shown = await who.wl(repo, 'config', 'bind', 'notify.person', 'command', 'cat')
-    expect(shown).toContain('Settings (your settings for this repository):')
+    expect(await who.wl(repo, 'config', 'show', '--all')).toContain(
+      'Settings (your settings for this repository):',
+    )
     expect(shown).toContain('  test: true')
     expect(shown).toContain('  notify.person: command · cat')
     expect(existsSync(join(repo, '.wholeloop'))).toBe(false)

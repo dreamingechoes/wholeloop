@@ -477,6 +477,55 @@ export const SETTINGS = {
 export type SettingKey = keyof typeof SETTINGS
 export const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[]
 
+/** The settings under the moment when each one matters, for wl config show --all (#487). */
+export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKey[] }[] = [
+  {
+    title: 'Plan',
+    keys: [
+      'approvals',
+      'branch',
+      'verify',
+      'research-budget',
+      'plan-budget',
+      'prd-budget',
+      'verify-research',
+      'spec-template',
+      'prd-template',
+      'run-client',
+      'run-model',
+      'plan-client',
+      'plan-model',
+    ],
+  },
+  {
+    title: 'Build',
+    keys: [
+      'chain',
+      'limit',
+      'build-client',
+      'build-model',
+      'build-easy-client',
+      'build-easy-model',
+      'build-hard-client',
+      'build-hard-model',
+      'escalate',
+      'worktrees',
+      'worktree-links',
+      'setup',
+      'format',
+      'test-paths',
+      'test-sensitivity',
+      'app-start',
+      'app-ready',
+      'app-timeout',
+      'attribution',
+    ],
+  },
+  { title: 'Review', keys: ['run-review', 'review-client', 'review-model', 'pr-template', 'host'] },
+  { title: 'Release', keys: ['site', 'preview-header', 'checkpoints'] },
+  { title: 'Where things live', keys: ['workspace'] },
+]
+
 /** The config with one setting changed, or the reason it cannot be. Pure. */
 export function withSetting(
   config: Config | null,

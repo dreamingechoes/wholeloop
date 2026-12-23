@@ -332,7 +332,7 @@ function finish(args: string[], io: Io): number {
 }
 
 export const discoverCommand: Command = {
-  summary: 'Research a question into a sourced brief, within a measured token budget',
+  summary: 'Research a question into a sourced brief, within a token budget',
   usage: [START_USAGE, CHECK_USAGE, FINISH_USAGE, VERIFY_USAGE, RESULT_USAGE],
   async run(args, io) {
     const [sub, ...rest] = args

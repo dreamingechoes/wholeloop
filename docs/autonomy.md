@@ -125,7 +125,7 @@ client or a model decides:
 
 At each level the repository's settings come before yours. A model is used only with the client it
 was chosen for: when a step changes the client and names no model, it uses the default of that
-client. `wl config show` and `wl doctor` tell what each step would use and which setting decides it.
+client. `wl config show` and `wl doctor --all` tell what each step would use and which setting decides it.
 
 A run keeps the choice it started with, so changing a setting does not affect work in progress. Use
 `wl run <slug> --model <id>` to change it for a stopped run. An answer goes back to the client and

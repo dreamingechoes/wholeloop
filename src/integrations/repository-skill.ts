@@ -101,7 +101,7 @@ export function preparationLines(scope: Scope, handoff: SkillHandoff): string[] 
 }
 
 export const prepareCommand: Command = {
-  summary: 'Hand preparation to a bound repository skill and record its local draft',
+  summary: 'Hand preparation to a repository skill and record its local draft',
   usage: [USAGE],
   async run(args, io) {
     const {

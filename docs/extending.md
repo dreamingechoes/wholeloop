@@ -268,8 +268,8 @@ draft needs another record, and delivery remains the person's step.
 ## Connecting project tools
 
 Run `wl config detect` to see recipes that match configured MCP servers, installed commands or
-dependencies in the project's package, Ruby, Python and Go manifests. `wl doctor` ends with
-the same suggestions for unbound points. Review the recipe, then run its apply command.
+dependencies in the project's package, Ruby, Python and Go manifests. `wl doctor` says
+how many fit, and `wl doctor --all` ends with the same suggestions for unbound points. Review the recipe, then run its apply command.
 
 ```sh
 wl config apply http-page-weight
@@ -821,5 +821,5 @@ printf '%s\n' 'Cannot reach the build host or enter the worktree.' > "$WHOLELOOP
 exit 1
 ```
 
-Run `wl config apply example-remote` to opt in. `wl doctor` shows the effective binding and
-its source. Check records and pull request verification name where the checks actually ran.
+Run `wl config apply example-remote` to opt in. `wl doctor --all` shows the effective binding
+and its source. Check records and pull request verification name where the checks actually ran.
