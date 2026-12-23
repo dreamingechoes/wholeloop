@@ -962,6 +962,8 @@ export const outputSchemas = {
           'done',
         ),
         replaced: optional(literal(true)),
+        /** An initiative that waits only for the person's decision on its outcome. */
+        decisionDue: optional(literal(true)),
         /** No longer set, because wl status asks nothing of the code host. wl next names a conflict. */
         conflicting: optional(literal(true)),
         /** What the run needs from the person, and since when. */

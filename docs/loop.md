@@ -204,7 +204,10 @@ for the current session, or for the only client installed when you run them from
    decisions. If every action is held elsewhere, it leads with the first of those actions. The
    person can still choose its command; `Follow it now.` only applies to this session's work. The
    rollout, checkpoints and decision of an approved initiative belong to no session, so every one
-   offers them. An initiative whose slices are all merged or dropped shows as `done` in `wl status`.
+   offers them. Without checkpoints, the decision is offered once the rollout is complete, or once the
+   slices are merged when the initiative has a Success section and no flag. Until it is taken, `wl status`
+   lists it under what waits for you. Otherwise, an initiative whose slices are all merged or dropped
+   shows as `done`.
 
    `wl status` answers what needs you. It groups the work of the repository: waiting for your answer
    or decision, stopped by a refusal, a limit or an error, working now, ready for you to review, and

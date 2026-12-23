@@ -11,6 +11,7 @@ import { detectSession } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { hostFor } from '../hosts/index.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
+import { initiativeDecisionDue, successIn } from '../learn/decision-due.js'
 import { planAfter } from '../learn/follow-up.js'
 import {
   initiativeComplete,
@@ -19,7 +20,6 @@ import {
   sliceRuns,
   waitingFor,
 } from '../plan/initiative.js'
-import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { conflictingRuns } from '../pr/conflicts.js'
 import { rolloutLine } from '../rollout/state.js'
 import type { ClientSession } from './events.js'
@@ -27,7 +27,6 @@ import { storeRoot } from './location.js'
 import type { RunState } from './project.js'
 import { listRuns } from './runs.js'
 import { REHEARSAL_GAPS } from './status.js'
-import { readRunFile } from './store.js'
 
 const USAGE = 'wl next [--json]'
 
@@ -229,7 +228,7 @@ const oldest = (a: RunState, b: RunState) => a.updatedAt.localeCompare(b.updated
 
 /**
  * The next action, from the runs of one repository. `hasSuccess` says whether a run's approved
- * spec has a Success section, which only the stored spec can tell.
+ * document has a Success section, which only the store can tell.
  */
 export function nextAction(
   runs: readonly RunState[],
@@ -377,20 +376,22 @@ export function nextAction(
       actions: sorted
         .filter(
           (run) =>
+            initiativeDecisionDue(run, runs, hasSuccess) ||
             // A scope closes with a decision even when nothing else asks for one.
-            (run.scopeOf
+            ((run.scopeOf
               ? initiativeComplete(run, runs) && !run.learned
               : run.phase === 'released' && hasSuccess(run)) &&
-            !run.checkpoints &&
-            (!run.rollout || run.rollout.due === 'complete'),
+              !run.checkpoints &&
+              (!run.rollout || run.rollout.due === 'complete')),
         )
         .map((run) =>
           forRun(run, current, {
             kind: 'learn',
             slug: run.slug,
-            text: run.scopeOf
-              ? `${run.slug} is released, and waits for the person's decision.`
-              : `${run.slug} is released, and its Success checks are waiting for the person's decision.`,
+            text:
+              run.kind === 'initiative'
+                ? `${run.slug} is released, and waits for the person's decision.`
+                : `${run.slug} is released, and its Success checks are waiting for the person's decision.`,
             ...invoke('wl-learn', run.slug),
             ready: false,
             ...scoped(run),
@@ -504,15 +505,11 @@ export function nextForRepository(
   env: NodeJS.ProcessEnv,
   askPrs = false,
 ): Next {
-  const hasSuccess = (run: RunState) => {
-    const success = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '').sections.get(SUCCESS)
-    return Boolean(success?.trim())
-  }
   const runs = addCheckpointProgress(store, listRuns(store, { repo: root }))
   const conflicting = askPrs ? conflictingRuns(root, env, runs) : new Set<string>()
   return nextAction(
     runs,
-    hasSuccess,
+    successIn(store),
     detectSession(env),
     skillInvoker(env, root),
     (run) => conflicting.has(run.id),

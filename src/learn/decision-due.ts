@@ -1,0 +1,34 @@
+// An initiative without checkpoints has no date to ask for its last decision, so what is left to
+// decide is read from its own record (#462). wl next and wl status share it, to say the same.
+import { initiativeComplete, sliceRuns } from '../plan/initiative.js'
+import { parseSpec, SUCCESS } from '../plan/spec.js'
+import type { RunState } from '../state/project.js'
+import { readRunFile } from '../state/store.js'
+
+/** Whether the approved document of a run has a Success section, which only the store can tell. */
+export const successIn = (store: string) => (run: RunState) => {
+  const name = run.kind === 'initiative' ? 'initiative.md' : 'spec.md'
+  return Boolean(
+    parseSpec(readRunFile(store, run.id, name) ?? '')
+      .sections.get(SUCCESS)
+      ?.trim(),
+  )
+}
+
+/**
+ * Scopes take their own decisions, and checkpoints ask for theirs when they are due. With neither
+ * a rollout nor a Success section nothing was measured, so there is nothing to decide.
+ */
+export const initiativeDecisionDue = (
+  run: RunState,
+  runs: readonly RunState[],
+  hasSuccess: (run: RunState) => boolean,
+): boolean =>
+  !run.scopes &&
+  !run.scopeOf &&
+  !run.learned &&
+  !run.checkpoints &&
+  initiativeComplete(run, runs) &&
+  // With every slice dropped, nothing was released.
+  sliceRuns(run, runs).some(({ run }) => run?.merge) &&
+  (run.rollout ? run.rollout.due === 'complete' : hasSuccess(run))
