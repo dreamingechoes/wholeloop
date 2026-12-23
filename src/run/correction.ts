@@ -140,11 +140,8 @@ const within = (folder: string, path: string) => {
   return inside !== '..' && !inside.startsWith(`..${sep}`) && !isAbsolute(inside)
 }
 
-/** Whether a refused read named a file of the main checkout, which the step has in its own. */
-export function strayRead(path: string, { root, work }: { root: string; work: string }): boolean {
-  const target = resolve(work, path)
-  return within(root, target) && !within(work, target)
-}
+/** Whether a refused read or search was outside the step's own checkout, which has all it needs. */
+export const strayRead = (path: string, work: string) => !within(work, resolve(work, path))
 
 /**
  * A review has a rule of its own for the app, whose checks already ran, and for saying what it found

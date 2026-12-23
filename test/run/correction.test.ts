@@ -263,14 +263,14 @@ it.each([
   ['../../work/tidy/spec.md', true],
   ['../other/titles.js', true],
   ['/project', true],
+  ['/project-two/titles.js', true],
+  ['/elsewhere/titles.js', true],
+  ['../../../../elsewhere', true],
   ['titles.js', false],
   ['/project/.wholeloop/worktrees/tidy/titles.js', false],
-  ['/project-two/titles.js', false],
-  ['/elsewhere/titles.js', false],
-  ['../../../../elsewhere', false],
-])('knows whether %s is a file of the main checkout', (path, stray) => {
-  const place = { root: '/project', work: '/project/.wholeloop/worktrees/tidy' }
-  expect(strayRead(path, place)).toBe(stray)
+  ['.', false],
+])('knows whether %s is outside the checkout of the step', (path, stray) => {
+  expect(strayRead(path, '/project/.wholeloop/worktrees/tidy')).toBe(stray)
 })
 
 const built = ['policy', 'grant', '--points', 'spec', '--until', 'built', '--hours', '0.1']
@@ -307,9 +307,10 @@ it('explains a read of the main checkout once in each step, and the step goes on
 it.each([
   ['compound', 'read <root>/titles.js', 2, 'a second command after one correction: read titles.js'],
   ['compound', 'edit <root>/titles.js', 1, 'client refused edit titles.js'],
-  ['compound', 'read /etc/hosts', 1, 'client refused read '],
-  // The file tool of the same name is not the shell command.
-  ['compound', 'grep /etc', 1, 'client refused grep '],
+  ['compound', 'read /etc/hosts', 2, 'a second command after one correction: read '],
+  ['compound', 'grep /etc', 2, 'a second command after one correction: grep '],
+  // What is refused inside the checkout is closed on purpose, and another turn would not open it.
+  ['compound', 'read .env', 1, 'client refused read .env'],
 ])(
   'stops a %s turn refused on %s after %i turn(s) of files',
   async (mode, file, count, message) => {

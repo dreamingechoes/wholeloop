@@ -1,6 +1,12 @@
 // Factory status and reports share the recorded queue, stop and cost shapes.
 
-import { headlessInterruption, headlessStop, modelCost, refusedLooks } from './headless.js'
+import {
+  headlessInterruption,
+  headlessStop,
+  modelCost,
+  refusedLooks,
+  refusedReads,
+} from './headless.js'
 import { maintenanceRun } from './maintenance.js'
 import { policyRecord, trackerItem } from './policy.js'
 import { reviewSummary } from './review.js'
@@ -92,6 +98,7 @@ export const factoryReport = object({
       cost: factoryCost,
       /** In all the turns of the item. */
       looks: optional(refusedLooks),
+      reads: optional(refusedReads),
       /** What the review by another model left for the person. */
       review: optional(reviewSummary),
       comment: optional(oneOf('attempted', 'sent', 'unconfirmed')),

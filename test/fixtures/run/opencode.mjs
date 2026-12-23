@@ -174,6 +174,25 @@ CREATE TABLE IF NOT EXISTS session_message (
     ).unref()
   console.log(JSON.stringify({ type: 'step_finish', sessionID: session }))
 }
+// What is refused once the work of the turn is done: "$ <command>", or a file tool with its path.
+const after = JSON.parse(env.WL_TEST_RUN_AFTER ?? '[]').map((text) => {
+  const [tool, ...rest] = text.split(' ')
+  return tool === '$'
+    ? { tool: 'bash', input: { command: rest.join(' ') } }
+    : { tool, input: { path: rest.join(' ') } }
+})
+if (after.length)
+  process.on('exit', () => {
+    if (claude) {
+      const denials = after.map(({ tool, input }) => ({ tool_name: tool, tool_input: input }))
+      const result = { type: 'result', session_id: session, permission_denials: denials }
+      console.log(JSON.stringify(result))
+    } else
+      for (const { tool, input } of after) {
+        const part = { tool, state: { status: 'error', error: 'Permission denied', input } }
+        console.log(JSON.stringify({ type: 'tool_use', sessionID: session, part }))
+      }
+  })
 // Refused looks around, after which the client goes on with its work.
 const looks = JSON.parse(env.WL_TEST_RUN_LOOKS ?? '[]')
 const corrected = prompt.includes('Run each wl command on its own.')

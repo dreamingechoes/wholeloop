@@ -63,7 +63,13 @@ import(require('node:url').pathToFileURL(${JSON.stringify(cli)}).href).catch(err
     const result = JSON.parse(io.stdout.join(''))
     return { code, result, err: io.stderr.join('\n') }
   }
-  return { root, remote, store, log, gh, invoke, environment }
+  /** What a person reads, instead of the JSON. */
+  const text = async (args: string[]) => {
+    const io = memoryIo(root, environment())
+    await run(args, io)
+    return io.stdout.join('\n')
+  }
+  return { root, remote, store, log, gh, invoke, text, environment }
 }
 
 const reuse = (approvals: string) =>

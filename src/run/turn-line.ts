@@ -1,5 +1,5 @@
 // How a finished turn reads. The report of a run, the factory report and wl log tell it the same way.
-import type { headlessTurn, refusedLooks } from '../contracts/headless.js'
+import type { headlessTurn, refusedLooks, refusedReads } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { choiceName } from './choice.js'
 
@@ -21,6 +21,9 @@ export function looksLine({
   return `${parts.join(', ').replace(/, (?=[^,]*$)/, ' and ')}, first ${first}.`
 }
 
+export const readsLine = ({ count, first }: Value<typeof refusedReads>) =>
+  `The client refused ${count} ${count === 1 ? 'read or search' : 'reads or searches'}, first ${first}, and the run went on.`
+
 export const turnName = (
   turn: Pick<Value<typeof headlessTurn>, 'step' | 'review' | 'corrected' | 'interrupted'>,
 ) =>
@@ -35,5 +38,5 @@ export function turnLine(turn: Value<typeof headlessTurn>) {
   const allowance = turn.allowance
     ? ', all it was allowed, because the client recorded no usage'
     : ''
-  return `${turnName(turn)}: ${recorded} (${client}${turn.seconds}s, ${turn.tokens ?? 'unknown'} output tokens${allowance}).${turn.denied ? ` The client refused ${turn.denied}.` : ''}${turn.looks ? ` ${looksLine(turn.looks)}` : ''}`
+  return `${turnName(turn)}: ${recorded} (${client}${turn.seconds}s, ${turn.tokens ?? 'unknown'} output tokens${allowance}).${turn.denied ? ` The client refused ${turn.denied}.` : ''}${turn.looks ? ` ${looksLine(turn.looks)}` : ''}${turn.reads ? ` ${readsLine(turn.reads)}` : ''}`
 }

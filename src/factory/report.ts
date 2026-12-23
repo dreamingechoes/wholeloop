@@ -9,7 +9,7 @@ import { policySummary, projectCosts } from '../policy/policy.js'
 import { endpoint } from '../run/command.js'
 import { interruptionLine, withInterruption } from '../run/interruption.js'
 import { reviewLines, reviewSummaryOf } from '../run/review.js'
-import { looksLine } from '../run/turn-line.js'
+import { looksLine, readsLine } from '../run/turn-line.js'
 import { factoryStanding } from '../state/factory.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
@@ -42,6 +42,13 @@ function looksIn(turns: NonNullable<RunState['headless']>['turns']) {
   }
 }
 
+function readsIn(turns: NonNullable<RunState['headless']>['turns']) {
+  const reads = turns.flatMap(({ reads }) => reads ?? [])
+  if (!reads[0]) return {}
+  const count = reads.reduce((sum, { count }) => sum + count, 0)
+  return { reads: { count, first: reads[0].first } }
+}
+
 export function factoryReportFor(
   root: string,
   store: string,
@@ -69,6 +76,7 @@ export function factoryReportFor(
           ...(interrupted ? { interrupted } : {}),
           cost: { tokens: output, seconds, ...spentOn(run.headless?.turns ?? []) },
           ...looksIn(run.headless?.turns ?? []),
+          ...readsIn(run.headless?.turns ?? []),
           ...reviewIn(run),
           ...(run.trackerComment ? { comment: run.trackerComment } : {}),
           ...(run.maintenance ? { maintenance: run.maintenance } : {}),
@@ -112,6 +120,7 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
           : []),
         ...(item.cost.models ? [`  ${modelLine(item.cost.models)}`] : []),
         ...(item.looks ? [`  ${looksLine(item.looks)}`] : []),
+        ...(item.reads ? [`  ${readsLine(item.reads)}`] : []),
         ...(item.review ? reviewLines(item.review).map((line) => `  ${line}`) : []),
         ...(item.requeuedFrom ? [`  Requeued from: ${item.requeuedFrom.slug}`] : []),
         ...(item.interrupted

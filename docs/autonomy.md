@@ -80,7 +80,9 @@ happens next depends on what was refused:
 | A project check in a build, after which the model ends its turn without having run `wl check` | One more turn, which names `wl check --for <slug>` |
 | A start of the app in a build, after which the model ends its turn without a commit | One more turn, which names `wl check --for <slug>` |
 | A commit in a build, after which the model ends its turn without a commit of `wl` | One more turn, which names `wl check --for <slug>`, or `wl build finish <slug>` when those files already passed |
-| Any other chain around a `wl` command, or a read of a file in the main checkout | One more turn, which repeats the instructions with the rule |
+| Any other chain around a `wl` command | One more turn, which repeats the instructions with the rule |
+| A read or a search of files outside the checkout of the step, before the step has its result | One more turn, which repeats the instructions with the rule |
+| Any read or search of files, once the step has its result | The run goes on, and the report, `wl log` and `wl status` name it |
 | Anything else, such as `git push`, `git reset`, a commit with `--amend` or `--no-verify`, a command that only begins like a check, any other server, a start chained with `curl` or `kill`, an edit outside the allowed paths, or a look that writes to a file or runs something, as `git grep -O` does | The run stops for you |
 
 A refused command never runs, and the client's permissions stay the same. Only `wl check` records a

@@ -293,6 +293,13 @@ function policyNote(run: StatusRun): string[] {
   )
 }
 
+/** What a headless run went on after, until its work is merged. */
+function readsNote({ phase, headless }: StatusRun): string[] {
+  if (!['approved', 'building', 'committed', 'in review'].includes(phase)) return []
+  const first = headless?.turns.find(({ reads }) => reads)?.reads?.first
+  return first ? [`went on after the client refused ${first}`] : []
+}
+
 /** One line for each run, under what it needs from the person. */
 export function formatRuns(
   runs: StatusRun[],
@@ -336,6 +343,7 @@ export function formatRuns(
       ...(run.maintenance ? [`maintenance ${run.maintenance.routine}`] : []),
       ...attentionNotes(attention, now),
       ...policyNote(run),
+      ...readsNote(run),
     ].join(', ')
     return `${name.padEnd(width)}  ${run.phase.padEnd(phaseWidth)}  ${where}${merged}${unheardNote(run)}${run.sessionReason ? ` (${run.sessionReason})` : ''} (${notes})`
   }
