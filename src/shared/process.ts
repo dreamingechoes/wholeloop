@@ -1,6 +1,7 @@
 // Runs a shell command in its own process group with a timeout, so a check that hangs or leaves
 // children behind is stopped completely. Output is kept to a bounded tail.
 import { spawn } from 'node:child_process'
+import { endWithWl, interrupted } from './interrupt.js'
 
 export interface CommandResult {
   exitCode: number | null
@@ -25,6 +26,14 @@ export interface CommandOptions {
 
 export function runCommand(command: string, options: CommandOptions): Promise<CommandResult> {
   const { cwd, env, timeoutMs, killGraceMs = 5000, maxBytes = 2 * 1024 * 1024 } = options
+  if (interrupted())
+    return Promise.resolve({
+      exitCode: null,
+      output: '',
+      timedOut: false,
+      truncated: false,
+      durationMs: 0,
+    })
   const started = performance.now()
   return new Promise((resolve) => {
     const child = spawn('sh', ['-c', command], {
@@ -69,6 +78,10 @@ export function runCommand(command: string, options: CommandOptions): Promise<Co
       signalGroup('SIGTERM')
       killTimer ??= setTimeout(() => signalGroup('SIGKILL'), killGraceMs)
     }
+    const letGo = () => {
+      child.stdout.destroy()
+      child.stderr.destroy()
+    }
     const timer = setTimeout(() => {
       timedOut = true
       end()
@@ -76,12 +89,25 @@ export function runCommand(command: string, options: CommandOptions): Promise<Co
     options.signal?.addEventListener('abort', end, { once: true })
     if (options.signal?.aborted) end()
 
+    const ended = endWithWl({
+      end() {
+        end()
+        // Without a reader, what left the group with the output still open cannot keep wl waiting.
+        setTimeout(letGo, killGraceMs).unref()
+      },
+      kill() {
+        signalGroup('SIGKILL')
+        letGo()
+      },
+    })
+
     child.on('close', (code) => {
       clearTimeout(timer)
       if (killTimer) clearTimeout(killTimer)
       options.signal?.removeEventListener('abort', end)
       // Children that outlived the shell still belong to the group; end them too.
       if (killTimer) signalGroup('SIGKILL')
+      ended()
       resolve({
         exitCode: timedOut ? null : code,
         output: Buffer.concat(chunks).toString('utf8'),

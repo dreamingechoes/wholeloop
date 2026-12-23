@@ -3,6 +3,7 @@
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
 import type { AppSettings } from '../check/config.js'
+import { endWithWl, interrupted } from '../shared/interrupt.js'
 
 export interface RunningApp {
   url: string
@@ -55,6 +56,7 @@ export async function startApp(
 ): Promise<AppStart> {
   const port = await freePort()
   const url = `http://127.0.0.1:${port}`
+  if (interrupted()) return { reason: 'wl was interrupted', output: '' }
   const child = spawn('sh', ['-c', settings.start], {
     cwd: options.cwd,
     env: { ...options.env, PORT: String(port), HOST: '127.0.0.1', WHOLELOOP_APP_URL: url },
@@ -98,7 +100,9 @@ export async function startApp(
       await exited
       child.stdout.destroy()
       child.stderr.destroy()
+      ended()
     })())
+  const ended = endWithWl({ end: () => void stop(), kill: () => signalGroup('SIGKILL') })
   const output = () => Buffer.concat(chunks).toString('utf8')
   const failed = async (reason: string): Promise<AppStart> => {
     await stop()
