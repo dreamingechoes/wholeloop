@@ -26,6 +26,15 @@ export const ask = (message: string): never => {
   throw new CliError(message, EXIT.refused, 'ask the person to decide, or to change the policy.')
 }
 
+/** Approving a plan and showing it to a team are two decisions, and the second is never delegated. */
+export const personPublishes = (): never => {
+  throw new CliError(
+    'Only the person decides to publish a plan. A policy or a headless turn cannot.',
+    EXIT.refused,
+    'ask the person to run wl plan publish <initiative> in a session of their own.',
+  )
+}
+
 export function storedPolicy(store: string, root: string): Policy | null {
   const value = readRepositoryState(store, 'policy', root)
   return matches(policyGrant, value) && (value as Policy).root === root ? (value as Policy) : null

@@ -7,7 +7,14 @@ import { detectSession, resolveSession } from '../cli/session.js'
 import type { headlessStep } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { checkoutPath, linkedSpec, specPath } from '../plan/workspace.js'
-import { activePolicy, applyBudget, ask, HEADLESS, type Policy } from '../policy/policy.js'
+import {
+  activePolicy,
+  applyBudget,
+  ask,
+  HEADLESS,
+  type Policy,
+  personPublishes,
+} from '../policy/policy.js'
 import { ancestorNames } from '../shared/ancestry.js'
 import { repositoryRoots } from '../shared/git.js'
 import { personSpoke } from '../shared/heard.js'
@@ -110,6 +117,7 @@ export function guardHeadless(command: string, args: string[], io: Io) {
   )
     return ask('A command in this run was refused. Stop the turn.')
   if (inspect.has(command) || (command === 'policy' && sub === 'show')) return
+  if (command === 'plan' && sub === 'publish') return personPublishes()
   const plan =
     step === 'plan' &&
     command === 'plan' &&

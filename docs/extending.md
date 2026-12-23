@@ -51,6 +51,29 @@ comment text from stdin, and can send it only under an explicit comment grant.
 when the person chooses them. See the [factory guide](autonomy.md#take-work-from-a-tracker).
 Experiments with tracker recipes use a fixture CLI and a fixture queue.
 
+## Publish slices to another tracker
+
+`wl plan publish <initiative>` creates a milestone and its issues on the code host. Bind
+`tasks.track` to send the slices to another tracker instead:
+
+```text
+wl config bind tasks.track command "./scripts/track-task"
+```
+
+`wl` runs the command once for each slice, after the person approved the preview:
+
+- `WHOLELOOP_TASK_FILE` is a Markdown file whose first line is the title.
+- `WHOLELOOP_TASK_KEY` is the same in every attempt. Use it to find an item that already exists,
+  because a retry or a changed slice runs the command again with the same key.
+- The last line that the command prints must be the link of the item. A command that fails or prints
+  no link is not recorded, and the next run repeats it.
+
+There is no milestone in this case, and `wl` cannot see what the team edited there. A command that
+creates issues in the same repository can print their links, and then a slice closes its issue.
+
+With a client tool, a repository skill or a person as the channel, `wl` writes the files, prints where
+they are and records them as prepared, not as created.
+
 ## Walk through an exposure recipe
 
 The [Flipper exposure recipe](../recipes/flipper-exposure/recipe.json) detects the dependency in
@@ -265,7 +288,7 @@ to change an effective binding for yourself. `wl config show` lists the effectiv
 | `flag.<name>` | A reader for exposure and, when available, the team's way to prepare a change |
 | `comms.<audience>` | Where the team prepares a message for that audience |
 | `prd.import`, `prd.publish` | Where a document is read or prepared for publication |
-| `tasks.track` | Where slices are created and followed |
+| `tasks.track` | Where [slices are created](#publish-slices-to-another-tracker) and followed |
 | `notify.person` | A command that tells the person about a [parked run](#tell-the-person-about-a-parked-run) |
 
 A `command` names a read command, `person` names its source or handoff, `client-tool` names a

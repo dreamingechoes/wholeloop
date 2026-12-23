@@ -31,6 +31,7 @@ import {
   reviewedTree,
 } from '../policy/decision.js'
 import { activePolicy, ask, HEADLESS } from '../policy/policy.js'
+import { publishedReference } from '../publication/reference.js'
 import { launchForPr, type ReleaseLaunch, readLaunch } from '../release/launch.js'
 import { repositoryFile } from '../rules/files.js'
 import { rulesFor, rulesLines, rulesPayload } from '../rules/inventory.js'
@@ -110,7 +111,9 @@ function buildBody(
     spec,
     specText,
     run: build,
-    trackerReference: trackerReference(root, env, run.tracker),
+    trackerReference:
+      trackerReference(root, env, run.tracker) ??
+      (run.partOf ? publishedReference(run, listRuns(store, { repo: root })) : undefined),
     beforeChange,
     launch,
     files,

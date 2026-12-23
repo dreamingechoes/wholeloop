@@ -7,6 +7,7 @@ import { repositoryEntries } from '../rules/files.js'
 import { remoteUrl } from '../shared/git.js'
 import { shellWord } from '../shared/shell.js'
 import { webUrl } from '../shared/web-url.js'
+import { githubPlan } from './github-plan.js'
 import {
   type ChangeSummary,
   type ChangeView,
@@ -618,5 +619,6 @@ export function github(root: string, env: NodeJS.ProcessEnv): CodeHost {
     reviewPull: (target) => readHostPull(root, env, target),
     reviewComments: (pull) => hostComments(root, env, pull),
     observe: (url) => observeHost(root, env, url),
+    plan: githubPlan(root, env),
   }
 }

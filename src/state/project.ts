@@ -3,6 +3,7 @@
 
 import type { headlessState, headlessStop } from '../contracts/headless.js'
 import type { policyRecord, reviewEvidence, trackerItem } from '../contracts/policy.js'
+import type { publication } from '../contracts/publication.js'
 import type { checkCost } from '../contracts/research.js'
 import type { hostFeedback, modelReview, prObservation } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
@@ -113,6 +114,8 @@ export interface RunState {
   from?: { run: string; slug: string }
   /** An initiative's slices, in order, once approved (#138). */
   slices: Slice[] | null
+  /** Where its milestone and issues are, once the person published the plan (#473). */
+  publication?: Value<typeof publication>
   /** The parts it is released in, when it was approved with any. */
   scopes?: Scope[]
   /** The initiative this is a scope of. A scope is an initiative with some of its slices. */
@@ -481,6 +484,20 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
             writing: event.writing ?? null,
           }
         break
+      case 'plan.published': {
+        const { destination, item } = event
+        // The items of an earlier destination say nothing about this one.
+        const now =
+          state.publication?.destination === destination
+            ? state.publication
+            : { destination, issues: [] }
+        const known = now.issues.some(({ slice }) => slice === item.slice)
+        const issues = known
+          ? now.issues.map((other) => (other.slice === item.slice ? item : other))
+          : [...now.issues, item]
+        state.publication = item.slice ? { ...now, issues } : { ...now, milestone: item }
+        break
+      }
       case 'scope.approved':
         if (!releaseStarted(state)) delete state.rollout
         state.slices = event.slices

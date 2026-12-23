@@ -49,6 +49,7 @@ import {
   HEADLESS,
   type PolicyDecision,
 } from '../policy/policy.js'
+import { publishedReference } from '../publication/reference.js'
 import { prepareLaunch } from '../release/launch.js'
 import { commitProblem } from '../rules/commit.js'
 import { repositoryFile } from '../rules/files.js'
@@ -882,7 +883,11 @@ async function commit(args: string[], io: Io): Promise<number> {
     limit: run.limit ?? last.attempt,
     basePassed: run.baseline?.passed ?? null,
     issue: run.issue,
-    trackerReference: trackerReference(context.root, io.env, run.tracker),
+    trackerReference:
+      trackerReference(context.root, io.env, run.tracker) ??
+      (run.partOf
+        ? publishedReference(run, listRuns(context.store, { repo: context.root }))
+        : undefined),
     followUp: run.commit,
     feedback: run.hostFeedback?.comments.map(({ id }) => id),
   })

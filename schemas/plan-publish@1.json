@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/plan-publish@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/plan-publish@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "published": {
+      "type": "boolean"
+    },
+    "refused": {
+      "type": "string"
+    },
+    "destination": {
+      "type": "object",
+      "properties": {
+        "channel": {
+          "enum": ["host", "command", "client-tool", "repository-skill", "person"]
+        },
+        "host": {
+          "enum": ["github", "gitlab"]
+        },
+        "url": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": ["channel"],
+      "additionalProperties": false
+    },
+    "public": {
+      "type": "boolean"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slice": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "action": {
+            "enum": ["create", "update", "keep", "leave"]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "number": {
+            "type": "number"
+          },
+          "url": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          }
+        },
+        "required": ["title", "text", "action"],
+        "additionalProperties": false
+      }
+    },
+    "dropped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slice": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": ["slice", "title"],
+        "additionalProperties": false
+      }
+    },
+    "paths": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slice": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": ["path"],
+        "additionalProperties": false
+      }
+    },
+    "next": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "run",
+    "slug",
+    "published",
+    "destination",
+    "items",
+    "dropped",
+    "paths",
+    "next"
+  ],
+  "additionalProperties": false
+}

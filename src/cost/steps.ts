@@ -42,6 +42,10 @@ function kindOf(event: RunEvent, current: StepKind | undefined): StepKind {
     case 'plan.checked':
     case 'plan.approved':
       return 'plan'
+    // Publishing belongs to the planning around it, which can be a revision.
+    case 'plan.publication-shown':
+    case 'plan.published':
+      return current ?? 'plan'
     case 'build.reopened':
       return 'follow-up'
     case 'pr.merged':

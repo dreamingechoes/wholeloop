@@ -35,6 +35,8 @@ import { type Lesson, startLines } from '../learn/lessons.js'
 import { rehearsalGaps } from '../learn/success.js'
 import { actor, authorize, decisionLine, proof, specEvidence } from '../policy/decision.js'
 import { ask, HEADLESS } from '../policy/policy.js'
+import { PUBLISH_USAGE, publishPlan } from '../publication/command.js'
+import { publishedIssue } from '../publication/reference.js'
 import {
   guidanceFile,
   repositoryPreferences,
@@ -194,7 +196,7 @@ export async function startPlan(
   const issue = source.tracker
     ? (trackerIssueNumber(root, io.env, source.tracker) ?? parseIssue(source.tracker.id))
     : values.issue === undefined
-      ? null
+      ? publishedIssue(slice?.initiative, slice?.slice.slug)
       : parseIssue(values.issue)
   if (values.issue !== undefined && issue === null)
     throw usageError('The issue must be a positive number, such as --issue 42.', START_USAGE)
@@ -867,6 +869,11 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
             `${slug} now waits for ${after.join(', ') || 'none'} (was ${before.join(', ') || 'none'}).`,
         ),
         ...changes.moved.map((slug) => `Moved slice ${slug}.`),
+        ...(run.publication
+          ? [
+              `The published text is still the earlier one. wl plan publish ${run.slug} shows the change.`,
+            ]
+          : []),
         next,
       ].join('\n'),
     )
@@ -1132,13 +1139,14 @@ async function approve(args: string[], io: Io): Promise<number> {
 }
 
 export const planCommand: Command = {
-  summary: 'Start a spec for an idea, check what planning spent, or approve it',
-  usage: [START_USAGE, CHECK_USAGE, 'wl plan approve <slug> [--by policy] [--json]'],
+  summary: 'Start a spec for an idea, check what planning spent, approve it, or publish a PRD',
+  usage: [START_USAGE, CHECK_USAGE, 'wl plan approve <slug> [--by policy] [--json]', PUBLISH_USAGE],
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub === 'start') return startPlan(rest, io)
     if (sub === 'check') return planCheck(rest, io)
     if (sub === 'approve') return approve(rest, io)
-    throw usageError('Choose start, check or approve.', USAGE)
+    if (sub === 'publish') return publishPlan(rest, io)
+    throw usageError('Choose start, check, approve or publish.', USAGE)
   },
 }

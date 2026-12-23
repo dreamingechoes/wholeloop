@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
-import { EXIT } from '../cli/errors.js'
+import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { missingSessionAdapter } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
@@ -30,6 +30,7 @@ import { rolloutLine } from '../rollout/state.js'
 import { withInterruption } from '../run/interruption.js'
 import { count } from '../shared/count.js'
 import { mainRoot } from '../shared/git.js'
+import { webUrl } from '../shared/web-url.js'
 import { type Attention, attentionNotes, attentionOf, GROUPS, type Group } from './attention.js'
 import type { RunEvent } from './events.js'
 import { factoryStanding } from './factory.js'
@@ -40,6 +41,7 @@ import { listRuns } from './runs.js'
 import { type InvalidEvent, invalidEventLine } from './store.js'
 
 const USAGE = 'wl status [--all] [--json]'
+const ONE_USAGE = 'wl status <slug> [--json]'
 
 export type StatusPhase = Phase | 'missing' | 'done'
 export type StatusRun = Omit<RunState, 'phase'> & {
@@ -296,12 +298,21 @@ export function formatRuns(
   grouped: boolean,
   invoke: SkillInvoker = defaultSkillInvoker,
   requestFor: (run: StatusRun) => string = () => 'pull request',
-  { events, now }: { events: Map<string, RunEvent[]>; now: number } = {
+  {
+    events,
+    now,
+    among = runs,
+  }: {
+    events: Map<string, RunEvent[]>
+    now: number
+    /** Everything that can say where a run stands, when only part of it is shown. */
+    among?: StatusRun[]
+  } = {
     events: new Map(),
     now: Date.now(),
   },
 ): string {
-  const states = runs as RunState[]
+  const states = among as RunState[]
   const width = Math.max(4, ...runs.map((run) => run.slug.length + (run.scopeOf ? 2 : 0)))
   const phaseWidth = Math.max(...runs.map((run) => run.phase.length))
   // Each scope goes right under its initiative, whatever group that is in.
@@ -323,7 +334,7 @@ export function formatRuns(
     const notes = [...attentionNotes(attention, now), ...policyNote(run)].join(', ')
     return `${name.padEnd(width)}  ${run.phase.padEnd(phaseWidth)}  ${where}${merged}${unheardNote(run)}${run.sessionReason ? ` (${run.sessionReason})` : ''} (${notes})`
   }
-  const standing = (run: StatusRun) => attentionOf(run, events.get(run.id) ?? [], runs)
+  const standing = (run: StatusRun) => attentionOf(run, events.get(run.id) ?? [], among)
   const block = (list: StatusRun[], indent: string) => {
     const placed = list
       .filter((run) => !inside.has(run))
@@ -361,11 +372,29 @@ export function formatRuns(
     .join('\n\n')
 }
 
+/** Where the team follows a published plan. */
+function publicationLines(publication: RunState['publication']): string[] {
+  if (!publication) return []
+  const { destination, milestone, issues } = publication
+  return [
+    `Published ${webUrl(destination) ? 'at' : 'through'} ${destination}`,
+    ...(milestone ? [milestone, ...issues] : issues).map(
+      ({ slice, evidence, url, file, title }) =>
+        `- ${slice ?? 'milestone'}: ${url ?? file ?? title}${evidence === 'prepared' ? ' (prepared, not created)' : ''}`,
+    ),
+  ]
+}
+
 export const statusCommand: Command = {
   summary: 'Show where each piece of work is',
-  usage: [USAGE],
+  usage: [USAGE, ONE_USAGE],
   async run(args, io) {
-    const { values } = parse(args, { all: { type: 'boolean' }, json: { type: 'boolean' } }, USAGE)
+    const {
+      values,
+      positionals: [slug, ...extra],
+    } = parse(args, { all: { type: 'boolean' }, json: { type: 'boolean' } }, USAGE, true)
+    if (extra.length || (slug && values.all))
+      throw usageError('Name one piece of work, or use --all without a name.', ONE_USAGE)
     const now = io.clock?.now() ?? Date.now()
     const store = storeRoot(io.env)
     const root = mainRoot(io.cwd)
@@ -377,11 +406,27 @@ export const statusCommand: Command = {
       invalidEvents,
       events,
     })
-    const runs = statusRuns(
+    const everything = statusRuns(
       addCheckpointProgress(store, recorded),
       existsSync,
       successIn(store),
     ).map((run) => withInterruption(store, run))
+    const named = everything.filter((run) => run.slug === slug && !run.replaced)
+    if (slug && !named.length)
+      throw new CliError(
+        `No work named ${slug} here.`,
+        EXIT.refused,
+        'check the name with wl status.',
+      )
+    // An initiative is told with its scopes and its slices.
+    const runs = slug
+      ? everything.filter(
+          (run) =>
+            named.includes(run) ||
+            (!run.replaced &&
+              named.some(({ id }) => id === run.partOf?.run || id === run.scopeOf?.run)),
+        )
+      : everything
     const roots = new Set(root ? [root] : [])
     for (const run of recorded) roots.add(run.repo)
     const leftovers = [...roots].flatMap((repo) =>
@@ -399,7 +444,7 @@ export const statusCommand: Command = {
         ...(parked.length ? { parked } : {}),
         scope: all ? 'all' : 'repository',
         runs: runs.map((run) => {
-          const { group, since, spent } = attentionOf(run, events.get(run.id) ?? [], runs)
+          const { group, since, spent } = attentionOf(run, events.get(run.id) ?? [], everything)
           return { ...run, group, since, ...(spent ? { spent } : {}) }
         }),
         ...(invalidEvents.length ? { invalidEvents } : {}),
@@ -436,9 +481,14 @@ export const statusCommand: Command = {
         formatRuns(shown, all, invoke, (run) => requests.get(run.repo) ?? 'pull request', {
           events,
           now,
+          among: everything,
         }),
       )
     }
+    for (const { publication } of named)
+      for (const line of publicationLines(publication)) io.out(line)
+    // The rest is about the repository and not about one piece of work.
+    if (slug) return EXIT.ok
     if (policy?.warning) io.out(policy.warning)
     if (factory) io.out(`Factory ${factory.phase}.${factory.message ? ` ${factory.message}` : ''}`)
     for (const line of watchLines(factory, false)) io.out(line)

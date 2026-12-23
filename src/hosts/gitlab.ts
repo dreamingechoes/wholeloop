@@ -9,6 +9,7 @@ import { repositoryEntries } from '../rules/files.js'
 import { fetchBranch, git, validBranchName } from '../shared/git.js'
 import { shellWord } from '../shared/shell.js'
 import { webUrl } from '../shared/web-url.js'
+import { gitlabPlan } from './gitlab-plan.js'
 import type { RepositoryAddress } from './remote.js'
 import {
   type ChangeView,
@@ -106,7 +107,7 @@ export function gitlab(
         EXIT.refused,
         'check the repository origin.',
       )
-    return `${project}/${suffix}`
+    return suffix ? `${project}/${suffix}` : project
   }
   const api = <T>(
     suffix: string,
@@ -191,6 +192,7 @@ export function gitlab(
       }
     },
     repositoryLink: () => repositoryLink,
+    plan: gitlabPlan({ api, list }),
     issueNumber(item) {
       const url = webUrl(item.url)
       const match = url && /^(.*)\/-\/issues\/([1-9]\d*)\/?$/.exec(url.pathname)

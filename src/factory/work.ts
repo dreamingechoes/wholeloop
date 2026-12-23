@@ -72,7 +72,13 @@ export function cause(error: unknown) {
   return error instanceof CliError ? error.message : 'A repository command failed.'
 }
 
-function workFrom(item: Task, grant: Policy, root: string, store: string, requeued: boolean) {
+export function workFrom(
+  item: Task,
+  grant: Policy,
+  root: string,
+  store: string,
+  requeued: boolean,
+) {
   const kind =
     /^Type:\s*(\w+)\s*$/im.exec(item.body)?.[1]?.toLowerCase() ??
     (grant.kinds.length === 1 ? grant.kinds[0] : undefined)

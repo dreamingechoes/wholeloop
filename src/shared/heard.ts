@@ -32,6 +32,7 @@ const DECISIONS = [
   'criterion.confirmed',
   'build.settings-decided',
   'pr.body-updated',
+  'plan.published',
 ] as const
 type Decision = (typeof DECISIONS)[number]
 

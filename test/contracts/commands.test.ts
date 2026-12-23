@@ -260,6 +260,11 @@ New styles.
     },
   },
   { name: name('plan-approve'), args: ['plan', 'approve', initiative] },
+  { name: name('config'), args: ['config', 'bind', 'tasks.track', 'person', 'the team board'] },
+  { name: name('plan-publish'), args: ['plan', 'publish', initiative] },
+  { name: name('plan-publish'), args: ['plan', 'publish', initiative, '--create'] },
+  { name: name('config'), args: ['config', 'bind', 'tasks.track', 'none'] },
+  { name: 'wholeloop/status@2', args: ['status', initiative] },
   {
     name: name('plan-start'),
     args: ['plan', 'start', SLUG, '--in', initiative, 'Collapse spaces in titles'],
