@@ -18,16 +18,22 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { afterAll } from 'vitest'
 
 const created: string[] = []
-afterAll(() => {
-  for (const dir of created) rmSync(dir, { recursive: true, force: true })
-})
+let preparing = 0
 
-export function tempDir(prefix = 'wl-test-'): string {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)))
-  created.push(dir)
+/** Called after each file. What repeatFixture prepared stays, because the next file may use it. */
+export function removeTemporary(): void {
+  for (const dir of created.splice(0)) rmSync(dir, { recursive: true, force: true })
+}
+
+/** For what more than one file uses. The whole run ends by removing the folder that holds it. */
+export const lastingDir = (prefix = 'wl-test-'): string =>
+  realpathSync(mkdtempSync(join(tmpdir(), prefix)))
+
+export function tempDir(prefix?: string): string {
+  const dir = lastingDir(prefix)
+  if (!preparing) created.push(dir)
   return dir
 }
 
@@ -134,14 +140,19 @@ export function repeatFixture<T>(prepare: () => Promise<T>, directories: (fixtur
   let seed: { fixture: T; folders: { path: string; copy: string; kept: Inventory }[] } | undefined
   return async () => {
     if (!seed) {
-      const fixture = await prepare()
-      const backup = tempDir()
-      const folders = directories(fixture).map((path, index) => {
-        const copy = join(backup, String(index))
-        cpSync(path, copy, { recursive: true, verbatimSymlinks: true })
-        return { path, copy, kept: inventory(path) }
-      })
-      seed = { fixture, folders }
+      preparing += 1
+      try {
+        const fixture = await prepare()
+        const backup = tempDir()
+        const folders = directories(fixture).map((path, index) => {
+          const copy = join(backup, String(index))
+          cpSync(path, copy, { recursive: true, verbatimSymlinks: true })
+          return { path, copy, kept: inventory(path) }
+        })
+        seed = { fixture, folders }
+      } finally {
+        preparing -= 1
+      }
     } else {
       // Records and local remotes contain absolute paths, so the folders keep theirs. Refs, files
       // and logs left behind by a case are removed.

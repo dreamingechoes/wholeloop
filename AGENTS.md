@@ -53,6 +53,9 @@ repository's own checks, commit exactly what passed, open a pull request. Read i
   checkout, index, records and local remote, and are restored before each case. Run the CLI
   in-process through `memoryIo` unless the case exercises a native process boundary. Use the
   single-file Node test command for a fixture with one test file, keeping discovery scenarios.
+- Files share the modules of their worker, so a project that `repeatFixture` prepared in a fixture
+  module also serves the next file. Put back every variable, clock and folder that a case changes:
+  `test/helpers/file-state.ts` fails the file that does not.
 - Create fixture commands with `writeExecutable`. A new executable costs about 150 ms on its first
   run on macOS, so fixtures link to one shared copy and find their folder from how they were called.
 - The gate (`npm run check`) should stay under one minute, and prints the margin that is left. The

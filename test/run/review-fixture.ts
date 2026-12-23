@@ -24,7 +24,7 @@ const folders = ({ f }: { f: Fixture }) => [f.root, f.remote, f.store, dirname(f
 const review = (f: Fixture, value: 'on' | 'off') =>
   f.invoke(['config', 'set', 'run-review', value, '--user'])
 const toDraft = (f: Fixture) =>
-  grant(f, 'draft', '--points', 'spec', '--attempts', '3', '--hours', '0.2')
+  grant(f, 'draft', '--points', 'spec', '--attempts', '3', '--hours', '1')
 
 /** A spec the person approved, with the review on, so the next turn is the first of the build. */
 export const ready = repeatFixture(async () => {
@@ -42,7 +42,7 @@ export const ready = repeatFixture(async () => {
 export const committed = repeatFixture(async () => {
   const { f, slug } = await ready()
   await review(f, 'off')
-  await grant(f, 'built', '--points', 'spec', '--attempts', '3', '--hours', '0.2')
+  await grant(f, 'built', '--points', 'spec', '--attempts', '3', '--hours', '1')
   await f.invoke(['run', slug])
   await review(f, 'on')
   await toDraft(f)

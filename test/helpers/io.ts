@@ -1,16 +1,23 @@
 // An in-memory Io for running commands in tests without the real process.
 
+import { mkdirSync, rmSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import type { Io } from '../../src/cli/io.js'
-import { tempDir } from './temp.js'
+import { lastingDir } from './temp.js'
 
 export interface MemoryIo extends Io {
   stdout: string[]
   stderr: string[]
 }
 
-const fixtureHome = tempDir('wl-clients-')
+const fixtureHome = lastingDir('wl-clients-')
+/** A prepared fixture remembers this path, so each file finds it there, and empty. */
+export function emptyClientHome(): void {
+  rmSync(fixtureHome, { recursive: true, force: true })
+  mkdirSync(fixtureHome)
+}
+
 function fixtureClients(home: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { HOME: home }
   for (const { environment } of Object.values(ADAPTERS)) {
