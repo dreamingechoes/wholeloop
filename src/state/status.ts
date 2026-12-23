@@ -15,6 +15,7 @@ import { resultsOf } from '../discover/results.js'
 import { escalationsOf, openRuns, watchLines } from '../factory/escalation.js'
 import { hostFor } from '../hosts/index.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
+import { initiativeDecisionDue, successIn } from '../learn/decision-due.js'
 import {
   initiativeComplete,
   initiativeDone,
@@ -44,10 +45,16 @@ export type StatusPhase = Phase | 'missing' | 'done'
 export type StatusRun = Omit<RunState, 'phase'> & {
   phase: StatusPhase
   replaced?: true
+  /** An initiative that waits only for the person's decision on its outcome (#462). */
+  decisionDue?: true
   sessionReason?: string
 }
 
-export function statusRuns(runs: RunState[], exists: (path: string) => boolean): StatusRun[] {
+export function statusRuns(
+  runs: RunState[],
+  exists: (path: string) => boolean,
+  hasSuccess: (run: RunState) => boolean = () => false,
+): StatusRun[] {
   // Match slug lookup within each repository. Across repositories the same slug is separate work.
   const key = (run: RunState) => `${run.repo}\0${run.slug}`
   const latest = new Map<string, RunState>()
@@ -56,19 +63,24 @@ export function statusRuns(runs: RunState[], exists: (path: string) => boolean):
     if (!current || current.updatedAt < run.updatedAt) latest.set(key(run), run)
   }
   return runs.map((run) => {
+    // The same slug can be in another repository, and only the latest run of one can be decided.
+    const decisionDue = latest.get(key(run)) === run && initiativeDecisionDue(run, runs, hasSuccess)
     const phase: StatusPhase = !exists(run.repo)
       ? 'missing'
-      : (!run.scopeOf && initiativeDone(run, runs)) || problemDone(run, runs)
-        ? 'done'
-        : // Its slices are out, and what is left is to release, measure and decide.
-          (run.scopeOf || run.scopes) && run.phase === 'approved' && initiativeComplete(run, runs)
-          ? 'released'
-          : run.phase
+      : decisionDue
+        ? 'released'
+        : (!run.scopeOf && initiativeDone(run, runs)) || problemDone(run, runs)
+          ? 'done'
+          : // Its slices are out, and what is left is to release, measure and decide.
+            (run.scopeOf || run.scopes) && run.phase === 'approved' && initiativeComplete(run, runs)
+            ? 'released'
+            : run.phase
     const sessionReason = missingSessionAdapter(run.lastSession)
     return {
       ...run,
       phase,
       ...(latest.get(key(run)) !== run ? { replaced: true } : {}),
+      ...(decisionDue && phase !== 'missing' ? { decisionDue: true } : {}),
       ...(sessionReason ? { sessionReason } : {}),
     }
   })
@@ -155,7 +167,9 @@ export function describe(
   const confirmations = personCheckLines(run.confirmations).join(' · ')
   if (run.kind === 'initiative' && run.phase !== 'dropped') {
     const initiative = describeInitiative(run, runs)
-    return [initiative, rollout && `rollout ${rollout}`, checkpoint, confirmations]
+    const decision =
+      run.decisionDue && `waits for your decision: ${invoke('wl-learn', run.slug).command}`
+    return [initiative, rollout && `rollout ${rollout}`, checkpoint, confirmations, decision]
       .filter(Boolean)
       .join('; ')
   }
@@ -363,9 +377,11 @@ export const statusCommand: Command = {
       invalidEvents,
       events,
     })
-    const runs = statusRuns(addCheckpointProgress(store, recorded), existsSync).map((run) =>
-      withInterruption(store, run),
-    )
+    const runs = statusRuns(
+      addCheckpointProgress(store, recorded),
+      existsSync,
+      successIn(store),
+    ).map((run) => withInterruption(store, run))
     const roots = new Set(root ? [root] : [])
     for (const run of recorded) roots.add(run.repo)
     const leftovers = [...roots].flatMap((repo) =>

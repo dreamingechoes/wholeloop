@@ -27,7 +27,7 @@ export interface Attention {
   spent?: { turns: number; seconds: number; tokens: number | null }
 }
 
-type Shown = Omit<RunState, 'phase'> & { phase: string; replaced?: true }
+type Shown = Omit<RunState, 'phase'> & { phase: string; replaced?: true; decisionDue?: true }
 const OVER = ['missing', 'done', 'dropped', 'closed', 'released', 'learned']
 const LINE = 120
 const STOPS = ['headless.stopped', 'factory.stopped'] as const
@@ -72,6 +72,7 @@ function standingOf(
   runs: readonly Shown[],
 ): Omit<Attention, 'spent'> {
   const other = { group: 'other', since: run.updatedAt } as const
+  if (run.decisionDue) return { ...other, group: 'waiting' }
   if (run.replaced || OVER.includes(run.phase)) return other
   const headless = run.headless
   if (headless?.lock)

@@ -2951,6 +2951,9 @@
           "replaced": {
             "const": true
           },
+          "decisionDue": {
+            "const": true
+          },
           "conflicting": {
             "const": true
           },
