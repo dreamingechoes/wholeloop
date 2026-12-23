@@ -46,6 +46,11 @@ const keep = (slug: string) => [
 it('releases, measures and decides one scope while the other is in progress', async () => {
   const f = await scoped()
   const { wl, start, release, store, repo } = f
+  // A draft in one scope comes first, and does not hide what the other one waits for.
+  const offered = async () => {
+    const next = JSON.parse((await wl('next', '--json')).out)
+    return [next.slug, ...(next.also ?? []).map(({ command }: { command: string }) => command)]
+  }
   await deliver(f, ['signup-form'])
   // One slice of the scope is left, so its rollout cannot start yet either.
   expect(await wl('rollout', 'email-signup')).toMatchObject({
@@ -53,13 +58,15 @@ it('releases, measures and decides one scope while the other is in progress', as
     err: expect.stringContaining('Missing: confirm-address (not started).'),
   })
   await deliver(f, ['confirm-address'])
+  // Its rollout is the step after this one, so it is not offered yet.
+  await start('send-digest')
+  expect(await offered()).toEqual(['send-digest', expect.stringMatching(/learn confirm-address$/)])
   expect(readRunFile(store, findRun(store, repo, 'signup-form')?.id ?? '', 'release.md')).toContain(
     `Slice 1 of 3 of ${NAME}, in email-signup: Add the form to every post.`,
   )
   expect((await wl('learn', 'confirm-address', '--no-wait')).out).toContain(
     'The learn decision belongs to email-signup after rollout.',
   )
-  await start('send-digest')
   expect(await wl('rollout', 'weekly-digest')).toMatchObject({
     code: 3,
     err: expect.stringContaining(
@@ -77,11 +84,6 @@ it('releases, measures and decides one scope while the other is in progress', as
         `${NAME} is released in scopes: email-signup, weekly-digest.\nNext: name one of them, such as wl ${command} email-signup.`,
       ),
     })
-  // A draft in one scope comes first, and does not hide what the other one waits for.
-  const offered = async () => {
-    const next = JSON.parse((await wl('next', '--json')).out)
-    return [next.slug, ...(next.also ?? []).map(({ command }: { command: string }) => command)]
-  }
   expect(await offered()).toEqual(['send-digest', expect.stringMatching(/rollout email-signup$/)])
   await widen(f, 'email-signup')
   expect(await offered()).toEqual(['send-digest', expect.stringMatching(/learn email-signup$/)])

@@ -64,8 +64,8 @@ export interface NextAction {
   ready: boolean
   /** The initiative a slice belongs to, so its ready siblings are listed with it (#159). */
   initiative?: string
-  /** Whether it releases, measures or decides a scope, which goes on whatever the others do. */
-  scoped?: true
+  /** The scope it releases, measures or decides, which goes on whatever the others do. */
+  scoped?: string
   /** Set when the run's latest step ran in another recognised session (#168). */
   otherSession?: true
 }
@@ -239,8 +239,10 @@ export function nextAction(
 ): Next {
   const forRun = (run: RunState, current: ClientSession | null, action: NextAction) =>
     forSession(run, current, action, change)
-  const scoped = (run: RunState) =>
-    run.scopeOf || ownerOf(run, runs)?.scopeOf ? { scoped: true as const } : {}
+  const scoped = (run: RunState) => {
+    const scope = run.scopeOf ? run : ownerOf(run, runs)
+    return scope?.scopeOf ? { scoped: scope.slug } : {}
+  }
   // A slug planned again leaves its earlier runs behind; like every command that takes a slug,
   // only the most recent one counts (#149).
   const latest = new Map<string, RunState>()
@@ -429,9 +431,12 @@ export function nextAction(
       ? rest.filter((other) => other.initiative === action.initiative)
       : ready
     // A draft of one scope must not hide that another one waits for its rollout or its decision.
-    const scopes = levels.flatMap((other) =>
-      other.actions.filter((held) => held.scoped && !held.otherSession && held !== action),
-    )
+    // Only the first step of each is listed, since its next one comes after it.
+    const scopes = levels
+      .flatMap((other) => other.actions)
+      .filter((held) => held.scoped && !held.otherSession)
+      .filter((held, index, all) => all.findIndex(({ scoped }) => scoped === held.scoped) === index)
+      .filter((held) => held.scoped !== action.scoped)
     const also = [...scopes, ...slices]
     const counted = rest.filter((other) => !also.includes(other))
     return { action, also, elsewhere, more: counted.length, label: level.label }
