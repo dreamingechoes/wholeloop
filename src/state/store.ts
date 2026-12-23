@@ -284,7 +284,7 @@ const REPOSITORY_STATES = [
 type RepositoryState = (typeof REPOSITORY_STATES)[number]
 
 /** Repository-scoped authorization and queue state stay out of branch-controlled files. */
-function repositoryStatePath(store: string, kind: RepositoryState, root: string) {
+export function repositoryStatePath(store: string, kind: RepositoryState, root: string) {
   return join(store, kind, `${repositoryKey(store, root)}.json`)
 }
 

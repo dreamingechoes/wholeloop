@@ -23,17 +23,16 @@ npm link
 wl --version
 ```
 
-Install the skills in the client you use:
+Then, in the repository where you want to make a change:
 
-| Client | Install | Plan example |
-| --- | --- | --- |
-| Claude Code | `wl install claude` | `/wl-plan Trim names` |
-| Codex | `wl install codex` | `$wl-plan Trim names` |
-| OpenCode | `wl install opencode` | `@wl-plan Trim names` |
+```sh
+wl setup
+```
 
-Follow the printed installation instructions for the client's permission rule and run
-`wl doctor <client>` to check the installation. The [getting started guide](docs/getting-started.md)
-covers each client in more detail.
+One page says what is ready, what is worth a choice and what is in the way, and ends with the
+command that applies it. Nothing is written until you run that command, which installs the skills
+in your client and keeps your settings outside the repository. `wl setup --try` then proves that a
+build works there. The [getting started guide](docs/getting-started.md) follows it to a pull request.
 
 ## Code hosts
 
@@ -46,8 +45,9 @@ and factory integration currently require GitHub.
 
 ## Your first change
 
-In the project where you work, open your client and invoke its plan skill with an idea, for
-example "Collapse repeated spaces in titles". The agent prepares a [spec](docs/philosophy.md#spec)
+In the project where you work, open your client and invoke its plan skill with an idea:
+`/wl-plan Collapse repeated spaces in titles` in Claude Code, `$wl-plan …` in Codex or
+`@wl-plan …` in OpenCode. The agent prepares a [spec](docs/philosophy.md#spec)
 with acceptance criteria. Read it and approve it when it expresses the change you want.
 
 Follow the build command the plan prints. The agent implements the change in its own [worktree](docs/philosophy.md#worktree),
@@ -55,12 +55,8 @@ runs the project's checks, and asks for approval where your settings require it.
 check records the exact tree that can be committed. Once the draft pull request opens, review
 it with the review skill in a fresh session and decide when to merge.
 
-For fixes and features, a test-backed criterion is tried on the base commit in a disposable
-worktree with only the changed test files. The default `test-sensitivity` setting requires a
-fix or feature with test-backed criteria to have at least one sensitive test that fails or
-otherwise fails to pass without the change. Existing tests that pass on both trees are kept
-behaviour. Both kinds of evidence appear in the pull request. Use `reported` to report without blocking an insensitive
-test, or `off` to skip the trial.
+For fixes and features, at least one new test must fail without the change. The
+[`test-sensitivity`](docs/loop.md#settings) setting relaxes or skips that trial.
 
 When the repository sets `app-start`, a criterion can be checked by app command: `wl` starts the
 change on a local port, runs the command against it with `WHOLELOOP_APP_URL`, and stops it. A

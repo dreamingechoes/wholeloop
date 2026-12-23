@@ -4,17 +4,20 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileS
 import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
-import { englishList } from '../../src/install/command.js'
+import { englishList } from '../../src/install/client.js'
 import { installFiles, readRecord } from '../../src/install/files.js'
 import { SKILLS } from '../../src/install/skills.js'
 import { VERSION } from '../../src/version.js'
 import { memoryIo } from '../helpers/io.js'
+import { FILES, readyTools, withOrigin } from '../helpers/own-folder.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 
 const setup = () => {
   const home = tempDir('wl-home-')
-  const repo = tempRepo()
+  const repo = tempRepo(FILES)
+  withOrigin(repo)
   const bin = tempDir('wl-bin-')
+  readyTools(bin, ['claude'])
   writeFileSync(join(bin, 'wl'), '#!/bin/sh\n')
   chmodSync(join(bin, 'wl'), 0o755)
   const env = {

@@ -2,6 +2,7 @@
 import { requireCheckout } from '../check/command.js'
 import {
   appSettings,
+  type Config,
   type ConfigTarget,
   configTarget,
   readConfig,
@@ -25,6 +26,29 @@ import { detectRecipes, proposalLine, recipeFor, recipeSourceLine } from './reci
 
 export const APPLY = 'wl config apply <recipe> [--user | --shared] [--json]'
 export const DETECT = 'wl config detect [--json]'
+
+/** Keeps the bindings that exist, including an explicit none. Changing one is for config bind. */
+export function withRecipe(
+  config: Config | null,
+  existing: readonly Binding[],
+  name: string,
+  recipe: { bindings: Binding[] },
+) {
+  const occupied = new Map(existing.map((binding) => [binding.point, binding]))
+  const added: Binding[] = []
+  const kept: Binding[] = []
+  let next = config
+  for (const binding of recipe.bindings) {
+    const known = occupied.get(binding.point)
+    if (known) kept.push(known)
+    else {
+      const chosen = binding.point === 'run.project' ? { ...binding, recipe: name } : binding
+      next = withBinding(next, chosen)
+      added.push(chosen)
+    }
+  }
+  return { config: next, added, kept }
+}
 
 export function applyRecipe(args: string[], io: Io): number {
   const {
@@ -55,21 +79,9 @@ export function applyRecipe(args: string[], io: Io): number {
       EXIT.refused,
       'run wl config detect for matching recipes.',
     )
-  // Keep bindings the team already chose, including explicit none. Overrides use config bind.
-  const occupied = new Map(
-    [...bindingsIn(repo), ...bindingsIn(config)].map((binding) => [binding.point, binding]),
-  )
-  const added: Binding[] = []
-  const kept: Binding[] = []
-  for (const binding of recipe.bindings) {
-    const existing = occupied.get(binding.point)
-    if (existing) kept.push(existing)
-    else {
-      const chosen = binding.point === 'run.project' ? { ...binding, recipe: name } : binding
-      config = withBinding(config, chosen)
-      added.push(chosen)
-    }
-  }
+  const result = withRecipe(config, [...bindingsIn(repo), ...bindingsIn(config)], name, recipe)
+  const { added, kept } = result
+  config = result.config
   if (added.length && config) {
     if (values.user) writeUserConfig(store, config)
     else if (root) writeTarget(root, target, config)

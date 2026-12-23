@@ -276,6 +276,16 @@ wl run <slug> [--reply "<answer>"] [--client <id>] [--model <id>] [--json]
 wl run --idea "<text>" --type <kind> [--client <id>] [--model <id>] [--json]
 ```
 
+## wl setup
+
+Get this repository ready for its first change
+
+```text
+wl setup [--json]
+wl setup --apply <code> [<choice>=<value>|<choice>=none ...] [--shared] [--json]
+wl setup --try [--json]
+```
+
 ## wl status
 
 Show where each piece of work is

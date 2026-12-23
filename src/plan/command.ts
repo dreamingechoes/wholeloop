@@ -28,6 +28,7 @@ import { type BriefOrigin, briefLines, briefOrigin, finishedBrief } from '../dis
 import { type FramedProblem, framedLines, framedProblem, goProblem } from '../frame/plan-from.js'
 import { hostFor } from '../hosts/index.js'
 import { noticeAccess } from '../install/access.js'
+import { englishList } from '../install/client.js'
 import { handoffLines, repositoryHandoffs } from '../integrations/repository-skill.js'
 import { followLessons } from '../learn/adopted.js'
 import { type ImpactRow, impactTable } from '../learn/impact.js'
@@ -47,6 +48,7 @@ import {
 } from '../rules/inventory.js'
 import { requireHeadlessReply } from '../run/guard.js'
 import { syncPlanFile } from '../run/work-files.js'
+import { blockers } from '../setup/look.js'
 import { count } from '../shared/count.js'
 import { changedFiles, remoteUrl } from '../shared/git.js'
 import { heardReply, requireReply, UNHEARD_LINE } from '../shared/heard.js'
@@ -117,6 +119,19 @@ import {
 const START_USAGE =
   'wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--from <problem>|<brief>] [--after <slug>] [--lesson <id>] [--in <initiative>] [--prd <path>] "<idea>" [--json]'
 const USAGE = `${START_USAGE} | ${CHECK_USAGE} | wl plan approve <slug> [--by policy] [--json]`
+
+/**
+ * A plan can be written without checks or a code host, but the change it leads to cannot end. A
+ * request that was opened here before proves the sign-in, which is the slow part to ask for.
+ */
+function noticeBlockers(io: Io, root: string, runs: readonly RunState[]): void {
+  if (io.env[HEADLESS]) return
+  const found = blockers(root, io, runs.some(({ pr }) => pr) || undefined)
+  if (found.length)
+    io.err(
+      `In the way of this change: ${englishList(found.map(({ name }) => name.toLowerCase()))}. wl setup says how to solve it.`,
+    )
+}
 
 export async function startPlan(
   args: string[],
@@ -236,6 +251,7 @@ export async function startPlan(
   // skill, because a client must read an existing file before replacing it, which costs a call.
   openWorkFolder(root, slug)
   noticeAccess(io, root)
+  noticeBlockers(io, root, here)
 
   const budget = configuredBudget(root)
   const writing = writingCost(store, root, 'change')

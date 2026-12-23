@@ -10,10 +10,12 @@ import { call, decide, fixture } from './fixture.js'
 
 it('takes the merged launch edits and records only exposure read back at each step', async () => {
   const f = await fixture('command')
+  const asked = () => (existsSync(f.gh.log) ? readFileSync(f.gh.log, 'utf8') : '')
+  const before = asked()
   const refused = await f.invoke(['pr', SLUG])
   expect(refused.code, refused.err).toBe(3)
   expect(refused.err).toContain('needs launch.md')
-  expect(existsSync(f.gh.log)).toBe(false)
+  expect(asked()).toBe(before)
   const finish = await f.invoke(['build', 'finish', SLUG, '--json'])
   expect(finish.code, finish.err).toBe(0)
   const launch = JSON.parse(finish.out).launchFile
