@@ -12,7 +12,7 @@ import {
   type SkillHandoff,
 } from '../integrations/repository-skill.js'
 import { readMetrics } from '../metrics/read.js'
-import { initiativeComplete, ownerOf, sliceRuns } from '../plan/initiative.js'
+import { initiativeComplete, missingSlices, ownerOf } from '../plan/initiative.js'
 import { baselineProblem, readPrdFields } from '../plan/prd-fields.js'
 import { draftFor, releasePlan } from '../release/launch.js'
 import { writeReleaseSection } from '../release/sections.js'
@@ -23,7 +23,6 @@ import {
 } from '../shared/decision-state.js'
 import { heardReply, requireReply } from '../shared/heard.js'
 import { inputState, priorInputs } from '../shared/reply-inputs.js'
-import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, newRunId, readRun } from '../state/store.js'
 import { proposeFlagBinding } from './binding-proposal.js'
@@ -160,13 +159,6 @@ function messagesFor(
     }
   })
 }
-
-/** What a scope still waits for, since the rest of its initiative has no say in it. */
-const missingSlices = (scope: RunState, runs: readonly RunState[]) =>
-  `Missing: ${sliceRuns(scope, runs)
-    .filter(({ run }) => !run?.merge && run?.phase !== 'dropped')
-    .map(({ slice, run }) => `${slice.slug} (${run?.phase ?? 'not started'})`)
-    .join(', ')}.`
 
 export const rolloutCommand: Command = {
   summary: 'Read flag exposure and prepare the next rollout step',

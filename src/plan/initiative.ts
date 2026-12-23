@@ -266,6 +266,13 @@ export const initiativeComplete = (initiative: RunState, runs: readonly RunState
   Boolean(initiative.slices?.length) &&
   sliceRuns(initiative, runs).every(({ run }) => settled(run))
 
+/** What a scope still waits for, since the rest of its initiative has no say in it. */
+export const missingSlices = (scope: RunState, runs: readonly RunState[]) =>
+  `Missing: ${sliceRuns(scope, runs)
+    .filter(({ run }) => !settled(run))
+    .map(({ slice, run }) => `${slice.slug} (${run?.phase ?? 'not started'})`)
+    .join(', ')}.`
+
 /** Nothing left to do. With scopes, each one has its decision or was dropped. */
 export const initiativeDone = (initiative: RunState, runs: readonly RunState[]) =>
   initiative.scopes

@@ -66,7 +66,10 @@ it('releases, measures and decides one scope while the other is in progress', as
       'The rollout starts after every slice of weekly-digest merges. Missing: send-digest (in review).',
     ),
   })
-  expect(await wl('learn', 'weekly-digest')).toMatchObject({ code: 3 })
+  expect(await wl('learn', 'weekly-digest')).toMatchObject({
+    code: 3,
+    err: expect.stringContaining('Missing: send-digest (in review).'),
+  })
   for (const command of ['rollout', 'learn'])
     expect(await wl(command, NAME)).toMatchObject({
       code: 3,
@@ -74,7 +77,14 @@ it('releases, measures and decides one scope while the other is in progress', as
         `${NAME} is released in scopes: email-signup, weekly-digest.\nNext: name one of them, such as wl ${command} email-signup.`,
       ),
     })
+  // A draft in one scope comes first, and does not hide what the other one waits for.
+  const offered = async () => {
+    const next = JSON.parse((await wl('next', '--json')).out)
+    return [next.slug, ...(next.also ?? []).map(({ command }: { command: string }) => command)]
+  }
+  expect(await offered()).toEqual(['send-digest', expect.stringMatching(/rollout email-signup$/)])
   await widen(f, 'email-signup')
+  expect(await offered()).toEqual(['send-digest', expect.stringMatching(/learn email-signup$/)])
   const status = await wl('status')
   expect(lines(status.out)).toEqual(
     expect.arrayContaining([
@@ -100,6 +110,7 @@ it('releases, measures and decides one scope while the other is in progress', as
   expect(kept.code, kept.err).toBe(0)
   expect(kept.out).toContain(`Still open in ${NAME}: weekly-digest.`)
   expect(findRun(store, repo, 'weekly-digest')).toMatchObject({ phase: 'approved', learned: null })
+  expect(await offered()).toEqual(['send-digest'])
   expect(lines((await wl('status')).out)).toContainEqual(
     expect.stringMatching(new RegExp(`^${NAME} approved `)),
   )

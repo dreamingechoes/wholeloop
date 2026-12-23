@@ -16,6 +16,7 @@ import { metricLines, metricOutput, readMetrics } from '../metrics/read.js'
 import {
   initiativeComplete,
   lastRolloutSlice,
+  missingSlices,
   ownerOf,
   sliceLine,
   sliceOf,
@@ -114,6 +115,12 @@ export const learnCommand: Command = {
         'A baseline is read before the change merges.',
         EXIT.refused,
         `read the current values with wl learn ${run.slug}.`,
+      )
+    if (!values.baseline && !released && run.scopeOf)
+      throw new CliError(
+        `${run.slug} is measured after every slice of it merges. ${missingSlices(run, listRuns(store, { repo: root }))}`,
+        EXIT.refused,
+        'record the merges of its slices.',
       )
     if (!values.baseline && !released)
       throw new CliError(
