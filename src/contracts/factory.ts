@@ -2,6 +2,7 @@
 
 import { headlessInterruption, headlessStop, modelCost, refusedLooks } from './headless.js'
 import { policyRecord, trackerItem } from './policy.js'
+import { reviewSummary } from './review.js'
 import {
   array,
   boolean,
@@ -90,6 +91,8 @@ export const factoryReport = object({
       cost: factoryCost,
       /** In all the turns of the item. */
       looks: optional(refusedLooks),
+      /** What the review by another model left for the person. */
+      review: optional(reviewSummary),
       comment: optional(oneOf('attempted', 'sent', 'unconfirmed')),
     }),
   ),

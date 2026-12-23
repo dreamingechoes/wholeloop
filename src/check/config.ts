@@ -156,6 +156,9 @@ export const RUN_SETTINGS: readonly string[] = [
   'plan-model',
   'build-client',
   'build-model',
+  'run-review',
+  'review-client',
+  'review-model',
 ]
 
 /**
@@ -258,6 +261,14 @@ export const SETTINGS = {
   'plan-model': modelSetting('the plan step of headless runs'),
   'build-client': clientSetting('the build step of headless runs'),
   'build-model': modelSetting('the build step of headless runs'),
+  'run-review': {
+    default: 'off',
+    help: 'on or off: whether another model reviews a headless build before its pull request',
+    parse: (value: string): Parsed =>
+      value === 'on' || value === 'off' ? { value } : { problem: 'run-review must be on or off.' },
+  },
+  'review-client': clientSetting('the review of headless builds'),
+  'review-model': modelSetting('the review of headless builds'),
   worktrees: {
     default: 'on',
     help: `one of ${WORKTREES.join(', ')}`,

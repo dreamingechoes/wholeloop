@@ -58,6 +58,33 @@ it('plans in one client and builds in another, and an answer goes back to the fi
   )
 }, 20_000)
 
+it('reviews each build with a third model, and shows it in the report', async () => {
+  const f = fixture()
+  await configureFactory(f, QUEUE.slice(0, 2))
+  await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'draft', '--hours', '0.5,1')
+  await personal(f, {
+    'run-client': 'opencode',
+    'plan-model': 'large',
+    'build-model': 'small',
+    'run-review': 'on',
+    'review-model': 'reader',
+  })
+  const note = 'A tab is not a space here.'
+  const finding = { file: 'titles.js', line: 1, note }
+  f.env.WL_TEST_RUN_REVIEW = JSON.stringify([[finding], [finding]])
+  const { items, total } = await factory(f)
+  expect(items.map(({ endpoint }: { endpoint: string }) => endpoint)).toEqual(['draft', 'draft'])
+  for (const item of items)
+    expect(item.review, JSON.stringify(item)).toMatchObject({ reviews: 2, open: [finding] })
+  expect(total.models).toContainEqual(
+    expect.objectContaining({ model: 'reader', review: true, turns: 4 }),
+  )
+  const report = await f.scripted('factory', 'report')
+  expect(report).toContain('Model reviews: 2, with 1 open finding. They are advice')
+  expect(report).toContain(`    Open: titles.js:1 — ${note}`)
+  expect(report).toContain('opencode reader (review)')
+}, 20_000)
+
 /** Only what the fixture needs, so a client installed on this machine is not found. */
 function isolatePath(f: Fixture) {
   const bin = tempDir()

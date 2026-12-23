@@ -53,3 +53,23 @@ export const reviewSession = object({
   findings: array(reviewFinding),
   posted: optional(oneOf('attempted', 'sent')),
 })
+/**
+ * What another model said about a headless build, and how the build answered. It is advice: only
+ * the person's own review, recorded by wl policy review, can authorize anything.
+ */
+export const modelReview = object({
+  id: string,
+  commit: string,
+  tree: string,
+  findings: array(reviewFinding),
+  /** The finding's number, counted from 1, and why the build did not change the code for it. */
+  answers: array(object({ finding: number, reason: string })),
+  /** The build is addressing the findings, or already did. */
+  followUp: optional(oneOf('open', 'done')),
+})
+/** The same for the reports: what is still open, and every answer next to its finding. */
+export const reviewSummary = object({
+  reviews: number,
+  open: array(reviewFinding),
+  answers: array(object({ file: string, line: number, note: string, reason: string })),
+})

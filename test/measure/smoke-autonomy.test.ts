@@ -5,6 +5,7 @@ import { standaloneRun } from '../../measure/smoke/autonomy.js'
 import { writeExecutable } from '../../measure/smoke/executable.js'
 import { prepareFixture } from '../../measure/smoke/fixture.js'
 import type { Step } from '../../measure/smoke/run.js'
+import { seededReport, seededReview } from '../../measure/smoke/seeded.js'
 import { tempDir } from '../helpers/temp.js'
 
 it('drives the standalone policy scenario through the shared native turns', async () => {
@@ -46,4 +47,30 @@ it('installs the guide at the same canonical directory the smoke permits', () =>
     { action: 'external_directory', resource: '*', effect: 'deny' },
     { action: 'external_directory', resource: join(skill, '*'), effect: 'allow' },
   ])
+})
+
+it('reviews a seeded build without building it again, and reports what was found', async () => {
+  const bin = tempDir()
+  writeExecutable(join(bin, 'opencode'), readFileSync('test/fixtures/run/opencode.mjs', 'utf8'))
+  const finding = { file: 'titles.js', line: 3, note: 'Three spaces still leave two.' }
+  const cli = join(process.cwd(), 'dist', 'wl.mjs')
+  const result = await seededReview(
+    tempDir(),
+    'missing-edge-case',
+    'opencode',
+    'fixture/reader',
+    cli,
+    ({ env }) => {
+      env.PATH = `${bin}${delimiter}${env.PATH}`
+      env.WL_TEST_RUN_LOG = join(bin, 'turns')
+      env.OPENCODE_DB = join(bin, 'records.db')
+      env.WL_TEST_RUN_REVIEW = JSON.stringify([[finding]])
+    },
+  )
+  expect(result).toMatchObject({ findings: [finding], tokens: 4, stop: 'Reached built.' })
+  const turns = readFileSync(join(bin, 'turns'), 'utf8').match(/^\{"step":"[a-z]+"/gm)
+  expect(turns).toEqual(['{"step":"review"'])
+  expect(seededReport('fixture/reader', [result])).toContain(
+    '- titles.js:3 — Three spaces still leave two.',
+  )
 })

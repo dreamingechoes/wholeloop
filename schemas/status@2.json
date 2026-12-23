@@ -1536,6 +1536,63 @@
             "required": ["head", "checks", "comments"],
             "additionalProperties": false
           },
+          "modelReviews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "commit": {
+                  "type": "string"
+                },
+                "tree": {
+                  "type": "string"
+                },
+                "findings": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "file": {
+                        "type": "string"
+                      },
+                      "line": {
+                        "type": "number"
+                      },
+                      "note": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["file", "line", "note"],
+                    "additionalProperties": false
+                  }
+                },
+                "answers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "finding": {
+                        "type": "number"
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["finding", "reason"],
+                    "additionalProperties": false
+                  }
+                },
+                "followUp": {
+                  "enum": ["open", "done"]
+                }
+              },
+              "required": ["id", "commit", "tree", "findings", "answers"],
+              "additionalProperties": false
+            }
+          },
           "integrated": {
             "type": "object",
             "properties": {
@@ -2486,6 +2543,26 @@
                     },
                     "required": ["client", "model"],
                     "additionalProperties": false
+                  },
+                  "review": {
+                    "type": "object",
+                    "properties": {
+                      "client": {
+                        "type": "string"
+                      },
+                      "model": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["client", "model"],
+                    "additionalProperties": false
                   }
                 },
                 "required": ["plan", "build"],
@@ -2498,6 +2575,9 @@
                   "properties": {
                     "step": {
                       "enum": ["plan", "build", "pull request"]
+                    },
+                    "review": {
+                      "type": "string"
                     },
                     "at": {
                       "type": "string"
@@ -2613,6 +2693,9 @@
                   },
                   "step": {
                     "enum": ["plan", "build", "pull request"]
+                  },
+                  "review": {
+                    "const": true
                   }
                 },
                 "required": ["reason", "message", "next"],
@@ -2625,6 +2708,9 @@
                     "enum": ["plan", "build", "pull request"]
                   },
                   "at": {
+                    "type": "string"
+                  },
+                  "review": {
                     "type": "string"
                   }
                 },
@@ -2639,6 +2725,9 @@
                   },
                   "step": {
                     "enum": ["plan", "build", "pull request"]
+                  },
+                  "review": {
+                    "type": "string"
                   }
                 },
                 "required": ["at"],
@@ -2668,6 +2757,9 @@
               },
               "step": {
                 "enum": ["plan", "build", "pull request"]
+              },
+              "review": {
+                "const": true
               }
             },
             "required": ["reason", "message", "next"],

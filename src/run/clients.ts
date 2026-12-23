@@ -8,7 +8,7 @@ import { detectSession } from '../cli/session.js'
 import type { ClientAdapter } from '../install/adapter.js'
 import { findOnPath } from '../shared/path-command.js'
 import { readUserConfig } from '../state/store.js'
-import { type Choice, type Given, type ModelStep, resolveChoices } from './choice.js'
+import { type Choice, type Given, type ModelStep, resolveChoices, reviewOn } from './choice.js'
 
 /** The client for a step that no command or setting names one for. */
 export function fallbackClient(env: NodeJS.ProcessEnv) {
@@ -32,6 +32,9 @@ export function currentChoices(
   })
 }
 
+export const reviewsOn = (root: string | null, store: string) =>
+  reviewOn(root ? readConfig(root) : null, readUserConfig(store))
+
 export function clientAdapter(client: string, usage: string): ClientAdapter {
   const failure = clientModules().find((module) => module.id === client && !module.loaded)
   if (failure)
@@ -51,16 +54,17 @@ export function clientAdapter(client: string, usage: string): ClientAdapter {
 /** Whether a model exists is only known by its client, so this can only look for the client. */
 export function requireClients(
   steps: readonly ModelStep[],
-  choices: Record<ModelStep, Choice>,
+  choices: Partial<Record<ModelStep, Choice>>,
   env: NodeJS.ProcessEnv,
   usage: string,
 ) {
   for (const step of steps) {
-    const { client } = choices[step]
+    const client = choices[step]?.client
+    if (!client) continue
     clientAdapter(client, usage)
     if (!findOnPath(client, env))
       throw new CliError(
-        `The ${step} step needs ${client}, which is not on your PATH.`,
+        `The ${step}${step === 'review' ? ' of the build' : ' step'} needs ${client}, which is not on your PATH.`,
         EXIT.refused,
         `install it, or choose another client with --client or wl config set ${step}-client <id>.`,
       )

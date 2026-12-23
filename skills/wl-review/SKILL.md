@@ -19,6 +19,8 @@ a code-execution tool, a check script, a subagent, a web API or another `wl` cal
 ## A pull request or branch
 
 For a number, URL or branch that wl did not build, run `wl review start <target>`.
+When the prompt names a review that is already prepared, start nothing: read the files it names,
+apply the questions below, record each finding and always finish that review.
 Read `change.diff`, `description.md` and `commits.txt` in the printed work folder, and the
 files on the `Rules:` line. The diff is pinned to the recorded head. The description includes
 the linked tracker item when available, and earlier findings and answers for a repeat review.

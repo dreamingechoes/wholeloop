@@ -11,10 +11,18 @@ type ModelCost = Value<typeof modelCost>
 /** Only turns that used a model. An unmeasured turn leaves its model's tokens unknown. */
 export function modelCosts(turns: readonly Turn[]): ModelCost[] {
   const costs = new Map<string, ModelCost>()
-  for (const { client, model = null, step, tokens, seconds } of turns) {
+  for (const { client, model = null, step, tokens, seconds, review } of turns) {
     if (!client) continue
-    const key = JSON.stringify([client, model])
-    const cost = costs.get(key) ?? { client, model, steps: [], turns: 0, tokens: 0, seconds: 0 }
+    const key = JSON.stringify([client, model, Boolean(review)])
+    const cost = costs.get(key) ?? {
+      client,
+      model,
+      steps: [],
+      ...(review ? { review: true as const } : {}),
+      turns: 0,
+      tokens: 0,
+      seconds: 0,
+    }
     if (!cost.steps.includes(step)) cost.steps.push(step)
     cost.turns += 1
     cost.tokens = cost.tokens === null || tokens === null ? null : cost.tokens + tokens
@@ -31,6 +39,6 @@ export const modelLine = (
   `Models: ${costs
     .map(
       (cost) =>
-        `${choiceName(cost)} (${cost.steps.join(', ')}) ${cost.tokens === null ? 'unknown' : count(cost.tokens)} output tokens in ${cost.turns} ${cost.turns === 1 ? 'turn' : 'turns'}`,
+        `${choiceName(cost)} (${cost.review ? 'review' : cost.steps.join(', ')}) ${cost.tokens === null ? 'unknown' : count(cost.tokens)} output tokens in ${cost.turns} ${cost.turns === 1 ? 'turn' : 'turns'}`,
     )
     .join('; ')}.`

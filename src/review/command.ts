@@ -8,8 +8,7 @@ import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { hostFor } from '../hosts/index.js'
-import { workDir } from '../plan/workspace.js'
-import { ask } from '../policy/policy.js'
+import { ask, HEADLESS } from '../policy/policy.js'
 import { type RepositoryRule, rulesFor, rulesLines } from '../rules/inventory.js'
 import { changedRulePaths } from '../rules/matching.js'
 import { ownTerminal } from '../run/guard.js'
@@ -17,22 +16,20 @@ import { git } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { type ReviewSession, readReviews, saveReviews } from '../state/reviews.js'
 import { listRuns } from '../state/runs.js'
-import { newRunId, readRunFile, takeRepositoryTask } from '../state/store.js'
-import { lineInChange, pullIntent, reviewDiff, reviewTarget } from './target.js'
+import { readRunFile, takeRepositoryTask } from '../state/store.js'
+import { findingLines, prepareReview } from './prepare.js'
+import { lineInChange, pullIntent, reviewTarget } from './target.js'
 
 const START = 'wl review start <target> [--json]'
 const FINDING = 'wl review finding <id> --file <path> --line <n> --note "<finding>" [--json]'
 const FINISH = 'wl review finish <id> [--post] [--json]'
 
-function findingLines(record: ReviewSession) {
-  return record.findings.map(({ file, line, note }) => `- ${file}:${line} — ${note}`)
-}
 function report(record: ReviewSession) {
   return [
     `Review ${record.target} at ${record.head}.`,
     record.intent,
     ...(record.previous ? [`Changes since review ${record.previous} at ${record.base}.`] : []),
-    ...findingLines(record),
+    ...findingLines(record.findings),
     `Findings: ${record.findings.length}`,
   ].join('\n')
 }
@@ -92,28 +89,12 @@ function start(
           .reviewComments(resolved.pull)
           .filter(({ at }) => at >= (previous.finished ?? previous.started))
       : []
-  const id = newRunId('review')
-  const folder = join(workDir(root), id)
-  const record: ReviewSession = {
-    id,
-    target: resolved.target,
-    url: resolved.url,
-    head: resolved.head,
-    base,
-    started: new Date().toISOString(),
-    folder,
-    intent: intent.intent,
-    paths,
-    findings: [],
-    answers,
-    ...(previous ? { previous: previous.id } : {}),
-  }
   const description = [
     intent.text,
     ...(previous
       ? [
           '\n## Earlier findings',
-          ...findingLines(previous),
+          ...findingLines(previous.findings),
           '\n## Answers since the earlier review',
           ...(answers.length
             ? answers.map(
@@ -123,14 +104,17 @@ function start(
         ]
       : []),
   ].join('\n')
-  const diff = reviewDiff(root, base, resolved.head)
-  mkdirSync(folder, { recursive: false })
-  writeFileSync(join(folder, 'change.diff'), diff)
-  writeFileSync(join(folder, 'description.md'), `${description.trim()}\n`)
-  writeFileSync(
-    join(folder, 'commits.txt'),
-    `${git(root, ['log', '--oneline', `${base}..${resolved.head}`])}\n`,
-  )
+  const record = prepareReview(root, {
+    target: resolved.target,
+    url: resolved.url,
+    head: resolved.head,
+    base,
+    intent: intent.intent,
+    paths,
+    answers,
+    ...(previous ? { previous: previous.id } : {}),
+    description,
+  })
   // Read the actual changed paths and the repository's existing review guidance, not the prose alone.
   const rules = rulesFor(root, io.env, 'review', intent.text, paths)
   saveReviews(store, root, [...records, record])
@@ -139,9 +123,22 @@ function start(
     record,
     json,
     rules,
-    `Read the change and description, then record each finding with wl review finding ${id}.`,
+    `Read the change and description, then record each finding with wl review finding ${record.id}.`,
   )
   return EXIT.ok
+}
+
+const WAIT_MS = 10_000
+
+/** Runs of a factory review at the same time, and share one file of records. */
+export async function holdReviews(store: string, root: string, wait: boolean) {
+  const until = Date.now() + (wait ? WAIT_MS : 0)
+  for (;;) {
+    const unlock = takeRepositoryTask(store, root, 'reviews')
+    if (unlock) return unlock
+    if (Date.now() >= until) return ask('Another review command is recording evidence. Try again.')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
 }
 
 export const reviewCommand: Command = {
@@ -151,9 +148,12 @@ export const reviewCommand: Command = {
     const [sub, ...rest] = args
     const root = requireRoot(io.cwd)
     const store = storeRoot(io.env)
-    const unlock =
-      takeRepositoryTask(store, root, 'reviews') ??
-      ask('Another review command is recording evidence. Try again.')
+    const unlock = await holdReviews(store, root, Boolean(io.env[HEADLESS]))
+    // In a headless review a refusal would end the run, and these only need another try.
+    const again = (message: string, next: string) => {
+      if (io.env[HEADLESS]) throw new CliError(message, EXIT.negative, next)
+      return ask(message)
+    }
     try {
       const records = readReviews(store, root)
       if (sub === 'start') {
@@ -193,12 +193,18 @@ export const reviewCommand: Command = {
         )
           throw usageError('Give a changed file, positive line and finding.', FINDING)
         if (record.finished)
-          return ask('This review is finished. Start another review to record new findings.')
+          return again(
+            'This review is finished. Start another review to record new findings.',
+            'end the turn here.',
+          )
         if (
           !record.paths.includes(values.file) ||
           !lineInChange(root, record.base, record.head, values.file, line)
         )
-          return ask('The finding must name a line in a file in the recorded change.')
+          return again(
+            'The finding must name a line in a file in the recorded change.',
+            `use a line of one of these files: ${record.paths.join(', ')}.`,
+          )
         const finding = { file: values.file, line, note: values.note.trim() }
         if (
           !record.findings.some(

@@ -127,6 +127,45 @@ knows which models exist, so an unknown one stops the run at its step with the c
 The reports and `wl cost` add up the tokens of each model. All of them count the same towards the
 policy, and the checks and approvals do not depend on the model.
 
+### Review the build with another model
+
+The checks prove what they test. Before the pull request opens, a second model can read the committed
+change against the approved spec and the answers you gave during the run, and look for what the
+checks miss: inputs that no test tries, changes nobody asked for, copied logic, avoidable cost. It is
+off by default:
+
+```sh
+wl config set run-review on --user
+wl config set review-model example/other --user
+```
+
+`review-client` and `review-model` are chosen in the same order as those of the other steps. Without
+them the review uses `run-client` and `run-model`, so `wl config show` says when the same model
+builds and reviews. The review runs in its own conversation. It cannot edit files, run checks,
+commit or publish, and the commit does not change.
+
+1. With no findings, the run goes on to its draft.
+2. With findings, the build gets one follow-up. For each finding it changes the code, or answers why
+   the code stays with `wl build answer <slug> <finding> "<reason>"`. A change is checked and
+   committed like any other.
+3. A second and last review reads only what changed since the first one, with the earlier findings and
+   the answers. The draft then opens, and what is still open is listed in the reports of `wl run` and
+   the factory.
+
+The follow-up counts as an attempt. When the policy leaves none, the findings stay open and the draft
+opens with them listed.
+
+The review is advice. A clear one is never your approval: it does not authorize the result, `ready`
+or an integration, and it does not replace `wl policy review`. Its findings are not posted anywhere.
+
+When a review cannot finish, the run stops with its commit in place. `wl run <slug>` repeats only the
+review. To go on without one, run `wl config set run-review off` and then `wl run <slug>`. This also
+turns it on or off for work in progress, while the client and model stay as they were at the start.
+
+A review costs at least one more turn per build, and up to three more when it finds something: the
+follow-up and the second review. Those tokens and seconds count towards the policy. The reports and
+`wl cost` show the reviews apart from the build, also when both use the same model.
+
 ### Take work from a tracker
 
 Bind `tasks.queue` to a command that prints a JSON list or one JSON object per

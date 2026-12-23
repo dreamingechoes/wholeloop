@@ -185,6 +185,41 @@ if (mode === 'permission' || mode === 'compound' || (mode === 'compound-once' &&
   process.exit(0)
 }
 
+if (step === 'review') {
+  // The model that builds and the one that reviews never share a conversation or an environment.
+  const id = /Review (review-[\w-]+) is already prepared/.exec(prompt)?.[1]
+  const [description, change] = ['description.md', 'change.diff'].map((name) =>
+    readFileSync(join('.wholeloop', 'work', id, name), 'utf8'),
+  )
+  const seen = readFileSync(env.WL_TEST_RUN_LOG, 'utf8')
+    .split('\n')
+    .filter((line) => line.startsWith('{"review"'))
+    .map((line) => JSON.parse(line).review)
+  if (!seen.includes(id))
+    appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify({ review: id, description, change })}\n`)
+  const round = description.includes('## Earlier findings') ? 2 : 1
+  if (env.WL_TEST_RUN_REVIEW_EDITS) appendFileSync('titles.js', '// edited by the review\n')
+  if (env.WL_TEST_RUN_REVIEW_HANG) {
+    if (!readFileSync(env.WL_TEST_RUN_LOG, 'utf8').includes('"hung"')) {
+      appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify({ hung: process.pid })}\n`)
+      await new Promise((resolve) => setTimeout(resolve, 60_000))
+    }
+  }
+  const call = (...args) => spawnSync('wl', args, { env, encoding: 'utf8' })
+  for (const args of JSON.parse(env.WL_TEST_RUN_REVIEW_CALLS ?? '[]')) {
+    const { status, stderr, stdout } = call(...args.map((arg) => arg.replace('<id>', id)))
+    appendFileSync(
+      env.WL_TEST_RUN_LOG,
+      `Review call ${args.join(' ')}: ${status} ${stderr}${stdout}\n`,
+    )
+  }
+  if (env.WL_TEST_RUN_REVIEW_IDLE && !(corrected && env.WL_TEST_RUN_REVIEW_IDLE === 'once'))
+    process.exit(0)
+  for (const { file, line, note } of JSON.parse(env.WL_TEST_RUN_REVIEW ?? '[]')[round - 1] ?? [])
+    call('review', 'finding', id, '--file', file, '--line', String(line), '--note', note)
+  call('review', 'finish', id)
+  process.exit(0)
+}
 if (mode === 'idle' || (mode === 'idle-once' && !corrected)) process.exit(0)
 // Wait part way through the named step, once, so a test can kill the controller there.
 const hang = async (at) => {
@@ -276,8 +311,15 @@ if (mode === 'refusal') {
     wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces')
     process.exit(0)
   }
+  const reviewed = prompt.includes('Another model reviewed your commit')
+  if (reviewed && env.WL_TEST_RUN_ANSWER) {
+    wl('build', 'answer', slug, '1', env.WL_TEST_RUN_ANSWER)
+    if (env.WL_TEST_RUN_ANSWER_COMMITS)
+      wl('build', 'commit', slug, '--message', 'fix(titles): keep the change')
+    process.exit(0)
+  }
   const defaultsEmpty = run.tracker?.id === '32'
-  const rework = prompt.includes('Address the recorded review finding:')
+  const rework = reviewed || prompt.includes('Address the recorded review finding:')
   const host = prompt.includes('Address the recorded host feedback')
   const brief = host ? readFileSync(join('.wholeloop', 'work', slug, 'feedback.md'), 'utf8') : ''
   const repairBlank = brief.includes('Required check: blank title')

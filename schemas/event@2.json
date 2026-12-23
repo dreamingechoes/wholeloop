@@ -1285,6 +1285,85 @@
           "additionalProperties": false
         },
         "type": {
+          "const": "build.answered"
+        },
+        "finding": {
+          "type": "number"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "finding", "reason"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "build.kept"
+        },
+        "commit": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "commit"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
           "const": "notes.retired"
         },
         "reason": {
@@ -1745,6 +1824,9 @@
             },
             "step": {
               "enum": ["plan", "build", "pull request"]
+            },
+            "review": {
+              "const": true
             }
           },
           "required": ["reason", "message", "next"],
@@ -2221,6 +2303,26 @@
               },
               "required": ["client", "model"],
               "additionalProperties": false
+            },
+            "review": {
+              "type": "object",
+              "properties": {
+                "client": {
+                  "type": "string"
+                },
+                "model": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": ["client", "model"],
+              "additionalProperties": false
             }
           },
           "required": ["plan", "build"],
@@ -2263,6 +2365,9 @@
         },
         "step": {
           "enum": ["plan", "build", "pull request"]
+        },
+        "review": {
+          "type": "string"
         },
         "reserved": {
           "type": "object",
@@ -2409,6 +2514,9 @@
             },
             "step": {
               "enum": ["plan", "build", "pull request"]
+            },
+            "review": {
+              "type": "string"
             }
           },
           "required": ["at"],
@@ -2466,6 +2574,9 @@
           "properties": {
             "step": {
               "enum": ["plan", "build", "pull request"]
+            },
+            "review": {
+              "type": "string"
             },
             "at": {
               "type": "string"
@@ -2596,6 +2707,69 @@
           "additionalProperties": false
         },
         "type": {
+          "const": "headless.reviewed"
+        },
+        "review": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "tree": {
+          "type": "string"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "line": {
+                "type": "number"
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": ["file", "line", "note"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "review", "commit", "tree", "findings"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
           "const": "headless.stopped"
         },
         "stop": {
@@ -2615,6 +2789,9 @@
             },
             "step": {
               "enum": ["plan", "build", "pull request"]
+            },
+            "review": {
+              "const": true
             }
           },
           "required": ["reason", "message", "next"],

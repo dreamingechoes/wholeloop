@@ -23,7 +23,7 @@ import { stopGroup } from '../shared/processes.js'
 import { checkedTree, type RunState } from '../state/project.js'
 import { appendEvent, closePartialEvent, readRun, takeRepositoryTask } from '../state/store.js'
 import type { Choice } from './choice.js'
-import { answerInUse, DELIVERED, latest, type Of, openAttempt } from './interruption.js'
+import { answerInUse, DELIVERED, latest, type Of, openAttempt, REVIEWED } from './interruption.js'
 import { restoreWorkFiles } from './work-files.js'
 
 type Stop = Value<typeof headlessStop>
@@ -48,13 +48,17 @@ function measureTurn(
   const attempt = events.slice(openAttempt(events))
   const using = latest(attempt, 'headless.started')
   const choice: Partial<Choice> | undefined =
-    opened.step === 'pull request' ? undefined : (using?.steps?.[opened.step] ?? using)
+    opened.step === 'pull request'
+      ? undefined
+      : opened.review
+        ? using?.steps?.review
+        : (using?.steps?.[opened.step] ?? using)
   // An answer belongs to the step it was given for, and a later one may run in another client.
-  const replied = attempt.some(
-    (event) => event.type === 'headless.turn' && event.turn.step !== opened.step,
-  )
-    ? undefined
-    : latest(events, 'headless.replied')?.conversation
+  const replied =
+    opened.review ||
+    attempt.some((event) => event.type === 'headless.turn' && event.turn.step !== opened.step)
+      ? undefined
+      : latest(events, 'headless.replied')?.conversation
   const session =
     latest(during, 'headless.conversation')?.conversation ??
     replied ??
@@ -88,6 +92,7 @@ function measureTurn(
     return { step: opened.step, at: opened.at, seconds, tokens: 0, recorded, interrupted: true }
   return {
     step: opened.step,
+    ...(opened.review ? { review: opened.review } : {}),
     at: opened.at,
     seconds: readable ? seconds : opened.reserved.seconds,
     tokens: readable
@@ -279,6 +284,8 @@ export async function settleRun(slug: string, io: Io, grant: Policy): Promise<St
   // A recovery that was itself interrupted had already measured the turn.
   const measured = before?.turn.interrupted ? before.turn : undefined
   const step = opened?.step ?? measured?.step
+  const review = opened?.review ?? measured?.review
+  const name = review ? 'review' : step
   const at = opened?.at ?? measured?.at ?? attempt[0]?.at ?? new Date().toISOString()
   const found: string[] = []
   const done: string[] = []
@@ -292,13 +299,13 @@ export async function settleRun(slug: string, io: Io, grant: Policy): Promise<St
         type: 'headless.turn',
         turn: measureTurn(context, io, opened, client !== 'gone'),
       })
-      found.push(`The ${opened.step} turn had no recorded end.`)
+      found.push(`The ${name} turn had no recorded end.`)
       const worker = usesModel(opened) ? 'client' : 'wl pr command'
       if (!client)
         park(
           leader
-            ? `The ${worker} of the interrupted ${opened.step} turn may still be running (process ${leader.pid}).`
-            : `Nothing shows whether the interrupted ${opened.step} turn had started its ${worker}.`,
+            ? `The ${worker} of the interrupted ${name} turn may still be running (process ${leader.pid}).`
+            : `Nothing shows whether the interrupted ${name} turn had started its ${worker}.`,
           `make sure that it has ended, then continue with wl run ${slug}.`,
         )
       if (client === 'stopped') done.push(`Stopped its ${worker}, process ${leader?.pid}.`)
@@ -317,17 +324,22 @@ export async function settleRun(slug: string, io: Io, grant: Policy): Promise<St
       step &&
       latest(
         now.filter(
-          (event) => event.type !== 'headless.interrupted' || event.interruption.step === step,
+          (event) =>
+            event.type !== 'headless.interrupted' ||
+            (event.interruption.step === step &&
+              Boolean(event.interruption.review) === Boolean(review)),
         ),
         'headless.interrupted',
       )
     if (
       step &&
       previous &&
-      !now.slice(now.indexOf(previous)).some(({ type }) => DELIVERED[step].includes(type))
+      !now
+        .slice(now.indexOf(previous))
+        .some(({ type }) => (review ? REVIEWED : DELIVERED[step]).includes(type))
     )
       park(
-        `The ${step} step was interrupted twice without progress, at ${previous.interruption.at} and ${at}.`,
+        `The ${review ? 'review' : `${step} step`} was interrupted twice without progress, at ${previous.interruption.at} and ${at}.`,
         `look for what ended the process, then continue with wl run ${slug}.`,
       )
   } catch (error) {
@@ -338,11 +350,12 @@ export async function settleRun(slug: string, io: Io, grant: Policy): Promise<St
       message: error.message,
       next: error.next ?? `continue with wl run ${slug}.`,
       ...(step ? { step } : {}),
+      ...(review ? { review: true as const } : {}),
     }
   }
   record({
     type: 'headless.interrupted',
-    interruption: { at, ...(step ? { step } : {}) },
+    interruption: { at, ...(step ? { step } : {}), ...(review ? { review } : {}) },
     found,
     done,
   })

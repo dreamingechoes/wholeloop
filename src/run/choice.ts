@@ -5,7 +5,8 @@ import type { modelStep, stepChoice } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import type { RunState } from '../state/project.js'
 
-export type ModelStep = Value<typeof modelStep>
+/** The review belongs to the build step in the published records, but chooses its own model. */
+export type ModelStep = Value<typeof modelStep> | 'review'
 export type Choice = Value<typeof stepChoice>
 export interface Given {
   client?: string
@@ -20,7 +21,7 @@ export interface Resolved extends Choice {
   modelFrom: string | null
 }
 
-export const MODEL_STEPS = ['plan', 'build'] as const satisfies readonly ModelStep[]
+export const MODEL_STEPS = ['plan', 'build'] as const satisfies readonly Value<typeof modelStep>[]
 export const REPOSITORY = 'the repository settings'
 export const PERSONAL = 'your settings'
 
@@ -77,11 +78,16 @@ export function resolveChoices({
     run: choose([command, ...whole]),
     plan: choose([command, level('plan', repository, user), ...whole]),
     build: choose([command, level('build', repository, user), ...whole]),
+    review: choose([command, level('review', repository, user), ...whole]),
   }
 }
 
+/** Whether another model reviews the build, with the repository's word before the person's. */
+export const reviewOn = (repository: Settings, user: Settings) =>
+  (text(repository?.['run-review']) ?? text(user?.['run-review'])) === 'on'
+
 export interface Choices extends Choice {
-  steps: Record<ModelStep, Choice>
+  steps: Record<Value<typeof modelStep>, Choice> & { review?: Choice }
 }
 
 const plain = ({ client, model }: Choice): Choice => ({ client, model })
@@ -94,6 +100,8 @@ export function choicesFor(
   run: Pick<RunState, 'headless'>,
   given: Given,
   resolved: Record<ModelStep | 'run', Resolved>,
+  /** Read again whenever the run goes on, so a review that cannot finish can be turned off. */
+  reviewing = false,
 ): Choices {
   const recorded = run.headless
   const kept = (before: Choice | undefined, fresh: Choice) =>
@@ -106,6 +114,7 @@ export function choicesFor(
     steps: {
       plan: kept(recorded?.steps?.plan ?? all, resolved.plan),
       build: kept(recorded?.steps?.build ?? all, resolved.build),
+      ...(reviewing ? { review: kept(recorded?.steps?.review, resolved.review) } : {}),
     },
   }
 }
