@@ -21,8 +21,13 @@ const spentOn = (turns: Parameters<typeof modelCosts>[0]) => {
 function looksIn(turns: NonNullable<RunState['headless']>['turns']) {
   const looks = turns.flatMap(({ looks }) => looks ?? [])
   if (!looks[0]) return {}
+  const checks = looks.reduce((sum, { checks = 0 }) => sum + checks, 0)
   return {
-    looks: { count: looks.reduce((sum, { count }) => sum + count, 0), first: looks[0].first },
+    looks: {
+      count: looks.reduce((sum, { count }) => sum + count, 0),
+      first: looks[0].first,
+      ...(checks ? { checks } : {}),
+    },
   }
 }
 

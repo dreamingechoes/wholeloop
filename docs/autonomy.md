@@ -66,11 +66,14 @@ happens next depends on what was refused:
 | Refused | What the run does |
 | --- | --- |
 | A look at the repository: `ls`, `find`, `tree`, `pwd`, `cat`, `head`, `tail`, `wc`, `grep`, `rg`, `echo`, or `git` with `status`, `log`, `diff` or `show`. Alone, chained with each other or chained with `wl` | The turn goes on, and the model reads the files with its own tools |
-| A fifth look in the same turn, or a look after which the model ends its turn with nothing recorded | One more turn, which repeats the instructions with the rule |
+| A project check: the exact text of a check that `wl check` runs, or of a command that a criterion of the approved spec names. Alone, or chained with looks and with `wl`, as in `npm test 2>&1 \| tail -20` | The turn goes on, and the model runs `wl check` |
+| A fifth look or check in the same turn, or a look after which the model ends its turn with nothing recorded | One more turn, which repeats the instructions with the rule |
+| A project check in a build, after which the model ends its turn without having run `wl check` | One more turn, which names `wl check --for <slug>` |
 | Any other chain around a `wl` command, or a read of a file in the main checkout | One more turn, which repeats the instructions with the rule |
-| Anything else, such as `git push`, `npm test`, an edit outside the allowed paths, or a look that writes to a file or runs something | The run stops for you |
+| Anything else, such as `git push`, a command that only begins like a check, a server started by hand, an edit outside the allowed paths, or a look that writes to a file or runs something | The run stops for you |
 
-A refused command never runs, and the client's permissions stay the same. The extra turn is given
+A refused command never runs, and the client's permissions stay the same. Only `wl check` records a
+result. For npm, pnpm and yarn, `npm test` and `npm run test` are the same check. The extra turn is given
 once for each step, and a second refusal of that kind stops the run. So does any refusal by `wl`
 itself. If the refused turn was using your answer, the extra turn receives it again, as long as the
 step you answered has not changed. A turn that had finished its step is not repeated. Every turn

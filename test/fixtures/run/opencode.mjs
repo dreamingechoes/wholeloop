@@ -185,7 +185,7 @@ if (mode === 'permission' || mode === 'compound' || (mode === 'compound-once' &&
   process.exit(0)
 }
 
-if (mode === 'idle') process.exit(0)
+if (mode === 'idle' || (mode === 'idle-once' && !corrected)) process.exit(0)
 // Wait part way through the named step, once, so a test can kill the controller there.
 const hang = async (at) => {
   if (env.WL_TEST_RUN_HANG !== at || readFileSync(env.WL_TEST_RUN_LOG, 'utf8').includes('"hung"'))

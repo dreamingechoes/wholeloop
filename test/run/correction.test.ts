@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { configureFactory, QUEUE } from '../../measure/smoke/factory.js'
 import { reportLines } from '../../src/run/command.js'
-import { correctable, onlyLooks, strayRead } from '../../src/run/correction.js'
+import { correctable, harmless, strayRead } from '../../src/run/correction.js'
 import { findRun } from '../../src/state/runs.js'
 import { readRun } from '../../src/state/store.js'
 import { watchFixture } from '../factory/watch-fixture.js'
@@ -34,11 +34,11 @@ it.each([
   'wl policy show; echo ---; wl plan check tidy-titles; echo exit:$?',
   'wl check --for tidy-titles | tail -5',
 ])('lets a turn go on after %s', (command) => {
-  expect(onlyLooks(command)).toBe(true)
+  expect(harmless(command)).toBe('look')
 })
 
 it('corrects a chain of wl calls', () => {
-  expect(onlyLooks('wl status; wl rules')).toBe(false)
+  expect(harmless('wl status; wl rules')).toBeUndefined()
   expect(correctable('wl status; wl rules')).toBe(true)
 })
 
@@ -75,7 +75,53 @@ it.each([
   'edit README.md',
 ])('stops at %s', (command) => {
   expect(correctable(command)).toBe(false)
-  expect(onlyLooks(command)).toBe(false)
+  expect(harmless(command)).toBeUndefined()
+})
+
+const projectChecks = ['npm run test', 'npm run lint && npm run types', 'node -e "check(1)"']
+
+it.each([
+  'npm run test',
+  // The same script under its short name.
+  'npm test',
+  '  npm test  ',
+  'npm test 2>&1 | tail -20',
+  'npm test > /dev/null 2>&1; echo $?',
+  'npm test >/dev/null && wl status',
+  'ls -la; npm test',
+  'npm test\nwl check --for tidy-titles',
+  'npm run lint && npm run types',
+  'git status && npm run lint && npm run types | head -5',
+  'node -e "check(1)" | grep passed',
+])('lets a turn go on after the project check in %s', (command) => {
+  expect(harmless(command, projectChecks)).toBe('check')
+  // Without that check in the project it is any other command.
+  expect(harmless(command)).toBeUndefined()
+})
+
+it.each([
+  'npm test && git push',
+  'npm test; rm -rf dist',
+  'npm test > results.txt',
+  'npm test $(git push)',
+  'npm test -- --watch',
+  'npm test-all',
+  'npm run test:unit',
+  'npm run lint',
+  'CI=1 npm test',
+  'npx npm test',
+  'node --test',
+  'node server.js & npm test',
+  'cd packages && npm test',
+  'node -e "check(2)"',
+])('stops at %s, which is not a check of the project', (command) => {
+  expect(harmless(command, projectChecks)).toBeUndefined()
+})
+
+it('knows the two names of the test script only where they are the same command', () => {
+  expect(harmless('pnpm run test', ['pnpm test'])).toBe('check')
+  expect(harmless('bun test', ['bun run test'])).toBeUndefined()
+  expect(harmless('npm lint', ['npm run lint'])).toBeUndefined()
 })
 
 it.each([

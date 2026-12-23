@@ -21,12 +21,13 @@ import {
   type Correction,
   correctable,
   correctionText,
+  harmless,
   MAX_LOOKS,
-  onlyLooks,
   strayRead,
 } from './correction.js'
 import { type HeadlessStep, stepLimits, withoutSessions } from './guard.js'
 import { DELIVERED } from './interruption.js'
+import { projectCommands } from './project-commands.js'
 import { turnEntries, usedTokens } from './turn-usage.js'
 import { projectWorkFiles } from './work-files.js'
 
@@ -75,8 +76,10 @@ export function planPrompt(
 }
 
 // A file tool can share its name with a shell command, and names what it was asked to read.
-const isLook = ({ command, read }: { command: string; read?: string }) =>
-  read === undefined && onlyLooks(command)
+const tolerated = (
+  { command, read }: { command: string; read?: string },
+  checks: readonly string[],
+) => (read === undefined ? harmless(command, checks) : undefined)
 
 // A question comes last, so a long message keeps its end.
 const shortened = (text: string, limit = 1500) => {
@@ -170,6 +173,7 @@ export async function takeTurn(
             path === '.' ? [join(work, '**')] : [join(work, path), join(work, path, '**')],
           )
         : []
+  const checks = projectCommands(work, step === 'build' ? spec : undefined)
   const env = withoutSessions(io.env)
   const clientContext = { home: env.HOME || homedir(), env, root, cwd: work }
   const traceContext = {
@@ -182,7 +186,7 @@ export async function takeTurn(
       ...(correction
         ? // The person's words come first and stay apart, so the rule is not read as part of them.
           [
-            `${reply ? '\nFrom wl, not the person: ' : ''}${correctionText(correction, relative(work, spec))}`,
+            `${reply ? '\nFrom wl, not the person: ' : ''}${correctionText(correction, relative(work, spec), run.slug)}`,
           ]
         : []),
     ].join('\n'),
@@ -221,7 +225,7 @@ export async function takeTurn(
         })
       }
       const refused = observed.commands.filter((entry) => entry.refused)
-      const seen = refused.filter(isLook).length
+      const seen = refused.filter((entry) => tolerated(entry, checks)).length
       looks += seen
       cut ||= looks >= MAX_LOOKS || refused.length > seen
       return (
@@ -254,25 +258,31 @@ export async function takeTurn(
     .filter((entry) => entry.refused)
     .map(({ command, read }) => ({
       command,
-      look: isLook({ command, read }),
+      harmless: tolerated({ command, read }, checks),
       correction: (read === undefined
         ? correctable(command) && 'command'
         : places.some((place) => strayRead(read, place)) && 'read') as Correction | false,
     }))
-  const looked = refused.filter(({ look }) => look)
-  const others = refused.filter(({ look }) => !look)
+  const looked = refused.filter(({ harmless }) => harmless)
+  const others = refused.filter(({ harmless }) => !harmless)
+  const refusedChecks = looked.filter(({ harmless }) => harmless === 'check')
   const delivered = records.some(({ type }) => DELIVERED[step].includes(type))
   // Calls sent together are refused together. One that needs a person decides for all of them.
   const serious = others.find(({ correction }) => !correction)
-  // A model can also end its turn at a refused look, with nothing recorded to go on from.
+  // A model can also end its turn at a refused look, with nothing recorded to go on from, or at a
+  // refused check that it never replaced with the recorded one.
   const gaveUp =
     looked.length >= MAX_LOOKS ||
     (!correction &&
       !result.error &&
       !observed.error &&
-      !records.some(({ type }) => !type.startsWith('headless.')))
+      (!records.some(({ type }) => !type.startsWith('headless.')) ||
+        (step === 'build' &&
+          refusedChecks.length > 0 &&
+          !records.some(({ type }) => type === 'check.recorded'))))
   const deciding =
-    serious ?? (delivered ? undefined : (others[0] ?? (gaveUp ? looked[0] : undefined)))
+    serious ??
+    (delivered ? undefined : (others[0] ?? (gaveUp ? (refusedChecks[0] ?? looked[0]) : undefined)))
   const denied = deciding?.command
   const report: Value<typeof headlessTurn> = {
     step,
@@ -285,7 +295,13 @@ export async function takeTurn(
     ...(observed.message && !delivered ? { message: shortened(observed.message) } : {}),
     ...(denied ? { denied: shortened(denied, 300) } : {}),
     ...(looked[0]
-      ? { looks: { count: looked.length, first: shortened(looked[0].command, 300) } }
+      ? {
+          looks: {
+            count: looked.length,
+            first: shortened(looked[0].command, 300),
+            ...(refusedChecks.length ? { checks: refusedChecks.length } : {}),
+          },
+        }
       : {}),
     ...(correction ? { corrected: true as const } : {}),
     ...(entry ? { session: entry } : {}),
@@ -303,6 +319,11 @@ export async function takeTurn(
 
     refusal: records.find(({ type }) => type === 'headless.refused'),
     denied,
-    correction: deciding?.correction || undefined,
+    correction:
+      step === 'build' && deciding?.harmless === 'check'
+        ? 'check'
+        : deciding?.harmless
+          ? 'command'
+          : deciding?.correction || undefined,
   }
 }

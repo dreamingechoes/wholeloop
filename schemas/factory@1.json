@@ -269,6 +269,9 @@
               },
               "first": {
                 "type": "string"
+              },
+              "checks": {
+                "type": "number"
               }
             },
             "required": ["count", "first"],
