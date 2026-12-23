@@ -61,6 +61,12 @@
         "approvalHash": {
           "type": "string"
         },
+        "changedCriteria": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "next": {
           "type": "string"
         },
@@ -155,6 +161,12 @@
         },
         "approvalHash": {
           "type": "string"
+        },
+        "changedCriteria": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "reason": {
           "type": "string"

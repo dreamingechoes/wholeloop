@@ -1,10 +1,9 @@
 // Apply the same grant and evidence rules before every delegated decision (#338).
 import type { RunContext } from '../build/context.js'
 import type { Io } from '../cli/io.js'
-import { criterionLines } from '../plan/criteria.js'
 import type { Spec } from '../plan/spec.js'
+import { trackerCriteria } from '../plan/tracker-criteria.js'
 import { defaultBranch, git } from '../shared/git.js'
-import { markdownSection } from '../shared/markdown-headings.js'
 import { checkedTree } from '../state/project.js'
 import { readRun } from '../state/store.js'
 import {
@@ -66,22 +65,13 @@ export function specEvidence(context: RunContext, spec: Spec, fingerprint: strin
   if (shown?.type !== 'plan.checked' || shown.approvalHash !== fingerprint)
     ask('The current spec was not shown by wl plan check.')
   // Require the tracker's written criteria in the spec. The grant cannot infer equivalent intent.
-  const text = markdownSection(item.body, 'Acceptance criteria') ?? item.body
-  const criteria = criterionLines(text).map(normalizedCriterion)
-  const planned = criterionLines(spec.sections.get('Acceptance criteria') ?? '').map(
-    normalizedCriterion,
-  )
-  if (!criteria.length || criteria.some((line) => !planned.includes(line)))
-    ask('The spec does not preserve the tracker item’s written acceptance criteria.')
+  const { written, changed } = trackerCriteria(item, spec)
+  if (!written.length || changed.length)
+    ask(
+      `The spec does not preserve the tracker item’s written acceptance criteria${changed.length ? `: ${changed.map((line) => `“${line}”`).join(', ')}` : ''}.`,
+    )
   return `Checked spec ${fingerprint} for tracker item ${item.id}.`
 }
-
-const normalizedCriterion = (line: string) =>
-  line
-    .replace(/\s+[—-]\s+checked by .+$/i, '')
-    .replace(/`/g, '')
-    .trim()
-    .replace(/\s+/g, ' ')
 
 export function checkedDiff(context: RunContext, io: Io, policy: Policy, tree: string) {
   const { root, work, run } = context

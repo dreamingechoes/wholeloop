@@ -588,6 +588,8 @@ export const outputSchemas = {
       ...run,
       approve: nullable(approvePlan),
       approvalHash: optional(string),
+      /** Criteria of the tracker item that the spec does not keep word for word. */
+      changedCriteria: optional(strings),
       next: string,
       exploring: number,
       writing: number,
@@ -600,6 +602,8 @@ export const outputSchemas = {
       next: string,
       approve: optional(approvePlan),
       approvalHash: optional(string),
+      /** Criteria of the tracker item that the spec does not keep word for word. */
+      changedCriteria: optional(strings),
       reason: optional(string),
       spent: nullable(number),
       budget: number,

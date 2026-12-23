@@ -30,10 +30,14 @@ A repository can require the person's approval or add `Policy forbidden paths` i
 with a backticked list of paths. `wl rules` and `wl doctor` show those restrictions.
 
 `wl plan approve --by policy` requires a checked spec that preserves the written criteria of
-its authorized tracker item. A PRD, frame, release, rollout, learn decision and manual evidence
-stay with the person. For a build, `wl policy review <slug>` records the person's review on the
-checked tree. Use `--finding "<open finding>"` to keep a finding open. `wl build commit --by policy`
-and `wl pr --ready --by policy` require passing checks and a clear review of that exact tree.
+its authorized tracker item word for word. `wl plan check` names the ones that changed or are
+missing, so they can be restored first, and the refusal names them too. An answer goes in the
+Context, or in a criterion of its own next to the original.
+
+A PRD, frame, release, rollout, learn decision and manual evidence stay with the person. For a
+build, `wl policy review <slug>` records the person's review on the checked tree. Use
+`--finding "<open finding>"` to keep a finding open. `wl build commit --by policy` and
+`wl pr --ready --by policy` require passing checks and a clear review of that exact tree.
 Status, the pull request and `wl policy report` identify the policy and its evidence. To replace
 its recorded decision, use `wl policy override <slug> <point> --note "<why>"`.
 
