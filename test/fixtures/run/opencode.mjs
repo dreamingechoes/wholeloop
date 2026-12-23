@@ -267,7 +267,9 @@ if (mode === 'refusal') {
   writeFileSync(spec, text)
   await hang('plan')
   wl('plan', 'check', slug)
-  if (asks(run.tracker?.body))
+  // A model can take the decision itself instead of asking.
+  const hasty = mode === 'hasty'
+  if (asks(run.tracker?.body) && !hasty)
     console.log(
       JSON.stringify(
         claude
@@ -277,7 +279,7 @@ if (mode === 'refusal') {
     )
   if (
     run.tracker &&
-    !asks(run.tracker.body) &&
+    (!asks(run.tracker.body) || hasty) &&
     (prompt.includes('--by policy') || mode === 'force-policy')
   )
     wl('plan', 'approve', slug, '--by', 'policy')

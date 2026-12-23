@@ -173,7 +173,21 @@ follow-up and the second review. Those tokens and seconds count towards the poli
 Bind `tasks.queue` to a command that prints a JSON list or one JSON object per
 line. Items carry `id`, `title`, `body` and an HTTP link in `url`. Apply
 `wl config apply github-issues` to use open issues labelled `wl-autonomous`.
-Give each item written acceptance criteria. The run slug comes from the title and the branch uses the repository’s naming pattern with the item number when available. A verified issue in the same repository adds `Closes #<number>` to the commit and pull request. Other tracker items are linked by URL. Use a `Type: fix` line when the
+Give each item written acceptance criteria. Put what is not decided yet under an `Open questions`
+heading, one question for each list item or paragraph:
+
+```markdown
+## Open questions
+- Which text replaces an empty title?
+```
+
+A policy does not approve the spec of that item until you have answered while it was being planned.
+The run waits for you with the questions, also when the model tried to approve without asking. An
+empty section or `None` leaves nothing open, and you can always approve the spec yourself. `wl` knows
+that you answered, not whether the answer covers every question. A decision that is only missing
+from the description still depends on the model noticing it.
+
+The run slug comes from the title and the branch uses the repository’s naming pattern with the item number when available. A verified issue in the same repository adds `Closes #<number>` to the commit and pull request. Other tracker items are linked by URL. Use a `Type: fix` line when the
 policy covers several kinds. An initiative item can name its existing plan with
 `Initiative: <slug>` and `Slice: <slug>`.
 

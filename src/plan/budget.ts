@@ -19,11 +19,12 @@ import type { NewEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { findRun } from '../state/runs.js'
-import { appendEvent, fullEvent, readRunFile } from '../state/store.js'
+import { appendEvent, fullEvent, readRun, readRunFile } from '../state/store.js'
 import { type Approval, approvalHash, approvalLines, approvalOf } from './approval.js'
 import { PRD_DRAFT_HASH } from './prd.js'
 import { bodyHash, parseSpec } from './spec.js'
 import { changedCriteriaLines, trackerCriteria } from './tracker-criteria.js'
+import { openQuestionLines, unansweredQuestions } from './tracker-questions.js'
 import {
   approvalProblemMessage,
   changeApprovalProblems,
@@ -156,7 +157,15 @@ export function planCheck(args: string[], io: Io): number {
     run.kind === 'change' && run.tracker && written && text !== null
       ? trackerCriteria(run.tracker, parseSpec(text)).changed
       : []
-  const changedField = changed.length ? { changedCriteria: changed } : {}
+  const questions =
+    run.kind === 'change' && run.tracker && !run.specHash
+      ? unansweredQuestions(run.tracker, readRun(store, run.id))
+      : []
+  const itemFields = {
+    ...(changed.length ? { changedCriteria: changed } : {}),
+    ...(questions.length ? { openQuestions: questions } : {}),
+  }
+  const itemLines = [...changedCriteriaLines(changed), ...openQuestionLines(questions)]
   const rejectProblems = () => {
     if (problems.length)
       throw new CliError(
@@ -189,10 +198,10 @@ export function planCheck(args: string[], io: Io): number {
         standing: 'unknown',
         approve,
         ...request,
-        ...changedField,
+        ...itemFields,
         next,
       })
-    else io.out([...approvalLines(approve), ...changedCriteriaLines(changed), next].join('\n'))
+    else io.out([...approvalLines(approve), ...itemLines, next].join('\n'))
     return EXIT.ok
   }
   const result = measurePlan(io, store, root, run, pending(null))
@@ -213,7 +222,7 @@ export function planCheck(args: string[], io: Io): number {
         ...split,
         approve,
         ...request,
-        ...changedField,
+        ...itemFields,
         next,
       })
       return EXIT.ok
@@ -223,7 +232,7 @@ export function planCheck(args: string[], io: Io): number {
         `Exploring: ${count(split.exploring)} of ${count(result.budget)} output tokens${split.exploring > result.budget ? ', over budget' : ''}.`,
         `Writing so far: ${count(split.writing)}.`,
         ...(approve ? approvalLines(approve) : []),
-        ...changedCriteriaLines(changed),
+        ...itemLines,
         next,
       ].join('\n'),
     )
@@ -245,7 +254,7 @@ export function planCheck(args: string[], io: Io): number {
       ...(result.reason ? { reason: result.reason } : {}),
       ...(approve ? { approve } : {}),
       ...request,
-      ...changedField,
+      ...itemFields,
       next,
     })
     return EXIT.ok
@@ -254,10 +263,6 @@ export function planCheck(args: string[], io: Io): number {
     result.spent === null
       ? `The budget of ${count(result.budget)} output tokens cannot be checked here: ${result.reason ?? 'the client keeps no records wl can read'}.`
       : `Spent: ${count(result.spent)} of ${count(result.budget)} output tokens${result.standing === 'over' ? ', over budget' : ''}.`
-  io.out(
-    [head, ...(approve ? approvalLines(approve) : []), ...changedCriteriaLines(changed), next].join(
-      '\n',
-    ),
-  )
+  io.out([head, ...(approve ? approvalLines(approve) : []), ...itemLines, next].join('\n'))
   return EXIT.ok
 }
