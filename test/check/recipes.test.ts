@@ -79,6 +79,7 @@ it('keeps repository choices, fills the user layer separately and reads explicit
       'tasks.comment',
       'run.project',
       'notify.person',
+      'board.publish',
     ],
     bindings: [{ point: 'metric.page-weight', source: 'printf 42' }],
     integrations: [{ point: 'flag.checkout' }],

@@ -904,6 +904,67 @@
             "required": ["file", "evidence"],
             "additionalProperties": false
           },
+          "board": {
+            "type": "object",
+            "properties": {
+              "destination": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "evidence": {
+                "enum": ["observed", "declared by the person"]
+              },
+              "at": {
+                "type": "string"
+              },
+              "content": {
+                "type": "object",
+                "properties": {
+                  "plan": {
+                    "type": "string"
+                  },
+                  "baselines": {
+                    "type": "string"
+                  },
+                  "steps": {
+                    "type": "string"
+                  }
+                },
+                "required": ["plan", "baselines", "steps"],
+                "additionalProperties": false
+              },
+              "prepared": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string"
+                  },
+                  "content": {
+                    "type": "object",
+                    "properties": {
+                      "plan": {
+                        "type": "string"
+                      },
+                      "baselines": {
+                        "type": "string"
+                      },
+                      "steps": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["plan", "baselines", "steps"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["file", "content"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["destination"],
+            "additionalProperties": false
+          },
           "rollout": {
             "type": "object",
             "properties": {

@@ -1,6 +1,7 @@
 // Launch text comes from the approved plan. The merged PR carries the person's final wording.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { boardCheck } from '../board/standing.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { releaseLaunch } from '../contracts/rollout.js'
 import type { Value } from '../contracts/schema.js'
@@ -71,7 +72,8 @@ export function prepareLaunch(scope: PlanScope): string | null {
 
 export function launchForPr(scope: PlanScope): ReleaseLaunch | null {
   const { launch, rollout, spec } = releasePlan(scope)
-  if (!launch.length && !rollout) return null
+  const board = boardCheck(scope)
+  if (!launch.length && !rollout && !board) return null
   const path = file(scope)
   let notes: string | null = null
   if (launch.length) {
@@ -91,6 +93,7 @@ export function launchForPr(scope: PlanScope): ReleaseLaunch | null {
     parseSuccessCriterion(line)?.checks.some(({ kind }) => kind === 'person'),
   )
   const items = [
+    ...(board ? [board] : []),
     ...(rollout && first ? [`Set ${rollout.flag} to ${first.exposure}%.`] : []),
     ...launch.map(
       ({ audience, channel }) => `Send the launch message to ${audience} via ${channel}.`,

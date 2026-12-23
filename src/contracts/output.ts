@@ -1,6 +1,7 @@
 // Public CLI contracts describe the values at the wire boundary (#311). Command and projection
 // types may evolve internally, but an existing schema keeps the meanings already published.
 
+import { board, boardDestination, boardStanding, recordedBoard } from './board.js'
 import { checkpoints, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
 import { answerReport, escalation, factoryReport, factoryState } from './factory.js'
@@ -602,6 +603,7 @@ export const outputSchemas = {
       pendingChecks: optional(array(object({ criterion: string, command: string }))),
       checkpoints: optional(checkpoints),
       followUp: optional(flagRemoval),
+      board: optional(boardStanding),
       follow: optional(object({ skill: string, args: string, command: string })),
       sliceCompleted: optional(string),
       confirmed: optional(strings),
@@ -614,6 +616,19 @@ export const outputSchemas = {
       note: nullable(string),
     }),
   ),
+  'wholeloop/board@1': object({
+    ...run,
+    board,
+    destination: boardDestination,
+    /** Whether this command changed the board, its text or its recorded address. */
+    recorded: boolean,
+    /** Why nothing was created although it was asked for. */
+    refused: optional(string),
+    url: nullable(string),
+    evidence: optional(oneOf('observed', 'declared by the person', 'prepared')),
+    file: optional(string),
+    next: string,
+  }),
   'wholeloop/lessons-retire@1': object({ ...run, notes: strings, reason: string }),
   'wholeloop/lessons@1': object({
     lookedFor: strings,
@@ -886,6 +901,7 @@ export const outputSchemas = {
     ...run,
     rollout,
     bindingProposal: optional(object({ command: string, slice: string })),
+    board: optional(boardStanding),
     handoffs: optional(array(skillHandoff)),
   }),
   'wholeloop/rules@1': object({
@@ -952,6 +968,7 @@ export const outputSchemas = {
         confirmations: optional(array(personCheck)),
         checkpoints: optional(checkpoints),
         flagRemoval: optional(flagRemoval),
+        board: optional(recordedBoard),
         rollout: optional(rollout),
         deploymentPending: optional(literal(true)),
         learned: nullable(object({ decision: string, note: nullable(string) })),

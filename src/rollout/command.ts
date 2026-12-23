@@ -1,4 +1,11 @@
 // Rollout prepares what the person will do. Only an observed or declared read-back advances it.
+import {
+  BOARD_NOTES,
+  type BoardStanding,
+  boardLines,
+  boardNotes,
+  boardStandingOf,
+} from '../board/standing.js'
 import { loadRun, requireOneRelease } from '../build/context.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
@@ -60,6 +67,7 @@ function response(
   proposal?: NonNullable<ReturnType<typeof proposeFlagBinding>>,
   handoffs: SkillHandoff[] = [],
   preparedLines: string[] = [],
+  board: BoardStanding | null = null,
 ) {
   if (json)
     printJson(io, 'wholeloop/rollout@1', {
@@ -68,6 +76,7 @@ function response(
       rollout: state,
       ...(proposal ? { bindingProposal: proposal } : {}),
       ...(handoffs.length ? { handoffs } : {}),
+      ...(board ? { board } : {}),
     })
   else if (proposal)
     io.out(
@@ -88,6 +97,7 @@ function response(
           : []),
         `Rollout: ${rolloutLine({ rollout: state })} (${state.exposure.evidence}).`,
         ...(state.exposure.detail ? [state.exposure.detail] : []),
+        ...boardLines(board),
         ...preparedLines,
         ...(state.baselineProblems ?? []),
         ...state.criteria.map(
@@ -287,6 +297,7 @@ export const rolloutCommand: Command = {
         ROLLOUT_NOTES,
         rolloutNotes(next),
       )
+      writeReleaseSection(store, run.id, run.slug, BOARD_NOTES, boardNotes(run.board))
     }
     const show = (next: RolloutState) => {
       const action = next.pending ?? next.steps.at(-1)
@@ -307,6 +318,8 @@ export const rolloutCommand: Command = {
         undefined,
         handoffs,
         values.json ? [] : handoffs.flatMap((handoff) => preparationLines(context, handoff)),
+        // A step that was applied a moment ago already puts the board behind.
+        boardStandingOf({ ...context, run: { ...run, rollout: next } }),
       )
     }
     const finish = (next: RolloutState) => {

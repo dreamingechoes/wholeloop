@@ -1,6 +1,7 @@
 // Retain the number, its evidence and its comparison. Format the same table wherever it follows.
 import type { checkpoint, checkpoints, impactRow } from '../contracts/checkpoints.js'
 import type { Value } from '../contracts/schema.js'
+import { amountText } from '../metrics/value.js'
 import { type Measurement, table } from '../plan/prd-fields.js'
 import type { MetricReport } from '../state/events.js'
 
@@ -36,10 +37,6 @@ export function impactRows(reports: MetricReport[], measurements: Measurement[])
   return rows.sort((a, b) => priority(a) - priority(b))
 }
 
-function numberLine(value: number | null, unit?: string) {
-  return value === null ? 'unavailable' : `${value}${unit === '%' ? '%' : unit ? ` ${unit}` : ''}`
-}
-
 export function impactTable(rows: ImpactRow[]): string {
   return table(
     ['Metric', 'Kind', 'Baseline', 'Value', 'Change', 'Target', 'Met', 'Evidence'],
@@ -47,10 +44,8 @@ export function impactTable(rows: ImpactRow[]): string {
       ({ metric, kind, baseline, value, unit, state, change, target, met, evidence, channel }) => [
         metric,
         kind,
-        baseline
-          ? `${numberLine(baseline.value, baseline.unit)} (${baseline.provenance})`
-          : 'unavailable',
-        state === 'value' ? numberLine(value, unit) : state,
+        baseline ? `${amountText(baseline)} (${baseline.provenance})` : 'unavailable',
+        state === 'value' ? amountText({ value, unit }) : state,
         change === null ? '—' : `${Number(change.toPrecision(4))}%`,
         target || '—',
         met === null ? '—' : met ? 'yes' : 'no',

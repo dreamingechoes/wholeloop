@@ -35,6 +35,15 @@ export const personPublishes = (): never => {
   )
 }
 
+/** The team sees a board, so nobody creates one on behalf of the person. */
+export const personCreatesBoard = (): never => {
+  throw new CliError(
+    'Only the person decides to create or update a board. A policy or a headless turn cannot.',
+    EXIT.refused,
+    'ask the person to run wl learn <slug> --board in a session of their own.',
+  )
+}
+
 export function storedPolicy(store: string, root: string): Policy | null {
   const value = readRepositoryState(store, 'policy', root)
   return matches(policyGrant, value) && (value as Policy).root === root ? (value as Policy) : null

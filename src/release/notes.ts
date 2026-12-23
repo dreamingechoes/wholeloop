@@ -2,6 +2,7 @@
 // what the reviewer confirmed in the pull request (#98), never a summary written from memory.
 // Pure, so the text is tested.
 
+import { BOARD_NOTES, boardNotes } from '../board/standing.js'
 import type { Commit } from '../build/changes.js'
 import { personCheckLines } from '../confirm/evidence.js'
 import { CHECKPOINT_NOTES, checkpointNotes } from '../learn/impact.js'
@@ -29,6 +30,8 @@ export interface ReleaseInput {
   reviewed?: Confirmation[]
   /** The initiative this change is a slice of, and its place in it (#138). */
   slice?: SliceOf | null
+  /** Where the team follows the launch (#496). */
+  board?: RunState['board']
 }
 
 export function releaseNotes({
@@ -43,6 +46,7 @@ export function releaseNotes({
   earlier,
   reviewed = [],
   slice = null,
+  board,
 }: ReleaseInput): string {
   const steps = rolloutNotes(run.rollout)
   const checkpoints = checkpointNotes(run.checkpoints?.history ?? [])
@@ -110,6 +114,7 @@ export function releaseNotes({
       ? ['## Checked by the person', ...personCheckLines(run.confirmations), '']
       : []),
     ...launchLines(launch),
+    ...(board?.url ? [`## ${BOARD_NOTES}`, '', ...boardNotes(board), ''] : []),
     ...(steps.length ? [`## ${ROLLOUT_NOTES}`, '', ...steps, ''] : []),
     ...(checkpoints.length ? [`## ${CHECKPOINT_NOTES}`, '', ...checkpoints] : []),
   ].join('\n')

@@ -731,6 +731,50 @@ A learn decision needs those confirmations, or the person's decision note giving
 as `Not checked: <reason>`.
 
 
+## Following a launch on a board
+
+A checkpoint reads each number once. Between two decisions, the team can follow the launch on a
+board in its own analytics tool, with the measures that were approved:
+
+```text
+wl learn launch-newsletter --board            # shows the board, and creates nothing
+wl learn launch-newsletter --board --create   # creates what the preview showed
+```
+
+The board comes from the approved plan and the recorded readings, without a model:
+
+- **A chart for each metric**, with its baseline and its target as lines. A relative target also has
+  its number, such as `up 20% (2.52%)`. Guardrails go apart.
+- **A label for each baseline**: `measured`, `declared`, `inherited`, or the reason why there is no
+  number, such as `not instrumented`.
+- **A place for the number of a metric that a person reads**, with who reads it.
+- **Marks** for the rollout steps that were applied, and the next one with its condition.
+- **The days when somebody decides**, from the checkpoints.
+
+Bind `board.publish` to say how it is created:
+
+| Channel | What `--create` does |
+| --- | --- |
+| `command` | Runs [your command](extending.md#create-a-board), which prints the address |
+| `tool` | Prints the exact call for a tool of the client, and reads the address from its result |
+| `repository-skill` | Writes `board.md` beside the plan, and hands it to that skill |
+| `person`, `none` or no binding | Writes `board.md` beside the plan |
+
+In the last two cases, give the address with `wl learn <slug> --board --at <url>`. The record says
+whether the address was observed or declared by the person.
+
+`--create` refuses when the plan, a baseline or the destination changed after the preview, and when
+you have not answered since. Only you can create a board: a policy or a headless turn cannot. Run
+both steps again to update the same board.
+
+The **Before release** list of the pull request has a line for the board. `wl status <slug>` and the
+release notes show its address. `wl rollout` and `wl learn` also say when it is behind, because a
+step was applied, a baseline was read or the plan changed. `wl` never updates it by itself.
+
+An initiative has one board for all its slices, or one for each [scope](philosophy.md#scope). A plan without a
+Measurement plan has none. The board names the integration point that reads each metric, and never
+the command behind it.
+
 ## Releasing in steps
 
 An approved Rollout section names its flag and the ordered exposure steps. Entry and exit

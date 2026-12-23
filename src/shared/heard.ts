@@ -33,6 +33,7 @@ const DECISIONS = [
   'build.settings-decided',
   'pr.body-updated',
   'plan.published',
+  'learn.board',
 ] as const
 type Decision = (typeof DECISIONS)[number]
 

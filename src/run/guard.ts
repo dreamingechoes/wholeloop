@@ -13,6 +13,7 @@ import {
   ask,
   HEADLESS,
   type Policy,
+  personCreatesBoard,
   personPublishes,
 } from '../policy/policy.js'
 import { ancestorNames } from '../shared/ancestry.js'
@@ -120,6 +121,7 @@ export function guardHeadless(command: string, args: string[], io: Io) {
   // Looking is free. Applying and trying are for the person, whatever a policy grants (#483).
   if (command === 'setup' && !args.some((arg) => arg === '--apply' || arg === '--try')) return
   if (command === 'plan' && sub === 'publish') return personPublishes()
+  if (command === 'learn' && args.includes('--board')) return personCreatesBoard()
   const plan =
     step === 'plan' &&
     command === 'plan' &&

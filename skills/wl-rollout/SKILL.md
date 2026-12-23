@@ -26,6 +26,7 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
    If it happened, ask for a rollback decision.
    If `wl` reports exposure drift, show both values first and ask whether to record the approved
    exposure already applied (`adopt`) or prepare a return to the recorded exposure (`restore`).
+   If `wl` names a command for the board, run it, show the board and ask before adding `--create`.
 
 2. Ask the person for widen, hold or rollback and the reason. For a check assigned
    to them, have them include what they verified in the reason. When an exit criterion

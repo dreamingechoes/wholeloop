@@ -415,6 +415,28 @@ New styles.
     },
   },
   {
+    name: name('board'),
+    args: ['learn', SLUG, '--board'],
+    before({ repo, env }) {
+      const store = env.WHOLELOOP_HOME ?? ''
+      const id = findRun(store, repo, SLUG)?.id ?? ''
+      const plan = readRunFile(store, id, 'spec.md') ?? ''
+      writeRunFile(
+        store,
+        id,
+        'spec.md',
+        `${plan}
+## Measurement plan
+| Metric | Kind | Baseline | Target | Source | Window | Closing rule |
+| --- | --- | --- | --- | --- | --- | --- |
+| tidy-titles | adoption | 40% (declared 2026-12-01 · editors) | up 20% | person | one week | Friday |
+`,
+      )
+    },
+  },
+  { name: name('board'), args: ['learn', SLUG, '--board', '--create'] },
+  { name: name('board'), args: ['learn', SLUG, '--board', '--at', 'https://boards.invalid/7'] },
+  {
     name: name('rollout'),
     args: ['rollout', SLUG, '--exposure', '0'],
     before({ repo, env }) {

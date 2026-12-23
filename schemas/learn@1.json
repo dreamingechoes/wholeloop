@@ -621,6 +621,41 @@
           "required": ["file", "evidence"],
           "additionalProperties": false
         },
+        "board": {
+          "type": "object",
+          "properties": {
+            "slug": {
+              "type": "string"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "evidence": {
+              "enum": ["observed", "declared by the person"]
+            },
+            "behind": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "file": {
+              "type": "string"
+            },
+            "command": {
+              "type": "string"
+            }
+          },
+          "required": ["slug", "url", "behind", "command"],
+          "additionalProperties": false
+        },
         "follow": {
           "type": "object",
           "properties": {

@@ -289,6 +289,7 @@ to change an effective binding for yourself. `wl config show` lists the effectiv
 | `comms.<audience>` | Where the team prepares a message for that audience |
 | `prd.import`, `prd.publish` | Where a document is read or prepared for publication |
 | `tasks.track` | Where [slices are created](#publish-slices-to-another-tracker) and followed |
+| `board.publish` | Where [the board of a launch](#create-a-board) is created |
 | `maintenance.<name>` | A command that prints [proposals of maintenance](#write-a-maintenance-routine) |
 | `notify.person` | A command that tells the person about a [parked run](#tell-the-person-about-a-parked-run) |
 
@@ -743,6 +744,91 @@ wl config bind notify.person command 'sh "$HOME/.config/wholeloop/notify-webhook
 ```
 
 The question then leaves your machine, so choose a destination that may receive it.
+
+## Create a board
+
+`wl learn <slug> --board --create` sends the [board of a launch](loop.md#following-a-launch-on-a-board)
+to the tool where your team follows its numbers. Bind the command that knows that tool:
+
+```text
+wl config bind board.publish command "node bin/board.mjs"
+```
+
+`wl` runs it after the person approved the preview, with these variables:
+
+- `WHOLELOOP_BOARD_JSON` is the board as data: the `board` of `wl learn <slug> --board --json`.
+- `WHOLELOOP_BOARD_FILE` is the same board as Markdown.
+- `WHOLELOOP_BOARD_KEY` is the same in every attempt. Use it to find a board that already exists,
+  because a first run can create one and fail before `wl` records it.
+- `WHOLELOOP_BOARD_URL` is the recorded address, and it is empty the first time.
+
+The last line that the command prints must be the link of the board. A command that fails or prints
+no link is not recorded, and the next run repeats it with the same key.
+
+This example works with a tool that has an HTTP interface for boards. Adapt the paths and the names
+of the fields to yours, and keep the search by key:
+
+```js
+#!/usr/bin/env node
+// Creates or updates the board of a launch. BOARDS_URL and BOARDS_TOKEN come from the environment.
+import { readFileSync } from 'node:fs'
+
+const { BOARDS_URL, BOARDS_TOKEN, WHOLELOOP_BOARD_JSON, WHOLELOOP_BOARD_KEY } = process.env
+const board = JSON.parse(readFileSync(WHOLELOOP_BOARD_JSON, 'utf8'))
+
+async function api(method, path, body) {
+  const response = await fetch(`${BOARDS_URL}/api/${path}`, {
+    method,
+    headers: { authorization: `Bearer ${BOARDS_TOKEN}`, 'content-type': 'application/json' },
+    body: body && JSON.stringify(body),
+  })
+  if (!response.ok) throw new Error(`${method} ${path} answered ${response.status}`)
+  return response.json()
+}
+
+// The names of the metrics are the ones of the plan, so the tool needs an event for each of them.
+const charts = board.metrics
+  .filter((metric) => !metric.reader)
+  .map(({ metric, kind, baseline, target }) => ({
+    title: metric,
+    event: metric,
+    section: kind === 'guardrail' ? 'Guardrails' : 'Adoption',
+    lines: [
+      { label: `Baseline (${baseline.label})`, value: baseline.value },
+      { label: `Target: ${target.text}`, value: target.value },
+    ].filter(({ value }) => value !== null),
+  }))
+const notes = board.metrics
+  .filter((metric) => metric.reader)
+  .map(({ metric, reader, reading, target }) => ({
+    title: metric,
+    text: `Read by ${reader}. Target: ${target.text}. Latest: ${reading?.value ?? 'not read yet'}`,
+  }))
+const content = {
+  key: WHOLELOOP_BOARD_KEY,
+  title: board.title,
+  description: board.goal,
+  charts,
+  notes,
+  marks: board.marks.map(({ on, exposure }) => ({ date: on, label: `${exposure}%` })),
+}
+
+const [existing] = await api('GET', `boards?key=${encodeURIComponent(WHOLELOOP_BOARD_KEY)}`)
+const saved = existing
+  ? await api('PUT', `boards/${existing.id}`, content)
+  : await api('POST', 'boards', content)
+console.log(saved.url)
+```
+
+Keep the token in the environment or in the keyring of the system, and never in the command of the
+binding. When a tool of the client can create boards, bind it instead:
+
+```text
+wl config bind board.publish tool boards.save --args '{"key":"{board-key}","url":"{board-url}","title":"{board-title}","text":"{board-markdown}"}' --value '$.url'
+```
+
+The arguments can also use `{board-json}` and `{board-file}`. The tool has to update the board that
+has the same key or address. If yours always creates a new one, use a command.
 
 ## Project commands in another environment
 

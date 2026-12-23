@@ -1,0 +1,231 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/board@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/board@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "board": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "goal": {
+          "type": "string"
+        },
+        "metrics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "metric": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": ["adoption", "guardrail"]
+              },
+              "baseline": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "enum": [
+                      "measured",
+                      "declared",
+                      "inherited",
+                      "unverified",
+                      "none by construction",
+                      "not instrumented",
+                      "unavailable"
+                    ]
+                  },
+                  "on": {
+                    "type": "string"
+                  }
+                },
+                "required": ["value", "label"],
+                "additionalProperties": false
+              },
+              "target": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
+                  "limit": {
+                    "enum": ["at least", "at most"]
+                  }
+                },
+                "required": ["text", "value"],
+                "additionalProperties": false
+              },
+              "window": {
+                "type": "string"
+              },
+              "closingRule": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "reader": {
+                "type": "string"
+              },
+              "reading": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
+                  "on": {
+                    "type": "string"
+                  }
+                },
+                "required": ["value", "on"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["metric", "kind", "baseline", "target", "window", "closingRule", "source"],
+            "additionalProperties": false
+          }
+        },
+        "flag": {
+          "type": "string"
+        },
+        "marks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "on": {
+                "type": "string"
+              },
+              "exposure": {
+                "type": "number"
+              },
+              "decision": {
+                "enum": ["widen", "rollback"]
+              }
+            },
+            "required": ["on", "exposure", "decision"],
+            "additionalProperties": false
+          }
+        },
+        "next": {
+          "type": "object",
+          "properties": {
+            "exposure": {
+              "type": "number"
+            },
+            "when": {
+              "type": "string"
+            }
+          },
+          "required": ["exposure"],
+          "additionalProperties": false
+        },
+        "decisions": {
+          "type": "object",
+          "properties": {
+            "days": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            "after": {
+              "enum": ["full exposure", "the merge"]
+            }
+          },
+          "required": ["days", "after"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["title", "goal", "metrics", "marks", "decisions"],
+      "additionalProperties": false
+    },
+    "destination": {
+      "type": "object",
+      "properties": {
+        "channel": {
+          "enum": ["command", "client-tool", "repository-skill", "person"]
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": ["channel", "source"],
+      "additionalProperties": false
+    },
+    "recorded": {
+      "type": "boolean"
+    },
+    "refused": {
+      "type": "string"
+    },
+    "url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "evidence": {
+      "enum": ["observed", "declared by the person", "prepared"]
+    },
+    "file": {
+      "type": "string"
+    },
+    "next": {
+      "type": "string"
+    }
+  },
+  "required": ["schema", "run", "slug", "board", "destination", "recorded", "url", "next"],
+  "additionalProperties": false
+}

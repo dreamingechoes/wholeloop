@@ -409,6 +409,41 @@
       "required": ["command", "slice"],
       "additionalProperties": false
     },
+    "board": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence": {
+          "enum": ["observed", "declared by the person"]
+        },
+        "behind": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "file": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        }
+      },
+      "required": ["slug", "url", "behind", "command"],
+      "additionalProperties": false
+    },
     "handoffs": {
       "type": "array",
       "items": {
