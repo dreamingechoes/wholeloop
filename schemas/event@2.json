@@ -894,6 +894,116 @@
           "additionalProperties": false
         },
         "type": {
+          "const": "plan.publication-shown"
+        },
+        "digest": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "digest"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "plan.published"
+        },
+        "destination": {
+          "type": "string"
+        },
+        "item": {
+          "type": "object",
+          "properties": {
+            "slice": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "evidence": {
+              "enum": ["observed", "prepared"]
+            },
+            "number": {
+              "type": "number"
+            },
+            "url": {
+              "type": "string"
+            },
+            "file": {
+              "type": "string"
+            }
+          },
+          "required": ["title", "text", "evidence"],
+          "additionalProperties": false
+        },
+        "heard": {
+          "enum": ["yes", "unknown", "no session"]
+        },
+        "replyAt": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "destination", "item"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
           "const": "scope.started"
         },
         "slug": {

@@ -207,7 +207,11 @@ export function pullRequestBody({
   return [
     run.why ? unwrap(run.why) : (spec.sections.get('Goal') ?? ''),
     '',
-    ...(!run.tracker && run.issue ? [`Closes #${run.issue}`, ''] : []),
+    ...(!run.tracker && run.issue
+      ? [`Closes #${run.issue}`, '']
+      : !run.tracker && trackerReference
+        ? [trackerReference, '']
+        : []),
     // Right after the issue link, so a reviewer who knows the issue sees first where it differs.
     ...(differences ? [`## ${DIFFERENCES}`, differences, ''] : []),
     ...(files.length ? ['## Changes', ...files.map(describeFile), ''] : []),

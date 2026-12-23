@@ -2152,6 +2152,75 @@
               }
             ]
           },
+          "publication": {
+            "type": "object",
+            "properties": {
+              "destination": {
+                "type": "string"
+              },
+              "milestone": {
+                "type": "object",
+                "properties": {
+                  "slice": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "enum": ["observed", "prepared"]
+                  },
+                  "number": {
+                    "type": "number"
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "file": {
+                    "type": "string"
+                  }
+                },
+                "required": ["title", "text", "evidence"],
+                "additionalProperties": false
+              },
+              "issues": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "slice": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "evidence": {
+                      "enum": ["observed", "prepared"]
+                    },
+                    "number": {
+                      "type": "number"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "file": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["title", "text", "evidence"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["destination", "issues"],
+            "additionalProperties": false
+          },
           "scopes": {
             "type": "array",
             "items": {

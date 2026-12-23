@@ -175,12 +175,13 @@ wl open <slug> [--editor] [--json]
 
 ## wl plan
 
-Start a spec for an idea, check what planning spent, or approve it
+Start a spec for an idea, check what planning spent, approve it, or publish a PRD
 
 ```text
 wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--from <problem>|<brief>] [--after <slug>] [--lesson <id>] [--in <initiative>] [--prd <path>] "<idea>" [--json]
 wl plan check <slug> [--json]
 wl plan approve <slug> [--by policy] [--json]
+wl plan publish <initiative> [--create] [--json]
 ```
 
 ## wl policy
@@ -270,6 +271,7 @@ Show where each piece of work is
 
 ```text
 wl status [--all] [--json]
+wl status <slug> [--json]
 ```
 
 ## wl template

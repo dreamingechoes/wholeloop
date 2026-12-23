@@ -125,6 +125,12 @@ const TELL: Tell = {
     details: [event.policy?.evidence],
     matters: true,
   }),
+  'plan.publication-shown': null,
+  'plan.published': ({ item: { slice, title, evidence, url, file } }) => ({
+    text: `${evidence === 'observed' ? 'Published' : 'Prepared'} ${slice ?? 'the milestone'}: ${title}`,
+    details: [url ?? file],
+    matters: true,
+  }),
   'scope.started': ({ initiative }) => ({
     text: `Started as a scope of ${initiative.slug}`,
     matters: true,

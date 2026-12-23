@@ -25,6 +25,7 @@ import {
   reviewEvidence,
   trackerItem,
 } from './policy.js'
+import { publication, publicationDestination } from './publication.js'
 import { briefCheck, briefResults, checkCost, checkResultFields } from './research.js'
 import { hostFeedback, modelReview, prObservation, reviewSession } from './review.js'
 import { releaseLaunch, rollout } from './rollout.js'
@@ -682,6 +683,34 @@ export const outputSchemas = {
       standing: budgetStanding,
     }),
   ),
+  'wholeloop/plan-publish@1': object({
+    ...run,
+    /** Whether this command changed anything where the plan is published. */
+    published: boolean,
+    /** Why nothing was published although it was asked for. */
+    refused: optional(string),
+    destination: publicationDestination,
+    /** Anyone can read what is published there. */
+    public: optional(boolean),
+    items: array(
+      object({
+        slice: optional(string),
+        title: string,
+        text: string,
+        action: oneOf('create', 'update', 'keep', 'leave'),
+        /** Why an item is left as it is. */
+        reason: optional(string),
+        number: optional(number),
+        url: optional(string),
+        file: optional(string),
+      }),
+    ),
+    /** Published slices that the plan no longer has. The person closes them. */
+    dropped: array(object({ slice: string, title: string, url: optional(string) })),
+    /** Paths of a computer that the text of the plan names. */
+    paths: array(object({ slice: optional(string), path: string })),
+    next: string,
+  }),
   'wholeloop/plan-start@1': union(
     object({
       host: optional(oneOf('github', 'gitlab')),
@@ -894,6 +923,7 @@ export const outputSchemas = {
         issue: nullable(number),
         lesson: nullable(adoptedLesson),
         slices: nullable(array(slice)),
+        publication: optional(publication),
         scopes: optional(array(scope)),
         scopeOf: optional(runLink),
         workType: workType,

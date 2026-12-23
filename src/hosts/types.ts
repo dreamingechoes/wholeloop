@@ -1,6 +1,7 @@
 // The loop speaks in recorded change requests and evidence, independent of the host CLI.
 import type { hostCheck, hostComment, prObservation } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
+import type { PlanHost } from './plan-host.js'
 
 export type HostId = 'github' | 'gitlab'
 export type HostComment = Value<typeof hostComment>
@@ -99,6 +100,7 @@ export interface CodeHost {
   reviewPull(target: string): HostPull
   reviewComments(pull: HostPull): HostComment[]
   observe(url: string): PrObservation
+  plan: PlanHost
 }
 
 export const commitId = (value: unknown): value is string =>

@@ -88,6 +88,8 @@ for the current session, or for the only client installed when you run them from
    an abandoned slice before removing it. Update any dependencies on a dropped slice. Approval
    lists what was added, removed or moved and which dependencies changed. A revision can leave
    one merged or in-progress slice. If none remain, drop the initiative. `wl next` uses the revised plan.
+   When a team follows the work somewhere else, [publish the plan](#publishing-a-plan) as a
+   milestone with one issue per slice.
    An initiative with parts that are useful on their own can
    [release and measure each one](#releasing-an-initiative-in-parts).
 2. `/wl-build <slug>`: `wl` first checks that the base passes, so an existing failure never costs
@@ -239,6 +241,7 @@ for the current session, or for the only client installed when you run them from
    of the code host: `wl next` names a pull request that conflicts with its base.
 
    `wl status` shows the latest run of each slug and says how many earlier runs it left out.
+   `wl status <slug>` shows one piece of work, with the slices and scopes of an initiative.
    `wl status --all` lists the full history across repositories. `--json` keeps the full history
    in its scope and marks earlier runs with `replaced: true`. `wl status` names leftover
    build worktrees and offers `wl clean` for the ones a merged or
@@ -778,6 +781,45 @@ slug for a rollout shared by its slices, after the slices merge. Learn records t
 done and directs the session to rollout. The initiative's checkpoint is where the person
 decides whether to keep, iterate or remove.
 
+## Publishing a plan
+
+An approved PRD lives in the files of the person who planned it. `wl plan publish <initiative>`
+turns it into a milestone and one issue per slice, so the rest of the team can follow the work and
+take part of it.
+
+```text
+wl plan publish launch-newsletter            # shows everything, and creates nothing
+wl plan publish launch-newsletter --create   # creates what the preview showed
+```
+
+The preview has the full text of the milestone and of each issue, says where they go, and warns
+when the project is public or when a text names a path of your computer. `--create` refuses when
+the plan or its destination changed after the preview, and when you have not answered since. Only
+you can publish: a policy or a headless turn cannot.
+
+The team sees:
+
+- **A milestone** with the title of the PRD, its goal, its acceptance criteria and its measures.
+- **An issue for each slice** with what it delivers, the criteria it covers, its metrics, flag and
+  scope, and the issues it waits for. Notes, research and open questions stay with you.
+- **The `Type`, `Initiative` and `Slice` lines** that [the factory](autonomy.md#take-work-from-a-tracker)
+  reads. `wl` adds no label, so the factory takes an issue only after a person labels it.
+
+They go to the repository's code host, GitHub or GitLab, with the sign-in of its own CLI. If you
+follow slices in another tracker, bind `tasks.track` as [the guide explains](extending.md#publish-slices-to-another-tracker).
+
+Each item is recorded as soon as it exists. If the connection fails, run the same command again and
+it goes on with the missing ones. Hidden marks in each text let `wl` find an item that was created
+and never recorded, so nothing is created twice.
+
+After you revise and approve the PRD, publish it again. New slices get an issue and changed ones are
+updated. `wl` replaces only the text between its marks, so what the team writes around it stays, as
+do ticked criteria. When somebody edited that text or the title, the issue is left alone and named
+in the preview. Slices that left the plan are listed with their links for you to close.
+
+`wl plan start <slice> --in <initiative>` starts from the published issue without `--issue`, and the
+commit and the pull request say `Closes #<number>`. `wl status <initiative>` lists every link.
+
 ## Releasing an initiative in parts
 
 An initiative has one rollout, which starts when every slice is merged. When some parts are useful
@@ -913,7 +955,8 @@ A follow-up made only to bring the base in does not count against the spec in `w
 Work is named the way a team would name it. The branch is `<type>/<issue>-<slug>` when the work
 has an issue (`wl plan start finance-tracker-cli --issue 42 "<idea>"`), and `<type>/<slug>`
 otherwise. The commit subject and the pull request title are the same Conventional Commit line,
-and an issue is linked with `Refs #42` in the commit and `Closes #42` in the pull request.
+and an issue is linked with `Refs #42` in the commit and `Closes #42` in the pull request. The issue
+of a [published slice](#publishing-a-plan) is linked with `Closes #42` in both.
 
 A build only ever creates its branch. If a branch with that name already exists, locally or on
 `origin`, for example from an earlier run of the same work, `wl build start` refuses and says what

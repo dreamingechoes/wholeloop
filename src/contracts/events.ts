@@ -17,6 +17,7 @@ import {
   toolMetricReport,
 } from './metrics.js'
 import { policyDecision, policyPoint, reviewEvidence, trackerItem } from './policy.js'
+import { publishedItem } from './publication.js'
 import { checkEnded, checkResultFields, checkStarted } from './research.js'
 import { hostFeedback, prObservation, reviewFinding } from './review.js'
 import { releaseLaunch, rollout } from './rollout.js'
@@ -132,6 +133,15 @@ export const eventSchema = union(
     budget: optional(number),
     exploring: optional(nullable(number)),
     writing: optional(nullable(number)),
+  }),
+  // What the person was shown before publishing. The creation refuses anything else (#473).
+  event('plan.publication-shown', { digest: string }),
+  // One for each item, as soon as it exists, so an interrupted publication can go on.
+  event('plan.published', {
+    destination: string,
+    item: publishedItem,
+    heard: optional(heard),
+    replyAt: optional(string),
   }),
   // A scope keeps a log of its own, as a change does, so its rollout, its readings and its decision
   // never mix with those of the others. Each approval of the initiative records it as it is now.

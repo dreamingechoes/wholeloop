@@ -93,6 +93,19 @@ covered parts. Write the slice's spec as `spec-guide.md` says. Slices inherit th
 Rollout and Launch. Do not repeat its Rollout section in a slice spec. A standalone change can
 use the same Measurement plan, Rollout and Launch sections in its own spec when needed.
 
+## Publish an approved PRD
+
+After the approval, offer once to publish the plan when a team follows the work: it becomes a
+milestone with one issue per slice. Leave it out when the person works alone or does not answer.
+
+1. Run `wl plan publish <slug>`. It creates nothing. Show the person where it goes, the titles, and
+   every warning: a public project, paths of their computer, issues left alone and dropped slices.
+2. Ask whether to publish it, and wait for the answer. The approval of the PRD is not that answer.
+3. Run `wl plan publish <slug> --create`. If it stops halfway, run it again: it creates only what is
+   missing. If it shows a new preview, the plan or its destination changed, so ask again.
+
+A published slice starts from its issue without `--issue`. After a revision, run the preview again.
+
 ## Revise an approved PRD
 
 Edit `initiative.md`, run `wl plan check <slug>` to pin the revision and show the changes before

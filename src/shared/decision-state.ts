@@ -87,6 +87,8 @@ export function observedDecisionState(event: RunEvent): Observation | undefined 
     return [{ name: 'uncommitted settings', value: event.hash }]
   if (event.type === 'plan.checked' && event.approvalHash)
     return [{ name: 'approval document', value: event.approvalHash }]
+  if (event.type === 'plan.publication-shown')
+    return [{ name: 'the text to publish', value: event.digest }]
   if (event.type === 'rollout.updated' && !event.heard) return rolloutObservation(event.rollout)
   if (event.type === 'learn.checkpoint' && !event.checkpoint.decision)
     return checkpointObservation(event.checkpoint)
