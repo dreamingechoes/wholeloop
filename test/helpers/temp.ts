@@ -2,13 +2,18 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
+  copyFileSync,
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
+  readlinkSync,
   realpathSync,
   renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -92,24 +97,56 @@ export function publishSeed(seed: string, prepare: (candidate: string) => void):
   }
 }
 
+/** What a folder held. A write moves the ctime of its file, also when it keeps the size and date. */
+type Inventory = Map<string, string>
+function inventory(folder: string, found: Inventory = new Map(), path = ''): Inventory {
+  for (const entry of readdirSync(join(folder, path), { withFileTypes: true })) {
+    const name = join(path, entry.name)
+    const { ino, ctimeNs, mode, size } = lstatSync(join(folder, name), { bigint: true })
+    // The ctime of a directory moves with its entries, which are listed by themselves.
+    found.set(name, entry.isDirectory() ? `directory ${mode}` : `${ino} ${ctimeNs} ${mode} ${size}`)
+    if (entry.isDirectory()) inventory(folder, found, name)
+  }
+  return found
+}
+
+/** Puts back what a case changed, and nothing else: most files are Git objects that it only reads. */
+function restore(backup: string, folder: string, kept: Inventory): Inventory {
+  mkdirSync(folder, { recursive: true })
+  const now = inventory(folder)
+  // Parents come first, so removing one also removes what is under it.
+  for (const [name, state] of now)
+    if (kept.get(name) !== state) rmSync(join(folder, name), { recursive: true, force: true })
+  for (const [name, state] of kept) {
+    const [from, to] = [join(backup, name), join(folder, name)]
+    if (now.get(name) === state && lstatSync(to, { throwIfNoEntry: false })) continue
+    // One entry at a time: a folder is listed before what it holds.
+    const entry = lstatSync(from)
+    if (entry.isDirectory()) mkdirSync(to, { mode: entry.mode })
+    else if (entry.isSymbolicLink()) symlinkSync(readlinkSync(from), to)
+    else copyFileSync(from, to)
+  }
+  return inventory(folder)
+}
+
 /** Restore a fixture's checkout and records at the same paths before each serial case. */
 export function repeatFixture<T>(prepare: () => Promise<T>, directories: (fixture: T) => string[]) {
-  let seed: { fixture: T; paths: string[]; backup: string } | undefined
+  let seed: { fixture: T; folders: { path: string; copy: string; kept: Inventory }[] } | undefined
   return async () => {
     if (!seed) {
       const fixture = await prepare()
-      const paths = directories(fixture)
       const backup = tempDir()
-      for (const [index, path] of paths.entries())
-        cpSync(path, join(backup, String(index)), { recursive: true, verbatimSymlinks: true })
-      seed = { fixture, paths, backup }
+      const folders = directories(fixture).map((path, index) => {
+        const copy = join(backup, String(index))
+        cpSync(path, copy, { recursive: true, verbatimSymlinks: true })
+        return { path, copy, kept: inventory(path) }
+      })
+      seed = { fixture, folders }
     } else {
-      // Records and local remotes contain absolute paths. Restoring whole directories also
-      // clears refs, files and logs left behind by a case.
-      for (const [index, path] of seed.paths.entries()) {
-        rmSync(path, { recursive: true, force: true })
-        cpSync(join(seed.backup, String(index)), path, { recursive: true, verbatimSymlinks: true })
-      }
+      // Records and local remotes contain absolute paths, so the folders keep theirs. Refs, files
+      // and logs left behind by a case are removed.
+      for (const folder of seed.folders)
+        folder.kept = restore(folder.copy, folder.path, folder.kept)
     }
     return seed.fixture
   }

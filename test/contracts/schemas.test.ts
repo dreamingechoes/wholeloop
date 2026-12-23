@@ -64,20 +64,32 @@ function compatible(before: Schema, after: Schema, extendUnion = false): boolean
 }
 
 function committedSchemas(cwd: URL, revision: string): PublishedFiles {
-  const git = (...args: string[]) => {
-    const result = spawnSync('git', args, { cwd, encoding: 'utf8' })
-    if (result.status !== 0) throw new Error(result.stderr.trim(), { cause: result.error })
-    return result.stdout.trim()
+  const git = (args: string[], input = '') => {
+    const result = spawnSync('git', args, { cwd, input, maxBuffer: 64 * 1024 * 1024 })
+    if (result.status !== 0)
+      throw new Error(result.stderr.toString().trim(), { cause: result.error })
+    return result.stdout
   }
-  const paths = git('ls-tree', '-r', '--name-only', revision, '--', 'schemas')
+  const paths = git(['ls-tree', '-r', '--name-only', revision, '--', 'schemas'])
+    .toString()
+    .split('\n')
+    .filter(Boolean)
+  // One process reads every file. Each one follows a line that ends with its size in bytes.
+  const objects = git(
+    ['cat-file', '--batch'],
+    paths.map((path) => `${revision}:${path}\n`).join(''),
+  )
+  let at = 0
   return Object.fromEntries(
-    paths
-      .split('\n')
-      .filter(Boolean)
-      .map((path) => [
+    paths.map((path) => {
+      const start = objects.indexOf('\n', at) + 1
+      const size = Number(objects.toString('utf8', at, start).trim().split(' ').at(-1))
+      at = start + size + 1
+      return [
         path.slice('schemas/'.length),
-        JSON.parse(git('show', `${revision}:${path}`)) as Published,
-      ]),
+        JSON.parse(objects.toString('utf8', start, start + size)) as Published,
+      ]
+    }),
   )
 }
 

@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { classifyShell, parseStream, type TimedEvent } from '../../measure/parse.js'
@@ -109,7 +109,8 @@ describe('stream parser', () => {
 
 describe('npm run measure', () => {
   it('refuses without explicit quota confirmation, before doing anything', () => {
-    const env = { ...process.env }
+    const temporary = tempDir()
+    const env: NodeJS.ProcessEnv = { ...process.env, TMPDIR: temporary }
     delete env.WHOLELOOP_LIVE_CONFIRM
     const result = spawnSync(process.execPath, ['scripts/measure.mjs', '--skill', 'plan'], {
       env,
@@ -117,11 +118,13 @@ describe('npm run measure', () => {
     })
     expect(result.status).toBe(3)
     expect(result.stderr).toContain('WHOLELOOP_LIVE_CONFIRM=spend-quota')
+    expect(readdirSync(temporary)).toEqual([])
   })
 
   it('stops a client that ignores SIGTERM, and everything it started, when interrupted', async () => {
     const bin = tempDir('wl-fake-claude-')
     const pids = join(bin, 'pids')
+    const temporary = tempDir()
     writeFileSync(
       join(bin, 'claude'),
       [
@@ -142,6 +145,7 @@ describe('npm run measure', () => {
         env: {
           ...process.env,
           WHOLELOOP_LIVE_CONFIRM: 'spend-quota',
+          TMPDIR: temporary,
           PATH: `${bin}${delimiter}${process.env.PATH}`,
         },
         stdio: 'ignore',
@@ -157,6 +161,8 @@ describe('npm run measure', () => {
       expect(await exited).toBe(143)
       const pid = Number(readFileSync(pids, 'utf8').trim())
       expect(() => process.kill(pid, 0)).toThrow()
+      // Only the project of the measured session stays, for the person to read.
+      expect(readdirSync(temporary)).toEqual([expect.stringMatching(/^wl-measure-\w{6}$/)])
     } finally {
       child.kill('SIGKILL')
     }

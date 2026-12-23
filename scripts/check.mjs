@@ -1,5 +1,5 @@
-// The local gate: the quick steps together and then the tests, with one final line to trust.
-import { spawn, spawnSync } from 'node:child_process'
+// The local gate: the tests start with the build, beside the quick steps, with one final line to trust.
+import { spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,7 +8,6 @@ import { fileBudget } from './test-budget.mjs'
 const steps = [
   ['lint', ['npx', 'biome', 'check', '.']],
   ['typecheck', ['npx', 'tsc', '--noEmit']],
-  ['build', ['node', 'scripts/build.mjs']],
 ]
 const GATE_LIMIT_MS = 60_000
 const started = Date.now()
@@ -28,22 +27,42 @@ const quietly = ([command, ...args]) =>
     child.on('error', (error) => resolve({ status: 1, output: `${error.message}\n` }))
     child.on('close', (status) => resolve({ status, output: Buffer.concat(output) }))
   })
+/** The tests write to the terminal as they go. */
+function startTests(report) {
+  const child = spawn(
+    'npx',
+    ['vitest', 'run', '--reporter', 'default', '--reporter', 'json', '--outputFile.json', report],
+    { stdio: 'inherit', env: { ...process.env, WL_TEST_CLI_BUILT: '1' } },
+  )
+  const ended = new Promise((resolve) => {
+    child.on('error', () => resolve(1))
+    child.on('close', (status) => resolve(status ?? 1))
+  })
+  // An interrupt, and not a kill, lets the runner remove its temporary folder.
+  return { ended, stop: () => child.kill('SIGINT') }
+}
 async function run() {
-  // None of the three reads what another writes. The tests wait for them, because they use the build
-  // and need every core for themselves.
-  const results = await Promise.all(steps.map(([, command]) => quietly(command)))
-  for (const [index, { status, output }] of results.entries()) {
-    process.stdout.write(output)
-    if (status !== 0) return failed(steps[index][0])
-  }
+  // The tests need the build and nothing else. The other two read only the sources, and leave most
+  // cores idle, so waiting for them would add their time to every gate.
+  const reading = steps.map(async ([step, command]) => ({ step, ...(await quietly(command)) }))
+  const built = await quietly(['node', 'scripts/build.mjs'])
+  process.stdout.write(built.output)
+  if (built.status !== 0) return failed('build')
   const folder = mkdtempSync(join(tmpdir(), 'wl-gate-'))
   const report = join(folder, 'tests.json')
   try {
-    const result = spawnSync(
-      'npx',
-      ['vitest', 'run', '--reporter', 'default', '--reporter', 'json', '--outputFile.json', report],
-      { stdio: 'inherit', env: { ...process.env, WL_TEST_CLI_BUILT: '1' } },
-    )
+    const tests = startTests(report)
+    let broken
+    for (const quick of reading)
+      quick.then((result) => {
+        if (result.status === 0) return
+        broken ??= result
+        tests.stop()
+      })
+    const status = await tests.ended
+    // Printed after the tests, so that a failure stays next to the final line.
+    for (const { output } of await Promise.all(reading)) process.stdout.write(output)
+    if (broken) return failed(broken.step)
     let budget
     try {
       budget = fileBudget(JSON.parse(readFileSync(report, 'utf8')), process.cwd(), enforce)
@@ -61,7 +80,7 @@ async function run() {
       console.log(
         `Margin: ${((GATE_LIMIT_MS - elapsed) / 1000).toFixed(1)}s left before the gate's ${GATE_LIMIT_MS / 1000}s limit.`,
       )
-    if (result.status !== 0) return failed('test')
+    if (status !== 0) return failed('test')
     if (!budget.passed) return failed('test budget')
     console.log(`CHECK PASS (${(elapsed / 1000).toFixed(1)}s)`)
   } finally {

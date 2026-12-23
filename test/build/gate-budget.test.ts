@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
+import { writeExecutable } from '../../measure/smoke/executable.js'
 import { tempDir } from '../helpers/temp.js'
 
 it.each([
@@ -49,7 +50,7 @@ it.each([
       join(repo, 'clock.mjs'),
       `import { existsSync } from 'node:fs'\nDate.now = () => existsSync('finished') ? ${elapsed} : 0\n`,
     )
-    writeFileSync(
+    writeExecutable(
       join(bin, 'npx'),
       `#!/usr/bin/env node
 const args = process.argv.slice(2)
@@ -59,7 +60,6 @@ if (args[0] === 'vitest') {
   writeFileSync('finished', '')
 }
 `,
-      { mode: 0o755 },
     )
     const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}` }
     if (ci) env.CI = 'true'
