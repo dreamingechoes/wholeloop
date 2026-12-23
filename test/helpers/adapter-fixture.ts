@@ -2,8 +2,10 @@
 import { mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join, relative, sep } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { ADAPTERS } from '../../adapters/index.js'
 import type { ClientAdapter, Scope } from '../../src/install/adapter.js'
 import { memoryIo } from './io.js'
+import { FILES, readyTools, withOrigin } from './own-folder.js'
 import { tempDir, tempRepo } from './temp.js'
 
 interface Manifest {
@@ -31,9 +33,11 @@ export function adapterFixture(adapter: ClientAdapter, inSession = true) {
   const withRule = fixture('with-rule.txt')
   const withoutRule = fixture('without-rule.txt')
   const home = tempDir('wl-adapter-home-')
-  const root = tempRepo()
+  const root = tempRepo(FILES)
+  withOrigin(root)
   const bin = tempDir('wl-adapter-bin-')
   writeFileSync(join(bin, 'wl'), '#!/bin/sh\n', { mode: 0o755 })
+  readyTools(bin, Object.keys(ADAPTERS))
   const substitute = (value: string) =>
     value
       .replaceAll('<home>', home)

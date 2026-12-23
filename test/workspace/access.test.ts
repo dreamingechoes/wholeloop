@@ -142,7 +142,7 @@ describe.each(Object.entries(SETTINGS))('wl install %s', (id, cases) => {
     }
     expect(await start('first-idea')).toContain(`${label} is not allowed to edit ${who.projects}`)
     await who.wl(repo, 'install', id)
-    expect(await start('second-idea')).toBe('')
+    expect(await start('second-idea')).not.toContain('is not allowed to edit')
     expect(await doctor()).toMatchObject({ ok: true })
   })
 })

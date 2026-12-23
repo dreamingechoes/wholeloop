@@ -51,6 +51,7 @@ import {
   union,
   type Value,
 } from './schema.js'
+import { setupReport, setupTrial } from './setup.js'
 import {
   adoptedLesson,
   afterRun,
@@ -430,6 +431,8 @@ export const outputSchemas = {
     problem: optional(string),
     next: string,
   }),
+  'wholeloop/setup@1': setupReport,
+  'wholeloop/setup-try@1': setupTrial,
   'wholeloop/doctor@1': object({
     host: optional(oneOf('github', 'gitlab')),
     hostSource: optional(oneOf('setting', 'origin', 'default')),

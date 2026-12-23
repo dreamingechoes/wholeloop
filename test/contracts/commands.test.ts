@@ -51,6 +51,8 @@ const name = <T extends string>(suffix: T) => `wholeloop/${suffix}@1` as const
 // This is one flow so all output shapes come from real recorded state. The status run has work in
 // several phases, and the same PR fixture provides a preview, a close and a later merge.
 const cases: Case[] = [
+  { name: name('setup'), args: ['setup'] },
+  { name: name('setup-try'), args: ['setup', '--try'] },
   { name: name('install'), args: ['install', client] },
   { name: name('doctor'), args: ['doctor'], code: 1 },
   { name: name('doctor'), args: ['doctor', client], code: 1 },
@@ -531,6 +533,8 @@ beforeAll(async () => {
   const env = isolatedClientEnv()
   env.WHOLELOOP_HOME = tempDir()
   env.PATH = `${gh.bin}${delimiter}${env.PATH}`
+  // The clients of this machine do not decide what the setup finds.
+  writeExecutable(join(gh.bin, client), '#!/bin/sh\nexit 0\n')
   // Answers come from the person's terminal, even when the gate runs inside a client.
   writeFileSync(join(gh.bin, 'ps'), '#!/bin/sh\nprintf "1 login\\n"\n', { mode: 0o755 })
   env.FAKE_GH_VIEW = JSON.stringify(open)

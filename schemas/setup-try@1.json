@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/setup-try@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/setup-try@1"
+    },
+    "passed": {
+      "type": "boolean"
+    },
+    "base": {
+      "type": "string"
+    },
+    "commit": {
+      "type": "string"
+    },
+    "linked": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "setup": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string"
+            },
+            "seconds": {
+              "type": "number"
+            },
+            "passed": {
+              "type": "boolean"
+            },
+            "output": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": ["command", "seconds", "passed"],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "command": {
+            "type": "string"
+          },
+          "seconds": {
+            "type": "number"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "output": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["name", "command", "seconds", "passed"],
+        "additionalProperties": false
+      }
+    },
+    "missing": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "next": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "passed",
+    "base",
+    "commit",
+    "linked",
+    "setup",
+    "checks",
+    "missing",
+    "next"
+  ],
+  "additionalProperties": false
+}

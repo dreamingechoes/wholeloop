@@ -1013,6 +1013,7 @@ the manifest.
 
 Every preference has a default, and a repository changes only what it needs, with `wl config set`.
 `wl config show` lists each setting and where its value comes from.
+[`wl setup`](getting-started.md#get-a-repository-ready) proposes the few that a repository usually needs.
 
 | Setting | Default | What it decides |
 | --- | --- | --- |

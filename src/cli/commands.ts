@@ -27,6 +27,7 @@ import { reviewCommand } from '../review/command.js'
 import { rolloutCommand } from '../rollout/command.js'
 import { rulesCommand } from '../rules/command.js'
 import { runCommand } from '../run/command.js'
+import { setupCommand } from '../setup/command.js'
 import { nextCommand } from '../state/next.js'
 import { statusCommand } from '../state/status.js'
 import { templateCommand } from '../templates/command.js'
@@ -70,6 +71,7 @@ export const COMMANDS: Record<string, Command> = {
   rollout: rolloutCommand,
   rules: rulesCommand,
   run: runCommand,
+  setup: setupCommand,
   status: statusCommand,
   template: templateCommand,
   uninstall: uninstallCommand,

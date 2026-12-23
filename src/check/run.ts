@@ -30,6 +30,7 @@ export interface RunOptions {
   bail?: boolean
   killGraceMs?: number
   project?: ProjectRunner
+  signal?: AbortSignal
 }
 
 const passed = (outcome: CheckOutcome) => outcome.exitCode === 0 && !outcome.timedOut
@@ -48,6 +49,7 @@ export async function runChecks(checks: Check[], options: RunOptions): Promise<C
         env,
         timeoutMs: options.timeoutMs,
         ...(options.killGraceMs === undefined ? {} : { killGraceMs: options.killGraceMs }),
+        ...(options.signal ? { signal: options.signal } : {}),
       },
       runner,
     )
@@ -70,7 +72,7 @@ export async function runChecks(checks: Check[], options: RunOptions): Promise<C
       if (result.truncated) outcome.summary.unshift('(Earlier output was dropped: over 2 MB.)')
     }
     outcomes.push(outcome)
-    if (options.bail && !passed(outcome)) break
+    if (options.signal?.aborted || (options.bail && !passed(outcome))) break
   }
   return {
     passed: outcomes.length > 0 && outcomes.every(passed),

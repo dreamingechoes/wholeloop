@@ -17,33 +17,39 @@ npm link        # puts wl on your PATH
 wl --version
 ```
 
-Install the shared skills for your client, then invoke them with its prompt form.
+## Get a repository ready
 
-| Client | Install | Example |
-| --- | --- | --- |
-| Claude Code | `wl install claude` | `/wl-plan Trim names` |
-| Codex | `wl install codex` | `$wl-plan Trim names` |
-| OpenCode | `wl install opencode` | `@wl-plan Trim names` |
+In the Git repository where you want to make a change:
 
-Use `--scope project` to install for one repository. The command shows where to add the client
-[permission rule](philosophy.md#permission-rule). OpenCode runs every shell command without asking unless a rule says otherwise, so its
-install prints two rules in order: every shell command asks, then `wl *` is allowed. `wl doctor
-opencode` reports whether other shell commands ask, and that a running OpenCode service keeps
-the configuration it started with until it restarts. See the [Codex sandbox settings](../adapters/codex/README.md#sandbox-permissions) and
-[OpenCode permissions](../adapters/opencode/README.md#sandbox-permissions) for details.
-`wl doctor` reports
-the current session and how it identified it. When one client starts another, the nearest
-recognised client process wins and doctor lists the other session variables it ignored. If
-neither process can be identified, events carry no session and `wl cost` falls back to time.
-Run `wl doctor <client>` to check one installation, see its skill prompt and guidance, and
-verify that the current session can be read for the cost report. It also shows the client's
-permission notes when available.
+```sh
+wl setup                                       # one page, and nothing is written
+wl setup --apply 4f2a91 approvals=spec         # what the page proposed, with one choice changed
+wl setup --try                                 # proves that a build can work here
+```
+
+The page says what is ready, proposes at most six choices with a reason, and names what is in the way
+of a first change with the command that solves it. It ends with the command that applies it, whose
+code names what you read: if something changed since then, nothing is applied.
+
+Applying installs the skills in your client, saves your choices as personal settings and names every
+file that it writes outside the repository. It never replaces a value that is already set, and
+`<choice>=none` leaves one out. With `--shared`, the choices about the repository go to
+`.wholeloop/config.json` for you to commit. The client and its models stay personal.
+
+The trial runs the setup and the [checks](philosophy.md#check) in a disposable
+[worktree](philosophy.md#worktree) of the main branch. When a failure names a file that Git ignores,
+such as `.env`, it proposes the link that a build needs.
+
+Add the [permission rule](philosophy.md#permission-rule) that the command prints, and restart the
+client. `wl install <claude|codex|opencode>` adds one more client, and `--scope project` installs the
+skills for one repository. See the [Codex sandbox settings](../adapters/codex/README.md#sandbox-permissions)
+and [OpenCode permissions](../adapters/opencode/README.md#sandbox-permissions) for what each one asks.
+`wl doctor <client>` checks one installation, and whether its session can be read for the cost report.
 
 ## Your first change
 
-Open a coding client in the Git repository where you want to make a change. The repository should
-have its own [check](philosophy.md#check) command, such as `npm test`. Use `wl doctor` in your terminal to verify your
-installation and [store](philosophy.md#store). The following example changes a title helper to collapse repeated spaces.
+Open your coding client in the repository that you prepared. The following example changes a title
+helper to collapse repeated spaces.
 
 1. Invoke the plan skill with your idea, for example `/wl-plan Collapse repeated spaces in titles`
    in Claude Code, `$wl-plan Collapse repeated spaces in titles` in Codex, or
@@ -81,10 +87,6 @@ npm run check   # lint, typecheck, build and tests; ends with CHECK PASS or CHEC
 ```
 
 `npm ci` installs a `pre-push` hook that runs the same check. See [AGENTS.md](../AGENTS.md) for conventions.
-For serial cases that start from the same real build, the test fixtures restore the checkout,
-event log and local origin before each case. The smoke harness test runs the scenarios
-with a local client fixture. Use `npm test -- --reporter=json --outputFile=/tmp/wholeloop-tests.json`
-for per-file timings.
 See [measurement](../measure/README.md) for running a milestone smoke test on the fixture project,
 selecting a model and reading the report.
 

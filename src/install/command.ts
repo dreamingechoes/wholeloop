@@ -1,8 +1,8 @@
 // wl install | uninstall <client> and wl doctor (#12, #16). Installation is two terminal steps:
 // npm install -g wholeloop, then wl install <client>. The one thing written in a client's settings
 // is the access to the person's own folder; a rule that lets commands run is only printed (#463).
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import { clientModules } from '../../adapters/registry.js'
 import {
@@ -43,6 +43,7 @@ import {
   stepSources,
 } from '../run/choice-lines.js'
 import { checksResearch, currentChoices, reviewsOn } from '../run/clients.js'
+import { blockers } from '../setup/look.js'
 import { repoRoot } from '../shared/git.js'
 import { findOnPath } from '../shared/path-command.js'
 import { leftoverLine, leftoverWorktrees } from '../state/leftover-worktrees.js'
@@ -51,49 +52,12 @@ import { listRuns } from '../state/runs.js'
 import { type InvalidEvent, invalidEventLine } from '../state/store.js'
 import { chosenTemplates, templateAdvice } from '../templates/choice.js'
 import { VERSION } from '../version.js'
-import {
-  type AccessResult,
-  allowedIn,
-  allowFolder,
-  usesOwnFolder,
-  withdrawFolder,
-} from './access.js'
+import { type AccessResult, allowedIn, usesOwnFolder, withdrawFolder } from './access.js'
 import type { AdapterContext, ClientAdapter, Scope } from './adapter.js'
+import { installClient, installedLines, refusedText, ruleFile, skillsState } from './client.js'
 import { clientStatus } from './client-status.js'
 import { adapterContext } from './context.js'
-import { installFiles, readRecord, recordAccess, sha256, uninstallFiles } from './files.js'
-import { SKILLS } from './skills.js'
-
-const skillFiles = () =>
-  Object.fromEntries(
-    Object.entries(SKILLS).flatMap(([name, files]) =>
-      Object.entries(files).map(([path, text]) => [join(name, path), text]),
-    ),
-  )
-const skillNames = () => Object.keys(SKILLS).sort()
-
-/** "a", "a and b", "a, b and c". */
-export const englishList = (items: string[]) =>
-  items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : (items[0] ?? '')
-
-function ruleFile(
-  adapter: ClientAdapter,
-  scope: Scope,
-  ctx: AdapterContext,
-  preferred: string,
-): string | undefined {
-  const files = new Set([preferred, ...(adapter.settingsFiles?.(scope, ctx) ?? [])])
-  return [...files].filter((file) => {
-    try {
-      return (
-        statSync(file, { throwIfNoEntry: false })?.isFile() &&
-        adapter.hasRule(readFileSync(file, 'utf8'))
-      )
-    } catch {
-      return false
-    }
-  })[0]
-}
+import { readRecord, uninstallFiles } from './files.js'
 
 function adapterFor(id: string | undefined, usage: string): ClientAdapter {
   const adapter = id && Object.hasOwn(ADAPTERS, id) ? ADAPTERS[id] : undefined
@@ -128,16 +92,6 @@ function scopeOf(value: string | undefined, ctx: AdapterContext): Scope {
   return scope
 }
 
-/** Adds the entry for the person's folder, replacing one that wl added for another place. */
-function openAccess(dir: string, adapter: ClientAdapter, ctx: AdapterContext): AccessResult | null {
-  if (!usesOwnFolder(null)) return null
-  const earlier = readRecord(dir)?.access
-  if (earlier && !allowedIn(adapter, ctx)) withdrawFolder(earlier)
-  const access = allowFolder(adapter, ctx)
-  if (access?.status === 'added') recordAccess(dir, access.record)
-  return access
-}
-
 const accessJson = ({ status, file, folder, ...rest }: AccessResult) => ({
   status,
   file,
@@ -145,20 +99,6 @@ const accessJson = ({ status, file, folder, ...rest }: AccessResult) => ({
   ...('entry' in rest ? { entry: rest.entry } : {}),
   ...('lines' in rest ? { lines: rest.lines } : {}),
 })
-
-function accessLines(adapter: ClientAdapter, access: AccessResult): string[] {
-  if (access.status === 'already there')
-    return [`${adapter.label} can already edit ${access.folder}, as ${access.file} says.`]
-  if (access.status === 'added')
-    return [
-      `Allowed ${adapter.label} to edit ${access.folder}, where the specs and build checkouts live. Added to ${access.file}:`,
-      `  ${access.entry}`,
-    ]
-  return [
-    `${access.file} could not be changed safely, so it was left alone. To let ${adapter.label} edit ${access.folder}, add:`,
-    ...access.lines.map((line) => `  ${line}`),
-  ]
-}
 
 const INSTALL_USAGE = 'wl install <client> [--scope user|project] [--json]'
 const UNINSTALL_USAGE = 'wl uninstall <client> [--scope user|project] [--json]'
@@ -177,12 +117,8 @@ export const installCommand: Command = {
     const adapter = adapterFor(positionals[0], INSTALL_USAGE)
     const ctx = adapterContext(io)
     const scope = scopeOf(values.scope, ctx)
-    const dir = adapter.skillsDir(scope, ctx)
-    const result = installFiles(dir, adapter.id, VERSION, skillFiles())
-    const settings = adapter.settingsFile(scope, ctx)
-    const matchedRule =
-      result.status === 'refused' ? undefined : ruleFile(adapter, scope, ctx, settings)
-    const access = result.status === 'refused' ? null : openAccess(dir, adapter, ctx)
+    const installed = installClient(adapter, scope, ctx)
+    const { dir, result, settings, rule: matchedRule, access } = installed
     const {
       skill,
       args: skillArgs,
@@ -206,42 +142,10 @@ export const installCommand: Command = {
       return result.status === 'refused' ? EXIT.refused : EXIT.ok
     }
     if (result.status === 'refused') {
-      io.err(
-        `Not installed: these files exist and were not written by wholeloop:\n${result.foreign
-          .map((path) => `  ${join(dir, path)}`)
-          .join('\n')}\nMove them aside, then run wl install ${adapter.id} again.`,
-      )
+      io.err(`${refusedText(installed)}\nMove them aside, then run wl install ${adapter.id} again.`)
       return EXIT.refused
     }
-    const names = englishList(skillNames())
-    const lines =
-      result.status === 'already installed'
-        ? [`Already installed: ${names} for ${adapter.label} (${scope} scope).`]
-        : [`Installed ${names} for ${adapter.label} (${scope} scope).`]
-    for (const path of result.kept) lines.push(`Kept your edited ${join(dir, path)}.`)
-    // The same test as wl doctor, so the two never disagree about whether the rule is there.
-    lines.push(
-      ...(matchedRule
-        ? [`The rule that lets them run wl is already in ${matchedRule}.`]
-        : [
-            `To let them run wl without asking each time, add this rule to ${settings}:`,
-            `  ${adapter.ruleSnippet}`,
-          ]),
-      ...(access ? accessLines(adapter, access) : []),
-      `Restart ${adapter.label}, then try: ${command}`,
-      // Uncommitted skills would block wl build start and could end up inside a feature commit.
-      ...(scope === 'project' && ctx.root
-        ? [
-            `Commit ${relative(ctx.root, dir)} so your team gets the skills, and keep ${relative(ctx.root, settings)} out of git.`,
-          ]
-        : []),
-    )
-    if (!findOnPath('wl', io.env))
-      lines.push(
-        'Warning: wl is not on your PATH. Run npm install -g wholeloop (or npm link in a clone).',
-      )
-    if (adapter.installNotes) lines.push(...adapter.installNotes)
-    io.out(lines.join('\n'))
+    io.out(installedLines(adapter, installed, ctx, command).join('\n'))
     return EXIT.ok
   },
 }
@@ -366,9 +270,8 @@ export const doctorCommand: Command = {
       let needsFolder = false
       for (const scope of ['user', 'project'] as const) {
         if (scope === 'project' && !ctx.root) continue
-        const dir = adapter.skillsDir(scope, ctx)
-        const record = readRecord(dir)
-        if (!record) {
+        const state = skillsState(adapter, scope, ctx)
+        if (!state) {
           findings.push({
             name: `${adapter.id} ${scope}`,
             ok: true,
@@ -377,19 +280,7 @@ export const doctorCommand: Command = {
           continue
         }
         installedSomewhere = true
-        const edited = record.files.filter(
-          (file) =>
-            existsSync(join(dir, file.path)) &&
-            sha256(readFileSync(join(dir, file.path), 'utf8')) !== file.sha256,
-        )
-        const missing = record.files.filter((file) => !existsSync(join(dir, file.path)))
-        // The version alone misses skills that changed without a new version, as in a linked
-        // clone, so the recorded hashes are compared with what wl would install now (#49).
-        const recorded = new Map(record.files.map((file) => [file.path, file.sha256]))
-        const changed = Object.entries(skillFiles()).some(
-          ([path, content]) => recorded.get(path) !== sha256(content),
-        )
-        const older = record.version !== VERSION
+        const { dir, record, edited, missing, older, changed } = state
         const reinstall = `run wl install ${adapter.id}${scope === 'project' ? ' --scope project' : ''}`
         findings.push({
           name: `${adapter.id} ${scope}`,
@@ -401,8 +292,8 @@ export const doctorCommand: Command = {
               : changed
                 ? [`different from the skills in wl ${VERSION}; ${reinstall}`]
                 : []),
-            ...(missing.length ? [`missing ${missing.map((file) => file.path).join(', ')}`] : []),
-            ...(edited.length ? [`edited ${edited.map((file) => file.path).join(', ')}`] : []),
+            ...(missing.length ? [`missing ${missing.join(', ')}`] : []),
+            ...(edited.length ? [`edited ${edited.join(', ')}`] : []),
           ].join('; '),
         })
         const settings = adapter.settingsFile(scope, ctx)
@@ -450,7 +341,6 @@ export const doctorCommand: Command = {
       ok: writable,
       detail: writable ? store : `cannot write ${store}`,
     })
-    // Only a client someone chose is a problem when missing: others may never run headless.
     let headless: ReturnType<typeof stepSources> = []
     let review: ReturnType<typeof reviewSourceOf> = null
     let research: ReturnType<typeof checkSourceOf> = null
@@ -479,10 +369,12 @@ export const doctorCommand: Command = {
     ]
     for (const { source, name, line } of shown) {
       const ready = Object.hasOwn(ADAPTERS, source.client) && findOnPath(source.client, io.env)
+      // Nobody chose the default client, so the person may not know that another can take its place.
+      const hint = /-client in /.test(source.clientFrom) ? '' : ', and wl setup proposes another'
       findings.push({
         name,
-        ok: Boolean(ready) || !/-client in /.test(source.clientFrom),
-        detail: `${line}${ready ? '' : `; ${source.client} is not on your PATH`}`,
+        ok: Boolean(ready),
+        detail: `${line}${ready ? '' : `; ${source.client} is not on your PATH${hint}`}`,
       })
     }
     const preview = previewFinding(ctx.root, io.env)
@@ -572,6 +464,10 @@ export const doctorCommand: Command = {
             hostSignedIn: hostFor(checkout, io.env).signedIn(),
           }
         : undefined
+    // The same reading as wl setup, so that both name the same things in the way of a change.
+    if (ctx.root && !selected)
+      for (const { name, detail, next } of blockers(ctx.root, io, codeHost?.hostSignedIn))
+        findings.push({ name: name.toLowerCase(), ok: false, detail: `${detail} Next: ${next}` })
     const ok = findings.every((finding) => finding.ok)
     const rules = checkout ? repositoryRules(checkout, io.env) : []
     const conflicts = checkout ? repositoryConflicts(checkout, io.env, rules) : []

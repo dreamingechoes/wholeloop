@@ -19,6 +19,8 @@ export interface CommandOptions {
   killGraceMs?: number
   maxBytes?: number
   captureStdout?: boolean
+  /** Ends the command, and everything it started, as the timeout does. */
+  signal?: AbortSignal
 }
 
 export function runCommand(command: string, options: CommandOptions): Promise<CommandResult> {
@@ -63,17 +65,23 @@ export function runCommand(command: string, options: CommandOptions): Promise<Co
       }
     }
     let killTimer: NodeJS.Timeout | undefined
+    const end = () => {
+      signalGroup('SIGTERM')
+      killTimer ??= setTimeout(() => signalGroup('SIGKILL'), killGraceMs)
+    }
     const timer = setTimeout(() => {
       timedOut = true
-      signalGroup('SIGTERM')
-      killTimer = setTimeout(() => signalGroup('SIGKILL'), killGraceMs)
+      end()
     }, timeoutMs)
+    options.signal?.addEventListener('abort', end, { once: true })
+    if (options.signal?.aborted) end()
 
     child.on('close', (code) => {
       clearTimeout(timer)
       if (killTimer) clearTimeout(killTimer)
+      options.signal?.removeEventListener('abort', end)
       // Children that outlived the shell still belong to the group; end them too.
-      if (timedOut) signalGroup('SIGKILL')
+      if (killTimer) signalGroup('SIGKILL')
       resolve({
         exitCode: timedOut ? null : code,
         output: Buffer.concat(chunks).toString('utf8'),

@@ -117,6 +117,8 @@ export function guardHeadless(command: string, args: string[], io: Io) {
   )
     return ask('A command in this run was refused. Stop the turn.')
   if (inspect.has(command) || (command === 'policy' && sub === 'show')) return
+  // Looking is free. Applying and trying are for the person, whatever a policy grants (#483).
+  if (command === 'setup' && !args.some((arg) => arg === '--apply' || arg === '--try')) return
   if (command === 'plan' && sub === 'publish') return personPublishes()
   const plan =
     step === 'plan' &&

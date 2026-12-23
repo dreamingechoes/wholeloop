@@ -253,7 +253,11 @@ it('publishes only an approved plan, and only for the person', async () => {
     expect(code, name).toBe(3)
     expect(err, name).toMatch(message)
   }
-  expect(existsSync(join(f.bin, 'calls'))).toBe(false)
+  // Starting a plan asks for the sign-in, and nothing here may ask the host for more.
+  const calls = readFileSync(join(f.bin, 'calls'), 'utf8').trim().split('\n')
+  expect(new Set(calls.map((call) => JSON.parse(call).args.join(' ')))).toEqual(
+    new Set(['auth status']),
+  )
 })
 
 it('shows one piece of work, with its place in the plan', async () => {

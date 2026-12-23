@@ -55,12 +55,22 @@ export function allowedIn(adapter: ClientAdapter, context: AdapterContext): stri
   )
 }
 
-export function allowFolder(adapter: ClientAdapter, context: AdapterContext): AccessResult | null {
+interface FolderChange {
+  folder: string
+  file: string
+  before: string | null
+  change: { at: number; text: string }
+  after: string
+}
+
+/** The entry that would let the client edit the folder, or the file that wl cannot change safely. */
+export function folderChange(
+  adapter: ClientAdapter,
+  context: AdapterContext,
+): FolderChange | { folder: string; file: string } | null {
   const access = adapter.folderAccess
   if (!access) return null
   const folder = realPath(projectsRoot(context.env))
-  const allowed = allowedIn(adapter, context)
-  if (allowed) return { status: 'already there', folder, file: allowed }
   const files = access.files(context)
   const file = files.find((path) => existsSync(path)) ?? files[0]
   if (!file) return null
@@ -70,8 +80,23 @@ export function allowFolder(adapter: ClientAdapter, context: AdapterContext): Ac
   const start = text || /\.jsonc?$/.test(file) ? text || '{}\n' : ''
   const change = before !== null && !text ? null : access.insertion(start, folder)
   const after = change && start.slice(0, change.at) + change.text + start.slice(change.at)
-  if (!change || !after || !access.allows(after, folder, context))
+  return change && after && access.allows(after, folder, context)
+    ? { folder, file, before, change, after }
+    : { folder, file }
+}
+
+export function allowFolder(adapter: ClientAdapter, context: AdapterContext): AccessResult | null {
+  const access = adapter.folderAccess
+  if (!access) return null
+  const allowed = allowedIn(adapter, context)
+  if (allowed)
+    return { status: 'already there', folder: realPath(projectsRoot(context.env)), file: allowed }
+  const planned = folderChange(adapter, context)
+  if (!planned) return null
+  const { folder, file } = planned
+  if (!('change' in planned))
     return { status: 'not changed', folder, file, lines: access.lines(folder) }
+  const { before, change, after } = planned
   try {
     mkdirSync(dirname(file), { recursive: true })
     // Written through a link and with the mode it has: the file may live in a dotfiles repository.

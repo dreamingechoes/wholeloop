@@ -2,6 +2,7 @@
 // has a space in its path, so every case also proves that a path is never split.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join, resolve } from 'node:path'
+import { writeExecutable } from '../../measure/smoke/executable.js'
 import { firstPush } from '../../measure/smoke/origin.js'
 import { run } from '../../src/cli/run.js'
 import { withLocationEnv } from '../../src/state/location.js'
@@ -28,6 +29,11 @@ export function contents(root: string): Record<string, string> {
     found[name] = entry.isFile() ? readFileSync(path, 'utf8') : entry.isDirectory() ? '/' : '@'
   }
   return found
+}
+
+/** The commands of a machine where nothing is missing: a host that is signed in, and some clients. */
+export function readyTools(bin: string, clients: string[]): void {
+  for (const name of ['gh', ...clients]) writeExecutable(join(bin, name), '#!/bin/sh\nexit 0\n')
 }
 
 export function withOrigin(repo: string): string {
