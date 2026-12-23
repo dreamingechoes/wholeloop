@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/maintenance-item@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/maintenance-item@1"
+    },
+    "routine": {
+      "type": "string"
+    },
+    "standing": {
+      "enum": ["open", "dismissed"]
+    },
+    "id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "body": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string"
+    },
+    "foundAt": {
+      "type": "string"
+    }
+  },
+  "required": ["schema", "routine", "standing", "id", "title", "body", "foundAt"],
+  "additionalProperties": false
+}

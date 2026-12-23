@@ -33,7 +33,7 @@ import { availableItem } from './claims.js'
 import { openRuns, standing } from './escalation.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
 import { tellPerson } from './notify.js'
-import { readQueue, type Task, taskBindings } from './queue.js'
+import { grantedBindings, readQueue, type Task, taskBindings } from './queue.js'
 import { factoryReportFor, printFactory } from './report.js'
 import {
   advance,
@@ -42,6 +42,7 @@ import {
   cause as causeOf,
   type Factory,
   finishComment,
+  proposalsFor,
   requireChosenClients,
   requireIntake,
   type Share,
@@ -81,11 +82,8 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
   const every = interval * 60_000
   requireIntake(root, io, grant)
   requireChosenClients({ root, store, io, options, usage: WATCH }, grant)
-  const pinned = taskBindings(root, store).fingerprint
-  if (!pinned || grant.queue !== pinned)
-    return ask(
-      'The task bindings changed or were never granted. Review them and grant a policy again.',
-    )
+  // Undefined when the policy has routines alone.
+  const pinned = grantedBindings(grant, root, store).queue && grant.queue
 
   const started = iso(clock.now())
   const id = newRunId('watch')
@@ -120,12 +118,11 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
     })
   const authorized = () => {
     const current = activePolicy(store, root, clock.now())
-    const { queue, comment, fingerprint } = taskBindings(root, store)
-    if (!queue || fingerprint !== pinned || current.queue !== pinned)
+    if (current.queue !== pinned)
       return ask(
         'The task bindings changed or were never granted. Review them and grant a policy again.',
       )
-    return { current, queue, comment }
+    return { current, ...grantedBindings(current, root, store) }
   }
   const factory: Factory = { root, store, io, usage: WATCH, options, notes, authorized }
 
@@ -133,13 +130,21 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
   const ending = (): Ending | undefined => {
     if (readFactory(store, root)?.phase !== 'running')
       return { reason: 'requested', message: 'Intake stopped at the person’s request.' }
+    let current: Policy
     try {
-      activePolicy(store, root, clock.now())
+      current = activePolicy(store, root, clock.now())
     } catch (error) {
       return { reason: 'policy', message: causeOf(error) }
     }
+    if (!pinned && (current.queue || !current.maintain?.length))
+      return {
+        reason: 'policy',
+        message: current.queue
+          ? 'The new policy has a task queue. Start the factory again to take its items.'
+          : 'The new policy has no maintenance routine for the factory.',
+      }
     try {
-      if (taskBindings(root, store).fingerprint !== pinned)
+      if (pinned && taskBindings(root, store).fingerprint !== pinned)
         return { reason: 'queue', message: 'The task queue binding changed. Grant a policy again.' }
     } catch {
       // A settings file can be half written while the person edits it. The next pass reads it again.
@@ -197,7 +202,9 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
     { reserved, share }: { reserved: Share; share: Share },
   ) => {
     const entry: Active = {
-      slug: job.candidate ? `item ${job.candidate.item.id}` : job.run.slug,
+      slug: job.candidate
+        ? `${job.candidate.routine ?? 'item'} ${job.candidate.item.id}`
+        : job.run.slug,
       since: Date.now(),
       reserved,
     }
@@ -299,7 +306,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       }
       jobs.unshift(...interrupted)
       let queue: Task[] = []
-      if (!waiting) {
+      if (!waiting && binding) {
         try {
           queue = await readQueue(root, io.env, binding.source)
         } catch (error) {
@@ -307,7 +314,9 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
         }
       }
       queued = queue.length
-      const history = listRuns(store, { repo: root }).filter((run) => run.tracker)
+      const history = listRuns(store, { repo: root }).filter(
+        (run) => run.tracker && !run.maintenance,
+      )
       for (const item of queue) {
         if (active.has(`item ${item.id}`)) continue
         for (const candidate of availableItem(item, history, root, store, io.env, notes))
@@ -321,6 +330,12 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
           notes.push(`${causeOf(error)} The next pass tries again.`)
         }
       }
+      // The queue goes first, and maintenance takes the places that are left.
+      if (!waiting)
+        for (const candidate of await proposalsFor(factory, current, now)) {
+          const key = `maintenance ${candidate.routine} ${candidate.item.id}`
+          if (!active.has(key)) jobs.push({ key, candidate })
+        }
     } catch (error) {
       jobs = []
       notes.push(`${causeOf(error)} The next pass tries again.`)
@@ -388,7 +403,9 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
   try {
     log({ type: 'factory.watch-started', interval, parallel, pid: process.pid })
     if (claim.replaced) say(`Replaced the stale watch started at ${claim.replaced}.`)
-    say(`Watching the queue every ${interval} minutes. End it with wl factory stop.`)
+    say(
+      `Watching ${pinned ? 'the queue' : 'the maintenance routines'} every ${interval} minutes. End it with wl factory stop.`,
+    )
     for (;;) {
       settled = false
       const now = clock.now()

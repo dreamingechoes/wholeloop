@@ -1,5 +1,5 @@
 // Applying a recipe only records sources. Detection never connects to a service or runs a binding.
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import { type recipeProposal, recipeSchema, type recipeSource } from '../contracts/integrations.js'
@@ -21,6 +21,7 @@ type Recipe = {
   bindings: Binding[]
   mcp: string[]
   cli: string[]
+  files: string[]
   dependencies: [Manifest, string[]][]
 }
 
@@ -42,10 +43,14 @@ function parseRecipe(raw: unknown): Recipe {
   const cli = indicators(detect.cli)
   if (cli.some((name) => name.includes('/') || name.includes(delimiter)))
     throw new Error('Detect CLI names on PATH without giving a path.')
+  const files = indicators(detect.files)
+  if (files.some((name) => name.includes('/') || name.startsWith('..')))
+    throw new Error('Detect files by their name at the root of the repository.')
   return {
     bindings,
     mcp: indicators(detect.mcp),
     cli,
+    files,
     dependencies: MANIFESTS.map((manifest) => [manifest, indicators(dependencies[manifest])]),
   }
 }
@@ -143,6 +148,11 @@ export function detectRecipes(
       evidence.push(`${command} on PATH`)
       foundCommands.add(command)
     }
+    evidence.push(
+      ...recipe.files
+        .filter((file) => existsSync(join(root, file)))
+        .map((file) => `${file} in the repository`),
+    )
     for (const [file, names] of recipe.dependencies) {
       const installed =
         dependencies.find((manifest) => manifest.file === file)?.names ?? new Set<string>()

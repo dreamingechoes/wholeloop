@@ -31,7 +31,7 @@ export function bindingFor(
   change?: string,
   value?: string,
 ): Binding | string {
-  const match = /^(metric|flag|comms)\.(.+)$/.exec(point)
+  const match = /^(metric|flag|comms|maintenance)\.(.+)$/.exec(point)
   if (!(FILE_POINTS as readonly string[]).includes(point) && !NAME.test(match?.[2] ?? ''))
     return 'Use an integration point such as metric.signup-rate, flag.checkout or prd.import.'
   if (
@@ -62,6 +62,12 @@ export function bindingFor(
     return 'The channel must be command, person, client-tool, repository-skill or none.'
   if ((point === 'tasks.queue' || point === 'tasks.comment') && channel !== 'command')
     return 'Use a command binding for the task queue and tracker comments.'
+  if (match?.[1] === 'maintenance') {
+    if (channel !== 'command') return 'Use a command binding for a maintenance routine.'
+    // wl maintain takes these words as its own steps.
+    if (['show', 'start', 'dismiss'].includes(match[2] ?? ''))
+      return 'Choose another name for the routine: show, start and dismiss are steps of wl maintain.'
+  }
   if (point === 'run.project' && channel !== 'command')
     return 'Use a command binding for run.project, or none for local execution.'
   if (point === 'notify.person' && channel !== 'command')

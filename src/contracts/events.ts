@@ -10,6 +10,7 @@ import {
   headlessTurn,
   stepChoices,
 } from './headless.js'
+import { maintenanceOrigin } from './maintenance.js'
 import {
   metricDefinition,
   metricReport,
@@ -98,6 +99,7 @@ export const eventSchema = union(
     requeuedFrom: optional(runLink),
     sliceSlug: optional(string),
     integrationBase: optional(string),
+    maintenance: optional(maintenanceOrigin),
     slug: string,
     idea: optional(string),
     workType: optional(workType),

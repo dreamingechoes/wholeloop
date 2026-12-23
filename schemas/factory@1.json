@@ -348,6 +348,25 @@
           },
           "comment": {
             "enum": ["attempted", "sent", "unconfirmed"]
+          },
+          "maintenance": {
+            "type": "object",
+            "properties": {
+              "routine": {
+                "type": "string"
+              },
+              "item": {
+                "type": "string"
+              },
+              "policy": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              }
+            },
+            "required": ["routine", "item", "at"],
+            "additionalProperties": false
           }
         },
         "required": [

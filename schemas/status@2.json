@@ -255,6 +255,25 @@
                 },
                 "queue": {
                   "type": "string"
+                },
+                "maintain": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "routine": {
+                        "type": "string"
+                      },
+                      "limit": {
+                        "type": "number"
+                      },
+                      "command": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["routine", "limit", "command"],
+                    "additionalProperties": false
+                  }
                 }
               },
               "required": [
@@ -292,6 +311,26 @@
         }
       },
       "required": ["policy", "active"],
+      "additionalProperties": false
+    },
+    "maintenance": {
+      "type": "object",
+      "properties": {
+        "open": {
+          "type": "number"
+        },
+        "readAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": ["open", "readAt"],
       "additionalProperties": false
     },
     "leftoverWorktrees": {
@@ -3014,6 +3053,25 @@
           },
           "integrationBase": {
             "type": "string"
+          },
+          "maintenance": {
+            "type": "object",
+            "properties": {
+              "routine": {
+                "type": "string"
+              },
+              "item": {
+                "type": "string"
+              },
+              "policy": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              }
+            },
+            "required": ["routine", "item", "at"],
+            "additionalProperties": false
           },
           "trackerComment": {
             "enum": ["attempted", "sent", "unconfirmed"]

@@ -106,6 +106,25 @@
             },
             "queue": {
               "type": "string"
+            },
+            "maintain": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "routine": {
+                    "type": "string"
+                  },
+                  "limit": {
+                    "type": "number"
+                  },
+                  "command": {
+                    "type": "string"
+                  }
+                },
+                "required": ["routine", "limit", "command"],
+                "additionalProperties": false
+              }
             }
           },
           "required": [
@@ -192,6 +211,31 @@
       },
       "required": ["points", "endpoint"],
       "additionalProperties": false
+    },
+    "maintenance": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "routine": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "started": {
+            "type": "number"
+          },
+          "waiting": {
+            "type": "number"
+          },
+          "stopped": {
+            "type": "string"
+          }
+        },
+        "required": ["routine", "limit", "started", "waiting"],
+        "additionalProperties": false
+      }
     }
   },
   "required": ["schema", "policy", "active", "usage"],

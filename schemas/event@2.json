@@ -516,6 +516,22 @@
         "integrationBase": {
           "type": "string"
         },
+        "maintenance": {
+          "type": "object",
+          "properties": {
+            "routine": {
+              "type": "string"
+            },
+            "item": {
+              "type": "string"
+            },
+            "policy": {
+              "type": "string"
+            }
+          },
+          "required": ["routine", "item"],
+          "additionalProperties": false
+        },
         "slug": {
           "type": "string"
         },

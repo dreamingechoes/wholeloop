@@ -9,6 +9,8 @@ import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { POLICY_ENDPOINTS, POLICY_POINTS } from '../contracts/policy.js'
 import { taskBindings } from '../factory/queue.js'
+import { routineUse, useLine } from '../maintenance/grant.js'
+import { routineNamed } from '../maintenance/routines.js'
 import { isWorkType } from '../plan/naming.js'
 import { defaultBranch, validBranchName } from '../shared/git.js'
 import { personSpoke } from '../shared/heard.js'
@@ -31,7 +33,7 @@ import {
 } from './policy.js'
 
 const GRANT =
-  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--comment] [--json]'
+  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--comment] [--maintain <routine>=<n>,...] [--json]'
 const REVIEW = 'wl policy review <slug> [--finding "<open finding>"] [--json]'
 const OVERRIDE = 'wl policy override <slug> <point> --note "<why>" [--json]'
 const PRESETS = {
@@ -94,6 +96,25 @@ function paths(input: string[]) {
   })
 }
 
+/** The routines of a grant, each pinned to the command that the person can see now. */
+function routines(raw: string | undefined, root: string, store: string): Policy['maintain'] {
+  const granted = list(raw).map((part) => {
+    const [name = '', limit = '', extra] = part.split('=')
+    if (!name || extra !== undefined)
+      throw usageError('Give each routine its number for seven days, as in dependencies=2.', GRANT)
+    return {
+      routine: name,
+      limit: number(limit, `The number for ${name}`),
+      command: routineNamed({ root, store }, name).fingerprint,
+    }
+  })
+  if (raw !== undefined && !granted.length)
+    throw usageError('Name a routine and its number for seven days, as in dependencies=2.', GRANT)
+  if (new Set(granted.map(({ routine }) => routine)).size < granted.length)
+    throw usageError('Name each routine once.', GRANT)
+  return granted
+}
+
 function person(root: string, io: Io, since = 0) {
   const heard = io.env[HEADLESS] ? 'no' : personSpoke([], root, io.env, undefined, since)
   if (heard === 'yes' || heard === 'no session') return heard
@@ -105,7 +126,16 @@ function show(io: Io, root: string, store: string, json?: boolean) {
   const { active, policy, warning } = summary
   const usage = policy ? usageFor(policy, store, io.env).day : { runs: 0, tokens: 0, seconds: 0 }
   const reach = policy ? policyReach(policy, root, io.env) : undefined
-  if (json) printJson(io, 'wholeloop/policy@1', { ...summary, usage, ...(reach ? { reach } : {}) })
+  const maintenance = (policy?.maintain ?? []).map((entry) =>
+    routineUse({ root, store }, entry, io.clock?.now() ?? Date.now()),
+  )
+  if (json)
+    printJson(io, 'wholeloop/policy@1', {
+      ...summary,
+      usage,
+      ...(reach ? { reach } : {}),
+      ...(maintenance.length ? { maintenance } : {}),
+    })
   else if (!policy) io.out('No policy for this repository. Grant one with wl policy grant.')
   else
     io.out(
@@ -125,6 +155,7 @@ function show(io: Io, root: string, store: string, json?: boolean) {
         `Per build: ${policy.attempts} attempts, ${policy.maxDiff} diff lines, ${policy.tokens.run} output tokens and ${policy.seconds.run}s.`,
         `Today: ${usage.runs}/${policy.runs} runs, ${usage.tokens ?? 'unknown'}/${policy.tokens.day} output tokens and ${usage.seconds}/${policy.seconds.day}s.`,
         `Tracker comments: ${policy.comment ? 'one per item' : 'off'}.`,
+        ...maintenance.map(useLine),
         ...(warning ? [warning] : []),
       ].join('\n'),
     )
@@ -149,6 +180,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
       hours: text,
       expires: text,
       comment: bool,
+      maintain: text,
       json: bool,
     },
     GRANT,
@@ -202,6 +234,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
   const now = new Date()
   const expiry = number(values.expires ?? '7', 'expires', 30)
   const { fingerprint: queue } = taskBindings(root, store)
+  const maintain = routines(values.maintain, root, store)
   const allPaths = paths(list(values.paths, ['.']))
   if (!kinds.length || !allPaths.length)
     throw usageError('Name at least one work kind and one allowed path.', GRANT)
@@ -226,6 +259,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
     runs,
     comment: values.comment === true,
     ...(queue ? { queue } : {}),
+    ...(maintain?.length ? { maintain } : {}),
   }
   writeRepositoryState(store, 'policy', root, policy)
   return show(io, root, store, values.json)

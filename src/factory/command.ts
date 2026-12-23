@@ -16,14 +16,16 @@ import { storeRoot } from '../state/location.js'
 import { listRuns } from '../state/runs.js'
 import { availableItem } from './claims.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
-import { readQueue, type Task, taskBindings } from './queue.js'
+import { grantedBindings, readQueue, type Task } from './queue.js'
 import { factoryReportFor, printFactory } from './report.js'
 import { WATCH, watchFactory } from './watch.js'
 import {
   advance,
   awaitsIntegration,
+  type Candidate,
   cause,
   type Factory,
+  proposalsFor,
   requireChosenClients,
   requireIntake,
   take,
@@ -49,7 +51,9 @@ async function intake(
   const notes: string[] = []
   let integrationPull = readFactory(store, root)?.integrationPullRequest
   let reason: Reason = 'empty'
-  let message = 'No untaken items in the queue.'
+  let message = grant.queue
+    ? 'No untaken items in the queue.'
+    : 'No proposals that the policy lets the factory start.'
   let integrationPrepared = false
   const stop = (why: Reason, explanation: string) => {
     reason = why
@@ -62,20 +66,16 @@ async function intake(
     ...(integrationPull ? { integrationPullRequest: integrationPull } : {}),
     ...(notes.length ? { notes } : {}),
   })
-  const attached = () => listRuns(store, { repo: root }).filter((run) => run.tracker)
+  const attached = () =>
+    listRuns(store, { repo: root }).filter((run) => run.tracker && !run.maintenance)
   const running = () => readFactory(store, root)?.phase === 'running'
   const authorized = () => {
     const current = activePolicy(store, root)
-    const bindings = taskBindings(root, store)
     if (current.id !== grant.id)
       return ask(
         'The repository policy changed during the factory run. Review the new policy and resume.',
       )
-    if (!bindings.queue || !bindings.fingerprint || current.queue !== bindings.fingerprint)
-      return ask(
-        'The task bindings changed or were never granted. Review them and grant a policy again.',
-      )
-    return { current, queue: bindings.queue, comment: bindings.comment }
+    return { current, ...grantedBindings(current, root, store) }
   }
   const factory: Factory = { root, store, io, usage: START, options, notes, authorized }
   try {
@@ -83,7 +83,7 @@ async function intake(
     let queue: Task[]
     try {
       const binding = authorized().queue
-      queue = await readQueue(root, io.env, binding.source)
+      queue = binding ? await readQueue(root, io.env, binding.source) : []
     } catch (error) {
       stop('queue', cause(error))
       return EXIT.refused
@@ -105,9 +105,10 @@ async function intake(
         if (running() && awaitsIntegration(run, grant)) await advance(factory, run.slug)
     }
     const history = attached()
-    const remaining = queue.flatMap((item) =>
+    const remaining: Candidate[] = queue.flatMap((item) =>
       availableItem(item, history, root, store, io.env, notes),
     )
+    remaining.push(...(await proposalsFor(factory, grant, io.clock?.now() ?? Date.now())))
     while (remaining.length) {
       if (!running()) {
         stop('requested', 'Intake stopped at the person’s request.')

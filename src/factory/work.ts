@@ -8,6 +8,9 @@ import { CliError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { hostFor } from '../hosts/index.js'
 import type { Binding } from '../integrations/bindings.js'
+import { maintenanceWork } from '../maintenance/intake.js'
+import { writtenType } from '../maintenance/items.js'
+import { startProposal, trackerId } from '../maintenance/start.js'
 import { startPlan } from '../plan/command.js'
 import { isWorkType, slugProblem, taskSlug } from '../plan/naming.js'
 import { specPath } from '../plan/workspace.js'
@@ -25,6 +28,8 @@ import { commentOnTask, type Task } from './queue.js'
 export interface Candidate {
   item: Task
   earlier?: RunState
+  /** The routine that proposed it. Its text then stays a proposal until the run starts. */
+  routine?: string
 }
 export interface Share {
   tokens: number
@@ -79,9 +84,7 @@ export function workFrom(
   store: string,
   requeued: boolean,
 ) {
-  const kind =
-    /^Type:\s*(\w+)\s*$/im.exec(item.body)?.[1]?.toLowerCase() ??
-    (grant.kinds.length === 1 ? grant.kinds[0] : undefined)
+  const kind = writtenType(item.body) ?? (grant.kinds.length === 1 ? grant.kinds[0] : undefined)
   if (!kind || !isWorkType(kind) || !grant.kinds.includes(kind))
     return ask(`Item ${item.id} needs one work type covered by the policy.`)
   const initiative = /^Initiative:\s*([a-z0-9-]+)\s*$/im.exec(item.body)?.[1]
@@ -114,7 +117,8 @@ function trackStop({ root, store }: Factory, slug: string, error: unknown) {
 /** Leave the run's single comment on its tracker item, when the policy allows one. */
 export async function finishComment({ root, store, io, authorized }: Factory, slug: string) {
   const run = findRun(store, root, slug)
-  if (!run?.tracker || run.trackerComment) return
+  // A proposal is not an item of the tracker, so there is nothing to comment on.
+  if (!run?.tracker || run.trackerComment || run.maintenance) return
   const { current, comment } = authorized()
   if (!current.comment || !comment) return
   const next = run.factoryStop?.next ?? run.headless?.stop?.next ?? 'Review the recorded run.'
@@ -166,7 +170,12 @@ export async function advance(
     // An answer belongs to the session that asked, whatever client the factory uses for new work.
     if (!run?.integrated) await drive(slug, io, answer ? { answer, share } : { ...options, share })
     const checked = findRun(store, root, slug)
-    if (current.until === 'integrated' && checked?.ready && !checked.integrated)
+    if (
+      current.until === 'integrated' &&
+      checked?.ready &&
+      !checked.integrated &&
+      !checked.maintenance
+    )
       integrateRun(io, slug, current)
   } catch (error) {
     if (answer && keepsStop(factory, slug, answer, error)) return
@@ -181,7 +190,7 @@ export async function advance(
 
 export async function take(
   factory: Factory,
-  { item, earlier }: Candidate,
+  { item, earlier, routine }: Candidate,
   current: Policy,
   share: Share,
   started?: (slug: string) => void,
@@ -190,9 +199,18 @@ export async function take(
   let slug: string | undefined
   try {
     requireNewClients(factory, current)
+    const quiet = { ...io, out() {}, err() {} }
+    if (routine) {
+      slug = await startProposal(factory, { routine, id: item.id }, quiet, {
+        policy: current,
+        now: io.clock?.now(),
+      })
+      openPlanWorktree(loadRun(io, slug, usage))
+      started?.(slug)
+      return await advance(factory, slug, { share })
+    }
     const work = workFrom(item, current, root, store, Boolean(earlier))
     slug = work.slug
-    const quiet = { ...io, out() {}, err() {} }
     await startPlan(
       [
         '--type',
@@ -214,10 +232,25 @@ export async function take(
     started?.(slug)
     await advance(factory, slug, { share })
   } catch (error) {
-    if (slug && findRun(store, root, slug)?.tracker?.id === item.id) trackStop(factory, slug, error)
-    else notes.push(`Item ${item.id}: ${cause(error)}`)
+    const id = routine ? trackerId(routine, item.id) : item.id
+    if (slug && findRun(store, root, slug)?.tracker?.id === id) trackStop(factory, slug, error)
+    else
+      notes.push(
+        `${routine ? `Maintenance ${routine}: ${item.id}` : `Item ${id}`}: ${cause(error)}`,
+      )
   }
 }
+
+/** Proposals as candidates, after everything that came from the queue. */
+export const proposalsFor = async (
+  { root, store, io, notes }: Pick<Factory, 'root' | 'store' | 'io' | 'notes'>,
+  grant: Policy,
+  now: number,
+): Promise<Candidate[]> =>
+  (await maintenanceWork({ root, store }, grant, io.env, now, notes)).map(({ routine, item }) => ({
+    routine,
+    item: { id: item.id, title: item.title, body: item.body, url: item.url ?? '' },
+  }))
 
 /** Reviewed work an integration policy can carry on without another word from the person. */
 export const awaitsIntegration = (run: RunState, grant: Policy) =>
