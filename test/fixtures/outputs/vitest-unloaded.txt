@@ -1,0 +1,26 @@
+
+ RUN  v5.1.2 /work
+
+ ✓ titles.test.js > trims titles 1ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  codes.test.js [ codes.test.js ]
+Error: Cannot find module './codes.js' imported from /work/codes.test.js
+ ❯ codes.test.js:2:1
+      1| import { expect, test } from 'vitest'
+      2| import { code } from './codes.js'
+       | ^
+      3| test('codes a title', () => expect(code('a b')).toBe('AB'))
+      4|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { code: 'ERR_MODULE_NOT_FOUND' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 passed (1)
+   Start at  00:09:56
+   Duration  127ms (transform 59%, import 20%, worker 16%, tests 5%)
+

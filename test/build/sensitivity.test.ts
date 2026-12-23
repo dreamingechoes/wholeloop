@@ -22,7 +22,8 @@ const source = fs.readFileSync('titles.js', 'utf8')
 const tests = fs.readFileSync('titles.test.js', 'utf8')
 fs.appendFileSync(process.env.WL_TEST_TRIAL_LOG, JSON.stringify({cwd: process.cwd(), source, tests, head: execFileSync('git', ['rev-parse', 'HEAD'], {encoding:'utf8'}).trim()}) + '\\n')
 const trial = !source.includes('.replace') && tests.includes('collapses spaces')
-if (trial && process.env.WL_TEST_TRIAL_MODE === 'unrelated') { console.log('✖ unrelated failure'); process.exit(1) }
+const onBase = process.cwd().includes('wl-sensitivity-')
+if (onBase && process.env.WL_TEST_TRIAL_MODE === 'unrelated') { console.log('✖ unrelated failure'); process.exit(1) }
 const quiet = trial && process.env.WL_TEST_TRIAL_MODE === 'quiet'
 const result = spawnSync(process.execPath, ['titles.test.js'], {stdio: quiet ? 'ignore' : 'inherit'})
 process.exitCode = result.status ?? 1

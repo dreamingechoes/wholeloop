@@ -1,0 +1,28 @@
+PASS ./titles.test.js
+  ✓ trims titles (2 ms)
+
+FAIL ./codes.test.js
+  ● Test suite failed to run
+
+    Cannot find module './codes' from 'codes.test.js'
+
+    However, Jest was able to find:
+    	'./codes.test.js'
+
+    You might want to include a file extension in your import, or update your 'moduleFileExtensions', which is currently ['js', 'mjs', 'cjs', 'jsx', 'ts', 'mts', 'cts', 'tsx', 'json', 'node'].
+
+    See https://jestjs.io/docs/configuration#modulefileextensions-arraystring
+
+    > 1 | const code = require('./codes')
+        |              ^
+      2 | test('codes a title', () => expect(code('a b')).toBe('AB'))
+      3 |
+
+      at Resolver._throwModNotFoundError (node_modules/jest-resolve/build/index.js:1031:11)
+      at Object.require (codes.test.js:1:14)
+
+Test Suites: 1 failed, 1 passed, 2 total
+Tests:       1 passed, 1 total
+Snapshots:   0 total
+Time:        0.241 s
+Ran all test suites.

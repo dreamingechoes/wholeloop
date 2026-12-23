@@ -71,6 +71,13 @@ export function testResults(output: string): Map<string, TestStatus> {
   return results
 }
 
+/** The name of a test without its file and suites. */
+export const lastPart = (full: string) =>
+  full
+    .split(/\s+[>›]\s+|::/)
+    .at(-1)
+    ?.trim() ?? full
+
 /**
  * The status of the test a criterion names. A runner prints the full path of a test, such as
  * "file > suite > name" or "tests/test_x.py::test_name", so the name also matches its last
@@ -81,11 +88,7 @@ export function findTest(results: Map<string, TestStatus>, name: string): TestSt
   if (exact) return exact
   let found: TestStatus | null = null
   for (const [full, status] of results) {
-    const last = full
-      .split(/\s+[>›]\s+|::/)
-      .at(-1)
-      ?.trim()
-    if (last !== name) continue
+    if (lastPart(full) !== name) continue
     if (status === 'failed') return status
     found = found === 'passed' ? found : status
   }

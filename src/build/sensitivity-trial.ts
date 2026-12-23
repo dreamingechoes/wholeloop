@@ -44,6 +44,14 @@ export function filesNamingTest(root: string, tree: string, test: string): strin
   }
 }
 
+export const fileAt = (root: string, tree: string, path: string) =>
+  execFileSync('git', ['show', `${tree}:${path}`], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+
 export type TrialResult = { outcome: CheckOutcome } | { reason: string }
 
 // Git subprocesses must resolve their own checkout even when the caller supplied a Git index or
