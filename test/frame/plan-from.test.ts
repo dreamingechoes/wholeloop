@@ -184,7 +184,7 @@ describe('wl plan start --from', () => {
 
     const status = (await wl('status')).out
     expect(status).toMatch(
-      /^slow-report-exports\s+go\s+It costs renewals; planned as faster-exports$/m,
+      /slow-report-exports\s+go\s+It costs renewals; planned as faster-exports \(for /,
     )
     expect(status).toMatch(
       /faster-exports\s+approved\s+initiative, 0 of 2 slices merged; .*\(from slow-report-exports\)/,

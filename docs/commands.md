@@ -145,6 +145,14 @@ wl lessons [--all] [--json]
 wl lessons --retire <build> --note "<why>" [--json]
 ```
 
+## wl log
+
+Tell what happened since you last looked, or the story of one item
+
+```text
+wl log [<slug>] [--since <date>] [--json]
+```
+
 ## wl next
 
 Say what to do next in this repository, and the command for it

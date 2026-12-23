@@ -1,5 +1,6 @@
 // wl status: where every piece of work is. Its JSON form is the stable interface for skills,
-// scripts and a future desktop app, so fields are only ever added (#17).
+// scripts and a future desktop app, so fields are only ever added (#17). It reads what is recorded and
+// asks nobody else: wl next asks the code host for conflicts, and wl pr --status for checks.
 
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -10,18 +11,18 @@ import { printJson } from '../cli/output.js'
 import { missingSessionAdapter } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { personCheckLines } from '../confirm/evidence.js'
-import { escalationsOf, openRuns, parkedLines, watchLines } from '../factory/escalation.js'
+import { escalationsOf, openRuns, watchLines } from '../factory/escalation.js'
 import { hostFor } from '../hosts/index.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
 import { initiativeComplete, needs, problemDone, sliceOf, sliceRuns } from '../plan/initiative.js'
-import { decisionLine } from '../policy/decision.js'
 import { policySummary } from '../policy/policy.js'
-import { conflictingRuns } from '../pr/conflicts.js'
 import { rolloutLine } from '../rollout/state.js'
-import { interruptionLine, withInterruption } from '../run/interruption.js'
+import { withInterruption } from '../run/interruption.js'
 import { count } from '../shared/count.js'
 import { mainRoot } from '../shared/git.js'
-import { factoryStanding, unownedLock } from './factory.js'
+import { type Attention, attentionNotes, attentionOf, GROUPS, type Group } from './attention.js'
+import type { RunEvent } from './events.js'
+import { factoryStanding } from './factory.js'
 import { leftoverWorktrees, statusLeftoverLine } from './leftover-worktrees.js'
 import { storeRoot } from './location.js'
 import type { Phase, RunState } from './project.js'
@@ -34,8 +35,6 @@ export type StatusPhase = Phase | 'missing' | 'done'
 export type StatusRun = Omit<RunState, 'phase'> & {
   phase: StatusPhase
   replaced?: true
-  /** The pull request conflicts with its base, as gh reported it (#247). */
-  conflicting?: true
   sessionReason?: string
 }
 
@@ -145,16 +144,7 @@ export function describe(
   if (run.kind === 'problem') return describeProblem(run, runs)
   if (run.kind === 'question') return describeQuestion(run, runs)
   const change = describeChange(run, runs, invoke, request)
-  const headless = run.headless
-    ? run.headless.stop
-      ? `headless stopped: ${run.headless.stop.message}`
-      : run.headless.interrupted
-        ? `headless ${interruptionLine(run.headless.interrupted, run.slug)}`
-        : run.headless.lock
-          ? `headless run with a lock that shows no owner: ${unownedLock(run.headless.lock).replace(/\.$/, '')}`
-          : 'headless run in progress'
-    : null
-  const text = [change, headless, rollout && `rollout ${rollout}`, checkpoint, confirmations]
+  const text = [change, rollout && `rollout ${rollout}`, checkpoint, confirmations]
     .filter(Boolean)
     .join('; ')
   const slice = sliceOf(run as RunState, runs)
@@ -229,9 +219,7 @@ function describeChange(
         ? `follow-up ${run.commit?.slice(0, 7)} ready for ${run.pr.url}: wl pr ${run.slug}${approvalsNote(run)}`
         : `commit ${run.commit?.slice(0, 7)}, ready for a ${request}: wl pr ${run.slug}${approvalsNote(run)}`
     case 'in review':
-      return run.conflicting
-        ? `${run.pr?.url ?? request} conflicts with its base: wl build start ${run.slug} --update`
-        : `${run.pr?.url ?? `${request} open`}${approvalsNote(run)}${unrehearsedNote(run)}`
+      return `${run.pr?.url ?? `${request} open`}${approvalsNote(run)}${unrehearsedNote(run)}`
     case 'released':
       return `merged as ${run.merge?.commit.slice(0, 7)} on ${run.merge?.at.slice(0, 10)}`
     case 'closed':
@@ -257,25 +245,68 @@ function describeChange(
   }
 }
 
+/** The points a policy decided, which wl log tells with their evidence. */
+function policyNote(run: StatusRun): string[] {
+  const decisions = run.policyDecisions ?? []
+  if (!decisions.length) return []
+  return decisions.map(
+    ({ point, replaced }) =>
+      `${point} decided by policy${replaced ? ' and replaced by the person' : ''}`,
+  )
+}
+
+/** One line for each run, under what it needs from the person. */
 export function formatRuns(
   runs: StatusRun[],
   grouped: boolean,
   invoke: SkillInvoker = defaultSkillInvoker,
   requestFor: (run: StatusRun) => string = () => 'pull request',
+  { events, now }: { events: Map<string, RunEvent[]>; now: number } = {
+    events: new Map(),
+    now: Date.now(),
+  },
 ): string {
   const states = runs as RunState[]
   const width = Math.max(4, ...runs.map((run) => run.slug.length))
   const phaseWidth = Math.max(...runs.map((run) => run.phase.length))
-  const line = (run: StatusRun) =>
-    `${run.slug.padEnd(width)}  ${run.phase.padEnd(phaseWidth)}  ${describe(run, states, invoke, requestFor(run))}${unheardNote(run)}${run.sessionReason ? ` (${run.sessionReason})` : ''}`
-  if (!grouped) return runs.map(line).join('\n')
+  const line = (run: StatusRun, attention: Attention) => {
+    const where = attention.text ?? describe(run, states, invoke, requestFor(run))
+    const merged =
+      run.phase === 'in review' && attention.group === 'review'
+        ? `, then wl release ${run.slug} once it is merged`
+        : ''
+    const notes = [...attentionNotes(attention, now), ...policyNote(run)].join(', ')
+    return `${run.slug.padEnd(width)}  ${run.phase.padEnd(phaseWidth)}  ${where}${merged}${unheardNote(run)}${run.sessionReason ? ` (${run.sessionReason})` : ''} (${notes})`
+  }
+  const block = (list: StatusRun[], indent: string) => {
+    const placed = list.map((run) => ({
+      run,
+      attention: attentionOf(run, events.get(run.id) ?? [], runs),
+    }))
+    const groups = (Object.keys(GROUPS) as Group[])
+      .map((group) => ({ group, items: placed.filter((item) => item.attention.group === group) }))
+      .filter(({ items }) => items.length)
+    // A heading over all there is would say nothing.
+    const plain = groups.length === 1 && groups[0]?.group === 'other'
+    return groups
+      .map(({ group, items }) =>
+        [
+          ...(plain ? [] : [`${indent}${GROUPS[group]}`]),
+          ...items.map(
+            ({ run, attention }) => `${indent}${plain ? '' : '  '}${line(run, attention)}`,
+          ),
+        ].join('\n'),
+      )
+      .join('\n\n')
+  }
+  if (!grouped) return block(runs, '')
   const home = homedir()
   const byRepo = new Map<string, StatusRun[]>()
   for (const run of runs) byRepo.set(run.repo, [...(byRepo.get(run.repo) ?? []), run])
   return [...byRepo]
     .map(([repo, list]) => {
       const shown = repo.startsWith(`${home}/`) ? `~${repo.slice(home.length)}` : repo
-      return [shown, ...list.map((run) => `  ${line(run)}`)].join('\n')
+      return `${shown}\n${block(list, '  ')}`
     })
     .join('\n\n')
 }
@@ -285,17 +316,19 @@ export const statusCommand: Command = {
   usage: [USAGE],
   async run(args, io) {
     const { values } = parse(args, { all: { type: 'boolean' }, json: { type: 'boolean' } }, USAGE)
+    const now = io.clock?.now() ?? Date.now()
     const store = storeRoot(io.env)
     const root = mainRoot(io.cwd)
     const all = values.all === true || root === null
     const invalidEvents: InvalidEvent[] = []
-    const recorded = listRuns(store, { repo: all ? undefined : (root ?? ''), invalidEvents })
-    const conflicting = conflictingRuns(root ?? io.cwd, io.env, recorded)
+    const events = new Map<string, RunEvent[]>()
+    const recorded = listRuns(store, {
+      repo: all ? undefined : (root ?? ''),
+      invalidEvents,
+      events,
+    })
     const runs = statusRuns(addCheckpointProgress(store, recorded), existsSync).map((run) =>
-      withInterruption(
-        store,
-        conflicting.has(run.id) ? { ...run, conflicting: true as const } : run,
-      ),
+      withInterruption(store, run),
     )
     const roots = new Set(root ? [root] : [])
     for (const run of recorded) roots.add(run.repo)
@@ -305,9 +338,7 @@ export const statusCommand: Command = {
     const policy = root ? policySummary(store, root) : null
     const factory = root ? factoryStanding(store, root) : null
     const parked = root
-      ? escalationsOf(store, openRuns(store, root), io.clock?.now() ?? Date.now()).filter(
-          ({ ended }) => !ended,
-        )
+      ? escalationsOf(store, openRuns(store, root), now).filter(({ ended }) => !ended)
       : []
     if (values.json) {
       printJson(io, 'wholeloop/status@2', {
@@ -315,7 +346,10 @@ export const statusCommand: Command = {
         ...(factory ? { factory } : {}),
         ...(parked.length ? { parked } : {}),
         scope: all ? 'all' : 'repository',
-        runs,
+        runs: runs.map((run) => {
+          const { group, since, spent } = attentionOf(run, events.get(run.id) ?? [], runs)
+          return { ...run, group, since, ...(spent ? { spent } : {}) }
+        }),
         ...(invalidEvents.length ? { invalidEvents } : {}),
         ...(leftovers.length
           ? { leftoverWorktrees: leftovers.map(({ worktree }) => worktree) }
@@ -346,16 +380,16 @@ export const statusCommand: Command = {
           hostFor(repo, io.env).change,
         ]),
       )
-      io.out(formatRuns(shown, all, invoke, (run) => requests.get(run.repo) ?? 'pull request'))
+      io.out(
+        formatRuns(shown, all, invoke, (run) => requests.get(run.repo) ?? 'pull request', {
+          events,
+          now,
+        }),
+      )
     }
-    for (const run of shown)
-      for (const decision of run.policyDecisions ?? [])
-        io.out(
-          `${run.slug}: ${decisionLine(decision)}${decision.replaced ? ` Replaced by the person: ${decision.replaced}` : ''}`,
-        )
     if (policy?.warning) io.out(policy.warning)
     if (factory) io.out(`Factory ${factory.phase}.${factory.message ? ` ${factory.message}` : ''}`)
-    for (const line of [...watchLines(factory), ...parkedLines(parked)]) io.out(line)
+    for (const line of watchLines(factory, false)) io.out(line)
     for (const { repo, worktree } of leftovers)
       io.out(statusLeftoverLine(worktree, repo === root ? undefined : repo))
     if (replaced)

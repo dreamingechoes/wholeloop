@@ -227,7 +227,7 @@ describe('wl next', () => {
         statusRuns(done, () => true),
         false,
       ).split('\n')[0],
-    ).toBe('launch-newsletter  done     initiative, 2 of 2 slices merged')
+    ).toMatch(/^launch-newsletter {2}done {5}initiative, 2 of 2 slices merged \(for \d+d \d+h\)$/)
   })
 })
 

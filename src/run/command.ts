@@ -10,7 +10,7 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
-import type { headlessReport, headlessStop, refusedLooks } from '../contracts/headless.js'
+import type { headlessReport, headlessStop } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { modelCosts, modelLine } from '../cost/models.js'
 import { startPlan } from '../plan/command.js'
@@ -70,6 +70,7 @@ import {
   reviewSummaryOf,
 } from './review.js'
 import { takeTurn } from './turn.js'
+import { turnLine } from './turn-line.js'
 import { openPlanWorktree, removePlanWorktree } from './workspace.js'
 
 const USAGE = 'wl run <slug> [--reply "<answer>"] [--client <id>] [--model <id>] [--json]'
@@ -780,24 +781,10 @@ async function control(
   }
 }
 
-/** The turn went on after these, so they say what it cost and ask nothing of the person. */
-export function looksLine({ count, first, checks = 0, starts = 0 }: Value<typeof refusedLooks>) {
-  const looks = count - checks - starts
-  const parts = [
-    ...(looks ? [`${looks} refused ${looks === 1 ? 'look' : 'looks'} at the repository`] : []),
-    ...(checks ? [`${checks} refused project ${checks === 1 ? 'check' : 'checks'}`] : []),
-    ...(starts ? [`${starts} refused ${starts === 1 ? 'start' : 'starts'} of the app`] : []),
-  ]
-  return `${parts.join(', ').replace(/, (?=[^,]*$)/, ' and ')}, first ${first}.`
-}
-
 export function reportLines(report: HeadlessReport) {
   return [
     `${report.slug}: ${report.endpoint}.`,
-    ...report.turns.map(
-      (turn) =>
-        `- ${turn.review ? 'review' : turn.step}${turn.corrected ? ', corrected' : ''}${turn.interrupted ? ', interrupted' : ''}: ${turn.recorded.join(', ') || (turn.review ? 'read the build' : 'no recorded step')} (${turn.client ? `${choiceName({ client: turn.client, model: turn.model ?? null })}, ` : ''}${turn.seconds}s, ${turn.tokens ?? 'unknown'} output tokens${turn.allowance ? ', all it was allowed, because the client recorded no usage' : ''}).${turn.denied ? ` The client refused ${turn.denied}.` : ''}${turn.looks ? ` ${looksLine(turn.looks)}` : ''}`,
-    ),
+    ...report.turns.map((turn) => `- ${turnLine(turn)}`),
     ...(report.models && report.models.length > 1 ? [modelLine(report.models)] : []),
     ...(report.review ? reviewLines(report.review) : []),
     ...report.decisions.map((decision) => `- ${decisionLine(decision)}`),

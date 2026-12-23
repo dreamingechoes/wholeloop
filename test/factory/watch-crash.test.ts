@@ -21,12 +21,12 @@ it.concurrent.each(['plan', 'build', 'pull request'])(
     const client = await crashDuring(step, watch, f.project, f.env, async () => {
       working = await f.scripted('status')
     })
-    expect(working).toContain('headless run in progress')
+    expect(working).toMatch(/^Working now\n.+ turn in progress \(for /)
     expect(alive(client)).toBe(true)
     const { slug, id } = f.runFor('31')
     const interrupted = { step, at: expect.any(String) }
     expect(await f.scripted('status')).toMatch(
-      new RegExp(`headless ${step} interrupted at \\S+, which wl run ${slug} or the next watch`),
+      new RegExp(`${step} interrupted at \\S+, which wl run ${slug} or the next watch`),
     )
     const status = JSON.parse(await f.scripted('status', '--json'))
     expect(status.runs[0].headless).toMatchObject({ interrupted })

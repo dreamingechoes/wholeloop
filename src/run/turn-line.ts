@@ -1,0 +1,32 @@
+// How a finished turn reads. The report of a run, the factory report and wl log tell it the same way.
+import type { headlessTurn, refusedLooks } from '../contracts/headless.js'
+import type { Value } from '../contracts/schema.js'
+import { choiceName } from './choice.js'
+
+/** The turn went on after these, so they say what it cost and ask nothing of the person. */
+export function looksLine({ count, first, checks = 0, starts = 0 }: Value<typeof refusedLooks>) {
+  const looks = count - checks - starts
+  const parts = [
+    ...(looks ? [`${looks} refused ${looks === 1 ? 'look' : 'looks'} at the repository`] : []),
+    ...(checks ? [`${checks} refused project ${checks === 1 ? 'check' : 'checks'}`] : []),
+    ...(starts ? [`${starts} refused ${starts === 1 ? 'start' : 'starts'} of the app`] : []),
+  ]
+  return `${parts.join(', ').replace(/, (?=[^,]*$)/, ' and ')}, first ${first}.`
+}
+
+export const turnName = (
+  turn: Pick<Value<typeof headlessTurn>, 'step' | 'review' | 'corrected' | 'interrupted'>,
+) =>
+  `${turn.review ? 'review' : turn.step}${turn.corrected ? ', corrected' : ''}${turn.interrupted ? ', interrupted' : ''}`
+
+/** What the turn left recorded, what it ran with and what it cost. */
+export function turnLine(turn: Value<typeof headlessTurn>) {
+  const recorded = turn.recorded.join(', ') || (turn.review ? 'read the build' : 'no recorded step')
+  const client = turn.client
+    ? `${choiceName({ client: turn.client, model: turn.model ?? null })}, `
+    : ''
+  const allowance = turn.allowance
+    ? ', all it was allowed, because the client recorded no usage'
+    : ''
+  return `${turnName(turn)}: ${recorded} (${client}${turn.seconds}s, ${turn.tokens ?? 'unknown'} output tokens${allowance}).${turn.denied ? ` The client refused ${turn.denied}.` : ''}${turn.looks ? ` ${looksLine(turn.looks)}` : ''}`
+}

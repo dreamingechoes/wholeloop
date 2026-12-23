@@ -116,7 +116,9 @@ async function hasty() {
 
 it.concurrent('waits in the factory for the answer to a model that did not ask', async () => {
   const { f, name } = await hasty()
-  expect(await f.scripted('status')).toContain(`Waiting for you: ${name}, question`)
+  expect(await f.scripted('status')).toMatch(
+    new RegExp(`^Waiting for your answer or decision\\n {2}${name} .+ Next: wl answer ${name}`),
+  )
   await f.scripted('answer', name, 'Use Untitled.')
   const { report } = await f.watch([f.stop])
   expect(report.items).toEqual([expect.objectContaining({ id: '32', endpoint: 'planned' })])

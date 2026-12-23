@@ -251,7 +251,7 @@ function writeAtomic(file: string, content: string): void {
   renameSync(temporary, file)
 }
 
-type RepositoryState = 'policy' | 'factory' | 'watch' | 'runner' | 'reviews'
+type RepositoryState = 'policy' | 'factory' | 'watch' | 'runner' | 'reviews' | 'log'
 
 /** Repository-scoped authorization and queue state stay out of branch-controlled files. */
 function repositoryStatePath(store: string, kind: RepositoryState, root: string) {

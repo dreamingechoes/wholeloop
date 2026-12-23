@@ -72,7 +72,7 @@ wholeloop draft, `wl pr <slug> --status` records CI and reviewer feedback. `wl r
 reopen a bounded follow-up under your approvals or policy, and stops for questions.
 
 The [getting started guide](docs/getting-started.md#your-first-change) walks through every step.
-Run `wl status`, `wl next` or `wl --help` from your terminal whenever you need to see what happened.
+Run `wl status` to see what needs you, `wl log` to see what happened since you last looked, or `wl next` for the next step.
 
 ## Documentation
 

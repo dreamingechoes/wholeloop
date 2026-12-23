@@ -163,17 +163,14 @@ describe('wl build start --update', () => {
 })
 
 describe('a pull request conflicting with its base', () => {
-  it('is reported by wl status and wl next with the update command', async () => {
+  it('is reported by wl next with the update command, and wl status asks nothing', async () => {
     const { io } = await inReview()
     const conflicting = { FAKE_GH_VIEW: JSON.stringify({ mergeable: 'CONFLICTING' }) }
     const status = io(conflicting)
     expect(await run(['status'], status)).toBe(0)
     expect(status.stdout.join('\n')).toContain(
-      `https://github.com/example/fixture/pull/7 conflicts with its base: wl build start ${SLUG} --update`,
+      `https://github.com/example/fixture/pull/7, then wl release ${SLUG} once it is merged`,
     )
-    const json = io(conflicting)
-    expect(await run(['status', '--json'], json)).toBe(0)
-    expect(JSON.parse(json.stdout.join('')).runs[0].conflicting).toBe(true)
     const next = io(conflicting)
     expect(await run(['next', '--json'], next)).toBe(0)
     expect(JSON.parse(next.stdout.join(''))).toMatchObject({

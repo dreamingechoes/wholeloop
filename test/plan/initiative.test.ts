@@ -131,7 +131,7 @@ describe('an initiative', () => {
     expect((await wl('plan', 'start', 'confirm-email', '--in', NAME, 'Confirm')).code).toBe(0)
     expect((await wl('drop', 'confirm-email', 'Signup already confirms.')).code).toBe(0)
     const status = (await wl('status')).out.split('\n').find((line) => line.startsWith(NAME))
-    expect(status?.replace(/ {2,}/g, ' ')).toBe(
+    expect(status?.replace(/ {2,}/g, ' ').replace(/ \(for .+\)$/, '')).toBe(
       `${NAME} done initiative, 1 of 2 slices merged, 1 dropped`,
     )
     const json = JSON.parse((await wl('status', '--json')).out)
