@@ -70,7 +70,7 @@ export function planPrompt(
     CHECKOUT,
     `The plan already exists. Write only ${spec}. Run wl plan check ${slug}.`,
     tracker
-      ? `Read ${join(dirname(spec), 'issue.md')}. Write anything that it leaves undecided under the spec's Open questions, ask the person and end the turn. Keep its acceptance criteria verbatim and use the recorded type and slug${issue ? ` and issue number ${issue}` : ''}.`
+      ? `Read ${join(dirname(spec), 'issue.md')}. If it has open questions or says that something is not decided, write that under the spec's Open questions, ask the person and end the turn. Otherwise ask only what blocks the plan, and put the reading you chose under Assumptions. Keep its acceptance criteria verbatim and use the recorded type and slug${issue ? ` and issue number ${issue}` : ''}.`
       : `Idea: ${idea}`,
     delegated
       ? `With no question, use wl plan approve ${slug} --by policy.`

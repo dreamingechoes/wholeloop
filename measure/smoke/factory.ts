@@ -271,6 +271,8 @@ export async function factorySmoke(
     : { shell: await fixture.command(['factory', ...args]), actions: [], meantime: true }
   const report = JSON.parse(shell.output) as JsonOutput<'wholeloop/factory@1'>
   const recovered = recoveryLines(fixture)
+  const stories = []
+  for (const { slug } of report.items ?? []) stories.push(await fixture.scripted('log', slug))
   if (!report.items || !report.factory)
     throw new SmokeStop('Factory: no queue report was returned.')
   steps.push({
@@ -301,6 +303,7 @@ export async function factorySmoke(
       ...(report.total.models ? [modelLine(report.total.models)] : []),
       ...(report.factory.notes ?? []),
       report.factory.message ?? '',
+      ...stories.map((story) => `wl log ${story}`),
     ].filter(Boolean),
   })
   if (

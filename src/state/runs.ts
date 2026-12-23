@@ -1,15 +1,24 @@
 // Queries over all runs in the store, used by commands that look a run up by repository and slug.
+import type { RunEvent } from './events.js'
 import { projectRun, type RunState } from './project.js'
 import { type InvalidEvent, listRunIds, readRun } from './store.js'
 
 export function listRuns(
   store: string,
-  filter: { repo?: string; invalidEvents?: InvalidEvent[] } = {},
+  filter: {
+    repo?: string
+    invalidEvents?: InvalidEvent[]
+    /** Filled with the events of the runs returned, for a caller that needs both. */
+    events?: Map<string, RunEvent[]>
+  } = {},
 ): RunState[] {
   const runs: RunState[] = []
   for (const id of listRunIds(store)) {
-    const state = projectRun(readRun(store, id, filter.invalidEvents))
-    if (state && (!filter.repo || state.repo === filter.repo)) runs.push(state)
+    const events = readRun(store, id, filter.invalidEvents)
+    const state = projectRun(events)
+    if (!state || (filter.repo && state.repo !== filter.repo)) continue
+    runs.push(state)
+    filter.events?.set(id, events)
   }
   return runs.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 }

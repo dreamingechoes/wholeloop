@@ -232,7 +232,9 @@ describe('wl drop', () => {
     }
     const status = io()
     expect(await run(['status'], status)).toBe(0)
-    expect(status.stdout).toEqual([`${SLUG}  dropped  ${REASON}`])
+    expect(status.stdout).toEqual([
+      expect.stringMatching(`^${SLUG}  dropped  ${REASON} \\(for .+\\)$`),
+    ])
     const next = io()
     expect(await run(['next'], next)).toBe(0)
     expect(next.stdout).toEqual(['Nothing is in progress here.\n  /wl-plan <idea>'])

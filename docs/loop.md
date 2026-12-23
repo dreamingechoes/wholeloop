@@ -203,6 +203,38 @@ for the current session, or for the only client installed when you run them from
    person can still choose its command; `Follow it now.` only applies to this session's work. An
    initiative whose slices are all merged or dropped shows as `done` in `wl status`.
 
+   `wl status` answers what needs you. It groups the work of the repository: waiting for your answer
+   or decision, stopped by a refusal, a limit or an error, working now, ready for you to review, and
+   everything else. Each item has one line with where it is, the next command, how long it has been
+   there and what its headless turns took:
+
+   ```text
+   Waiting for your answer or decision
+     default-titles   planning   Which text replaces an empty title? Next: wl answer default-titles "<answer>" (for 2h 5m, 3m and 4.1k output tokens in 1 turn)
+
+   Ready for you to review
+     collapse-spaces  in review  https://github.com/example/tasks/pull/7, then wl release collapse-spaces once it is merged (for 40m)
+   ```
+
+   `wl log` answers what happened. It tells what changed in every item since you last looked, or in
+   the last day the first time, one line for each event that matters:
+
+   ```text
+   What happened since 2026-12-01 09:10, when you last looked:
+
+   2026-12-01
+     09:12  collapse-spaces  Taken from the queue: “Collapse repeated spaces”
+     09:14  default-titles   Asked the person: “Which text replaces an empty title?”
+     09:31  collapse-spaces  Pull request opened: https://github.com/example/tasks/pull/7
+   ```
+
+   `wl log <slug>` tells the whole story of one item, with its turns, refusals, checks, findings and
+   commits, also when you built it in a session of your own. `--since <date>` chooses another start.
+   The time of your last look is kept for each repository in your own store. It moves only when
+   `wl log` prints in your own terminal, so `--json`, `--since`, a script or an agent that reads the
+   log never hides anything from you. Both commands only read what `wl` recorded. They ask nothing
+   of the code host: `wl next` names a pull request that conflicts with its base.
+
    `wl status` shows the latest run of each slug and says how many earlier runs it left out.
    `wl status --all` lists the full history across repositories. `--json` keeps the full history
    in its scope and marks earlier runs with `replaced: true`. `wl status` names leftover
@@ -670,8 +702,7 @@ After the commit, running `/wl-build <slug>` again reopens the build for a follo
 branch, through the same checks and criteria, and `wl pr` pushes it to the open pull request.
 
 When a pull request conflicts with its base, for example after a sibling slice of the same
-initiative merged first, `wl status` and `wl next` say so and print `wl build start <slug>
---update`. It merges origin's base branch into the build and leaves the merge uncommitted,
+initiative merged first, `wl next` says so and prints `wl build start <slug> --update`. It merges origin's base branch into the build and leaves the merge uncommitted,
 listing any conflicting files for the agent to resolve with its editing tool. `wl check --for`
 refuses while a conflict marker remains, and `wl build commit` concludes the merge after a
 passing check, with the base as its second parent, so `wl pr` pushes it without a force-push.

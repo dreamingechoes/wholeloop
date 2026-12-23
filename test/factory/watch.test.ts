@@ -107,7 +107,7 @@ it.concurrent('parks a question, gives its slot to the next item and resumes wit
       expect(shown).toMatch(/Watching since .+, every 5 minutes\. Pass 1, next at /)
       expect(shown).toMatch(
         new RegExp(
-          `Waiting for you: ${slug}, question, for \\d+[sm]\\. ${text.replace('?', '\\?')}\\n {2}Next: wl answer ${slug} "<answer>"`,
+          `^Waiting for your answer or decision\\n {2}${slug} +planning +${text.replace('?', '\\?')} Next: wl answer ${slug} "<answer>" \\(for \\d+[sm], \\d+[sm] and .+ output tokens in 1 turn\\)`,
         ),
       )
       f.env.OPENCODE_SESSION_ID = 'fixture-parent'

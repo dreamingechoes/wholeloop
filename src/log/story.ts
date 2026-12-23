@@ -1,0 +1,290 @@
+// What a recorded event says to a person who was not there. It repeats the record and adds nothing:
+// a field that an earlier version did not write is left out.
+import { choiceName } from '../run/choice.js'
+import type { Of } from '../run/interruption.js'
+import { isQuestion } from '../run/reply.js'
+import { turnLine } from '../run/turn-line.js'
+import { askedLine } from '../state/attention.js'
+import type { RunEvent } from '../state/events.js'
+
+export interface Entry {
+  at: string
+  run: string
+  slug: string
+  type: string
+  text: string
+  /** The question itself, when the message around it is long. */
+  short?: string
+  details?: string[]
+  seconds?: number
+  tokens?: number | null
+}
+
+interface Told {
+  text: string
+  short?: string
+  details?: (string | undefined)[]
+  /** Worth a line in the log of the repository, and not only in the story of the run. */
+  matters?: boolean
+}
+/** What came before in the same run. */
+type Before = readonly RunEvent[]
+type Tell = { [T in RunEvent['type']]: ((event: Of<T>, before: Before) => Told | null) | null }
+
+const last = <T extends RunEvent['type']>(events: Before, type: T) =>
+  events.filter((event): event is Of<T> => event.type === type).at(-1)
+const quoted = (text: string) => `“${text.trim()}”`
+const commitName = (commit: string) => commit.slice(0, 7)
+const amount = (value: number, one: string, many = `${one}s`) =>
+  `${value} ${value === 1 ? one : many}`
+const findingLines = (findings: Of<'headless.reviewed'>['findings']) =>
+  findings.map(({ file, line, note }, index) => `${index + 1}. ${file}:${line} ${note}`)
+
+/** Who decided, as the event says it. Earlier versions did not. */
+function decidedBy({
+  policy,
+  by,
+  heard,
+}: {
+  policy?: { evidence: string }
+  by?: string
+  heard?: string
+}) {
+  if (policy) return ' by policy'
+  if (by === 'agent') return ' by the agent, at the recorded approvals level'
+  if (by !== 'person' && !heard) return ''
+  return ` by the person${heard === 'unknown' ? ', without a check that they spoke' : ''}`
+}
+
+function stopped({ stop }: Of<'headless.stopped' | 'factory.stopped'>, before: Before): Told {
+  if (stop.reason === 'endpoint') return { text: `Stopped. ${stop.message}`, matters: true }
+  const started = before.map(({ type }) => type).lastIndexOf('headless.started')
+  const turn = last(before.slice(started + 1), 'headless.turn')?.turn
+  const asked = isQuestion(stop) && turn?.message
+  const why = {
+    person: 'Waited for the person',
+    refused: 'Stopped by a refusal',
+    limit: 'Stopped by a limit',
+    timeout: 'Stopped by its time limit',
+    client: 'Stopped by an error of its client',
+  }[stop.reason]
+  const question = asked ? askedLine(asked) : undefined
+  return {
+    text: asked ? `Asked the person: ${quoted(asked)}` : `${why}: ${stop.message}`,
+    ...(question?.cut ? { short: `Asked the person: ${quoted(question.line)}` } : {}),
+    details: [`Next: ${stop.next}`],
+    matters: true,
+  }
+}
+
+// Every type has an entry, so a new event cannot be left out of the log without a decision. Null
+// means that another entry already tells it, or that it only matters to wl.
+const TELL: Tell = {
+  'discover.started': ({ question }) => ({
+    text: `Research started: ${question}`,
+    matters: true,
+  }),
+  'discover.checked': null,
+  'discover.finished': () => ({ text: 'Brief finished', matters: true }),
+  'frame.started': ({ problem }) => ({ text: `Problem framed: ${problem}`, matters: true }),
+  'frame.decided': ({ decision, note, heard }) => ({
+    text: `Decided ${decision}${heard ? decidedBy({ heard }) : ''}: ${note}`,
+    matters: true,
+  }),
+  'plan.started': ({ tracker, idea, kind, requeuedFrom }) => ({
+    text: tracker
+      ? `Taken from the queue${requeuedFrom ? ` again, after ${requeuedFrom.slug}` : ''}: ${quoted(tracker.title)}`
+      : `${kind === 'initiative' ? 'Initiative' : 'Plan'} started${idea ? `: ${idea}` : ''}`,
+    details: [tracker?.url],
+    matters: true,
+  }),
+  'plan.checked': null,
+  'plan.approved': (event) => ({
+    text: `${event.slices ? 'Initiative' : 'Spec'} approved${decidedBy(event)}${event.slices ? `, with ${amount(event.slices.length, 'slice')}` : ''}`,
+    details: [event.policy?.evidence],
+    matters: true,
+  }),
+  'build.settings-requested': null,
+  'build.settings-decided': null,
+  'build.preparing': null,
+  'build.preparation-cleared': null,
+  'build.setup': null,
+  'build.started': ({ branch }) => ({ text: `Build started on ${branch}`, matters: true }),
+  'check.recorded': ({ attempt, passed, checks, criteria }) => {
+    const failed = [
+      ...checks.filter((check) => !check.passed).map(({ name }) => name),
+      ...(criteria ?? []).filter(({ status }) => status === 'failed').map(({ text }) => text),
+    ]
+    return {
+      text: `Check ${attempt} ${passed ? 'passed' : `failed${failed.length ? `: ${failed.join('; ')}` : ''}`}`,
+      matters: !passed,
+    }
+  },
+  'check.baseline': ({ passed }) =>
+    passed ? null : { text: 'The base failed its checks', matters: true },
+  'build.committed': (event) => ({
+    text: event.reworded
+      ? `Commit message changed, now ${commitName(event.commit)}`
+      : `Committed ${commitName(event.commit)}${event.policy ? ', approved by policy' : ''}`,
+    details: [event.policy?.evidence],
+    matters: true,
+  }),
+  'build.noted': ({ note }) => ({ text: `Noted: ${note}` }),
+  'build.answered': ({ finding, reason }) => ({
+    text: `The build kept its code for finding ${finding}: ${reason}`,
+    matters: true,
+  }),
+  'build.kept': ({ commit }) => ({
+    text: `Kept ${commitName(commit)}, with a reason for every finding`,
+    matters: true,
+  }),
+  'notes.retired': null,
+  'pr.observed': null,
+  'pr.followUp': ({ feedback }) => ({
+    text: `Follow-up from the pull request: ${amount(feedback.checks.length, 'check')} and ${amount(feedback.comments.length, 'comment')}`,
+    matters: true,
+  }),
+  'pr.opened': ({ url }) => ({ text: `Pull request opened: ${url}`, matters: true }),
+  'pr.ready': ({ policy }) => ({
+    text: `Pull request marked ready${decidedBy({ policy })}`,
+    details: [policy?.evidence],
+    matters: true,
+  }),
+  'factory.worktree': null,
+  'factory.stopped': stopped,
+  'factory.commented': ({ state }) =>
+    state === 'sent' ? { text: 'Commented on the tracker item' } : null,
+  'factory.watch-started': null,
+  'factory.passed': null,
+  'factory.watch-ended': null,
+  // The stop before it says the same. Only the notification is new.
+  'factory.escalated': null,
+  'factory.notified': ({ state }) =>
+    state === 'attempted'
+      ? null
+      : { text: state === 'sent' ? 'The person was notified' : `Notification ${state}` },
+  'factory.answered': ({ text }) => ({ text: `Answered: ${quoted(text)}`, matters: true }),
+  'factory.resumed': null,
+  'factory.answer-refused': ({ message }) => ({
+    text: `The answer could not be used: ${message}`,
+    matters: true,
+  }),
+  'headless.started': ({ client, model, steps }, before) => {
+    const resumed = last(before, 'headless.started') ? 'Run continued' : 'Run started'
+    const choices = steps
+      ? Object.entries(steps).map(
+          ([step, choice]) => choice && `${step} with ${choiceName(choice)}`,
+        )
+      : [choiceName({ client, model })]
+    return { text: `${resumed}: ${choices.filter(Boolean).join(', ')}` }
+  },
+  'headless.turn-started': null,
+  'headless.client': null,
+  'headless.conversation': null,
+  'headless.interrupted': ({ interruption: { step, review }, found, done }) => ({
+    text: `Continued after an interruption${step ? ` of the ${review ? 'review' : step}` : ''}`,
+    details: [...found, ...done],
+    matters: true,
+  }),
+  'headless.turn': ({ turn }) => ({ text: `Turn ended, ${turnLine(turn)}` }),
+  'headless.reviewed': ({ findings, commit }) => ({
+    text: `Another model reviewed ${commitName(commit)}: ${findings.length ? amount(findings.length, 'finding') : 'no findings'}`,
+    details: findingLines(findings),
+    matters: true,
+  }),
+  'headless.stopped': stopped,
+  'headless.refused': ({ message }) => ({ text: `wl refused a command: ${message}` }),
+  'headless.replied': ({ text }, before) =>
+    text !== undefined && last(before, 'factory.answered')?.text === text
+      ? null
+      : { text: `Answered${text ? `: ${quoted(text)}` : ''}`, matters: true },
+  'policy.reviewed': ({ review: { findings } }) => ({
+    text: `Reviewed by the person: ${findings.length ? amount(findings.length, 'finding') : 'no findings'}`,
+    details: findings,
+    matters: true,
+  }),
+  'policy.overridden': ({ point, note }) => ({
+    text: `The person replaced the decision at ${point}: ${note}`,
+    matters: true,
+  }),
+  'policy.integrated': ({ branch, commit, policy }) => ({
+    text: `Integrated into ${branch} as ${commitName(commit)}, by policy`,
+    details: [policy.evidence],
+    matters: true,
+  }),
+  'build.reopened': ({ update }) => ({
+    text: update ? 'Build reopened to bring its base in' : 'Build reopened for a follow-up',
+    matters: true,
+  }),
+  'build.updating': ({ conflicts }) =>
+    conflicts.length
+      ? { text: `Its base conflicts in ${conflicts.join(', ')}`, matters: true }
+      : null,
+  'pr.updated': ({ commit }) => ({
+    text: `Pull request updated to ${commitName(commit)}`,
+    matters: true,
+  }),
+  'pr.body-updated': ({ section }) => ({
+    text: `Pull request description changed${section ? ` in ${section}` : ''}`,
+  }),
+  'pr.closed': () => ({ text: 'Pull request closed without a merge', matters: true }),
+  'run.dropped': ({ reason }) => ({ text: `Dropped: ${reason}`, matters: true }),
+  'pr.merged': ({ commit }) => ({ text: `Merged as ${commitName(commit)}`, matters: true }),
+  'criterion.confirmed': ({ confirmation: { criterion, met, note } }) => ({
+    text: `Checked by the person, ${met ? 'met' : 'not met'}: ${criterion}`,
+    details: [note],
+    matters: true,
+  }),
+  'learn.checked': null,
+  'learn.slice-completed': () => ({ text: 'Slice complete', matters: true }),
+  'learn.checkpoint': ({ checkpoint: { day } }) => ({ text: `Measured at D+${day}` }),
+  'learn.flag-removal': null,
+  'release.launch': null,
+  'release.deployment-pending': null,
+  'release.deployment-settled': null,
+  'rollout.updated': ({ rollout: { flag, exposure } }) =>
+    exposure.percent === null ? null : { text: `${flag} read at ${exposure.percent}%` },
+  'metric.defined': null,
+  'metric.read': null,
+  'metric.tool-defined': null,
+  'metric.tool-read': null,
+  'integration.tool-requested': null,
+  'integration.prepared': null,
+  'success.before-change': null,
+  'success.rehearsed': ({ success }) => ({
+    text: `Success rehearsed: ${success.filter(({ status }) => status === 'passed').length} of ${success.length} passed`,
+  }),
+  'rehearse.refused': null,
+  'learn.recorded': ({ decision, note }) => ({
+    text: `Decided to ${decision}${note ? `: ${note}` : ''}`,
+    matters: true,
+  }),
+}
+
+/** The recorded events of one run as entries, in the order they were recorded. */
+export function tell(
+  events: readonly RunEvent[],
+  { slug, all, since }: { slug: string; all: boolean; since?: string },
+): Entry[] {
+  return events.flatMap((event, index) => {
+    if (since && event.at < since) return []
+    const say = TELL[event.type] as ((event: RunEvent, before: Before) => Told | null) | null
+    const told = say?.(event, events.slice(0, index))
+    if (!told || !(all || told.matters)) return []
+    const details = (told.details ?? []).filter((line) => line !== undefined)
+    return [
+      {
+        at: event.at,
+        run: event.run,
+        slug,
+        type: event.type,
+        text: told.text,
+        ...(told.short ? { short: told.short } : {}),
+        ...(details.length ? { details } : {}),
+        ...(event.type === 'headless.turn'
+          ? { seconds: event.turn.seconds, tokens: event.turn.tokens }
+          : {}),
+      },
+    ]
+  })
+}

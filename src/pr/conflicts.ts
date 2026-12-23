@@ -1,6 +1,5 @@
-// Which builds in review have a pull request that conflicts with its base (#247), so wl status
-// and wl next can point to wl build start --update. Only those commands ask: it costs one gh call
-// per pull request, and anything gh cannot answer reads as no conflict.
+// Which builds in review have a pull request that conflicts with its base (#247), so wl next
+// can point to wl build start --update. Only that command asks: it costs one gh call per pull request, and anything gh cannot answer reads as no conflict.
 import { hostFor } from '../hosts/index.js'
 import type { RunState } from '../state/project.js'
 

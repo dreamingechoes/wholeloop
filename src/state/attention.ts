@@ -1,0 +1,146 @@
+// What a piece of work needs from the person, read from its own record. wl status groups by it, so
+// what waits for them comes first however old it is.
+import { answerNext, duration, standing, stopText } from '../factory/escalation.js'
+import { interruptionLine } from '../run/interruption.js'
+import { count } from '../shared/count.js'
+import type { RunEvent } from './events.js'
+import { unownedLock } from './factory.js'
+import type { RunState } from './project.js'
+
+/** In the order the person reads them. */
+export const GROUPS = {
+  waiting: 'Waiting for your answer or decision',
+  stopped: 'Stopped by a refusal, a limit or an error',
+  working: 'Working now',
+  review: 'Ready for you to review',
+  other: 'Everything else',
+} as const
+export type Group = keyof typeof GROUPS
+
+export interface Attention {
+  group: Group
+  /** When it got there. For work outside a headless turn, its last recorded change. */
+  since: string
+  /** What to say instead of the description of its phase. */
+  text?: string
+  /** What its headless turns took. Tokens are null when no client recorded them. */
+  spent?: { turns: number; seconds: number; tokens: number | null }
+}
+
+type Shown = Omit<RunState, 'phase'> & { phase: string; replaced?: true }
+const OVER = ['missing', 'done', 'dropped', 'closed', 'released', 'learned']
+const LINE = 120
+const STOPS = ['headless.stopped', 'factory.stopped'] as const
+const byHand = ({ type }: RunEvent) => !/^(?:headless|factory)\./.test(type)
+
+/** One line of what can be a long message, and whether something was left out. */
+export function oneLine(text: string, limit = LINE): { line: string; cut: boolean } {
+  const line = text.trim().replace(/\s+/g, ' ')
+  return line.length > limit
+    ? { line: `${line.slice(0, limit - 1).trimEnd()}…`, cut: true }
+    : { line, cut: false }
+}
+
+/** The question itself. Clients say first what they did, so the start of a long message is not it. */
+export function askedLine(text: string): { line: string; cut: boolean } {
+  const whole = oneLine(text)
+  const question =
+    whole.cut &&
+    text
+      .split('\n')
+      .filter((line) => line.includes('?'))
+      .at(-1)
+  return question ? { ...oneLine(question.replace(/^[\s>*#-]+|[\s*]+$/g, '')), cut: true } : whole
+}
+
+function spentIn(run: Pick<RunState, 'headless'>): Attention['spent'] {
+  const turns = run.headless?.turns ?? []
+  if (!turns.length) return undefined
+  const known = turns.flatMap(({ tokens }) => tokens ?? [])
+  return {
+    turns: turns.length,
+    seconds: turns.reduce((sum, turn) => sum + turn.seconds, 0),
+    tokens: known.length ? known.reduce((sum, tokens) => sum + tokens, 0) : null,
+  }
+}
+
+const NAMES = { limit: 'a limit', timeout: 'its time limit', client: 'an error of its client' }
+
+function standingOf(
+  run: Shown,
+  events: RunEvent[],
+  runs: readonly Shown[],
+): Omit<Attention, 'spent'> {
+  const other = { group: 'other', since: run.updatedAt } as const
+  if (run.replaced || OVER.includes(run.phase)) return other
+  const headless = run.headless
+  if (headless?.lock)
+    return {
+      group: 'stopped',
+      since: headless.started,
+      text: `run with a lock that shows no owner: ${unownedLock(headless.lock).replace(/\.$/, '')}`,
+    }
+  if (headless?.interrupted)
+    return {
+      group: 'stopped',
+      since: headless.interrupted.at,
+      text: interruptionLine(headless.interrupted, run.slug),
+    }
+  const state = headless || run.factoryStop ? standing(run as RunState, events) : null
+  if (state?.running) {
+    const turn = headless?.current
+    return {
+      group: 'working',
+      since: turn?.at ?? headless?.started ?? run.updatedAt,
+      text: turn ? `${turn.review ? 'review' : turn.step} turn in progress` : 'between two turns',
+    }
+  }
+  const stoppedAt = Math.max(
+    ...STOPS.map((type) => events.map((event) => event.type).lastIndexOf(type)),
+  )
+  // Work that the person went on with by hand is no longer where it stopped.
+  if (state?.stop && !events.slice(stoppedAt + 1).some(byHand)) {
+    const { stop, answer } = state
+    const since = events[stoppedAt]?.at ?? run.updatedAt
+    if (answer)
+      return { ...other, since, text: 'answered, goes on at the next pass of wl factory --watch' }
+    const asked = askedLine(stopText(run as RunState, stop))
+    // wl answer takes only what the factory took.
+    const next = run.tracker ? answerNext(run.slug, stop.next) : stop.next
+    const why =
+      stop.reason === 'person' || stop.reason === 'refused' || stop.reason === 'endpoint'
+        ? ''
+        : `stopped by ${NAMES[stop.reason]}: `
+    return {
+      group: stop.reason === 'person' ? 'waiting' : 'stopped',
+      since,
+      text: `${why}${asked.line}${asked.cut ? ` In full: wl log ${run.slug}.` : ''} Next: ${next}`,
+    }
+  }
+  if (run.phase === 'blocked') return { ...other, group: 'stopped' }
+  // A brief waits for the person to choose what follows it.
+  if (run.phase === 'briefed' && !runs.some(({ from }) => from?.run === run.id))
+    return { ...other, group: 'waiting' }
+  if (run.phase === 'in review' || (run.phase === 'committed' && headless?.stop && !run.pr))
+    return { ...other, group: 'review' }
+  return other
+}
+
+export function attentionOf(run: Shown, events: RunEvent[], runs: readonly Shown[]): Attention {
+  const spent = spentIn(run)
+  return { ...standingOf(run, events, runs), ...(spent ? { spent } : {}) }
+}
+
+const spentText = ({ turns, seconds, tokens }: NonNullable<Attention['spent']>) =>
+  `${duration(seconds)}${tokens === null ? '' : ` and ${count(tokens)} output tokens`} in ${turns} ${turns === 1 ? 'turn' : 'turns'}`
+
+export function spentLine(run: Pick<RunState, 'headless'>): string | null {
+  const spent = spentIn(run)
+  return spent ? spentText(spent) : null
+}
+
+/** How long it has been there and what it spent, for the end of its line. */
+export function attentionNotes({ since, spent }: Attention, now: number): string[] {
+  const waited = Math.max(0, Math.round((now - Date.parse(since)) / 1000))
+  return [`for ${duration(waited)}`, ...(spent ? [spentText(spent)] : [])]
+}

@@ -134,7 +134,7 @@ describe('a watch over parked runs', () => {
       expect.objectContaining({ slug, sends: 3, notification: 'failed' }),
     ])
     expect(await f.scripted('factory', 'report')).toContain('notification failed 3 time(s)')
-    expect(await f.scripted('status')).not.toContain('Waiting for you: taken-over')
+    expect(await f.scripted('status')).not.toMatch(/Waiting for your(.|\n)+taken-over/)
   })
 
   it('refuses an answer to a changed step and asks again with the reason', async () => {

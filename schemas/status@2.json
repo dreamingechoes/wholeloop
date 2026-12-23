@@ -2807,6 +2807,35 @@
           "conflicting": {
             "const": true
           },
+          "group": {
+            "enum": ["waiting", "stopped", "working", "review", "other"]
+          },
+          "since": {
+            "type": "string"
+          },
+          "spent": {
+            "type": "object",
+            "properties": {
+              "turns": {
+                "type": "number"
+              },
+              "seconds": {
+                "type": "number"
+              },
+              "tokens": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["turns", "seconds", "tokens"],
+            "additionalProperties": false
+          },
           "sessionReason": {
             "type": "string"
           }

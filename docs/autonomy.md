@@ -258,11 +258,32 @@ deletes nothing and never repeats a commit, a pull request, a comment or a notif
 A lock left by an earlier version does not say who holds it, so it is never taken over. The refusal
 names the file to remove once you have checked that no `wl run` or `wl factory` is working there.
 
+### See what happened while you were away
+
+`wl status` starts with what needs you, and `wl log` tells what the factory did since you last
+looked. For one item, `wl log <slug>` tells every turn with its model, time and tokens, what was
+refused, your answers, the findings of a review and why the run stopped:
+
+```text
+default-titles: Default empty titles
+
+2026-12-01
+  09:14  Taken from the queue: “Default empty titles”
+  09:14  Run started: plan with opencode small-model, build with opencode large-model
+  09:16  Turn ended, plan: plan.checked (opencode small-model, 95s, 4100 output tokens).
+  09:16  Asked the person: “Which text replaces an empty title?”
+           Next: wl run default-titles --reply "<answer>"
+  11:20  Answered: “Use Untitled.”
+```
+
+`wl factory report` still gives the totals of the queue. The [loop guide](loop.md) explains how `wl`
+knows when you last looked.
+
 ### Answer a parked run
 
 A run that needs you is parked. It gives its place to the next item, and only your answer or your
-own `wl run <slug>` resumes it. `wl status` lists each parked run with its question and how long it
-has waited. Answer from your own terminal:
+own `wl run <slug>` resumes it. `wl status` shows each parked run first, with its question and how
+long it has waited. Answer from your own terminal:
 
 ```sh
 wl answer shorten-titles "Mark a shortened title with an ellipsis."

@@ -400,6 +400,8 @@ Flag: flag.checkout
   { name: name('drop'), args: ['drop', 'other-change', 'Leave it for later'] },
   { name: name('clean'), args: ['clean', 'other-change'] },
   { name: 'wholeloop/status@2', args: ['status', '--all'] },
+  { name: name('log'), args: ['log'] },
+  { name: name('log'), args: ['log', 'parked-change'] },
   { name: name('error'), args: ['build', 'start', 'absent-slug'], code: 3 },
 ]
 

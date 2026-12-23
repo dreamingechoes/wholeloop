@@ -1,0 +1,148 @@
+// wl log: what happened while the person was away, or the whole story of one piece of work (#444).
+import { requireRoot } from '../check/command.js'
+import { parse } from '../cli/args.js'
+import type { Command } from '../cli/commands.js'
+import { CliError, EXIT, usageError } from '../cli/errors.js'
+import { printJson } from '../cli/output.js'
+import { isOwnTerminal } from '../run/guard.js'
+import { oneLine, spentLine } from '../state/attention.js'
+import type { RunEvent } from '../state/events.js'
+import { storeRoot } from '../state/location.js'
+import { listRuns } from '../state/runs.js'
+import {
+  type InvalidEvent,
+  invalidEventLine,
+  readRepositoryState,
+  writeRepositoryState,
+} from '../state/store.js'
+import { type Entry, tell } from './story.js'
+
+const USAGE = 'wl log [<slug>] [--since <date>] [--json]'
+const DAY = 86_400_000
+
+const two = (value: number) => String(value).padStart(2, '0')
+// The person reads these next to their own clock. The JSON output keeps the recorded UTC times.
+const day = (at: Date) => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`
+const time = (at: Date) => `${two(at.getHours())}:${two(at.getMinutes())}`
+const moment = (at: string) => `${day(new Date(at))} ${time(new Date(at))}`
+
+function lastLook(store: string, root: string): string | null {
+  const state = readRepositoryState(store, 'log', root) as { at?: unknown } | null
+  return typeof state?.at === 'string' && Number.isFinite(Date.parse(state.at)) ? state.at : null
+}
+
+/** Entries under their day. The story of one run needs no slug and shows everything recorded. */
+export function entryLines(entries: readonly Entry[], story: boolean): string[] {
+  const width = Math.max(0, ...entries.map(({ slug }) => slug.length))
+  let shown = ''
+  return entries.flatMap((entry) => {
+    const at = new Date(entry.at)
+    const heading = day(at) === shown ? [] : [...(shown ? [''] : []), day(at)]
+    shown = day(at)
+    const start = `  ${time(at)}  `
+    if (!story)
+      return [
+        ...heading,
+        `${start}${entry.slug.padEnd(width)}  ${entry.short ?? oneLine(entry.text).line}`,
+      ]
+    const indent = ' '.repeat(start.length)
+    const [first, ...rest] = entry.text.split('\n')
+    return [
+      ...heading,
+      `${start}${first}`,
+      ...rest.map((line) => `${indent}${line}`.trimEnd()),
+      ...(entry.details ?? []).flatMap((detail) =>
+        detail.split('\n').map((line) => `${indent}  ${line}`.trimEnd()),
+      ),
+    ]
+  })
+}
+
+export const logCommand: Command = {
+  summary: 'Tell what happened since you last looked, or the story of one item',
+  usage: [USAGE],
+  async run(args, io) {
+    const {
+      values,
+      positionals: [slug, ...extra],
+    } = parse(args, { since: { type: 'string' }, json: { type: 'boolean' } }, USAGE, true)
+    if (extra.length) throw usageError('Name one slug at most.', USAGE)
+    const asked = values.since === undefined ? undefined : Date.parse(values.since)
+    if (asked !== undefined && !Number.isFinite(asked))
+      throw usageError('Use an ISO date for --since.', USAGE)
+    const root = requireRoot(io.cwd)
+    const store = storeRoot(io.env)
+    // Taken before reading, so what is recorded meanwhile stays for the next look.
+    const now = new Date(io.clock?.now() ?? Date.now())
+    const invalidEvents: InvalidEvent[] = []
+    const events = new Map<string, RunEvent[]>()
+    const runs = listRuns(store, { repo: root, invalidEvents, events })
+    const run = slug === undefined ? undefined : runs.find((known) => known.slug === slug)
+    if (slug !== undefined && !run)
+      throw new CliError(
+        `No work named ${slug} here.`,
+        EXIT.refused,
+        'find its slug with wl status.',
+      )
+    const seen = lastLook(store, root)
+    const since =
+      asked !== undefined
+        ? new Date(asked).toISOString()
+        : run
+          ? null
+          : (seen ?? new Date(now.getTime() - DAY).toISOString())
+    const entries = (run ? [run] : runs)
+      .flatMap((known) =>
+        tell(events.get(known.id) ?? [], {
+          slug: known.slug,
+          all: Boolean(run),
+          ...(since ? { since } : {}),
+        }),
+      )
+      .filter(({ at }) => run || asked !== undefined || at < now.toISOString())
+      // The order within a run is the recorded one, also for two events of the same millisecond.
+      .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
+    if (values.json) {
+      printJson(io, 'wholeloop/log@1', {
+        scope: run ? 'run' : 'repository',
+        ...(run ? { run: run.id, slug: run.slug } : {}),
+        since,
+        lastLook: seen,
+        entries,
+        ...(invalidEvents.length ? { invalidEvents } : {}),
+      })
+      return EXIT.ok
+    }
+    for (const invalid of invalidEvents) io.err(invalidEventLine(invalid))
+    if (run) {
+      const title = run.tracker?.title
+      const spent = spentLine(run)
+      io.out(
+        [
+          `${run.slug}${title ? `: ${title}` : ''}`,
+          ...(since ? [`Since ${moment(since)}.`] : []),
+          '',
+          ...(entries.length ? entryLines(entries, true) : ['Nothing recorded since then.']),
+          ...(spent ? ['', `Headless turns took ${spent}.`] : []),
+        ].join('\n'),
+      )
+      return EXIT.ok
+    }
+    const start = moment(since ?? now.toISOString())
+    const from =
+      asked !== undefined
+        ? `since ${start}`
+        : seen
+          ? `since ${start}, when you last looked`
+          : `since ${start}, the last day, because you had not looked before`
+    io.out(
+      entries.length
+        ? [`What happened ${from}:`, '', ...entryLines(entries, false)].join('\n')
+        : `Nothing new ${from}.`,
+    )
+    // A script, a file or an agent that reads the log must not hide anything from the person.
+    if (asked === undefined && io.terminal && isOwnTerminal(io.env))
+      writeRepositoryState(store, 'log', root, { at: now.toISOString() })
+    return EXIT.ok
+  },
+}

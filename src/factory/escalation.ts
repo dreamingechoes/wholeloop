@@ -161,7 +161,8 @@ export function duration(seconds: number) {
   return hours < 48 ? `${hours}h ${minutes % 60}m` : `${Math.floor(hours / 24)}d ${hours % 24}h`
 }
 
-export function watchLines(factory: FactoryState | null): string[] {
+/** wl status leaves the active runs out, because it already lists them with their work. */
+export function watchLines(factory: FactoryState | null, active = true): string[] {
   const watch = factory?.watch
   if (!factory || !watch || factory.phase === 'stopped') return []
   if (watch.stale)
@@ -171,16 +172,10 @@ export function watchLines(factory: FactoryState | null): string[] {
   return [
     `Watching since ${watch.started}, every ${watch.interval} minutes. Pass ${watch.pass}${watch.nextPass ? `, next at ${watch.nextPass}` : ''}.`,
     ...(watch.waiting ? [watch.waiting] : []),
-    ...(watch.active.length ? [`In progress: ${watch.active.join(', ')}.`] : []),
+    ...(active && watch.active.length ? [`In progress: ${watch.active.join(', ')}.`] : []),
     ...(watch.notes ?? []),
   ]
 }
-
-export const parkedLines = (parked: readonly Escalation[]) =>
-  parked.flatMap((entry) => [
-    `Waiting for you: ${entry.slug}, ${entry.kind}, for ${duration(entry.waited)}${entry.answered ? ', answered and due at the next pass' : ''}. ${entry.message}`,
-    ...(entry.answered ? [] : [`  Next: ${entry.next}`]),
-  ])
 
 export const escalationLines = (entries: readonly Escalation[]) =>
   entries.map(

@@ -920,8 +920,42 @@ export const outputSchemas = {
           'done',
         ),
         replaced: optional(literal(true)),
+        /** No longer set, because wl status asks nothing of the code host. wl next names a conflict. */
         conflicting: optional(literal(true)),
+        /** What the run needs from the person, and since when. */
+        group: optional(oneOf('waiting', 'stopped', 'working', 'review', 'other')),
+        since: optional(string),
+        /** What its headless turns took. Tokens are null when no client recorded them. */
+        spent: optional(object({ turns: number, seconds: number, tokens: nullable(number) })),
         sessionReason: optional(string),
+      }),
+    ),
+    invalidEvents: optional(array(invalidEvent)),
+  }),
+  'wholeloop/log@1': object({
+    /** One run when a slug was named, otherwise every run of the repository. */
+    scope: oneOf('run', 'repository'),
+    run: optional(string),
+    slug: optional(string),
+    /** Where the entries start. Null for the whole story of a run. */
+    since: nullable(string),
+    /** When the person last saw the log of the repository in their own terminal. */
+    lastLook: nullable(string),
+    entries: array(
+      object({
+        at: string,
+        run: string,
+        slug: string,
+        /** The type of the recorded event. */
+        type: string,
+        text: string,
+        /** The question itself, when the message around it is long. */
+        short: optional(string),
+        /** The rest of what was recorded, such as each finding of a review. */
+        details: optional(strings),
+        /** What the turn took, for an entry that is a turn. */
+        seconds: optional(number),
+        tokens: optional(nullable(number)),
       }),
     ),
     invalidEvents: optional(array(invalidEvent)),

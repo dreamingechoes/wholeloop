@@ -2,6 +2,7 @@ import { appendFileSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run as runCli } from '../../src/cli/run.js'
+import { systemClock } from '../../src/shared/clock.js'
 import type { NewEvent, RunEvent } from '../../src/state/events.js'
 import { storeRoot } from '../../src/state/location.js'
 import { projectRun } from '../../src/state/project.js'
@@ -202,11 +203,11 @@ describe('wl status', () => {
 
   it('lists the runs of the current repository, most recent first', async () => {
     const { alpha, env } = setup()
-    const io = memoryIo(alpha, env)
+    const io = { ...memoryIo(alpha, env), clock: { ...systemClock, now: () => at(20).getTime() } }
     expect(await runCli(['status'], io)).toBe(0)
     expect(io.stdout.join('\n').split('\n')).toEqual([
-      'csv-export   approved  ready to build: /wl-build csv-export',
-      'tidy-titles  building  attempt 1 of 2, test failing',
+      'csv-export   approved  ready to build: /wl-build csv-export (for 9m)',
+      'tidy-titles  building  attempt 1 of 2, test failing (for 17m)',
     ])
   })
 
@@ -248,7 +249,9 @@ describe('wl status', () => {
     const current = memoryIo(alpha, env)
     expect(await runCli(['status'], current)).toBe(0)
     expect(current.stdout.join('\n').match(/^csv-export.*$/gm)).toEqual([
-      'csv-export   approved  ready to build: /wl-build csv-export',
+      expect.stringMatching(
+        /^csv-export {3}approved {2}ready to build: \/wl-build csv-export \(for /,
+      ),
     ])
     const summary = `${count} earlier runs replaced by later ones: wl status --all lists them.`
     if (count) expect(current.stdout.at(-1)).toBe(summary)
@@ -297,6 +300,7 @@ describe('wl status', () => {
         'commit',
         'committedTree',
         'followUp',
+        'group',
         'history',
         'id',
         'issue',
@@ -314,6 +318,7 @@ describe('wl status', () => {
         'pr',
         'repo',
         'setupCommits',
+        'since',
         'slices',
         'slug',
         'specHash',
