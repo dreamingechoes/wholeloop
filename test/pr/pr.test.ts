@@ -7,7 +7,7 @@ import { appendEvent, readRun } from '../../src/state/store.js'
 import { committedBuild, repeatCommittedBuild, SLUG, SPEC } from '../helpers/flow.js'
 import { run as sh, tempDir } from '../helpers/temp.js'
 
-const freshBuild = repeatCommittedBuild()
+const freshBuild = repeatCommittedBuild({ trial: true })
 
 const calls = (log: string) =>
   existsSync(log)
@@ -108,6 +108,7 @@ describe('wl pr', () => {
     const { io, gh, repo, store } = await committedBuild({
       spec,
       why: 'Repeated spaces hide the end of titles.',
+      trial: true,
       files: { '.github/pull_request_template.md': template },
     })
     const update = ['pr', SLUG, '--update']

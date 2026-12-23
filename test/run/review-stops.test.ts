@@ -8,11 +8,11 @@ import { stepLimits } from '../../src/run/guard.js'
 import { readReviews } from '../../src/state/reviews.js'
 import { appendEvent } from '../../src/state/store.js'
 import { memoryIo } from '../helpers/io.js'
-import { ofReview, ready, stateOf, turns } from './review-fixture.js'
+import { committed, ofReview, stateOf, turns } from './review-fixture.js'
 
 describe('a review that goes wrong', () => {
   it('stops at a refused command, and the commit stays', async () => {
-    const { f, slug } = await ready()
+    const { f, slug } = await committed()
     const { result } = await f.invoke(['run', slug], {
       WL_TEST_RUN_REVIEW_CALLS: JSON.stringify([['pr', slug]]),
     })
@@ -63,7 +63,7 @@ describe('a review that goes wrong', () => {
   })
 
   it('may correct a finding that names no line of the change', async () => {
-    const { f, slug } = await ready()
+    const { f, slug } = await committed()
     const { result } = await f.invoke(['run', slug], {
       WL_TEST_RUN_REVIEW_CALLS: JSON.stringify([
         ['review', 'finding', '<id>', '--file', 'README.md', '--line', '1', '--note', 'x'],
@@ -74,7 +74,7 @@ describe('a review that goes wrong', () => {
   })
 
   it('stops when it changes a file', async () => {
-    const { f, slug } = await ready()
+    const { f, slug } = await committed()
     const { result } = await f.invoke(['run', slug], { WL_TEST_RUN_REVIEW_EDITS: '1' })
     expect(result.stop).toMatchObject({
       reason: 'refused',
@@ -84,7 +84,7 @@ describe('a review that goes wrong', () => {
   })
 
   it('gets one corrected turn to finish, then stops, and only the review is repeated', async () => {
-    const { f, slug } = await ready()
+    const { f, slug } = await committed()
     const once = await f.invoke(['run', slug], { WL_TEST_RUN_REVIEW_IDLE: '1' })
     expect(once.result.stop).toEqual({
       reason: 'refused',
@@ -105,7 +105,7 @@ describe('a review that goes wrong', () => {
   })
 
   it('can be turned off to go on without it', async () => {
-    const { f, slug } = await ready()
+    const { f, slug } = await committed()
     await f.invoke(['run', slug], { WL_TEST_RUN_REVIEW_IDLE: '1' })
     await f.invoke(['config', 'set', 'run-review', 'off', '--user'])
     const { result } = await f.invoke(['run', slug])

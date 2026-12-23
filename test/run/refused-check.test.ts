@@ -1,12 +1,17 @@
 // A project check asked for in the shell costs the model one call. Only wl check records a result.
+import { existsSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { configureFactory, QUEUE } from '../../measure/smoke/factory.js'
 import { reportLines } from '../../src/run/command.js'
+import { findRun } from '../../src/state/runs.js'
+import { readRun } from '../../src/state/store.js'
 import { watchFixture } from '../factory/watch-fixture.js'
 import { SPEC } from '../helpers/flow.js'
 import { approved, refused, turnsIn } from './refused-fixture.js'
 
 const CHECK = 'node titles.test.js 2>&1 | tail -20'
+const START = 'PORT=3117 HOST=127.0.0.1 node server.js'
 
 it('commits in the same turn after a refused check or criterion command', async () => {
   const command = 'node --check titles.js'
@@ -27,17 +32,32 @@ it('commits in the same turn after a refused check or criterion command', async 
   )
 })
 
-it('takes a factory item on, with the permissions of a turn that was refused nothing', async () => {
+it('starts each case from the same approved run', async () => {
+  const f = await approved()
+  const before = readRun(f.store, findRun(f.store, f.root, f.slug)?.id ?? '')
+  await f.build(refused('git push'))
+  writeFileSync(join(f.root, 'left-behind.txt'), 'by an earlier case\n')
+  const again = await approved()
+  expect(again.slug).toBe(f.slug)
+  expect(readRun(f.store, findRun(f.store, f.root, f.slug)?.id ?? '')).toEqual(before)
+  expect(existsSync(join(f.root, 'left-behind.txt'))).toBe(false)
+  expect(turnsIn(f.log).filter(({ step }) => step === 'build')).toEqual([])
+})
+
+it('takes a factory item on after a refused check and a refused start of the app, with the permissions of a turn that was refused nothing', async () => {
   const f = watchFixture()
   await configureFactory(f, QUEUE.slice(0, 1))
   await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'built', '--hours', '0.1,1')
-  Object.assign(f.env, refused(CHECK))
+  Object.assign(f.env, refused(CHECK, START))
   const { report } = await f.watch([f.stop])
   expect(report.items).toEqual([
-    expect.objectContaining({ endpoint: 'built', looks: { count: 2, first: CHECK, checks: 2 } }),
+    expect.objectContaining({
+      endpoint: 'built',
+      looks: { count: 4, first: CHECK, checks: 2, starts: 2 },
+    }),
   ])
   expect(await f.scripted('factory', 'report')).toContain(
-    `  2 refused project checks, first ${CHECK}.`,
+    `  2 refused project checks and 2 refused starts of the app, first ${CHECK}.`,
   )
   for (const { config } of turnsIn(f.log)) {
     const allowed = JSON.parse(config).permissions.filter(

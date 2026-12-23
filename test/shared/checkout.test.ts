@@ -1,6 +1,6 @@
 // The quick lookup may decline, but whenever it answers it must say exactly what Git says.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import {
@@ -8,15 +8,18 @@ import {
   knownCheckout,
   knownCommit,
   knownDefaultBranch,
+  knownMerge,
   knownOrigin,
 } from '../../src/shared/checkout.js'
 import {
+  commitsBehind,
   configuredOrigin,
   currentBranch,
   defaultBranch,
   excludeFile,
   hasOrigin,
   indexFile,
+  mergeHead,
   remoteUrl,
   repositoryRoots,
   revision,
@@ -421,4 +424,33 @@ it.each<[string, () => string, string]>([
   const cwd = prepare()
   expect(knownOrigin(cwd)).toBeUndefined()
   expect(configuredOrigin(cwd)).toBe(address)
+})
+
+it('knows a merge in progress, in the checkout that has it', () => {
+  const work = linked()
+  const repo = knownCheckout(work)?.main ?? ''
+  commit(repo)
+  expect(mergeHead(work)).toBeNull()
+  git(work, 'merge', '--quiet', '--no-ff', '--no-commit', 'main')
+  expect(knownMerge(work)).toBe(verified(work, 'MERGE_HEAD'))
+  expect(mergeHead(work)).toBe(git(repo, 'rev-parse', 'main'))
+  expect(mergeHead(repo)).toBeNull()
+  // More than one commit is being merged, so only Git says which one it names.
+  const heads = join(knownCheckout(work)?.directory ?? '', 'MERGE_HEAD')
+  writeFileSync(heads, readFileSync(heads, 'utf8').repeat(2))
+  expect(knownMerge(work)).toBeUndefined()
+  expect(mergeHead(work)).toBe(verified(work, 'MERGE_HEAD'))
+})
+
+it('counts the commits origin is ahead, also when there is nothing to count', () => {
+  const repo = tempRepo()
+  expect(commitsBehind(repo, 'main')).toBeNull()
+  git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+  expect(commitsBehind(repo, 'main')).toBe(0)
+  commit(repo)
+  expect(commitsBehind(repo, 'main')).toBe(0)
+  git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+  git(repo, 'reset', '--quiet', '--hard', 'HEAD~1')
+  expect(commitsBehind(repo, 'main')).toBe(1)
+  expect(commitsBehind(repo, 'missing')).toBeNull()
 })

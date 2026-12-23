@@ -1,5 +1,5 @@
-// The local gate: every step in order, stopping at the first failure, with one final line to trust.
-import { spawnSync } from 'node:child_process'
+// The local gate: the quick steps together and then the tests, with one final line to trust.
+import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -17,10 +17,23 @@ function failed(step) {
   console.log(`CHECK FAIL (${step})`)
   process.exitCode = 1
 }
-function run() {
-  for (const [name, [command, ...args]] of steps) {
-    const result = spawnSync(command, args, { stdio: 'inherit' })
-    if (result.status !== 0) return failed(name)
+/** Holds the output until the step ends, so that steps running together do not mix their lines. */
+const quietly = ([command, ...args]) =>
+  new Promise((resolve) => {
+    const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] })
+    const output = []
+    for (const stream of [child.stdout, child.stderr])
+      stream.on('data', (chunk) => output.push(chunk))
+    child.on('error', (error) => resolve({ status: 1, output: `${error.message}\n` }))
+    child.on('close', (status) => resolve({ status, output: Buffer.concat(output) }))
+  })
+async function run() {
+  // None of the three reads what another writes. The tests wait for them, because they use the build
+  // and need every core for themselves.
+  const results = await Promise.all(steps.map(([, command]) => quietly(command)))
+  for (const [index, { status, output }] of results.entries()) {
+    process.stdout.write(output)
+    if (status !== 0) return failed(steps[index][0])
   }
   const folder = mkdtempSync(join(tmpdir(), 'wl-gate-'))
   const report = join(folder, 'tests.json')
@@ -49,4 +62,4 @@ function run() {
     rmSync(folder, { recursive: true, force: true })
   }
 }
-run()
+await run()

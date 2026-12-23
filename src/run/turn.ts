@@ -3,7 +3,7 @@ import { lstatSync, realpathSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import type { RunContext } from '../build/context.js'
-import { workingTree } from '../build/tree.js'
+import { treeSnapshot } from '../build/tree.js'
 import type { Io } from '../cli/io.js'
 import type { headlessTurn } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
@@ -109,8 +109,8 @@ export async function takeTurn(
   const { root, work, store, run } = context
   const started = Date.now()
   // A plan and a review leave the source as it is.
-  const kept = step === 'plan' || review ? workingTree(work) : undefined
-  const rootTree = work !== root ? workingTree(root) : undefined
+  const kept = step === 'plan' || review ? treeSnapshot(work) : undefined
+  const rootTree = work !== root ? treeSnapshot(root) : undefined
   const before = readRun(store, run.id)
   const origin = before[0]
   const spec = specPath(work, run.slug)
@@ -358,10 +358,7 @@ export async function takeTurn(
     // Ending a turn that had reached its step is not a failure of its client.
     error: observed.error ?? (cut && !denied ? undefined : result.error),
     timeout: result.error === 'client timed out',
-    changedCheckout:
-      (kept !== undefined && kept !== workingTree(work)) ||
-      (rootTree !== undefined && rootTree !== workingTree(root)),
-
+    changedCheckout: Boolean(kept?.changed() || rootTree?.changed()),
     refusal: records.find(({ type }) => type === 'headless.refused'),
     denied,
     correction: corrects(),

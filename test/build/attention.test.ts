@@ -7,7 +7,7 @@ import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { titleTests } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
-import { repeatFixture, tempDir, tempRepo } from '../helpers/temp.js'
+import { repeatFixture, tempDir, tempRepo, WITHOUT_TRIAL } from '../helpers/temp.js'
 
 const SLUG = 'collapse-title-spaces'
 const PACKAGE = (extra: Record<string, unknown> = {}) =>
@@ -36,6 +36,7 @@ async function prepareBuild() {
   const repo = tempRepo({
     '.wholeloop/config.json': JSON.stringify({
       worktrees: 'off',
+      ...WITHOUT_TRIAL,
       checks: [{ name: 'test', command: 'node titles.test.js' }],
     }),
     'package.json': PACKAGE(),

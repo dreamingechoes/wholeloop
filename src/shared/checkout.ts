@@ -139,6 +139,13 @@ export const knownCommit = (cwd: string, ref: string): string | null | undefined
     return line === undefined ? null : commitIn(`${line.slice(0, -name.length - 1)}\n`)
   })
 
+/** The commit being merged into this checkout, or null when no merge is in progress. */
+export const knownMerge = (cwd: string): string | null | undefined =>
+  ask(cwd, ({ directory }) => {
+    const text = stored(directory, 'MERGE_HEAD')
+    return text === null ? null : commitIn(text)
+  })
+
 /** Origin's default branch, or main or master when origin does not say. */
 export const knownDefaultBranch = (cwd: string): string | undefined =>
   ask(cwd, ({ common }) => {

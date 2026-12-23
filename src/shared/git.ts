@@ -7,6 +7,7 @@ import {
   knownCheckout,
   knownCommit,
   knownDefaultBranch,
+  knownMerge,
   knownOrigin,
 } from './checkout.js'
 
@@ -103,6 +104,17 @@ export function revision(root: string, name: string): string | null {
 /** The commit checked out here. Git explains the failure when there is none. */
 export const headCommit = (root: string): string =>
   knownCommit(root, 'HEAD') ?? git(root, ['rev-parse', 'HEAD'])
+
+/** The commit being merged into this checkout, or null when no merge is in progress. */
+export function mergeHead(root: string): string | null {
+  const known = knownMerge(root)
+  if (known !== undefined) return known
+  try {
+    return git(root, ['rev-parse', '--quiet', '--verify', 'MERGE_HEAD'])
+  } catch {
+    return null
+  }
+}
 
 /** The commit of a base, which is a branch unless the person named something else. */
 export const baseCommit = (root: string, base: string): string =>
@@ -215,10 +227,13 @@ export function fetchBranch(
 
 /** How many commits origin's copy of the branch has that the local one lacks, or null if unknown. */
 export function commitsBehind(root: string, branch: string): number | null {
+  const local = `refs/heads/${branch}`
+  const remote = `refs/remotes/origin/${branch}`
+  // Both at one commit is the ordinary case, and needs no count.
+  const known = knownCommit(root, local)
+  if (known && known === knownCommit(root, remote)) return 0
   try {
-    return Number(
-      git(root, ['rev-list', '--count', `refs/heads/${branch}..refs/remotes/origin/${branch}`]),
-    )
+    return Number(git(root, ['rev-list', '--count', `${local}..${remote}`]))
   } catch {
     return null
   }

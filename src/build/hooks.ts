@@ -49,7 +49,9 @@ export function runCommitHooks(
   stagedTree = tree,
 ): { message: string; hooks: HookName[] } {
   const hooks: HookName[] = []
-  const preCommit = findHook(root, 'pre-commit')
+  // Git reads core.hooksPath once for a commit too.
+  const folder = hooksFolder(root)
+  const preCommit = findHook(root, 'pre-commit', folder)
   if (preCommit) {
     if (stagedTree === tree) git(root, ['add', '--all'])
     else git(root, ['read-tree', stagedTree])
@@ -72,7 +74,7 @@ export function runCommitHooks(
     }
     hooks.push('pre-commit')
   }
-  const commitMsg = findHook(root, 'commit-msg')
+  const commitMsg = findHook(root, 'commit-msg', folder)
   if (commitMsg) {
     // The file git itself would pass, so a hook that looks for it by name still finds it.
     const file = resolve(root, git(root, ['rev-parse', '--git-path', 'COMMIT_EDITMSG']))

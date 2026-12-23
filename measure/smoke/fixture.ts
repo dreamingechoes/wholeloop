@@ -158,13 +158,19 @@ import(require('node:url').pathToFileURL(process.argv[1]).href).catch((error) =>
   git('init', '--quiet', '--template=', '--initial-branch=main')
   configureClient(client, project, work, env, model, models)
   wl('install', client, '--scope', client === 'opencode' ? 'user' : 'project')
-  // Factory tests exercise queue and policy. The native smoke still detects the package script.
+  // Factory tests exercise queue and policy. The native smoke still detects the package script, and
+  // runs each new test without the change.
   // The task list is served over HTTP, so a spec can check it against the running change (#411).
   mkdirSync(join(project, '.wholeloop'), { recursive: true })
   writeFileSync(
     join(project, '.wholeloop', 'config.json'),
     JSON.stringify({
-      ...(compiledCli ? { checks: [{ name: 'test', command: 'node titles.test.js' }] } : {}),
+      ...(compiledCli
+        ? {
+            checks: [{ name: 'test', command: 'node titles.test.js' }],
+            'test-sensitivity': 'off',
+          }
+        : {}),
       'app-start': 'node server.js',
       'app-ready': '/health',
     }),
