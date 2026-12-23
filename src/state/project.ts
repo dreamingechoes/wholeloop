@@ -2,6 +2,7 @@
 // (terminal, skills, a future app) gets the same answer from the same log.
 
 import type { headlessState, headlessStop } from '../contracts/headless.js'
+import type { maintenanceRun } from '../contracts/maintenance.js'
 import type { policyRecord, reviewEvidence, trackerItem } from '../contracts/policy.js'
 import type { publication } from '../contracts/publication.js'
 import type { checkCost } from '../contracts/research.js'
@@ -63,6 +64,8 @@ export interface RunState {
   headless?: Value<typeof headlessState>
   factoryStop?: Value<typeof headlessStop>
   integrationBase?: string
+  /** The routine that proposed the work, which the person or a policy started (#478). */
+  maintenance?: Value<typeof maintenanceRun>
   planningWorktree?: string
   trackerComment?: 'attempted' | 'sent' | 'unconfirmed'
   policyDecisions?: Value<typeof policyRecord>[]
@@ -255,6 +258,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     ...(plan?.requeuedFrom ? { requeuedFrom: plan.requeuedFrom } : {}),
     ...(plan?.sliceSlug ? { sliceSlug: plan.sliceSlug } : {}),
     ...(plan?.integrationBase ? { integrationBase: plan.integrationBase } : {}),
+    ...(plan?.maintenance ? { maintenance: { ...plan.maintenance, at: plan.at } } : {}),
     after: plan?.after ?? null,
     lesson: plan?.lesson ?? null,
     kind: plan ? (plan.kind ?? 'change') : scope ? 'initiative' : question ? 'question' : 'problem',

@@ -1,4 +1,5 @@
 // A grant and its evidence have the same shape in the event log, status and reports.
+import { maintenanceGrant } from './maintenance.js'
 import {
   array,
   boolean,
@@ -36,6 +37,7 @@ export const policyGrant = object({
   seconds: allowance,
   comment: boolean,
   queue: optional(string),
+  maintain: optional(array(maintenanceGrant)),
 })
 export const policyDecision = object({
   id: string,

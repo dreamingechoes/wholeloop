@@ -1,6 +1,6 @@
 // What a piece of work needs from the person, read from its own record. wl status groups by it, so
 // what waits for them comes first however old it is.
-import { answerNext, duration, standing, stopText } from '../factory/escalation.js'
+import { answerNext, duration, standing, stopText, takenByFactory } from '../factory/escalation.js'
 import { interruptionLine } from '../run/interruption.js'
 import { count } from '../shared/count.js'
 import type { RunEvent } from './events.js'
@@ -107,7 +107,7 @@ function standingOf(
       return { ...other, since, text: 'answered, goes on at the next pass of wl factory --watch' }
     const asked = askedLine(stopText(run as RunState, stop))
     // wl answer takes only what the factory took.
-    const next = run.tracker ? answerNext(run.slug, stop.next) : stop.next
+    const next = takenByFactory(run) ? answerNext(run.slug, stop.next) : stop.next
     const why =
       stop.reason === 'person' || stop.reason === 'refused' || stop.reason === 'endpoint'
         ? ''

@@ -311,6 +311,11 @@ export function pullRequestBody({
     '',
     '</details>',
     '',
-    ...(run.tracker ? [trackerReference ?? `Refs ${run.tracker.url}`, ''] : []),
+    ...(run.maintenance
+      ? [`Proposed by the maintenance routine ${run.maintenance.routine}.`, '']
+      : []),
+    ...(run.tracker && (trackerReference || run.tracker.url)
+      ? [trackerReference ?? `Refs ${run.tracker.url}`, '']
+      : []),
   ].join('\n')
 }

@@ -106,6 +106,25 @@
             },
             "queue": {
               "type": "string"
+            },
+            "maintain": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "routine": {
+                    "type": "string"
+                  },
+                  "limit": {
+                    "type": "number"
+                  },
+                  "command": {
+                    "type": "string"
+                  }
+                },
+                "required": ["routine", "limit", "command"],
+                "additionalProperties": false
+              }
             }
           },
           "required": [

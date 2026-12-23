@@ -13,7 +13,7 @@ import { looksLine } from '../run/turn-line.js'
 import { factoryStanding } from '../state/factory.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
-import { escalationLines, escalationsOf, watchLines } from './escalation.js'
+import { escalationLines, escalationsOf, takenByFactory, watchLines } from './escalation.js'
 
 const spentOn = (turns: Parameters<typeof modelCosts>[0]) => {
   const models = modelCosts(turns)
@@ -49,7 +49,7 @@ export function factoryReportFor(
   since = 0,
 ): Value<typeof factoryReport> {
   const claimed = listRuns(store, { repo: root }).filter(
-    ({ tracker, updatedAt }) => tracker && Date.parse(updatedAt) >= since,
+    (run) => takenByFactory(run) && Date.parse(run.updatedAt) >= since,
   )
   const items = projectCosts(root, store, io.env, new Set(claimed.map(({ id }) => id))).flatMap(
     ({ run, output, seconds }) => {
@@ -71,6 +71,7 @@ export function factoryReportFor(
           ...looksIn(run.headless?.turns ?? []),
           ...reviewIn(run),
           ...(run.trackerComment ? { comment: run.trackerComment } : {}),
+          ...(run.maintenance ? { maintenance: run.maintenance } : {}),
         },
       ]
     },
@@ -106,6 +107,9 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
       ...watchLines(factory),
       ...items.flatMap((item) => [
         `- ${item.id} ${item.title}: ${item.endpoint} (${item.cost.seconds}s, ${item.cost.tokens ?? 'unknown'} output tokens).`,
+        ...(item.maintenance
+          ? [`  Proposed by the maintenance routine ${item.maintenance.routine}.`]
+          : []),
         ...(item.cost.models ? [`  ${modelLine(item.cost.models)}`] : []),
         ...(item.looks ? [`  ${looksLine(item.looks)}`] : []),
         ...(item.review ? reviewLines(item.review).map((line) => `  ${line}`) : []),

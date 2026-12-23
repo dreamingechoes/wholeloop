@@ -52,5 +52,6 @@ export function trackerIssueNumber(
 export function trackerReference(root: string, env: NodeJS.ProcessEnv, item: Task | undefined) {
   if (!item) return undefined
   const issue = trackerIssueNumber(root, env, item)
-  return issue ? `Closes #${issue}` : `Refs ${item.url}`
+  // A maintenance proposal can have no link.
+  return issue ? `Closes #${issue}` : item.url ? `Refs ${item.url}` : undefined
 }

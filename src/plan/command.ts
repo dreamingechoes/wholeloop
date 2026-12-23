@@ -21,6 +21,7 @@ import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { type SkillInvoker, skillInvoker } from '../cli/skill.js'
+import type { maintenanceOrigin } from '../contracts/maintenance.js'
 import type { trackerItem } from '../contracts/policy.js'
 import type { Value } from '../contracts/schema.js'
 import { type BriefOrigin, briefLines, briefOrigin, finishedBrief } from '../discover/from-brief.js'
@@ -125,6 +126,7 @@ export async function startPlan(
     integrationBase?: string
     requeuedFrom?: RunState['requeuedFrom']
     sliceSlug?: string
+    maintenance?: Value<typeof maintenanceOrigin>
   } = {},
 ): Promise<number> {
   const { values, positionals } = parse(
@@ -249,6 +251,7 @@ export async function startPlan(
     ...(source.requeuedFrom ? { requeuedFrom: source.requeuedFrom } : {}),
     ...(source.sliceSlug ? { sliceSlug: source.sliceSlug } : {}),
     ...(source.integrationBase ? { integrationBase: source.integrationBase } : {}),
+    ...(source.maintenance ? { maintenance: source.maintenance } : {}),
     ...(earlier ? { after: earlier.after } : {}),
     ...(adopted ? { lesson: adopted } : {}),
     ...(slice ? { partOf: { run: slice.initiative.id, slug: slice.initiative.slug } } : {}),
@@ -264,7 +267,7 @@ export async function startPlan(
   const read = source.tracker
     ? {
         title: source.tracker.title,
-        text: `# ${source.tracker.title}\n\n${source.tracker.url}\n\n${source.tracker.body}\n`,
+        text: `# ${source.tracker.title}\n\n${source.tracker.url ? `${source.tracker.url}\n\n` : ''}${source.tracker.body}\n`,
       }
     : issue === null
       ? null
@@ -356,7 +359,11 @@ export async function startPlan(
         : []),
       ...rulesLines(rules),
       ...(read && 'text' in read && issueFile
-        ? [`Issue: ${shownPath(io.cwd, issueFile)} (#${issue}, ${read.title})`]
+        ? [
+            source.maintenance && issue === null
+              ? `Proposal: ${shownPath(io.cwd, issueFile)} (${read.title})`
+              : `Issue: ${shownPath(io.cwd, issueFile)} (#${issue}, ${read.title})`,
+          ]
         : []),
       ...(earlier
         ? [

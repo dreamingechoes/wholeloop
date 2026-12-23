@@ -16,6 +16,7 @@ import { prepareCommand } from '../integrations/repository-skill.js'
 import { learnCommand } from '../learn/command.js'
 import { lessonsCommand } from '../learn/lessons-command.js'
 import { logCommand } from '../log/command.js'
+import { maintainCommand } from '../maintenance/command.js'
 import { openCommand } from '../open/command.js'
 import { planCommand } from '../plan/command.js'
 import { policyCommand } from '../policy/command.js'
@@ -56,6 +57,7 @@ export const COMMANDS: Record<string, Command> = {
   learn: learnCommand,
   lessons: lessonsCommand,
   log: logCommand,
+  maintain: maintainCommand,
   next: nextCommand,
   open: openCommand,
   plan: planCommand,

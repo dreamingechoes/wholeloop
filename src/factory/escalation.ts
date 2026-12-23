@@ -133,10 +133,13 @@ export const answerNext = (slug: string, next: string) =>
   next.replaceAll(`wl run ${slug} --reply`, `wl answer ${slug}`)
 
 const FINISHED = ['dropped', 'closed', 'released', 'learned']
+/** The factory answers for what it took. A proposal that the person started is their own work. */
+export const takenByFactory = (run: Pick<RunState, 'tracker' | 'maintenance'>) =>
+  Boolean(run.tracker && (!run.maintenance || run.maintenance.policy))
 /** The factory's own runs that can still move. */
 export const openRuns = (store: string, root: string) =>
   listRuns(store, { repo: root }).filter(
-    (run) => run.tracker && !run.integrated && !FINISHED.includes(run.phase),
+    (run) => takenByFactory(run) && !run.integrated && !FINISHED.includes(run.phase),
   )
 
 const waited = (since: string, until: number) =>

@@ -12,10 +12,11 @@ import { missingSessionAdapter } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { personCheckLines } from '../confirm/evidence.js'
 import { resultsOf } from '../discover/results.js'
-import { escalationsOf, openRuns, watchLines } from '../factory/escalation.js'
+import { duration, escalationsOf, openRuns, watchLines } from '../factory/escalation.js'
 import { hostFor } from '../hosts/index.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
 import { initiativeDecisionDue, successIn } from '../learn/decision-due.js'
+import { maintenanceStanding } from '../maintenance/routines.js'
 import {
   initiativeComplete,
   initiativeDone,
@@ -331,7 +332,11 @@ export function formatRuns(
       run.phase === 'in review' && attention.group === 'review'
         ? `, then wl release ${run.slug} once it is merged`
         : ''
-    const notes = [...attentionNotes(attention, now), ...policyNote(run)].join(', ')
+    const notes = [
+      ...(run.maintenance ? [`maintenance ${run.maintenance.routine}`] : []),
+      ...attentionNotes(attention, now),
+      ...policyNote(run),
+    ].join(', ')
     return `${name.padEnd(width)}  ${run.phase.padEnd(phaseWidth)}  ${where}${merged}${unheardNote(run)}${run.sessionReason ? ` (${run.sessionReason})` : ''} (${notes})`
   }
   const standing = (run: StatusRun) => attentionOf(run, events.get(run.id) ?? [], among)
@@ -434,6 +439,7 @@ export const statusCommand: Command = {
     )
     const policy = root ? policySummary(store, root) : null
     const factory = root ? factoryStanding(store, root) : null
+    const maintenance = root && !slug ? maintenanceStanding({ root, store }) : undefined
     const parked = root
       ? escalationsOf(store, openRuns(store, root), now).filter(({ ended }) => !ended)
       : []
@@ -441,6 +447,7 @@ export const statusCommand: Command = {
       printJson(io, 'wholeloop/status@2', {
         ...(policy?.policy ? { policy } : {}),
         ...(factory ? { factory } : {}),
+        ...(maintenance ? { maintenance } : {}),
         ...(parked.length ? { parked } : {}),
         scope: all ? 'all' : 'repository',
         runs: runs.map((run) => {
@@ -492,6 +499,12 @@ export const statusCommand: Command = {
     if (policy?.warning) io.out(policy.warning)
     if (factory) io.out(`Factory ${factory.phase}.${factory.message ? ` ${factory.message}` : ''}`)
     for (const line of watchLines(factory, false)) io.out(line)
+    if (maintenance)
+      io.out(
+        maintenance.readAt
+          ? `Maintenance: ${maintenance.open} open ${maintenance.open === 1 ? 'proposal' : 'proposals'}, read ${duration(Math.max(0, Math.round((now - Date.parse(maintenance.readAt)) / 1000)))} ago. See wl maintain.`
+          : 'Maintenance: a routine was never read. Read it with wl maintain.',
+      )
     for (const { repo, worktree } of leftovers)
       io.out(statusLeftoverLine(worktree, repo === root ? undefined : repo))
     if (replaced)

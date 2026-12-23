@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto'
 import type { trackerItem } from '../contracts/policy.js'
 import type { Value } from '../contracts/schema.js'
 import { resolveBindings } from '../integrations/bindings.js'
-import { ask } from '../policy/policy.js'
+import { ask, type Policy } from '../policy/policy.js'
+import { jsonEntries } from '../shared/json-entries.js'
 import { runCommand } from '../shared/process.js'
 import { webUrl } from '../shared/web-url.js'
 
@@ -25,20 +26,21 @@ export function taskBindings(root: string, store: string) {
   return { queue, comment, fingerprint }
 }
 
+/**
+ * The commands that a grant covers now. A policy with routines alone has no queue to read, and what
+ * was bound since then stays unread until the person grants it.
+ */
+export function grantedBindings(grant: Policy, root: string, store: string) {
+  if (!grant.queue && grant.maintain?.length) return {}
+  const { queue, comment, fingerprint } = taskBindings(root, store)
+  return queue && fingerprint && grant.queue === fingerprint
+    ? { queue, comment }
+    : ask('The task bindings changed or were never granted. Review them and grant a policy again.')
+}
+
 export function parseQueue(text: string): Task[] {
-  const data = text.trim()
-  if (!data) return []
-  let entries: unknown[]
-  try {
-    entries = data.startsWith('[')
-      ? JSON.parse(data)
-      : data
-          .split(/\r?\n/)
-          .filter((line) => line.trim())
-          .map((line) => JSON.parse(line))
-  } catch {
-    return ask('The task queue needs a JSON list or one JSON item per line.')
-  }
+  const entries = jsonEntries(text)
+  if (!entries) return ask('The task queue needs a JSON list or one JSON item per line.')
   const unique = new Map<string, Task>()
   const links = new Map<string, string>()
   for (const entry of entries) {

@@ -56,6 +56,12 @@
             "type": "string"
           }
         },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "dependencies": {
           "type": "object",
           "properties": {

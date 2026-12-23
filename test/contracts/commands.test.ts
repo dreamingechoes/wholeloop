@@ -477,6 +477,24 @@ Flag: flag.checkout
   { name: name('drop'), args: ['drop', SCOPED, 'The site closes'] },
   { name: name('log'), args: ['log'] },
   { name: name('log'), args: ['log', 'parked-change'] },
+  {
+    name: name('config'),
+    args: [
+      ...['config', 'bind', 'maintenance.licenses', 'command'],
+      `echo '${JSON.stringify(['a', 'b', 'c'].map((id) => ({ id, title: `Renew ${id}`, body: 'Type: docs', url: 'https://example.com/' })))}'`,
+      '--user',
+    ],
+  },
+  { name: name('maintenance'), args: ['maintain'] },
+  { name: name('maintenance-item'), args: ['maintain', 'show', 'licenses', 'a'] },
+  {
+    name: name('maintenance-item'),
+    args: ['maintain', 'dismiss', 'licenses', 'b', '--reason', 'It is not used'],
+  },
+  { name: name('plan-start'), args: ['maintain', 'start', 'licenses', 'a'] },
+  { name: name('maintenance'), args: ['maintain', 'licenses'] },
+  { name: name('policy'), args: ['policy', 'grant', '--maintain', 'licenses=1'] },
+  { name: 'wholeloop/status@2', args: ['status'] },
   { name: name('clean-folders'), args: ['clean'] },
   { name: name('error'), args: ['build', 'start', 'absent-slug'], code: 3 },
   {

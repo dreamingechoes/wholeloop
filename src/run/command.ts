@@ -24,6 +24,7 @@ import {
   ask,
   budgetProblem,
   type Policy,
+  policyForRun,
   policySummary,
   usageFor,
 } from '../policy/policy.js'
@@ -309,7 +310,7 @@ export async function drive(slug: string, io: Io, given: Options): Promise<Headl
   // so it is held from before the recovery until the run stops.
   const unlock = holdRun(store, root, run.id)
   try {
-    const parked = await settleRun(slug, io, grant)
+    const parked = await settleRun(slug, io, policyForRun(grant, run))
     return await control(slug, io, given, { unlock, parked })
   } finally {
     unlock()
@@ -324,7 +325,7 @@ async function control(
 ): Promise<HeadlessReport> {
   let initial = loadRun(io, slug, USAGE)
   const { root, store } = initial
-  const grant = activePolicy(store, root)
+  const grant = policyForRun(activePolicy(store, root), initial.run)
   let inspectionError: CliError | undefined
   if (
     initial.run.pr &&
@@ -500,7 +501,7 @@ async function control(
       let context = lookup()
       let current: Policy
       try {
-        current = activePolicy(store, root)
+        current = policyForRun(activePolicy(store, root), context.run)
       } catch (error) {
         if (!(error instanceof CliError)) throw error
         return finish(stop('refused', error.message, error.next))

@@ -1,0 +1,11 @@
+{
+  "bindings": {
+    "maintenance.dependencies": {
+      "channel": "command",
+      "source": "npm outdated --json | node -e '\nconst { readFileSync } = require(\"node:fs\")\nconst text = readFileSync(0, \"utf8\").trim()\nconst found = text ? JSON.parse(text) : { error: { summary: \"npm printed nothing.\" } }\nif (found.error && !found.error.wanted) {\n  console.error(found.error.summary || \"npm outdated failed.\")\n  process.exit(1)\n}\nconst own = JSON.parse(readFileSync(\"package.json\", \"utf8\"))\nconst ranges = { ...own.optionalDependencies, ...own.devDependencies, ...own.dependencies }\nconst items = Object.entries(found).flatMap(([name, entry]) => {\n  const { current, wanted } = [entry].flat()[0]\n  const range = ranges[name] || \"\"\n  const sign = /^[~^](?=[0-9])/.exec(range)\n  if (!sign || !wanted) return []\n  const next = sign[0] + wanted\n  const from = current || range.slice(1)\n  if (next === range || from === wanted) return []\n  return {\n    id: name + \"-\" + wanted,\n    title: \"Update \" + name + \" to \" + wanted,\n    body: [\n      \"Type: chore\",\n      \"\",\n      \"`\" + name + \"` is at \" + from + \", and \" + wanted + \" is the newest version that `package.json` accepts with `\" + range + \"`.\",\n      \"\",\n      \"Change its version in `package.json` to `\" + next + \"` and nothing else. The setup of the project updates the lockfile. When a check fails because the code has to change too, stop and say what changed in the package.\",\n      \"\",\n      \"## Acceptance criteria\",\n      \"- [ ] The project installs \" + name + \" \" + wanted + \" or a newer version in the same range \\u2014 checked by command \\\"npm ls \" + name + \"@\" + next + \"\\\"\",\n    ].join(\"\\n\"),\n  }\n})\nconsole.log(JSON.stringify(items))\n'"
+    }
+  },
+  "detect": {
+    "files": ["package-lock.json"]
+  }
+}

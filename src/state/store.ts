@@ -274,6 +274,7 @@ function writeAtomic(file: string, content: string): void {
 const REPOSITORY_STATES = [
   'policy',
   'factory',
+  'maintenance',
   'watch',
   'runner',
   'reviews',

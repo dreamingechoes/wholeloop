@@ -14,6 +14,13 @@ import {
   stepSource,
 } from './headless.js'
 import { integrationBinding, recipeProposal, recipeSource } from './integrations.js'
+import {
+  maintenanceRun,
+  maintenanceSummary,
+  maintenanceUse,
+  proposalFields,
+  routineReport,
+} from './maintenance.js'
 import { metricBinding, metricReport, toolMetricReport } from './metrics.js'
 import {
   policyDecision,
@@ -854,6 +861,13 @@ export const outputSchemas = {
         endpoint: string,
       }),
     ),
+    maintenance: optional(array(maintenanceUse)),
+  }),
+  'wholeloop/maintenance@1': object({ routines: array(routineReport) }),
+  'wholeloop/maintenance-item@1': object({
+    routine: string,
+    standing: oneOf('open', 'dismissed'),
+    ...proposalFields,
   }),
   'wholeloop/policy-report@1': object({
     ...policySummaryFields,
@@ -874,6 +888,7 @@ export const outputSchemas = {
     factory: optional(factoryState),
     parked: optional(array(escalation)),
     policy: optional(policySummary),
+    maintenance: optional(maintenanceSummary),
     leftoverWorktrees: optional(array(leftoverWorktree)),
     scope: oneOf('all', 'repository'),
     runs: array(
@@ -994,6 +1009,7 @@ export const outputSchemas = {
         factoryStop: optional(headlessStop),
         planningWorktree: optional(string),
         integrationBase: optional(string),
+        maintenance: optional(maintenanceRun),
         trackerComment: optional(oneOf('attempted', 'sent', 'unconfirmed')),
         updatedAt: string,
         phase: oneOf(

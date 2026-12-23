@@ -289,6 +289,7 @@ to change an effective binding for yourself. `wl config show` lists the effectiv
 | `comms.<audience>` | Where the team prepares a message for that audience |
 | `prd.import`, `prd.publish` | Where a document is read or prepared for publication |
 | `tasks.track` | Where [slices are created](#publish-slices-to-another-tracker) and followed |
+| `maintenance.<name>` | A command that prints [proposals of maintenance](#write-a-maintenance-routine) |
 | `notify.person` | A command that tells the person about a [parked run](#tell-the-person-about-a-parked-run) |
 
 A `command` names a read command, `person` names its source or handoff, `client-tool` names a
@@ -582,6 +583,12 @@ export interface SessionEntry {
             "type": "string"
           }
         },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "dependencies": {
           "type": "object",
           "properties": {
@@ -627,6 +634,72 @@ export interface SessionEntry {
 
 </details>
 
+## Write a maintenance routine
+
+A routine is a command that prints what it found, as a JSON list or one JSON object per line. Bind it
+as `maintenance.<name>`, and [the autonomy guide](autonomy.md#let-routines-propose-maintenance)
+explains what `wl maintain` and the factory do with it. Each item has:
+
+| Field | Value |
+| --- | --- |
+| `id` | What identifies the proposal in this routine: letters, digits and `. _ + / @ -`. The same `id` is always the same proposal, so include what makes it new, such as the version |
+| `title` | One line, which becomes the title of the work |
+| `body` | The evidence, a `Type` line such as `Type: chore`, and an `Acceptance criteria` section |
+| `url` | Optional, an HTTP link with more about it |
+
+No output means that there is nothing to propose. The command runs in the repository, has 60 seconds
+and must not change anything there. `wl` rejects the whole output when one item is invalid, and
+treats any exit status other than 0 as a failure. The text is data: `wl` never runs it as a command
+while it reads. A criterion [checked by command](loop.md#specs) does run once its spec is approved, so
+put only values you trust in one.
+
+This routine proposes the removal of code that was marked as temporary. It looks for comments such as
+`Remove after 2026-11-30` whose date is over. Save it as `scripts/expired.mjs`:
+
+```js
+import { execFileSync } from 'node:child_process'
+
+let found = ''
+try {
+  found = execFileSync('git', ['grep', '-nE', 'Remove after [0-9]{4}-[0-9]{2}-[0-9]{2}'], {
+    encoding: 'utf8',
+  })
+} catch (error) {
+  // git grep ends with 1 when nothing matches.
+  if (error.status !== 1) throw error
+}
+const today = new Date().toISOString().slice(0, 10)
+for (const line of found.split('\n')) {
+  const [, file, number, date] = /^([\w./-]+):(\d+):.*Remove after (\d{4}-\d{2}-\d{2})/.exec(line) ?? []
+  if (!file || date >= today) continue
+  console.log(
+    JSON.stringify({
+      id: `${file}-${date}`,
+      title: `Remove the temporary code in ${file}`,
+      body: `Type: refactor
+
+Line ${number} of \`${file}\` marks its code as temporary until ${date}.
+
+## Acceptance criteria
+- [ ] The code marked until ${date} is gone — checked by command "! grep -n 'after ${date}' ${file}"
+`,
+    }),
+  )
+}
+```
+
+Bind it and read it:
+
+```sh
+wl config bind maintenance.expired command "node scripts/expired.mjs"
+wl maintain expired
+```
+
+The [npm-updates recipe](../recipes/npm-updates/recipe.json) is a routine too. It proposes one change
+for each direct dependency with a newer version inside the range that `package.json` accepts. The
+change raises the minimum of that range, and the project's setup updates the lockfile. It leaves out
+major versions and what the dependencies bring with them.
+
 ## Tell the person about a parked run
 
 A [factory watch](autonomy.md#keep-the-factory-watching) runs the `notify.person` command once for
@@ -638,7 +711,7 @@ environment:
 | --- | --- |
 | `WHOLELOOP_NOTIFY_SLUG` | The run that is waiting |
 | `WHOLELOOP_NOTIFY_KIND` | `question`, `decision`, `refusal` or `limit` |
-| `WHOLELOOP_NOTIFY_TEXT` | The question, or why the run stopped |
+| `WHOLELOOP_NOTIFY_TEXT` | The question, or why the run stopped. It starts with the routine when one proposed the work |
 | `WHOLELOOP_NOTIFY_NEXT` | The command or step that continues it |
 | `WHOLELOOP_NOTIFY_URL` | The pull request or tracker item, when there is one |
 

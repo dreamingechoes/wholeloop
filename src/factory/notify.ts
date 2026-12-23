@@ -31,8 +31,8 @@ function escalate(io: Io, store: string, root: string, run: RunState, state: Sta
   // Whether an answer would be accepted now, without judging what it says.
   const answerable = !replyProblem(run, readRun(store, run.id), 'approve', work)
   const next = answerNext(run.slug, state.stop.next)
-  const text = stopText(run, state.stop)
-  const url = run.pr?.url ?? run.tracker?.url
+  const text = `${run.maintenance ? `Maintenance ${run.maintenance.routine}: ` : ''}${stopText(run, state.stop)}`
+  const url = run.pr?.url || run.tracker?.url
   appendEvent(store, run.id, root, {
     type: 'factory.escalated',
     kind: state.refused ? 'refusal' : escalationKindOf(state.stop),

@@ -38,6 +38,8 @@ export const recipeSchema = object({
   detect: object({
     mcp: optional(array(string)),
     cli: optional(array(string)),
+    /** Files at the root of the repository, such as a lockfile. */
+    files: optional(array(string)),
     dependencies: optional(
       object({
         'package.json': optional(array(string)),

@@ -61,6 +61,17 @@ export function activePolicy(store: string, root: string, now = Date.now()): Pol
   return policy
 }
 
+/** Maintenance ends at a draft, however far the policy reaches for the work of the queue. */
+export const policyForRun = (policy: Policy, run: Pick<RunState, 'maintenance'>): Policy =>
+  run.maintenance && (policy.until === 'ready' || policy.until === 'integrated')
+    ? {
+        ...policy,
+        until: 'draft',
+        integration: null,
+        points: policy.points.filter((point) => point !== 'ready' && point !== 'integrate'),
+      }
+    : policy
+
 export function projectCosts(
   root: string,
   store: string,

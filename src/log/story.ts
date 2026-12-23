@@ -112,10 +112,12 @@ const TELL: Tell = {
     text: `Decided ${decision}${heard ? decidedBy({ heard }) : ''}: ${note}`,
     matters: true,
   }),
-  'plan.started': ({ tracker, idea, kind, requeuedFrom }) => ({
-    text: tracker
-      ? `Taken from the queue${requeuedFrom ? ` again, after ${requeuedFrom.slug}` : ''}: ${quoted(tracker.title)}`
-      : `${kind === 'initiative' ? 'Initiative' : 'Plan'} started${idea ? `: ${idea}` : ''}`,
+  'plan.started': ({ tracker, idea, kind, requeuedFrom, maintenance }) => ({
+    text: maintenance
+      ? `Started from the maintenance routine ${maintenance.routine}${maintenance.policy ? ', under the policy' : ''}: ${quoted(tracker?.title ?? maintenance.item)}`
+      : tracker
+        ? `Taken from the queue${requeuedFrom ? ` again, after ${requeuedFrom.slug}` : ''}: ${quoted(tracker.title)}`
+        : `${kind === 'initiative' ? 'Initiative' : 'Plan'} started${idea ? `: ${idea}` : ''}`,
     details: [tracker?.url],
     matters: true,
   }),

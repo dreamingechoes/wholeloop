@@ -16,6 +16,7 @@ import {
   type Point,
   type Policy,
   type PolicyDecision,
+  policyForRun,
   restrictions,
 } from './policy.js'
 
@@ -28,7 +29,7 @@ export function actor(value: string | undefined) {
 
 export function authorize(context: RunContext, io: Io, point: Point | 'draft' | 'build') {
   const { root, run, store, work } = context
-  const policy = activePolicy(store, root)
+  const policy = policyForRun(activePolicy(store, root), run)
   const endpoint = ['planned', 'built', 'draft', 'ready', 'integrated'].indexOf(policy.until)
   const needed = point === 'build' ? 1 : point === 'draft' ? 2 : MINIMUM[point]
   if (point !== 'build' && point !== 'draft' && !policy.points.includes(point))

@@ -157,6 +157,17 @@ Tell what happened since you last looked, or the story of one item
 wl log [<slug>] [--since <date>] [--json]
 ```
 
+## wl maintain
+
+See the maintenance that the routines propose, and start or dismiss it
+
+```text
+wl maintain [<routine>] [--json]
+wl maintain show <routine> <id> [--json]
+wl maintain start <routine> <id> [--json]
+wl maintain dismiss <routine> <id> --reason "<why>" [--json]
+```
+
 ## wl next
 
 Say what to do next in this repository, and the command for it
@@ -189,7 +200,7 @@ wl plan publish <initiative> [--create] [--json]
 Grant, inspect or revoke a repository policy
 
 ```text
-wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--comment] [--json]
+wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--comment] [--maintain <routine>=<n>,...] [--json]
 wl policy show|revoke [--json]
 wl policy extend [--expires <days>] [--json]
 wl policy report [--since <date>] [--json]

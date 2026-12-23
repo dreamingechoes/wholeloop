@@ -10,7 +10,7 @@ import { ownTerminal } from '../run/guard.js'
 import { replyProblem } from '../run/reply.js'
 import { factoryStanding } from '../state/factory.js'
 import { appendEvent, newRunId, readRun } from '../state/store.js'
-import { answerNext, standing, stopText } from './escalation.js'
+import { answerNext, standing, stopText, takenByFactory } from './escalation.js'
 
 const USAGE = 'wl answer <slug> "<answer>" [--json]'
 
@@ -19,7 +19,7 @@ export function recordAnswer(io: Io, slug: string, text: string) {
   const { root, store, run, work } = loadRun(io, slug, USAGE)
   const events = readRun(store, run.id)
   const { stop } = standing(run, events)
-  if (!run.tracker)
+  if (!takenByFactory(run))
     throw new CliError(
       `The factory did not take ${slug}, so no watch will resume it.`,
       EXIT.refused,
