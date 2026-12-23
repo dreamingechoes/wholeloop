@@ -249,8 +249,17 @@ if (mode === 'refusal') {
   const { permissions } = JSON.parse(env.OPENCODE_CONFIG_CONTENT ?? '{}')
   if (!claude && !permissions.some((rule) => rule.action === 'edit' && rule.resource === spec))
     throw new Error('The spec is not editable.')
-  writeFileSync(spec, readFileSync(spec, 'utf8').replace('## Goal\n', `## Goal\n${words}\n`))
-  wl('plan', 'check', slug)
+  const answered = readFileSync(spec, 'utf8').replace('## Goal\n', `## Goal\n${words}\n`)
+  // A model can write the answer into the criterion, and restore it once the check names it.
+  const own = 'the text the person chose'
+  writeFileSync(spec, mode?.startsWith('rewrite') ? answered.replace(own, '`Untitled`') : answered)
+  const checked = wl('plan', 'check', slug)
+  const kept = checked.split('\n').find((line) => line.startsWith('- [ ] ') && line.includes(own))
+  if (mode === 'rewrite' && kept) {
+    const text = readFileSync(spec, 'utf8')
+    writeFileSync(spec, text.replace(/^- \[ \] .*`Untitled`.*$/m, kept))
+    wl('plan', 'check', slug)
+  }
   wl('plan', 'approve', slug, '--by', 'policy')
 } else if (step === 'plan' && resumed) {
   if (words !== 'I approve the spec as written.')
