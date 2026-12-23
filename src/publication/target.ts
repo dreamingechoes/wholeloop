@@ -63,9 +63,10 @@ function hostTarget({ root, run }: Scope, env: NodeJS.ProcessEnv, mine: Mine): T
   const { url, public: open } = ask('read the project', () => host.plan.project())
   const recorded = run.publication?.destination === url ? run.publication : undefined
   const milestones = ask('list the milestones', () => host.plan.milestones())
-  let milestone = milestones.find(({ body }) => mine(body))
-  // Without its mark, the number that was recorded still names it.
-  milestone ??= milestones.find(({ number }) => number === recorded?.milestone?.number)
+  // The recorded number comes first, because somebody can copy an item together with its mark.
+  let milestone =
+    milestones.find(({ number }) => number === recorded?.milestone?.number) ??
+    milestones.find(({ body }) => mine(body))
   const listed = milestone
     ? ask('list the issues', () => host.plan.milestoneIssues(milestone?.number as number))
     : []
@@ -81,11 +82,11 @@ function hostTarget({ root, run }: Scope, env: NodeJS.ProcessEnv, mine: Mine): T
       if (!slice) return milestone ? there(milestone) : { state: 'absent' }
       const known = recorded?.issues.find((item) => item.slice === slice)
       const found =
-        listed.find(({ body }) => mine(body, slice)) ??
-        // The team can move an issue to another milestone, or remove the mark.
+        listed.find(({ number }) => number === known?.number) ??
+        // The team can move an issue to another milestone.
         (known?.number
           ? ask(`read #${known.number}`, () => host.plan.issue(known.number as number))
-          : undefined)
+          : listed.find(({ body }) => mine(body, slice)))
       if (found) return there(found)
       return known ? { state: 'gone', place: known } : { state: 'absent' }
     },

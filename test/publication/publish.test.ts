@@ -339,6 +339,16 @@ it('follows a revision, and leaves alone what the team edited', async () => {
   expect(issues[3]?.body).toContain('- #11')
 })
 
+it('keeps the recorded issue when somebody copies one with its mark', async () => {
+  const f = await fixture()
+  await f.published()
+  f.edit((now) => {
+    const [first] = now.issues
+    if (first) now.issues.unshift({ ...first, number: 5 })
+  })
+  expect((await f.publish('--create')).out).toContain('Everything is already there.')
+})
+
 it('names an issue that was deleted and a milestone title that is taken', async () => {
   const f = await fixture()
   await f.published()

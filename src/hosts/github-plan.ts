@@ -9,8 +9,28 @@ interface RawItem {
   body?: string | null
   description?: string | null
   html_url?: string
-  pull_request?: unknown
 }
+type Node = Omit<RawItem, 'html_url'> & { url?: string }
+type Page = { [field in 'milestones' | 'issues']?: { nodes: Node[] } }
+
+const MILESTONES = `query($owner: String!, $name: String!, $endCursor: String) {
+  repository(owner: $owner, name: $name) {
+    milestones(first: 100, after: $endCursor) {
+      nodes { number title description url }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+}`
+const ISSUES = `query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
+  repository(owner: $owner, name: $name) {
+    milestone(number: $number) {
+      issues(first: 100, after: $endCursor) {
+        nodes { number title body url }
+        pageInfo { hasNextPage endCursor }
+      }
+    }
+  }
+}`
 
 const item = (raw: RawItem): HostItem =>
   hostItem({ ...raw, body: raw.body ?? raw.description, url: raw.html_url })
@@ -50,23 +70,45 @@ export function githubPlan(root: string, env: NodeJS.ProcessEnv): PlanHost {
       ),
     )
   }
-  const list = (suffix: string) =>
-    (api(suffix, ['--paginate', '--slurp']) as RawItem[][])
-      .flat()
-      // The API lists pull requests as issues too.
-      .filter((raw) => !raw.pull_request)
-      .map(item)
+  // The REST lists leave out a new item for some seconds, and a retry in that time would create it
+  // again. GraphQL shows it at once.
+  const list = (field: 'milestones' | 'issues', query: string, variables: string[] = []) => {
+    const { hostname, pathname } = new URL(project().url)
+    const [owner, name] = pathname.split('/').filter(Boolean)
+    const pages = JSON.parse(
+      gh([
+        'api',
+        'graphql',
+        '--hostname',
+        hostname,
+        '--paginate',
+        '--slurp',
+        '-f',
+        `owner=${owner}`,
+        '-f',
+        `name=${name}`,
+        ...variables,
+        '-f',
+        `query=${query}`,
+      ]),
+    ) as { data: { repository: Page & { milestone?: Page | null } } }[]
+    return pages.flatMap(({ data: { repository } }) =>
+      ((repository.milestone ?? repository)[field]?.nodes ?? []).map((node) =>
+        hostItem({ ...node, body: node.body ?? node.description }),
+      ),
+    )
+  }
   const send = (method: 'POST' | 'PATCH', suffix: string, input: object) =>
     item(api(suffix, ['--method', method], input))
   const milestone = ({ title, body }: HostText) => ({ title, description: body })
   return {
     project,
-    milestones: () => list('milestones?state=all&per_page=100'),
+    milestones: () => list('milestones', MILESTONES),
     createMilestone: (text) => send('POST', 'milestones', milestone(text)),
     updateMilestone(number, text) {
       send('PATCH', `milestones/${number}`, milestone(text))
     },
-    milestoneIssues: (number) => list(`issues?milestone=${number}&state=all&per_page=100`),
+    milestoneIssues: (number) => list('issues', ISSUES, ['-F', `number=${number}`]),
     issue(number) {
       try {
         return item(api(`issues/${number}`, []))

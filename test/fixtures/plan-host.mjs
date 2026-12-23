@@ -49,6 +49,20 @@ if (args[0] === 'issue' && args[1] === 'view') {
   print({ ...issue, labels: [] })
   process.exit(0)
 }
+if (args[1] === 'graphql') {
+  const number = Number(args.find((arg) => arg.startsWith('number='))?.slice('number='.length))
+  const nodes = (items) =>
+    items.map(({ body, ...item }) => ({ ...item, [number ? 'body' : 'description']: body }))
+  const page = (list) => ({ nodes: list, pageInfo: { hasNextPage: false, endCursor: null } })
+  const { milestones, issues } = load()
+  const repository = number
+    ? { milestone: { issues: page(nodes(issues.filter(({ milestone }) => milestone === number))) } }
+    : { milestones: page(nodes(milestones)) }
+  // A second page shows that every page is read.
+  const empty = number ? { milestone: { issues: page([]) } } : { milestones: page([]) }
+  print([{ data: { repository: empty } }, { data: { repository } }])
+  process.exit(0)
+}
 const root = github ? 'repos/example/fixture' : 'projects/group%2Fsubgroup%2Ffixture'
 if (args[0] !== 'api' || !args[1].startsWith(root)) process.exit(2)
 const [path] = args[1].slice(root.length + 1).split('?')
@@ -77,10 +91,9 @@ const shown = (kind, item) =>
         web_url: item.url,
       }
 const answer = (kind, items) => {
-  const page = items.map((item) => shown(kind, item))
-  if (github)
-    print([page, [{ number: 99, title: 'A pull request', html_url: web, pull_request: {} }]])
-  else for (const item of page) print(item)
+  // The REST lists of GitHub leave out new items for some seconds, so nothing may depend on them.
+  if (github) end('HTTP 500: use GraphQL to list')
+  for (const item of items) print(shown(kind, item))
 }
 const [kind, id, inside] = path.split('/')
 const body = input && (input.body ?? input.description)
