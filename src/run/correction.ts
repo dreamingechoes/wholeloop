@@ -1,9 +1,10 @@
-// A client refuses anything but plain wl calls. A refused look at the repository or a refused project
-// check changed nothing, so the turn goes on. For other harmless calls the run explains the rule once,
-// and only what is left needs a person.
+// A client refuses anything but plain wl calls. A refused look at the repository, project check or start
+// of the app changed nothing, so the turn goes on. For other harmless calls the run explains the rule
+// once, and only what is left needs a person.
 import { isAbsolute, relative, resolve, sep } from 'node:path'
+import type { ProjectCommands } from './project-commands.js'
 
-/** Refused looks and checks a turn may have before it is ended: by then the model is not learning the rule. */
+/** Refused looks, checks and starts of the app a turn may have before it is ended: by then the model is not learning the rule. */
 export const MAX_LOOKS = 5
 
 const LOOKS = [
@@ -18,35 +19,39 @@ const WL = /^wl\s/
 const DISCARDED = /\s*(?:2>&1|[12&]?>\s*\/dev\/null)(?=[\s;|&]|$)/g
 const WRITES = /[<>`]|\$\(/
 
-// Stands for a project check in a chain. No shell command can be written like this.
+// Stand for a project check and a start of the app in a chain. No shell command can be written like this.
 const CHECK = '\0check'
+const APP = '\0app'
+// Models choose a port of their own. A value that could run something else is not matched.
+const VARIABLES = `(?:[A-Za-z_]\\w*=(?:[\\w.,:/@%+-]*|"[^"$\`\\\\]*"|'[^']*')[ \\t]+)*`
+
 // Package managers run the test script under two names. They are the same command, and wl detects the
 // long one while people and models write the short one. bun is out: its bun test is another runner.
 const TEST_SCRIPT = /^(npm|pnpm|yarn) (?:run )?test$/
 
-/**
- * The command with each project check replaced by a mark. A check can be a chain itself, so it is
- * found before the chain is split, and only where it is a whole call: one that merely begins like a
- * check is another command.
- */
-function markChecks(command: string, checks: readonly string[]): string {
+/** The command with a mark where the text is a whole call: one that merely begins like it is another. */
+function markCall(command: string, text: string, mark: string, before = ''): string {
+  const exact = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return command.replace(
+    new RegExp(
+      `(^|[;|&\\n])(\\s*)${before}${exact}(?=\\s*(?:$|[;|&\\n]|2>&1|[12&]?>\\s*/dev/null))`,
+      'g',
+    ),
+    `$1$2${mark}`,
+  )
+}
+
+/** Mark what wl check does. A check or an app can be a chain itself, so it is found before the split. */
+function markProject(command: string, { checks, app }: ProjectCommands): string {
   const texts = checks.flatMap((check) => {
     const [, manager] = TEST_SCRIPT.exec(check.trim()) ?? []
     return manager ? [`${manager} test`, `${manager} run test`] : [check.trim()]
   })
-  return texts
+  const marked = texts
     .filter(Boolean)
     .sort((a, b) => b.length - a.length)
-    .reduce((marked, text) => {
-      const exact = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      return marked.replace(
-        new RegExp(
-          `(^|[;|&\\n])(\\s*)${exact}(?=\\s*(?:$|[;|&\\n]|2>&1|[12&]?>\\s*/dev/null))`,
-          'g',
-        ),
-        `$1$2${CHECK}`,
-      )
-    }, command)
+    .reduce((rest, text) => markCall(rest, text, CHECK), command)
+  return app ? markCall(marked, app, APP, VARIABLES) : marked
 }
 
 /** The calls of a chain, or null when it writes to a file or runs something inside another call. */
@@ -64,18 +69,19 @@ function callsIn(command: string): string[] | null {
 }
 
 /**
- * What a refused command that changes nothing asked for: a project check, or a look from a closed
- * list. Either may be alone, chained with the other or chained with wl. No permission changes, so a
- * wrong answer here never runs anything.
+ * What a refused command that changes nothing asked for: a project check, a start of the app, or a
+ * look from a closed list. Each may be alone, chained with the others or chained with wl. No
+ * permission changes, so a wrong answer here never runs anything.
  */
 export function harmless(
   command: string,
-  checks: readonly string[] = [],
-): 'look' | 'check' | undefined {
+  project: ProjectCommands = { checks: [] },
+): 'look' | 'check' | 'app' | undefined {
   const looks = (call: string) => LOOKS.some((look) => look.test(call))
-  const calls = callsIn(markChecks(command, checks)) ?? []
-  if (!calls.every((call) => call === CHECK || looks(call) || WL.test(call))) return
+  const calls = callsIn(markProject(command, project)) ?? []
+  if (!calls.every((call) => call === CHECK || call === APP || looks(call) || WL.test(call))) return
   if (calls.includes(CHECK)) return 'check'
+  if (calls.includes(APP)) return 'app'
   return calls.some(looks) ? 'look' : undefined
 }
 
@@ -99,8 +105,11 @@ export function strayRead(path: string, { root, work }: { root: string; work: st
   return within(root, target) && !within(work, target)
 }
 
-/** The last one is for a review that said what it found without recording it. */
-export type Correction = 'command' | 'check' | 'read' | 'review'
+/**
+ * A review has a rule of its own for the app, whose checks already ran, and for saying what it found
+ * without recording it.
+ */
+export type Correction = 'command' | 'check' | 'app' | 'read' | 'reviewed app' | 'review'
 
 export function correctionText(kind: Correction, spec: string, slug: string) {
   const alone = 'Run each wl command on its own.'
@@ -108,6 +117,10 @@ export function correctionText(kind: Correction, spec: string, slug: string) {
     return `The client refused to read outside this step's checkout. The repository is the current directory and the spec is at ${spec}: read every file by its relative path. ${alone}`
   if (kind === 'check')
     return `The client refused a project check: only plain wl commands run in this step. Run wl check --for ${slug} instead. It runs every check of the project and every criterion command, and records the result. ${alone}`
+  if (kind === 'app')
+    return `The client refused to start the app: only plain wl commands run in this step. Run wl check --for ${slug} instead. It starts the app for the criteria that need it, stops it afterwards and records the result. ${alone}`
+  if (kind === 'reviewed app')
+    return `The client refused to start the app: only plain wl commands run in this step. The checks already ran on this commit, with the app for the criteria that need it. Read the change instead, record each finding and finish the review. ${alone}`
   if (kind === 'review')
     return `The review has to be recorded, and it is not finished. Record each finding with wl review finding, then run wl review finish, as the instructions say. ${alone}`
   return `The client refused the last command: only plain wl commands run in this step, and others such as git, ls or cat do not. The spec is at ${spec} and the source files are in the current directory; list and read them with your file tools. ${alone}`

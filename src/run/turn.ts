@@ -27,7 +27,7 @@ import {
 } from './correction.js'
 import { type HeadlessStep, stepLimits, withoutSessions } from './guard.js'
 import { DELIVERED } from './interruption.js'
-import { projectCommands } from './project-commands.js'
+import { type ProjectCommands, projectCommands } from './project-commands.js'
 import { followUpPrompt, openFollowUp, type RunReview, reviewBrief } from './review.js'
 import { turnEntries, usedTokens } from './turn-usage.js'
 import { projectWorkFiles } from './work-files.js'
@@ -81,8 +81,8 @@ export function planPrompt(
 // A file tool can share its name with a shell command, and names what it was asked to read.
 const tolerated = (
   { command, read }: { command: string; read?: string },
-  checks: readonly string[],
-) => (read === undefined ? harmless(command, checks) : undefined)
+  project: ProjectCommands,
+) => (read === undefined ? harmless(command, project) : undefined)
 
 // A question comes last, so a long message keeps its end.
 const shortened = (text: string, limit = 1500) => {
@@ -133,6 +133,13 @@ export async function takeTurn(
     }
     writeFileSync(path, brief)
   }
+  const resultByPolicy =
+    run.approvals === 'spec-and-result' &&
+    policy.points.includes('result') &&
+    !approvalRestriction(root, io.env, 'result') &&
+    !approvalRestriction(work, io.env, 'result') &&
+    run.review &&
+    !run.review.findings.length
   const instruction = review
     ? review.prompt
     : step === 'plan'
@@ -169,12 +176,7 @@ export async function takeTurn(
           ...(run.phase === 'building' && run.review?.findings.length
             ? [`Address the recorded review finding: ${run.review.findings.join('\n')}`]
             : []),
-          run.approvals === 'spec-and-result' &&
-          policy.points.includes('result') &&
-          !approvalRestriction(root, io.env, 'result') &&
-          !approvalRestriction(work, io.env, 'result') &&
-          run.review &&
-          !run.review.findings.length
+          resultByPolicy
             ? 'Use --by policy for result approval against the recorded review.'
             : run.approvals === 'spec-and-result'
               ? 'Stop once the checks pass and ask for the person’s result approval.'
@@ -189,7 +191,7 @@ export async function takeTurn(
             path === '.' ? [join(work, '**')] : [join(work, path), join(work, path, '**')],
           )
         : []
-  const checks = projectCommands(work, step === 'build' && !review ? spec : undefined)
+  const project = projectCommands(work, step === 'build' && !review ? spec : undefined)
   const env = withoutSessions(io.env)
   const clientContext = { home: env.HOME || homedir(), env, root, cwd: work }
   const traceContext = {
@@ -246,7 +248,7 @@ export async function takeTurn(
         })
       }
       const refused = observed.commands.filter((entry) => entry.refused)
-      const seen = refused.filter((entry) => tolerated(entry, checks)).length
+      const seen = refused.filter((entry) => tolerated(entry, project)).length
       looks += seen
       cut ||= looks >= MAX_LOOKS || refused.length > seen
       return (
@@ -279,7 +281,7 @@ export async function takeTurn(
     .filter((entry) => entry.refused)
     .map(({ command, read }) => ({
       command,
-      harmless: tolerated({ command, read }, checks),
+      harmless: tolerated({ command, read }, project),
       correction: (read === undefined
         ? correctable(command) && 'command'
         : places.some((place) => strayRead(read, place)) && 'read') as Correction | false,
@@ -287,13 +289,17 @@ export async function takeTurn(
   const looked = refused.filter(({ harmless }) => harmless)
   const others = refused.filter(({ harmless }) => !harmless)
   const refusedChecks = looked.filter(({ harmless }) => harmless === 'check')
+  const refusedStarts = looked.filter(({ harmless }) => harmless === 'app')
   const delivered = review
     ? Boolean(review.current()?.finished)
     : records.some(({ type }) => DELIVERED[step].includes(type))
   // Calls sent together are refused together. One that needs a person decides for all of them.
   const serious = others.find(({ correction }) => !correction)
   // A model can also end its turn at a refused look, with nothing recorded to go on from, or at a
-  // refused check that it never replaced with the recorded one.
+  // refused check or start of the app that it never replaced with the recorded check. After the checks
+  // it can want to see the app and end there too, unless they were its last step before the person.
+  const checked = records.some(({ type }) => type === 'check.recorded')
+  const waitsForResult = checked && run.approvals === 'spec-and-result' && !resultByPolicy
   const gaveUp =
     looked.length >= MAX_LOOKS ||
     (!correction &&
@@ -302,12 +308,25 @@ export async function takeTurn(
       (!records.some(({ type }) => !type.startsWith('headless.')) ||
         (step === 'build' &&
           !review &&
-          refusedChecks.length > 0 &&
-          !records.some(({ type }) => type === 'check.recorded'))))
+          ((refusedChecks.length > 0 && !checked) ||
+            (refusedStarts.length > 0 && !waitsForResult)))))
   const deciding =
     serious ??
-    (delivered ? undefined : (others[0] ?? (gaveUp ? (refusedChecks[0] ?? looked[0]) : undefined)))
+    (delivered
+      ? undefined
+      : (others[0] ?? (gaveUp ? (refusedChecks[0] ?? refusedStarts[0] ?? looked[0]) : undefined)))
   const denied = deciding?.command
+  const corrects = (): Correction | undefined => {
+    const building = step === 'build' && !review
+    if (deciding?.harmless === 'app' && review) return 'reviewed app'
+    if (building && (deciding?.harmless === 'app' || deciding?.harmless === 'check'))
+      return deciding.harmless
+    if (deciding) return deciding.harmless ? 'command' : deciding.correction || undefined
+    // A model can print its findings, or read everything, and end without recording a review.
+    return review && !delivered && !correction && !result.error && !observed.error
+      ? 'review'
+      : undefined
+  }
   const report: Value<typeof headlessTurn> = {
     step,
     ...(review ? { review: review.record.id } : {}),
@@ -325,6 +344,7 @@ export async function takeTurn(
             count: looked.length,
             first: shortened(looked[0].command, 300),
             ...(refusedChecks.length ? { checks: refusedChecks.length } : {}),
+            ...(refusedStarts.length ? { starts: refusedStarts.length } : {}),
           },
         }
       : {}),
@@ -344,15 +364,6 @@ export async function takeTurn(
 
     refusal: records.find(({ type }) => type === 'headless.refused'),
     denied,
-    correction:
-      step === 'build' && !review && deciding?.harmless === 'check'
-        ? 'check'
-        : deciding?.harmless
-          ? 'command'
-          : ((deciding?.correction || undefined) ??
-            // A model can print its findings, or read everything, and end without recording a review.
-            (review && !deciding && !delivered && !correction && !result.error && !observed.error
-              ? 'review'
-              : undefined)),
+    correction: corrects(),
   }
 }

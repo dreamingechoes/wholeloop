@@ -781,13 +781,14 @@ async function control(
 }
 
 /** The turn went on after these, so they say what it cost and ask nothing of the person. */
-export function looksLine({ count, first, checks = 0 }: Value<typeof refusedLooks>) {
-  const looks = count - checks
+export function looksLine({ count, first, checks = 0, starts = 0 }: Value<typeof refusedLooks>) {
+  const looks = count - checks - starts
   const parts = [
     ...(looks ? [`${looks} refused ${looks === 1 ? 'look' : 'looks'} at the repository`] : []),
     ...(checks ? [`${checks} refused project ${checks === 1 ? 'check' : 'checks'}`] : []),
+    ...(starts ? [`${starts} refused ${starts === 1 ? 'start' : 'starts'} of the app`] : []),
   ]
-  return `${parts.join(' and ')}, first ${first}.`
+  return `${parts.join(', ').replace(/, (?=[^,]*$)/, ' and ')}, first ${first}.`
 }
 
 export function reportLines(report: HeadlessReport) {

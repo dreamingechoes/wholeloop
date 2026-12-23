@@ -1,30 +1,12 @@
 // A project check asked for in the shell costs the model one call. Only wl check records a result.
-import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { configureFactory, QUEUE } from '../../measure/smoke/factory.js'
 import { reportLines } from '../../src/run/command.js'
 import { watchFixture } from '../factory/watch-fixture.js'
 import { SPEC } from '../helpers/flow.js'
-import { fixture, idea } from './headless-fixture.js'
+import { approved, refused, turnsIn } from './refused-fixture.js'
 
 const CHECK = 'node titles.test.js 2>&1 | tail -20'
-const refused = (...commands: string[]) => ({ WL_TEST_RUN_LOOKS: JSON.stringify(commands) })
-const grant = (until: string) => ['policy', 'grant', '--until', until, '--hours', '0.1']
-const turnsIn = (log: string) =>
-  readFileSync(log, 'utf8')
-    .split('\n')
-    .filter((line) => line.startsWith('{"step"'))
-    .map((line) => JSON.parse(line) as { step: string; config: string; prompt: string })
-
-/** A run with its spec approved, so the next turn is the first of its build. */
-async function approved(spec = SPEC) {
-  const f = await fixture()
-  await f.invoke(grant('planned'))
-  const { slug } = (await f.invoke(idea, { WL_TEST_RUN_SPEC: spec })).result
-  await f.invoke(['run', slug, '--reply', 'I approve the spec as written.'])
-  await f.invoke(grant('built'))
-  return { ...f, slug, build: (env: NodeJS.ProcessEnv) => f.invoke(['run', slug], env) }
-}
 
 it('commits in the same turn after a refused check or criterion command', async () => {
   const command = 'node --check titles.js'

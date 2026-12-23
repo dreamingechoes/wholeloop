@@ -281,6 +281,9 @@
               },
               "checks": {
                 "type": "number"
+              },
+              "starts": {
+                "type": "number"
               }
             },
             "required": ["count", "first"],
