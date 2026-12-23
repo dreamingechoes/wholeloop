@@ -13,6 +13,7 @@ import { workFolder } from '../plan/workspace.js'
 import { runCommand } from '../shared/process.js'
 import { webUrl } from '../shared/web-url.js'
 import type { RunState } from '../state/project.js'
+import { fingerprint, ownPart } from './marks.js'
 
 export type Published = Value<typeof publishedItem>
 type Place = Pick<Published, 'number' | 'url' | 'file' | 'evidence'>
@@ -30,6 +31,8 @@ export interface Target {
   name: string
   public?: boolean
   milestone: boolean
+  /** Whether the issues hide the marks of wl, which only the code host does. */
+  marks: boolean
   /** What is there for the milestone, or for a slice. It never changes anything. */
   find(slice?: string): Existing
   create(slice: string | undefined, text: HostText): Promise<Place> | Place
@@ -40,13 +43,13 @@ interface Scope {
   root: string
   store: string
   run: RunState
+  /** What the milestone says, which is how one that was never recorded is recognised. */
+  milestone: HostText
 }
-/** Recognises an item by the mark inside its body. */
-type Mine = (body: string, slice?: string) => boolean
 
 const failed = (message: string, next: string) => new CliError(message, EXIT.refused, next)
 
-function hostTarget({ root, run }: Scope, env: NodeJS.ProcessEnv, mine: Mine): Target {
+function hostTarget({ root, run, ...plan }: Scope, env: NodeJS.ProcessEnv): Target {
   const host = hostFor(root, env)
   host.requireAuth()
   const ask = <T>(what: string, call: () => T): T => {
@@ -63,10 +66,11 @@ function hostTarget({ root, run }: Scope, env: NodeJS.ProcessEnv, mine: Mine): T
   const { url, public: open } = ask('read the project', () => host.plan.project())
   const recorded = run.publication?.destination === url ? run.publication : undefined
   const milestones = ask('list the milestones', () => host.plan.milestones())
-  // The recorded number comes first, because somebody can copy an item together with its mark.
+  // Titles are unique in a project, so the same title and text is the one of an interrupted run.
+  const expected = fingerprint(plan.milestone.title, plan.milestone.body)
   let milestone =
     milestones.find(({ number }) => number === recorded?.milestone?.number) ??
-    milestones.find(({ body }) => mine(body))
+    milestones.find(({ title, body }) => fingerprint(title, body) === expected)
   const listed = milestone
     ? ask('list the issues', () => host.plan.milestoneIssues(milestone?.number as number))
     : []
@@ -77,16 +81,17 @@ function hostTarget({ root, run }: Scope, env: NodeJS.ProcessEnv, mine: Mine): T
     name: url,
     public: open,
     milestone: true,
+    marks: true,
     find(slice) {
       // One that was deleted is created again, because its issues need a milestone.
       if (!slice) return milestone ? there(milestone) : { state: 'absent' }
       const known = recorded?.issues.find((item) => item.slice === slice)
       const found =
         listed.find(({ number }) => number === known?.number) ??
-        // The team can move an issue to another milestone.
+        // The team can move an issue to another milestone, or copy one together with its mark.
         (known?.number
           ? ask(`read #${known.number}`, () => host.plan.issue(known.number as number))
-          : listed.find(({ body }) => mine(body, slice)))
+          : listed.find(({ body }) => ownPart(body, run.id, slice)))
       if (found) return there(found)
       return known ? { state: 'gone', place: known } : { state: 'absent' }
     },
@@ -95,7 +100,7 @@ function hostTarget({ root, run }: Scope, env: NodeJS.ProcessEnv, mine: Mine): T
         const taken = milestones.find(({ title }) => title.trim() === text.title)
         if (taken)
           throw failed(
-            `There is already a milestone named “${text.title}” that this plan did not create: ${taken.url}`,
+            `There is already a milestone named “${text.title}” that wl has no record of: ${taken.url}`,
             'ask the person to rename that milestone, or to change the title of the PRD.',
           )
         milestone = ask('create the milestone', () => host.plan.createMilestone(text))
@@ -163,6 +168,7 @@ function fileTarget(scope: Scope, env: NodeJS.ProcessEnv, binding: Binding): Tar
     destination: { channel, source },
     name,
     milestone: false,
+    marks: false,
     find(slice) {
       const known = recorded.find((item) => item.slice === slice)
       if (!known) return { state: 'absent' }
@@ -184,12 +190,12 @@ function fileTarget(scope: Scope, env: NodeJS.ProcessEnv, binding: Binding): Tar
   }
 }
 
-export function targetOf(scope: Scope, env: NodeJS.ProcessEnv, mine: Mine): Target {
+export function targetOf(scope: Scope, env: NodeJS.ProcessEnv): Target {
   const binding = resolveBindings(scope.root, scope.store).find(
     ({ point }) => point === 'tasks.track',
   )
   // With none, the person says that no other tracker follows the slices.
   return binding && binding.channel !== 'none'
     ? fileTarget(scope, env, binding)
-    : hostTarget(scope, env, mine)
+    : hostTarget(scope, env)
 }

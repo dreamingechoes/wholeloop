@@ -86,7 +86,7 @@ function planTexts(store: string, root: string, run: RunState, spec: Spec, targe
 
 /** What has to happen with one text, given what is there now. */
 function itemOf(
-  run: RunState,
+  { run, target }: Pick<Context, 'run' | 'target'>,
   plan: PlanText,
   existing: Existing,
   refer: Refer,
@@ -106,6 +106,14 @@ function itemOf(
   if (existing.state === 'gone') return item('leave', 'it is no longer there')
   const written = fingerprint(title, text)
   if (existing.state === 'unread') return item(existing.text === written ? 'keep' : 'update')
+  if (!slice || !target.marks) {
+    // Without marks nothing tells the text of wl from an addition, so any change is an edit.
+    const now = fingerprint(existing.title, existing.body)
+    if (now === written) return item('keep')
+    return now === known?.text
+      ? item('update')
+      : item('leave', 'somebody edited its title or its text')
+  }
   const own = ownPart(existing.body, run.id, slice)
   if (!own) return item('leave', 'somebody removed the marks around the text that wl wrote')
   if (isEdited(existing.title, own))
@@ -148,7 +156,7 @@ function survey(context: Context): Item[] {
   const refer = referTo(context, (slice) => existing.get(slice) ?? { state: 'absent' })
   return context.texts.map((plan) =>
     itemOf(
-      context.run,
+      context,
       plan,
       existing.get(plan.slice) ?? { state: 'absent' },
       refer,
@@ -167,6 +175,19 @@ const digestOf = ({ target, texts }: Context) =>
     ]),
   )
 
+/** The whole body to send. An issue keeps what the team wrote around the marks. */
+function bodyOf(
+  { run, target }: Context,
+  slice: string | undefined,
+  title: string,
+  text: string,
+  existing: Existing,
+) {
+  if (!slice || !target.marks) return text
+  const own = existing.state === 'there' ? ownPart(existing.body, run.id, slice) : null
+  return own ? replaced(own, run.id, slice, title, text) : marked(run.id, slice, title, text)
+}
+
 /** Creates, updates and records the items one by one, so a failure leaves only the rest to do. */
 async function publish(
   context: Context,
@@ -181,19 +202,14 @@ async function publish(
   for (const [index, plan] of texts.entries()) {
     const before = items[index] as Item
     // Its text can name an issue that did not exist a moment ago.
-    const item = itemOf(run, plan, before.existing, refer, recordedItem(context, plan.slice))
+    const item = itemOf(context, plan, before.existing, refer, recordedItem(context, plan.slice))
     const { slice, title, text, existing } = item
     let place = existing.place
     try {
-      if (item.action === 'create')
-        place = await target.create(slice, { title, body: marked(run.id, slice, title, text) })
-      else if (item.action === 'update' && place) {
-        const own = existing.state === 'there' ? ownPart(existing.body, run.id, slice) : null
-        const body = own
-          ? replaced(own, run.id, slice, title, text)
-          : marked(run.id, slice, title, text)
+      const body = bodyOf(context, slice, title, text, existing)
+      if (item.action === 'create') place = await target.create(slice, { title, body })
+      else if (item.action === 'update' && place)
         place = await target.update(slice, { title, body }, place)
-      }
     } catch (error) {
       if (!(error instanceof CliError)) throw error
       const left = items.slice(index).filter(isPending).length
@@ -327,10 +343,10 @@ export async function publishPlan(args: string[], io: Io): Promise<number> {
   try {
     const run = initiativeNamed(store, root, slug)
     const spec = approvedPlan(store, root, run)
+    const { title, text } = milestoneText(spec)
     const target = targetOf(
-      { root, store, run },
+      { root, store, run, milestone: { title, body: text(() => null) } },
       io.env,
-      (body, slice) => ownPart(body, run.id, slice) !== null,
     )
     const context = { root, store, run, target, texts: planTexts(store, root, run, spec, target) }
     const items = survey(context)

@@ -154,6 +154,9 @@ describe.each(['github', 'gitlab'] as const)('on %s', (host) => {
     expect(
       [...milestones, ...issues].map(({ title, body }) => ({ title, body: visible(body) })),
     ).toEqual(expected)
+    // The list of milestones shows the text as it is written, so a mark would be seen there.
+    expect(milestones[0]?.body).not.toContain('<!--')
+    expect(issues.every(({ body }) => body.startsWith('<!-- wholeloop'))).toBe(true)
     expect(issues[1]?.body).toContain(`## Waits for\n- #${issues[0]?.number}`)
     expect(issues.every(({ milestone }) => milestone === milestones[0]?.number)).toBe(true)
     for (const { url } of [...milestones, ...issues]) expect(done.out).toContain(url)
@@ -339,6 +342,22 @@ it('follows a revision, and leaves alone what the team edited', async () => {
   expect(issues[3]?.body).toContain('- #11')
 })
 
+it('updates the milestone after a revision, unless somebody edited it', async () => {
+  const f = await fixture()
+  await f.published()
+  await f.revise(plan([SIGNUP, CONFIRM, DIGEST], 'Readers get each post by email.'))
+  await f.publish()
+  const revised = JSON.parse((await f.publish('--create', '--json')).out)
+  expect(revised.items[0]).toMatchObject({ action: 'update' })
+  expect(f.remote().milestones[0]?.body).toMatch(/^Readers get each post by email\./)
+  f.edit(({ milestones: [milestone] }) => {
+    if (milestone) milestone.body += '\n\nDue before the summer.'
+  })
+  await f.revise(plan([SIGNUP, CONFIRM, DIGEST], 'Readers get the best posts by email.'))
+  const { items } = JSON.parse((await f.publish('--json')).out)
+  expect(items[0]).toMatchObject({ action: 'leave', reason: expect.stringContaining('edited') })
+})
+
 it('keeps the recorded issue when somebody copies one with its mark', async () => {
   const f = await fixture()
   await f.published()
@@ -422,9 +441,9 @@ describe('through another tracker', () => {
       { url: 'https://tracker.invalid/confirm-email' },
       { url: 'https://tracker.invalid/weekly-digest' },
     ])
-    expect(readFileSync(join(files(f), 'confirm-email.md'), 'utf8')).toContain(
-      '## Waits for\n- https://tracker.invalid/signup-form',
-    )
+    const text = readFileSync(join(files(f), 'confirm-email.md'), 'utf8')
+    expect(text).toContain('## Waits for\n- https://tracker.invalid/signup-form')
+    expect(text).not.toContain('<!--')
     expect((await f.publish('--create')).out).toContain('Everything is already there.')
     expect(existsSync(join(f.bin, 'calls'))).toBe(false)
   })
@@ -458,6 +477,15 @@ describe('through another tracker', () => {
         Array(3).fill('prepared'),
       )
       expect((await f.wl(['status', NAME])).out).toContain('(prepared, not created)')
+      // What somebody completed by hand is not written over.
+      const file = join(files(f), 'signup-form.md')
+      writeFileSync(file, `${readFileSync(file, 'utf8')}\nOwner: the web team.\n`)
+      const { items } = JSON.parse((await f.publish('--json')).out)
+      expect(items.map(({ action }: { action: string }) => action)).toEqual([
+        'leave',
+        'keep',
+        'keep',
+      ])
     },
   )
 })

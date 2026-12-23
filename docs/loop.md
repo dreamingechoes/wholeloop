@@ -809,13 +809,13 @@ They go to the repository's code host, GitHub or GitLab, with the sign-in of its
 follow slices in another tracker, bind `tasks.track` as [the guide explains](extending.md#publish-slices-to-another-tracker).
 
 Each item is recorded as soon as it exists. If the connection fails, run the same command again and
-it goes on with the missing ones. Hidden marks in each text let `wl` find an item that was created
-and never recorded, so nothing is created twice.
+it goes on with the missing ones. Hidden marks in each issue let `wl` find one that was created and
+never recorded, and a milestone is found by its title and text, so nothing is created twice.
 
 After you revise and approve the PRD, publish it again. New slices get an issue and changed ones are
 updated. `wl` replaces only the text between its marks, so what the team writes around it stays, as
 do ticked criteria. When somebody edited that text or the title, the issue is left alone and named
-in the preview. Slices that left the plan are listed with their links for you to close.
+in the preview, and so is a milestone after any edit. Slices that left the plan are listed with their links for you to close.
 
 `wl plan start <slice> --in <initiative>` starts from the published issue without `--issue`, and the
 commit and the pull request say `Closes #<number>`. `wl status <initiative>` lists every link.
