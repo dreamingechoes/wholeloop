@@ -216,7 +216,12 @@ function openDb(path: string): DatabaseSync | null {
     if (!existsSync(path)) return null
     // Older runtimes must still reach doctor and its upgrade advice.
     const sqlite = process.getBuiltinModule?.('node:sqlite')
-    return sqlite ? new sqlite.DatabaseSync(path, { readOnly: true }) : null
+    if (!sqlite) return null
+    const db = new sqlite.DatabaseSync(path, { readOnly: true })
+    // Every conversation shares this file. Without a wait, one being written in another run made
+    // this one read as empty, and its cost as unknown.
+    db.exec('PRAGMA busy_timeout = 1000')
+    return db
   } catch {
     return null
   }

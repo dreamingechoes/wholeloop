@@ -18,7 +18,24 @@ if [[ -z ${WL_SMOKE_FEEDBACK:-} || ! -f $WL_SMOKE_FEEDBACK ]]; then
       if [[ -n ${WL_SMOKE_TASKS:-} && $request =~ ^[0-9]+$ && -f ${WL_SMOKE_PR:-}.items/$request.json ]]; then
         printf '%s\n' '[]'; exit 0
       fi ;;
+    pr:view)
+      record=''
+      request=${3:-}
+      if [[ -z ${WL_SMOKE_TASKS:-} ]]; then record=${WL_SMOKE_PR:-}
+      else
+        if [[ $request == https://github.com/example/fixture/pull/* ]]; then request=${request##*/}; fi
+        if [[ $request =~ ^[0-9]+$ ]]; then record=${WL_SMOKE_PR:-}.items/$request.json; fi
+      fi
+      # A request named by its branch, or one that does not exist, is left to the full fixture.
+      if [[ -n $record && -f $record ]]; then
+        content=$(<"$record")
+        printf '%s,"comments":[],"reviews":[],"reviewDecision":null}\n' "${content%\}}"; exit 0
+      fi ;;
     api:*/pulls/*/comments|api:*/pulls/*/reviews|api:*/issues/*/comments) printf '%s\n' '[[]]'; exit 0 ;;
+    api:*/deployments*)
+      if [[ -z ${WL_SMOKE_PREVIEW:-} ]]; then printf '%s\n' '[[]]'; exit 0; fi ;;
+    api:*/commits/*/check-runs|api:*/commits/*/status)
+      printf '%s\n' '[{"statuses":[],"check_runs":[]}]'; exit 0 ;;
   esac
 fi
 exec "$folder/gh-slow" "$@"

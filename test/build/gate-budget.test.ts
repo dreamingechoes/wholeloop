@@ -88,6 +88,10 @@ if (args[0] === 'vitest') {
     const warning = `The gate took ${(elapsed / 1000).toFixed(1)}s. Reduce the work in the gate.`
     if (!ci && elapsed >= 60_000) expect(text).toContain(warning)
     else expect(text).not.toContain('Reduce the work in the gate.')
+    // 59 seconds leave one. Past the limit there is nothing left, and a hosted runner has no limit.
+    if (!ci && elapsed < 60_000)
+      expect(text).toContain("\nMargin: 1.0s left before the gate's 60s limit.\nCHECK ")
+    else expect(text).not.toContain('Margin:')
     if (verdict === 'PASS') {
       expect(result.status).toBe(0)
       expect(text.split('\n').at(-1)).toMatch(/^CHECK PASS \([\d.]+s\)$/)

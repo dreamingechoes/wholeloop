@@ -11,7 +11,8 @@ export function patience(env: NodeJS.ProcessEnv, name: string, ms: number): numb
   return Number.isFinite(value) && value >= 0 ? value : ms
 }
 
-const POLL = 1000
+// Reading one small file four times a second costs nothing, and a stop is noticed at once.
+const POLL = 250
 
 // Short waits against the wall clock notice a stop request from another process and stay correct
 // after the machine sleeps, which one long timer does not.

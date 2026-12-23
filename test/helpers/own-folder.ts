@@ -1,12 +1,13 @@
 // A repository used with the person's own folder (#463): nothing of wl is in it, and the folder
 // has a space in its path, so every case also proves that a path is never split.
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join, resolve } from 'node:path'
+import { firstPush } from '../../measure/smoke/origin.js'
 import { run } from '../../src/cli/run.js'
 import { withLocationEnv } from '../../src/state/location.js'
 import { fakeGh, SLUG, SPEC, titleTests } from './flow.js'
 import { isolatedClientEnv, memoryIo } from './io.js'
-import { run as sh, tempDir, tempRepo } from './temp.js'
+import { tempDir, tempRepo } from './temp.js'
 
 export const FIXED = "module.exports = (value) => value.trim().replace(/ +/g, ' ')\n"
 export const COLLAPSE = "test('collapses spaces', () => assert.equal(title('a  b'), 'a b'))"
@@ -31,10 +32,7 @@ export function contents(root: string): Record<string, string> {
 
 export function withOrigin(repo: string): string {
   const remote = join(tempDir('wl-remote-'), 'origin.git')
-  mkdirSync(remote)
-  sh(remote, 'git', ['init', '--quiet', '--template=', '--bare', '--initial-branch=main'])
-  sh(repo, 'git', ['remote', 'add', 'origin', remote])
-  sh(repo, 'git', ['push', '--quiet', 'origin', 'main'])
+  firstPush(repo, remote)
   return remote
 }
 

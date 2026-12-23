@@ -1,5 +1,7 @@
 // Format-specific OpenCode behaviour the shared suite cannot express: both SQLite generations
 // it writes, path overrides, and JSONC rule detection (the generic fixtures cover v2 paths).
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -56,6 +58,35 @@ const context = (h: ReturnType<typeof home>, env: Record<string, string> = {}) =
   home: h.home,
   root: h.repo,
   env: { ...env },
+})
+
+it('waits for another conversation that is being written, and still measures this one', async () => {
+  const h = home()
+  const path = join(h.home, '.local', 'share', 'opencode', 'opencode.db')
+  database(
+    path,
+    `CREATE TABLE session_v2 (id TEXT PRIMARY KEY, parent_id TEXT, directory TEXT);
+CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT, type TEXT, seq INTEGER, time_created INTEGER, data TEXT);
+INSERT INTO session_v2 VALUES ('ses_1', NULL, '/work');
+INSERT INTO session_message VALUES ('m1', 'ses_1', 'assistant', 0, ${at(3)}, '{"tokens":{"input":5,"output":4}}');`,
+  )
+  // Another process holds the lock, because a wait in this one would also stop its release.
+  const writer = spawn(
+    process.execPath,
+    [
+      '-e',
+      `const db = new (require('node:sqlite').DatabaseSync)(process.argv[1])
+db.exec('BEGIN EXCLUSIVE')
+console.log('locked')
+setTimeout(() => db.exec('COMMIT'), 150)`,
+      path,
+    ],
+    { stdio: ['ignore', 'pipe', 'inherit'] },
+  )
+  const ended = once(writer, 'exit')
+  await once(writer.stdout, 'data')
+  expect(opencode.readSession?.('ses_1', context(h))).toMatchObject([{ usage: { output: 4 } }])
+  await ended
 })
 
 describe('opencode paths', () => {

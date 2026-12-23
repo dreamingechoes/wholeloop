@@ -2,10 +2,11 @@
 import { readFileSync } from 'node:fs'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { LOGIN, writeExecutable } from '../../measure/smoke/executable.js'
+import { firstPush } from '../../measure/smoke/origin.js'
 import { run } from '../../src/cli/run.js'
 import { fakeGh, SPEC, titleTests } from '../helpers/flow.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
-import { run as git, repeatFixture, tempDir, tempRepo, WITHOUT_TRIAL } from '../helpers/temp.js'
+import { repeatFixture, tempDir, tempRepo, WITHOUT_TRIAL } from '../helpers/temp.js'
 
 export const slug = 'trim-task-titles'
 export const idea = ['run', '--idea', 'Trim task titles', '--type', 'fix']
@@ -25,9 +26,7 @@ function prepareFixture(approvals = 'spec') {
     'titles.test.js': titleTests(),
   })
   const remote = tempDir()
-  git(remote, 'git', ['init', '--quiet', '--bare', '--initial-branch=main'])
-  git(root, 'git', ['remote', 'add', 'origin', remote])
-  git(root, 'git', ['push', '--quiet', '-u', 'origin', 'main'])
+  firstPush(root, remote)
   const store = tempDir()
   const gh = fakeGh()
   const dir = tempDir()
@@ -40,6 +39,8 @@ function prepareFixture(approvals = 'spec') {
     wl,
     `#!/usr/bin/env node
 process.argv[1] = ${JSON.stringify(cli)}
+if (process.env.WL_TEST_REPO_SEEDS)
+  require('node:module').enableCompileCache(process.env.WL_TEST_REPO_SEEDS + '/compiled')
 import(require('node:url').pathToFileURL(${JSON.stringify(cli)}).href).catch(error => { console.error(error); process.exitCode = 4 })
 `,
   )
@@ -51,6 +52,7 @@ import(require('node:url').pathToFileURL(${JSON.stringify(cli)}).href).catch(err
       PATH: [dir, gh.bin, env.PATH].join(delimiter),
       OPENCODE_DB: join(dir, 'records.db'),
       WL_TEST_RUN_LOG: log,
+      WL_TEST_CLI: cli,
       WL_TEST_RUN_SPEC: SPEC,
       ...extra,
     }
