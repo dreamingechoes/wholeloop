@@ -34,3 +34,21 @@ export function relevantLines(output: string, max = 20): string[] {
   if (picked.length) return picked.slice(0, max)
   return lines.filter((line) => line.trim() && !DECORATION.test(line)).slice(-max)
 }
+
+const SOURCE = /[\w@./-]*[\w-]\.(?:[cm]?[jt]sx?|vue|svelte|py|rb|go|rs|java|kt|swift)\b/
+const ERROR = /\b\w*Error\b|\berror(?: TS\d+)?:|\bcannot\b/i
+
+/** The file that failed and the first line of its error, for a message of one line. */
+export function failureCause(output: string): string {
+  // What passed says nothing about the failure, and it names files too.
+  const lines = output
+    .replace(ANSI, '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !/^[✔✓]|^ok\b|\bPASSED\b/.test(line) && !NOISE.test(line))
+  const error = lines.find((line) => ERROR.test(line))
+  const file = lines.map((line) => SOURCE.exec(line)?.[0]).find(Boolean)
+  // The checkout of a trial is gone when somebody reads this.
+  const named = file?.replace(/^.*wl-sensitivity-\w+\/base\//, '')
+  return [named, error?.slice(0, 160)].filter(Boolean).join(', ')
+}

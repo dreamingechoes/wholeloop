@@ -512,7 +512,10 @@ feature needs; one that passes on both is `kept`. A test named in the base test 
 both is `insensitive`. With `test-sensitivity` set to `required`, an insensitive test fails
 its criterion, and a fix or feature with test-backed criteria needs at least one sensitive
 test. A kept guard remains verified even when the spec lacks sensitive proof. A failed base
-check explained by a sensitive test leaves the other named results readable. With
+check explained by a sensitive test leaves the other named results readable. A test file that cannot
+even be loaded on the base, because it uses a module that the change adds, is proof too: `wl` runs the
+check once more without that file, and accepts it when the check then passes. Otherwise it names the
+file that fails there and its error. With
 `reported` the build can commit and names the insensitive test. `off` skips the
 trial. Other work types, such as a refactor, also skip the trial. A missing or ambiguous test
 file, unreadable check output or a base failure unrelated to the test is reported as not tried.

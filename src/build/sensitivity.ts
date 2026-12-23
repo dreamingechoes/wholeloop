@@ -1,10 +1,11 @@
 // A passing test or app command is evidence for a fix or feature only if it needs the production
 // change.
-import { isAbsolute, relative } from 'node:path'
+import { basename, isAbsolute, relative } from 'node:path'
 import { readConfig, testPaths, testSensitivity } from '../check/config.js'
 import { type CheckOutcome, type CheckReport, checkPassed, type RunOptions } from '../check/run.js'
+import { failureCause } from '../check/summary.js'
 import { matchesTestPath } from '../check/test-paths.js'
-import { findTest, testResults } from '../check/tests.js'
+import { findTest, lastPart, testResults } from '../check/tests.js'
 import type { Value } from '../contracts/schema.js'
 import type { appSensitivityResult, sensitivityResult } from '../contracts/shared.js'
 import { criterionLines, parseCriterion } from '../plan/criteria.js'
@@ -22,6 +23,7 @@ import {
 } from './criteria.js'
 import {
   changedTestFiles,
+  fileAt,
   filesNamingTest,
   onBase,
   type TrialResult,
@@ -40,7 +42,7 @@ const skipped = (test: string, reason: string, check?: CheckOutcome): Proof => (
 
 // A reporter may include a file path; otherwise only a unique test-name occurrence among
 // configured test files can identify which test file ran. Ambiguous names prove nothing here.
-function testFileProblem(
+function testFile(
   root: string,
   work: string,
   tree: string,
@@ -49,7 +51,7 @@ function testFileProblem(
   existing: boolean,
   check: CheckOutcome,
   name: string,
-): string | null {
+): { file: string } | { problem: string } {
   const reported = [...testResults(check.output ?? '').keys()].flatMap((full) => {
     const parts = full.split(/\s+[>›]\s+|::/)
     if (parts.length < 2 || (full !== name && parts.at(-1)?.trim() !== name)) return []
@@ -61,9 +63,91 @@ function testFileProblem(
     ? reported
     : filesNamingTest(root, tree, name).filter((path) => matchesTestPath(path, patterns))
   const unique = [...new Set(files)]
-  if (!unique.length) return 'no configured test file names this test'
-  if (unique.length > 1) return 'the test name is ambiguous among configured test files'
-  return existing || changed.includes(unique[0] ?? '') ? null : 'the named test file did not change'
+  const [file, another] = unique
+  if (!file) return { problem: 'no configured test file names this test' }
+  if (another) return { problem: 'the test name is ambiguous among configured test files' }
+  return existing || changed.includes(file)
+    ? { file }
+    : { problem: 'the named test file did not change' }
+}
+
+const anotherReason = (outcome: CheckOutcome) => {
+  const cause = failureCause(outcome.output ?? '')
+  return `the base check failed for another reason${cause ? `: ${cause}` : ''}`
+}
+
+interface TriedTest {
+  name: string
+  /** The base names it already, so it cannot be what the change adds. */
+  existing: boolean
+  file: string
+}
+
+/**
+ * Whether the check failed without a word about this test, as when its file cannot be loaded. A
+ * runner that stops at the first failure is silent about the rest of the file too, but it names the
+ * test that failed.
+ */
+function silentFailure(root: string, tree: string, trial: TrialResult, test: TriedTest): boolean {
+  if (test.existing || 'reason' in trial) return false
+  const { outcome } = trial
+  const results = testResults(outcome.output ?? '')
+  if (outcome.timedOut || checkPassed(outcome) || !results.size || findTest(results, test.name))
+    return false
+  const source = fileAt(root, tree, test.file)
+  return ![...results].some(([full, status]) => {
+    const name = lastPart(full)
+    return status === 'failed' && !name.endsWith(basename(test.file)) && source.includes(name)
+  })
+}
+
+/**
+ * A file that cannot be loaded without the change proves that its tests need it (#494), once it is
+ * known that this file is the cause: the base passes with every other changed test file. Reading the
+ * error instead would need a list of what every language and runner says.
+ */
+async function unloadedProofs(
+  tests: TriedTest[],
+  sensitive: Set<string>,
+  changed: string[],
+  check: CheckOutcome,
+  silent: (trial: TrialResult, test: TriedTest) => boolean,
+  attempt: (files: string[]) => Promise<TrialResult>,
+): Promise<Map<string, Proof>> {
+  const files = new Set(tests.map(({ file }) => file))
+  const others = changed.filter((path) => !files.has(path) && !sensitive.has(path))
+  const without = await attempt(others)
+  const proofs = new Map<string, Proof>()
+  if ('reason' in without || !checkPassed(without.outcome)) {
+    const reason =
+      'reason' in without
+        ? without.reason
+        : without.outcome.timedOut
+          ? 'the base check timed out'
+          : anotherReason(without.outcome)
+    for (const { name } of tests) proofs.set(name, skipped(name, reason, check))
+    return proofs
+  }
+  for (const file of files) {
+    // With one file the first trial already showed that it fails. Several are told apart one by one.
+    const alone = files.size + sensitive.size > 1 ? await attempt([...others, file]) : undefined
+    for (const test of tests.filter((test) => test.file === file)) {
+      const { name } = test
+      proofs.set(
+        name,
+        !alone || silent(alone, test)
+          ? {
+              test: name,
+              check: check.name,
+              change: 'passed',
+              base: 'not reported',
+              status: 'sensitive',
+            }
+          : proofFromTrial(name, check, alone, false, false),
+      )
+    }
+  }
+  return proofs
 }
 
 function proofFromTrial(
@@ -87,7 +171,7 @@ function proofFromTrial(
   }
   if (base === 'failed') return { ...common, status: 'sensitive' }
   if (!checkPassed(outcome) && !explained)
-    return { ...common, status: 'not tried', reason: 'the base check failed for another reason' }
+    return { ...common, status: 'not tried', reason: anotherReason(outcome) }
   if (base === 'passed') return { ...common, status: existing ? 'kept' : 'insensitive' }
   if (!base)
     return {
@@ -104,6 +188,7 @@ export function sensitivityEvidence(proof: Proof): string {
   if (proof.status === 'kept') return `${test} passes with and without the change`
   if (proof.status === 'insensitive')
     return `${test} passes without the change; exercise what changed`
+  if (proof.base === 'not reported') return `${test} cannot load without the change, passes with it`
   return `${test} ${proof.base === 'failed' ? 'fails' : 'does not pass'} without the change, passes with it`
 }
 
@@ -216,7 +301,7 @@ export async function verifySensitivity(
     }
   }
   const proofs = new Map<string, Proof>()
-  const groups = new Map<CheckOutcome, { name: string; existing: boolean }[]>()
+  const groups = new Map<CheckOutcome, TriedTest[]>()
   for (const name of new Set(testsByCriterion.flat())) {
     const check = report.checks.find(
       (check) => findTest(testResults(check.output ?? ''), name) === 'passed',
@@ -228,13 +313,13 @@ export async function verifySensitivity(
         const existing = filesNamingTest(root, base, name).some((path) =>
           matchesTestPath(path, patterns),
         )
-        const problem = testFileProblem(root, work, tree, patterns, changed, existing, check, name)
-        if (problem) {
-          proofs.set(name, skipped(name, problem, check))
+        const found = testFile(root, work, tree, patterns, changed, existing, check, name)
+        if ('problem' in found) {
+          proofs.set(name, skipped(name, found.problem, check))
           continue
         }
         const group = groups.get(check) ?? []
-        group.push({ name, existing })
+        group.push({ name, existing, file: found.file })
         groups.set(check, group)
       } catch {
         proofs.set(name, skipped(name, 'the test source file could not be read', check))
@@ -262,7 +347,8 @@ export async function verifySensitivity(
   }
   if (base) {
     for (const [check, tests] of groups) {
-      const trial = await trialOnBase(root, base, tree, changed, check, options)
+      const attempt = (files: string[]) => trialOnBase(root, base, tree, files, check, options)
+      const trial = await attempt(changed)
       // A runner can fail because one criterion test needs the change while still giving
       // reliable results for the guards in the same execution.
       const explained =
@@ -272,6 +358,13 @@ export async function verifySensitivity(
         )
       for (const { name, existing } of tests)
         proofs.set(name, proofFromTrial(name, check, trial, existing, explained))
+      const silent = (trial: TrialResult, test: TriedTest) => silentFailure(root, tree, trial, test)
+      const unloaded = tests.filter((test) => silent(trial, test))
+      if (!unloaded.length) continue
+      const sensitive = tests.filter(({ name }) => proofs.get(name)?.status === 'sensitive')
+      const files = new Set(sensitive.map(({ file }) => file))
+      const found = await unloadedProofs(unloaded, files, changed, check, silent, attempt)
+      for (const [name, proof] of found) proofs.set(name, proof)
     }
   }
   const results: CriterionResult[] = []
