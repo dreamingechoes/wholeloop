@@ -11,6 +11,7 @@ import {
   projectRunner,
   runProjectCommand,
 } from '../integrations/project-runner.js'
+import { untilCleaned } from '../shared/interrupt.js'
 
 export function changedTestFiles(root: string, base: string, tree: string): string[] {
   return execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', base, tree], {
@@ -76,75 +77,77 @@ export async function onBase<T>(
   use: (checkout: string, env: NodeJS.ProcessEnv) => Promise<T>,
 ): Promise<T | { reason: string }> {
   const project = options.project ?? projectRunner(options.cwd, options.env)
-  const folder = mkdtempSync(join(tmpdir(), 'wl-sensitivity-'))
-  const checkout = join(folder, 'base')
-  const env = { ...independentEnv(options.env), PWD: checkout, INIT_CWD: checkout }
-  const gitEnv = independentEnv(process.env)
-  const worktree = (args: string[]) =>
-    execFileSync('git', ['-c', 'core.hooksPath=/dev/null', 'worktree', ...args], {
-      cwd: root,
-      env: gitEnv,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-  let added = false
-  try {
-    worktree(['add', '--quiet', '--detach', checkout, base])
-    added = true
-    if (files.length) {
-      // Literal pathspecs are needed even for files whose names contain glob characters.
-      const patch = execFileSync(
-        'git',
-        [
-          '--literal-pathspecs',
-          'diff',
-          '--binary',
-          '--no-ext-diff',
-          '--no-renames',
-          base,
-          tree,
-          '--',
-          ...files,
-        ],
-        {
-          cwd: root,
-          env: gitEnv,
-          maxBuffer: 64 * 1024 * 1024,
-          stdio: ['ignore', 'pipe', 'pipe'],
-        },
-      )
-      execFileSync('git', ['apply', '--index', '--binary', '-'], {
-        cwd: checkout,
+  return untilCleaned(async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'wl-sensitivity-'))
+    const checkout = join(folder, 'base')
+    const env = { ...independentEnv(options.env), PWD: checkout, INIT_CWD: checkout }
+    const gitEnv = independentEnv(process.env)
+    const worktree = (args: string[]) =>
+      execFileSync('git', ['-c', 'core.hooksPath=/dev/null', 'worktree', ...args], {
+        cwd: root,
         env: gitEnv,
-        input: patch,
-        stdio: ['pipe', 'pipe', 'pipe'],
+        stdio: ['ignore', 'pipe', 'pipe'],
       })
-    }
-    // Install only what the base declares. Linking dependencies or ignored files from the build
-    // would let the trial depend on the very change it is meant to remove.
-    const setup = setupCommand(readConfig(checkout), (file) => existsSync(join(checkout, file)))
-    if (setup) {
-      const prepared = await runProjectCommand(
-        setup.command,
-        {
+    let added = false
+    try {
+      worktree(['add', '--quiet', '--detach', checkout, base])
+      added = true
+      if (files.length) {
+        // Literal pathspecs are needed even for files whose names contain glob characters.
+        const patch = execFileSync(
+          'git',
+          [
+            '--literal-pathspecs',
+            'diff',
+            '--binary',
+            '--no-ext-diff',
+            '--no-renames',
+            base,
+            tree,
+            '--',
+            ...files,
+          ],
+          {
+            cwd: root,
+            env: gitEnv,
+            maxBuffer: 64 * 1024 * 1024,
+            stdio: ['ignore', 'pipe', 'pipe'],
+          },
+        )
+        execFileSync('git', ['apply', '--index', '--binary', '-'], {
           cwd: checkout,
-          env,
-          timeoutMs: options.timeoutMs,
-        },
-        project,
-      )
-      if (prepared.exitCode !== 0 || prepared.timedOut)
-        return { reason: `base setup did not pass: ${setup.command}` }
+          env: gitEnv,
+          input: patch,
+          stdio: ['pipe', 'pipe', 'pipe'],
+        })
+      }
+      // Install only what the base declares. Linking dependencies or ignored files from the build
+      // would let the trial depend on the very change it is meant to remove.
+      const setup = setupCommand(readConfig(checkout), (file) => existsSync(join(checkout, file)))
+      if (setup) {
+        const prepared = await runProjectCommand(
+          setup.command,
+          {
+            cwd: checkout,
+            env,
+            timeoutMs: options.timeoutMs,
+          },
+          project,
+        )
+        if (prepared.exitCode !== 0 || prepared.timedOut)
+          return { reason: `base setup did not pass: ${setup.command}` }
+      }
+      return await use(checkout, env)
+    } catch (error) {
+      if (error instanceof ProjectEnvironmentError) throw error
+      return {
+        reason: `the base trial could not run: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`,
+      }
+    } finally {
+      if (added) worktree(['remove', '--force', checkout])
+      rmSync(folder, { recursive: true, force: true })
     }
-    return await use(checkout, env)
-  } catch (error) {
-    if (error instanceof ProjectEnvironmentError) throw error
-    return {
-      reason: `the base trial could not run: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`,
-    }
-  } finally {
-    if (added) worktree(['remove', '--force', checkout])
-    rmSync(folder, { recursive: true, force: true })
-  }
+  })
 }
 
 export async function trialOnBase(

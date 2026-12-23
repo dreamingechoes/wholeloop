@@ -10,7 +10,14 @@ export const withoutColour = (text: string) => text.replace(COLOUR, '')
 /** Runs a shell command in a terminal of that width. `seen` gets all the output, as it grows. */
 export function inTerminal(
   command: string,
-  options: { columns: number; cwd: string; env: NodeJS.ProcessEnv; seen?(output: string): void },
+  options: {
+    columns: number
+    cwd: string
+    env: NodeJS.ProcessEnv
+    seen?(output: string): void
+    /** Closes the terminal at once, as when its window is closed. */
+    signal?: AbortSignal
+  },
 ): Promise<{ code: number | null; output: string }> {
   const line = `stty cols ${options.columns}; ${command}`
   const args =
@@ -22,6 +29,7 @@ export function inTerminal(
       cwd: options.cwd,
       env: options.env,
       stdio: ['ignore', 'pipe', 'inherit'],
+      ...(options.signal ? { signal: options.signal, killSignal: 'SIGKILL' } : {}),
     })
     let output = ''
     child.stdout.setEncoding('utf8').on('data', (text: string) => {

@@ -1003,6 +1003,11 @@ those edits with its other changes. `wl check` warns when checks from the main c
 missing. Run `wl config copy-checks` from the worktree or `wl config copy-checks --for <slug>`
 from the main checkout to bring in the missing names and keep the worktree's own commands.
 
+Ctrl-C ends the check that is running, with every process it started, and removes what `wl` prepared
+to try a test without the change. The same happens with any other command that `wl` runs, and when the
+terminal is closed. An interrupted check spends no attempt. If a check takes too long to leave, press
+Ctrl-C again to end it at once.
+
 A dependency needs only the manifest edit. The next `wl build start` or `wl check` for that
 worktree reruns setup when its dependency files change, before a check attempt. Detected setup
 refreshes the lockfile after a manifest-only dependency edit. Commit the resulting lockfile with

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type Config, readConfig } from '../check/config.js'
 import { CliError, EXIT } from '../cli/errors.js'
+import { untilCleaned } from '../shared/interrupt.js'
 import { type CommandOptions, runCommand } from '../shared/process.js'
 import { storeRoot } from '../state/location.js'
 import { readUserConfig } from '../state/store.js'
@@ -63,37 +64,40 @@ export async function runProjectCommand(
   options: CommandOptions,
   runner: ProjectRunner,
 ) {
-  if (!runner.source) return runCommand(command, options)
-  const folder = mkdtempSync(join(tmpdir(), 'wl-project-runner-'))
-  const failure = join(folder, 'error')
-  try {
-    const result = await runCommand(runner.source, {
-      ...options,
-      // A detached trial must use the selected wrapper even if its script differs on the base.
-      cwd: runner.directory ?? options.cwd,
-      env: {
-        ...options.env,
-        WHOLELOOP_COMMAND: command,
-        WHOLELOOP_WORKTREE: realpathSync(options.cwd),
-        WHOLELOOP_WRAPPER_ERROR: failure,
-      },
-    })
-    if (existsSync(failure)) {
-      const reason =
-        readFileSync(failure, 'utf8').trim() || 'The wrapper could not start the environment.'
-      throw new ProjectEnvironmentError(
-        [
-          `Project environment unavailable (${runner.location}): ${reason}`,
-          result.output.trimEnd().split('\n').slice(-20).join('\n'),
-        ]
-          .filter(Boolean)
-          .join('\n'),
-        EXIT.refused,
-        'ask the person to fix the run.project environment, then run the command again.',
-      )
+  const { source } = runner
+  if (!source) return runCommand(command, options)
+  return untilCleaned(async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'wl-project-runner-'))
+    const failure = join(folder, 'error')
+    try {
+      const result = await runCommand(source, {
+        ...options,
+        // A detached trial must use the selected wrapper even if its script differs on the base.
+        cwd: runner.directory ?? options.cwd,
+        env: {
+          ...options.env,
+          WHOLELOOP_COMMAND: command,
+          WHOLELOOP_WORKTREE: realpathSync(options.cwd),
+          WHOLELOOP_WRAPPER_ERROR: failure,
+        },
+      })
+      if (existsSync(failure)) {
+        const reason =
+          readFileSync(failure, 'utf8').trim() || 'The wrapper could not start the environment.'
+        throw new ProjectEnvironmentError(
+          [
+            `Project environment unavailable (${runner.location}): ${reason}`,
+            result.output.trimEnd().split('\n').slice(-20).join('\n'),
+          ]
+            .filter(Boolean)
+            .join('\n'),
+          EXIT.refused,
+          'ask the person to fix the run.project environment, then run the command again.',
+        )
+      }
+      return result
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
     }
-    return result
-  } finally {
-    rmSync(folder, { recursive: true, force: true })
-  }
+  })
 }

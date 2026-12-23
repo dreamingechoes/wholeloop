@@ -1,6 +1,7 @@
 // The line that says what a slow command is doing (#488). It goes to the error output of a person's
 // own terminal, and nothing of it is left when the command ends, fails or is interrupted.
 import type { Clock } from '../shared/clock.js'
+import { clearBeforeLeaving } from '../shared/interrupt.js'
 import { styled } from './look.js'
 import type { Live, Step } from './progress.js'
 
@@ -9,7 +10,6 @@ const EVERY = 500
 /** What ended before is context. More of it would push the text of the person away. */
 const KEPT = 8
 const WIDE = 24
-const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const
 
 const timeOf = (ms: number) => {
   const seconds = Math.floor(ms / 1000)
@@ -36,6 +36,7 @@ export class LiveLines implements Live {
   private readonly ended: { name: string; ok: boolean; time: string }[] = []
   private timer: NodeJS.Timeout | undefined
   private height = 0
+  private forget = () => {}
   private readonly draw: (text: string) => void
   private readonly columns: () => number
   private readonly clock: Pick<Clock, 'now'>
@@ -79,7 +80,7 @@ export class LiveLines implements Live {
     this.timer = undefined
     this.clear()
     process.removeListener('exit', this.leave)
-    for (const signal of SIGNALS) process.removeListener(signal, this.interrupted)
+    this.forget()
   }
 
   render(): void {
@@ -122,15 +123,8 @@ export class LiveLines implements Live {
     // Drawing never keeps a command alive.
     this.timer.unref()
     process.on('exit', this.leave)
-    // First, because a listener that runs once is already gone from the count when the next is called.
-    for (const signal of SIGNALS) process.prependListener(signal, this.interrupted)
+    this.forget = clearBeforeLeaving(() => this.stop())
   }
 
   private readonly leave = () => this.clear()
-
-  private readonly interrupted = (signal: NodeJS.Signals) => {
-    this.stop()
-    // Without this listener the signal would have ended wl, unless the command handles it.
-    if (!process.listenerCount(signal)) process.kill(process.pid, signal)
-  }
 }
