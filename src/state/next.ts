@@ -128,8 +128,10 @@ function forSession(
   action: NextAction,
   change: string,
 ): NextAction {
-  // What a scope waits for comes days after the session that approved it, and holds no checkout.
-  const other = run.scopeOf ? undefined : IN_ANOTHER[run.phase]
+  // What an initiative waits for after its approval can come days later, and holds no checkout. The
+  // sessions of its slices do, and each slice has a run of its own.
+  const free = run.kind === 'initiative' && run.phase !== 'planning'
+  const other = free ? undefined : IN_ANOTHER[run.phase]
   if (!other || !heldElsewhere(run, current)) return action
   return { ...action, text: other(run, change), ready: false, otherSession: true }
 }

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { nextLine } from '../../src/release/command.js'
+import { startingRollout } from '../../src/rollout/state.js'
 import type { RunEvent } from '../../src/state/events.js'
 import { formatNext, nextAction, nextPayload } from '../../src/state/next.js'
 import { projectRun, type RunState } from '../../src/state/project.js'
@@ -342,6 +343,72 @@ describe('work held by another session (#168)', () => {
           ? 'wl plan approve trim-names'
           : '/wl-build trim-names',
     )
+  })
+
+  // Its release is not work that a session holds, so every one of them can offer it (#454).
+  const rollout = (due: 'observe' | 'decide' | 'complete') =>
+    ({ ...startingRollout('flag.newsletter'), due }) as RunState['rollout']
+  const checkpoints = (ready: boolean) =>
+    ({
+      days: [7],
+      history: [],
+      next: { day: 7, due: '2026-12-15T10:00:00.000Z', ready },
+    }) as unknown as RunState['checkpoints']
+  const PLAN = 'wl plan approve launch-newsletter'
+  it.each<[string, Partial<RunState>, string | null, string, boolean]>([
+    [
+      'its first exposure',
+      { rollout: rollout('observe') },
+      'launch-newsletter rollout: flag.newsletter at unavailable, read exposure.',
+      '/wl-rollout launch-newsletter',
+      true,
+    ],
+    [
+      'a decision on its rollout',
+      { rollout: rollout('decide') },
+      'launch-newsletter rollout: flag.newsletter at unavailable, widen, hold or roll back.',
+      '/wl-rollout launch-newsletter',
+      false,
+    ],
+    [
+      'a due checkpoint and the decision on it',
+      { rollout: rollout('complete'), checkpoints: checkpoints(true) },
+      'launch-newsletter: Checkpoint D+7 is due 2026-12-15.',
+      '/wl-learn launch-newsletter',
+      true,
+    ],
+    [
+      'the decision on a scope',
+      { scopeOf: { run: 'reader-news-id', slug: 'reader-news' } },
+      "launch-newsletter is released, and waits for the person's decision.",
+      '/wl-learn launch-newsletter',
+      false,
+    ],
+    ['its PRD', { phase: 'planning', slices: null }, null, PLAN, false],
+  ])('an initiative that waits for %s', (_, extra, text, command, follow) => {
+    const seen = (current: typeof HERE | null) => {
+      const initiative = newsletter({ lastSession: THERE, ...extra })
+      const parent = extra.scopeOf ? { partOf: extra.scopeOf } : {}
+      const slices = ['signup-form', 'confirm-email'].map((slug) =>
+        slice(slug, 'learned', { merge: MERGE, ...parent } as Partial<RunState>),
+      )
+      return nextAction([initiative, ...slices], () => false, current)
+    }
+    const [approver, other, terminal] = [seen(THERE), seen(HERE), seen(null)]
+    expect(approver.action.command).toBe(command)
+    expect(terminal.action).toEqual(approver.action)
+    if (text === null) {
+      expect(other.action).toMatchObject({
+        text: 'launch-newsletter is being planned in another session.',
+        command,
+        otherSession: true,
+        ready: false,
+      })
+      return
+    }
+    expect(approver.action).toMatchObject({ text, ready: follow })
+    expect(other.action).toEqual(approver.action)
+    expect(other.elsewhere).toEqual([])
   })
 
   it('says so in --json', () => {

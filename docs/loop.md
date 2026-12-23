@@ -202,8 +202,9 @@ for the current session, or for the only client installed when you run them from
    through those levels first for work this session can do. Work whose latest step ran in another
    recognised session appears with its command under `In other sessions:`, including pending
    decisions. If every action is held elsewhere, it leads with the first of those actions. The
-   person can still choose its command; `Follow it now.` only applies to this session's work. An
-   initiative whose slices are all merged or dropped shows as `done` in `wl status`.
+   person can still choose its command; `Follow it now.` only applies to this session's work. The
+   rollout, checkpoints and decision of an approved initiative belong to no session, so every one
+   offers them. An initiative whose slices are all merged or dropped shows as `done` in `wl status`.
 
    `wl status` answers what needs you. It groups the work of the repository: waiting for your answer
    or decision, stopped by a refusal, a limit or an error, working now, ready for you to review, and
