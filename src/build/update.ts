@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { CliError, EXIT } from '../cli/errors.js'
-import { currentBranch, defaultBranch, fetchBranch, git } from '../shared/git.js'
+import { currentBranch, defaultBranch, fetchBranch, git, mergeHead } from '../shared/git.js'
 import type { RunState } from '../state/project.js'
 import { workingTree } from './tree.js'
 
@@ -18,14 +18,7 @@ export interface Update {
 }
 
 /** Whether a merge is in progress in the work folder. */
-export function merging(work: string): boolean {
-  try {
-    git(work, ['rev-parse', '--quiet', '--verify', 'MERGE_HEAD'])
-    return true
-  } catch {
-    return false
-  }
-}
+export const merging = (work: string): boolean => mergeHead(work) !== null
 
 /** Merges the base into the build's work folder, leaving the merge uncommitted. */
 export function mergeBase(root: string, work: string, run: RunState): Update {

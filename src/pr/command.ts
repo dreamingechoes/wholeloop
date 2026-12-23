@@ -101,6 +101,8 @@ function buildBody(
   const build = { ...run, commit: head }
   const subject = (sha: string) => git(root, ['log', '-1', '--format=%s', sha])
   const spec = parseSpec(specText)
+  const from = `${first}^`
+  const { files } = treeChanges(root, from, head)
   const body = pullRequestBody({
     spec,
     specText,
@@ -108,9 +110,9 @@ function buildBody(
     trackerReference: trackerReference(root, env, run.tracker),
     beforeChange,
     launch,
-    files: treeChanges(root, `${first}^`, head).files,
+    files,
     others: otherCommits(root, build, head),
-    attention: attentionBetween(root, `${first}^`, head, specText),
+    attention: attentionBetween(root, { from, to: head, files }, specText),
     setup: setupCommits(root, run.setupCommits, head),
     shared: run.setupCommits.flatMap((sha) =>
       sharedSettings(root, run, sha, listRuns(store, { repo: root })),

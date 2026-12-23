@@ -1,7 +1,8 @@
 // A build about to start, whose client is refused the commands a case names.
 import { readFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { SPEC } from '../helpers/flow.js'
-import { run } from '../helpers/temp.js'
+import { repeatFixture, run } from '../helpers/temp.js'
 import { fixture, idea } from './headless-fixture.js'
 
 export const refused = (...commands: string[]) => ({ WL_TEST_RUN_LOOKS: JSON.stringify(commands) })
@@ -19,8 +20,8 @@ export async function startsWith(f: Awaited<ReturnType<typeof fixture>>, app: st
   run(f.root, 'git', ['push', '--quiet', 'origin', 'main'])
 }
 
-/** A run with its spec approved, so the next turn is the first of its build. */
-export async function approved(spec = SPEC, app?: string) {
+const seeds = new Map<string, () => Promise<Awaited<ReturnType<typeof prepare>>>>()
+async function prepare(spec: string, app?: string) {
   const f = await fixture()
   if (app) await startsWith(f, app)
   await f.invoke(grant('planned'))
@@ -28,4 +29,21 @@ export async function approved(spec = SPEC, app?: string) {
   await f.invoke(['run', slug, '--reply', 'I approve the spec as written.'])
   await f.invoke(grant('built'))
   return { ...f, slug, build: (env: NodeJS.ProcessEnv) => f.invoke(['run', slug], env) }
+}
+
+/**
+ * A run with its spec approved, so the next turn is the first of its build. The plan is written once
+ * for each spec and app: what the client does before the build is not what these cases are about.
+ */
+export function approved(spec = SPEC, app?: string) {
+  const key = JSON.stringify([spec, app])
+  let seed = seeds.get(key)
+  if (!seed) {
+    seed = repeatFixture(
+      () => prepare(spec, app),
+      ({ root, remote, store, log, gh }) => [root, remote, store, dirname(log), gh.bin],
+    )
+    seeds.set(key, seed)
+  }
+  return seed()
 }

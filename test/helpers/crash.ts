@@ -5,6 +5,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { writeExecutable } from '../../measure/smoke/executable.js'
 import { processStart } from '../../src/shared/processes.js'
+import type { RunEvent } from '../../src/state/events.js'
+import { listRuns } from '../../src/state/runs.js'
 
 export const alive = (pid: number) => {
   try {
@@ -64,6 +66,25 @@ exec "$WL_TEST_RUN_WL" "$@"
   )
 }
 
+/**
+ * Whether the controller has recorded the conversation of every turn in progress. The client names it
+ * before it hangs, but on a busy machine the controller can read that line much later, and a kill in
+ * between leaves a turn that nothing can measure.
+ */
+const heard = (store: string) => {
+  const events = new Map<string, RunEvent[]>()
+  listRuns(store, { events })
+  return [...events.values()].every((all) => {
+    const open = all.slice(all.map(({ type }) => type).lastIndexOf('headless.turn-started'))
+    const [first] = open
+    return (
+      first?.type !== 'headless.turn-started' ||
+      first.reserved.tokens === 0 ||
+      open.some(({ type }) => type === 'headless.conversation' || type === 'headless.turn')
+    )
+  })
+}
+
 /** Start a controller, wait until its client or its own command hangs in the named step and kill only the controller. */
 export async function crashDuring(
   step: string,
@@ -78,6 +99,7 @@ export async function crashDuring(
   const exited = once(child, 'exit')
   try {
     await eventually(hung)
+    await eventually(() => heard(env.WHOLELOOP_HOME ?? ''))
     await during?.()
   } finally {
     child.kill('SIGKILL')

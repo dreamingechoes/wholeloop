@@ -3,32 +3,97 @@
 // the index so the real index is untouched. Committing that same tree id is how wl build commit
 // guarantees it commits exactly what passed the checks.
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CONFIG_PATH } from '../check/config.js'
-import { git, headCommit, indexFile } from '../shared/git.js'
+import { git, headCommit, indexFile, mergeHead } from '../shared/git.js'
 
-export function workingTree(root: string): string {
+export const workingTree = (root: string): string =>
+  withIndex(root, readIndex(indexFile(root)), (run) => {
+    run('add', '--all')
+    return run('write-tree')
+  })
+
+/**
+ * An index and when Git wrote it. Git reads again any file changed in the second its index was
+ * written, or later. A copy with a newer date would hide an edit of the same length in that second.
+ */
+interface Index {
+  content: Buffer
+  written: Date
+}
+
+const readIndex = (path: string): Index | null =>
+  existsSync(path) ? { content: readFileSync(path), written: statSync(path).mtime } : null
+
+/** Runs Git on a private copy of an index, or on none where Git has not written any yet. */
+function withIndex<T>(
+  root: string,
+  start: Index | null,
+  use: (run: (...args: string[]) => string, index: string) => T,
+): T {
   const dir = mkdtempSync(join(tmpdir(), 'wl-index-'))
   const index = join(dir, 'index')
   try {
     // Copying the real index keeps git's stat cache, so unchanged files are not hashed again.
-    const real = indexFile(root)
-    if (existsSync(real)) copyFileSync(real, index)
+    if (start) {
+      writeFileSync(index, start.content)
+      utimesSync(index, start.written, start.written)
+    }
     const env = { ...process.env, GIT_INDEX_FILE: index }
-    const run = (args: string[]) =>
-      execFileSync('git', args, {
-        cwd: root,
-        env,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      }).trim()
-    run(['add', '--all'])
-    return run(['write-tree'])
+    return use(
+      (...args) =>
+        execFileSync('git', args, {
+          cwd: root,
+          env,
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe'],
+        }).trim(),
+      index,
+    )
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+}
+
+/** A working tree as it was, to compare with later. */
+export interface TreeSnapshot {
+  tree: () => string
+  /** The working tree now, or null while it is still the same. */
+  changed: () => string | null
+}
+
+/**
+ * Remembers the working tree, to see later whether something changed it. Usually nothing did, and
+ * the index kept in memory says so with one process, without a tree for either moment.
+ */
+export function treeSnapshot(root: string): TreeSnapshot {
+  const kept = withIndex(root, readIndex(indexFile(root)), (run, index) => {
+    run('add', '--all')
+    return readIndex(index)
+  })
+  let known: string | undefined
+  const tree = () => {
+    known ??= withIndex(root, kept, (run) => run('write-tree'))
+    return known
+  }
+  const changed = () => {
+    // Git lists what it would stage. It can also name a file that only looks changed, so any answer
+    // other than nothing is settled by comparing the trees.
+    if (!withIndex(root, kept, (run) => run('add', '--all', '--dry-run'))) return null
+    const now = workingTree(root)
+    return now === tree() ? null : now
+  }
+  return { tree, changed }
 }
 
 // A checked tree includes the exact settings used. The person's explicit use
@@ -58,12 +123,7 @@ export function treeWithoutSettings(root: string, tree: string) {
  */
 export function commitTree(root: string, tree: string, message: string): string {
   const parent = headCommit(root)
-  let merged: string | null = null
-  try {
-    merged = git(root, ['rev-parse', '--quiet', '--verify', 'MERGE_HEAD'])
-  } catch {
-    // No merge in progress.
-  }
+  const merged = mergeHead(root)
   const parents = ['-p', parent, ...(merged ? ['-p', merged] : [])]
   const commit = execFileSync('git', ['commit-tree', tree, ...parents, '-F', '-'], {
     cwd: root,

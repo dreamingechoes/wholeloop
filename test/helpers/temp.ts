@@ -116,7 +116,16 @@ export function repeatFixture<T>(prepare: () => Promise<T>, directories: (fixtur
 }
 
 /**
+ * A build runs its new tests a second time without the change, in a worktree with a setup of its own.
+ * test/build/sensitivity.test.ts is about that trial. The smoke cases and one factory case keep it, so
+ * it also runs inside a whole flow. Anywhere else it would only cost a dozen processes for each check.
+ */
+export const WITHOUT_TRIAL = { 'test-sensitivity': 'off' }
+
+/**
  * A repository config that builds on the person's checkout, as before worktrees (#157). Tests of
  * the build itself use it, so they keep checking that flow; worktree builds have their own tests.
  */
-export const IN_CHECKOUT = { '.wholeloop/config.json': `${JSON.stringify({ worktrees: 'off' })}\n` }
+export const IN_CHECKOUT = {
+  '.wholeloop/config.json': `${JSON.stringify({ worktrees: 'off', ...WITHOUT_TRIAL })}\n`,
+}

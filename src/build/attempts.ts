@@ -32,7 +32,7 @@ import { formatCriteria, verifyCriteria } from './criteria.js'
 import { verifySensitivity } from './sensitivity.js'
 import { verifyUsedSettings } from './settings-choice.js'
 import { prepareBuildSetup } from './setup.js'
-import { workingTree } from './tree.js'
+import { treeSnapshot, workingTree } from './tree.js'
 import { refuseUnresolved } from './update.js'
 
 export async function setupCurrentBuild(io: Io, root: string, work: string): Promise<void> {
@@ -190,7 +190,8 @@ export async function checkForBuild(
       : null
   if (setup) io.err(`Setup: ${setup.command} (${setup.seconds}s).`)
   const formatted = await formatFiles(work, io.env, project)
-  const tree = workingTree(work)
+  const snapshot = treeSnapshot(work)
+  const tree = snapshot.tree()
   const report = await runRepositoryChecks(work, flags, io, project)
   // The approved spec as wl recorded it, never the copy in the work folder the agent can edit.
   const spec = readRunFile(store, run.id, 'spec.md') ?? ''
@@ -202,7 +203,7 @@ export async function checkForBuild(
     app: appSettings(readConfig(work)),
   }
   const verified = await verifyCriteria(spec, report, options)
-  const after = workingTree(work)
+  const after = snapshot.changed() ?? tree
   const rewritten = after === tree ? null : rewrittenFiles(work, tree, after)
   const { criteria, problem } = await verifySensitivity(
     context,

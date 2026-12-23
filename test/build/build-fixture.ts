@@ -6,7 +6,7 @@ import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
-import { repeatFixture, tempDir, tempRepo } from '../helpers/temp.js'
+import { repeatFixture, tempDir, tempRepo, WITHOUT_TRIAL } from '../helpers/temp.js'
 
 export const SLUG = 'collapse-spaces-in-titles'
 export const spec = `---
@@ -49,11 +49,12 @@ export const addSpecTest = (repo: string) =>
   writeFileSync(join(repo, 'titles.test.js'), tests(collapseTest))
 
 export async function prepareApprovedBuild(
-  options: { approve?: boolean; approvals?: Approvals; detectChecks?: boolean } = {},
+  options: { approve?: boolean; approvals?: Approvals; detectChecks?: boolean; trial?: true } = {},
 ) {
   const repo = tempRepo({
     '.wholeloop/config.json': JSON.stringify({
       worktrees: 'off',
+      ...(options.trial ? {} : WITHOUT_TRIAL),
       approvals: options.approvals,
       checks: options.detectChecks ? undefined : [{ name: 'test', command: 'node titles.test.js' }],
     }),

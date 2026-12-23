@@ -653,7 +653,11 @@ async function finish(args: string[], io: Io): Promise<number> {
     : ['HEAD', leavesSettingsUncommitted(run) ? treeWithoutSettings(work, current) : current]
   const changes = treeChanges(work, from, to)
   const others = otherCommits(work, run)
-  const attention = attentionBetween(work, from, to, readRunFile(store, run.id, 'spec.md') ?? '')
+  const attention = attentionBetween(
+    work,
+    { from, to, files: changes.files },
+    readRunFile(store, run.id, 'spec.md') ?? '',
+  )
   // Next to the spec, so the review skill reads it without running git (#66). The work folder is never
   // committed.
   const diffFile = writeChange(root, work, run.slug, from, to)

@@ -20,12 +20,12 @@ async function prepareBuilding() {
       worktrees: 'off',
       checks: [
         { name: 'test', command: 'node titles.test.js' },
-        { name: 'build', command: 'npm run build' },
+        { name: 'build', command: `node -e "${GENERATE}"` },
       ],
     })}\n`,
     'package.json': JSON.stringify({
       name: 'fixture',
-      scripts: { test: 'node --test', build: `node -e "${GENERATE}"` },
+      scripts: { test: 'node --test' },
     }),
     'titles.js': BASE,
     'titles.test.js': titleTests(),

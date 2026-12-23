@@ -8,7 +8,7 @@ import { readRun } from '../../src/state/store.js'
 import { addSpecTest, fixed, prepareApprovedBuild, SLUG } from './build-fixture.js'
 
 it('refuses an unavailable wrapper during the base trial without spending an attempt', async () => {
-  const f = await prepareApprovedBuild()
+  const f = await prepareApprovedBuild({ trial: true })
   expect(await run(['build', 'start', SLUG], f.io())).toBe(0)
   // The chosen wrapper exists only in the build. The detached trial still uses it.
   const wrapper = join(f.repo, 'project-wrapper')

@@ -1,4 +1,5 @@
 // A repository with a committed wholeloop build, for tests of what comes after the build.
+import { createHash } from 'node:crypto'
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, delimiter, join } from 'node:path'
 import { writeExecutable } from '../../measure/smoke/executable.js'
@@ -13,7 +14,7 @@ import {
   setEventSession,
 } from '../../src/state/store.js'
 import { isolatedClientEnv, memoryIo } from './io.js'
-import { publishSeed, repeatFixture, run as sh, tempDir, tempRepo } from './temp.js'
+import { publishSeed, repeatFixture, run as sh, tempDir, tempRepo, WITHOUT_TRIAL } from './temp.js'
 
 export const SLUG = 'collapse-spaces-in-titles'
 export const SPEC = `---
@@ -133,7 +134,7 @@ function buildIo(repo: string, store: string, gh: ReturnType<typeof fakeGh>) {
   return (extra: NodeJS.ProcessEnv = {}) => memoryIo(repo, { ...env, ...extra })
 }
 
-// The ordinary committed fixture has no worktree or user-specific bindings. Copy its actual Git
+// The committed fixture has no worktree or user-specific bindings. Copy its actual Git
 // objects and approved evidence into independent directories; relocate the repository through the
 // store API so each case keeps its own index, local origin, event log and host fixture.
 function cloneCommittedBuild(seed: string) {
@@ -173,19 +174,25 @@ export async function committedBuild(
     site?: string
     bindings?: Record<string, unknown>
     files?: Record<string, string>
+    /** Also run the new test without the change, as a build does unless its settings say otherwise. */
+    trial?: true
     host?: { origin: string; bin: string; env: NodeJS.ProcessEnv }
   } = {},
 ) {
   const shared = process.env.WL_TEST_REPO_SEEDS
-  const standard =
-    Object.keys(options).every((key) => key === 'spec') &&
-    (options.spec === undefined || options.spec === SPEC)
-  const seed = shared && standard ? join(shared, 'committed-build') : undefined
+  // A host brings a program and folders of its own. Any other build is the same for the same options.
+  const { host, ...described } = options
+  const key = JSON.stringify({ ...described, spec: options.spec ?? SPEC })
+  const seed =
+    shared && !host
+      ? join(shared, `committed-build-${createHash('sha256').update(key).digest('hex')}`)
+      : undefined
   if (seed && existsSync(seed)) return cloneCommittedBuild(seed)
   // These cases begin after a real check. The package-manager detection tests have their own
   // fixtures, so this one declares the single test file and runs it directly.
   const config = {
     worktrees: 'off',
+    ...(options.trial ? {} : WITHOUT_TRIAL),
     checks: [{ name: 'test', command: 'node titles.test.js' }],
     site: options.site,
     bindings: options.bindings,
@@ -254,5 +261,8 @@ export async function committedBuild(
 }
 
 /** Keep a real committed build and restore its checkout, origin, records and log per case. */
-export const repeatCommittedBuild = () =>
-  repeatFixture(committedBuild, ({ repo, remote, store, gh }) => [repo, remote, store, gh.bin])
+export const repeatCommittedBuild = (options?: Parameters<typeof committedBuild>[0]) =>
+  repeatFixture(
+    () => committedBuild(options),
+    ({ repo, remote, store, gh }) => [repo, remote, store, gh.bin],
+  )

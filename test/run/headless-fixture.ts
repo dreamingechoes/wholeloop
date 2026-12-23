@@ -5,7 +5,7 @@ import { LOGIN, writeExecutable } from '../../measure/smoke/executable.js'
 import { run } from '../../src/cli/run.js'
 import { fakeGh, SPEC, titleTests } from '../helpers/flow.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
-import { run as git, repeatFixture, tempDir, tempRepo } from '../helpers/temp.js'
+import { run as git, repeatFixture, tempDir, tempRepo, WITHOUT_TRIAL } from '../helpers/temp.js'
 
 export const slug = 'trim-task-titles'
 export const idea = ['run', '--idea', 'Trim task titles', '--type', 'fix']
@@ -19,6 +19,7 @@ function prepareFixture(approvals = 'spec') {
       'run-client': 'opencode',
       'run-model': 'fixture/local',
       checks: [{ name: 'test', command: 'node titles.test.js' }],
+      ...WITHOUT_TRIAL,
     }),
     'titles.js': 'module.exports = (value) => value.trim()\n',
     'titles.test.js': titleTests(),

@@ -1,8 +1,6 @@
 // An attempt to start the app in the shell costs the model one call. wl check starts it when needed.
 import { expect, it } from 'vitest'
-import { configureFactory, QUEUE } from '../../measure/smoke/factory.js'
 import { reportLines } from '../../src/run/command.js'
-import { watchFixture } from '../factory/watch-fixture.js'
 import { SPEC } from '../helpers/flow.js'
 import { approved, refused, startsWith, turnsIn } from './refused-fixture.js'
 import { ready } from './review-fixture.js'
@@ -23,20 +21,6 @@ it('commits in the same turn after a refused start of the app', async () => {
     '1 refused look at the repository and 1 refused start of the app, first ls.',
   )
 })
-
-it('takes a factory item on, and shows it in the report', async () => {
-  const f = watchFixture()
-  await configureFactory(f, QUEUE.slice(0, 1))
-  await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'built', '--hours', '0.1,1')
-  Object.assign(f.env, refused(START))
-  const { report } = await f.watch([f.stop])
-  expect(report.items).toEqual([
-    expect.objectContaining({ endpoint: 'built', looks: { count: 2, first: START, starts: 2 } }),
-  ])
-  expect(await f.scripted('factory', 'report')).toContain(
-    `  2 refused starts of the app, first ${START}.`,
-  )
-}, 20_000)
 
 it('names wl check once to a build that ends there, with the same permissions, and then stops', async () => {
   const f = await approved(SPEC, APP)

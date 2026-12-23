@@ -20,20 +20,34 @@ export const turns = (f: Fixture) =>
   logged(f, '{"step"') as { step: string; prompt: string; argv: string[]; config: string }[]
 export const ofReview = (f: Fixture) => turns(f).filter(({ step }) => step === 'review')
 
+const folders = ({ f }: { f: Fixture }) => [f.root, f.remote, f.store, dirname(f.log), f.gh.bin]
+const review = (f: Fixture, value: 'on' | 'off') =>
+  f.invoke(['config', 'set', 'run-review', value, '--user'])
+const toDraft = (f: Fixture) =>
+  grant(f, 'draft', '--points', 'spec', '--attempts', '3', '--hours', '0.2')
+
 /** A spec the person approved, with the review on, so the next turn is the first of the build. */
-export const ready = repeatFixture(
-  async () => {
-    const f = await fixture()
-    await grant(f, 'planned')
-    await f.invoke(['config', 'set', 'run-review', 'on', '--user'])
-    await f.invoke(['config', 'set', 'review-model', 'fixture/reader', '--user'])
-    const { slug } = (await f.invoke(idea)).result
-    await f.invoke(['run', slug, '--reply', APPROVE])
-    await grant(f, 'draft', '--points', 'spec', '--attempts', '3', '--hours', '0.2')
-    return { f, slug }
-  },
-  ({ f }) => [f.root, f.remote, f.store, dirname(f.log), f.gh.bin],
-)
+export const ready = repeatFixture(async () => {
+  const f = await fixture()
+  await grant(f, 'planned')
+  await review(f, 'on')
+  await f.invoke(['config', 'set', 'review-model', 'fixture/reader', '--user'])
+  const { slug } = (await f.invoke(idea)).result
+  await f.invoke(['run', slug, '--reply', APPROVE])
+  await toDraft(f)
+  return { f, slug }
+}, folders)
+
+/** The same run with its build committed, so the next turn is its review. */
+export const committed = repeatFixture(async () => {
+  const { f, slug } = await ready()
+  await review(f, 'off')
+  await grant(f, 'built', '--points', 'spec', '--attempts', '3', '--hours', '0.2')
+  await f.invoke(['run', slug])
+  await review(f, 'on')
+  await toDraft(f)
+  return { f, slug }
+}, folders)
 export const stateOf = (f: Fixture, slug: string) => {
   const run = findRun(f.store, f.root, slug)
   if (!run) throw new Error('No run was recorded.')

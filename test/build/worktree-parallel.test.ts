@@ -40,7 +40,9 @@ npm test
 describe('two builds at once (#159)', () => {
   it('each commit only what it checked, in the same repository and store', async () => {
     const { repo, store, io, worktree } = await prepareApproved({
-      'package.json': JSON.stringify({ name: 'fixture', scripts: { test: 'node --test' } }),
+      '.wholeloop/config.json': JSON.stringify({
+        checks: [{ name: 'test', command: 'node --test' }],
+      }),
     })
     expect(await run(['plan', 'start', OTHER, '--type', 'feat', 'Slug titles'], io())).toBe(0)
     writeFileSync(specPath(repo, OTHER), OTHER_SPEC)

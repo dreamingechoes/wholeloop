@@ -12,6 +12,8 @@ const replies = (f: ReturnType<typeof fixture>) =>
 
 it.concurrent('takes two labelled items to drafts and reworks a review finding within the policy limit', async () => {
   const f = fixture()
+  // The other factory cases leave this out. Here each build also runs its new test without the change.
+  await f.scripted('config', 'set', 'test-sensitivity', 'required')
   mkdirSync(join(f.project, '.github'), { recursive: true })
   writeFileSync(
     join(f.project, '.github/pull_request_template.md'),
@@ -57,6 +59,7 @@ it.concurrent('takes two labelled items to drafts and reworks a review finding w
   ).toMatch(/Closes #31$/)
   const headlessBody = f.pullRequests().find(({ head }) => head === first?.branch)?.body
   expect(headlessBody).toContain('## Verification')
+  expect(headlessBody).toContain('fails without the change, passes with it')
   expect((await f.command(['pr', first?.slug ?? '', '--update', '--no-wait'])).code).toBe(0)
   expect(f.pullRequests().find(({ head }) => head === first?.branch)?.body).toBe(headlessBody)
   expect(runs.every(({ policyDecisions }) => policyDecisions?.[0]?.point === 'spec')).toBe(true)

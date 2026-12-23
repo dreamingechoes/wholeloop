@@ -85,11 +85,16 @@ function fileAt(root: string, revision: string, path: string): string | null {
 
 /**
  * What deserves a closer look between two trees or commits (#39). Both may be tree ids, such as
- * the working tree fingerprint, which git show reads like any revision.
+ * the working tree fingerprint, which git show reads like any revision. The caller has already
+ * listed the files, for what it prints.
  */
-export function attentionBetween(root: string, from: string, to: string, specText: string) {
+export function attentionBetween(
+  root: string,
+  { from, to, files }: { from: string; to: string; files: FileChange[] },
+  specText: string,
+) {
   return worthALook(
-    treeChanges(root, from, to).files,
+    files,
     specText,
     (path) => packageDependenciesDiffer(fileAt(root, from, path), fileAt(root, to, path)),
     (path) => fileAt(root, to, path),

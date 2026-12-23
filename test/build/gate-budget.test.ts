@@ -1,7 +1,7 @@
 // Exercise the real gate with a fixture runner's recorded timings, without adding a 20s sleep.
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
-import { delimiter, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { tempDir } from '../helpers/temp.js'
 
@@ -22,15 +22,17 @@ it.each([
     const bin = join(repo, 'bin')
     mkdirSync(bin)
     const names = [
-      'slow.test.ts',
-      'second.test.ts',
-      'third.test.ts',
-      'fourth.test.ts',
-      'fifth.test.ts',
-      'sixth.test.ts',
+      'run/slow.test.ts',
+      'run/second.test.ts',
+      'build/third.test.ts',
+      'plan/fourth.test.ts',
+      'pr/fifth.test.ts',
+      'cli/sixth.test.ts',
+      'docs/seventh.test.ts',
     ]
     const testResults = names.map((name, index) => {
       const file = join(repo, 'test', name)
+      mkdirSync(dirname(file), { recursive: true })
       writeFileSync(file, 'export const fixture = true\n')
       return {
         name: file,
@@ -68,14 +70,19 @@ if (args[0] === 'vitest') {
       encoding: 'utf8',
     })
     const text = result.stdout.trim()
-    expect(text).toContain(`Total test file time: ${((duration + 4985) / 1000).toFixed(3)}s`)
+    expect(text).toContain(`Total test file time: ${((duration + 5979) / 1000).toFixed(3)}s`)
+    // The second file counts for its folder. The sixth folder is left out.
     expect(text).toContain(
-      `Five slowest test files:\n  ${(duration / 1000).toFixed(3)}s test/slow.test.ts`,
+      `Five slowest test folders:\n  ${((duration + 999) / 1000).toFixed(3)}s test/run\n  0.998s test/build\n`,
     )
-    expect(text).toContain('test/fifth.test.ts')
-    expect(text).not.toContain('test/sixth.test.ts')
+    expect(text).toContain('test/cli\nFive slowest test files:')
+    expect(text).toContain(
+      `Five slowest test files:\n  ${(duration / 1000).toFixed(3)}s test/run/slow.test.ts`,
+    )
+    expect(text).toContain('test/pr/fifth.test.ts')
+    expect(text).not.toContain('test/cli/sixth.test.ts')
     const message =
-      'Test file test/slow.test.ts took 20.001s, over 20s. Split it into smaller scenario files.'
+      'Test file test/run/slow.test.ts took 20.001s, over 20s. Split it into smaller scenario files.'
     if (!ci && duration > 20_000) expect(text).toContain(message)
     else expect(text).not.toContain(message)
     const warning = `The gate took ${(elapsed / 1000).toFixed(1)}s. Reduce the work in the gate.`

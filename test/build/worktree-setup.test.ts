@@ -17,14 +17,16 @@ const NEEDS_SETUP = {
   'setup.test.js':
     "require('node:test')('setup ran', () => require('node:assert').ok(require('fs').existsSync('deps/marker')))\n",
 }
+// These cases are about the setup, so their check runs without npm in between.
 const config = (settings: Record<string, string>) => ({
-  '.wholeloop/config.json': `${JSON.stringify(settings)}\n`,
+  '.wholeloop/config.json': `${JSON.stringify({ checks: [{ name: 'test', command: 'node --test' }], ...settings })}\n`,
 })
 
 describe('preparing a new worktree (#158)', () => {
   it('installs a manifest-only dependency before checking and reruns setup on resume after a lock edit', async () => {
     const pkg = { name: 'fixture', version: '1.0.0', scripts: { test: 'node --test' } }
     const { io, store, worktree, state } = await prepareApproved({
+      ...config({}),
       'package.json': JSON.stringify(pkg),
       'package-lock.json': JSON.stringify({
         ...pkg,

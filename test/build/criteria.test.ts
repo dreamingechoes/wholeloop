@@ -8,7 +8,7 @@ import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
 import { titleTests } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
-import { IN_CHECKOUT, repeatFixture, run as sh, tempDir, tempRepo } from '../helpers/temp.js'
+import { repeatFixture, run as sh, tempDir, tempRepo } from '../helpers/temp.js'
 
 const SLUG = 'collapse-title-spaces'
 const COLLAPSE = "test('collapses spaces', () => assert.equal(title('a  b'), 'a b'))"
@@ -179,7 +179,7 @@ describe('verifying each criterion', () => {
     const { repo, state, check } = await build(
       ["'a  b' becomes 'a b' — checked by test \"collapses spaces\""],
       {
-        ...IN_CHECKOUT,
+        '.wholeloop/config.json': JSON.stringify({ worktrees: 'off' }),
         'package.json': JSON.stringify({
           name: 'fixture',
           scripts: { test: 'node --test --test-reporter=dot' },

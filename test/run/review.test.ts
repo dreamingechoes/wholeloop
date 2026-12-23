@@ -5,7 +5,16 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { git } from '../../src/shared/git.js'
 import { APPROVE, eventsOf, finished, grant, only } from './recovery-fixture.js'
-import { FINDING, logged, ofReview, ready, reviews, stateOf, turns } from './review-fixture.js'
+import {
+  committed,
+  FINDING,
+  logged,
+  ofReview,
+  ready,
+  reviews,
+  stateOf,
+  turns,
+} from './review-fixture.js'
 
 it('opens the draft after one clear review, in a conversation of its own', async () => {
   const { f, slug } = await ready()
@@ -80,7 +89,7 @@ it.each([
   ['ends its turn', {}],
   ['commits nothing', { WL_TEST_RUN_ANSWER_COMMITS: '1' }],
 ])('keeps the commit when the build answers the finding and %s', async (_name, extra) => {
-  const { f, slug } = await ready()
+  const { f, slug } = await committed()
   const { result } = await f.invoke(['run', slug], {
     ...reviews([FINDING], []),
     ...extra,
@@ -99,7 +108,7 @@ it.each([
 })
 
 it('opens the draft with the findings when the policy leaves no attempt for them', async () => {
-  const { f, slug } = await ready()
+  const { f, slug } = await committed()
   await grant(f, 'draft', '--points', 'spec', '--attempts', '1', '--hours', '0.2')
   const { result } = await f.invoke(['run', slug], reviews([FINDING]))
   expect(result).toMatchObject({ endpoint: 'draft', review: { reviews: 1, open: [FINDING] } })
@@ -115,7 +124,7 @@ it('does what it did before with the setting off', async () => {
 })
 
 it('never takes a clear review by a model for the person’s', async () => {
-  const { f, slug } = await ready()
+  const { f, slug } = await committed()
   await grant(f, 'ready', '--points', 'spec,result,ready', '--attempts', '3', '--hours', '0.2')
   const { result } = await f.invoke(['run', slug])
   expect(result).toMatchObject({
