@@ -5,6 +5,7 @@ import { expect, it } from 'vitest'
 import { writeExecutable } from '../../measure/smoke/executable.js'
 import { configureFactory, OPEN_QUESTION, QUEUE } from '../../measure/smoke/factory.js'
 import { listRuns } from '../../src/state/runs.js'
+import { appendEvent } from '../../src/state/store.js'
 import { tempDir } from '../helpers/temp.js'
 import { fixture } from './fixture.js'
 
@@ -85,6 +86,65 @@ it('reviews each build with a third model, and shows it in the report', async ()
   expect(report).toContain('Model reviews: 2, with 1 open finding. They are advice')
   expect(report).toContain(`    Open: titles.js:1 — ${note}`)
   expect(report).toContain('opencode reader (review)')
+}, 20_000)
+
+it('builds two slices of different levels at the same time, each with its own client', async () => {
+  const f = fixture()
+  writeExecutable(
+    join(dirname(f.log), 'claude'),
+    readFileSync('test/fixtures/run/opencode.mjs', 'utf8'),
+  )
+  const slugs = ['collapse-repeated-spaces', 'default-empty-title']
+  await configureFactory(
+    f,
+    QUEUE.slice(0, 2).map((task, index) => ({
+      ...task,
+      body: `Initiative: title-cleanup\nSlice: ${slugs[index]}\n${task.body}`,
+    })),
+  )
+  const add = (event: Parameters<typeof appendEvent>[3]) =>
+    appendEvent(f.store, 'title-cleanup-fixture', f.project, event)
+  const change = { workType: 'feat', issue: null } as const
+  add({ type: 'plan.started', kind: 'initiative', slug: 'title-cleanup', idea: 'Tidy', ...change })
+  add({
+    type: 'plan.approved',
+    hash: 'checked-prd',
+    by: 'person',
+    slices: [
+      {
+        slug: 'collapse-repeated-spaces',
+        type: 'fix',
+        delivers: 'Collapse them',
+        difficulty: { level: 'easy' },
+      },
+      {
+        slug: 'default-empty-title',
+        type: 'fix',
+        delivers: 'Fill it',
+        after: [],
+        difficulty: { level: 'hard' },
+      },
+    ],
+    ...change,
+  })
+  await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'draft', '--hours', '0.5,1')
+  await personal(f, {
+    'run-client': 'opencode',
+    'build-easy-model': 'small',
+    'build-hard-client': 'claude',
+    'build-hard-model': 'large',
+  })
+  // Each build waits until the other has started, and fails when it has not.
+  Object.assign(f.env, { WL_TEST_RUN_WAVE: '2', WL_TEST_RUN_WAVE_STEP: 'build' })
+  const report = JSON.parse((await f.command(['factory', '--parallel', '2', '--json'])).output)
+  expect(report.items, JSON.stringify(report)).toHaveLength(2)
+  for (const item of report.items) expect(item).toMatchObject({ endpoint: 'draft' })
+  expect(
+    started(f)
+      .filter((line) => line.startsWith('build'))
+      .sort(),
+  ).toEqual(['build: claude large', 'build: opencode small'])
+  expect(readFileSync(f.log, 'utf8')).toContain('The difficulty is hard, as title-cleanup says')
 }, 20_000)
 
 /** Only what the fixture needs, so a client installed on this machine is not found. */

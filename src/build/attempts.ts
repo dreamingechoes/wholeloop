@@ -23,10 +23,11 @@ import {
 import { criterionLines, parseCriterion } from '../plan/criteria.js'
 import { parseSpec } from '../plan/spec.js'
 import { checkoutPath } from '../plan/workspace.js'
+import { HEADLESS } from '../policy/policy.js'
 import { currentBranch, git } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { listRuns } from '../state/runs.js'
-import { appendEvent, readRunFile } from '../state/store.js'
+import { appendEvent, readRunFile, writeRunFile } from '../state/store.js'
 import { changedChecks, checksChangedLine } from './check-changes.js'
 import { loadRun } from './context.js'
 import { formatCriteria, verifyCriteria } from './criteria.js'
@@ -35,6 +36,9 @@ import { verifyUsedSettings } from './settings-choice.js'
 import { prepareBuildSetup } from './setup.js'
 import { treeSnapshot, workingTree } from './tree.js'
 import { refuseUnresolved } from './update.js'
+
+/** The run file with what the last failed attempt of a headless build printed. */
+export const LAST_FAILURE = 'last-failure.md'
 
 export async function setupCurrentBuild(io: Io, root: string, work: string): Promise<void> {
   const store = storeRoot(io.env)
@@ -222,6 +226,17 @@ export async function checkForBuild(
   const passed =
     report.passed && !problem && !criteria.some((criterion) => criterion.status === 'failed')
   const attempt = run.attempts + 1
+  const lines = [
+    formatReport(report),
+    ...formatCriteria(criteria),
+    ...(problem ? [problem] : []),
+    ...rewrittenLines(rewritten),
+    ...(checksChanged.length ? [checksChangedLine(checksChanged)] : []),
+  ]
+  // Before the event, so whoever reads the failure from the record finds its output too. Another
+  // model may go on with the build, and running the checks to see it again would cost an attempt.
+  if (!passed && io.env[HEADLESS])
+    writeRunFile(store, run.id, LAST_FAILURE, `Attempt ${attempt} failed.\n\n${lines.join('\n')}\n`)
   appendEvent(store, run.id, root, {
     type: 'check.recorded',
     attempt,
@@ -255,11 +270,7 @@ export async function checkForBuild(
     io.out(
       [
         ...formatLine(formatted),
-        formatReport(report),
-        ...formatCriteria(criteria),
-        ...(problem ? [problem] : []),
-        ...rewrittenLines(rewritten),
-        ...(checksChanged.length ? [checksChangedLine(checksChanged)] : []),
+        ...lines,
         report.passed && !passed
           ? `Attempt ${attempt} of ${run.limit} failed: ${problem ? 'missing sensitivity proof' : 'a criterion failed'}.`
           : `Attempt ${attempt} of ${run.limit}.`,

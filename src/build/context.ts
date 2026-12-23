@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { requireRoot } from '../check/command.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
+import { declaredDifficulty } from '../plan/difficulty.js'
 import { bodyHash, parseSpec } from '../plan/spec.js'
 import { checkoutPath, specPath } from '../plan/workspace.js'
 import { storeRoot } from '../state/location.js'
@@ -106,7 +107,14 @@ export function requireApprovedSpec({ root, run }: RunContext): void {
       EXIT.refused,
       `ask the person to approve the spec, then run wl plan approve ${run.slug}.`,
     )
-  if (!existsSync(file) || bodyHash(parseSpec(readFileSync(file, 'utf8'))) !== run.specHash)
+  const spec = existsSync(file) ? parseSpec(readFileSync(file, 'utf8')) : null
+  const level = spec && declaredDifficulty(spec)?.level
+  if (
+    !spec ||
+    bodyHash(spec) !== run.specHash ||
+    // The level is above the body, and it decides which model builds (#489).
+    (level && level !== (run.difficulty?.level ?? 'normal'))
+  )
     throw new CliError(
       `The spec for ${run.slug} changed after approval.`,
       EXIT.refused,

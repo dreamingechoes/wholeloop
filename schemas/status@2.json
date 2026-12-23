@@ -2180,6 +2180,19 @@
                       },
                       "required": ["acceptance", "metrics"],
                       "additionalProperties": false
+                    },
+                    "difficulty": {
+                      "type": "object",
+                      "properties": {
+                        "level": {
+                          "enum": ["easy", "normal", "hard"]
+                        },
+                        "why": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["level"],
+                      "additionalProperties": false
                     }
                   },
                   "required": ["slug", "type", "delivers"],
@@ -2190,6 +2203,22 @@
                 "type": "null"
               }
             ]
+          },
+          "difficulty": {
+            "type": "object",
+            "properties": {
+              "level": {
+                "enum": ["easy", "normal", "hard"]
+              },
+              "why": {
+                "type": "string"
+              },
+              "initiative": {
+                "type": "string"
+              }
+            },
+            "required": ["level"],
+            "additionalProperties": false
           },
           "publication": {
             "type": "object",
@@ -2840,6 +2869,53 @@
                     },
                     "required": ["client", "model"],
                     "additionalProperties": false
+                  },
+                  "levels": {
+                    "type": "object",
+                    "properties": {
+                      "easy": {
+                        "type": "object",
+                        "properties": {
+                          "client": {
+                            "type": "string"
+                          },
+                          "model": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": ["client", "model"],
+                        "additionalProperties": false
+                      },
+                      "hard": {
+                        "type": "object",
+                        "properties": {
+                          "client": {
+                            "type": "string"
+                          },
+                          "model": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": ["client", "model"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": ["easy", "hard"],
+                    "additionalProperties": false
                   }
                 },
                 "required": ["plan", "build"],
@@ -2958,6 +3034,65 @@
                   "required": ["step", "at", "seconds", "tokens", "recorded"],
                   "additionalProperties": false
                 }
+              },
+              "movedUp": {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "from": {
+                    "enum": ["easy", "normal", "hard"]
+                  },
+                  "to": {
+                    "enum": ["easy", "normal", "hard"]
+                  },
+                  "before": {
+                    "type": "object",
+                    "properties": {
+                      "client": {
+                        "type": "string"
+                      },
+                      "model": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["client", "model"],
+                    "additionalProperties": false
+                  },
+                  "after": {
+                    "type": "object",
+                    "properties": {
+                      "client": {
+                        "type": "string"
+                      },
+                      "model": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["client", "model"],
+                    "additionalProperties": false
+                  },
+                  "attempts": {
+                    "type": "number"
+                  }
+                },
+                "required": ["at", "from", "to", "before", "after", "attempts"],
+                "additionalProperties": false
               },
               "stop": {
                 "type": "object",

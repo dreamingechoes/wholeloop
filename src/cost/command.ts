@@ -11,12 +11,14 @@ import { EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { missingSessionAdapter } from '../cli/session.js'
 import type { AdapterContext, SessionEntry, TokenUsage } from '../install/adapter.js'
+import { type Move, movedLine } from '../run/escalation.js'
 import { count } from '../shared/count.js'
 import type { ClientSession, RunEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { readRun } from '../state/store.js'
+import { difficultyLines, difficultyRows, ENOUGH, sessionBuilds } from './difficulty.js'
 import { modelCosts, modelLine } from './models.js'
 import {
   addTokens,
@@ -32,6 +34,7 @@ import {
 } from './steps.js'
 
 const USAGE = 'wl cost [<slug>] [--json]'
+const BY_USAGE = 'wl cost --by difficulty [--json]'
 
 /** Where a step's session came from: recorded on its events, found by time, or not at all. */
 type Source = 'recorded' | 'found' | 'none'
@@ -284,6 +287,7 @@ export function formatCost(
   between: Between = { turns: 0, outputTokens: 0 },
   dropped?: { reason: string },
   models?: ReturnType<typeof modelCosts>,
+  movedUp?: Move,
 ): string {
   const header = [
     'Step',
@@ -358,6 +362,7 @@ export function formatCost(
         ]
       : []),
     ...(models?.length ? [modelLine(models)] : []),
+    ...(movedUp ? [movedLine(movedUp)] : []),
     ...(dropped ? [`Dropped: ${dropped.reason}`] : []),
     ...(between.turns || between.outputTokens
       ? [
@@ -397,6 +402,7 @@ export function costReport(run: RunState, context: AdapterContext, all: Map<stri
     steps: costs,
     total: costTotal(costs),
     ...(models.length ? { models } : {}),
+    ...(run.headless?.movedUp ? { movedUp: run.headless.movedUp } : {}),
     between,
     ...(run.dropReason === undefined ? {} : { dropped: { reason: run.dropReason } }),
   }
@@ -439,9 +445,16 @@ function reportPayload(report: ReturnType<typeof costReport>) {
 
 export const costCommand: Command = {
   summary: 'Report what each step of a run cost, from the client session files',
-  usage: [USAGE],
+  usage: [USAGE, BY_USAGE],
   async run(args, io) {
-    const { values, positionals } = parse(args, { json: { type: 'boolean' } }, USAGE, true)
+    const { values, positionals } = parse(
+      args,
+      { json: { type: 'boolean' }, by: { type: 'string' } },
+      USAGE,
+      true,
+    )
+    if (values.by !== undefined && (values.by !== 'difficulty' || positionals.length))
+      throw usageError('Builds are compared by difficulty, over every run.', BY_USAGE)
     if (positionals.length > 1) throw usageError('Name at most one run.', USAGE)
     const root = requireRoot(io.cwd)
     const store = storeRoot(io.env)
@@ -450,12 +463,30 @@ export const costCommand: Command = {
       : null
     const context: AdapterContext = { home: io.env.HOME || homedir(), env: io.env, root }
     const runs = listRuns(store, { repo: root })
+    if (values.by) {
+      const recorded = runs.map((run) => ({ run, events: readRun(store, run.id) }))
+      const builds = difficultyRows(recorded)
+      const inSessions = sessionBuilds(recorded)
+      if (values.json)
+        printJson(io, 'wholeloop/cost-difficulty@1', { builds, enough: ENOUGH, inSessions })
+      else io.out(difficultyLines(builds, inSessions, duration).join('\n'))
+      return EXIT.ok
+    }
     const steps = new Map(runs.map((run) => [run.id, runSteps(readRun(store, run.id))]))
     if (selected) {
       const report = costReport(selected, context, steps)
       if (values.json) printJson(io, 'wholeloop/cost@1', reportPayload(report))
       else
-        io.out(formatCost(report.slug, report.steps, report.between, report.dropped, report.models))
+        io.out(
+          formatCost(
+            report.slug,
+            report.steps,
+            report.between,
+            report.dropped,
+            report.models,
+            report.movedUp,
+          ),
+        )
     } else {
       const reports = runs.map((run) => costReport(run, context, steps))
       const total = costTotal(reports.flatMap((report) => report.steps))

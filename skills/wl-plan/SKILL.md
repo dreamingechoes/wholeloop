@@ -41,6 +41,7 @@ When `wl` refuses, show its message and `Next:` line and follow it or ask. Never
    slug: <slug>
    type: <type>
    status: draft
+   difficulty: <easy, normal or hard, as the guide says>
    ---
    # <A short title>
 
@@ -65,11 +66,10 @@ When `wl` refuses, show its message and `Next:` line and follow it or ask. Never
    ## Open questions
    ```
 
-   Write three to seven criteria ending with — checked by test "<name>", — checked by command "<command>" or — checked by the person. Leave Open
-   questions empty: ask the person instead. No `<placeholder>` may remain outside code spans.
+   Write three to seven criteria, each ending with one of those checks. Leave Open questions empty: ask the person instead. No `<placeholder>` may remain outside code spans.
 
 5. Once `wl plan check` passes, ask for approval briefly: the path, its assumptions and open questions, any criterion
-   to look at, and the decisions they did not take. Point to the spec for its Goal and criteria, without repeating them; apply what they ask and show what changed (skip with `Approvals: none`).
+   to look at, and the decisions they did not take. Say the printed difficulty and model. Point to the spec for its Goal and criteria, without repeating them; apply what they ask and show what changed (skip with `Approvals: none`).
 
 6. When they approve, or at once with `Approvals: none`, run `wl plan approve <slug>`. If it lists
    problems, fix them, run `wl plan check <slug>` again and get approval on the changed file.

@@ -128,6 +128,41 @@
         "additionalProperties": false
       }
     },
+    "difficulty": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "enum": ["easy", "normal", "hard"]
+          },
+          "client": {
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "builds": {
+            "type": "number"
+          },
+          "movedUp": {
+            "type": "number"
+          },
+          "suggestion": {
+            "type": "string"
+          }
+        },
+        "required": ["level", "client", "model", "builds", "movedUp"],
+        "additionalProperties": false
+      }
+    },
     "builds": {
       "type": "number"
     },

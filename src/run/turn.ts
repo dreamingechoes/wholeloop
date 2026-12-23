@@ -10,6 +10,8 @@ import type { Value } from '../contracts/schema.js'
 import { measure } from '../cost/steps.js'
 import type { ClientAdapter } from '../install/adapter.js'
 import { SKILLS, skillReadDirs, skillTraceRoots } from '../install/skills.js'
+import { type Difficulty, difficultyText } from '../plan/difficulty.js'
+import { parseSpec } from '../plan/spec.js'
 import { linkedSpec, specPath } from '../plan/workspace.js'
 import { approvalRestriction, ask, type Policy } from '../policy/policy.js'
 import { feedbackBrief } from '../pr/status.js'
@@ -28,8 +30,10 @@ import {
   MAX_LOOKS,
   strayRead,
 } from './correction.js'
+import { EARLIER_BUILD } from './earlier-build.js'
 import { type HeadlessStep, stepLimits, withoutSessions } from './guard.js'
 import { DELIVERED } from './interruption.js'
+import { plannedLevel } from './planned-model.js'
 import { type ProjectCommands, projectCommands } from './project-commands.js'
 import { followUpPrompt, openFollowUp, type RunReview, reviewBrief } from './review.js'
 import { turnEntries, usedTokens } from './turn-usage.js'
@@ -50,6 +54,10 @@ interface TurnRequest {
   step: Exclude<HeadlessStep, 'pull request'>
   /** The turn reads the committed build instead of making it. */
   review?: RunReview
+  /** What the model of an easier level left, for the one that goes on with its build. */
+  earlier?: string
+  /** Whether the checks have failed often enough to go on with the model of the next level. */
+  movesUp?: () => boolean
   policy: Policy
   context: RunContext
 }
@@ -67,6 +75,8 @@ export function planPrompt(
   idea: string,
   issue?: number | null,
   template = false,
+  /** What the initiative says about the slice, which its spec can correct. */
+  level?: Difficulty | null,
 ) {
   const spec = linkedSpec('.', slug)
   return [
@@ -79,6 +89,11 @@ export function planPrompt(
     ...(template
       ? [
           `Follow ${join(dirname(spec), TEMPLATE_FILE)}: keep the usual front matter, write every section it has, in its order, and answer N/A — <reason> where one does not apply.`,
+        ]
+      : []),
+    ...(level
+      ? [
+          `The difficulty is ${difficultyText(level)}. Leave it out of the spec to keep it, or write another level with its reason.`,
         ]
       : []),
     delegated
@@ -112,6 +127,8 @@ export async function takeTurn(
     context,
     correction,
     review,
+    earlier,
+    movesUp,
   }: TurnRequest,
   io: Io,
 ) {
@@ -146,6 +163,7 @@ export async function takeTurn(
     }
     writeFileSync(path, brief)
   }
+  const handover = earlier === undefined ? undefined : join(dirname(spec), EARLIER_BUILD)
   const resultByPolicy =
     run.approvals === 'spec-and-result' &&
     policy.points.includes('result') &&
@@ -170,6 +188,7 @@ export async function takeTurn(
             origin?.type === 'plan.started' ? (origin.idea ?? '') : '',
             run.issue,
             template !== undefined,
+            run.partOf ? plannedLevel(store, root, run, parseSpec('')) : null,
           ),
         ].join('\n')
       : [
@@ -179,6 +198,11 @@ export async function takeTurn(
           'Complete this build only. Stop after the checked commit or if the person is needed.',
           // The client allows only wl calls here; the skill's advice to run criteria by hand is for a person's session.
           `Only wl commands run in this step: wl check --for ${run.slug} runs the checks and every criterion command, so do not run them yourself.`,
+          ...(handover
+            ? [
+                `Another model started this build and its checks failed. Read ${relative(work, handover)} first: it has the change so far and the last failure. That change is in this checkout: keep what is right, and correct or remove the rest. ${(run.limit ?? run.attempts + 1) - run.attempts} of ${run.limit ?? run.attempts + 1} attempts are left.`,
+              ]
+            : []),
           ...(feedback && findings && !run.hostFeedback
             ? [followUpPrompt(run.slug, relative(work, feedback))]
             : []),
@@ -233,16 +257,25 @@ export async function takeTurn(
           ...(tracker ? [tracker] : []),
           ...(template ? [template] : []),
           ...(feedback ? [feedback] : []),
+          ...(handover ? [handover] : []),
         ],
     readDirs: skillReadDirs(adapter, clientContext),
     cwd: work,
   })
-  const restore = projectWorkFiles(context, step === 'plan', review?.record.folder)
+  const restore = projectWorkFiles(
+    context,
+    step === 'plan',
+    review?.record.folder,
+    earlier === undefined ? {} : { [EARLIER_BUILD]: earlier },
+  )
   const record = (event: NewEvent) => appendEvent(store, run.id, root, event)
   let conversation = session?.id
   let looks = 0
   /** The turn was ended at a refusal, rather than by its client. */
   let cut = false
+  /** A check has run, so each later line can be the one that says how it ended. */
+  let checking = false
+  let moved = false
   record({
     type: 'headless.turn-started',
     step,
@@ -272,6 +305,10 @@ export async function takeTurn(
       const seen = refused.filter((entry) => tolerated(entry, project)).length
       looks += seen
       cut ||= looks >= MAX_LOOKS || refused.length > seen
+      checking ||= observed.commands.some(({ command }) => /\bwl check\b/.test(command))
+      // Its next attempt would be one less for the model above.
+      moved ||= checking && !cut && (movesUp?.() ?? false)
+      cut ||= moved
       return (
         cut ||
         (observed.commands.some(({ command }) => command.startsWith('wl ')) &&
@@ -323,9 +360,12 @@ export async function takeTurn(
   // step before the person.
   const checked = records.some(({ type }) => type === 'check.recorded')
   const waitsForResult = checked && run.approvals === 'spec-and-result' && !resultByPolicy
+  // It can also end by itself after the failure, before any line says so.
+  moved ||= !serious && !result.error && !observed.error && (movesUp?.() ?? false)
   const gaveUp =
-    looked.length >= MAX_LOOKS ||
-    (!correction &&
+    (looked.length >= MAX_LOOKS && !moved) ||
+    (!moved &&
+      !correction &&
       !result.error &&
       !observed.error &&
       (!records.some(({ type }) => !type.startsWith('headless.')) ||
@@ -389,6 +429,8 @@ export async function takeTurn(
     // Ending a turn that had reached its step is not a failure of its client.
     error: observed.error ?? (cut && !denied ? undefined : result.error),
     timeout: result.error === 'client timed out',
+    /** The build goes on with the model of the next level. */
+    movesUp: moved && !denied,
     changedCheckout: Boolean(kept?.changed() || rootTree?.changed()),
     refusal: records.find(({ type }) => type === 'headless.refused'),
     denied,

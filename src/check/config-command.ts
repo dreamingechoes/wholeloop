@@ -29,6 +29,7 @@ import {
   reviewSourceLine,
   reviewSourceOf,
   stepSourceLine,
+  stepSourceName,
   stepSources,
 } from '../run/choice-lines.js'
 import { fallbackClient } from '../run/clients.js'
@@ -179,7 +180,7 @@ function show(
         ({ key, value, source, sourceFile }) =>
           `  ${key.padEnd(width)}  ${value === '' ? 'unset' : value}${sourceFile ? `  (${sourceFile})` : source === 'default' ? '  (default)' : ''}`,
       ),
-      ...headless.map((source) => `Headless ${source.step}: ${stepSourceLine(source)}.`),
+      ...headless.map((source) => `Headless ${stepSourceName(source)}: ${stepSourceLine(source)}.`),
       ...(review ? [`Headless review: ${reviewSourceLine(review)}.`] : []),
       ...(research ? [`Check of a brief: ${checkSourceLine(research)}.`] : []),
       setup

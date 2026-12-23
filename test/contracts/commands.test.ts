@@ -440,6 +440,7 @@ Flag: flag.checkout
   { name: name('lessons'), args: ['lessons'] },
   { name: name('cost'), args: ['cost', SLUG] },
   { name: name('cost'), args: ['cost'] },
+  { name: name('cost-difficulty'), args: ['cost', '--by', 'difficulty'] },
   { name: name('plan-start'), args: ['plan', 'start', 'other-change', 'Try another change'] },
   { name: name('drop'), args: ['drop', 'other-change', 'Leave it for later'] },
   { name: name('clean'), args: ['clean', 'other-change'] },

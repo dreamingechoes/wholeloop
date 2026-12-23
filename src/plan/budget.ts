@@ -14,6 +14,7 @@ import { printJson } from '../cli/output.js'
 import { PLAN_WRITE_AT, type Standing, standing } from '../cost/budget.js'
 import { spentSoFar } from '../cost/command.js'
 import type { AdapterContext } from '../install/adapter.js'
+import { builderOf, plannedLevel } from '../run/planned-model.js'
 import { count } from '../shared/count.js'
 import type { NewEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
@@ -21,8 +22,10 @@ import type { RunState } from '../state/project.js'
 import { findRun } from '../state/runs.js'
 import { appendEvent, fullEvent, readRun, readRunFile } from '../state/store.js'
 import { type Approval, approvalHash, approvalLines, approvalOf } from './approval.js'
+import type { Difficulty } from './difficulty.js'
+import { parseSlices } from './initiative.js'
 import { PRD_DRAFT_HASH } from './prd.js'
-import { bodyHash, parseSpec } from './spec.js'
+import { bodyHash, parseSpec, type Spec } from './spec.js'
 import { changedCriteriaLines, trackerCriteria } from './tracker-criteria.js'
 import { openQuestionLines, unansweredQuestions } from './tracker-questions.js'
 import {
@@ -74,6 +77,28 @@ export function splitSpend(
 ): { exploring: number; writing: number } | null {
   if (!spent || explored === null || explored === undefined || explored > spent) return null
   return { exploring: explored, writing: spent - explored }
+}
+
+/** The levels that the person approves with the plan. Nothing where no level can matter. */
+function plannedDifficulty(
+  root: string,
+  store: string,
+  run: RunState,
+  spec: Spec,
+  env: NodeJS.ProcessEnv,
+): Pick<Approval, 'difficulty'> {
+  const built = (difficulty: Difficulty) => builderOf(root, store, env, run, difficulty)
+  if (run.kind === 'initiative') {
+    const slices = parseSlices(spec.sections.get('Slices') ?? '').slices
+    const planned = slices.flatMap(({ slug, difficulty }) =>
+      difficulty ? [{ slug, ...difficulty, ...built(difficulty).choice }] : [],
+    )
+    return planned.length ? { difficulty: planned } : {}
+  }
+  const written = plannedLevel(store, root, run, spec)
+  const difficulty = written ?? { level: 'normal' as const }
+  const { choice, byLevel } = built(difficulty)
+  return written || byLevel ? { difficulty: [{ ...difficulty, ...choice }] } : {}
 }
 
 /** The line wl plan approve prints first, or nothing when the spend cannot be read. */
@@ -144,12 +169,16 @@ export function planCheck(args: string[], io: Io): number {
       : []
   const approve: Approval | null =
     written && text !== null
-      ? approvalOf(
-          text,
-          run.kind === 'change' && io.env.WHOLELOOP_HEADLESS
-            ? relative(io.cwd, linkedSpec(io.cwd, slug))
-            : shownPath(io.cwd, path),
-        )
+      ? {
+          ...approvalOf(
+            text,
+            run.kind === 'change' && io.env.WHOLELOOP_HEADLESS
+              ? relative(io.cwd, linkedSpec(io.cwd, slug))
+              : shownPath(io.cwd, path),
+          ),
+          // An invalid level is one of the problems, which are said instead of this.
+          ...(problems.length ? {} : plannedDifficulty(root, store, run, parseSpec(text), io.env)),
+        }
       : null
   const request =
     approve && text !== null && !problems.length ? { approvalHash: approvalHash(text) } : {}

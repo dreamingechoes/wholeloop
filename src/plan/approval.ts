@@ -2,6 +2,7 @@
 // for approval by pointing to it instead of writing the spec out again in its reply (#294).
 import { createHash } from 'node:crypto'
 import { CliError, EXIT } from '../cli/errors.js'
+import { type PlannedDifficulty, plannedLine } from '../run/planned-model.js'
 import type { RunEvent } from '../state/events.js'
 import { criterionLines } from './criteria.js'
 import { acceptanceItems } from './prd.js'
@@ -20,6 +21,8 @@ export interface Approval {
   baselines?: string[]
   /** Each scope with what will say whether it worked, and its flag. */
   scopes?: string[]
+  /** The level of the change, or of each slice that has one, with the model that builds it. */
+  difficulty?: PlannedDifficulty[]
 }
 
 // The request pins the entire file: front matter can change the linked issue or work type.
@@ -91,6 +94,9 @@ export function approvalLines(approval: Approval): string[] {
   return [
     `To approve: ${approval.file}`,
     `Goal: ${approval.goal}`,
+    ...(approval.difficulty?.length === 1 && !approval.difficulty[0]?.slug
+      ? approval.difficulty.map((planned) => `Difficulty: ${plannedLine(planned)}`)
+      : list('Difficulty', (approval.difficulty ?? []).map(plannedLine), () => '-')),
     ...list('Criteria', approval.criteria, (index) => `${index + 1}.`),
     ...list('Scopes', approval.scopes ?? [], () => '-'),
     ...list('Baselines', approval.baselines ?? [], () => '-'),

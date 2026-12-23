@@ -6,12 +6,15 @@ import { readConfig } from '../check/config.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { detectSession } from '../cli/session.js'
 import type { ClientAdapter } from '../install/adapter.js'
+import { LEVELS, type Level } from '../plan/difficulty.js'
 import { findOnPath } from '../shared/path-command.js'
 import { readUserConfig } from '../state/store.js'
 import {
   type Choice,
   type Given,
+  levelAbove,
   type ModelStep,
+  type OwnLevel,
   resolveChoices,
   reviewOn,
   verifyResearchOn,
@@ -61,22 +64,50 @@ export function clientAdapter(client: string, usage: string): ClientAdapter {
   return adapter
 }
 
+type StepChoices<C extends Choice> = Partial<Record<ModelStep, C>> & {
+  levels?: Record<OwnLevel, C>
+}
+/** What the build can be: a level once the plan has it, and whether it can move up from there. */
+export interface BuildLevels {
+  level?: Level
+  escalate: boolean
+}
+
+/** Every choice that the steps can come to use, so what is missing is said before the first turn. */
+export function neededChoices<C extends Choice>(
+  steps: readonly ModelStep[],
+  choices: StepChoices<C>,
+  { level, escalate }: BuildLevels,
+): { name: string; setting: string; choice: C }[] {
+  return steps.flatMap((step) => {
+    const choice = choices[step]
+    if (!choice) return []
+    const own = { name: `${step}${step === 'review' ? ' of the build' : ' step'}`, setting: step }
+    const { build, levels } = choices
+    if (step !== 'build' || !levels || !build) return [{ ...own, choice }]
+    const above = level && escalate ? levelAbove({ build, levels }, level)?.level : undefined
+    return LEVELS.filter((one) => !level || one === level || one === above).map((one) =>
+      one === 'normal'
+        ? { ...own, choice }
+        : { name: `build step of ${one} tasks`, setting: `build-${one}`, choice: levels[one] },
+    )
+  })
+}
+
 /** Whether a model exists is only known by its client, so this can only look for the client. */
 export function requireClients(
-  steps: readonly ModelStep[],
-  choices: Partial<Record<ModelStep, Choice>>,
+  needed: ReturnType<typeof neededChoices>,
   env: NodeJS.ProcessEnv,
   usage: string,
 ) {
-  for (const step of steps) {
-    const client = choices[step]?.client
-    if (!client) continue
-    clientAdapter(client, usage)
-    if (!findOnPath(client, env))
+  for (const { name, setting, choice } of needed) {
+    if (!choice.client) continue
+    clientAdapter(choice.client, usage)
+    if (!findOnPath(choice.client, env))
       throw new CliError(
-        `The ${step}${step === 'review' ? ' of the build' : ' step'} needs ${client}, which is not on your PATH.`,
+        `The ${name} needs ${choice.client}, which is not on your PATH.`,
         EXIT.refused,
-        `install it, or choose another client with --client or wl config set ${step}-client <id>.`,
+        `install it, or choose another client with --client or wl config set ${setting}-client <id>.`,
       )
   }
 }

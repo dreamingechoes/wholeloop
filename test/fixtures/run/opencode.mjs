@@ -2,7 +2,14 @@
 // Emits native records and uses the real CLI so the controller has to observe each recorded step.
 // Called as claude, it speaks that client's formats, so one fixture gives a run two clients.
 import { spawn, spawnSync } from 'node:child_process'
-import { appendFileSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs'
 import { enableCompileCache } from 'node:module'
 import { basename, isAbsolute, join, relative } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -78,12 +85,13 @@ appendFileSync(
     model: argv.includes('--model') ? argv[argv.indexOf('--model') + 1] : null,
   })}\n`,
 )
-if (step === 'plan' && env.WL_TEST_RUN_WAVE) {
+const wave = env.WL_TEST_RUN_WAVE_STEP ?? 'plan'
+if (step === wave && env.WL_TEST_RUN_WAVE) {
   const count = () =>
     readFileSync(env.WL_TEST_RUN_LOG, 'utf8')
       .trim()
       .split('\n')
-      .filter((line) => JSON.parse(line).step === 'plan').length
+      .filter((line) => line.startsWith('{"step"') && JSON.parse(line).step === wave).length
   const until = Date.now() + 3000
   while (count() < Number(env.WL_TEST_RUN_WAVE) && Date.now() < until)
     await new Promise((resolve) => setTimeout(resolve, 20))
@@ -315,7 +323,7 @@ if (mode === 'refusal') {
   const criteria = run.tracker?.body.split('## Acceptance criteria\n').at(1)
   const text = criteria
     ? `# ${run.tracker.title}\n\n## Goal\n${run.tracker.title}.\n\n## Acceptance criteria\n${criteria}\n\n## Checks\nnpm test\n\n## Open questions\n`
-    : env.WL_TEST_RUN_SPEC
+    : env.WL_TEST_RUN_SPEC?.replaceAll('<slug>', slug)
   // Like a model, it knows only the relative path that its prompt names.
   const template = /Follow (.+?): keep the usual/.exec(prompt)?.[1]
   const added = template
@@ -374,6 +382,56 @@ if (mode === 'refusal') {
     if (words !== 'I approve the checked result.')
       throw new Error('Expected the person’s exact result approval.')
     await wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces')
+    process.exit(0)
+  }
+  const model = argv.includes('--model') ? argv[argv.indexOf('--model') + 1] : null
+  const earlier = join('.wholeloop', 'work', slug, 'earlier-build.md')
+  if (existsSync(earlier))
+    appendFileSync(
+      env.WL_TEST_RUN_LOG,
+      `${JSON.stringify({ earlier: readFileSync(earlier, 'utf8') })}\n`,
+    )
+  // The named models never collapse the spaces, and go on trying until somebody ends their turn.
+  if ((env.WL_TEST_RUN_FAILS ?? '').split(',').includes(model)) {
+    const attempts = Number(env.WL_TEST_RUN_FAILS_TIMES ?? 3)
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      writeFileSync(
+        'titles.js',
+        `module.exports = (value) => value.trim() // ${model} ${attempt}\n`,
+      )
+      writeFileSync(
+        'titles.test.js',
+        "const { test } = require('node:test')\nconst assert = require('node:assert/strict')\n" +
+          "test('collapses spaces', () => assert.equal(require('./titles.js')('a  b'), 'a b'))\n",
+      )
+      await call('check', '--for', slug)
+      await hang(`failure ${attempt}`)
+      const command = `wl check --for ${slug}`
+      console.log(
+        JSON.stringify(
+          claude
+            ? {
+                type: 'assistant',
+                session_id: session,
+                message: { content: [{ type: 'tool_use', name: 'Bash', input: { command } }] },
+              }
+            : {
+                type: 'tool_use',
+                sessionID: session,
+                part: { tool: 'bash', state: { status: 'completed', input: { command } } },
+              },
+        ),
+      )
+      // Time for the controller to end the turn here, when it is going to.
+      if (attempt === 2) await new Promise((resolve) => setTimeout(resolve, 750))
+    }
+    console.log(
+      JSON.stringify({
+        type: 'text',
+        sessionID: session,
+        part: { type: 'text', text: 'Which spaces should stay?' },
+      }),
+    )
     process.exit(0)
   }
   const reviewed = prompt.includes('Another model reviewed your commit')

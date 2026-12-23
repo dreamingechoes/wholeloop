@@ -6,10 +6,12 @@ import { personCheck } from './confirm.js'
 import { answerReport, escalation, factoryReport, factoryState } from './factory.js'
 import {
   checkSource,
+  difficultyRow,
   headlessReport,
   headlessState,
   headlessStop,
   modelCost,
+  movedUp,
   reviewSource,
   stepSource,
 } from './headless.js'
@@ -61,6 +63,7 @@ import {
   clientSession,
   criterionResult,
   deployment,
+  difficultyLevel,
   frameDecision,
   heard,
   rehearsalGap,
@@ -69,6 +72,7 @@ import {
   scope,
   slice,
   strings,
+  taskDifficulty,
   workType,
 } from './shared.js'
 
@@ -110,6 +114,15 @@ const lesson = object({
 })
 const budgetStanding = oneOf('unknown', 'under', 'near', 'over')
 const writingMedian = object({ median: number, plans: number })
+/** The level of a task and what a headless build of it would run with. */
+const plannedDifficulty = object({
+  ...taskDifficulty.properties,
+  why: optional(string),
+  initiative: optional(string),
+  slug: optional(string),
+  client: string,
+  model: nullable(string),
+})
 const approvePlan = object({
   file: string,
   goal: string,
@@ -119,6 +132,8 @@ const approvePlan = object({
   baselines: optional(strings),
   /** Each part of the initiative with its metrics and its flag. */
   scopes: optional(strings),
+  /** One for a change, or one for each slice that has a level. */
+  difficulty: optional(array(plannedDifficulty)),
 })
 const invalidEvent = object({ run: string, line: number })
 
@@ -148,6 +163,8 @@ const costReport = object({
     }),
   ),
   total: costTotal,
+  /** The build went on with the model of a more difficult level. */
+  movedUp: optional(movedUp),
   /** What each client and model spent in the headless turns. */
   models: optional(array(modelCost)),
   dropped: optional(object({ reason: string })),
@@ -394,6 +411,13 @@ export const outputSchemas = {
     costReport,
     object({ runs: array(costReport), total: costTotal, models: optional(array(modelCost)) }),
   ),
+  'wholeloop/cost-difficulty@1': object({
+    builds: array(difficultyRow),
+    /** Builds with fewer than this say too little about their model. */
+    enough: number,
+    /** Builds made in a session, for which no model is recorded. */
+    inSessions: number,
+  }),
   'wholeloop/discover-check@1': object({
     ...run,
     next: string,
@@ -608,6 +632,19 @@ export const outputSchemas = {
       }),
     ),
     retired: array(object({ slug: string, notes: strings, reason: optional(string) })),
+    /** Levels whose model gave builds to the next one. */
+    difficulty: optional(
+      array(
+        object({
+          level: difficultyLevel,
+          client: string,
+          model: nullable(string),
+          builds: number,
+          movedUp: number,
+          suggestion: optional(string),
+        }),
+      ),
+    ),
     builds: number,
     decisions: number,
     scope: oneOf('all', 'repository'),
@@ -629,6 +666,9 @@ export const outputSchemas = {
     ...run,
     hash: string,
     changed: boolean,
+    difficulty: optional(taskDifficulty),
+    /** The settings build this level with a client other than the one in use. */
+    otherClient: optional(object({ client: string, model: nullable(string), command: string })),
     slices: optional(array(slice)),
     scopes: optional(array(scope)),
     changes: optional(
@@ -943,6 +983,7 @@ export const outputSchemas = {
         issue: nullable(number),
         lesson: nullable(adoptedLesson),
         slices: nullable(array(slice)),
+        difficulty: optional(taskDifficulty),
         publication: optional(publication),
         scopes: optional(array(scope)),
         scopeOf: optional(runLink),

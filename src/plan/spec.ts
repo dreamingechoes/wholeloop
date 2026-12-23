@@ -10,6 +10,7 @@ import {
   parseCriterion,
   parseSuccessCriterion,
 } from './criteria.js'
+import { difficultyProblem } from './difficulty.js'
 import { parseIssue, typeProblem } from './naming.js'
 import { LAUNCH, MEASUREMENT, ROLLOUT, readPrdFields } from './prd-fields.js'
 
@@ -200,7 +201,9 @@ export function approvalProblems(spec: Spec, hasChecks = true): string[] {
     problems.push(
       'wl has no check to run in this repository. Ask the person which command proves a change works, then declare it with wl config add-check <name> "<command>".',
     )
-  const { type, issue } = spec.frontMatter
+  const { type, issue, difficulty } = spec.frontMatter
+  const badLevel = difficulty === undefined ? null : difficultyProblem(difficulty)
+  if (badLevel) problems.push(badLevel)
   const badType = type === undefined ? null : typeProblem(type)
   if (badType) problems.push(badType)
   if (issue !== undefined && parseIssue(issue) === null)

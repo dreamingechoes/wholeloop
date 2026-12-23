@@ -5,17 +5,22 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   readlinkSync,
   rmSync,
   statSync,
   symlinkSync,
   unlinkSync,
+  writeFileSync,
 } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
+import { LAST_FAILURE } from '../build/attempts.js'
 import type { RunContext } from '../build/context.js'
+import { WL_FILES } from '../plan/kept.js'
 import { linkedSpec, shownPath, specPath, WORK_DIR, workFolder } from '../plan/workspace.js'
 import { ask } from '../policy/policy.js'
+import { EARLIER_BUILD } from './earlier-build.js'
 
 function copy(source: string, destination: string) {
   if (!existsSync(source)) return
@@ -24,11 +29,40 @@ function copy(source: string, destination: string) {
   copyFileSync(source, destination)
 }
 
+/** Texts that belong to the plan or the turn, and are never the script of a check. */
+const TEXTS = new Set([
+  ...WL_FILES,
+  'feedback.md',
+  'brief.md',
+  'problem.md',
+  'spec.interrupted.md',
+  EARLIER_BUILD,
+  LAST_FAILURE,
+])
+
+/**
+ * Copies the scripts that criteria run from next to the spec. Without them a headless build could
+ * never pass such a criterion, and what a turn writes there would be lost with its copies.
+ */
+function copyScripts(from: string, to: string) {
+  if (!existsSync(from)) return
+  for (const entry of readdirSync(from, { withFileTypes: true })) {
+    if (!entry.isFile() || entry.name.startsWith('.') || TEXTS.has(entry.name)) continue
+    const [source, destination] = [join(from, entry.name), join(to, entry.name)]
+    const there = lstatSync(destination, { throwIfNoEntry: false })
+    // A link in the person's folder would send the text of the turn somewhere else.
+    if (there && !there.isFile()) continue
+    if (!there || !readFileSync(source).equals(readFileSync(destination))) copy(source, destination)
+  }
+}
+
 export function projectWorkFiles(
   { root, work, run }: RunContext,
   plan: boolean,
   /** A review sees its own prepared folder, and nothing else of the work. */
   review?: string,
+  /** Files that only this turn needs, so they never stay with the plan. */
+  extra: Record<string, string> = {},
 ) {
   if (root === work) return () => {}
   const folder = join(work, WORK_DIR)
@@ -49,6 +83,9 @@ export function projectWorkFiles(
       for (const name of ['spec.md', 'issue.md', 'template.md', 'feedback.md'])
         copy(join(workFolder(root, run.slug), name), join(folder, run.slug, name))
       mkdirSync(join(folder, run.slug), { recursive: true })
+      copyScripts(workFolder(root, run.slug), join(folder, run.slug))
+      for (const [name, text] of Object.entries(extra))
+        writeFileSync(join(folder, run.slug, name), text)
     }
   } catch (error) {
     restore()
@@ -57,6 +94,7 @@ export function projectWorkFiles(
   return () => {
     try {
       if (plan) syncPlanFile(linkedSpec(work, run.slug), specPath(root, run.slug))
+      if (!review) copyScripts(join(folder, run.slug), workFolder(root, run.slug))
     } finally {
       restore()
     }
@@ -87,6 +125,7 @@ export function restoreWorkFiles(
       done.push(`Kept your newer spec, and the client's draft as ${shownPath(root, kept)}.`)
     }
   }
+  copyScripts(join(folder, run.slug), workFolder(root, run.slug))
   rmSync(folder, { recursive: true, force: true })
   mkdirSync(dirname(folder), { recursive: true })
   symlinkSync(dirname(workFolder(root, run.slug)), folder, 'dir')

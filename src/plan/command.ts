@@ -46,7 +46,9 @@ import {
   rulesLines,
   rulesPayload,
 } from '../rules/inventory.js'
+import { choiceName } from '../run/choice.js'
 import { requireHeadlessReply } from '../run/guard.js'
+import { otherClient, plannedLevel } from '../run/planned-model.js'
 import { syncPlanFile } from '../run/work-files.js'
 import { blockers } from '../setup/look.js'
 import { count } from '../shared/count.js'
@@ -78,6 +80,7 @@ import {
   writingLine,
   writingMedian,
 } from './budget.js'
+import { difficultyText } from './difficulty.js'
 import {
   initiativeComplete,
   type SliceOf,
@@ -362,6 +365,11 @@ export async function startPlan(
       `Spec: ${shownPath(io.cwd, file)}`,
       ...(templateFile ? [`Template: ${shownPath(io.cwd, templateFile)}`] : []),
       ...(slice ? [sliceLine(slice.position)] : []),
+      ...(slice?.slice.difficulty
+        ? [
+            `Difficulty: ${difficultyText(slice.slice.difficulty)}. The spec takes this level from the initiative unless it says another.`,
+          ]
+        : []),
       `Branch: ${branch}`,
       checks.length
         ? `Checks: ${checks.map((check) => `${check.name} (${check.command})`).join(', ')}`
@@ -1040,7 +1048,10 @@ async function approve(args: string[], io: Io): Promise<number> {
   const declaredIssue = spec.frontMatter.issue
   const issue = declaredIssue === undefined ? run.issue : parseIssue(declaredIssue)
   const history = readRun(store, run.id)
-  const changed = run.specHash !== hash || workType !== run.workType || issue !== run.issue
+  const difficulty = plannedLevel(store, root, run, spec)
+  const sameLevel = (difficulty?.level ?? 'normal') === (run.difficulty?.level ?? 'normal')
+  const changed =
+    run.specHash !== hash || workType !== run.workType || issue !== run.issue || !sameLevel
   const problems = changeApprovalProblems(root, store, run, spec)
   if (problems.length)
     throw new CliError(
@@ -1056,17 +1067,22 @@ async function approve(args: string[], io: Io): Promise<number> {
     bodyHash(prior) === run.specHash &&
     bodyWithoutSuccess(prior) === bodyWithoutSuccess(spec) &&
     workType === run.workType &&
-    issue === run.issue
+    issue === run.issue &&
+    sameLevel
   // Nothing needs the person between approval and the draft pull request, so with chain on the
   // build starts in the same turn (#140); the approvals setting still decides where it stops.
   const chain = chainOn(root)
   const { skill, args: skillArgs, command } = skillInvoker(io.env, root)('wl-build', slug)
   const retry = `Next: wl learn ${slug} --rehearse`
+  const other = successOnly ? null : otherClient(root, store, io.env, run, difficulty)
+  const elsewhere = other ? { otherClient: other } : {}
   const next = successOnly
     ? retry
-    : chain
-      ? `Next: build it now with ${command}${run.partOf ? ', in this turn' : ''}.`
-      : `Next: ${command}`
+    : other
+      ? `Next: ask the person where to build it. Your settings build ${difficulty?.level ?? 'normal'} tasks with ${choiceName(other)}: ${other.command} does it. To build it here instead, use ${command}.`
+      : chain
+        ? `Next: build it now with ${command}${run.partOf ? ', in this turn' : ''}.`
+        : `Next: ${command}`
   if (!changed) {
     if (values.json)
       printJson(io, 'wholeloop/plan-approve@1', {
@@ -1075,6 +1091,7 @@ async function approve(args: string[], io: Io): Promise<number> {
         hash,
         changed: false,
         chain,
+        ...elsewhere,
         ...(successOnly ? { successOnly, next: retry } : { skill, args: skillArgs }),
       })
     else io.out(`${slug} is already approved. ${next}`)
@@ -1108,6 +1125,7 @@ async function approve(args: string[], io: Io): Promise<number> {
     hash,
     workType,
     issue,
+    ...(difficulty ? { difficulty } : {}),
     ...(by ? { by } : {}),
     ...(policy ? { policy } : {}),
     ...(hearing?.reply ? { replyAt: hearing.reply.at } : {}),
@@ -1129,6 +1147,8 @@ async function approve(args: string[], io: Io): Promise<number> {
       hash,
       changed: true,
       chain,
+      ...(difficulty ? { difficulty } : {}),
+      ...elsewhere,
       ...(by ? { approvedBy: by } : {}),
       ...(policy ? { policy } : {}),
       ...(heard ? { heard } : {}),

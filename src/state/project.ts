@@ -11,6 +11,7 @@ import type { Value } from '../contracts/schema.js'
 import { type BriefCheck, carried, ended, started, withResult } from '../discover/results.js'
 import type { FlagRemoval } from '../learn/follow-up.js'
 import type { Checkpoints, ImpactRow } from '../learn/impact.js'
+import type { Difficulty } from '../plan/difficulty.js'
 import type { WorkType } from '../plan/naming.js'
 import type { ReleaseLaunch } from '../release/launch.js'
 import type { RolloutState } from '../rollout/state.js'
@@ -117,6 +118,8 @@ export interface RunState {
   from?: { run: string; slug: string }
   /** An initiative's slices, in order, once approved (#138). */
   slices: Slice[] | null
+  /** The approved level of a change (#489). Absent means normal. */
+  difficulty?: Difficulty
   /** Where its milestone and issues are, once the person published the plan (#473). */
   publication?: Value<typeof publication>
   /** The parts it is released in, when it was approved with any. */
@@ -326,6 +329,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           model: event.model,
           ...(event.steps ? { steps: event.steps } : {}),
           turns: state.headless?.turns ?? [],
+          ...(state.headless?.movedUp ? { movedUp: state.headless.movedUp } : {}),
         }
         break
       case 'headless.turn-started':
@@ -348,6 +352,12 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
             : { client: event.turn.session.client, model: state.headless.model }),
         })
         delete state.headless?.current
+        break
+      case 'headless.moved-up':
+        if (state.headless) {
+          const { at, from, to, before, after, attempts } = event
+          state.headless.movedUp = { at, from, to, before, after, attempts }
+        }
         break
       case 'headless.stopped': {
         if (state.headless) {
@@ -473,6 +483,8 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.workType = event.workType ?? state.workType
         state.issue = event.issue === undefined ? state.issue : event.issue
         state.slices = event.slices ?? state.slices
+        if (event.difficulty) state.difficulty = event.difficulty
+        else delete state.difficulty
         if (event.slices) {
           // Each scope has a rollout of its own, and this one had not started.
           if (event.scopes) delete state.rollout

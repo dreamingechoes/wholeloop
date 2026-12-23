@@ -123,7 +123,7 @@ const TELL: Tell = {
   }),
   'plan.checked': null,
   'plan.approved': (event) => ({
-    text: `${event.slices ? 'Initiative' : 'Spec'} approved${decidedBy(event)}${event.slices ? `, with ${amount(event.slices.length, 'slice')}` : ''}${event.scopes ? ` in ${amount(event.scopes.length, 'scope')}` : ''}`,
+    text: `${event.slices ? 'Initiative' : 'Spec'} approved${decidedBy(event)}${event.difficulty ? ` as ${event.difficulty.level}` : ''}${event.slices ? `, with ${amount(event.slices.length, 'slice')}` : ''}${event.scopes ? ` in ${amount(event.scopes.length, 'scope')}` : ''}`,
     details: [event.policy?.evidence],
     matters: true,
   }),
@@ -212,9 +212,16 @@ const TELL: Tell = {
   'headless.started': ({ client, model, steps }, before) => {
     const resumed = last(before, 'headless.started') ? 'Run continued' : 'Run started'
     const choices = steps
-      ? Object.entries(steps).map(
-          ([step, choice]) => choice && `${step} with ${choiceName(choice)}`,
-        )
+      ? [
+          ...(['plan', 'build', 'review'] as const).map((step) => {
+            const choice = steps[step]
+            return choice && `${step} with ${choiceName(choice)}`
+          }),
+          ...(['easy', 'hard'] as const).map((level) => {
+            const choice = steps.levels?.[level]
+            return choice && `${level} builds with ${choiceName(choice)}`
+          }),
+        ]
       : [choiceName({ client, model })]
     return { text: `${resumed}: ${choices.filter(Boolean).join(', ')}` }
   },
@@ -227,6 +234,10 @@ const TELL: Tell = {
     matters: true,
   }),
   'headless.turn': ({ turn }) => ({ text: `Turn ended, ${turnLine(turn)}` }),
+  'headless.moved-up': ({ from, to, after, attempts }) => ({
+    text: `Moved up from ${from} to ${to} after ${attempts} failed attempts. ${choiceName(after)} goes on with the build`,
+    matters: true,
+  }),
   'headless.reviewed': ({ findings, commit }) => ({
     text: `Another model reviewed ${commitName(commit)}: ${findings.length ? amount(findings.length, 'finding') : 'no findings'}`,
     details: findingLines(findings),

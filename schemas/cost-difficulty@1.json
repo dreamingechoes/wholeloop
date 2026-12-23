@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/cost-difficulty@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/cost-difficulty@1"
+    },
+    "builds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "enum": ["easy", "normal", "hard"]
+          },
+          "client": {
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "builds": {
+            "type": "number"
+          },
+          "passedFirst": {
+            "type": "number"
+          },
+          "movedUp": {
+            "type": "number"
+          },
+          "tokens": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seconds": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "level",
+          "client",
+          "model",
+          "builds",
+          "passedFirst",
+          "movedUp",
+          "tokens",
+          "seconds"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "enough": {
+      "type": "number"
+    },
+    "inSessions": {
+      "type": "number"
+    }
+  },
+  "required": ["schema", "builds", "enough", "inSessions"],
+  "additionalProperties": false
+}

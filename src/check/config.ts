@@ -212,6 +212,11 @@ export const RUN_SETTINGS: readonly string[] = [
   'plan-model',
   'build-client',
   'build-model',
+  'build-easy-client',
+  'build-easy-model',
+  'build-hard-client',
+  'build-hard-model',
+  'escalate',
   'run-review',
   'review-client',
   'review-model',
@@ -323,6 +328,16 @@ export const SETTINGS = {
   'plan-model': modelSetting('the plan step of headless runs'),
   'build-client': clientSetting('the build step of headless runs'),
   'build-model': modelSetting('the build step of headless runs'),
+  'build-easy-client': clientSetting('headless builds of easy tasks'),
+  'build-easy-model': modelSetting('headless builds of easy tasks'),
+  'build-hard-client': clientSetting('headless builds of hard tasks'),
+  'build-hard-model': modelSetting('headless builds of hard tasks'),
+  escalate: {
+    default: 'on',
+    help: 'on or off: whether a headless build that fails twice goes on with the model of the next level',
+    parse: (value: string): Parsed =>
+      value === 'on' || value === 'off' ? { value } : { problem: 'escalate must be on or off.' },
+  },
   'run-review': {
     default: 'off',
     help: 'on or off: whether another model reviews a headless build before its pull request',

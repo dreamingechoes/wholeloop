@@ -15,8 +15,15 @@ import { startPlan } from '../plan/command.js'
 import { isWorkType, slugProblem, taskSlug } from '../plan/naming.js'
 import { specPath } from '../plan/workspace.js'
 import { ask, type Policy } from '../policy/policy.js'
-import { currentChoices, fallbackClient, requireClients, reviewsOn } from '../run/clients.js'
+import {
+  currentChoices,
+  fallbackClient,
+  neededChoices,
+  requireClients,
+  reviewsOn,
+} from '../run/clients.js'
 import { drive, endpoint, modelSteps } from '../run/command.js'
+import { escalationOn } from '../run/escalation.js'
 import { AnswerRefused, RunBusy } from '../run/reply.js'
 import { openPlanWorktree } from '../run/workspace.js'
 import type { RunState } from '../state/project.js'
@@ -51,7 +58,9 @@ type Clients = Pick<Factory, 'root' | 'store' | 'io' | 'options' | 'usage'>
 /** New work starts only when every client it will need is there. */
 function requireNewClients({ root, store, io, options, usage }: Clients, grant: Policy) {
   const choices = currentChoices(root, store, io.env, options)
-  requireClients(modelSteps(null, grant.until, reviewsOn(root, store)), choices, io.env, usage)
+  const steps = modelSteps(null, grant.until, reviewsOn(root, store))
+  const needed = neededChoices(steps, choices, { escalate: escalationOn(root, store) })
+  requireClients(needed, io.env, usage)
 }
 
 /**
@@ -61,10 +70,13 @@ function requireNewClients({ root, store, io, options, usage }: Clients, grant: 
 export function requireChosenClients({ root, store, io, options, usage }: Clients, grant: Policy) {
   const choices = currentChoices(root, store, io.env, options)
   const { from } = fallbackClient(io.env)
-  const chosen = modelSteps(null, grant.until, reviewsOn(root, store)).filter(
-    (step) => choices[step].clientFrom !== from,
+  const steps = modelSteps(null, grant.until, reviewsOn(root, store))
+  const needed = neededChoices(steps, choices, { escalate: escalationOn(root, store) })
+  requireClients(
+    needed.filter(({ choice }) => choice.clientFrom !== from),
+    io.env,
+    usage,
   )
-  requireClients(chosen, choices, io.env, usage)
 }
 
 export function requireIntake(root: string, io: Io, grant: Policy) {

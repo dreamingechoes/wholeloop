@@ -1,9 +1,12 @@
 // The order in which a step's client and model are chosen, without running anything.
 import { describe, expect, it } from 'vitest'
 import {
+  buildChoice,
   type Choice,
   choicesFor,
+  escalates,
   type Given,
+  levelAbove,
   PERSONAL,
   REPOSITORY,
   resolveChoices,
@@ -217,5 +220,116 @@ describe('the review', () => {
     [{ 'run-review': 'on' }, { 'run-review': 'off' }, true],
   ])('with %j here and %j for the person is on: %s', (repository, user, on) => {
     expect(reviewOn(repository, user)).toBe(on)
+  })
+})
+
+describe('the level of a task', () => {
+  const show = (files: Files, given?: Given) => {
+    const resolved = resolve(files, given)
+    return (['easy', 'normal', 'hard'] as const).map((one) => plain(buildChoice(resolved, one)))
+  }
+  it.each<[string, Files, Given | undefined, string[]]>([
+    [
+      'no level chosen',
+      { user: { 'build-client': 'opencode', 'build-model': 'medium' } },
+      undefined,
+      ['opencode medium', 'opencode medium', 'opencode medium'],
+    ],
+    [
+      'a client and a model for each',
+      {
+        user: {
+          'build-model': 'medium',
+          'build-easy-client': 'opencode',
+          'build-easy-model': 'small',
+          'build-hard-client': 'codex',
+          'build-hard-model': 'large',
+        },
+      },
+      undefined,
+      ['opencode small', 'claude medium', 'codex large'],
+    ],
+    [
+      'only a model, for the client of the build',
+      { user: { 'build-client': 'opencode', 'build-easy-model': 'small' } },
+      undefined,
+      ['opencode small', 'opencode default', 'opencode default'],
+    ],
+    [
+      'only a client, which does not get the model of another one',
+      { user: { 'run-model': 'one', 'build-hard-client': 'opencode' } },
+      undefined,
+      ['claude one', 'claude one', 'opencode default'],
+    ],
+    [
+      'the whole run below them',
+      { user: { 'run-client': 'opencode', 'run-model': 'one', 'build-hard-model': 'large' } },
+      undefined,
+      ['opencode one', 'opencode one', 'opencode large'],
+    ],
+    [
+      'a model on the command line over all of them',
+      { user: { 'build-easy-model': 'small', 'build-hard-model': 'large' } },
+      { model: 'mine' },
+      ['claude mine', 'claude mine', 'claude mine'],
+    ],
+    [
+      'a client on the command line over all of them',
+      { user: { 'build-easy-client': 'opencode', 'build-easy-model': 'small' } },
+      { client: 'codex' },
+      ['codex default', 'codex default', 'codex default'],
+    ],
+    [
+      'the repository before the person for the same level',
+      { repository: { 'build-easy-model': 'team' }, user: { 'build-easy-model': 'small' } },
+      undefined,
+      ['claude team', 'claude default', 'claude default'],
+    ],
+    [
+      'a level of the person before the build of the repository',
+      { repository: { 'build-model': 'team' }, user: { 'build-easy-model': 'small' } },
+      undefined,
+      ['claude small', 'claude team', 'claude team'],
+    ],
+  ])('with %s', (_name, files, given, expected) => {
+    expect(show(files, given)).toEqual(expected)
+  })
+
+  it('has something above only when a harder level builds with something else', () => {
+    const steps = resolve({ user: { 'build-easy-model': 'small', 'build-model': 'medium' } })
+    expect(levelAbove(steps, 'easy')?.level).toBe('normal')
+    expect(levelAbove(steps, 'normal')).toBeNull()
+    const skipping = resolve({ user: { 'build-hard-model': 'large' } })
+    expect(levelAbove(skipping, 'easy')?.level).toBe('hard')
+    expect(levelAbove(skipping, 'hard')).toBeNull()
+  })
+
+  it('is kept from the start of the run, also when it had none', () => {
+    const now = resolve({ user: { 'build-easy-model': 'later' } })
+    const recorded = { client: 'claude', model: null }
+    const run = (levels?: { easy: Choice; hard: Choice }) =>
+      ({
+        headless: {
+          started: '',
+          ...recorded,
+          steps: { plan: recorded, build: recorded, ...(levels ? { levels } : {}) },
+          turns: [],
+        },
+      }) as Parameters<typeof choicesFor>[0]
+    expect(choicesFor(run(), {}, now).steps).not.toHaveProperty('levels')
+    const small = { client: 'claude', model: 'small' }
+    expect(choicesFor(run({ easy: small, hard: recorded }), {}, now).steps.levels).toEqual({
+      easy: small,
+      hard: recorded,
+    })
+    expect(choicesFor({}, {}, now).steps.levels?.easy).toEqual({ client: 'claude', model: 'later' })
+  })
+
+  it.each([
+    [{}, {}, true],
+    [{ escalate: 'off' }, { escalate: 'on' }, false],
+    [{}, { escalate: 'off' }, false],
+  ])('moves up unless it is turned off %#', (repository, user, on) => {
+    expect(escalates(repository, user)).toBe(on)
   })
 })

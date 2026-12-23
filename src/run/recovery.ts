@@ -24,7 +24,8 @@ import { git, revision, uncommittedPaths } from '../shared/git.js'
 import { stopGroup } from '../shared/processes.js'
 import { checkedTree, type RunState } from '../state/project.js'
 import { appendEvent, closePartialEvent, readRun, takeRepositoryTask } from '../state/store.js'
-import type { Choice } from './choice.js'
+import { buildChoice, type Choice } from './choice.js'
+import { buildLevel } from './escalation.js'
 import { answerInUse, DELIVERED, latest, type Of, openAttempt, REVIEWED } from './interruption.js'
 import { restoreWorkFiles } from './work-files.js'
 
@@ -54,7 +55,9 @@ function measureTurn(
       ? undefined
       : opened.review
         ? using?.steps?.review
-        : (using?.steps?.[opened.step] ?? using)
+        : opened.step === 'build' && using?.steps
+          ? buildChoice(using.steps, buildLevel(run))
+          : (using?.steps?.[opened.step] ?? using)
   // An answer belongs to the start and the step it was given for. A later one may run in another
   // client, and a turn without a conversation is better than one with a conversation of others.
   const replied =

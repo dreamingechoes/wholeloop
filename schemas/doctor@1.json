@@ -197,6 +197,9 @@
           "step": {
             "enum": ["plan", "build"]
           },
+          "level": {
+            "enum": ["easy", "normal", "hard"]
+          },
           "client": {
             "type": "string"
           },
