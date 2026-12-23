@@ -27,8 +27,11 @@ export const modelCost = object({
   tokens: nullable(number),
   seconds: number,
 })
-/** Refused commands that only looked at the repository, so the turn could go on. */
-export const refusedLooks = object({ count: number, first: string })
+/**
+ * Refused commands that changed nothing, so the turn could go on: looks at the repository and, among
+ * them in `checks`, project checks that wl check has to run instead.
+ */
+export const refusedLooks = object({ count: number, first: string, checks: optional(number) })
 export const headlessTurn = object({
   step: headlessStep,
   at: string,

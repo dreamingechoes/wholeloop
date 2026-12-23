@@ -10,7 +10,7 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
-import type { headlessReport, headlessStop } from '../contracts/headless.js'
+import type { headlessReport, headlessStop, refusedLooks } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { modelCosts, modelLine } from '../cost/models.js'
 import { startPlan } from '../plan/command.js'
@@ -720,8 +720,14 @@ async function control(
 }
 
 /** The turn went on after these, so they say what it cost and ask nothing of the person. */
-export const looksLine = ({ count, first }: { count: number; first: string }) =>
-  `${count} refused ${count === 1 ? 'look' : 'looks'} at the repository, first ${first}.`
+export function looksLine({ count, first, checks = 0 }: Value<typeof refusedLooks>) {
+  const looks = count - checks
+  const parts = [
+    ...(looks ? [`${looks} refused ${looks === 1 ? 'look' : 'looks'} at the repository`] : []),
+    ...(checks ? [`${checks} refused project ${checks === 1 ? 'check' : 'checks'}`] : []),
+  ]
+  return `${parts.join(' and ')}, first ${first}.`
+}
 
 export function reportLines(report: HeadlessReport) {
   return [
