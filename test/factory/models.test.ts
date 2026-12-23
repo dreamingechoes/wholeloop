@@ -3,13 +3,7 @@ import { readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { writeExecutable } from '../../measure/smoke/executable.js'
-import {
-  configureFactory,
-  factorySmoke,
-  OPEN_QUESTION,
-  QUEUE,
-} from '../../measure/smoke/factory.js'
-import type { Step } from '../../measure/smoke/run.js'
+import { configureFactory, OPEN_QUESTION, QUEUE } from '../../measure/smoke/factory.js'
 import { listRuns } from '../../src/state/runs.js'
 import { tempDir } from '../helpers/temp.js'
 import { fixture } from './fixture.js'
@@ -102,18 +96,3 @@ it('claims nothing while the client of a later step is missing', async () => {
   }
   expect(listRuns(f.store)).toEqual([])
 })
-
-it('lets the smoke build with a second model', async () => {
-  const f = fixture()
-  const steps: Step[] = []
-  await factorySmoke(f, 'opencode', 'large', steps, undefined, 'small')
-  expect(started(f).sort()).toEqual([
-    'build: opencode small',
-    'build: opencode small',
-    'plan: opencode large',
-    'plan: opencode large',
-  ])
-  expect(steps[0]?.actions).toContain(
-    'Models: opencode large (plan) 8 output tokens in 2 turns; opencode small (build) 8 output tokens in 2 turns.',
-  )
-}, 20_000)

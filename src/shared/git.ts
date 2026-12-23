@@ -2,7 +2,13 @@
 // are never interpreted by a shell.
 import { execFileSync } from 'node:child_process'
 import { basename, dirname, join, resolve } from 'node:path'
-import { knownBranch, knownCheckout, knownDefaultBranch, knownOrigin } from './checkout.js'
+import {
+  knownBranch,
+  knownCheckout,
+  knownCommit,
+  knownDefaultBranch,
+  knownOrigin,
+} from './checkout.js'
 
 export function git(cwd: string, args: string[]): string {
   return execFileSync('git', args, {
@@ -75,6 +81,33 @@ export function indexFile(root: string): string {
     : resolve(root, git(root, ['rev-parse', '--git-path', 'index']))
 }
 
+/** The paths Git ignores here without a committed file. Every worktree shares it. */
+export function excludeFile(root: string): string {
+  const known = knownCheckout(root)
+  return known?.checkout === root
+    ? join(known.common, 'info', 'exclude')
+    : resolve(root, git(root, ['rev-parse', '--git-path', 'info/exclude']))
+}
+
+/** The object a revision names, or null when there is none. A full ref is the cheapest to ask. */
+export function revision(root: string, name: string): string | null {
+  const known = knownCommit(root, name)
+  if (known !== undefined) return known
+  try {
+    return git(root, ['rev-parse', '--verify', '--quiet', name])
+  } catch {
+    return null
+  }
+}
+
+/** The commit checked out here. Git explains the failure when there is none. */
+export const headCommit = (root: string): string =>
+  knownCommit(root, 'HEAD') ?? git(root, ['rev-parse', 'HEAD'])
+
+/** The commit of a base, which is a branch unless the person named something else. */
+export const baseCommit = (root: string, base: string): string =>
+  knownCommit(root, `refs/heads/${base}`) ?? git(root, ['rev-parse', base])
+
 /** The main checkout, including when invoked from a linked worktree (#157). */
 export function mainRoot(cwd: string): string | null {
   return repositoryRoots(cwd)?.main ?? null
@@ -99,7 +132,7 @@ export function gitWorktrees(root: string): { path: string; branch: string | nul
 /** Origin's address as configured, before any rewrite; empty when there is none. */
 export function configuredOrigin(root: string): string {
   const known = knownOrigin(root)
-  if (known) return known
+  if (known !== undefined) return known ?? ''
   try {
     return git(root, ['config', '--get', 'remote.origin.url'])
   } catch {
@@ -108,10 +141,11 @@ export function configuredOrigin(root: string): string {
 }
 
 export function hasOrigin(root: string): boolean {
-  return Boolean(knownOrigin(root) ?? remoteUrl(root))
+  return Boolean(knownOrigin(root) || remoteUrl(root))
 }
 
 export function remoteUrl(root: string): string | null {
+  if (knownOrigin(root) === null) return null
   try {
     return git(root, ['remote', 'get-url', 'origin']) || null
   } catch {
@@ -139,27 +173,15 @@ export function defaultBranch(root: string): string {
       '',
     )
   } catch {
-    for (const name of ['main', 'master']) {
-      try {
-        git(root, ['rev-parse', '--verify', '--quiet', `refs/heads/${name}`])
-        return name
-      } catch {
-        // Try the next conventional name.
-      }
-    }
-    return currentBranch(root) ?? 'main'
+    return (
+      ['main', 'master'].find((name) => branchExists(root, name)) ?? currentBranch(root) ?? 'main'
+    )
   }
 }
 
 /** Whether origin has the branch, as far as the last fetch knows; no network is touched. */
-export function remoteBranchExists(root: string, branch: string): boolean {
-  try {
-    git(root, ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`])
-    return true
-  } catch {
-    return false
-  }
-}
+export const remoteBranchExists = (root: string, branch: string): boolean =>
+  revision(root, `refs/remotes/origin/${branch}`) !== null
 
 /**
  * Fetches one branch from origin so a comparison is current (#99). It never prompts for
@@ -240,14 +262,8 @@ export function commitsBeyond(
   return log ? log.split('\n') : []
 }
 
-export function branchExists(root: string, branch: string): boolean {
-  try {
-    git(root, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`])
-    return true
-  } catch {
-    return false
-  }
-}
+export const branchExists = (root: string, branch: string): boolean =>
+  revision(root, `refs/heads/${branch}`) !== null
 
 /** The name git would use for a new branch, or null when the name is not valid. */
 export function validBranchName(root: string, name: string): string | null {

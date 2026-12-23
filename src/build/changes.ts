@@ -25,24 +25,25 @@ export function treeChanges(
   from: string,
   to: string,
 ): { stat: string; files: FileChange[] } {
-  const range = ['--no-renames', from, to]
+  // One Git process prints the three formats, one after another: a line with the status of each
+  // file, a line with its counts and the summary for people, whose lines start with a space.
+  const output = git(root, ['diff', '--raw', '--numstat', '--stat', '--no-renames', from, to])
+  const lines = output.split('\n')
   // Binary files show "-" instead of line counts.
   const count = (value: string) => (value === '-' ? null : Number(value))
   const counts = new Map<string, [number | null, number | null]>()
-  const numstat = git(root, ['diff', '--numstat', ...range])
-  for (const line of numstat.split('\n').filter(Boolean)) {
-    const [added = '-', removed = '-', path = ''] = line.split('\t')
-    counts.set(path, [count(added), count(removed)])
+  for (const line of lines) {
+    const [, added, removed, path] = /^(\d+|-)\t(\d+|-)\t(.*)$/.exec(line) ?? []
+    if (added && removed && path) counts.set(path, [count(added), count(removed)])
   }
-  const files = git(root, ['diff', '--name-status', ...range])
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => {
-      const [status = '', path = ''] = line.split('\t')
-      const [insertions = null, deletions = null] = counts.get(path) ?? []
-      return { path, status, insertions, deletions }
-    })
-  return { stat: git(root, ['diff', '--stat', ...range]), files }
+  const files = lines.flatMap((line) => {
+    const [, status, path] = /^:.* ([A-Z])\d*\t(.*)$/.exec(line) ?? []
+    if (!status || !path) return []
+    const [insertions = null, deletions = null] = counts.get(path) ?? []
+    return [{ path, status, insertions, deletions }]
+  })
+  const stat = lines.filter((line) => line.startsWith(' '))
+  return { stat: stat.join('\n').trim(), files }
 }
 
 /** Where the branch left the default branch, now; falls back to the base recorded at start. */

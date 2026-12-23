@@ -1,6 +1,14 @@
 // Every smoke run owns its own checkout, bare origin and records, so merge can be scripted locally.
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
@@ -21,6 +29,24 @@ interface PullRequest {
   number: number
   url: string
   baseRefName: string
+}
+
+/**
+ * What a first push with `-u` leaves on both sides, without the processes that Git starts for it.
+ * Every later push of the fixture is a real one.
+ */
+function publish(project: string, origin: string) {
+  const own = join(project, '.git')
+  const config = readFileSync(join(own, 'config'), 'utf8')
+  cpSync(own, origin, { recursive: true })
+  rmSync(join(origin, 'index'))
+  writeFileSync(join(origin, 'config'), config.replace('bare = false', 'bare = true'))
+  writeFileSync(
+    join(own, 'config'),
+    `${config}[remote "origin"]\n\turl = ${origin}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n[branch "main"]\n\tremote = origin\n\tmerge = refs/heads/main\n`,
+  )
+  mkdirSync(join(own, 'refs/remotes/origin'), { recursive: true })
+  cpSync(join(own, 'refs/heads/main'), join(own, 'refs/remotes/origin/main'))
 }
 
 export function prepareFixture(
@@ -76,7 +102,11 @@ export function prepareFixture(
   cpSync(join(repo, 'measure', 'fixture'), project, { recursive: true })
   mkdirSync(bin)
   const repoRoot = realpathSync(project)
-  writeFileSync(gitConfig, '')
+  // These repositories live for one run, and every push would start Git's maintenance twice.
+  writeFileSync(
+    gitConfig,
+    '[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n[receive]\n\tautogc = false\n',
+  )
   // The gate already built the exact CLI once. A live smoke still builds its own copy.
   if (compiledCli) cpSync(compiledCli, cli)
   else execFileSync(process.execPath, ['scripts/build.mjs', '--outfile', cli], { cwd: repo })
@@ -125,8 +155,6 @@ import(require('node:url').pathToFileURL(process.argv[1]).href).catch((error) =>
   writeExecutable(join(bin, 'gh'), readFileSync(join(repo, 'measure/smoke/gh-fast.sh'), 'utf8'))
 
   git('init', '--quiet', '--template=', '--initial-branch=main')
-  git('init', '--quiet', '--template=', '--bare', '--initial-branch=main', origin)
-  git('remote', 'add', 'origin', origin)
   configureClient(client, project, work, env, model, buildModel)
   wl('install', client, '--scope', client === 'opencode' ? 'user' : 'project')
   // Factory tests exercise queue and policy. The native smoke still detects the package script.
@@ -142,7 +170,7 @@ import(require('node:url').pathToFileURL(process.argv[1]).href).catch((error) =>
   )
   git('add', '-A')
   git('commit', '--quiet', '-m', 'chore: prepare the smoke fixture')
-  git('push', '--quiet', '-u', 'origin', 'main')
+  publish(project, origin)
 
   return {
     project,

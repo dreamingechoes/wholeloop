@@ -6,6 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 import {
   knownBranch,
   knownCheckout,
+  knownCommit,
   knownDefaultBranch,
   knownOrigin,
 } from '../../src/shared/checkout.js'
@@ -13,8 +14,12 @@ import {
   configuredOrigin,
   currentBranch,
   defaultBranch,
+  excludeFile,
+  hasOrigin,
   indexFile,
+  remoteUrl,
   repositoryRoots,
+  revision,
 } from '../../src/shared/git.js'
 import { run, tempDir, tempRepo } from '../helpers/temp.js'
 
@@ -225,6 +230,131 @@ it('leaves a detached HEAD to Git', () => {
   expect(currentBranch(repo)).toBeNull()
 })
 
+const verified = (cwd: string, ref: string) =>
+  spawnSync('git', ['rev-parse', '--verify', '--quiet', ref], {
+    cwd,
+    encoding: 'utf8',
+  }).stdout.trim() || null
+const commit = (repo: string) =>
+  git(repo, 'commit', '--quiet', '--allow-empty', '-m', 'chore: another commit')
+
+it.each<[string, string, () => string]>([
+  ['HEAD on a branch', 'HEAD', () => tempRepo()],
+  ['HEAD in a linked worktree', 'HEAD', () => linked()],
+  ['a branch of the main checkout, from a worktree', 'refs/heads/main', () => linked()],
+  [
+    'a detached HEAD',
+    'HEAD',
+    () => {
+      const repo = tempRepo()
+      git(repo, 'switch', '--quiet', '--detach')
+      commit(repo)
+      return repo
+    },
+  ],
+  [
+    'HEAD before the first commit',
+    'HEAD',
+    () => {
+      const repo = tempDir()
+      git(repo, 'init', '--quiet')
+      return repo
+    },
+  ],
+  ['a branch that does not exist', 'refs/heads/missing', () => tempRepo()],
+  [
+    'a packed branch',
+    'refs/heads/fix/31-titles',
+    () => {
+      const repo = tempRepo()
+      git(repo, 'branch', 'fix/31-titles')
+      git(repo, 'pack-refs', '--all')
+      return repo
+    },
+  ],
+  [
+    'a branch that moved after it was packed',
+    'refs/heads/main',
+    () => {
+      const repo = tempRepo()
+      git(repo, 'pack-refs', '--all')
+      commit(repo)
+      return repo
+    },
+  ],
+  [
+    'a branch whose name ends like a packed one',
+    'refs/heads/titles',
+    () => {
+      const repo = tempRepo()
+      git(repo, 'branch', 'fix/titles')
+      git(repo, 'pack-refs', '--all')
+      return repo
+    },
+  ],
+  [
+    "origin's copy of a branch",
+    'refs/remotes/origin/main',
+    () => {
+      const repo = tempRepo()
+      git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+      return repo
+    },
+  ],
+])('resolves %s as Git does', (_name, ref, prepare) => {
+  const cwd = prepare()
+  const known = knownCommit(cwd, ref)
+  expect(known).not.toBeUndefined()
+  expect(known).toBe(verified(cwd, ref))
+})
+
+it.each<[string, string, () => string]>([
+  ['a short name', 'main', () => tempRepo()],
+  ['the tree of a commit', 'HEAD^{tree}', () => tempRepo()],
+  ['a path out of the branches', 'refs/heads/../../HEAD', () => tempRepo()],
+  [
+    'a folder of branches',
+    'refs/heads/fix',
+    () => {
+      const repo = tempRepo()
+      git(repo, 'branch', 'fix/titles')
+      return repo
+    },
+  ],
+  [
+    'a branch that names another',
+    'refs/heads/alias',
+    () => {
+      const repo = tempRepo()
+      git(repo, 'symbolic-ref', 'refs/heads/alias', 'refs/heads/main')
+      return repo
+    },
+  ],
+  [
+    'a damaged branch',
+    'refs/heads/broken',
+    () => {
+      const repo = tempRepo()
+      writeFileSync(join(repo, '.git/refs/heads/broken'), 'not a commit\n')
+      return repo
+    },
+  ],
+])('leaves %s to Git', (_name, ref, prepare) => {
+  const cwd = prepare()
+  expect(knownCommit(cwd, ref)).toBeUndefined()
+  expect(revision(cwd, ref)).toBe(verified(cwd, ref))
+})
+
+it.each([
+  ['a checkout', () => tempRepo()],
+  ['a linked worktree', linked],
+])('finds the exclude file of %s as Git does', (_name, prepare) => {
+  const cwd = prepare()
+  expect(excludeFile(cwd)).toBe(
+    git(cwd, 'rev-parse', '--path-format=absolute', '--git-path', 'info/exclude'),
+  )
+})
+
 it('prefers the default branch origin declares, then main, then whatever Git finds', () => {
   const repo = withOrigin()
   expect(knownDefaultBranch(repo)).toBe('main')
@@ -249,8 +379,25 @@ it.each<[string, () => string]>([
   expect(git(cwd, 'config', '--get', 'remote.origin.url')).toBe(ADDRESS)
 })
 
+it.each<[string, () => string]>([
+  ['no remote', () => tempRepo()],
+  [
+    'another remote only',
+    () => {
+      const repo = tempRepo()
+      git(repo, 'remote', 'add', 'fork', ADDRESS)
+      return repo
+    },
+  ],
+])('finds no origin in a repository with %s', (_name, prepare) => {
+  const cwd = prepare()
+  expect(knownOrigin(cwd)).toBeNull()
+  expect(configuredOrigin(cwd)).toBe('')
+  expect(remoteUrl(cwd)).toBeNull()
+  expect(hasOrigin(cwd)).toBe(false)
+})
+
 it.each<[string, () => string, string]>([
-  ['no origin', () => tempRepo(), ''],
   [
     'several addresses',
     () => withOrigin(['--add', 'remote.origin.url', '/tmp/second']),

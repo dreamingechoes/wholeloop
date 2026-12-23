@@ -3,6 +3,7 @@
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { hostFor } from '../hosts/index.js'
+import { patience } from '../shared/clock.js'
 
 export type { Deployment } from '../hosts/types.js'
 
@@ -39,10 +40,7 @@ export async function pollDeployment<T>(
  * finished: a hosting provider records it a moment later, and reading once too soon reported no
  * preview one second before it appeared (#285). WHOLELOOP_LAST_READ_MS shortens it for tests.
  */
-function lastReadMs(env: NodeJS.ProcessEnv): number {
-  const value = env.WHOLELOOP_LAST_READ_MS ? Number(env.WHOLELOOP_LAST_READ_MS) : Number.NaN
-  return Number.isFinite(value) && value >= 0 ? value : 20_000
-}
+const lastReadMs = (env: NodeJS.ProcessEnv) => patience(env, 'WHOLELOOP_LAST_READ_MS', 20_000)
 
 /** Reads again within the grace while nothing is found, and returns the last read. */
 export async function lastRead<T>(

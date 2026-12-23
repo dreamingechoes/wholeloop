@@ -194,8 +194,17 @@ const hang = async (at) => {
   await new Promise((resolve) => setTimeout(resolve, 60_000))
 }
 const wl = (...args) => execFileSync('wl', args, { env, encoding: 'utf8' })
-const { runs } = JSON.parse(wl('status', '--json'))
-const run = runs.find((row) => row.id === env.WHOLELOOP_HEADLESS)
+// The turn's own record already names its work. Asking wl status would start one more process in
+// every turn, only for the fixture.
+const records = join(env.WHOLELOOP_HOME, 'runs', env.WHOLELOOP_HEADLESS, 'events.jsonl')
+const run = Object.assign(
+  {},
+  ...readFileSync(records, 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+    .filter(({ type }) => type === 'plan.started' || type === 'build.started'),
+)
 const slug = run.slug
 if (mode === 'refusal') {
   const denied = spawnSync('wl', ['release', slug], { env, encoding: 'utf8' })

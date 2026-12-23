@@ -7,7 +7,7 @@ import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CONFIG_PATH } from '../check/config.js'
-import { git, indexFile } from '../shared/git.js'
+import { git, headCommit, indexFile } from '../shared/git.js'
 
 export function workingTree(root: string): string {
   const dir = mkdtempSync(join(tmpdir(), 'wl-index-'))
@@ -57,7 +57,7 @@ export function treeWithoutSettings(root: string, tree: string) {
  * merge of the base (#247) the merged commit is the second parent, and the merge is concluded.
  */
 export function commitTree(root: string, tree: string, message: string): string {
-  const parent = git(root, ['rev-parse', 'HEAD'])
+  const parent = headCommit(root)
   let merged: string | null = null
   try {
     merged = git(root, ['rev-parse', '--quiet', '--verify', 'MERGE_HEAD'])

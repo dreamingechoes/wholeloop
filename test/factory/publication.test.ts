@@ -18,7 +18,21 @@ it.concurrent('takes two labelled items to drafts and reworks a review finding w
     '## Why\n\n## Changes\n\n## Verification\n',
   )
   const steps: Step[] = []
-  await factorySmoke(f, 'opencode', 'fixture/local', steps)
+  // Two models, so the same two items also show that the smoke gives each step its own.
+  await factorySmoke(f, 'opencode', 'large', steps, undefined, 'small')
+  const turns = readFileSync(f.log, 'utf8')
+    .split('\n')
+    .filter((line) => line.startsWith('{"step"'))
+    .map((line) => JSON.parse(line))
+  expect(turns.map(({ step, client, model }) => `${step}: ${client} ${model}`).sort()).toEqual([
+    'build: opencode small',
+    'build: opencode small',
+    'plan: opencode large',
+    'plan: opencode large',
+  ])
+  expect(steps[0]?.actions).toContain(
+    'Models: opencode large (plan) 8 output tokens in 2 turns; opencode small (build) 8 output tokens in 2 turns.',
+  )
   expect(f.pullRequests().every(({ isDraft }) => isDraft)).toBe(true)
   expect(steps[0]?.phase).toBe('draft')
   const markdown = report('Factory', 'fixture v1', 'fixture/local', 'fixture store', steps, 'draft')

@@ -5,6 +5,12 @@ export interface Clock {
   sleep(until: number, wake: () => boolean): Promise<void>
 }
 
+/** How long to wait for something outside wl. A variable shortens it for tests. */
+export function patience(env: NodeJS.ProcessEnv, name: string, ms: number): number {
+  const value = env[name] ? Number(env[name]) : Number.NaN
+  return Number.isFinite(value) && value >= 0 ? value : ms
+}
+
 const POLL = 1000
 
 // Short waits against the wall clock notice a stop request from another process and stay correct

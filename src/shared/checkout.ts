@@ -121,6 +121,24 @@ const ask = <T>(cwd: string, read: (known: Checkout) => T | undefined): T | unde
 export const knownBranch = (cwd: string): string | undefined =>
   ask(cwd, ({ directory }) => branchIn(stored(directory, 'HEAD'), 'refs/heads/'))
 
+const commitIn = (text: string) =>
+  /^(?!0+\n)([0-9a-f]{40}|[0-9a-f]{64})\n$/.exec(text)?.[1] ?? undefined
+
+/** The commit a branch or HEAD points to, or null when there is none. */
+export const knownCommit = (cwd: string, ref: string): string | null | undefined =>
+  ask(cwd, ({ directory, common }) => {
+    const head = ref === 'HEAD' ? stored(directory, 'HEAD') : null
+    const branch = head === null ? undefined : branchIn(head, 'refs/heads/')
+    if (head !== null && !branch) return commitIn(head)
+    const name = branch ? `refs/heads/${branch}` : ref
+    if (!/^refs\/(?:heads|remotes)(?:\/[\w@+-][\w@+.-]*)+$/.test(name)) return undefined
+    const loose = stored(common, name)
+    if (loose !== null) return commitIn(loose)
+    const packed = stored(common, 'packed-refs') ?? ''
+    const line = packed.split('\n').find((entry) => entry.endsWith(` ${name}`))
+    return line === undefined ? null : commitIn(`${line.slice(0, -name.length - 1)}\n`)
+  })
+
 /** Origin's default branch, or main or master when origin does not say. */
 export const knownDefaultBranch = (cwd: string): string | undefined =>
   ask(cwd, ({ common }) => {
@@ -131,8 +149,11 @@ export const knownDefaultBranch = (cwd: string): string | undefined =>
     return /^[0-9a-f]{40,64}\n$/.test(stored(common, 'refs/heads/main') ?? '') ? 'main' : undefined
   })
 
-/** Origin's address as configured, before Git applies any rewrite to it. */
-export const knownOrigin = (cwd: string): string | undefined =>
+/**
+ * Origin's address as configured, before Git applies any rewrite to it. Null when the repository
+ * names no origin: settings that a person keeps for every origin do not add one.
+ */
+export const knownOrigin = (cwd: string): string | null | undefined =>
   ask(cwd, ({ common }) => {
     // The repository's own value wins over the person's settings, but not over the environment's.
     const injected = Object.entries(process.env).some(
@@ -144,6 +165,7 @@ export const knownOrigin = (cwd: string): string | undefined =>
     if (injected || /^\s*\[\s*include/im.test(config)) return undefined
     const sections = config.split(/^(?=\s*\[)/m).filter((text) => /^\s*\[\s*remote\b/i.test(text))
     const origins = sections.filter((text) => !/^\[remote "(?!origin")[\w./-]+"\]\n/.test(text))
+    if (!origins.length) return null
     const urls = origins[0]?.match(/^.*\burl\b.*$/gim) ?? []
     return origins.length === 1 &&
       origins[0]?.startsWith('[remote "origin"]\n') &&

@@ -2,8 +2,7 @@
 // sign-in, and a check that reads the sign-in page fails on a change that works. So the preview
 // is probed first, and a protected one is read through a loopback proxy that adds the header the
 // person configured: every Success command then reaches it unchanged, whatever tool it uses.
-import { createServer, request as httpRequest, type IncomingHttpHeaders } from 'node:http'
-import { request as httpsRequest } from 'node:https'
+import type { IncomingHttpHeaders } from 'node:http'
 
 export type Access = 'open' | 'protected' | 'unreachable'
 
@@ -43,9 +42,12 @@ export async function startProxy(
   header: { name: string; value: string },
 ): Promise<PreviewProxy> {
   const target = new URL(preview)
-  const send = target.protocol === 'https:' ? httpsRequest : httpRequest
+  // Loading HTTP takes a third of the time that a wl command needs to start, and only a protected
+  // preview needs it.
+  const http = await import('node:http')
+  const send = target.protocol === 'https:' ? (await import('node:https')).request : http.request
   let self = ''
-  const server = createServer((incoming, outgoing) => {
+  const server = http.createServer((incoming, outgoing) => {
     const url = new URL(incoming.url ?? '/', target)
     const headers: IncomingHttpHeaders = { ...incoming.headers, host: target.host }
     headers[header.name] = header.value

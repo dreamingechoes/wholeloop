@@ -18,7 +18,7 @@ import { hostFor } from '../hosts/index.js'
 import { checkedDiff, reviewedTree } from '../policy/decision.js'
 import { approvalRestriction, type Policy } from '../policy/policy.js'
 import { prCommand } from '../pr/command.js'
-import { git, uncommittedPaths } from '../shared/git.js'
+import { git, revision, uncommittedPaths } from '../shared/git.js'
 import { stopGroup } from '../shared/processes.js'
 import { checkedTree, type RunState } from '../state/project.js'
 import { appendEvent, closePartialEvent, readRun, takeRepositoryTask } from '../state/store.js'
@@ -30,14 +30,6 @@ type Stop = Value<typeof headlessStop>
 type Turn = Value<typeof headlessTurn>
 
 const USAGE = 'wl run <slug>'
-
-const revision = (root: string, name: string) => {
-  try {
-    return git(root, ['rev-parse', '--verify', '--quiet', name])
-  } catch {
-    return null
-  }
-}
 
 /** A step that wl runs by itself reserves no tokens, and has no session to measure. */
 const usesModel = (opened: Of<'headless.turn-started'>) => opened.reserved.tokens > 0
