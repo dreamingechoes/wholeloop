@@ -1,8 +1,10 @@
 // Apply the same grant and evidence rules before every delegated decision (#338).
 import type { RunContext } from '../build/context.js'
+import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import type { Spec } from '../plan/spec.js'
 import { trackerCriteria } from '../plan/tracker-criteria.js'
+import { unansweredQuestions } from '../plan/tracker-questions.js'
 import { defaultBranch, git } from '../shared/git.js'
 import { checkedTree } from '../state/project.js'
 import { readRun } from '../state/store.js'
@@ -54,6 +56,13 @@ export function specEvidence(context: RunContext, spec: Spec, fingerprint: strin
   const { run, store } = context
   const item = run.tracker
   if (!item) return ask('The spec did not start from a tracker item authorized by the person.')
+  const questions = unansweredQuestions(item, readRun(store, run.id))
+  if (questions.length)
+    throw new CliError(
+      `The tracker item still has open questions for the person: ${questions.map((question) => `“${question}”`).join(', ')}.`,
+      EXIT.refused,
+      'ask the person these questions and end the turn. Do not choose an answer for them.',
+    )
   if (
     spec.sections.get('Open questions')?.trim() &&
     !/^(?:none\.?|n\/a(?:\s*—.*)?)$/i.test(spec.sections.get('Open questions')?.trim() ?? '')

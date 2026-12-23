@@ -635,7 +635,7 @@ async function control(
       const halt = (outcome: Stop) => finish(review ? reviewStop(slug, outcome) : outcome)
       if (result.refusal?.type === 'headless.refused') {
         const decisionRefusal =
-          /(?:requires the person's approval at (?:spec|result)|policy does not cover (?:spec|result)|no verified reply for the current|spec still has open questions|spec does not preserve the tracker item|spec did not start from a tracker item|checked tree needs a recorded review)/.test(
+          /(?:requires the person's approval at (?:spec|result)|policy does not cover (?:spec|result)|no verified reply for the current|(?:spec|tracker item) still has open questions|spec does not preserve the tracker item|spec did not start from a tracker item|checked tree needs a recorded review)/.test(
             result.refusal.message,
           )
         if (!review && decisionRefusal && (step === 'plan' || step === 'build')) {

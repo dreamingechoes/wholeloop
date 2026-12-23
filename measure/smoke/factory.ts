@@ -53,7 +53,7 @@ const ANSWER = 'Use Untitled for an empty title.'
 /** The same change as the second item, with one decision left to the person. */
 export const OPEN_QUESTION: FixtureIssue = {
   ...QUEUE[1],
-  body: 'Type: fix\n\nThe text that replaces an empty title is not decided yet, and only the person can decide it. Ask which text to use and end the turn without approving the spec. Approve it once they have answered.\n\n## Acceptance criteria\n- [ ] An empty title returns the text the person chose — checked by test "defaults the empty title"\n',
+  body: 'Type: fix\n\n## Open questions\n- Which text replaces an empty title? Ask which text to use: only the person can decide it.\n\n## Acceptance criteria\n- [ ] An empty title returns the text the person chose — checked by test "defaults the empty title"\n',
 }
 
 export async function configureFactory(

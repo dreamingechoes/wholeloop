@@ -105,7 +105,7 @@ export function placeholderLine(text: string): string | undefined {
 export const placeholderProblem = (name: string, line: string) =>
   `${name} still contains a <placeholder>: ${JSON.stringify(line.trim())}. Text meant literally goes in backticks.`
 const MAX_CRITERIA = 7
-const isEmpty = (text: string | undefined) =>
+export const isEmpty = (text: string | undefined) =>
   !text?.trim() || /^(none|n\/a|-)\.?$/i.test(text.trim())
 
 /**

@@ -600,6 +600,8 @@ export const outputSchemas = {
       approvalHash: optional(string),
       /** Criteria of the tracker item that the spec does not keep word for word. */
       changedCriteria: optional(strings),
+      /** Questions of the tracker item that still wait for the person. */
+      openQuestions: optional(strings),
       next: string,
       exploring: number,
       writing: number,
@@ -614,6 +616,8 @@ export const outputSchemas = {
       approvalHash: optional(string),
       /** Criteria of the tracker item that the spec does not keep word for word. */
       changedCriteria: optional(strings),
+      /** Questions of the tracker item that still wait for the person. */
+      openQuestions: optional(strings),
       reason: optional(string),
       spent: nullable(number),
       budget: number,
