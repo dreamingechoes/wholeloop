@@ -290,7 +290,7 @@ Declare the checks and set the preferences for this repository
 
 ```text
 wl config add-check <name> "<command>" [--replace] [--shared] [--json]
-wl config set <approvals|branch|verify|limit|research-budget|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|build-easy-client|build-easy-model|build-hard-client|build-hard-model|escalate|run-review|review-client|review-model|verify-research|worktrees|workspace|spec-template|prd-template|pr-template|attribution|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user | --shared] [--json]
+wl config set <approvals|branch|verify|limit|research-budget|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|build-easy-client|build-easy-model|build-hard-client|build-hard-model|escalate|run-review|review-client|review-model|verify-research|worktrees|workspace|spec-template|prd-template|pr-template|attribution|terminal|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user | --shared] [--json]
 wl config set client.<id> <path> [--json]
 wl config show [--all] [--json]
 wl config personal [--json]

@@ -11,6 +11,14 @@ export interface MemoryIo extends Io {
   stderr: string[]
 }
 
+/** Every text that a command printed in this file, for the check of how it looks in a terminal. */
+const printed = new Set<string>()
+export function takePrinted(): string[] {
+  const texts = [...printed]
+  printed.clear()
+  return texts
+}
+
 const fixtureHome = lastingDir('wl-clients-')
 /** A prepared fixture remembers this path, so each file finds it there, and empty. */
 export function emptyClientHome(): void {
@@ -46,9 +54,11 @@ export function memoryIo(cwd = process.cwd(), env: NodeJS.ProcessEnv = {}): Memo
     stderr,
     out: (text) => {
       stdout.push(text)
+      printed.add(text)
     },
     err: (text) => {
       stderr.push(text)
+      printed.add(text)
     },
   }
 }

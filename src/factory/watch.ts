@@ -389,7 +389,11 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       say(`Parked ${slug} (${kind}): ${message} Next: ${next}`)
   }
 
+  const interrupted = () => requestStop(store, root)
   const claim = claimFactory(store, root, () => {
+    // Before the record says that it runs: whoever reads that may interrupt it at once.
+    process.once('SIGINT', interrupted)
+    process.once('SIGTERM', interrupted)
     saveFactory(store, root, {
       phase: 'running',
       started,
@@ -397,9 +401,6 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
     })
     publish(next)
   })
-  const interrupted = () => requestStop(store, root)
-  process.once('SIGINT', interrupted)
-  process.once('SIGTERM', interrupted)
   try {
     log({ type: 'factory.watch-started', interval, parallel, pid: process.pid })
     if (claim.replaced) say(`Replaced the stale watch started at ${claim.replaced}.`)

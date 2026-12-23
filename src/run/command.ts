@@ -13,6 +13,7 @@ import { printJson } from '../cli/output.js'
 import type { headlessReport, headlessStop } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { modelCosts, modelLine } from '../cost/models.js'
+import { tell } from '../log/story.js'
 import { startPlan } from '../plan/command.js'
 import { sliceRuns, waitingFor } from '../plan/initiative.js'
 import { isWorkType } from '../plan/naming.js'
@@ -41,7 +42,7 @@ import {
   repositoryLock,
   takeRepositoryTask,
 } from '../state/store.js'
-import { buildChoice, choicesFor, type ModelStep } from './choice.js'
+import { buildChoice, choiceName, choicesFor, type ModelStep } from './choice.js'
 import {
   clientAdapter,
   currentChoices,
@@ -627,10 +628,10 @@ async function control(
         // The controller can have died after the model finished and before it was recorded here.
         if (recordReview(context, review)) continue
       }
-      const result =
+      const take = () =>
         step === 'pull request' || !adapter
-          ? await publish({ context, policy: current, seconds }, io)
-          : await takeTurn(
+          ? publish({ context, policy: current, seconds }, io)
+          : takeTurn(
               {
                 adapter,
                 model: choice?.model,
@@ -665,6 +666,21 @@ async function control(
               },
               io,
             )
+      // A turn can take minutes, and what it recorded last says that it goes on.
+      const watched = io.live?.step(`${slug}: ${next}`, () =>
+        [
+          ...(choice ? [choiceName(choice)] : []),
+          tell(readRun(store, run.id), { slug, all: true }).at(-1)?.text,
+        ].join(' · '),
+      )
+      let result: Awaited<ReturnType<typeof takeTurn>> | Awaited<ReturnType<typeof publish>>
+      try {
+        result = await take()
+        watched?.end(!result.denied && !result.refusal && !('error' in result && result.error))
+      } catch (error) {
+        watched?.end(false)
+        throw error
+      }
       conversationStep = next
       record({
         type: 'headless.turn',

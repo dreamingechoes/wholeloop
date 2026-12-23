@@ -11,6 +11,7 @@ import { type CheckOutcome, checkPassed, runChecks } from '../check/run.js'
 import { relevantLines } from '../check/summary.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
+import { during } from '../cli/progress.js'
 import type { SetupTrial } from '../contracts/setup.js'
 import { projectRunner, runProjectCommand } from '../integrations/project-runner.js'
 import { defaultBranch, git, revision } from '../shared/git.js'
@@ -72,7 +73,12 @@ export async function trySetup(
     if (setup) {
       progress(`Setup: ${setup.command}`)
       const options = { cwd: checkout, env, timeoutMs: SETUP_TIMEOUT, signal }
-      const result = await runProjectCommand(setup.command, options, project)
+      const result = await during(
+        io.live,
+        'setup',
+        () => runProjectCommand(setup.command, options, project),
+        ({ exitCode, timedOut }) => exitCode === 0 && !timedOut,
+      )
       const passed = result.exitCode === 0 && !result.timedOut
       trial.setup = {
         command: setup.command,
@@ -100,6 +106,7 @@ export async function trySetup(
       timeoutMs: checkTimeoutMs(detection, {}),
       project,
       signal,
+      live: io.live,
     })
     const failed = report.checks.filter((outcome) => !checkPassed(outcome))
     return {
