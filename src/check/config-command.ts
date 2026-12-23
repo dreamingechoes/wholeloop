@@ -113,6 +113,13 @@ function show(
         ? { ...setting, value, source: 'file' as const, sourceFile: USER_CONFIG }
         : { ...setting, sourceFile: undefined }
     }
+    // How a person's terminal looks is never a choice of the repository.
+    if (setting.key === 'terminal') {
+      const value = user?.terminal
+      return value === 'rich' || value === 'plain'
+        ? { ...setting, value, source: 'file' as const, sourceFile: USER_CONFIG }
+        : { ...setting, value: SETTINGS.terminal.default, source: 'default' as const }
+    }
     const own =
       root && personal?.[setting.key] !== undefined && setting.source === 'file'
         ? configSource(root, setting.key)
@@ -321,6 +328,21 @@ async function set(args: string[], io: Io): Promise<number> {
   if (!key || value === undefined || extra.length)
     throw usageError('Name the setting and its value.', SET)
   if (values.user && values.shared) throw usageError('Choose --user or --shared.', SET)
+  // It is about the person and not about a repository, so it works anywhere and is never shared.
+  if (key === 'terminal') {
+    if (values.shared) throw usageError('terminal is a personal setting, so nobody shares it.', SET)
+    const root = repoRoot(io.cwd)
+    const store = storeRoot(io.env)
+    const result = withSetting(readUserConfig(store), key, value)
+    if ('problem' in result)
+      throw new CliError(
+        result.problem,
+        EXIT.refused,
+        'run it as wl config set terminal rich|plain',
+      )
+    writeUserConfig(store, result.config)
+    return show(io, root, root ? current(root) : null, values.json)
+  }
   const id = clientKey(key)
   if (id !== null) {
     const root = repoRoot(io.cwd)

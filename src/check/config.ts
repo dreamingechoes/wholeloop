@@ -226,6 +226,7 @@ export const RUN_SETTINGS: readonly string[] = [
   'prd-template',
   'pr-template',
   'attribution',
+  'terminal',
 ]
 
 /**
@@ -381,6 +382,14 @@ export const SETTINGS = {
         ? { value }
         : { problem: 'attribution must be drop or keep.' },
   },
+  terminal: {
+    default: 'rich',
+    help: 'rich or plain: whether your own terminal shows colour, progress and lines of its width',
+    parse: (value: string): Parsed =>
+      value === 'rich' || value === 'plain'
+        ? { value }
+        : { problem: 'terminal must be rich or plain.' },
+  },
   setup: {
     default: 'detect',
     help: 'detect, none, or the command that installs what the checks need in a new worktree',
@@ -523,7 +532,7 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
   },
   { title: 'Review', keys: ['run-review', 'review-client', 'review-model', 'pr-template', 'host'] },
   { title: 'Release', keys: ['site', 'preview-header', 'checkpoints'] },
-  { title: 'Where things live', keys: ['workspace'] },
+  { title: 'Where things live and how they look', keys: ['workspace', 'terminal'] },
 ]
 
 /** The config with one setting changed, or the reason it cannot be. Pure. */

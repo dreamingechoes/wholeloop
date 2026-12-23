@@ -72,6 +72,21 @@ You can run `wl status`, `wl next` or `wl --help` from your own terminal at any 
 [autonomy](autonomy.md) for what a personal policy can delegate and [commands](commands.md) for
 usage details.
 
+### In your own terminal
+
+When you run a command yourself, `wl` makes its text easier to read:
+
+- Green is right, yellow needs you, red is wrong and grey is secondary. The marks and the words are
+  the same without colour.
+- Lines break at the width of the terminal. A path or a command stays whole, to be copied.
+- `wl check`, `wl setup --try`, `wl run` and `wl factory` say what they are doing and for how long.
+  That line disappears at the end.
+- `wl` without a command, in a repository, prints what waits for you and the next command.
+
+An agent, a pipe, a file and `--json` always get the plain text. To have it in your terminal too, run
+`wl config set terminal plain`; `wl config set terminal rich` brings the look back. `NO_COLOR` and
+`TERM=dumb` have the same effect as `plain`.
+
 ## Permissions
 
 If a command is refused, the skills ask for the exact command they need, explain why and wait.

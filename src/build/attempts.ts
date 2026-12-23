@@ -15,6 +15,7 @@ import { formatCommand } from '../check/detect.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import { during } from '../cli/progress.js'
 import {
   type ProjectRunner,
   projectRunner,
@@ -194,10 +195,14 @@ export async function checkForBuild(
   const project = projectRunner(work, io.env)
   const setup =
     work !== root
-      ? await prepareBuildSetup(context, readConfig(work), io.env, false, project)
+      ? await during(io.live, 'setup', () =>
+          prepareBuildSetup(context, readConfig(work), io.env, false, project),
+        )
       : null
   if (setup) io.err(`Setup: ${setup.command} (${setup.seconds}s).`)
-  const formatted = await formatFiles(work, io.env, project)
+  const formatted = formatCommand(work)
+    ? await during(io.live, 'format', () => formatFiles(work, io.env, project))
+    : null
   const snapshot = treeSnapshot(work)
   const tree = snapshot.tree()
   const report = await runRepositoryChecks(work, flags, io, project)
@@ -210,17 +215,15 @@ export async function checkForBuild(
     timeoutMs: checkTimeoutMs(detectOrRefuse(work), flags),
     app: appSettings(readConfig(work)),
   }
-  const verified = await verifyCriteria(spec, report, options)
+  const verified = await during(io.live, 'criteria', () => verifyCriteria(spec, report, options))
   const after = snapshot.changed() ?? tree
   const rewritten = after === tree ? null : rewrittenFiles(work, tree, after)
-  const { criteria, problem } = await verifySensitivity(
-    context,
-    spec,
-    after,
-    report,
-    verified,
-    options,
-    rewritten?.files ?? [],
+  const { criteria, problem } = await during(
+    io.live,
+    'tests without the change',
+    () =>
+      verifySensitivity(context, spec, after, report, verified, options, rewritten?.files ?? []),
+    (result) => !result.problem,
   )
   const checksChanged = changedChecks(run.startChecks, detectOrRefuse(work).checks)
   const passed =

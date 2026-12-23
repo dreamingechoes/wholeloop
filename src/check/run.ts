@@ -1,4 +1,5 @@
 // Runs detected checks one after another and keeps what a person or agent needs from each.
+import { during, type Live } from '../cli/progress.js'
 import {
   type ProjectRunner,
   projectRunner,
@@ -31,6 +32,8 @@ export interface RunOptions {
   killGraceMs?: number
   project?: ProjectRunner
   signal?: AbortSignal
+  /** Shows each check while it runs, where a person is watching. */
+  live?: Live | undefined
 }
 
 const passed = (outcome: CheckOutcome) => outcome.exitCode === 0 && !outcome.timedOut
@@ -42,16 +45,22 @@ export async function runChecks(checks: Check[], options: RunOptions): Promise<C
   const runner = options.project ?? projectRunner(options.cwd, options.env)
   const outcomes: CheckOutcome[] = []
   for (const check of checks) {
-    const result = await runProjectCommand(
-      check.command,
-      {
-        cwd: options.cwd,
-        env,
-        timeoutMs: options.timeoutMs,
-        ...(options.killGraceMs === undefined ? {} : { killGraceMs: options.killGraceMs }),
-        ...(options.signal ? { signal: options.signal } : {}),
-      },
-      runner,
+    const result = await during(
+      options.live,
+      check.name,
+      () =>
+        runProjectCommand(
+          check.command,
+          {
+            cwd: options.cwd,
+            env,
+            timeoutMs: options.timeoutMs,
+            ...(options.killGraceMs === undefined ? {} : { killGraceMs: options.killGraceMs }),
+            ...(options.signal ? { signal: options.signal } : {}),
+          },
+          runner,
+        ),
+      ({ exitCode, timedOut }) => exitCode === 0 && !timedOut,
     )
     const outcome: CheckOutcome = {
       ...check,

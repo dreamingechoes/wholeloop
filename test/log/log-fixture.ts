@@ -82,7 +82,8 @@ export function recorded() {
       `#!/usr/bin/env node\nrequire('node:fs').appendFileSync(${JSON.stringify(calls)}, '${name}\\n')\n`,
     )
   const own = isolatedClientEnv()
-  const env = { ...own, WHOLELOOP_HOME: store, PATH: [bin, own.PATH].join(delimiter) }
+  // Its look is not what these cases read.
+  const env = { ...own, TERM: 'dumb', WHOLELOOP_HOME: store, PATH: [bin, own.PATH].join(delimiter) }
   return {
     repo,
     store,

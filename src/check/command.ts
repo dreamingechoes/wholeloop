@@ -143,6 +143,7 @@ export async function runRepositoryChecks(
     timeoutMs: checkTimeoutMs(detection, flags),
     bail: flags.bail === true,
     project,
+    live: io.live,
   })
 }
 

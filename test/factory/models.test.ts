@@ -4,8 +4,11 @@ import { delimiter, dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { writeExecutable } from '../../measure/smoke/executable.js'
 import { configureFactory, OPEN_QUESTION, QUEUE } from '../../measure/smoke/factory.js'
+import type { Live } from '../../src/cli/progress.js'
+import { run } from '../../src/cli/run.js'
 import { listRuns } from '../../src/state/runs.js'
 import { appendEvent } from '../../src/state/store.js'
+import { memoryIo } from '../helpers/io.js'
 import { tempDir } from '../helpers/temp.js'
 import { fixture } from './fixture.js'
 
@@ -136,8 +139,21 @@ it('builds two slices of different levels at the same time, each with its own cl
   })
   // Each build waits until the other has started, and fails when it has not.
   Object.assign(f.env, { WL_TEST_RUN_WAVE: '2', WL_TEST_RUN_WAVE_STEP: 'build' })
-  const report = JSON.parse((await f.command(['factory', '--parallel', '2', '--json'])).output)
+  // What the person's terminal would show for each step, read when it ends.
+  const seen: string[] = []
+  const live: Live = {
+    step: (name, note) => ({
+      end: (ok) => void seen.push(`${ok ? 'ok' : 'no'} ${name}: ${note?.()}`),
+    }),
+  }
+  const io = { ...memoryIo(f.project, f.env), live }
+  await run(['factory', '--parallel', '2', '--json'], io)
+  const report = JSON.parse(io.stdout.join(''))
   expect(report.items, JSON.stringify(report)).toHaveLength(2)
+  expect(seen.filter((line) => line.includes(': build: ')).sort()).toEqual([
+    expect.stringMatching(/^ok collapse-repeated-spaces: build: opencode small · Committed /),
+    expect.stringMatching(/^ok default-empty-title: build: claude large · Committed /),
+  ])
   for (const item of report.items) expect(item).toMatchObject({ endpoint: 'draft' })
   expect(
     started(f)

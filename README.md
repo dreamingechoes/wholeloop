@@ -69,6 +69,9 @@ reopen a bounded follow-up under your approvals or policy, and stops for questio
 
 The [getting started guide](docs/getting-started.md#your-first-change) walks through every step.
 Run `wl status` to see what needs you, `wl log` to see what happened since you last looked, or `wl next` for the next step.
+On its own, `wl` prints what waits for you and the next command.
+
+In your own terminal, `wl` uses colour, lines of its width, and a line that says what a slow command is doing. Run `wl config set terminal plain` to go back to the plain text.
 
 ## Documentation
 

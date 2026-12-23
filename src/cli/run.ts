@@ -2,6 +2,8 @@
 import { withClientModules } from '../../adapters/registry.js'
 import { loadClientModules } from '../install/extensions.js'
 import { guardHeadless, recordHeadlessRefusal } from '../run/guard.js'
+import { repoRoot } from '../shared/git.js'
+import { here } from '../state/here.js'
 import { withLocationEnv } from '../state/location.js'
 import { setEventSession } from '../state/store.js'
 import { VERSION } from '../version.js'
@@ -10,6 +12,7 @@ import { CliError, EXIT, formatError } from './errors.js'
 import type { Io } from './io.js'
 import { printJson } from './output.js'
 import { detectSession } from './session.js'
+import { isRich, richIo } from './terminal.js'
 import { wrapForm } from './wrap.js'
 
 export function helpText(): string {
@@ -40,9 +43,20 @@ export function commandHelp(name: string, command: Command): string {
   ].join('\n')
 }
 
-export async function run(argv: string[], io: Io): Promise<number> {
-  const [first, ...rest] = argv
-  if (first === undefined || first === '--help' || first === '-h' || first === 'help') {
+export async function run(argv: string[], plain: Io): Promise<number> {
+  if (!isRich(argv, plain)) return dispatch(argv, plain)
+  const { io, close } = richIo(plain)
+  try {
+    // Someone who types only wl in a repository wants to know where they are.
+    return await dispatch(argv, io, !argv.length && repoRoot(io.cwd) !== null)
+  } finally {
+    close()
+  }
+}
+
+async function dispatch(argv: string[], io: Io, atHome = false): Promise<number> {
+  const [first = '', ...rest] = argv
+  if (!atHome && ['', '--help', '-h', 'help'].includes(first)) {
     io.out(helpText())
     return EXIT.ok
   }
@@ -50,7 +64,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
     io.out(VERSION)
     return EXIT.ok
   }
-  const command = COMMANDS[first]
+  const command = atHome ? here : COMMANDS[first]
   if (!command) {
     io.err(`Unknown command "${first}". Run wl --help.`)
     return EXIT.usage
