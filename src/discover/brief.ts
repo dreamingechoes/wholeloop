@@ -21,6 +21,27 @@ export function parseBrief(text: string): Brief {
 /** The findings, one per list item, with their continuation lines folded in. */
 export const findingItems = evidenceItems
 
+const oneLine = (text: string | undefined) => (text ?? '').replace(/\s+/g, ' ').trim()
+
+export interface BriefParts {
+  question: string
+  answer: string
+  findings: string[]
+  unknowns: string
+}
+
+/** What later steps carry from a brief. A check compares these words, so all of them read the same. */
+export function briefParts(text: string): BriefParts {
+  const { sections } = parseBrief(text)
+  return {
+    question: oneLine(sections.get('Question')),
+    answer: oneLine(sections.get('Answer')),
+    // Already one line each. Spaces inside one can be part of what it quotes, so they stay.
+    findings: findingItems(sections.get('Findings') ?? ''),
+    unknowns: oneLine(sections.get('Unknowns')),
+  }
+}
+
 /** What keeps a brief from being finished, one line each; empty when it can be. */
 export function briefProblems(brief: Brief): string[] {
   const problems: string[] = []

@@ -2254,6 +2254,106 @@
                     "type": "null"
                   }
                 ]
+              },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "string"
+                  },
+                  "client": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ended": {
+                    "type": "string"
+                  },
+                  "answer": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      },
+                      "result": {
+                        "enum": ["supported", "unsupported", "unchecked"]
+                      },
+                      "note": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["text"],
+                    "additionalProperties": false
+                  },
+                  "findings": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "finding": {
+                          "type": "string"
+                        },
+                        "result": {
+                          "enum": ["supported", "unsupported", "unchecked"]
+                        },
+                        "note": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["finding"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["id", "at", "client", "model", "answer", "findings"],
+                "additionalProperties": false
+              },
+              "checkCosts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "client": {
+                      "type": "string"
+                    },
+                    "model": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "seconds": {
+                      "type": "number"
+                    },
+                    "tokens": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["client", "model", "seconds", "tokens"],
+                  "additionalProperties": false
+                }
               }
             },
             "required": ["question", "budget", "spent"],

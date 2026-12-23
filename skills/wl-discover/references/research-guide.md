@@ -31,8 +31,11 @@ Each item is one finding, with where it comes from after `Source:`, so a reader 
 
 - Good: `Twelve of the forty pages render the old card component. Source: a search of the pages
   folder for its import.`
-- Good: `The export endpoint has no pagination. Source: the export handler, lines 40 to 75.`
+- Good: `The export endpoint has no pagination. Source: src/export/handler.ts:40-75.`
 - Weak: `The cards are inconsistent.` It has no source, no number and no place to look.
+
+When the source is a file, write it as `path:line` or `path:from-to`, from the root of the
+repository. `wl discover finish` refuses a file or a line that is not there. An issue is `#12`.
 
 Sources can be a file and line, an issue, a page, a command and its output, or the person:
 write theirs as theirs, `Source: the owner, from the last release.` Do not invent a source, and
@@ -50,6 +53,15 @@ answer it, say so; that is a useful answer too.
 What is still not known, and what would find it out: a number nobody has, a page that needs a
 login, a question only the person can answer, the rounds the budget did not allow. Write each as
 a question with its way to an answer. "None known." is fine when true.
+
+## When another model checks it
+
+`wl discover verify <slug>` has another model read each source, without this conversation. It
+records each finding, and whether the answer follows, as `supported`, `unsupported` or `unchecked`.
+Pages, people and commands other than a search stay `unchecked`. Show the person what is unsupported first. The
+checker can be wrong too: read the source again, and say which of the two you think is right. If
+they ask you to correct the brief, change only that, finish it again, and check it again only when
+they or `wl` ask.
 
 ## After the brief
 

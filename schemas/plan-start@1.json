@@ -176,6 +176,45 @@
                 },
                 "unknowns": {
                   "type": "string"
+                },
+                "results": {
+                  "type": "object",
+                  "properties": {
+                    "answer": {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "enum": ["supported", "unsupported", "unchecked"]
+                        },
+                        "note": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["result"],
+                      "additionalProperties": false
+                    },
+                    "findings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "finding": {
+                            "type": "string"
+                          },
+                          "result": {
+                            "enum": ["supported", "unsupported", "unchecked"]
+                          },
+                          "note": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["finding", "result"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["answer", "findings"],
+                  "additionalProperties": false
                 }
               },
               "required": ["kind", "slug", "question", "answer", "findings", "unknowns"],
@@ -908,6 +947,45 @@
                 },
                 "unknowns": {
                   "type": "string"
+                },
+                "results": {
+                  "type": "object",
+                  "properties": {
+                    "answer": {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "enum": ["supported", "unsupported", "unchecked"]
+                        },
+                        "note": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["result"],
+                      "additionalProperties": false
+                    },
+                    "findings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "finding": {
+                            "type": "string"
+                          },
+                          "result": {
+                            "enum": ["supported", "unsupported", "unchecked"]
+                          },
+                          "note": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["finding", "result"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["answer", "findings"],
+                  "additionalProperties": false
                 }
               },
               "required": ["kind", "slug", "question", "answer", "findings", "unknowns"],

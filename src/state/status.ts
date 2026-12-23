@@ -11,6 +11,7 @@ import { printJson } from '../cli/output.js'
 import { missingSessionAdapter } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { personCheckLines } from '../confirm/evidence.js'
+import { resultsOf } from '../discover/results.js'
 import { escalationsOf, openRuns, watchLines } from '../factory/escalation.js'
 import { hostFor } from '../hosts/index.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
@@ -191,8 +192,11 @@ function describeQuestion(run: StatusRun, runs: readonly RunState[]): string {
   const started = runs.filter((other) => other.from?.run === run.id && !other.partOf)
   const framed = started.filter((other) => other.kind === 'problem').map((other) => other.slug)
   const planned = started.filter((other) => other.kind !== 'problem').map((other) => other.slug)
+  const check = research?.check && resultsOf(research.check).findings
+  const unsupported = check?.filter(({ result }) => result === 'unsupported').length
   return [
     `brief ready${spent}`,
+    ...(check ? [`${unsupported || 'none'} of ${check.length} findings unsupported`] : []),
     ...(framed.length ? [`framed as ${framed.join(', ')}`] : []),
     ...(planned.length ? [`planned as ${planned.join(', ')}`] : []),
   ].join('; ')

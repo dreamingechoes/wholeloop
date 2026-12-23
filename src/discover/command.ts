@@ -1,10 +1,10 @@
-// wl discover start | check | finish: research a question into a short, sourced brief within a
-// token budget (#254). wl cannot stop a client, so it measures what the research spent from the
-// client's own records and says when to write up and when to stop; the agent's word is not asked.
+// wl discover: research a question into a short, sourced brief within a token budget (#254). wl cannot
+// stop a client, so it measures what the research spent from the client's own records and says when to
+// write up and when to stop; the agent's word is not asked. Another model can then check it (#456).
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, relative } from 'node:path'
-import { requireRoot } from '../check/command.js'
+import { requireCheckout, requireRoot } from '../check/command.js'
 import { chainOn, readConfig, researchBudget, siteOrigin } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
@@ -18,6 +18,8 @@ import type { AdapterContext } from '../install/adapter.js'
 import { slugProblem } from '../plan/naming.js'
 import { briefPath, workDir } from '../plan/workspace.js'
 import { guidanceFile } from '../rules/inventory.js'
+import { checksResearch } from '../run/clients.js'
+import { openCheck } from '../run/guard.js'
 import { count } from '../shared/count.js'
 import { remoteUrl } from '../shared/git.js'
 import type { NewEvent } from '../state/events.js'
@@ -26,11 +28,19 @@ import type { RunState } from '../state/project.js'
 import { findRun } from '../state/runs.js'
 import { spentLine } from '../state/status.js'
 import { appendEvent, fullEvent, newRunId, registerRepo, writeRunFile } from '../state/store.js'
-import { BRIEF_SECTIONS, briefProblems, parseBrief } from './brief.js'
+import { BRIEF_SECTIONS, briefParts, briefProblems, parseBrief } from './brief.js'
+import { type BriefResults, resultLines, resultsOf, uncheckedIn } from './results.js'
+import { sourceProblems } from './sources.js'
+import { verifyBrief } from './verify.js'
 
 const START_USAGE = 'wl discover start <slug> "<question>" [--json]'
 const CHECK_USAGE = 'wl discover check <slug> [--json]'
 const FINISH_USAGE = 'wl discover finish <slug> [--json]'
+const VERIFY_USAGE = 'wl discover verify <slug> [--json]'
+const RESULT_USAGE =
+  'wl discover result <slug> <finding|answer> <supported|unsupported|unchecked> [--note "<what the source says>"] [--json]'
+
+const SOURCE_RESULTS = ['supported', 'unsupported', 'unchecked'] as const
 
 /** Without readable records, research keeps to a fixed number of rounds instead (#254). */
 const ROUNDS = 3
@@ -108,11 +118,15 @@ function measured(
   store: string,
   root: string,
   run: RunState,
-  type: 'discover.checked' | 'discover.finished',
+  /** The words of a finished brief, which a check judges. */
+  finished?: { answer: string; findings: string[] },
 ) {
   const budget = run.research?.budget ?? researchBudget(readConfig(root))
   const context: AdapterContext = { home: io.env.HOME || homedir(), env: io.env, root }
-  const pending = (spent: number | null): NewEvent => ({ type, spent, budget })
+  const pending = (spent: number | null): NewEvent =>
+    finished
+      ? { type: 'discover.finished', spent, budget, ...finished }
+      : { type: 'discover.checked', spent, budget }
   const { spent, reason } = spentSoFar(store, run, context, fullEvent(run.id, root, pending(null)))
   appendEvent(store, run.id, root, pending(spent))
   return { spent, budget, reason, standing: standing(spent, budget) }
@@ -128,7 +142,7 @@ function check(args: string[], io: Io): number {
       EXIT.refused,
       `show the person its brief; research a new question with wl discover start <slug> "<question>".`,
     )
-  const result = measured(io, store, root, run, 'discover.checked')
+  const result = measured(io, store, root, run)
   const slug = run.slug
   const next = {
     under: `Next: keep researching, and run wl discover check ${slug} after the next round.`,
@@ -156,6 +170,110 @@ function check(args: string[], io: Io): number {
   return EXIT.ok
 }
 
+/**
+ * What follows a brief is the person's choice among three; only once they choose does the session
+ * go on, and only with chain on (#292).
+ */
+function decideNext(io: Io, root: string, slug: string, results?: BriefResults): string {
+  const invoke = skillInvoker(io.env, root)
+  const frame = invoke('wl-frame', `--from ${slug} <problem>`)
+  const plan = invoke('wl-plan', `--from ${slug} <idea>`)
+  const doubtful = [results?.answer, ...(results?.findings ?? [])].some(
+    (entry) => entry?.result === 'unsupported',
+  )
+  return `Next: show the person ${doubtful ? 'what is unsupported first, with what its source says, then ' : ''}the answer and the unknowns. They decide what follows: ${doubtful ? `correct the brief and finish it again with wl discover finish ${slug}, ` : ''}frame a problem from it with ${frame.command}, plan from it with ${plan.command}, or nothing, closing it with wl drop ${slug} "<why>".${chainOn(root) ? ' Once they choose, go on with that step in this turn.' : ''}`
+}
+
+async function verify(args: string[], io: Io): Promise<number> {
+  const { values, positionals } = parse(args, { json: { type: 'boolean' } }, VERIFY_USAGE, true)
+  if (positionals.length > 1) throw usageError('Name one question.', VERIFY_USAGE)
+  const { root, store, run } = questionRun(io, positionals[0], VERIFY_USAGE)
+  const done = await verifyBrief({ root, store, run }, io)
+  const { check, seconds, tokens, problem } = done
+  const results = resultsOf(check)
+  const next = decideNext(io, root, run.slug, results)
+  if (values.json)
+    printJson(io, 'wholeloop/discover-verify@1', {
+      run: run.id,
+      slug: run.slug,
+      check: check.id,
+      client: check.client,
+      model: check.model,
+      seconds,
+      tokens,
+      results,
+      ...(done.sameModel ? { sameModel: true } : {}),
+      ...(done.changedCheckout ? { changedCheckout: true } : {}),
+      ...(problem ? { problem } : {}),
+      next,
+    })
+  else
+    io.out(
+      [
+        ...resultLines(check, results),
+        ...(done.sameModel
+          ? ['The same model wrote the brief, so it may miss its own errors.']
+          : []),
+        ...(done.changedCheckout
+          ? ['The checkout changed during the check. Look at git status before you go on.']
+          : []),
+        `The check took ${seconds}s and ${tokens === null ? 'an unknown number of' : count(tokens)} output tokens, apart from the research.`,
+        next,
+      ].join('\n'),
+    )
+  return done.recorded ? EXIT.ok : EXIT.negative
+}
+
+/** Only the model of an open check calls this, so a brief cannot be marked from a session. */
+function result(args: string[], io: Io): number {
+  const { values, positionals } = parse(
+    args,
+    { note: { type: 'string' }, json: { type: 'boolean' } },
+    RESULT_USAGE,
+    true,
+  )
+  const [slug, which = '', given, ...extra] = positionals
+  const found = openCheck(io, slug)
+  if (!found)
+    throw new CliError(
+      'Results are recorded only by the model that checks a brief.',
+      EXIT.refused,
+      `check a finished brief with ${VERIFY_USAGE.replace(' [--json]', '')}.`,
+    )
+  const { root, store, run, check } = found
+  const total = check.findings.length
+  const finding = which === 'answer' ? null : Number(which)
+  if (finding !== null && !(Number.isSafeInteger(finding) && finding >= 1 && finding <= total))
+    throw usageError(`Name a finding from 1 to ${total}, or answer.`, RESULT_USAGE)
+  const chosen = SOURCE_RESULTS.find((value) => value === given)
+  if (!chosen || extra.length)
+    throw usageError(`The result must be one of ${SOURCE_RESULTS.join(', ')}.`, RESULT_USAGE)
+  const note = values.note?.replace(/\s+/g, ' ').trim()
+  if (!note && chosen !== 'supported')
+    throw usageError(
+      `Say ${chosen === 'unsupported' ? 'what the source says' : 'why it could not be checked'} with --note.`,
+      RESULT_USAGE,
+    )
+  appendEvent(store, run.id, root, {
+    type: 'discover.result',
+    check: check.id,
+    finding,
+    result: chosen,
+    ...(note ? { note } : {}),
+  })
+  if (values.json)
+    printJson(io, 'wholeloop/discover-result@1', {
+      run: run.id,
+      slug: run.slug,
+      check: check.id,
+      finding,
+      result: chosen,
+      ...(note ? { note } : {}),
+    })
+  else io.out(`Recorded ${finding === null ? 'the answer' : `finding ${finding}`} as ${chosen}.`)
+  return EXIT.ok
+}
+
 function finish(args: string[], io: Io): number {
   const { values, positionals } = parse(args, { json: { type: 'boolean' } }, FINISH_USAGE, true)
   if (positionals.length > 1) throw usageError('Name one question.', FINISH_USAGE)
@@ -168,22 +286,26 @@ function finish(args: string[], io: Io): number {
       `write it there, then run wl discover finish ${run.slug}.`,
     )
   const text = readFileSync(file, 'utf8')
-  const problems = briefProblems(parseBrief(text))
+  const { answer, findings } = briefParts(text)
+  const problems = [
+    ...briefProblems(parseBrief(text)),
+    ...findings.flatMap((finding) => sourceProblems(requireCheckout(io.cwd), finding)),
+  ]
   if (problems.length)
     throw new CliError(
       `The brief cannot be finished yet:\n${problems.map((problem) => `- ${problem}`).join('\n')}`,
       EXIT.refused,
       `fix each item in the brief, then run wl discover finish ${run.slug}.`,
     )
-  const result = measured(io, store, root, run, 'discover.finished')
+  const result = measured(io, store, root, run, { answer, findings })
   // The store keeps the brief as it was finished, as it keeps an approved spec.
   writeRunFile(store, run.id, 'brief.md', text)
-  const invoke = skillInvoker(io.env, root)
-  const frame = invoke('wl-frame', `--from ${run.slug} <problem>`)
-  const plan = invoke('wl-plan', `--from ${run.slug} <idea>`)
-  // What follows a brief is the person's choice among three; only once they choose does the
-  // session go on, and only with chain on (#292).
-  const next = `Next: show the person the answer and the unknowns. They decide what follows: frame a problem from it with ${frame.command}, plan from it with ${plan.command}, or nothing, closing it with wl drop ${run.slug} "<why>".${chainOn(root) ? ' Once they choose, go on with that step in this turn.' : ''}`
+  const check = findRun(store, root, run.slug)?.research?.check
+  const results = check && resultsOf(check)
+  const next =
+    checksResearch(root, store) && uncheckedIn(check)
+      ? `Next: run wl discover verify ${run.slug}, so that another model reads each source. It can take up to ten minutes. Then do what its Next: line says.`
+      : decideNext(io, root, run.slug, results)
   if (values.json) {
     printJson(io, 'wholeloop/discover-finish@1', {
       run: run.id,
@@ -192,12 +314,14 @@ function finish(args: string[], io: Io): number {
       spent: result.spent,
       budget: result.budget,
       standing: result.standing,
+      ...(results ? { results } : {}),
       next,
     })
     return EXIT.ok
   }
   io.out(
     [
+      ...(check && results ? resultLines(check, results) : []),
       `Brief finished: ${relative(io.cwd, file) || file} (${spentLine(result.spent, result.budget)})`,
       next,
     ].join('\n'),
@@ -207,15 +331,17 @@ function finish(args: string[], io: Io): number {
 
 export const discoverCommand: Command = {
   summary: 'Research a question into a sourced brief, within a measured token budget',
-  usage: [START_USAGE, CHECK_USAGE, FINISH_USAGE],
+  usage: [START_USAGE, CHECK_USAGE, FINISH_USAGE, VERIFY_USAGE, RESULT_USAGE],
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub === 'start') return start(rest, io)
     if (sub === 'check') return check(rest, io)
     if (sub === 'finish') return finish(rest, io)
+    if (sub === 'verify') return verify(rest, io)
+    if (sub === 'result') return result(rest, io)
     throw usageError(
-      'Choose start, check or finish.',
-      `${START_USAGE} | ${CHECK_USAGE} | ${FINISH_USAGE}`,
+      'Choose start, check or finish. A finished brief can then be checked with verify.',
+      `${START_USAGE} | ${CHECK_USAGE} | ${FINISH_USAGE} | ${VERIFY_USAGE}`,
     )
   },
 }

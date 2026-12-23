@@ -385,7 +385,7 @@ export function costReport(run: RunState, context: AdapterContext, all: Map<stri
           })),
         ),
   )
-  const models = modelCosts(run.headless?.turns ?? [])
+  const models = modelCosts(run.headless?.turns ?? [], run.research?.checkCosts)
   const { costs, between } = costSteps(
     steps,
     steps.map((step) => locate(step, run.repo, context)),
@@ -459,7 +459,10 @@ export const costCommand: Command = {
     } else {
       const reports = runs.map((run) => costReport(run, context, steps))
       const total = costTotal(reports.flatMap((report) => report.steps))
-      const models = modelCosts(runs.flatMap(({ headless }) => headless?.turns ?? []))
+      const models = modelCosts(
+        runs.flatMap(({ headless }) => headless?.turns ?? []),
+        runs.flatMap(({ research }) => research?.checkCosts ?? []),
+      )
       if (values.json)
         printJson(io, 'wholeloop/cost@1', {
           runs: reports.map(reportPayload),

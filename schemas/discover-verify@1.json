@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/discover-verify@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/discover-verify@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "check": {
+      "type": "string"
+    },
+    "client": {
+      "type": "string"
+    },
+    "model": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "seconds": {
+      "type": "number"
+    },
+    "tokens": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "results": {
+      "type": "object",
+      "properties": {
+        "answer": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "enum": ["supported", "unsupported", "unchecked"]
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": ["result"],
+          "additionalProperties": false
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "finding": {
+                "type": "string"
+              },
+              "result": {
+                "enum": ["supported", "unsupported", "unchecked"]
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": ["finding", "result"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["answer", "findings"],
+      "additionalProperties": false
+    },
+    "sameModel": {
+      "const": true
+    },
+    "changedCheckout": {
+      "const": true
+    },
+    "problem": {
+      "type": "string"
+    },
+    "next": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "run",
+    "slug",
+    "check",
+    "client",
+    "model",
+    "seconds",
+    "tokens",
+    "results",
+    "next"
+  ],
+  "additionalProperties": false
+}

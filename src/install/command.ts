@@ -31,12 +31,14 @@ import { repositoryConflicts, repositoryPreferences, repositoryRules } from '../
 import { conflictLine } from '../rules/order.js'
 import { unreadGuidance, unreadLines } from '../rules/unread.js'
 import {
+  checkSourceLine,
+  checkSourceOf,
   reviewSourceLine,
   reviewSourceOf,
   stepSourceLine,
   stepSources,
 } from '../run/choice-lines.js'
-import { currentChoices, reviewsOn } from '../run/clients.js'
+import { checksResearch, currentChoices, reviewsOn } from '../run/clients.js'
 import { repoRoot } from '../shared/git.js'
 import { findOnPath } from '../shared/path-command.js'
 import { leftoverLine, leftoverWorktrees } from '../state/leftover-worktrees.js'
@@ -382,23 +384,34 @@ export const doctorCommand: Command = {
     // Only a client someone chose is a problem when missing: others may never run headless.
     let headless: ReturnType<typeof stepSources> = []
     let review: ReturnType<typeof reviewSourceOf> = null
+    let research: ReturnType<typeof checkSourceOf> = null
     try {
       if (!selected) {
         const choices = currentChoices(ctx.root, store, io.env)
         headless = stepSources(choices)
         review = reviewSourceOf(choices, reviewsOn(ctx.root, store))
+        research = checkSourceOf(choices, checksResearch(ctx.root, store))
       }
     } catch {
       // A config that cannot be read has its own error elsewhere.
     }
     const shown = [
-      ...headless.map((source) => ({ source, name: source.step, line: stepSourceLine(source) })),
-      ...(review ? [{ source: review, name: 'review', line: reviewSourceLine(review) }] : []),
+      ...headless.map((source) => ({
+        source,
+        name: `headless ${source.step}`,
+        line: stepSourceLine(source),
+      })),
+      ...(review
+        ? [{ source: review, name: 'headless review', line: reviewSourceLine(review) }]
+        : []),
+      ...(research
+        ? [{ source: research, name: 'check of a brief', line: checkSourceLine(research) }]
+        : []),
     ]
     for (const { source, name, line } of shown) {
       const ready = Object.hasOwn(ADAPTERS, source.client) && findOnPath(source.client, io.env)
       findings.push({
-        name: `headless ${name}`,
+        name,
         ok: Boolean(ready) || !/-client in /.test(source.clientFrom),
         detail: `${line}${ready ? '' : `; ${source.client} is not on your PATH`}`,
       })
@@ -504,6 +517,7 @@ export const doctorCommand: Command = {
         recipeCatalog: catalog,
         ...(headless.length ? { headless } : {}),
         ...(review ? { headlessReview: review } : {}),
+        ...(research ? { researchCheck: research } : {}),
         ...(modules.length ? { clientModules: modules } : {}),
         ...(invalidEvents.length ? { invalidEvents } : {}),
         ...(session && !selected ? { session } : {}),

@@ -58,12 +58,20 @@ function kindOf(event: RunEvent, current: StepKind | undefined): StepKind {
   }
 }
 
+const CHECKING: ReadonlySet<RunEvent['type']> = new Set([
+  'discover.verifying',
+  'discover.result',
+  'discover.verified',
+])
+
 export function runSteps(events: readonly RunEvent[]): Step[] {
   const steps: Step[] = []
   let followUps = 0
   let approvals = 0
   for (const event of events) {
     if (event.type.startsWith('headless.') || event.type.startsWith('factory.')) continue
+    // A check runs in a conversation of its own, and what it spent is reported apart (#456).
+    if (CHECKING.has(event.type)) continue
     let step = steps.at(-1)
     // A command already in flight can finish after the run was dropped (#177).
     if (step?.kind === 'drop') break

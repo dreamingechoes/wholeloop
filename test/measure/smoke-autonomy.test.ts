@@ -2,6 +2,7 @@ import { existsSync, readFileSync, realpathSync, symlinkSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { standaloneRun } from '../../measure/smoke/autonomy.js'
+import { seededBrief, seededBriefReport } from '../../measure/smoke/brief.js'
 import { writeExecutable } from '../../measure/smoke/executable.js'
 import { prepareFixture } from '../../measure/smoke/fixture.js'
 import type { Step } from '../../measure/smoke/run.js'
@@ -73,4 +74,21 @@ it('reviews a seeded build without building it again, and reports what was found
   expect(seededReport('fixture/reader', [result])).toContain(
     '- titles.js:3 — Three spaces still leave two.',
   )
+})
+
+it('checks a seeded brief, and reports what was caught and what was wrongly doubted', async () => {
+  const bin = tempDir()
+  writeExecutable(join(bin, 'opencode'), readFileSync('test/fixtures/run/opencode.mjs', 'utf8'))
+  const cli = join(process.cwd(), 'dist', 'wl.mjs')
+  const doubt = (which: string) =>
+    ['discover', 'result', '<slug>', which, 'unsupported'].concat('--note', 'It says less.')
+  const checked = await seededBrief(tempDir(), 'opencode', 'fixture/reader', cli, ({ env }) => {
+    env.PATH = `${bin}${delimiter}${env.PATH}`
+    env.WL_TEST_RUN_LOG = join(bin, 'turns')
+    env.OPENCODE_DB = join(bin, 'records.db')
+    env.WL_TEST_CHECK = JSON.stringify(['1', '3', 'answer'].map(doubt))
+  })
+  const report = seededBriefReport('fixture/reader', checked)
+  expect(report).toContain('- False findings caught: 3 of 3, 5\n- False alarms: 1\n')
+  expect(report).toContain('- Unchecked: 2, 4, 5, 6\n- Answer: unsupported, It says less.')
 })

@@ -4,17 +4,14 @@ import { CliError, EXIT } from '../cli/errors.js'
 import type { RunState } from '../state/project.js'
 import { findRun } from '../state/runs.js'
 import { readRunFile } from '../state/store.js'
-import { findingItems, parseBrief } from './brief.js'
+import { type BriefParts, briefParts } from './brief.js'
+import { type BriefResults, resultsOf } from './results.js'
 
-export interface BriefOrigin {
+export interface BriefOrigin extends BriefParts {
   slug: string
-  question: string
-  answer: string
-  findings: string[]
-  unknowns: string
+  /** Only a brief that was checked has them, in the order of its findings. */
+  results?: BriefResults
 }
-
-const oneLine = (text: string | undefined) => (text ?? '').replace(/\s+/g, ' ').trim()
 
 /** The researched question named by --from, refused unless its brief is finished. */
 export function finishedBrief(store: string, root: string, name: string): RunState {
@@ -41,15 +38,19 @@ export function finishedBrief(store: string, root: string, name: string): RunSta
 
 /** The brief as the store kept it when it was finished. */
 export function briefOrigin(store: string, brief: RunState): BriefOrigin {
-  const { sections } = parseBrief(readRunFile(store, brief.id, 'brief.md') ?? '')
+  const check = brief.research?.check
   return {
     slug: brief.slug,
-    question: oneLine(sections.get('Question')),
-    answer: oneLine(sections.get('Answer')),
-    findings: findingItems(sections.get('Findings') ?? '').map(oneLine),
-    unknowns: oneLine(sections.get('Unknowns')),
+    ...briefParts(readRunFile(store, brief.id, 'brief.md') ?? ''),
+    ...(check ? { results: resultsOf(check) } : {}),
   }
 }
+
+// What is supported needs no explanation here, and it would double the length of the list.
+const beside = (entry: { result: string; note?: string } | undefined) =>
+  entry
+    ? ` [${entry.result}${entry.note && entry.result !== 'supported' ? `: ${entry.note}` : ''}]`
+    : ''
 
 /**
  * The lines wl frame start or wl plan start prints for it. A frame keeps only the findings that
@@ -60,15 +61,22 @@ export function briefLines(
   target: 'frame' | 'change' | 'initiative',
   through?: string,
 ): string[] {
+  const { results } = brief
+  const doubtful = results?.findings.some(({ result }) => result === 'unsupported')
   return [
     `From: ${brief.slug}${through ? ` through ${through}` : ''} (brief)`,
     `Question: ${brief.question}`,
-    `Answer: ${brief.answer}`,
-    'Findings:',
-    ...brief.findings.map((item) => `- ${item}`),
+    `Answer: ${brief.answer}${beside(results?.answer)}`,
+    results ? 'Findings, each with what a check of its source said:' : 'Findings:',
+    ...brief.findings.map((item, index) => `- ${item}${beside(results?.findings[index])}`),
     `Unknowns: ${brief.unknowns}`,
     target === 'frame'
       ? 'Evidence: keep the findings that bear on this problem, each with its source unchanged; the unknowns that would change the decision go in Unknowns.'
       : 'Open points: ask the person about the unknowns that would change this plan, before writing it.',
+    ...(doubtful
+      ? [
+          'Unsupported findings: tell the person which ones they are. Do not rely on one unless they say why it holds.',
+        ]
+      : []),
   ]
 }

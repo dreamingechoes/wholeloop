@@ -54,20 +54,20 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
    <What the findings say, in a few sentences, and how sure they are.>
 
    ## Findings
-   - <One finding.> Source: <a file and line, an issue, a page, a command's output, or the person.>
+   - <One finding.> Source: <a file as path:line, an issue, a page, a command's output, or the person.>
 
    ## Unknowns
    <What is still not known, and what would find it out, or "None known.">
    ```
 
-   Say which findings you inferred rather than found, and put what you could not check in
-   Unknowns.
+   Say which findings you inferred, and put what you could not check in Unknowns.
 
-6. Record it:
+6. Record it: `wl discover finish <slug>`
 
-   `wl discover finish <slug>`
+7. When its `Next:` line says so, run `wl discover verify <slug>` with ten minutes to finish.
+   Show what is unsupported first, with what its source says. Correct the brief only if they ask.
 
-7. Show the person the answer, the unknowns and what the research spent, then the next steps
+8. Show the person the answer, the unknowns and what the research spent, then the next steps
    `wl` printed. What follows is their decision: a frame, a plan, or nothing. Once they choose,
    and `wl` said to go on, follow that step's skill in this turn.
 

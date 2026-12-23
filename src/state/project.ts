@@ -3,8 +3,10 @@
 
 import type { headlessState, headlessStop } from '../contracts/headless.js'
 import type { policyRecord, reviewEvidence, trackerItem } from '../contracts/policy.js'
+import type { checkCost } from '../contracts/research.js'
 import type { hostFeedback, modelReview, prObservation } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
+import { type BriefCheck, carried, ended, started, withResult } from '../discover/results.js'
 import type { FlagRemoval } from '../learn/follow-up.js'
 import type { Checkpoints, ImpactRow } from '../learn/impact.js'
 import type { WorkType } from '../plan/naming.js'
@@ -79,7 +81,14 @@ export interface RunState {
    */
   kind: 'change' | 'initiative' | 'problem' | 'question'
   /** A researched question, its budget and what it last measured as spent (#254). */
-  research?: { question: string; budget: number; spent: number | null }
+  research?: {
+    question: string
+    budget: number
+    spent: number | null
+    /** What a second model said about the brief as it is now (#456). */
+    check?: BriefCheck
+    checkCosts?: Value<typeof checkCost>[]
+  }
   /** A plan's budget and what it last measured as spent (#266). */
   /**
    * explored: the spend at the last check before the spec or initiative existed; writing: the
@@ -278,7 +287,12 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
   }
   for (const event of events) {
     state.updatedAt = event.at
-    if (!event.type.startsWith('headless.') && !event.type.startsWith('factory.'))
+    // The checker records its results from a conversation of its own, which holds no work.
+    if (
+      !event.type.startsWith('headless.') &&
+      !event.type.startsWith('factory.') &&
+      event.type !== 'discover.result'
+    )
       state.lastSession = event.session ?? null
     if ('policy' in event && event.policy)
       state.policyDecisions = [...(state.policyDecisions ?? []), { ...event.policy, at: event.at }]
@@ -388,11 +402,38 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       case 'pr.ready':
         state.ready = true
         break
+      case 'discover.verifying':
+        if (state.research) {
+          const { client, model } = event
+          state.research.check = started(state.research.check, event)
+          // A check that is cut short has spent something, and nobody knows how much.
+          state.research.checkCosts = [
+            ...(state.research.checkCosts ?? []),
+            { client, model, seconds: 0, tokens: null },
+          ]
+        }
+        break
+      case 'discover.result':
+        if (state.research?.check?.id === event.check)
+          state.research.check = withResult(state.research.check, event)
+        break
+      case 'discover.verified':
+        if (state.research?.check?.id === event.check) {
+          state.research.check = ended(state.research.check, event)
+          const cost = state.research.checkCosts?.at(-1)
+          if (cost) Object.assign(cost, { seconds: event.seconds, tokens: event.tokens })
+        }
+        break
       case 'discover.checked':
       case 'discover.finished':
         if (state.research)
           state.research = { ...state.research, budget: event.budget, spent: event.spent }
-        if (event.type === 'discover.finished') state.phase = 'briefed'
+        if (event.type === 'discover.finished') {
+          state.phase = 'briefed'
+          const { answer, findings } = event
+          if (state.research?.check && answer !== undefined && findings)
+            state.research.check = carried(state.research.check, { answer, findings })
+        }
         break
       case 'plan.checked':
         if (state.phase !== 'planning') break

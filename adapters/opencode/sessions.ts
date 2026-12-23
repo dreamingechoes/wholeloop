@@ -39,6 +39,15 @@ function usage(fields: unknown): TokenUsage | null {
   }
 }
 
+/** Both generations name the provider and the model, in different places. */
+function modelOf(fields: Fields): { model?: string } {
+  const current = object(fields.model)
+  const [provider, model] = current
+    ? [text(current.providerID), text(current.id)]
+    : [text(fields.providerID), text(fields.modelID)]
+  return provider && model ? { model: `${provider}/${model}` } : {}
+}
+
 // A person invokes a skill by mentioning it, as in `@wl-plan Trim names`; the mention is stored
 // literally in the user message (checked against a live run under OpenCode 2.3.2).
 const skillMention = (input: string) => /(?:^|\s)@(wl-[\w-]+)(?=\s|$)/.exec(input)?.[1]
@@ -86,6 +95,7 @@ function parseV2(messages: V2Message[], subagent: boolean): SessionEntry[] {
       // that record tool results as later messages.
       const id = `assistant:${message.id}`
       const tokens = usage(fields.tokens)
+      const named = modelOf(fields)
       let counted = false
       const parts = Array.isArray(fields.content) ? fields.content : []
       for (const partValue of parts) {
@@ -100,7 +110,7 @@ function parseV2(messages: V2Message[], subagent: boolean): SessionEntry[] {
             message: id,
             toolCalls: 1,
             ...(!subagent && part.name === 'question' ? { question: true } : {}),
-            ...(tokens && !counted ? { usage: tokens } : {}),
+            ...(tokens && !counted ? { ...named, usage: tokens } : {}),
           })
           counted = true
           const done = instant(number(object(part.time)?.completed))
@@ -114,12 +124,13 @@ function parseV2(messages: V2Message[], subagent: boolean): SessionEntry[] {
             ...(!subagent && part.type === 'text' && text(part.text).trimEnd().endsWith('?')
               ? { question: true }
               : {}),
-            ...(tokens && !counted ? { usage: tokens } : {}),
+            ...(tokens && !counted ? { ...named, usage: tokens } : {}),
           })
           counted = true
         }
       }
-      if (!counted && tokens) entries.push({ at, role: 'agent', message: id, usage: tokens })
+      if (!counted && tokens)
+        entries.push({ at, role: 'agent', message: id, ...named, usage: tokens })
     } else if (message.type === 'synthetic' || message.type === 'system') {
       // Instruction loads and notices are rows OpenCode injects itself, not anything a person
       // or the model wrote.
@@ -155,6 +166,7 @@ function parseV1(messages: V1Message[], subagent: boolean): SessionEntry[] {
       const id = `assistant:${message.id}`
       const stepFinish = message.parts.find((part) => part.data.type === 'step-finish')
       const tokens = usage(fields.tokens) ?? usage(stepFinish?.data.tokens)
+      const named = modelOf(fields)
       let counted = false
       for (const part of message.parts) {
         const partAt = instant(part.at) ?? at
@@ -168,7 +180,7 @@ function parseV1(messages: V1Message[], subagent: boolean): SessionEntry[] {
             text(part.data.text).trimEnd().endsWith('?')
               ? { question: true }
               : {}),
-            ...(tokens && !counted ? { usage: tokens } : {}),
+            ...(tokens && !counted ? { ...named, usage: tokens } : {}),
           })
           counted = true
         } else if (part.data.type === 'tool') {
@@ -180,7 +192,7 @@ function parseV1(messages: V1Message[], subagent: boolean): SessionEntry[] {
             message: id,
             toolCalls: 1,
             ...(!subagent && part.data.tool === 'question' ? { question: true } : {}),
-            ...(tokens && !counted ? { usage: tokens } : {}),
+            ...(tokens && !counted ? { ...named, usage: tokens } : {}),
           })
           counted = true
           const done = instant(number(object(state?.time)?.end))
@@ -192,7 +204,8 @@ function parseV1(messages: V1Message[], subagent: boolean): SessionEntry[] {
         // step-start and step-finish parts carry no entry of their own; the row's tokens are
         // counted once above.
       }
-      if (!counted && tokens) entries.push({ at, role: 'agent', message: id, usage: tokens })
+      if (!counted && tokens)
+        entries.push({ at, role: 'agent', message: id, ...named, usage: tokens })
     }
   }
   return entries

@@ -236,6 +236,9 @@
           "review": {
             "const": true
           },
+          "check": {
+            "const": true
+          },
           "turns": {
             "type": "number"
           },

@@ -98,6 +98,7 @@ CREATE TABLE IF NOT EXISTS session_message (
       {
         ...(env.WL_TEST_RUN_USAGE ? {} : { tokens: { input: 5, output: 4 } }),
         content: [{ type: 'text', text: 'Ready.' }],
+        ...(env.WL_TEST_RUN_NAMES ? { model: JSON.parse(env.WL_TEST_RUN_NAMES) } : {}),
       },
     ],
   ].entries())
@@ -185,6 +186,24 @@ if (mode === 'permission' || mode === 'compound' || (mode === 'compound-once' &&
   process.exit(0)
 }
 
+if (step === 'verify') {
+  // The checker has nothing but its prompt, and records with the command that the prompt names.
+  const own = /wl discover result ([\w-]+) <number>/.exec(prompt)?.[1]
+  for (const args of JSON.parse(env.WL_TEST_CHECK ?? '[]')) {
+    const { status, stderr, stdout } = spawnSync(
+      'wl',
+      args.map((arg) => arg.replace('<slug>', own)),
+      { env, encoding: 'utf8' },
+    )
+    appendFileSync(
+      env.WL_TEST_RUN_LOG,
+      `Check call ${args.join(' ')}: ${status} ${stderr}${stdout}\n`,
+    )
+  }
+  if (env.WL_TEST_CHECK_EDITS) appendFileSync('titles.js', '// edited by the check\n')
+  if (env.WL_TEST_CHECK_HANG) await new Promise((resolve) => setTimeout(resolve, 60_000))
+  process.exit(0)
+}
 if (step === 'review') {
   // The model that builds and the one that reviews never share a conversation or an environment.
   const id = /Review (review-[\w-]+) is already prepared/.exec(prompt)?.[1]

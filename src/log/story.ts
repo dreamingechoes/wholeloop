@@ -1,5 +1,6 @@
 // What a recorded event says to a person who was not there. It repeats the record and adds nothing:
 // a field that an earlier version did not write is left out.
+import { tally } from '../discover/results.js'
 import { choiceName } from '../run/choice.js'
 import type { Of } from '../run/interruption.js'
 import { isQuestion } from '../run/reply.js'
@@ -86,6 +87,26 @@ const TELL: Tell = {
   }),
   'discover.checked': null,
   'discover.finished': () => ({ text: 'Brief finished', matters: true }),
+  'discover.verifying': null,
+  'discover.result': null,
+  'discover.verified': ({ check, problem }, before) => {
+    // Every result of this check, the last one for each finding.
+    const given = new Map(
+      before.flatMap((event) =>
+        event.type === 'discover.result' && event.check === check
+          ? [[event.finding, event] as const]
+          : [],
+      ),
+    )
+    const answer = given.get(null)
+    given.delete(null)
+    const by = last(before, 'discover.verifying')
+    return {
+      text: `Brief checked${by ? ` by ${choiceName(by)}` : ''}: ${given.size ? `findings ${tally([...given.values()])}` : 'no finding was judged'}${answer ? `, answer ${answer.result}` : ''}`,
+      details: [problem],
+      matters: true,
+    }
+  },
   'frame.started': ({ problem }) => ({ text: `Problem framed: ${problem}`, matters: true }),
   'frame.decided': ({ decision, note, heard }) => ({
     text: `Decided ${decision}${heard ? decidedBy({ heard }) : ''}: ${note}`,

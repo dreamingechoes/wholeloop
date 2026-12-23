@@ -43,6 +43,13 @@ export const reviewSource = object({
   /** The model that builds would review its own work. */
   sameAsBuild: boolean,
 })
+/** What the check of a brief would run with, while the setting is on. */
+export const checkSource = object({
+  client: string,
+  model: nullable(string),
+  clientFrom: string,
+  modelFrom: nullable(string),
+})
 /** What one client and model spent, over the steps it worked on. */
 export const modelCost = object({
   client: string,
@@ -50,6 +57,8 @@ export const modelCost = object({
   steps: array(headlessStep),
   /** These turns reviewed builds, which costs apart from making them. */
   review: optional(literal(true)),
+  /** These turns checked the findings of a brief, and belong to no step of a headless run. */
+  check: optional(literal(true)),
   turns: number,
   tokens: nullable(number),
   seconds: number,
