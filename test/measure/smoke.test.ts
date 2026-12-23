@@ -15,3 +15,14 @@ it('refuses before starting a client unless quota use is confirmed', () => {
   expect(existsSync(join(out, 'smoke.md'))).toBe(false)
   expect(readFileSync('scripts/check.mjs', 'utf8')).not.toContain('smoke.mjs')
 })
+
+it.each([
+  ['an unknown flow', ['--flow', 'review']],
+  ['a flow of another mode', ['--flow', 'change', '--factory']],
+])('refuses %s', (_, args) => {
+  const result = spawnSync(process.execPath, [...script, ...args, '--confirm'], {
+    encoding: 'utf8',
+  })
+  expect(result.status).toBe(2)
+  expect(result.stderr).toContain('--flow <change|initiative>')
+})

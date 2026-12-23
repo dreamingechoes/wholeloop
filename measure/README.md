@@ -10,6 +10,9 @@ Use `--client claude` to run the same fixture on Claude Code. The selected clien
 installed and able to call its model. Each run spends that client's quota and is outside
 `npm run check`. The gate runs the driver with a fixture binary.
 
+The run takes a change and then an initiative through the whole loop. `--flow change` or
+`--flow initiative` runs only one of them. It cannot be combined with the other modes below.
+
 Pass `--model <model>` to select the model for each turn. The report names it alongside the
 client version and store. With an explicit model, OpenCode uses the person's configured database
 because provider login and session history share it. Without a model, OpenCode uses a fixture
