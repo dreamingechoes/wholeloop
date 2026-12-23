@@ -36,4 +36,7 @@ exit 2
   expect(report).toContain(`Client: ${name} (fixture v1).`)
   expect(report).toContain('Model: test-model.')
   expect(report).toContain('Plan: Provider sign-in expired')
+  // Without --flow, one report holds both.
+  expect(report).toMatch(/^## Standalone smoke run[\s\S]*^## Initiative smoke run/m)
+  expect(report.split('Provider sign-in expired')).toHaveLength(3)
 })

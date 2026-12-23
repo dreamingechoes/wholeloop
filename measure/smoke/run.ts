@@ -32,7 +32,7 @@ import { CASES, seededReport, seededReview } from './seeded.js'
 const IDEA =
   'Collapse repeated spaces in task titles, keep trimming the ends, and leave tabs unchanged.'
 const USAGE =
-  'npm run smoke -- --client <claude|opencode> [--model <model>] [--autonomy|--factory [--build-model <model>] [--review-model <model>]|--seeded --review-model <model>|--brief --review-model <model>] --confirm [--out <directory>]'
+  'npm run smoke -- --client <claude|opencode> [--model <model>] [--autonomy|--factory [--build-model <model>] [--review-model <model>]|--seeded --review-model <model>|--brief --review-model <model>|--flow <change|initiative>] --confirm [--out <directory>]'
 
 export type SmokeClient = 'claude' | 'opencode'
 export type Fixture = ReturnType<typeof prepareFixture>
@@ -62,6 +62,7 @@ export async function main(argv: string[]): Promise<number> {
       confirm: { type: 'boolean' },
       autonomy: { type: 'boolean' },
       factory: { type: 'boolean' },
+      flow: { type: 'string' },
       out: { type: 'string' },
     },
   })
@@ -75,8 +76,11 @@ export async function main(argv: string[]): Promise<number> {
     Boolean,
   ).length
   const seeded = values.seeded || values.brief
+  // Each flow has its own fixture, so one can be observed, or tested, without the other.
+  const flows = values.flow === undefined ? ['change', 'initiative'] : [values.flow]
   if (
     modes > 1 ||
+    (values.flow !== undefined && (modes || !/^(?:change|initiative)$/.test(values.flow))) ||
     (models.build && !values.factory) ||
     (models.review && !values.factory && !seeded) ||
     (seeded && !models.review)
@@ -116,18 +120,22 @@ export async function main(argv: string[]): Promise<number> {
   const model = values.model
   const origins = await smokeOrigins()
   let clientStore = 'unavailable'
-  try {
-    const fixture = prepareFixture(process.cwd(), work, client, model, undefined, models)
+  // Both flows report the client that they ran with, and either can be the only one.
+  const observeClient = (fixture: Fixture) => {
     clientStore = fixture.clientStore
-    fixture.env.WL_SMOKE_PREVIEW = origins.preview
-    fixture.env.WL_SMOKE_SITE = origins.site
-    fixture.wl('config', 'set', 'site', origins.site)
-    fixture.saveSetup()
     version = execFileSync(client, ['--version'], {
       cwd: fixture.project,
       env: fixture.env,
       encoding: 'utf8',
     }).trim()
+  }
+  const changeFlow = async () => {
+    const fixture = prepareFixture(process.cwd(), work, client, model, undefined, models)
+    fixture.env.WL_SMOKE_PREVIEW = origins.preview
+    fixture.env.WL_SMOKE_SITE = origins.site
+    fixture.wl('config', 'set', 'site', origins.site)
+    fixture.saveSetup()
+    observeClient(fixture)
     try {
       if (values.factory) {
         await factorySmoke(fixture, client, model, steps, 0.25, models)
@@ -140,6 +148,9 @@ export async function main(argv: string[]): Promise<number> {
       else if (phase !== 'draft') phase = steps.at(-1)?.phase ?? 'none'
       if (state) cost = JSON.parse(fixture.wl('cost', state.slug, '--json')) as Cost
     }
+  }
+  try {
+    if (flows.includes('change')) await changeFlow()
   } catch (error) {
     stopped = error instanceof SmokeStop ? error.message : 'Fixture setup or inspection failed.'
     if (!(error instanceof SmokeStop))
@@ -178,9 +189,10 @@ export async function main(argv: string[]): Promise<number> {
   let initiativePhase = 'none'
   let initiativeCost: Cost | undefined
   let initiativeStopped: string | undefined
-  try {
+  const initiativeFlow = async () => {
     const isolated = join(work, 'initiative')
     const fixture = prepareFixture(process.cwd(), isolated, client, model)
+    if (!flows.includes('change')) observeClient(fixture)
     copyFileSync('measure/smoke/initiative.md', join(fixture.project, 'smoke-plan.md'))
     try {
       await initiativeSmoke(
@@ -194,6 +206,9 @@ export async function main(argv: string[]): Promise<number> {
       initiativePhase = state?.learned?.decision === 'keep' ? 'learned' : (state?.phase ?? 'none')
       if (state) initiativeCost = JSON.parse(fixture.wl('cost', state.slug, '--json')) as Cost
     }
+  }
+  try {
+    if (flows.includes('initiative')) await initiativeFlow()
   } catch (error) {
     initiativeStopped =
       error instanceof SmokeStop ? error.message : 'Initiative fixture setup or inspection failed.'
@@ -215,21 +230,25 @@ export async function main(argv: string[]): Promise<number> {
   writeFileSync(
     path,
     [
-      report(
-        values.factory ? 'Factory' : 'Standalone',
-        `${client} (${version})`,
-        named,
-        clientStore,
-        steps,
-        phase,
-        cost,
-        stopped,
-        values.factory
-          ? 'Reached two draft pull requests across a killed watch and its replacement, one after a scripted answer.'
-          : values.autonomy
-            ? 'Reached the policy endpoint at a draft pull request.'
-            : undefined,
-      ),
+      ...(flows.includes('change')
+        ? [
+            report(
+              values.factory ? 'Factory' : 'Standalone',
+              `${client} (${version})`,
+              named,
+              clientStore,
+              steps,
+              phase,
+              cost,
+              stopped,
+              values.factory
+                ? 'Reached two draft pull requests across a killed watch and its replacement, one after a scripted answer.'
+                : values.autonomy
+                  ? 'Reached the policy endpoint at a draft pull request.'
+                  : undefined,
+            ),
+          ]
+        : []),
       ...(values.factory
         ? [
             report(
@@ -245,16 +264,20 @@ export async function main(argv: string[]): Promise<number> {
             ),
           ]
         : []),
-      report(
-        'Initiative',
-        `${client} (${version})`,
-        model,
-        clientStore,
-        initiativeSteps,
-        initiativePhase,
-        initiativeCost,
-        initiativeStopped,
-      ),
+      ...(flows.includes('initiative')
+        ? [
+            report(
+              'Initiative',
+              `${client} (${version})`,
+              model,
+              clientStore,
+              initiativeSteps,
+              initiativePhase,
+              initiativeCost,
+              initiativeStopped,
+            ),
+          ]
+        : []),
     ].join('\n'),
   )
   console.log(`Smoke report: ${path}`)
@@ -262,8 +285,9 @@ export async function main(argv: string[]): Promise<number> {
     reviewStopped ||
     initiativeStopped ||
     (values.factory && reviewPhase !== 'repaired') ||
-    phase !== (values.factory ? 'draft' : values.autonomy ? 'in review' : 'learned') ||
-    initiativePhase !== 'learned' ||
+    (flows.includes('change') &&
+      phase !== (values.factory ? 'draft' : values.autonomy ? 'in review' : 'learned')) ||
+    (flows.includes('initiative') && initiativePhase !== 'learned') ||
     [...steps, ...initiativeSteps].some((step) => step.chained === false)
     ? 1
     : 0
