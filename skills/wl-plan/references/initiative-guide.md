@@ -81,6 +81,10 @@ parts the slice implements.
   Covers: acceptance 2
 ```
 
+Give a slice its difficulty after the type when it is not normal, with the reason under it:
+`(feat, hard, after shorten-form)` and an indented `Why hard: two services must agree`. The
+levels are in `spec-guide.md`, and each slice passes its own to its spec.
+
 Without an `after` clause, a slice waits for the previous one. Use `after none` for an independent
 slice or name the earlier slices it needs. Keep each slice to one spec of three to seven criteria.
 

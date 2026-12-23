@@ -2,6 +2,7 @@
 // change of their own (#138). Pure, so plan, status and release agree on what a slice is.
 import type { Slice } from '../state/events.js'
 import type { RunState } from '../state/project.js'
+import { isLevel, reasonLine } from './difficulty.js'
 import { isWorkType, slugProblem, typeProblem } from './naming.js'
 import { parseCoverage } from './slice-coverage.js'
 import { placeholderLine, placeholderProblem, type Spec } from './spec.js'
@@ -12,6 +13,9 @@ export const MAX_SLICES = 7
 
 const SLICE_LINE = /^-\s*\[[ xX]\]\s+(\S+)\s+\(([^)]*)\):\s*(.*)$/
 
+/** What a slice can say on the indented lines under it. */
+const DETAIL = /^\s+(?:Covers|Why (?:easy|normal|hard)):/i
+
 const isEmpty = (text: string | undefined) =>
   !text?.trim() || /^(none|n\/a|-)\.?$/i.test(text.trim())
 
@@ -20,6 +24,7 @@ export function parseSlices(section: string): { slices: Slice[]; problems: strin
   const slices: Slice[] = []
   const problems: string[] = []
   const lines = section.split('\n')
+  const read = new Set<number>()
   let number = 0
   lines.forEach((raw, index) => {
     const line = raw.trim()
@@ -33,15 +38,44 @@ export function parseSlices(section: string): { slices: Slice[]; problems: strin
     // "measures" marks the slice that delivers the framed problem's success measure (#258). No
     // slug is one word, so it cannot be taken for a slice named after "after".
     const measures = parts.includes(MEASURES)
-    const after = parseAfter(parts.filter((part) => part !== MEASURES))
-    if (!match || !delivers.trim() || after === undefined || scopes.length > 1) {
+    const levels = parts.filter(isLevel)
+    const rest = parts.filter((part) => part !== MEASURES && !isLevel(part))
+    // A slug has two words at least, so one word alone was meant as the difficulty.
+    const unknown = rest[0] && /^[a-z]+$/i.test(rest[0]) ? rest[0] : undefined
+    if (match && unknown) {
+      problems.push(
+        `Slice ${number}: ${JSON.stringify(unknown)} is not a difficulty. Use easy, normal or hard, or ${MEASURES} on the slice that delivers the success measure.`,
+      )
+      return
+    }
+    const after = parseAfter(rest)
+    if (
+      !match ||
+      !delivers.trim() ||
+      after === undefined ||
+      scopes.length > 1 ||
+      levels.length > 1
+    ) {
       problems.push(
         `Slice ${number} must read - [ ] <slug> (<type>): <what it delivers>, or (<type>, after <slug>) or (<type>, after none), with ", ${MEASURES}" on the slice that delivers the success measure, such as - [ ] signup-form (feat): Readers can subscribe from any post.`,
       )
       return
     }
     const bad = slugProblem(slug) ?? (isWorkType(type) ? null : typeProblem(type))
-    const coverLine = /^\s+Covers:\s*(.*)$/i.exec(lines[index + 1] ?? '')?.[1]
+    const under: string[] = []
+    for (let next = index + 1; DETAIL.test(lines[next] ?? ''); next++) {
+      under.push(lines[next] ?? '')
+      read.add(next)
+    }
+    const covering = under.flatMap((text) => /^\s+Covers:\s*(.*)$/i.exec(text)?.[1] ?? [])
+    const coverLine = covering[0]
+    const level = levels[0]
+    const reasons = under.flatMap((text) => reasonLine(text) ?? [])
+    const reason = reasons[0]
+    if (covering.length > 1 || reasons.length > 1 || (reason && reason.level !== level))
+      problems.push(
+        `Slice ${number} needs at most one Covers line and one line with the reason for its own difficulty, such as (feat, hard) with Why hard: <reason>.`,
+      )
     const covers = coverLine === undefined ? undefined : parseCoverage(coverLine)
     if (bad) problems.push(`Slice ${number}: ${bad}`)
     else {
@@ -57,15 +91,15 @@ export function parseSlices(section: string): { slices: Slice[]; problems: strin
         ...(after ? { after } : {}),
         ...(measures ? { measures: true as const } : {}),
         ...(covers ? { covers } : {}),
+        ...(level ? { difficulty: { level, ...(reason ? { why: reason.why } : {}) } } : {}),
       })
     }
   })
   for (const [index, raw] of lines.entries())
-    if (
-      /^\s*Covers:/i.test(raw) &&
-      (!/^\s+Covers:/i.test(raw) || !SLICE_LINE.test(lines[index - 1]?.trim() ?? ''))
-    )
-      problems.push('Indent each Covers line immediately under the slice it describes.')
+    if (!read.has(index) && /^\s*(?:Covers|Why (?:easy|normal|hard)):/i.test(raw))
+      problems.push(
+        `Indent each ${/^\s*Covers/i.test(raw) ? 'Covers' : 'Why'} line immediately under the slice it describes.`,
+      )
   return { slices, problems }
 }
 

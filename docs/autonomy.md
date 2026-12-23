@@ -118,7 +118,8 @@ follow-up of a review finding or a failed check. For each step, the first of the
 client or a model decides:
 
 1. `--client` and `--model`, which cover every step of the run.
-2. The settings of the step, such as `plan-model`.
+2. The settings of the step, such as `plan-model`. A build looks first at those of its
+   [level](#choose-the-model-by-how-difficult-the-task-is).
 3. `run-client` and `run-model`.
 4. The client you are in, or the default client, with its own default model.
 
@@ -133,6 +134,53 @@ knows which models exist, so an unknown one stops the run at its step with the c
 
 The reports and `wl cost` add up the tokens of each model. All of them count the same towards the
 policy, and the checks and approvals do not depend on the model.
+
+### Choose the model by how difficult the task is
+
+Renaming a label and changing how payments are retried need different models. Say once which one
+builds each level:
+
+```sh
+wl config set build-model example/medium --user
+wl config set build-easy-client opencode --user
+wl config set build-easy-model local/small --user
+wl config set build-hard-client claude --user
+wl config set build-hard-model example/large --user
+```
+
+| Level | What it means |
+| --- | --- |
+| `easy` | One known place to change, a pattern the repository already has, and criteria that a test proves |
+| `normal` | The rest, and every spec that says nothing |
+| `hard` | Several parts that must agree, data that changes shape, concurrency, security or money, or a design with more than one reasonable answer |
+
+The plan proposes the level in the spec, with `difficulty: hard` in the front matter and the reason
+in a line such as `Why hard: two services must agree on the retry`. A slice of a PRD says it as
+`(feat, hard)` and passes it to its spec, which can correct it. `wl plan check` shows the level, the
+reason and the model that would build, so you see them before you approve. Change the line to change
+the choice. After the approval, another level needs a new approval, like any other change.
+
+- The settings of a level go before `build-client` and `build-model` in the order above. `--client`
+  and `--model` still go before all of them.
+- `build-easy-model` alone uses the client of the build. Without any of the four settings, the level
+  is only information and nothing changes.
+- `wl run` and `wl factory` follow the level. With `--parallel`, each slice goes to its own client.
+- In a session, the client is already chosen. When your settings build the level with another one,
+  `wl plan approve` says so and offers `wl run <slug>`.
+
+**When a task was harder than it looked.** A build that fails its checks twice goes on with the model
+of the next level, when that is another one. It uses the attempts, tokens and time that are left, and
+never adds any. The new model starts its own conversation with the approved spec, the change so far
+and the last failure. A run moves up once. A refused command, a question for you or an error of the
+client does not move it. The report, `wl log`, `wl cost` and the pull request say so:
+`Built by local/small, then by example/medium after 2 attempts.` To keep every build where it
+started, use `wl config set escalate off --user`.
+
+**Whether it works.** `wl cost --by difficulty` shows how the builds of each level went with each
+model: how many passed at the first attempt, how many moved up, their tokens and their time. It says
+when there are too few builds to tell, and leaves out those that stopped before their first attempt.
+Once five builds of a level are recorded and most of them moved
+up, `wl lessons` proposes another model for it. It changes no setting.
 
 ### Review the build with another model
 

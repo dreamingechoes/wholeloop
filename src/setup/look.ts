@@ -25,9 +25,10 @@ import { clientReady, englishList } from '../install/client.js'
 import { adapterContext } from '../install/context.js'
 import { resolveBindings } from '../integrations/bindings.js'
 import { detectRecipes } from '../integrations/recipes.js'
+import { LEVELS } from '../plan/difficulty.js'
 import { repositoryPreferences } from '../rules/inventory.js'
 import { APPROVAL_DEFAULT } from '../rules/order.js'
-import { type Resolved, resolveChoices } from '../run/choice.js'
+import { choiceName, type Resolved, resolveChoices } from '../run/choice.js'
 import { configuredOrigin, defaultBranch, revision } from '../shared/git.js'
 import { findOnPath } from '../shared/path-command.js'
 import { storeRoot } from '../state/location.js'
@@ -273,10 +274,38 @@ export function blockers(root: string, io: Io, signedIn?: boolean): Blocker[] {
   ]
 }
 
+/** The clients that the settings give to each level, once they tell the levels apart. */
+function builders(config: Config | null, env: NodeJS.ProcessEnv): Row[] {
+  const { build, levels } = resolveChoices({
+    repository: config,
+    user: readUserConfig(storeRoot(env)),
+    fallback: { client: DEFAULT_ADAPTER.id, from: 'the default client' },
+  })
+  if (!levels) return []
+  const own = LEVELS.map((level) => ({ level, ...(level === 'normal' ? build : levels[level]) }))
+  const missing = own.filter(({ client }) => !findOnPath(client, env))
+  return [
+    {
+      name: 'Builds',
+      detail: own.map((one) => `${one.level} tasks with ${choiceName(one)}`).join(', '),
+    },
+    ...missing.map(({ level, client, clientFrom }) => ({
+      name: 'Client',
+      detail: `${client}, which builds ${level} tasks through ${clientFrom}, is not on your PATH.`,
+      next: `install it, or choose another with wl config set build${level === 'normal' ? '' : `-${level}`}-client <id>`,
+    })),
+  ]
+}
+
 export function lookAt(root: string, io: Io): Look {
   const context = { ...adapterContext(io), root }
   const config = attempt(() => readConfig(root), null)
-  const rows = [checks(root), ...history(root), codeHost(root, io.env)]
+  const rows = [
+    checks(root),
+    ...history(root),
+    codeHost(root, io.env),
+    ...attempt(() => builders(config, io.env), []),
+  ]
   const setup = setupCommand(config, (file) => existsSync(join(root, file)))
   const template = attempt(() => templateFor(root, io.env, 'pull-request').file, undefined)
   const found = attempt(() => client(config, context), {})

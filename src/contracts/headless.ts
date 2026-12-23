@@ -13,7 +13,7 @@ import {
   optional,
   string,
 } from './schema.js'
-import { clientSession, strings } from './shared.js'
+import { clientSession, difficultyLevel, strings, taskDifficulty } from './shared.js'
 
 export const headlessStep = oneOf('plan', 'build', 'pull request')
 /** The steps that use a model. wl runs the pull request step by itself. */
@@ -25,10 +25,14 @@ export const stepChoices = object({
   build: stepChoice,
   /** Present when another model reviews the build. The review belongs to the build step. */
   review: optional(stepChoice),
+  /** Present when a setting names another client or model for these levels. */
+  levels: optional(object({ easy: stepChoice, hard: stepChoice })),
 })
 /** What a step would run with now, and the settings that decide it. */
 export const stepSource = object({
   step: modelStep,
+  /** The difficulty this is for, once the settings tell them apart. */
+  level: optional(difficultyLevel),
   client: string,
   model: nullable(string),
   clientFrom: string,
@@ -102,6 +106,29 @@ export const headlessTurn = object({
   client: optional(string),
   model: optional(nullable(string)),
 })
+/** A build whose checks failed goes on with the model of a more difficult level, once in a run. */
+export const headlessMove = object({
+  from: difficultyLevel,
+  to: difficultyLevel,
+  before: stepChoice,
+  after: stepChoice,
+  /** The failed attempts that moved it. */
+  attempts: number,
+})
+/** The recorded move, with its time. */
+export const movedUp = object({ at: string, ...headlessMove.properties })
+/** How the headless builds of one level went with one model. */
+export const difficultyRow = object({
+  level: difficultyLevel,
+  client: string,
+  model: nullable(string),
+  builds: number,
+  passedFirst: number,
+  /** The builds that went on with the model of a more difficult level. */
+  movedUp: number,
+  tokens: nullable(number),
+  seconds: number,
+})
 export const headlessStop = object({
   reason: oneOf('endpoint', 'refused', 'person', 'limit', 'client', 'timeout'),
   message: string,
@@ -124,6 +151,7 @@ export const headlessState = object({
   /** Fixed when the run starts, so a setting changed later does not affect it. */
   steps: optional(stepChoices),
   turns: array(headlessTurn),
+  movedUp: optional(movedUp),
   stop: optional(headlessStop),
   /** The turn in progress. */
   current: optional(object({ step: headlessStep, at: string, review: optional(string) })),
@@ -140,6 +168,8 @@ export const headlessReport = object({
   client: string,
   model: nullable(string),
   steps: optional(stepChoices),
+  difficulty: optional(taskDifficulty),
+  movedUp: optional(movedUp),
   turns: array(headlessTurn),
   models: optional(array(modelCost)),
   review: optional(reviewSummary),

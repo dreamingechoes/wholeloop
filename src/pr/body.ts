@@ -10,6 +10,7 @@ import { checkedByPerson, criterionLines, parseCriterion } from '../plan/criteri
 import { type Spec, SUCCESS } from '../plan/spec.js'
 import { decisionLine } from '../policy/decision.js'
 import { launchLines, type ReleaseLaunch } from '../release/launch.js'
+import { movedLine } from '../run/escalation.js'
 import { unwrap } from '../shared/text.js'
 import type { RehearsalResult } from '../state/events.js'
 import type { RunState } from '../state/project.js'
@@ -146,6 +147,7 @@ function attempts(run: RunState): string {
       ? `Passed on attempt ${last.attempt} of ${run.limit ?? last.attempt}${label(last.followUp)}.`
       : '',
     ...failed,
+    run.headless?.movedUp ? movedLine(run.headless.movedUp) : '',
     run.baseline?.passed ? 'The base passed the same checks before the change.' : '',
   ]
     .filter(Boolean)

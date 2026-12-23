@@ -40,6 +40,7 @@ import {
   reviewSourceLine,
   reviewSourceOf,
   stepSourceLine,
+  stepSourceName,
   stepSources,
 } from '../run/choice-lines.js'
 import { checksResearch, currentChoices, reviewsOn } from '../run/clients.js'
@@ -357,7 +358,7 @@ export const doctorCommand: Command = {
     const shown = [
       ...headless.map((source) => ({
         source,
-        name: `headless ${source.step}`,
+        name: `headless ${stepSourceName(source)}`,
         line: stepSourceLine(source),
       })),
       ...(review

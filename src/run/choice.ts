@@ -3,6 +3,7 @@
 // the new one does not know.
 import type { modelStep, stepChoice } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
+import { LEVELS, type Level } from '../plan/difficulty.js'
 import type { RunState } from '../state/project.js'
 
 /** The review belongs to the build step in the published records, but chooses its own model. */
@@ -19,6 +20,13 @@ interface Source extends Given {
 export interface Resolved extends Choice {
   clientFrom: string
   modelFrom: string | null
+}
+
+/** The levels with settings of their own. Normal uses those of the build. */
+export type OwnLevel = Exclude<Level, 'normal'>
+/** What each step resolves to. `levels` is there once a setting tells the levels apart. */
+export type AllResolved = Record<ModelStep | 'run', Resolved> & {
+  levels?: Record<OwnLevel, Resolved>
 }
 
 export const MODEL_STEPS = ['plan', 'build'] as const satisfies readonly Value<typeof modelStep>[]
@@ -71,14 +79,25 @@ export function resolveChoices({
   repository: Settings
   user: Settings
   fallback: { client: string; from: string }
-}): Record<ModelStep | 'run', Resolved> {
+}): AllResolved {
   const command: Source[] = [{ client: text(given.client), model: text(given.model), from: '--%s' }]
   const whole = [level('run', repository, user), [fallback]]
+  const build = level('build', repository, user)
+  const easy = level('build-easy', repository, user)
+  const hard = level('build-hard', repository, user)
   return {
     run: choose([command, ...whole]),
     plan: choose([command, level('plan', repository, user), ...whole]),
-    build: choose([command, level('build', repository, user), ...whole]),
+    build: choose([command, build, ...whole]),
     review: choose([command, level('review', repository, user), ...whole]),
+    ...([...easy, ...hard].some(({ client, model }) => client || model)
+      ? {
+          levels: {
+            easy: choose([command, easy, build, ...whole]),
+            hard: choose([command, hard, build, ...whole]),
+          },
+        }
+      : {}),
   }
 }
 
@@ -90,8 +109,34 @@ export const reviewOn = (repository: Settings, user: Settings) =>
 export const verifyResearchOn = (repository: Settings, user: Settings) =>
   (text(repository?.['verify-research']) ?? text(user?.['verify-research'])) === 'on'
 
+/** Whether a build whose checks keep failing goes on with the model of the next level. */
+export const escalates = (repository: Settings, user: Settings) =>
+  (text(repository?.escalate) ?? text(user?.escalate)) !== 'off'
+
 export interface Choices extends Choice {
-  steps: Record<Value<typeof modelStep>, Choice> & { review?: Choice }
+  steps: Record<Value<typeof modelStep>, Choice> & {
+    review?: Choice
+    levels?: Record<OwnLevel, Choice>
+  }
+}
+
+/** What builds a task of this level. */
+export const buildChoice = (
+  { build, levels }: Pick<Choices['steps'], 'build' | 'levels'>,
+  difficulty: Level,
+): Choice => (difficulty === 'normal' ? build : (levels?.[difficulty] ?? build))
+
+/** The next level that builds with something else, or null when there is none above. */
+export function levelAbove(
+  steps: Pick<Choices['steps'], 'build' | 'levels'>,
+  difficulty: Level,
+): { level: Level; choice: Choice } | null {
+  const now = buildChoice(steps, difficulty)
+  return (
+    LEVELS.slice(LEVELS.indexOf(difficulty) + 1)
+      .map((above) => ({ level: above, choice: buildChoice(steps, above) }))
+      .find(({ choice }) => choice.client !== now.client || choice.model !== now.model) ?? null
+  )
 }
 
 const plain = ({ client, model }: Choice): Choice => ({ client, model })
@@ -103,7 +148,7 @@ const plain = ({ client, model }: Choice): Choice => ({ client, model })
 export function choicesFor(
   run: Pick<RunState, 'headless'>,
   given: Given,
-  resolved: Record<ModelStep | 'run', Resolved>,
+  resolved: AllResolved,
   /** Read again whenever the run goes on, so a review that cannot finish can be turned off. */
   reviewing = false,
 ): Choices {
@@ -113,12 +158,22 @@ export function choicesFor(
       ? plain(fresh)
       : { client: before.client, model: given.model ?? before.model }
   const all = recorded && plain(recorded)
+  // A run that started before the levels had settings keeps the one model it had.
+  const levels = recorded ? recorded.steps?.levels : resolved.levels
   return {
     ...kept(all, resolved.run),
     steps: {
       plan: kept(recorded?.steps?.plan ?? all, resolved.plan),
       build: kept(recorded?.steps?.build ?? all, resolved.build),
       ...(reviewing ? { review: kept(recorded?.steps?.review, resolved.review) } : {}),
+      ...(levels
+        ? {
+            levels: {
+              easy: kept(recorded && levels.easy, resolved.levels?.easy ?? resolved.build),
+              hard: kept(recorded && levels.hard, resolved.levels?.hard ?? resolved.build),
+            },
+          }
+        : {}),
     },
   }
 }

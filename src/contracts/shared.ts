@@ -75,6 +75,14 @@ export const scope = object({
   metrics: strings,
   flag: optional(string),
 })
+export const difficultyLevel = oneOf('easy', 'normal', 'hard')
+/** How difficult a task is, with the reason in one line (#489). */
+export const taskDifficulty = object({
+  level: difficultyLevel,
+  why: optional(string),
+  /** The initiative that said it, when the spec of its slice does not. */
+  initiative: optional(string),
+})
 export const slice = object({
   slug: string,
   type: workType,
@@ -84,6 +92,7 @@ export const slice = object({
   after: optional(strings),
   measures: optional(literal(true)),
   covers: optional(object({ acceptance: array(number), metrics: strings, flag: optional(string) })),
+  difficulty: optional(object({ level: difficultyLevel, why: optional(string) })),
 })
 export const worktreeSetup = object({ command: string, seconds: number })
 

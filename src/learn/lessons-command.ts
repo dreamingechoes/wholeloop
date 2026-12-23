@@ -8,10 +8,12 @@ import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
+import { difficultyRows, levelProposals, proposalLines } from '../cost/difficulty.js'
+import { currentChoices } from '../run/clients.js'
 import { mainRoot } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { listRuns } from '../state/runs.js'
-import { appendEvent } from '../state/store.js'
+import { appendEvent, readRun } from '../state/store.js'
 import { adoptedLines, followLessons } from './adopted.js'
 import { withLessonFiles } from './lesson-file.js'
 import { formatLessons, LOOKED_FOR, lessonCounts } from './lessons.js'
@@ -80,6 +82,11 @@ export const lessonsCommand: Command = {
     const { current, adopted } = followLessons(runs)
     const lessons = all || !root ? current : withLessonFiles(root, io.env, current)
     const counts = lessonCounts(runs)
+    const store = storeRoot(io.env)
+    const levels = levelProposals(
+      difficultyRows(runs.map((run) => ({ run, events: readRun(store, run.id) }))),
+      currentChoices(all ? null : root, store, io.env),
+    )
     if (values.json)
       printJson(io, 'wholeloop/lessons@1', {
         scope: all ? 'all' : 'repository',
@@ -90,15 +97,19 @@ export const lessonsCommand: Command = {
         retired: runs
           .filter((run) => run.notesRetired !== undefined)
           .map((run) => ({ slug: run.slug, notes: run.notes, reason: run.notesRetired })),
+        ...(levels.length ? { difficulty: levels } : {}),
       })
     else
       io.out(
-        formatLessons(
-          lessons,
-          counts,
-          all ? 'across every repository' : 'in this repository',
-          adoptedLines(adopted, skillInvoker(io.env, root)),
-        ),
+        [
+          formatLessons(
+            lessons,
+            counts,
+            all ? 'across every repository' : 'in this repository',
+            adoptedLines(adopted, skillInvoker(io.env, root)),
+          ),
+          ...(levels.length ? ['Models by difficulty:', ...proposalLines(levels)] : []),
+        ].join('\n'),
       )
     return EXIT.ok
   },

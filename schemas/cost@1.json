@@ -263,6 +263,65 @@
           "required": ["tokens", "seconds", "activeSeconds", "messages", "toolCalls"],
           "additionalProperties": false
         },
+        "movedUp": {
+          "type": "object",
+          "properties": {
+            "at": {
+              "type": "string"
+            },
+            "from": {
+              "enum": ["easy", "normal", "hard"]
+            },
+            "to": {
+              "enum": ["easy", "normal", "hard"]
+            },
+            "before": {
+              "type": "object",
+              "properties": {
+                "client": {
+                  "type": "string"
+                },
+                "model": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": ["client", "model"],
+              "additionalProperties": false
+            },
+            "after": {
+              "type": "object",
+              "properties": {
+                "client": {
+                  "type": "string"
+                },
+                "model": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": ["client", "model"],
+              "additionalProperties": false
+            },
+            "attempts": {
+              "type": "number"
+            }
+          },
+          "required": ["at", "from", "to", "before", "after", "attempts"],
+          "additionalProperties": false
+        },
         "models": {
           "type": "array",
           "items": {
@@ -605,6 +664,65 @@
                   }
                 },
                 "required": ["tokens", "seconds", "activeSeconds", "messages", "toolCalls"],
+                "additionalProperties": false
+              },
+              "movedUp": {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "from": {
+                    "enum": ["easy", "normal", "hard"]
+                  },
+                  "to": {
+                    "enum": ["easy", "normal", "hard"]
+                  },
+                  "before": {
+                    "type": "object",
+                    "properties": {
+                      "client": {
+                        "type": "string"
+                      },
+                      "model": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["client", "model"],
+                    "additionalProperties": false
+                  },
+                  "after": {
+                    "type": "object",
+                    "properties": {
+                      "client": {
+                        "type": "string"
+                      },
+                      "model": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["client", "model"],
+                    "additionalProperties": false
+                  },
+                  "attempts": {
+                    "type": "number"
+                  }
+                },
+                "required": ["at", "from", "to", "before", "after", "attempts"],
                 "additionalProperties": false
               },
               "models": {

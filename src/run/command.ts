@@ -32,7 +32,7 @@ import { prCommand } from '../pr/command.js'
 import { feedbackFor, readPrStatus, unplacedFeedback } from '../pr/status.js'
 import { unownedLock } from '../state/factory.js'
 import { storeRoot } from '../state/location.js'
-import { checkedTree, type RunState } from '../state/project.js'
+import { checkedTree, projectRun, type RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
 import {
   appendEvent,
@@ -41,9 +41,17 @@ import {
   repositoryLock,
   takeRepositoryTask,
 } from '../state/store.js'
-import { choiceName, choicesFor, type ModelStep } from './choice.js'
-import { clientAdapter, currentChoices, requireClients, reviewsOn } from './clients.js'
+import { buildChoice, choicesFor, type ModelStep } from './choice.js'
+import {
+  clientAdapter,
+  currentChoices,
+  neededChoices,
+  requireClients,
+  reviewsOn,
+} from './clients.js'
 import type { Correction } from './correction.js'
+import { earlierBuild } from './earlier-build.js'
+import { buildLevel, escalationOn, movedInThisBuild, movedLine, moveUp } from './escalation.js'
 import { type HeadlessStep, isOwnTerminal, ownTerminal, type RunStep } from './guard.js'
 import { answerInUse, openAttempt } from './interruption.js'
 import { limitDetails } from './limit.js'
@@ -377,6 +385,11 @@ async function control(
   const choices = choicesFor(run, options, currentChoices(root, store, io.env, options), reviewing)
   const { client, model, steps } = choices
   if (options.client) clientAdapter(options.client, USAGE)
+  // Read once, so a setting changed in the middle of a run cannot move its build.
+  const escalate = escalationOn(root, store)
+  /** What a step runs with now. A build follows the level of its task. */
+  const choiceOf = (step: ModelStep, run: RunState) =>
+    step === 'build' ? buildChoice(steps, buildLevel(run)) : steps[step]
   const format = (state: RunContext, outcome: Stop): HeadlessReport => {
     const { run } = state
     const warning = policySummary(store, root).warning
@@ -391,6 +404,8 @@ async function control(
       client,
       model,
       steps,
+      ...(run.difficulty ? { difficulty: run.difficulty } : {}),
+      ...(run.headless?.movedUp ? { movedUp: run.headless.movedUp } : {}),
       turns,
       ...(models.length ? { models } : {}),
       ...(review ? { review } : {}),
@@ -405,7 +420,8 @@ async function control(
   const readyReply = Boolean(options.reply && readyDecision(priorStop))
   if (options.reply) {
     const step = priorStop?.step === 'plan' ? 'plan' : 'build'
-    const problem = replyProblem(asked, events, options.reply, initial.work, steps[step])
+    const chosen = choiceOf(step, run) ?? steps[step]
+    const problem = replyProblem(asked, events, options.reply, initial.work, chosen)
     if (problem && inUse) {
       const refusal = stop(
         'refused',
@@ -428,7 +444,11 @@ async function control(
     !((options.person || grant.points.includes('result')) && feedbackFor(run))
   )
     return format(initial, priorStop)
-  requireClients(modelSteps(run, grant.until, reviewing), steps, io.env, USAGE)
+  const needed = neededChoices(modelSteps(run, grant.until, reviewing), steps, {
+    escalate: escalate && !run.headless?.movedUp,
+    ...(run.specHash ? { level: buildLevel(run) } : {}),
+  })
+  requireClients(needed, io.env, USAGE)
   const unlock = recovered?.unlock ?? holdRun(store, root, run.id)
   const record = (event: Parameters<typeof appendEvent>[3]) =>
     appendEvent(store, run.id, root, event)
@@ -454,7 +474,9 @@ async function control(
       last?.session &&
       last.step !== 'pull request' &&
       !last.review &&
-      last.session.client === steps[last.step].client &&
+      last.session.client === choiceOf(last.step, run)?.client &&
+      // The model that a build moved up from had another conversation.
+      !(last.step === 'build' && run.headless?.movedUp && last.at < run.headless.movedUp.at) &&
       priorStop?.reason !== 'refused' &&
       (!interrupted || inUse)
         ? last.session
@@ -568,6 +590,17 @@ async function control(
           return finish(stop('refused', error.message, error.next, step))
         }
       }
+      const move =
+        next === 'build' && !reply
+          ? moveUp(context.run, readRun(store, run.id), steps, escalate)
+          : null
+      if (move) {
+        record({ type: 'headless.moved-up', ...move })
+        session = undefined
+        correction = undefined
+        correctedStep = undefined
+        context = lookup()
+      }
       const seconds = Math.min(
         current.seconds.run - usage.current.seconds,
         current.seconds.day - usage.day.seconds,
@@ -580,10 +613,9 @@ async function control(
         const work = openPlanWorktree(context)
         context = { ...lookup(), work }
       }
+      const choice = next === 'pull request' ? undefined : choiceOf(next, context.run)
       const adapter =
-        step === 'pull request'
-          ? undefined
-          : clientAdapter((next === 'review' ? steps.review : steps[step])?.client ?? client, USAGE)
+        step === 'pull request' ? undefined : clientAdapter(choice?.client ?? client, USAGE)
       let review: RunReview | undefined
       if (next === 'review' && adapter) {
         try {
@@ -601,7 +633,7 @@ async function control(
           : await takeTurn(
               {
                 adapter,
-                model: (review ? steps.review : steps[step])?.model,
+                model: choice?.model,
                 review,
                 session,
                 reply: review ? undefined : reply,
@@ -617,6 +649,19 @@ async function control(
                 policy: current,
                 context,
                 correction,
+                ...(next === 'build'
+                  ? {
+                      earlier:
+                        movedInThisBuild(readRun(store, run.id)) && !session
+                          ? earlierBuild(context)
+                          : undefined,
+                      movesUp: () => {
+                        const events = readRun(store, run.id)
+                        const seen = projectRun(events)
+                        return Boolean(seen && moveUp(seen, events, steps, escalate))
+                      },
+                    }
+                  : {}),
               },
               io,
             )
@@ -725,6 +770,8 @@ async function control(
             step,
           ),
         )
+      // The next turn starts the model above, in a conversation of its own.
+      if ('movesUp' in result && result.movesUp) continue
       if (review) {
         if (recordReview(context, review)) continue
         return halt(stop('refused', 'The turn ended without recording it.', '', step))
@@ -786,6 +833,7 @@ export function reportLines(report: HeadlessReport) {
   return [
     `${report.slug}: ${report.endpoint}.`,
     ...report.turns.map((turn) => `- ${turnLine(turn)}`),
+    ...(report.movedUp ? [movedLine(report.movedUp)] : []),
     ...(report.models && report.models.length > 1 ? [modelLine(report.models)] : []),
     ...(report.review ? reviewLines(report.review) : []),
     ...report.decisions.map((decision) => `- ${decisionLine(decision)}`),
@@ -891,8 +939,11 @@ export const runCommand: Command = {
     // Before anything is recorded, so a refusal leaves no run behind.
     const starting = () =>
       requireClients(
-        modelSteps(null, grant.until, reviewsOn(root, store)),
-        currentChoices(root, store, io.env, values),
+        neededChoices(
+          modelSteps(null, grant.until, reviewsOn(root, store)),
+          currentChoices(root, store, io.env, values),
+          { escalate: escalationOn(root, store) },
+        ),
         io.env,
         USAGE,
       )

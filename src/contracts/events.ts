@@ -5,6 +5,7 @@ import { personCheck } from './confirm.js'
 import { escalationKind, notificationState } from './factory.js'
 import {
   headlessInterruption,
+  headlessMove,
   headlessStep,
   headlessStop,
   headlessTurn,
@@ -54,6 +55,7 @@ import {
   scope,
   slice,
   strings,
+  taskDifficulty,
   workType,
   worktreeSetup,
 } from './shared.js'
@@ -128,6 +130,7 @@ export const eventSchema = union(
     issue: optional(nullable(number)),
     slices: optional(array(slice)),
     scopes: optional(array(scope)),
+    difficulty: optional(taskDifficulty),
     successOnly: optional(literal(true)),
     by: optional(oneOf('person', 'agent')),
     heard: optional(heard),
@@ -263,6 +266,7 @@ export const eventSchema = union(
     done: strings,
   }),
   event('headless.turn', { turn: headlessTurn }),
+  event('headless.moved-up', headlessMove.properties),
   // Another model read the commit. It never counts as the person's review, policy.reviewed.
   event('headless.reviewed', {
     review: string,
