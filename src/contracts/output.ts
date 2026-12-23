@@ -233,6 +233,8 @@ export const outputSchemas = {
     commit: string,
     recovered: boolean,
     hooks: array(oneOf('pre-commit', 'commit-msg')),
+    /** Lines of the reason that only attribute the work. */
+    leftOut: optional(array(string)),
   }),
   'wholeloop/build-finish@2': object({
     ...run,

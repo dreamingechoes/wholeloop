@@ -184,6 +184,19 @@ describe('commit-msg', () => {
     expect(sh(repo, 'git', ['log', '-1', '--format=%s'])).toBe(MESSAGE)
     expect(state()?.phase).toBe('committed')
   })
+
+  it('keeps a co-author that the hook adds, and names the one that it left out (#481)', async () => {
+    const { repo, io, hooks } = await passing()
+    const added = 'Co-authored-by: Sam Example <sam@example.com>'
+    hook(hooks, 'commit-msg', `fs.appendFileSync(args[0], '\\n${added}\\n')`)
+    const own = 'Co-Authored-By: Example Assistant <noreply@example.com>'
+    const { code, out } = await commit(io, '--why', `Spaces repeat.\n\n${own}`, '--json')
+    expect(code).toBe(0)
+    expect(JSON.parse(out.stdout.join('')).leftOut).toEqual([own])
+    const body = sh(repo, 'git', ['log', '-1', '--format=%B'])
+    expect(body).toMatch(new RegExp(`\\n\\n${added}$`))
+    expect(body).not.toContain('Example Assistant')
+  })
 })
 
 describe('the commit that declares the checks', () => {

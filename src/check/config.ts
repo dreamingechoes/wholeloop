@@ -220,6 +220,7 @@ export const RUN_SETTINGS: readonly string[] = [
   'spec-template',
   'prd-template',
   'pr-template',
+  'attribution',
 ]
 
 /**
@@ -357,6 +358,14 @@ export const SETTINGS = {
   'spec-template': templateSetting('specs', 'built-in'),
   'prd-template': templateSetting('PRDs', 'built-in'),
   'pr-template': templateSetting('pull requests', 'detect'),
+  attribution: {
+    default: 'drop',
+    help: 'drop or keep: whether commits name the co-authors that the reason of a build adds',
+    parse: (value: string): Parsed =>
+      value === 'drop' || value === 'keep'
+        ? { value }
+        : { problem: 'attribution must be drop or keep.' },
+  },
   setup: {
     default: 'detect',
     help: 'detect, none, or the command that installs what the checks need in a new worktree',

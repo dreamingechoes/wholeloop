@@ -78,8 +78,9 @@ import {
 } from '../shared/git.js'
 import { checkedTree, type RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
-import { appendEvent, readRun, readRunFile } from '../state/store.js'
+import { appendEvent, readRun, readRunFile, readUserConfig } from '../state/store.js'
 import { formatAttention } from './attention.js'
+import { keepsAttribution, withoutAttribution } from './attribution.js'
 import { checkBase, describeBaseline } from './baseline.js'
 import { attentionBetween, otherCommits, treeChanges } from './changes.js'
 import { checksChangedLine } from './check-changes.js'
@@ -778,7 +779,8 @@ async function commit(args: string[], io: Io): Promise<number> {
   const context = loadRun(io, positionals[0], USAGE)
   const { store, run, work } = context
   const subject = values.message?.trim() ?? ''
-  const why = plain(values.why ?? '') || null
+  const reason = withoutAttribution(plain(values.why ?? ''))
+  const why = reason.why || null
   const spec = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '')
   const rules = rulesFor(
     work,
@@ -875,6 +877,11 @@ async function commit(args: string[], io: Io): Promise<number> {
       )
     return recordCommit(io, context, headCommit(work), why, values.json, true, rules, [], audit)
   }
+  const keeps = keepsAttribution(readConfig(work), readUserConfig(store))
+  // What the commit keeps was not left out, so it is not reported either.
+  const leftOut = keeps
+    ? reason.signed.filter((line) => !/^co-authored-by:/i.test(line))
+    : reason.signed
   const message = commitMessage({
     subject,
     why: why ?? spec.sections.get('Goal') ?? '',
@@ -890,6 +897,7 @@ async function commit(args: string[], io: Io): Promise<number> {
         : undefined),
     followUp: run.commit,
     feedback: run.hostFeedback?.comments.map(({ id }) => id),
+    coAuthors: keeps ? reason.coAuthors : [],
   })
   const hooked = runCommitHooks(
     work,
@@ -904,7 +912,18 @@ async function commit(args: string[], io: Io): Promise<number> {
   if (grant && activePolicy(store, context.root).id !== grant.id)
     ask('The policy changed before the commit.')
   const sha = commitTree(work, committedTree, hooked.message)
-  return recordCommit(io, context, sha, why, values.json, false, rules, hooked.hooks, audit)
+  return recordCommit(
+    io,
+    context,
+    sha,
+    why,
+    values.json,
+    false,
+    rules,
+    hooked.hooks,
+    audit,
+    leftOut,
+  )
 }
 
 function recordCommit(
@@ -917,6 +936,7 @@ function recordCommit(
   rules: RepositoryRule[],
   hooks: HookName[] = [],
   audit: { policy?: PolicyDecision; heard?: 'yes' } = {},
+  leftOut: string[] = [],
 ): number {
   const { policy } = audit
   appendEvent(store, run.id, root, {
@@ -937,6 +957,7 @@ function recordCommit(
       commit: sha,
       recovered,
       hooks,
+      ...(leftOut.length ? { leftOut } : {}),
       ...(policy ? { policy } : {}),
       ...rulesPayload(rules),
     })
@@ -945,6 +966,9 @@ function recordCommit(
       [
         `${recovered ? 'Recorded the existing commit' : 'Committed'} ${sha.slice(0, 7)} on ${run.branch}. ${io.env[HEADLESS] ? STEP_DONE : `Open a ${hostFor(root, io.env, run.pr?.url).change} with wl pr ${run.slug}.`}`,
         ...rulesLines(rules),
+        ...(leftOut.length
+          ? [`Left out of the commit (attribution is drop): ${leftOut.join(' · ')}`]
+          : []),
         ...(policy ? [decisionLine(policy)] : []),
         ...(hooks.length
           ? [`The repository's ${hooks.join(' and ')} hook${hooks.length > 1 ? 's' : ''} passed.`]
