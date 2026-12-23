@@ -1,9 +1,9 @@
 // Status and doctor report the worktrees Git still knows about. The run log decides whether
 // wholeloop is still using one; loose directories only look like worktrees (#179).
 import { existsSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
-import { WORKTREES_DIR } from '../build/worktree.js'
+import { sep } from 'node:path'
 import { canClean, cleanPrompt } from '../clean/repository.js'
+import { shownPath, worktreeFolders } from '../plan/workspace.js'
 import { gitWorktrees, uncommittedPaths } from '../shared/git.js'
 import { worktreeDiscardNotice, worktreeRemoval } from '../shared/worktree-removal.js'
 import type { Phase, RunState } from './project.js'
@@ -22,12 +22,13 @@ export function leftoverWorktrees(
   runs: readonly RunState[],
   cwd: string,
 ): LeftoverWorktree[] {
-  if (!existsSync(join(root, WORKTREES_DIR))) return []
+  const folders = worktreeFolders(root).filter((folder) => existsSync(folder))
+  if (!folders.length) return []
   const here = runs.filter((run) => run.repo === root)
   const active = here.filter((run) => !FINISHED.has(run.phase)).map((run) => run.preparing ?? run)
   return gitWorktrees(root).flatMap(({ path, branch }) => {
-    const name = relative(root, path)
-    if (!name.startsWith(`${WORKTREES_DIR}${sep}`) || !existsSync(path)) return []
+    if (!folders.some((folder) => path.startsWith(folder + sep)) || !existsSync(path)) return []
+    const name = shownPath(root, path)
     // A worktree path can be reused. Match the branch as well so an unrelated checkout does not
     // look active just because a run once recorded the same folder.
     if (active.some((run) => run.worktree === name && run.branch === branch)) return []

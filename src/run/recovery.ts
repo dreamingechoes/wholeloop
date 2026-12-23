@@ -1,9 +1,10 @@
 // A controller can die in the middle of a step. This takes its run back to the last recorded state:
 // it stops the client left behind, measures its turn, restores the checkout and adopts what Git and
 // the host already have. Whatever it cannot settle safely parks the run for the person.
+
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import { buildCommand } from '../build/command.js'
 import { loadRun, type RunContext } from '../build/context.js'
@@ -15,6 +16,7 @@ import type { headlessStop, headlessTurn } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { measure } from '../cost/steps.js'
 import { hostFor } from '../hosts/index.js'
+import { checkoutPath } from '../plan/workspace.js'
 import { checkedDiff, reviewedTree } from '../policy/decision.js'
 import { approvalRestriction, type Policy } from '../policy/policy.js'
 import { prCommand } from '../pr/command.js'
@@ -108,7 +110,7 @@ function measureTurn(
 }
 
 const planFolder = (root: string, run: RunState) =>
-  run.planningWorktree ? join(root, run.planningWorktree) : root
+  run.planningWorktree ? checkoutPath(root, run.planningWorktree) : root
 
 /** The host could not be asked now, which says nothing about the run. It is tried again later. */
 class Unreachable extends CliError {}

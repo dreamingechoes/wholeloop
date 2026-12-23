@@ -1,8 +1,10 @@
 // The pull request description: why the change was made, what changed, how each criterion is
 // covered and what the checks proved (#32). The spec is not committed (#6), so the description
 // carries it in full for the reviewer. It never claims more than wl recorded.
+
 import type { Attention } from '../build/attention.js'
 import type { Commit, FileChange } from '../build/changes.js'
+import { checksChangedLine } from '../build/check-changes.js'
 import { formatCriteria } from '../build/criteria.js'
 import { checkedByPerson, criterionLines, parseCriterion } from '../plan/criteria.js'
 import { type Spec, SUCCESS } from '../plan/spec.js'
@@ -229,6 +231,7 @@ export function pullRequestBody({
     '| --- | --- |',
     ...checks.map((check) => `| ${check.name} | ${check.passed ? 'passed' : 'failed'} |`),
     '',
+    ...(run.lastCheck?.checksChanged ? [checksChangedLine(run.lastCheck.checksChanged), ''] : []),
     attempts(run),
     '',
     ...(beforeChange?.length

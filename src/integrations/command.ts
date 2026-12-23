@@ -1,6 +1,14 @@
 // Apply is an explicit write. Detect and doctor only describe candidates and what revealed them.
 import { requireCheckout } from '../check/command.js'
-import { appSettings, CONFIG_PATH, readConfig, writeConfig } from '../check/config.js'
+import {
+  appSettings,
+  type ConfigTarget,
+  configTarget,
+  readConfig,
+  readTarget,
+  targetName,
+  writeTarget,
+} from '../check/config.js'
 import { detectAppStart } from '../check/detect.js'
 import { detectTestPaths } from '../check/test-paths.js'
 import { parse } from '../cli/args.js'
@@ -14,19 +22,26 @@ import { readUserConfig, writeUserConfig } from '../state/store.js'
 import { type Binding, bindingsIn, resolveBindings, withBinding } from './bindings.js'
 import { detectRecipes, proposalLine, recipeFor, recipeSourceLine } from './recipes.js'
 
-export const APPLY = 'wl config apply <recipe> [--user] [--json]'
+export const APPLY = 'wl config apply <recipe> [--user | --shared] [--json]'
 export const DETECT = 'wl config detect [--json]'
 
 export function applyRecipe(args: string[], io: Io): number {
   const {
     values,
     positionals: [name, ...extra],
-  } = parse(args, { user: { type: 'boolean' }, json: { type: 'boolean' } }, APPLY, true)
+  } = parse(
+    args,
+    { user: { type: 'boolean' }, shared: { type: 'boolean' }, json: { type: 'boolean' } },
+    APPLY,
+    true,
+  )
   if (!name || extra.length) throw usageError('Name one recipe.', APPLY)
   const root = values.user ? repoRoot(io.cwd) : requireCheckout(io.cwd)
   const store = storeRoot(io.env)
   const repo = root ? readConfig(root) : null
-  let config = values.user ? readUserConfig(store) : repo
+  if (values.user && values.shared) throw usageError('Choose --user or --shared.', APPLY)
+  const target: ConfigTarget = root ? configTarget(root, values.shared) : 'shared'
+  let config = values.user ? readUserConfig(store) : root ? readTarget(root, target) : null
   let recipe: ReturnType<typeof recipeFor>
   try {
     recipe = recipeFor(root, store, name)
@@ -56,14 +71,14 @@ export function applyRecipe(args: string[], io: Io): number {
   }
   if (added.length && config) {
     if (values.user) writeUserConfig(store, config)
-    else if (root) writeConfig(root, config)
+    else if (root) writeTarget(root, target, config)
   }
   const scope = values.user ? 'user' : 'repository'
   if (values.json) printJson(io, 'wholeloop/config-apply@1', { recipe: name, scope, added, kept })
   else
     io.out(
       [
-        `Recipe ${name} (${values.user ? 'per-user config.json' : CONFIG_PATH}).`,
+        `Recipe ${name} (${values.user ? 'per-user config.json' : targetName(target)}).`,
         ...added.map(({ point, channel }) => `Added ${point} (${channel}).`),
         ...kept.map(({ point, channel }) => `Kept ${point} (${channel}).`),
       ].join('\n'),

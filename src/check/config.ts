@@ -1,14 +1,20 @@
-// The one place that reads and writes .wholeloop/config.json, so its format is defined once.
-// The agent never writes this file by hand: wl config add-check does it (#27).
+// The one place that reads and writes the settings of a repository, so their format is defined
+// once: the .wholeloop/config.json a team shares and the person's own, which stay in the per-user
+// store (#463). The agent never writes either by hand: wl config add-check does it (#27).
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
 import { outputTokens } from '../cost/budget.js'
 import { checkpointDays } from '../plan/checkpoint-days.js'
 import { DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
+import { git, mainRoot } from '../shared/git.js'
 import { webUrl } from '../shared/web-url.js'
+import { locationEnv, storeRoot } from '../state/location.js'
+import { readRepositoryState, readUserConfig, writeRepositoryState } from '../state/store.js'
 
 export const CONFIG_PATH = '.wholeloop/config.json'
+/** How a command names the settings that only this person has, for this repository. */
+export const PROJECT_CONFIG = 'your settings for this repository'
 
 export interface Check {
   name: string
@@ -25,7 +31,8 @@ export function configFile(root: string): string {
 
 export class RepositoryClientDeclaration extends Error {}
 
-export function readConfig(root: string): Config | null {
+/** The settings the repository itself carries, which everyone who clones it shares. */
+export function readSharedConfig(root: string): Config | null {
   const file = configFile(root)
   if (!existsSync(file)) return null
   const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'))
@@ -36,6 +43,44 @@ export function readConfig(root: string): Config | null {
       `${CONFIG_PATH} cannot declare client modules. Loading code from a cloned repository would run it on everyone who opens it. Use wl config set client.<id> <path> in the per-user settings.`,
     )
   return parsed as Config
+}
+
+/** The person's own settings for the repository of a checkout, build checkouts included. */
+export function readProjectConfig(root: string): Config | null {
+  const store = storeRoot(locationEnv())
+  if (!existsSync(join(store, 'settings'))) return null
+  const value = readRepositoryState(store, 'settings', mainRoot(root) ?? root)
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Config) : null
+}
+
+/** What applies in a repository: its shared settings first, then the person's own for it. */
+export const readConfig = (root: string): Config | null =>
+  withProjectConfig(root, readSharedConfig(root))
+
+export function withProjectConfig(root: string, shared: Config | null): Config | null {
+  const project = readProjectConfig(root)
+  if (!project || !shared) return shared ?? project
+  // Each integration point is a choice of its own, so sharing one does not hide the others.
+  const bindings = [project.bindings, shared.bindings].filter(
+    (value) => value && typeof value === 'object' && !Array.isArray(value),
+  )
+  return {
+    ...project,
+    ...shared,
+    ...(bindings.length === 2 ? { bindings: Object.assign({}, ...bindings) } : {}),
+  }
+}
+
+/** Which of the two a setting comes from, for messages that say where to change it. */
+export function configSource(root: string, key: string): string {
+  const has = (read: (root: string) => Config | null) => {
+    try {
+      return read(root)?.[key] !== undefined
+    } catch {
+      return false
+    }
+  }
+  return !has(readSharedConfig) && has(readProjectConfig) ? PROJECT_CONFIG : CONFIG_PATH
 }
 
 /** The checks listed in the config, validated; null when the config does not list any. */
@@ -86,6 +131,8 @@ export type Approvals = (typeof APPROVALS)[number]
 /** Whether the loop goes on by itself between decision points (#140). */
 export const CHAIN = ['on', 'off'] as const
 export const WORKTREES = ['on', 'off'] as const
+/** Where specs and build checkouts live: the person's own folder or the repository (#460). */
+export const WORKSPACES = ['user', 'repository'] as const
 
 /** How far the agent verifies beyond what wl records (#72). */
 export const VERIFY = ['criteria', 'standard', 'thorough'] as const
@@ -160,6 +207,7 @@ export const RUN_SETTINGS: readonly string[] = [
   'review-client',
   'review-model',
   'verify-research',
+  'workspace',
 ]
 
 /**
@@ -285,6 +333,14 @@ export const SETTINGS = {
       (WORKTREES as readonly string[]).includes(value)
         ? { value }
         : { problem: `worktrees must be one of ${WORKTREES.join(', ')}.` },
+  },
+  workspace: {
+    default: 'user',
+    help: 'user or repository: whether specs and build checkouts live in ~/.wholeloop/projects/ or in .wholeloop/',
+    parse: (value: string): Parsed =>
+      (WORKSPACES as readonly string[]).includes(value)
+        ? { value }
+        : { problem: `workspace must be one of ${WORKSPACES.join(', ')}.` },
   },
   setup: {
     default: 'detect',
@@ -536,7 +592,65 @@ export function branchPattern(config: Config | null): string | null {
   return typeof config?.branch === 'string' && config.branch ? config.branch : null
 }
 
-export function writeConfig(root: string, config: Config): void {
+/** The workspace the settings ask for. The variable decides for one command, such as in CI. */
+export function workspaceSetting(root: string | null): (typeof WORKSPACES)[number] {
+  const read = (config: () => Config | null) => {
+    try {
+      return config()?.workspace
+    } catch {
+      return undefined
+    }
+  }
+  const env = locationEnv()
+  const given = [
+    () => env.WHOLELOOP_WORKSPACE ?? process.env.WHOLELOOP_WORKSPACE,
+    () => read(() => (root ? readConfig(root) : null)),
+    () => read(() => readUserConfig(storeRoot(env))),
+  ]
+  for (const value of given) {
+    const found = WORKSPACES.find((workspace) => workspace === value())
+    if (found) return found
+  }
+  return SETTINGS.workspace.default
+}
+
+/** Whether wl config writes the repository's own file or the person's settings for it (#463). */
+export type ConfigTarget = 'shared' | 'project'
+
+/**
+ * A shared file that exists keeps receiving the settings, or a team's would split in two without
+ * anyone noticing. The workspace itself never creates that file: it says where one person works.
+ */
+export const configTarget = (root: string, shared = false, key?: string): ConfigTarget =>
+  shared ||
+  existsSync(configFile(root)) ||
+  (key !== 'workspace' && workspaceSetting(root) === 'repository')
+    ? 'shared'
+    : 'project'
+
+export const readTarget = (root: string, target: ConfigTarget): Config | null =>
+  target === 'shared' ? readSharedConfig(root) : readProjectConfig(root)
+
+export function writeTarget(root: string, target: ConfigTarget, config: Config): void {
+  if (target === 'shared') writeConfig(root, config)
+  else writeRepositoryState(storeRoot(locationEnv()), 'settings', mainRoot(root) ?? root, config)
+}
+
+/** Whether the repository's file is only in this checkout, so nobody else has it yet. */
+export function unsharedConfig(root: string): boolean {
+  if (!existsSync(configFile(root))) return false
+  try {
+    git(root, ['ls-files', '--error-unmatch', '--', CONFIG_PATH])
+    return false
+  } catch {
+    return true
+  }
+}
+
+export const targetName = (target: ConfigTarget): string =>
+  target === 'shared' ? CONFIG_PATH : PROJECT_CONFIG
+
+function writeConfig(root: string, config: Config): void {
   const file = configFile(root)
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`)

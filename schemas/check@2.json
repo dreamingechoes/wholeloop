@@ -222,6 +222,12 @@
         "sensitivityProblem": {
           "type": "string"
         },
+        "checksChanged": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "attempt": {
           "type": "number"
         },

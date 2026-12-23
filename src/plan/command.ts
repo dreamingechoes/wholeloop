@@ -1,7 +1,7 @@
 // wl plan start | approve: create a spec for an idea and record the person's approval (#9).
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, relative, resolve } from 'node:path'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { describeBaseline } from '../build/baseline.js'
 import { loadRun, requireActiveRun, requireOwnPlan } from '../build/context.js'
 import { workingTree } from '../build/tree.js'
@@ -26,6 +26,7 @@ import type { Value } from '../contracts/schema.js'
 import { type BriefOrigin, briefLines, briefOrigin, finishedBrief } from '../discover/from-brief.js'
 import { type FramedProblem, framedLines, framedProblem, goProblem } from '../frame/plan-from.js'
 import { hostFor } from '../hosts/index.js'
+import { noticeAccess } from '../install/access.js'
 import { handoffLines, repositoryHandoffs } from '../integrations/repository-skill.js'
 import { followLessons } from '../learn/adopted.js'
 import { type ImpactRow, impactTable } from '../learn/impact.js'
@@ -98,7 +99,15 @@ import {
   changeApprovalProblems,
   initiativeApprovalProblems,
 } from './validation.js'
-import { initiativePath, specPath, WORK_DIR, workDir } from './workspace.js'
+import {
+  checkoutPath,
+  initiativePath,
+  linkedSpec,
+  openWorkFolder,
+  shownPath,
+  specPath,
+  workFolder,
+} from './workspace.js'
 
 const START_USAGE =
   'wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--from <problem>|<brief>] [--after <slug>] [--lesson <id>] [--in <initiative>] [--prd <path>] "<idea>" [--json]'
@@ -189,7 +198,7 @@ export async function startPlan(
     throw usageError('The issue must be a positive number, such as --issue 42.', START_USAGE)
   const file = specPath(root, slug)
   // A silent suffix would hide the clash, so an existing name is the person's call.
-  const folder = relative(io.cwd, dirname(file)) || dirname(file)
+  const folder = shownPath(io.cwd, dirname(file))
   if (existsSync(dirname(file)))
     throw new CliError(
       `A spec named ${slug} already exists at ${folder}.`,
@@ -216,10 +225,10 @@ export async function startPlan(
     values.lesson === undefined
       ? null
       : currentLesson(withLessonFiles(root, io.env, lessons), values.lesson)
-  workDir(root)
   // Only the folder is reserved: the agent writes the spec in one go from the template in the
   // skill, because a client must read an existing file before replacing it, which costs a call.
-  mkdirSync(join(file, '..'), { recursive: true })
+  openWorkFolder(root, slug)
+  noticeAccess(io, root)
 
   const budget = configuredBudget(root)
   const writing = writingCost(store, root, 'change')
@@ -324,7 +333,7 @@ export async function startPlan(
   }
   io.out(
     [
-      `Spec: ${relative(io.cwd, file) || file}`,
+      `Spec: ${shownPath(io.cwd, file)}`,
       ...(slice ? [sliceLine(slice.position)] : []),
       `Branch: ${branch}`,
       checks.length
@@ -339,7 +348,7 @@ export async function startPlan(
         : []),
       ...rulesLines(rules),
       ...(read && 'text' in read && issueFile
-        ? [`Issue: ${relative(io.cwd, issueFile) || issueFile} (#${issue}, ${read.title})`]
+        ? [`Issue: ${shownPath(io.cwd, issueFile)} (#${issue}, ${read.title})`]
         : []),
       ...(earlier
         ? [
@@ -407,7 +416,7 @@ function requireFreeSlug(store: string, root: string, slug: string) {
 /** The checks earlier released work kept in its folder, with what it delivered and changed. */
 function keptChecks(store: string, root: string, runs: readonly RunState[]) {
   const files = (slug: string) => {
-    const dir = join(root, WORK_DIR, slug)
+    const dir = workFolder(root, slug)
     if (!existsSync(dir)) return []
     return readdirSync(dir, { withFileTypes: true })
       .filter((entry) => entry.isFile())
@@ -610,7 +619,7 @@ function startInitiative(
   const framed = origin?.kind === 'problem' ? framedProblem(store, origin) : null
   const brief = origin?.kind === 'question' ? briefOrigin(store, origin) : null
   const file = initiativePath(root, slug)
-  const folder = relative(io.cwd, dirname(file)) || dirname(file)
+  const folder = shownPath(io.cwd, dirname(file))
   if (existsSync(dirname(file)))
     throw new CliError(
       `Work named ${slug} already exists at ${folder}.`,
@@ -631,8 +640,8 @@ function startInitiative(
   }
   const draft = prdDraft(slug, goal, imported, framed, brief)
   const spec = parseSpec(draft.text)
-  workDir(root)
-  mkdirSync(dirname(file), { recursive: true })
+  openWorkFolder(root, slug)
+  noticeAccess(io, root)
   writeFileSync(file, draft.text)
   const budget = configuredBudget(root, true)
   const writing = writingCost(store, root, 'initiative')
@@ -692,7 +701,7 @@ function startInitiative(
   }
   io.out(
     [
-      `Initiative: ${relative(io.cwd, file) || file}`,
+      `Initiative: ${shownPath(io.cwd, file)}`,
       ...(draft.missing?.length ? [`PRD sections to complete: ${draft.missing.join(', ')}`] : []),
       ...(site ? [`Site: ${site}`] : []),
       ...rulesLines(rules),
@@ -1039,7 +1048,7 @@ async function approve(args: string[], io: Io): Promise<number> {
   })
   writeFileSync(file, approvedText)
   if (io.env[HEADLESS] && run.planningWorktree)
-    syncPlanFile(root, join(root, run.planningWorktree), slug)
+    syncPlanFile(file, linkedSpec(checkoutPath(root, run.planningWorktree), slug))
   // Only the first approval closes the plan step; a revision is not measured against it.
   const first = run.phase === 'planning'
   const approval = (spent: number | null, split: Split = null): NewEvent => ({

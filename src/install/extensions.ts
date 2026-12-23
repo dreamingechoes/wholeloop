@@ -68,6 +68,10 @@ function fields(value: unknown, id: string): value is ClientAdapter {
         adapter[key as keyof ClientAdapter] === undefined ||
         callable(adapter[key as keyof ClientAdapter]),
     ) &&
+    (adapter.folderAccess === undefined ||
+      (['files', 'lines', 'allows', 'insertion'] as const).every((key) =>
+        callable(adapter.folderAccess?.[key]),
+      )) &&
     ['installNotes', 'guidanceOverrides'].every(
       (key) =>
         adapter[key as keyof ClientAdapter] === undefined ||

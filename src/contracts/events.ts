@@ -166,6 +166,8 @@ export const eventSchema = union(
     verify: optional(string),
     worktree: optional(string),
     setup: optional(worktreeSetup),
+    // What had to pass when the build began. The person's own settings leave no diff (#463).
+    checks: optional(array(object({ name: string, command: string }))),
   }),
   // A check can leave a different tree, for example when it rewrites tracked output (#284).
   event('check.recorded', {
@@ -176,6 +178,7 @@ export const eventSchema = union(
     checks: array(checkResult),
     criteria: optional(array(criterionResult)),
     sensitivityProblem: optional(string),
+    checksChanged: optional(array(string)),
   }),
   // The original timestamp survives when a check for the same tree is reused.
   event('check.baseline', {

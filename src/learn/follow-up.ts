@@ -10,7 +10,7 @@ import { type ClientToolBinding, isToolBinding, resolveBindings } from '../integ
 import { observedToolCall, toolKey } from '../integrations/read-tool.js'
 import { preparationLines, skillHandoffFor } from '../integrations/repository-skill.js'
 import { selectedToolResult, toolArguments } from '../integrations/tool-value.js'
-import { WORK_DIR } from '../plan/workspace.js'
+import { workFolder } from '../plan/workspace.js'
 import { runCommand } from '../shared/process.js'
 import type { RunState } from '../state/project.js'
 import { appendEvent, readRun } from '../state/store.js'
@@ -46,7 +46,7 @@ export async function prepareFlagRemoval(
   const tracker = resolveBindings(root, store).find(({ point }) => point === 'tasks.track')
   if (resumeToolOnly && (!run.flagRemoval || !tracker || !isToolBinding(tracker)))
     return run.flagRemoval
-  const file = join(root, WORK_DIR, run.slug, 'remove-flag.md')
+  const file = join(workFolder(root, run.slug), 'remove-flag.md')
   mkdirSync(dirname(file), { recursive: true })
   if (!existsSync(file))
     writeFileSync(

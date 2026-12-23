@@ -1,4 +1,4 @@
-// A build's own checkout (#156, #157): a git worktree inside the repository, so the person's
+// A build's own checkout (#156, #157): a git worktree next to the work folder, so the person's
 // checkout keeps its branch and its uncommitted changes while the build runs, and two builds can
 // run at once. wl creates it; removing it is the person's, through a command wl release prints.
 import {
@@ -7,19 +7,15 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { type Config, worktreeLinks } from '../check/config.js'
+import { checkoutPath, openWorkFolder, WORK_DIR, worktreePath } from '../plan/workspace.js'
 import { excludeFile, git } from '../shared/git.js'
 import type { SetupResult } from './setup.js'
-
-export const WORKTREES_DIR = join('.wholeloop', 'worktrees')
-const WORK_LINK = join('.wholeloop', 'work')
-
-/** Where a build's worktree lives, relative to the repository root. */
-export const worktreePath = (slug: string) => join(WORKTREES_DIR, slug)
 
 /**
  * Where to edit, as the step sees it. A headless turn already runs inside the worktree, and a path
@@ -28,7 +24,7 @@ export const worktreePath = (slug: string) => join(WORKTREES_DIR, slug)
  */
 export function buildingIn(root: string, worktree: string, cwd: string): string {
   const real = (path: string) => (existsSync(path) ? realpathSync(path) : resolve(path))
-  return real(cwd) === real(join(root, worktree)) ? '.' : worktree
+  return real(cwd) === real(checkoutPath(root, worktree)) ? '.' : worktree
 }
 
 /**
@@ -40,37 +36,43 @@ export function openWorktree(
   slug: string,
   branch: string | null,
   base: string | null,
+  /** Where the run keeps its checkout. A planning one stands next to the build's. */
+  recorded = worktreePath(root, slug),
 ): string {
-  const dir = join(root, worktreePath(slug))
+  const dir = checkoutPath(root, recorded)
   if (existsSync(dir)) return dir
-  // Like the work folder, the worktrees folder ignores itself, so the person's git status never
-  // shows a build's checkout.
-  const parent = join(root, WORKTREES_DIR)
+  const parent = dirname(dir)
   mkdirSync(parent, { recursive: true })
-  if (!existsSync(join(parent, '.gitignore'))) writeFileSync(join(parent, '.gitignore'), '*\n')
+  // Inside the repository the folder ignores itself, like the work folder, so the person's git
+  // status never shows a build's checkout.
+  if (!isAbsolute(recorded) && !existsSync(join(parent, '.gitignore')))
+    writeFileSync(join(parent, '.gitignore'), '*\n')
   const target = branch
     ? base
       ? ['-b', branch, dir, base]
       : [dir, branch]
     : ['--detach', dir, base ?? 'HEAD']
   git(root, ['worktree', 'add', '--quiet', ...target])
-  linkWorkFolder(root, dir)
+  linkWorkFolder(root, dir, dirname(openWorkFolder(root, slug)))
   return dir
 }
 
 /**
  * Criteria and kept checks name scripts as `.wholeloop/work/<slug>/...`, relative to where they
- * run, and the work folder is never committed. The worktree gets a link to the person's work
- * folder, kept out of every commit through the repository's own exclude file, which git reads in
- * every worktree. Copying it would leave two folders to drift apart.
+ * run, and the work folder is never committed. The worktree gets a link to the folder that holds
+ * the work of its slug, kept out of every commit through the repository's own exclude file, which
+ * git reads in every worktree. Copying it would leave two folders to drift apart.
  */
-function linkWorkFolder(root: string, dir: string): void {
-  const target = join(root, WORK_LINK)
-  mkdirSync(target, { recursive: true })
-  mkdirSync(join(dir, '.wholeloop'), { recursive: true })
-  if (!existsSync(join(dir, WORK_LINK))) symlinkSync(target, join(dir, WORK_LINK), 'dir')
+export function linkWorkFolder(root: string, dir: string, target: string): void {
+  const link = join(dir, WORK_DIR)
+  mkdirSync(dirname(link), { recursive: true })
+  if (!existsSync(link)) {
+    // A link that leads nowhere is left by a repository that moved (#463).
+    rmSync(link, { force: true })
+    symlinkSync(target, link, 'dir')
+  }
   const exclude = excludeFile(root)
-  const line = `/${WORK_LINK.split('\\').join('/')}`
+  const line = `/${WORK_DIR.split('\\').join('/')}`
   const current = existsSync(exclude) ? readFileSync(exclude, 'utf8') : ''
   if (!current.split('\n').includes(line)) {
     mkdirSync(join(exclude, '..'), { recursive: true })

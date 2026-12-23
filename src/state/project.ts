@@ -123,11 +123,16 @@ export interface RunState {
   specHash: string | null
   branch: string | null
   base: string | null
-  /** The build's own checkout, relative to the repository root, or null when it uses the person's (#157). */
+  /**
+   * The build's own checkout, or null when it uses the person's (#157). Relative to the repository
+   * root when it is inside, absolute in the person's folder (#463).
+   */
   worktree: string | null
   /** The artifacts of a start that has yet to reach build.started (#215). */
   preparing?: { branch: string; worktree: string; base: string; pid?: number }
   setupCommits: string[]
+  /** The checks in force when the build started. */
+  startChecks?: Extract<RunEvent, { type: 'build.started' }>['checks']
   settingsDecision?: Extract<RunEvent, { type: 'build.settings-decided' }>['settings']
   attempts: number
   limit: number | null
@@ -145,6 +150,7 @@ export interface RunState {
     /** Absent for attempts recorded before #38. */
     criteria: CriterionResult[] | null
     sensitivityProblem?: string
+    checksChanged?: string[]
   } | null
   /** Every attempt, oldest first, with the checks that failed in it. */
   history: {
@@ -501,6 +507,8 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.buildStartedAt = event.at
         state.branch = event.branch
         state.base = event.base
+        // A build that resumes keeps the checks it began with.
+        if (event.checks) state.startChecks ??= event.checks
         state.worktree = event.worktree ?? state.worktree
         state.limit = event.limit
         state.approvals = event.approvals ?? state.approvals
@@ -518,6 +526,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           checks: event.checks,
           criteria: event.criteria ?? null,
           ...(event.sensitivityProblem ? { sensitivityProblem: event.sensitivityProblem } : {}),
+          ...(event.checksChanged ? { checksChanged: event.checksChanged } : {}),
         }
         state.history.push({
           followUp: state.followUp,

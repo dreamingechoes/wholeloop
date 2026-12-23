@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { keptCandidates, keptLines } from '../../src/plan/kept.js'
-import { workDir } from '../../src/plan/workspace.js'
+import { openWorkFolder } from '../../src/plan/workspace.js'
 import type { RunState } from '../../src/state/project.js'
 import { appendEvent, newRunId, writeRunFile } from '../../src/state/store.js'
 import { memoryIo } from '../helpers/io.js'
@@ -22,7 +22,7 @@ function released(
   sections = '',
 ) {
   // As wl plan start leaves it: the work folder ignores itself.
-  workDir(repo)
+  openWorkFolder(repo, slug)
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(join(repo, name, '..'), { recursive: true })
     writeFileSync(join(repo, name), content)

@@ -1,7 +1,6 @@
 // wl check --for <slug>: runs the checks as one attempt of a build and records the result, so
 // success is always read from recorded state rather than from the agent's own report (#5, #10).
 
-import { relative } from 'node:path'
 import {
   type CheckFlags,
   checkTimeoutMs,
@@ -23,10 +22,12 @@ import {
 } from '../integrations/project-runner.js'
 import { criterionLines, parseCriterion } from '../plan/criteria.js'
 import { parseSpec } from '../plan/spec.js'
+import { checkoutPath } from '../plan/workspace.js'
 import { currentBranch, git } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile } from '../state/store.js'
+import { changedChecks, checksChangedLine } from './check-changes.js'
 import { loadRun } from './context.js'
 import { formatCriteria, verifyCriteria } from './criteria.js'
 import { verifySensitivity } from './sensitivity.js'
@@ -40,7 +41,10 @@ export async function setupCurrentBuild(io: Io, root: string, work: string): Pro
   const branch = currentBranch(work)
   const run = listRuns(store, { repo: root }).find(
     (run) =>
-      run.phase === 'building' && run.branch === branch && run.worktree === relative(root, work),
+      run.phase === 'building' &&
+      run.branch === branch &&
+      run.worktree !== null &&
+      checkoutPath(root, run.worktree) === work,
   )
   if (!run) return
   refuseUnresolved(work, run)
@@ -214,6 +218,7 @@ export async function checkForBuild(
     options,
     rewritten?.files ?? [],
   )
+  const checksChanged = changedChecks(run.startChecks, detectOrRefuse(work).checks)
   const passed =
     report.passed && !problem && !criteria.some((criterion) => criterion.status === 'failed')
   const attempt = run.attempts + 1
@@ -230,6 +235,7 @@ export async function checkForBuild(
     })),
     criteria,
     ...(problem ? { sensitivityProblem: problem } : {}),
+    ...(checksChanged.length ? { checksChanged } : {}),
   })
   if (flags.json)
     printJson(io, 'wholeloop/check@2', {
@@ -237,6 +243,7 @@ export async function checkForBuild(
       passed,
       criteria,
       ...(problem ? { sensitivityProblem: problem } : {}),
+      ...(checksChanged.length ? { checksChanged } : {}),
       attempt,
       limit: run.limit,
       ...(formatted ? { format: formatted } : {}),
@@ -252,6 +259,7 @@ export async function checkForBuild(
         ...formatCriteria(criteria),
         ...(problem ? [problem] : []),
         ...rewrittenLines(rewritten),
+        ...(checksChanged.length ? [checksChangedLine(checksChanged)] : []),
         report.passed && !passed
           ? `Attempt ${attempt} of ${run.limit} failed: ${problem ? 'missing sensitivity proof' : 'a criterion failed'}.`
           : `Attempt ${attempt} of ${run.limit}.`,

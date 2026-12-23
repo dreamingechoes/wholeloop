@@ -5,6 +5,7 @@ import { quoted } from '../build/criteria.js'
 import { metricName } from '../metrics/plan.js'
 import { meetsTarget } from '../metrics/value.js'
 import { criterionLines, parseSuccessCriterion } from '../plan/criteria.js'
+import { locateScripts } from '../plan/scripts.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { withFailureOutput } from '../shared/evidence.js'
 import { runCommand } from '../shared/process.js'
@@ -180,7 +181,7 @@ export async function checkSuccess(
           parts.push(recorded)
           continue
         }
-        const result = await runCommand(command, {
+        const result = await runCommand(locateScripts(command, options.cwd), {
           cwd: options.cwd,
           env: { ...options.env, CI: '1', NO_COLOR: '1', FORCE_COLOR: '0' },
           timeoutMs: options.timeoutMs,

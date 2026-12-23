@@ -12,9 +12,9 @@ import {
   symlinkSync,
   unlinkSync,
 } from 'node:fs'
-import { basename, dirname, join, relative } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import type { RunContext } from '../build/context.js'
-import { specPath, WORK_DIR } from '../plan/workspace.js'
+import { linkedSpec, shownPath, specPath, WORK_DIR, workFolder } from '../plan/workspace.js'
 import { ask } from '../policy/policy.js'
 
 function copy(source: string, destination: string) {
@@ -47,7 +47,7 @@ export function projectWorkFiles(
         copy(join(review, name), join(folder, basename(review), name))
     else {
       for (const name of ['spec.md', 'issue.md', 'feedback.md'])
-        copy(join(root, WORK_DIR, run.slug, name), join(folder, run.slug, name))
+        copy(join(workFolder(root, run.slug), name), join(folder, run.slug, name))
       mkdirSync(join(folder, run.slug), { recursive: true })
     }
   } catch (error) {
@@ -56,7 +56,7 @@ export function projectWorkFiles(
   }
   return () => {
     try {
-      if (plan) syncPlanFile(work, root, run.slug)
+      if (plan) syncPlanFile(linkedSpec(work, run.slug), specPath(root, run.slug))
     } finally {
       restore()
     }
@@ -76,23 +76,24 @@ export function restoreWorkFiles(
   const found = lstatSync(folder, { throwIfNoEntry: false })
   if (root === work || !existsSync(work) || found?.isSymbolicLink()) return []
   const done = ['Put the link to the work files back.']
-  const [draft, spec] = [specPath(work, run.slug), specPath(root, run.slug)]
+  const [draft, spec] = [linkedSpec(work, run.slug), specPath(root, run.slug)]
   if (plan && existsSync(draft)) {
     const theirs = existsSync(spec) ? readFileSync(spec, 'utf8') : null
     if (theirs === null || statSync(spec).mtimeMs <= statSync(draft).mtimeMs)
-      syncPlanFile(work, root, run.slug)
+      syncPlanFile(draft, spec)
     else if (theirs !== readFileSync(draft, 'utf8')) {
       const kept = join(dirname(spec), 'spec.interrupted.md')
       copy(draft, kept)
-      done.push(`Kept your newer spec, and the client's draft as ${relative(root, kept)}.`)
+      done.push(`Kept your newer spec, and the client's draft as ${shownPath(root, kept)}.`)
     }
   }
   rmSync(folder, { recursive: true, force: true })
   mkdirSync(dirname(folder), { recursive: true })
-  symlinkSync(join(root, WORK_DIR), folder, 'dir')
+  symlinkSync(dirname(workFolder(root, run.slug)), folder, 'dir')
   return done
 }
 
-export function syncPlanFile(from: string, to: string, slug: string) {
-  if (from !== to) copy(specPath(from, slug), specPath(to, slug))
+/** Copies a plan between the checkout of its turn and the person's work folder. */
+export function syncPlanFile(from: string, to: string) {
+  if (from !== to) copy(from, to)
 }

@@ -1,8 +1,9 @@
 // wl frame start | decide: frame a problem before any plan, and record the person's decision to go
 // ahead, hold or drop it (#242). The frame is a run of its own, so a problem on hold waits in
 // wl status without a spec nobody builds.
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
-import { dirname, relative } from 'node:path'
+
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { requireRoot } from '../check/command.js'
 import { chainOn, readConfig, siteOrigin } from '../check/config.js'
 import { parse } from '../cli/args.js'
@@ -12,8 +13,9 @@ import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
 import { briefLines, briefOrigin, finishedBrief } from '../discover/from-brief.js'
+import { noticeAccess } from '../install/access.js'
 import { slugProblem } from '../plan/naming.js'
-import { problemPath, workDir } from '../plan/workspace.js'
+import { openWorkFolder, problemPath, shownPath } from '../plan/workspace.js'
 import { guidanceFile } from '../rules/inventory.js'
 import { remoteUrl } from '../shared/git.js'
 import { requireReply, UNHEARD_LINE } from '../shared/heard.js'
@@ -42,7 +44,7 @@ function start(args: string[], io: Io): number {
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
   const file = problemPath(root, slug)
-  const folder = relative(io.cwd, dirname(file)) || dirname(file)
+  const folder = shownPath(io.cwd, dirname(file))
   // Same rule as a plan: a silent suffix would hide the clash, so an existing name is the person's.
   if (existsSync(dirname(file)))
     throw new CliError(
@@ -53,8 +55,8 @@ function start(args: string[], io: Io): number {
   // A frame starts from a brief only: a problem framed from another problem is the same one (#256).
   const origin = values.from === undefined ? null : finishedBrief(store, root, values.from)
   const brief = origin ? briefOrigin(store, origin) : null
-  workDir(root)
-  mkdirSync(dirname(file), { recursive: true })
+  openWorkFolder(root, slug)
+  noticeAccess(io, root)
   const run = newRunId(slug)
   registerRepo(store, root, remoteUrl(root))
   appendEvent(store, run, root, {
@@ -84,7 +86,7 @@ function start(args: string[], io: Io): number {
   }
   io.out(
     [
-      `Problem: ${relative(io.cwd, file) || file}`,
+      `Problem: ${shownPath(io.cwd, file)}`,
       `Sections: ${PROBLEM_SECTIONS.join(', ')}`,
       ...(site ? [`Site: ${site}`] : []),
       ...(guidance ? [`Guidance: ${guidance}`] : []),

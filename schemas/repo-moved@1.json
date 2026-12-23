@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/repo-moved@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/repo-moved@1"
+    },
+    "from": {
+      "type": "string"
+    },
+    "to": {
+      "type": "string"
+    },
+    "runs": {
+      "type": "number"
+    },
+    "repaired": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "failed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": ["schema", "from", "to", "runs", "repaired", "failed"],
+  "additionalProperties": false
+}

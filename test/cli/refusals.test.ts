@@ -30,7 +30,7 @@ describe('refusals', () => {
     [
       ['config', 'remove-check'],
       2,
-      'Choose add-check, set, show, copy-checks, bind, apply or detect.',
+      'Choose add-check, set, show, personal, copy-checks, bind, apply or detect.',
     ],
     [['install', 'nothing'], 2, 'Name a client:'],
     [['status', '--bogus'], 2, "Unknown option '--bogus'"],

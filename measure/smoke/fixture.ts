@@ -60,6 +60,7 @@ export function prepareFixture(
 ) {
   const project = join(work, 'project')
   const store = join(work, 'store')
+  const projects = join(work, 'projects')
   const bin = join(work, 'bin')
   const cli = join(work, 'wl.mjs')
   const origin = join(work, 'origin.git')
@@ -68,6 +69,9 @@ export function prepareFixture(
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     WHOLELOOP_HOME: store,
+    // The layout a new user gets, whatever this terminal is set to.
+    WHOLELOOP_WORKSPACE: 'user',
+    WHOLELOOP_PROJECTS: projects,
     WHOLELOOP_LAST_READ_MS: '0',
     PATH: [bin, dirname(process.execPath), process.env.PATH].join(delimiter),
     GIT_AUTHOR_NAME: 'Wholeloop Smoke',
@@ -102,6 +106,7 @@ export function prepareFixture(
 
   cpSync(join(repo, 'measure', 'fixture'), project, { recursive: true })
   mkdirSync(bin)
+  mkdirSync(projects)
   const repoRoot = realpathSync(project)
   // These repositories live for one run, and every push would start Git's maintenance twice.
   writeFileSync(
@@ -118,9 +123,12 @@ const { appendFileSync, realpathSync } = require('node:fs')
 const { dirname, join, relative, isAbsolute, sep } = require('node:path')
 const work = dirname(dirname(process.argv[1]))
 const cwd = realpathSync(process.cwd())
-const path = relative(realpathSync(join(work, 'project')), cwd)
-if (isAbsolute(path) || path === '..' || path.startsWith('..' + sep)) {
-  process.stderr.write('Smoke commands must stay in the fixture checkout.\\n')
+const outside = ['project', 'projects'].every((folder) => {
+  const path = relative(realpathSync(join(work, folder)), cwd)
+  return isAbsolute(path) || path === '..' || path.startsWith('..' + sep)
+})
+if (outside) {
+  process.stderr.write('Smoke commands must stay in the fixture checkout or its build checkouts.\\n')
   process.exit(3)
 }
 // Loading the CLI in this process avoids starting a second Node for every native command.
@@ -157,7 +165,17 @@ import(require('node:url').pathToFileURL(process.argv[1]).href).catch((error) =>
 
   git('init', '--quiet', '--template=', '--initial-branch=main')
   configureClient(client, project, work, env, model, models)
-  wl('install', client, '--scope', client === 'opencode' ? 'user' : 'project')
+  // Only the isolated OpenCode configuration may receive the folder. For Claude Code the entry
+  // would go to the person's real settings, so the fixture's own project settings hold it.
+  execFileSync(
+    process.execPath,
+    [cli, 'install', client, '--scope', client === 'opencode' ? 'user' : 'project'],
+    {
+      cwd: project,
+      env: client === 'opencode' ? env : { ...env, WHOLELOOP_WORKSPACE: 'repository' },
+      stdio: 'pipe',
+    },
+  )
   // Factory tests exercise queue and policy. The native smoke still detects the package script, and
   // runs each new test without the change.
   // The task list is served over HTTP, so a spec can check it against the running change (#411).
@@ -272,7 +290,13 @@ function configureClient(
     mkdirSync(join(project, '.claude'), { recursive: true })
     writeFileSync(
       join(project, '.claude', 'settings.json'),
-      JSON.stringify({ permissions: { allow: ['Bash(wl:*)'], deny: ['WebFetch', 'WebSearch'] } }),
+      JSON.stringify({
+        permissions: {
+          allow: ['Bash(wl:*)'],
+          deny: ['WebFetch', 'WebSearch'],
+          additionalDirectories: [realpathSync(join(work, 'projects'))],
+        },
+      }),
     )
     return
   }

@@ -30,7 +30,7 @@ import {
   changeApprovalProblems,
   initiativeApprovalProblems,
 } from './validation.js'
-import { initiativePath, specPath } from './workspace.js'
+import { initiativePath, linkedSpec, shownPath, specPath } from './workspace.js'
 
 export const CHECK_USAGE = 'wl plan check <slug> [--json]'
 
@@ -147,8 +147,8 @@ export function planCheck(args: string[], io: Io): number {
       ? approvalOf(
           text,
           run.kind === 'change' && io.env.WHOLELOOP_HEADLESS
-            ? relative(io.cwd, specPath(io.cwd, slug))
-            : relative(io.cwd, path) || path,
+            ? relative(io.cwd, linkedSpec(io.cwd, slug))
+            : shownPath(io.cwd, path),
         )
       : null
   const request =

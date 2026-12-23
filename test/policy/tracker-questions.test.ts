@@ -1,11 +1,10 @@
 // What an item leaves undecided waits for the person, also when the model would rather go on.
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { writeFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { configureFactory, OPEN_QUESTION } from '../../measure/smoke/factory.js'
 import { run } from '../../src/cli/run.js'
 import { trackerQuestions } from '../../src/plan/tracker-questions.js'
-import { specPath, workDir } from '../../src/plan/workspace.js'
+import { openWorkFolder, specPath } from '../../src/plan/workspace.js'
 import { appendEvent, newRunId } from '../../src/state/store.js'
 import { watchFixture } from '../factory/watch-fixture.js'
 import { memoryIo } from '../helpers/io.js'
@@ -51,8 +50,7 @@ function planned(questions?: string) {
     tracker: item(questions),
   })
   const file = specPath(repo, slug)
-  workDir(repo)
-  mkdirSync(dirname(file), { recursive: true })
+  openWorkFolder(repo, slug)
   writeFileSync(file, spec)
   return async (...args: string[]) => {
     const io = memoryIo(repo, { WHOLELOOP_HOME: store })

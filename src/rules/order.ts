@@ -1,6 +1,6 @@
 // Resolve explicit settings in the same order used to display the sources. Prose that the
 // core cannot enforce stays guidance for the step; it cannot change an approval or a check.
-import { APPROVALS, CONFIG_PATH, type Config, SETTINGS } from '../check/config.js'
+import { APPROVALS, type Config, configSource, SETTINGS } from '../check/config.js'
 import type { ruleConflict } from '../contracts/rules.js'
 import type { Value } from '../contracts/schema.js'
 import { storeRoot } from '../state/location.js'
@@ -102,8 +102,8 @@ export function resolveRules(
     for (const [topic, value] of declarations(repositoryFile(root, file) ?? ''))
       values.set(topic, [...(values.get(topic) ?? []), { file, value }])
 
-  const branch = configured(config, CONFIG_PATH, 'branch')
-  const approvals = configured(config, CONFIG_PATH, 'approvals')
+  const branch = configured(config, configSource(root, 'branch'), 'branch')
+  const approvals = configured(config, configSource(root, 'approvals'), 'approvals')
   const personalBranch = configured(user, USER_CONFIG, 'branch')
   const personalApprovals = configured(user, USER_CONFIG, 'approvals')
   const [branchGuide, ...branchAlternatives] = values.get('branch') ?? []

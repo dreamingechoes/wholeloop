@@ -61,8 +61,8 @@ prints one line per criterion:
 A criterion marked `?` could not be verified, for example because the checks do not print test
 names. Tell the person which ones, so they know what is left to them.
 
-When the spec names a script in its folder, `.wholeloop/work/<slug>/`, write it there before the
-attempt. That folder is never committed, so the script verifies the change without becoming
+When the spec names a script as `.wholeloop/work/<slug>/<file>`, write it next to the spec, in the
+folder of the `Spec:` path, before the attempt. That folder is never committed, so the script verifies the change without becoming
 part of it.
 
 Temporary files you need to verify something, such as a sample post, a fixture or a data file,

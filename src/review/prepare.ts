@@ -1,8 +1,8 @@
 // Every review starts from the same folder: the pinned change, its intent and the commits. A person's
 // review and the one of a headless build differ only in where those come from.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { workDir } from '../plan/workspace.js'
+import { openWorkFolder } from '../plan/workspace.js'
 import { git } from '../shared/git.js'
 import type { ReviewSession } from '../state/reviews.js'
 import { newRunId } from '../state/store.js'
@@ -20,9 +20,8 @@ export function prepareReview(
   /** A review that was cut short starts again under its own id. */
   id = newRunId('review'),
 ): ReviewSession {
-  const folder = join(workDir(root), id)
   const diff = reviewDiff(root, given.base, given.head)
-  mkdirSync(folder, { recursive: true })
+  const folder = openWorkFolder(root, id)
   writeFileSync(join(folder, 'change.diff'), diff)
   writeFileSync(join(folder, 'description.md'), `${description.trim()}\n`)
   writeFileSync(

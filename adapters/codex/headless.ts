@@ -22,6 +22,9 @@ export const headless: HeadlessClient = {
         'workspace-write',
         '-c',
         'sandbox_workspace_write.network_access=false',
+        '-c',
+        // The person's own session may write in the folder of every repository. A turn may not.
+        'sandbox_workspace_write.writable_roots=[]',
         // The model's own web search runs outside the sandbox, so its network rule does not stop it.
         ...(pages === false ? ['-c', 'web_search="disabled"'] : []),
         'exec',

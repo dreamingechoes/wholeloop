@@ -1,6 +1,7 @@
 // A review is an auditable local record. Publication is a separate decision in the person's terminal.
+
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join } from 'node:path'
 import { requireRoot } from '../check/command.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
@@ -8,6 +9,7 @@ import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { hostFor } from '../hosts/index.js'
+import { shownPath } from '../plan/workspace.js'
 import { ask, HEADLESS } from '../policy/policy.js'
 import { type RepositoryRule, rulesFor, rulesLines } from '../rules/inventory.js'
 import { changedRulePaths } from '../rules/matching.js'
@@ -51,7 +53,7 @@ function emit(
       [
         report(record),
         ...(rules ? rulesLines(rules) : []),
-        ...(rules ? [`Work folder: ${relative(io.cwd, record.folder) || record.folder}`] : []),
+        ...(rules ? [`Work folder: ${shownPath(io.cwd, record.folder)}`] : []),
         ...(next ? [`Next: ${next}`] : []),
       ].join('\n'),
     )

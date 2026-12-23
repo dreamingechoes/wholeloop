@@ -1,7 +1,19 @@
 // Queries over all runs in the store, used by commands that look a run up by repository and slug.
 import type { RunEvent } from './events.js'
 import { projectRun, type RunState } from './project.js'
+import { movedPath, readMoves } from './repositories.js'
 import { type InvalidEvent, listRunIds, readRun } from './store.js'
+
+/** The state of one run, with the path its repository has now. */
+export function readRunState(
+  store: string,
+  events: readonly RunEvent[],
+  moves = readMoves(store),
+): RunState | null {
+  const state = projectRun(events)
+  const at = events[0]?.at
+  return state && at && moves.length ? { ...state, repo: movedPath(moves, state.repo, at) } : state
+}
 
 export function listRuns(
   store: string,
@@ -13,9 +25,10 @@ export function listRuns(
   } = {},
 ): RunState[] {
   const runs: RunState[] = []
+  const moves = readMoves(store)
   for (const id of listRunIds(store)) {
     const events = readRun(store, id, filter.invalidEvents)
-    const state = projectRun(events)
+    const state = readRunState(store, events, moves)
     if (!state || (filter.repo && state.repo !== filter.repo)) continue
     runs.push(state)
     filter.events?.set(id, events)

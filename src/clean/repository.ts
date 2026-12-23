@@ -1,8 +1,7 @@
 // Only a registered worktree on the recorded branch belongs to the build. Its path may have
 // been reused since the run ended (#207).
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
-import { worktreePath } from '../build/worktree.js'
+import { checkoutPath, ownsWorktree } from '../plan/workspace.js'
 import { commitsBeyond, git, gitWorktrees, uncommittedPaths } from '../shared/git.js'
 import { shellWord } from '../shared/shell.js'
 import type { RunState } from '../state/project.js'
@@ -33,8 +32,8 @@ export function preparationRunning(pid: number | undefined): boolean {
 
 export function buildWorktree(root: string, run: Pick<RunState, 'slug' | 'worktree' | 'branch'>) {
   const name = run.worktree
-  if (!name || name !== worktreePath(run.slug) || !run.branch) return null
-  const path = join(root, name)
+  if (!name || !ownsWorktree(root, run.slug, name) || !run.branch) return null
+  const path = checkoutPath(root, name)
   const registered = gitWorktrees(root).find((tree) => tree.path === path)
   if (registered?.branch !== run.branch) return null
   const uncommitted = existsSync(path) ? [...new Set(uncommittedPaths(path))] : []

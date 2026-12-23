@@ -10,7 +10,7 @@ import type { Value } from '../contracts/schema.js'
 import { measure } from '../cost/steps.js'
 import type { ClientAdapter } from '../install/adapter.js'
 import { SKILLS, skillReadDirs, skillTraceRoots } from '../install/skills.js'
-import { specPath } from '../plan/workspace.js'
+import { linkedSpec, specPath } from '../plan/workspace.js'
 import { approvalRestriction, ask, type Policy } from '../policy/policy.js'
 import { feedbackBrief } from '../pr/status.js'
 import { runTurn } from '../shared/headless.js'
@@ -64,7 +64,7 @@ export function planPrompt(
   idea: string,
   issue?: number | null,
 ) {
-  const spec = specPath('.', slug)
+  const spec = linkedSpec('.', slug)
   return [
     adapter.invoke('wl-plan', slug),
     CHECKOUT,
@@ -113,7 +113,7 @@ export async function takeTurn(
   const rootTree = work !== root ? treeSnapshot(root) : undefined
   const before = readRun(store, run.id)
   const origin = before[0]
-  const spec = specPath(work, run.slug)
+  const spec = work === root ? specPath(root, run.slug) : linkedSpec(work, run.slug)
   const tracker = run.tracker ? join(dirname(spec), 'issue.md') : undefined
   const findings = review ? undefined : openFollowUp(run)
   const brief =

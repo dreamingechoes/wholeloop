@@ -4,6 +4,7 @@
 import { join } from 'node:path'
 import type { AdapterContext, ClientAdapter, Scope } from '../../src/install/adapter.js'
 import { enabledServers, jsonSettings } from '../mcp-settings.js'
+import { access } from './access.js'
 import { headless } from './headless.js'
 import { findSessions, readSession, readToolCalls } from './sessions.js'
 
@@ -29,6 +30,7 @@ export const claude: ClientAdapter = {
   // A Bash rule matches the command as written, so skills always call plain `wl ...`.
   rule: 'Bash(wl:*)',
   ruleSnippet: '{ "permissions": { "allow": ["Bash(wl:*)"] } }',
+  folderAccess: access((context) => [join(configDir(context), 'settings.json')]),
   guidanceFiles: ['CLAUDE.md'],
   // Claude Code sets this for every command it runs; its session file is named after it.
   session: (env) => env.CLAUDE_CODE_SESSION_ID || null,

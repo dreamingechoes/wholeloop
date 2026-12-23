@@ -27,7 +27,7 @@ it('drives the standalone policy scenario through the shared native turns', asyn
 })
 
 it('installs the guide at the same canonical directory the smoke permits', () => {
-  const real = tempDir()
+  const real = realpathSync(tempDir())
   const alias = join(tempDir(), 'alias')
   symlinkSync(real, alias, 'dir')
   const fixture = prepareFixture(
@@ -47,6 +47,7 @@ it('installs the guide at the same canonical directory the smoke permits', () =>
   ).toEqual([
     { action: 'external_directory', resource: '*', effect: 'deny' },
     { action: 'external_directory', resource: join(skill, '*'), effect: 'allow' },
+    { action: 'external_directory', resource: join(real, 'projects', '*'), effect: 'allow' },
   ])
 })
 

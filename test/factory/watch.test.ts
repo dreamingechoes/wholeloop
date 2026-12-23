@@ -3,7 +3,9 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { configureFactory, OPEN_QUESTION, QUEUE, watchQueue } from '../../measure/smoke/factory.js'
+import { specPath } from '../../src/plan/workspace.js'
 import { readFactory } from '../../src/state/factory.js'
+import { withLocationEnv } from '../../src/state/location.js'
 import { watchFixture } from './watch-fixture.js'
 
 const [firstTask, secondTask] = QUEUE
@@ -167,8 +169,11 @@ it.concurrent('parks a question, gives its slot to the next item and resumes wit
       'headless.replied',
     ]),
   )
-  expect(readFileSync(join(f.project, '.wholeloop', 'work', slug, 'spec.md'), 'utf8')).toContain(
-    'Use an ellipsis.',
-  )
+  expect(
+    readFileSync(
+      withLocationEnv(f.env, () => specPath(f.project, slug)),
+      'utf8',
+    ),
+  ).toContain('Use an ellipsis.')
   expect(await f.scripted('factory', 'report')).toMatch(/- .+ \(question\): waited \d+s, answered/)
 }, 30_000)

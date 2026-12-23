@@ -1,14 +1,17 @@
 // Clean up the local artifacts of a merged or dropped run, only at the person's request (#207).
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import { loadRun } from '../build/context.js'
+import { requireRoot } from '../check/command.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
+import { checkoutPath } from '../plan/workspace.js'
 import { branchExists, defaultBranch, git, gitWorktrees } from '../shared/git.js'
 import { worktreeDiscardNotice } from '../shared/worktree-removal.js'
+import { storeRoot } from '../state/location.js'
 import { appendEvent } from '../state/store.js'
+import { cleanOldFolders } from './old-folders.js'
 import {
   buildWorktree,
   canClean,
@@ -20,6 +23,7 @@ import {
 } from './repository.js'
 
 const USAGE = 'wl clean <slug> [--discard] [--json]'
+const FOLDERS_USAGE = 'wl clean [--old-folders] [--json]'
 
 interface Artifact {
   kind: 'worktree' | 'branch'
@@ -32,16 +36,29 @@ interface Kept extends Artifact {
 }
 
 export const cleanCommand: Command = {
-  summary: 'Remove the local worktree and branch of a merged or dropped build',
-  usage: [USAGE],
+  summary: 'Remove the local worktree and branch of a merged or dropped build, or old work folders',
+  usage: [USAGE, FOLDERS_USAGE],
   async run(args, io) {
     const { values, positionals } = parse(
       args,
-      { discard: { type: 'boolean' }, json: { type: 'boolean' } },
+      {
+        discard: { type: 'boolean' },
+        'old-folders': { type: 'boolean' },
+        json: { type: 'boolean' },
+      },
       USAGE,
       true,
     )
-    if (positionals.length !== 1) throw usageError('Name one run to clean.', USAGE)
+    if (!positionals.length && !values.discard)
+      return cleanOldFolders(
+        requireRoot(io.cwd),
+        storeRoot(io.env),
+        io,
+        values['old-folders'] === true,
+        values.json === true,
+      )
+    if (positionals.length !== 1 || values['old-folders'])
+      throw usageError('Name one run to clean.', USAGE)
     const { root, store, run } = loadRun(io, positionals[0], USAGE, { allowDropped: true })
     const { slug } = run
     const preparation = run.preparing
@@ -84,7 +101,7 @@ export const cleanCommand: Command = {
         kind: 'worktree',
         name: worktree.name,
       })
-    } else if (artifacts.worktree && existsSync(join(root, artifacts.worktree))) {
+    } else if (artifacts.worktree && existsSync(checkoutPath(root, artifacts.worktree))) {
       kept.push({
         kind: 'worktree',
         name: artifacts.worktree,
