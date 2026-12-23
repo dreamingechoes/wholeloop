@@ -1,10 +1,10 @@
-// A client refuses anything but plain wl calls. A refused look at the repository, project check or start
-// of the app changed nothing, so the turn goes on. For other harmless calls the run explains the rule
+// A client refuses anything but plain wl calls. A refused look at the repository, project check, start
+// of the app or commit changed nothing, so the turn goes on. For other harmless calls the run explains the rule
 // once, and only what is left needs a person.
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import type { ProjectCommands } from './project-commands.js'
 
-/** Refused looks, checks and starts of the app a turn may have before it is ended: by then the model is not learning the rule. */
+/** Refused looks, checks, starts of the app and commits a turn may have before it is ended: by then the model is not learning the rule. */
 export const MAX_LOOKS = 5
 
 // Git has commands that only read, and others that also write or open a program with some options. A
@@ -21,15 +21,30 @@ const LOOKS = [
   /^tree(?=\s|$)(?!.*\s-\w*o)/,
   /^rg(?=\s|$)(?!.*\s--(?:pre|hostname-bin)\b)/,
   /^(?:ls|pwd|cat|head|tail|wc|grep|echo)(?=\s|$)/,
+  // They say where a program is, without running it.
+  /^(?:command\s+-v|which|type)\s+\S/,
+]
+// Only wl commits, so a model that tries it has skipped a step and asks nothing of the person. What
+// rewrites a commit or skips the hooks is another matter, also with the short names that Git takes.
+const COMMITS = [
+  new RegExp(String.raw`${GIT}add(?=\s|$)`),
+  new RegExp(String.raw`${GIT}commit(?=\s|$)(?!.*\s(?:--am\w*|--no-v\w*|-[aeiopqsvz]*n))`),
 ]
 const WL = /^wl\s/
 // Discarding output is harmless. Any other redirection or a substitution is not.
 const DISCARDED = /\s*(?:2>&1|[12&]?>\s*\/dev\/null)(?=[\s;|&]|$)/g
 const WRITES = /[<>`]|\$\(/
+// Read from left to right, so an apostrophe inside double quotes opens nothing.
+const QUOTED = /\\[\s\S]|'[^']*'|"(?:\\[\s\S]|[^"\\])*"/g
 
-// Stand for a project check and a start of the app in a chain. No shell command can be written like this.
+// Stand for a project check, a start of the app and a message in a chain. No shell command can be
+// written like this.
 const CHECK = '\0check'
 const APP = '\0app'
+const MESSAGE = '\0message'
+// A message of several lines is a heredoc, on its own or inside the substitution that passes it to -m.
+const HEREDOC = /<<-?[ \t]*(['"]?)(\w+)\1([^\n]*)\n(?:([\s\S]*?)\n)?[ \t]*\2(?=[ \t]*(?:\n|$))/g
+const PASSED_MESSAGE = new RegExp(`"\\$\\(\\s*cat\\s+${MESSAGE}\\s*\\)"`, 'g')
 // Models choose a port of their own. A value that could run something else is not matched.
 const VARIABLES = `(?:[A-Za-z_]\\w*=(?:[\\w.,:/@%+-]*|"[^"$\`\\\\]*"|'[^']*')[ \\t]+)*`
 
@@ -66,8 +81,11 @@ function markProject(command: string, { checks, app }: ProjectCommands): string 
 function callsIn(command: string): string[] | null {
   // What is quoted separates nothing, but a substitution still runs inside double quotes.
   const plain = command
-    .replace(/'[^']*'/g, (text) => text.replace(/[;|&<>\n`$]/g, '_'))
-    .replace(/"[^"]*"/g, (text) => text.replace(/[;|&<>\n]/g, '_'))
+    .replace(QUOTED, (text) => {
+      if (text === '\\\n') return ' '
+      if (text.startsWith("'")) return text.replace(/[;|&<>\n`$]/g, '_')
+      return text.replace(/\\[\s\S]/g, '__').replace(/[;|&<>\n]/g, '_')
+    })
     .replace(DISCARDED, '')
   if (WRITES.test(plain)) return null
   return plain
@@ -76,18 +94,33 @@ function callsIn(command: string): string[] | null {
     .filter(Boolean)
 }
 
+/** Put a mark where a heredoc gives a text to a command, unless the shell would run part of it. */
+const markMessages = (command: string) =>
+  command
+    .replace(HEREDOC, (whole, quote: string, _name, rest: string, text = '') =>
+      !quote && /`|\$\(/.test(text) ? whole : `${MESSAGE}${rest}`,
+    )
+    .replace(PASSED_MESSAGE, MESSAGE)
+
+/** Whether a call is a try to commit. The words of its message are not options. */
+const commits = (call: string) => COMMITS.some((commit) => commit.test(call.replace(QUOTED, '_')))
+
 /**
- * What a refused command that changes nothing asked for: a project check, a start of the app, or a
- * look from a closed list. Each may be alone, chained with the others or chained with wl. No
- * permission changes, so a wrong answer here never runs anything.
+ * What a refused command that changes nothing asked for: a commit, a project check, a start of the
+ * app, or a look from a closed list. Each may be alone, chained with the others or chained with wl.
+ * No permission changes, so a wrong answer here never runs anything.
  */
 export function harmless(
   command: string,
   project: ProjectCommands = { checks: [] },
-): 'look' | 'check' | 'app' | undefined {
-  const looks = (call: string) => LOOKS.some((look) => look.test(call))
-  const calls = callsIn(markProject(command, project)) ?? []
-  if (!calls.every((call) => call === CHECK || call === APP || looks(call) || WL.test(call))) return
+): 'look' | 'check' | 'app' | 'commit' | undefined {
+  // Only a commit may take a heredoc: anything else would do something with its text.
+  const looks = (call: string) => !call.includes(MESSAGE) && LOOKS.some((look) => look.test(call))
+  const calls = callsIn(markProject(markMessages(command), project)) ?? []
+  const known = (call: string) =>
+    call === CHECK || call === APP || commits(call) || looks(call) || WL.test(call)
+  if (!calls.every(known)) return
+  if (calls.some(commits)) return 'commit'
   if (calls.includes(CHECK)) return 'check'
   if (calls.includes(APP)) return 'app'
   return calls.some(looks) ? 'look' : undefined
@@ -117,7 +150,15 @@ export function strayRead(path: string, { root, work }: { root: string; work: st
  * A review has a rule of its own for the app, whose checks already ran, and for saying what it found
  * without recording it.
  */
-export type Correction = 'command' | 'check' | 'app' | 'read' | 'reviewed app' | 'review'
+export type Correction =
+  | 'command'
+  | 'check'
+  | 'app'
+  | 'commit'
+  | 'checked commit'
+  | 'read'
+  | 'reviewed app'
+  | 'review'
 
 export function correctionText(kind: Correction, spec: string, slug: string) {
   const alone = 'Run each wl command on its own.'
@@ -127,6 +168,10 @@ export function correctionText(kind: Correction, spec: string, slug: string) {
     return `The client refused a project check: only plain wl commands run in this step. Run wl check --for ${slug} instead. It runs every check of the project and every criterion command, and records the result. ${alone}`
   if (kind === 'app')
     return `The client refused to start the app: only plain wl commands run in this step. Run wl check --for ${slug} instead. It starts the app for the criteria that need it, stops it afterwards and records the result. ${alone}`
+  if (kind === 'commit')
+    return `The client refused a commit: wl makes it, with exactly what passed the checks. Run wl check --for ${slug} instead. When it passes, run wl build finish ${slug} and follow what it says. ${alone}`
+  if (kind === 'checked commit')
+    return `The client refused a commit: wl makes it, with exactly what passed the checks. These files already passed. Run wl build finish ${slug} instead and follow what it says. ${alone}`
   if (kind === 'reviewed app')
     return `The client refused to start the app: only plain wl commands run in this step. The checks already ran on this commit, with the app for the criteria that need it. Read the change instead, record each finding and finish the review. ${alone}`
   if (kind === 'review')

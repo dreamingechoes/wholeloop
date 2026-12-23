@@ -3,7 +3,7 @@ import { lstatSync, realpathSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import type { RunContext } from '../build/context.js'
-import { treeSnapshot } from '../build/tree.js'
+import { treeSnapshot, workingTree } from '../build/tree.js'
 import type { Io } from '../cli/io.js'
 import type { headlessTurn } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
@@ -16,6 +16,8 @@ import { feedbackBrief } from '../pr/status.js'
 import { runTurn } from '../shared/headless.js'
 import { processStart } from '../shared/processes.js'
 import type { ClientSession, NewEvent } from '../state/events.js'
+import { checkedTree } from '../state/project.js'
+import { findRun } from '../state/runs.js'
 import { appendEvent, readRun, readRunFile } from '../state/store.js'
 import { TEMPLATE_FILE } from '../templates/sections.js'
 import {
@@ -309,6 +311,7 @@ export async function takeTurn(
   const others = refused.filter(({ harmless }) => !harmless)
   const refusedChecks = looked.filter(({ harmless }) => harmless === 'check')
   const refusedStarts = looked.filter(({ harmless }) => harmless === 'app')
+  const refusedCommits = looked.filter(({ harmless }) => harmless === 'commit')
   const delivered = review
     ? Boolean(review.current()?.finished)
     : records.some(({ type }) => DELIVERED[step].includes(type))
@@ -316,7 +319,8 @@ export async function takeTurn(
   const serious = others.find(({ correction }) => !correction)
   // A model can also end its turn at a refused look, with nothing recorded to go on from, or at a
   // refused check or start of the app that it never replaced with the recorded check. After the checks
-  // it can want to see the app and end there too, unless they were its last step before the person.
+  // it can want to see the app or to commit by itself and end there too, unless they were its last
+  // step before the person.
   const checked = records.some(({ type }) => type === 'check.recorded')
   const waitsForResult = checked && run.approvals === 'spec-and-result' && !resultByPolicy
   const gaveUp =
@@ -328,16 +332,23 @@ export async function takeTurn(
         (step === 'build' &&
           !review &&
           ((refusedChecks.length > 0 && !checked) ||
-            (refusedStarts.length > 0 && !waitsForResult)))))
+            (refusedStarts.length + refusedCommits.length > 0 && !waitsForResult)))))
   const deciding =
     serious ??
     (delivered
       ? undefined
-      : (others[0] ?? (gaveUp ? (refusedChecks[0] ?? refusedStarts[0] ?? looked[0]) : undefined)))
+      : (others[0] ??
+        (gaveUp
+          ? (refusedCommits[0] ?? refusedChecks[0] ?? refusedStarts[0] ?? looked[0])
+          : undefined)))
   const denied = deciding?.command
   const corrects = (): Correction | undefined => {
     const building = step === 'build' && !review
     if (deciding?.harmless === 'app' && review) return 'reviewed app'
+    if (building && deciding?.harmless === 'commit') {
+      const last = findRun(store, root, run.slug)?.lastCheck
+      return last?.passed && checkedTree(last, workingTree(work)) ? 'checked commit' : 'commit'
+    }
     if (building && (deciding?.harmless === 'app' || deciding?.harmless === 'check'))
       return deciding.harmless
     if (deciding) return deciding.harmless ? 'command' : deciding.correction || undefined
@@ -364,6 +375,7 @@ export async function takeTurn(
             first: shortened(looked[0].command, 300),
             ...(refusedChecks.length ? { checks: refusedChecks.length } : {}),
             ...(refusedStarts.length ? { starts: refusedStarts.length } : {}),
+            ...(refusedCommits.length ? { commits: refusedCommits.length } : {}),
           },
         }
       : {}),

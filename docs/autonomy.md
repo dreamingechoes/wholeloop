@@ -72,14 +72,16 @@ happens next depends on what was refused:
 
 | Refused | What the run does |
 | --- | --- |
-| A look at the repository: `ls`, `find`, `tree`, `pwd`, `cat`, `head`, `tail`, `wc`, `grep`, `rg`, `echo`, or `git` with `status`, `log`, `diff`, `show`, `ls-files`, `ls-tree`, `rev-parse`, `blame`, `grep` or `branch --show-current`. Alone, chained with each other or chained with `wl` | The turn goes on, and the model reads the files with its own tools |
+| A look at the repository: `ls`, `find`, `tree`, `pwd`, `cat`, `head`, `tail`, `wc`, `grep`, `rg`, `echo`, or `git` with `status`, `log`, `diff`, `show`, `ls-files`, `ls-tree`, `rev-parse`, `blame`, `grep` or `branch --show-current`, or `command -v`, `which` or `type` with a name. Alone, chained with each other or chained with `wl` | The turn goes on, and the model reads the files with its own tools |
 | A project check: the exact text of a check that `wl check` runs, or of a command that a criterion of the approved spec names. Alone, or chained with looks and with `wl`, as in `npm test 2>&1 \| tail -20` | The turn goes on, and the model runs `wl check` |
 | A start of the app: the exact text of the `app-start` setting, with values for environment variables before it or without them, as in `PORT=3117 npm start`. Alone, or chained as a check can be | The turn goes on. `wl check` starts the app for the criteria that need it |
-| A fifth look, check or start in the same turn, or a look after which the model ends its turn with nothing recorded | One more turn, which repeats the instructions with the rule |
+| A commit of its own: `git add` or `git commit`, also with a message of several lines. Alone, or chained with each other and with the ones above | The turn goes on. Only `wl` commits, with what passed the checks |
+| A fifth look, check, start or commit in the same turn, or a look after which the model ends its turn with nothing recorded | One more turn, which repeats the instructions with the rule |
 | A project check in a build, after which the model ends its turn without having run `wl check` | One more turn, which names `wl check --for <slug>` |
 | A start of the app in a build, after which the model ends its turn without a commit | One more turn, which names `wl check --for <slug>` |
+| A commit in a build, after which the model ends its turn without a commit of `wl` | One more turn, which names `wl check --for <slug>`, or `wl build finish <slug>` when those files already passed |
 | Any other chain around a `wl` command, or a read of a file in the main checkout | One more turn, which repeats the instructions with the rule |
-| Anything else, such as `git push`, a command that only begins like a check, any other server, a start chained with `curl` or `kill`, an edit outside the allowed paths, or a look that writes to a file or runs something, as `git grep -O` does | The run stops for you |
+| Anything else, such as `git push`, `git reset`, a commit with `--amend` or `--no-verify`, a command that only begins like a check, any other server, a start chained with `curl` or `kill`, an edit outside the allowed paths, or a look that writes to a file or runs something, as `git grep -O` does | The run stops for you |
 
 A refused command never runs, and the client's permissions stay the same. Only `wl check` records a
 result. For npm, pnpm and yarn, `npm test` and `npm run test` are the same check. The extra turn is given

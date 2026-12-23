@@ -30,12 +30,14 @@ function looksIn(turns: NonNullable<RunState['headless']>['turns']) {
   if (!looks[0]) return {}
   const checks = looks.reduce((sum, { checks = 0 }) => sum + checks, 0)
   const starts = looks.reduce((sum, { starts = 0 }) => sum + starts, 0)
+  const commits = looks.reduce((sum, { commits = 0 }) => sum + commits, 0)
   return {
     looks: {
       count: looks.reduce((sum, { count }) => sum + count, 0),
       first: looks[0].first,
       ...(checks ? { checks } : {}),
       ...(starts ? { starts } : {}),
+      ...(commits ? { commits } : {}),
     },
   }
 }

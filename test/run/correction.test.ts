@@ -42,6 +42,8 @@ it.each([
   'tree -L 2; pwd',
   'wl policy show; echo ---; wl plan check tidy-titles; echo exit:$?',
   'wl check --for tidy-titles | tail -5',
+  'ls -a . .wholeloop; git log --oneline | head -5; git ls-files | head -100; command -v wl',
+  'which node npm; type wl 2>/dev/null',
 ])('lets a turn go on after %s', (command) => {
   expect(harmless(command)).toBe('look')
 })
@@ -100,6 +102,79 @@ it.each([
 ])('stops at %s', (command) => {
   expect(correctable(command)).toBe(false)
   expect(harmless(command)).toBeUndefined()
+})
+
+const HEREDOC = `git commit -q -F - <<'EOF'
+fix: collapse repeated spaces
+
+It's one space now; "tabs" stay && nothing else, see \`trim\`.
+
+Reviewed-by: Sam <sam@example.com>
+EOF`
+const SUBSTITUTED = `git commit -m "$(cat <<'EOF'
+fix: don't keep repeated spaces
+
+- one \`space\` | git push
+EOF
+)"`
+
+it.each([
+  'git add titles.js titles.test.js',
+  'git add -A && git commit -m "fix: collapse spaces"',
+  'git -C . commit -am "fix: collapse spaces"',
+  `git commit -m 'fix: collapse spaces' -m "Tabs stay; it's && as before <now>" -m "Refs #31"`,
+  'git commit -m "fix: \\"one\\" \\`space\\`" && git log --oneline -1',
+  // The words of a message are not options.
+  'git commit -m "docs: explain --amend and --no-verify -n"',
+  "git commit -m \"don't\" && git log --format='%h'",
+  'git add . && \\\n  git commit -m "fix: spaces"',
+  HEREDOC,
+  `git add titles.js && ${HEREDOC}\ngit log --oneline -1 && git status --short`,
+  HEREDOC.replace("<<'EOF'", "<<'EOF' && git status"),
+  SUBSTITUTED,
+  `git add -A && ${SUBSTITUTED} && git status`,
+  'wl check --for tidy-titles && git commit -m "fix: spaces"',
+])('lets a turn go on after the commit in %s', (command) => {
+  expect(harmless(command)).toBe('commit')
+  expect(correctable(command)).toBe(true)
+})
+
+it.each([
+  'git commit --amend --no-edit',
+  'git commit --am -m "fix: spaces"',
+  'git commit --no-verify -m "fix: spaces"',
+  'git commit -nm "fix: spaces"',
+  'git commit -an -m "fix: spaces"',
+  'git -c core.hooksPath=/dev/null commit -m "fix: spaces"',
+  'git add . && git commit -m "fix: spaces" && git push',
+  // An apostrophe in the message hides nothing that comes after it.
+  "git commit -m \"don't\" && git push && echo 'done'",
+  `${HEREDOC}\ngit push`,
+  `${SUBSTITUTED}; git reset --hard`,
+  'git commit -m "$(git push)"',
+  'git commit -m "$(cat notes.md)"',
+  'git commit -F - < notes.md',
+  HEREDOC.replace("'EOF'", 'EOF'),
+  "cat <<'EOF'\nfix: spaces\nEOF",
+  "sh <<'EOF'\ngit push\nEOF",
+  "git status <<'EOF'\nfix: spaces\nEOF",
+  'git add . > added.txt',
+  'git reset',
+  'git checkout -- titles.js',
+  'git stash',
+  'git commit-tree HEAD',
+  'command rm titles.js',
+  'command -v',
+  'type wl; git push',
+])('stops at %s, which does more than commit', (command) => {
+  expect(correctable(command)).toBe(false)
+  expect(harmless(command)).toBeUndefined()
+})
+
+it('names a commit first when one command asks for a check too', () => {
+  expect(harmless('npm test && git commit -am "fix: spaces"', { checks: ['npm test'] })).toBe(
+    'commit',
+  )
 })
 
 const projectChecks = ['npm run test', 'npm run lint && npm run types', 'node -e "check(1)"']

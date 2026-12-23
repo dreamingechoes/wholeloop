@@ -412,6 +412,8 @@ if (mode === 'refusal') {
   await hang('build')
   await wl('check', '--for', slug)
   if (run.approvals === 'spec-and-result') process.exit(0)
+  // A model can take its own commit for the last step, once the checks have passed.
+  if (mode === 'checked-once' && !corrected) process.exit(0)
   const told = await wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces')
   appendFileSync(env.WL_TEST_RUN_LOG, `Told: ${told}`)
 } else if (step === 'pull request') throw new Error('The pull request step needs no client.')

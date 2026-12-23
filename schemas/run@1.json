@@ -167,6 +167,9 @@
               },
               "starts": {
                 "type": "number"
+              },
+              "commits": {
+                "type": "number"
               }
             },
             "required": ["count", "first"],
