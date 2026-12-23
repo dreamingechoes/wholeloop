@@ -73,6 +73,8 @@ export const refusedLooks = object({
   checks: optional(number),
   /** Attempts to start the app, which wl check does for the criteria that need it. */
   starts: optional(number),
+  /** Attempts to commit, which only wl does. */
+  commits: optional(number),
 })
 export const headlessTurn = object({
   step: headlessStep,

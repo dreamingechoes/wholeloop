@@ -4,12 +4,19 @@ import type { Value } from '../contracts/schema.js'
 import { choiceName } from './choice.js'
 
 /** The turn went on after these, so they say what it cost and ask nothing of the person. */
-export function looksLine({ count, first, checks = 0, starts = 0 }: Value<typeof refusedLooks>) {
-  const looks = count - checks - starts
+export function looksLine({
+  count,
+  first,
+  checks = 0,
+  starts = 0,
+  commits = 0,
+}: Value<typeof refusedLooks>) {
+  const looks = count - checks - starts - commits
   const parts = [
     ...(looks ? [`${looks} refused ${looks === 1 ? 'look' : 'looks'} at the repository`] : []),
     ...(checks ? [`${checks} refused project ${checks === 1 ? 'check' : 'checks'}`] : []),
     ...(starts ? [`${starts} refused ${starts === 1 ? 'start' : 'starts'} of the app`] : []),
+    ...(commits ? [`${commits} refused ${commits === 1 ? 'commit' : 'commits'}`] : []),
   ]
   return `${parts.join(', ').replace(/, (?=[^,]*$)/, ' and ')}, first ${first}.`
 }
