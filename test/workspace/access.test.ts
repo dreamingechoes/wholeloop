@@ -186,9 +186,50 @@ describe('a headless turn', () => {
     expect(args[args.indexOf('--setting-sources') + 1]).toBe('')
     expect(args.join(' ')).not.toContain('--add-dir')
     expect(args[args.indexOf('--allowedTools') + 1]?.match(/(Edit|Write)\([^)]*\)/g)).toEqual([
-      `Edit(${work}/**)`,
-      `Write(${work}/**)`,
+      `Edit(/${work}/**)`,
     ])
+  })
+
+  // The client was tried with each of these forms: it refuses one slash, a link whose target is
+  // not allowed, and a bracket that is not escaped (#471).
+  const spec = '.wholeloop/work/trim-titles/spec.md'
+  const PLACES: [place: string, folder: string, linked: boolean][] = [
+    ['its own folder', 'trim-titles', false],
+    ['a folder with a space', 'my projects', false],
+    ['a folder reached through a link', 'trim-titles', true],
+  ]
+  const WRITES: [step: string, writes: string[], rules: string[]][] = [
+    ['a plan', [spec], [spec]],
+    ['a build of the whole repository', ['**'], ['**']],
+    ['a build limited to a folder', ['src', 'src/**'], ['src', 'src/**']],
+    [
+      'a build limited to a route',
+      ['app/(shop)/[slug]', 'app/(shop)/[slug]/**'],
+      ['app/(shop)/\\[slug\\]', 'app/(shop)/\\[slug\\]/**'],
+    ],
+    ['a build limited to an odd name', ['a*b?/**'], ['a\\*b\\?/**']],
+  ]
+  it.each(
+    PLACES.flatMap(([place, folder, linked]) =>
+      WRITES.map(([step, writes, rules]) => ({ place, folder, linked, step, writes, rules })),
+    ),
+  )('allows $step in $place, and nothing else', ({ folder, linked, writes, rules }) => {
+    const base = tempDir()
+    const real = join(base, folder)
+    mkdirSync(real)
+    const cwd = linked ? join(base, 'link') : real
+    if (linked) symlinkSync(real, cwd, 'dir')
+    const args =
+      ADAPTERS.claude?.headless.start({
+        prompt: 'Go.',
+        cwd,
+        writes: writes.map((path) => join(cwd, path)),
+      }).args ?? []
+    const allowed = args[args.indexOf('--allowedTools') + 1]?.split(',') ?? []
+    const places = linked ? [cwd, real] : [real]
+    expect(allowed.slice(1).sort()).toEqual(
+      rules.flatMap((rule) => places.map((at) => `Edit(/${at}/${rule})`)).sort(),
+    )
   })
 
   it('empties the person’s writable roots in Codex', () => {

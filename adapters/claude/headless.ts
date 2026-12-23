@@ -1,9 +1,28 @@
 // A printed turn retains the session that recorded its commands and any permission refusals.
+import { existsSync, realpathSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import type { HeadlessClient, HeadlessTrace } from '../../src/install/adapter.js'
 import { fileCommands, message, object, records, refusedCommand, string } from '../headless.js'
 
+/**
+ * One slash anchors a rule at the settings, so an absolute path takes two. The rest is a pattern:
+ * the brackets of a route folder are part of its name, and only a final /** is ours.
+ */
+const rule = (tool: string, path: string) =>
+  `${tool}(/${path.replace(/[\\*?[\]]/g, '\\$&').replace(/\/\\\*\\\*$/, '/**')})`
+
+/**
+ * An allow rule needs both the path as asked and the file it leads to. Only the checkout is
+ * resolved: following a link inside it would open a folder that the policy never named.
+ */
+function bothEnds(path: string, cwd: string | undefined): string[] {
+  const inside = cwd && relative(cwd, path)
+  if (!cwd || inside === undefined || inside.startsWith('..') || !existsSync(cwd)) return [path]
+  return [...new Set([path, join(realpathSync(cwd), inside)])]
+}
+
 export const headless: HeadlessClient = {
-  start({ prompt, session, model, writes, skills = [], readDirs = [] }) {
+  start({ prompt, session, model, writes, skills = [], readDirs = [], cwd }) {
     return {
       args: [
         '-p',
@@ -28,9 +47,9 @@ export const headless: HeadlessClient = {
               [
                 'Bash(wl:*)',
                 ...skills.map((name) => `Skill(${name})`),
-                // Read patterns need a double leading slash for absolute paths.
-                ...readDirs.map((path) => `Read(/${path}/**)`),
-                ...writes.flatMap((path) => [`Edit(${path})`, `Write(${path})`]),
+                ...readDirs.map((path) => rule('Read', `${path}/**`)),
+                // Edit covers every tool that changes a file; the client ignores Write(<path>).
+                ...writes.flatMap((path) => bothEnds(path, cwd)).map((path) => rule('Edit', path)),
               ].join(','),
             ]
           : []),
