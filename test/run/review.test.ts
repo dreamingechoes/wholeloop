@@ -25,6 +25,11 @@ it('opens the draft after one clear review, in a conversation of its own', async
   expect(result.models).toContainEqual(
     expect.objectContaining({ model: 'fixture/reader', review: true, turns: 1, tokens: 4 }),
   )
+  const spent = result.turns.reduce(
+    (sum: number, { tokens }: { tokens: number }) => sum + tokens,
+    0,
+  )
+  expect((await f.invoke(['policy', 'show'])).result.usage.tokens).toBe(spent)
   const cost = await f.invoke(['cost', slug])
   expect(cost.result.models).toEqual(result.models)
   // It read the approved spec and the pinned change, and could only read and record.

@@ -72,12 +72,14 @@ it('reviews each build with a third model, and shows it in the report', async ()
   const note = 'A tab is not a space here.'
   const finding = { file: 'titles.js', line: 1, note }
   f.env.WL_TEST_RUN_REVIEW = JSON.stringify([[finding], [finding]])
+  f.env.WL_TEST_RUN_REVIEW_OF = QUEUE[0].title
   const { items, total } = await factory(f)
   expect(items.map(({ endpoint }: { endpoint: string }) => endpoint)).toEqual(['draft', 'draft'])
-  for (const item of items)
-    expect(item.review, JSON.stringify(item)).toMatchObject({ reviews: 2, open: [finding] })
+  const reviewOf = (id: string) => items.find((item: { id: string }) => item.id === id).review
+  expect(reviewOf('31')).toMatchObject({ reviews: 2, open: [finding] })
+  expect(reviewOf('32')).toEqual({ reviews: 1, open: [], answers: [] })
   expect(total.models).toContainEqual(
-    expect.objectContaining({ model: 'reader', review: true, turns: 4 }),
+    expect.objectContaining({ model: 'reader', review: true, turns: 3 }),
   )
   const report = await f.scripted('factory', 'report')
   expect(report).toContain('Model reviews: 2, with 1 open finding. They are advice')

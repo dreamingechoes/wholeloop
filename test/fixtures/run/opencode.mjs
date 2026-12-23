@@ -215,7 +215,10 @@ if (step === 'review') {
   }
   if (env.WL_TEST_RUN_REVIEW_IDLE && !(corrected && env.WL_TEST_RUN_REVIEW_IDLE === 'once'))
     process.exit(0)
-  for (const { file, line, note } of JSON.parse(env.WL_TEST_RUN_REVIEW ?? '[]')[round - 1] ?? [])
+  const rounds = description.includes(env.WL_TEST_RUN_REVIEW_OF ?? '')
+    ? JSON.parse(env.WL_TEST_RUN_REVIEW ?? '[]')
+    : []
+  for (const { file, line, note } of rounds[round - 1] ?? [])
     call('review', 'finding', id, '--file', file, '--line', String(line), '--note', note)
   call('review', 'finish', id)
   process.exit(0)
