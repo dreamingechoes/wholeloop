@@ -128,6 +128,11 @@ export function commitSources(root: string): RepositoryRule[] {
 }
 
 export function templates(root: string) {
+  // The team's own setting is the only thing that replaces what the code host reads (#468).
+  const chosen = localConfig(root, readSharedConfig)?.['pr-template']
+  if (chosen === 'built-in') return []
+  if (typeof chosen === 'string' && chosen && chosen !== 'detect')
+    return found(root, 'template', [chosen])
   const host = hostFor(mainRoot(root) ?? root, {})
   return found(root, 'template', host.templateFiles(root))
 }

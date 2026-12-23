@@ -59,6 +59,8 @@ import {
   registerRepo,
   writeRunFile,
 } from '../state/store.js'
+import { planTemplate } from '../templates/choice.js'
+import { TEMPLATE_FILE } from '../templates/sections.js'
 import { approvalHash, requireRequestedPlan } from './approval.js'
 import {
   budgetOf,
@@ -225,6 +227,7 @@ export async function startPlan(
     values.lesson === undefined
       ? null
       : currentLesson(withLessonFiles(root, io.env, lessons), values.lesson)
+  const template = planTemplate(root, io.env, 'spec')
   // Only the folder is reserved: the agent writes the spec in one go from the template in the
   // skill, because a client must read an existing file before replacing it, which costs a call.
   openWorkFolder(root, slug)
@@ -250,6 +253,7 @@ export async function startPlan(
     ...(fromRun ? { from: { run: fromRun.id, slug: fromRun.slug } } : {}),
     budget,
   })
+  const templateFile = keepTemplate(store, run, dirname(file), template)
   // Keep the approved slice's selected measurement names so later readings know its scope.
   if (slice?.slice.covers?.metrics.length)
     writeRunFile(store, run, 'metric-coverage', slice.slice.covers.metrics.join('\n'))
@@ -304,6 +308,7 @@ export async function startPlan(
       issue,
       branch,
       spec: file,
+      ...(templateFile ? { template: templateFile } : {}),
       checks,
       guidance,
       ...rulesPayload(rules),
@@ -334,6 +339,7 @@ export async function startPlan(
   io.out(
     [
       `Spec: ${shownPath(io.cwd, file)}`,
+      ...(templateFile ? [`Template: ${shownPath(io.cwd, templateFile)}`] : []),
       ...(slice ? [sliceLine(slice.position)] : []),
       `Branch: ${branch}`,
       checks.length
@@ -400,6 +406,18 @@ export async function startPlan(
     ].join('\n'),
   )
   return EXIT.ok
+}
+
+/**
+ * The template next to the plan, where any client may read it, and in the record, which is what a
+ * check reads: an edit of the original, or of this copy, never changes what the plan answers.
+ */
+function keepTemplate(store: string, run: string, folder: string, text: string | null) {
+  if (text === null) return null
+  const file = join(folder, TEMPLATE_FILE)
+  writeFileSync(file, text)
+  writeRunFile(store, run, TEMPLATE_FILE, text)
+  return file
 }
 
 /** Work has a folder that shows its name is taken. A scope has none, so its run is asked for. */
@@ -638,7 +656,8 @@ function startInitiative(
       )
     }
   }
-  const draft = prdDraft(slug, goal, imported, framed, brief)
+  const template = planTemplate(root, io.env, 'prd')
+  const draft = prdDraft(slug, goal, imported, framed, brief, template)
   const spec = parseSpec(draft.text)
   openWorkFolder(root, slug)
   noticeAccess(io, root)
@@ -656,6 +675,7 @@ function startInitiative(
     ...(origin ? { from: { run: origin.id, slug: origin.slug } } : {}),
     budget,
   })
+  const templateFile = keepTemplate(store, run, dirname(file), template)
   // An import with every heading is already a document the person can review in plan check.
   writeRunFile(
     store,
@@ -687,6 +707,7 @@ function startInitiative(
       kind: 'initiative',
       issue,
       initiative: file,
+      ...(templateFile ? { template: templateFile } : {}),
       guidance,
       ...rulesPayload(rules),
       ...(handoffs.length ? { handoffs } : {}),
@@ -702,6 +723,7 @@ function startInitiative(
   io.out(
     [
       `Initiative: ${shownPath(io.cwd, file)}`,
+      ...(templateFile ? [`Template: ${shownPath(io.cwd, templateFile)}`] : []),
       ...(draft.missing?.length ? [`PRD sections to complete: ${draft.missing.join(', ')}`] : []),
       ...(site ? [`Site: ${site}`] : []),
       ...rulesLines(rules),

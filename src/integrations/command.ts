@@ -19,6 +19,7 @@ import { adapterContext } from '../install/context.js'
 import { repoRoot } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { readUserConfig, writeUserConfig } from '../state/store.js'
+import { detectedLine, detectTemplates } from '../templates/choice.js'
 import { type Binding, bindingsIn, resolveBindings, withBinding } from './bindings.js'
 import { detectRecipes, proposalLine, recipeFor, recipeSourceLine } from './recipes.js'
 
@@ -98,11 +99,13 @@ export function detectRecipeCommand(args: string[], io: Io): number {
     declared = appSettings(readConfig(root)) !== null
   } catch {}
   const appStart = declared ? null : detectAppStart(root)
+  const documents = detectTemplates(root, io.env)
   if (values.json)
     printJson(io, 'wholeloop/config-detect@1', {
       ...detected,
       testPaths,
       ...(appStart ? { appStart } : {}),
+      ...(documents.length ? { templates: documents } : {}),
     })
   else
     io.out(
@@ -121,6 +124,7 @@ export function detectRecipeCommand(args: string[], io: Io): number {
               `App: ${appStart}. If it serves the app on $PORT, use wl config set app-start "${appStart}" to check criteria against the running change.`,
             ]
           : []),
+        ...documents.map(detectedLine),
         ...(detected.proposals.length
           ? detected.proposals.map(proposalLine)
           : ['No recipe matches an unbound point.']),

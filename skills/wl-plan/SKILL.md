@@ -33,7 +33,7 @@ When `wl` refuses, show its message and `Next:` line and follow it or ask. Never
 3. Ask questions only when an answer would change the spec: at most three, in one plain message. A question cancelled, timed out or answered empty is not an answer: stop and wait. After the answers, run `wl plan check <slug>`, write the spec at once, then run the check again so it measures the write. Read nothing more unless a criterion needs it.
 
 4. Create the spec at the printed path in one write, with these sections, plus `## Differences
-   from the issue` when the guide calls for it. Drop `## Success` only where the guide allows:
+   from the issue` when the guide calls for it. Drop `## Success` only where the guide allows. When `wl` prints `Template:`, read that file, keep the front matter below and write its sections in its order instead, following its comments without copying them; answer the ones it adds, or write `N/A — <reason>`:
    Use `Site:` for Success commands when set. Name manual checks so the person can record them with `wl confirm`. Name metric targets such as `up 20%`; if a point is unbound, show the person any match from `wl config detect`.
 
    ```markdown

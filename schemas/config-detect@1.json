@@ -108,6 +108,25 @@
     },
     "appStart": {
       "type": "string"
+    },
+    "templates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "document": {
+            "enum": ["spec", "prd"]
+          },
+          "file": {
+            "type": "string"
+          },
+          "problem": {
+            "type": "string"
+          }
+        },
+        "required": ["document", "file"],
+        "additionalProperties": false
+      }
     }
   },
   "required": ["schema", "mcp", "cli", "dependencies", "proposals"],

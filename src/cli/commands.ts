@@ -28,6 +28,7 @@ import { rulesCommand } from '../rules/command.js'
 import { runCommand } from '../run/command.js'
 import { nextCommand } from '../state/next.js'
 import { statusCommand } from '../state/status.js'
+import { templateCommand } from '../templates/command.js'
 import type { Io } from './io.js'
 
 export interface Command {
@@ -68,5 +69,6 @@ export const COMMANDS: Record<string, Command> = {
   rules: rulesCommand,
   run: runCommand,
   status: statusCommand,
+  template: templateCommand,
   uninstall: uninstallCommand,
 }

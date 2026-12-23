@@ -187,6 +187,15 @@ const clientSetting = (use: string) => ({
   parse: (value: string): Parsed =>
     /^[a-z][a-z0-9-]*$/.test(value) ? { value } : { problem: 'Name a client by its id.' },
 })
+/** Only the form is judged here: wl config set reads the file, which needs a repository (#468). */
+const templateSetting = (use: string, fallback: 'built-in' | 'detect') => ({
+  default: fallback,
+  help: `${fallback === 'detect' ? 'detect, ' : ''}built-in, or the path of the Markdown file that ${use} follow`,
+  parse: (value: string): Parsed =>
+    value.trim()
+      ? { value: value.trim() }
+      : { problem: `Give the path of a Markdown file, or ${fallback}.` },
+})
 const modelSetting = (use: string) => ({
   default: '',
   help: `the model to use for ${use}`,
@@ -208,6 +217,9 @@ export const RUN_SETTINGS: readonly string[] = [
   'review-model',
   'verify-research',
   'workspace',
+  'spec-template',
+  'prd-template',
+  'pr-template',
 ]
 
 /**
@@ -342,6 +354,9 @@ export const SETTINGS = {
         ? { value }
         : { problem: `workspace must be one of ${WORKSPACES.join(', ')}.` },
   },
+  'spec-template': templateSetting('specs', 'built-in'),
+  'prd-template': templateSetting('PRDs', 'built-in'),
+  'pr-template': templateSetting('pull requests', 'detect'),
   setup: {
     default: 'detect',
     help: 'detect, none, or the command that installs what the checks need in a new worktree',

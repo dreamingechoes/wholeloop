@@ -166,6 +166,7 @@ const planStart = {
   ...run,
   rules: optional(array(repositoryRule)),
   handoffs: optional(array(skillHandoff)),
+  template: optional(string),
   site: optional(string),
   app: optional(object({ start: string, ready: strings })),
   from: optional(union(frameOrigin, briefOrigin)),
@@ -373,6 +374,9 @@ export const outputSchemas = {
     recipeCatalog: optional(array(recipeSource)),
     testPaths: optional(strings),
     appStart: optional(string),
+    templates: optional(
+      array(object({ document: oneOf('spec', 'prd'), file: string, problem: optional(string) })),
+    ),
   }),
   'wholeloop/confirm@1': object({ ...run, confirmation: personCheck }),
   'wholeloop/cost@1': union(
@@ -745,6 +749,7 @@ export const outputSchemas = {
       beforeChange: optional(success),
       metrics: optional(array(metricReport)),
       toolMetrics: optional(array(toolMetricReport)),
+      templateProblem: optional(string),
     }),
     object({
       host: optional(oneOf('github', 'gitlab')),
@@ -759,6 +764,7 @@ export const outputSchemas = {
       beforeChange: optional(success),
       metrics: optional(array(metricReport)),
       toolMetrics: optional(array(toolMetricReport)),
+      templateProblem: optional(string),
     }),
   ),
   'wholeloop/prepare@1': object({ ...run, handoff: skillHandoff, prepared: optional(preparation) }),
@@ -1029,6 +1035,12 @@ export const outputSchemas = {
     runs: number,
     repaired: strings,
     failed: strings,
+  }),
+  'wholeloop/template@1': object({
+    document: oneOf('spec', 'prd', 'pull-request'),
+    source: oneOf('shared', 'repository', 'project', 'user', 'built-in'),
+    file: optional(string),
+    text: string,
   }),
   'wholeloop/uninstall@1': object({
     removed: optional(strings),

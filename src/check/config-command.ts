@@ -35,6 +35,7 @@ import { fallbackClient } from '../run/clients.js'
 import { repoRoot, validBranchName } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { readUserConfig, writeUserConfig } from '../state/store.js'
+import { templateDocument, templateSetting } from '../templates/choice.js'
 import { requireCheckout, requireRoot } from './command.js'
 import {
   CONFIG_PATH,
@@ -337,7 +338,14 @@ async function set(args: string[], io: Io): Promise<number> {
   const store = storeRoot(io.env)
   const target = configTarget(root, values.shared, key)
   const layer = values.user ? readUserConfig(store) : readTarget(root, target)
-  const result = withSetting(layer, key, value)
+  const document = templateDocument(key)
+  const result = withSetting(
+    layer,
+    key,
+    document && value.trim()
+      ? templateSetting(root, io.cwd, document, value.trim(), values.user ? 'user' : target)
+      : value,
+  )
   if ('problem' in result)
     throw new CliError(
       result.problem,

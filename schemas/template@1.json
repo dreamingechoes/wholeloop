@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/template@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/template@1"
+    },
+    "document": {
+      "enum": ["spec", "prd", "pull-request"]
+    },
+    "source": {
+      "enum": ["shared", "repository", "project", "user", "built-in"]
+    },
+    "file": {
+      "type": "string"
+    },
+    "text": {
+      "type": "string"
+    }
+  },
+  "required": ["schema", "document", "source", "text"],
+  "additionalProperties": false
+}

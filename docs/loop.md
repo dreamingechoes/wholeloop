@@ -538,6 +538,46 @@ from it: the issue's criteria and wording stay, and any change is listed under
 `## Differences from the issue`, which the pull request repeats.
 
 
+### Your own templates
+
+A spec, a PRD and a pull request each have a built-in shape. To use your team's, or your own,
+choose a Markdown file for it:
+
+```text
+wl config set spec-template docs/templates/spec.md --shared
+wl config set prd-template docs/templates/prd.md
+wl config set pr-template ~/templates/pull-request.md --user
+```
+
+They follow [the order of every setting](#who-a-setting-applies-to), with one difference: the
+template that the code host reads, such as `.github/pull_request_template.md`, wins over a personal
+`pr-template`. Only a shared one can choose another file. To share a template, commit it together
+with `.wholeloop/config.json`; a shared setting accepts only files of the repository. The value
+`built-in` goes back to the built-in shape.
+
+`wl template spec` prints the template in force and who chose it, and works for `prd` and
+`pull-request` too. With `--default` it prints the built-in one, ready to save and edit.
+`wl config detect` proposes files whose name says that they are a spec or PRD template, and
+never applies them. `wl doctor` names a chosen template that cannot be used.
+
+A template can add sections, put them in another order and explain each one in an HTML comment on
+lines of its own. The comments guide whoever writes the document and do not count as content. It
+has to keep the sections that `wl` reads, with their names: Goal, Acceptance criteria and Checks
+in a spec, and Problem, Goal, Acceptance and Slices in a PRD. `wl config set` refuses one without
+them. Every section it adds needs an answer, or `N/A — <reason>`, before `wl plan approve`
+accepts the plan.
+
+`wl plan start` copies the template next to the spec and prints `Template: <path>`. That copy is
+the one the plan answers to, so a later edit of the original changes only the plans that start
+after it. A PRD skeleton has the sections of the template, and an imported PRD keeps its own and
+gains the ones it lacks. An open pull request also keeps the shape it was opened with, and a
+recorded result without a section of its own stays under **wholeloop**.
+
+When a template is missing or lost a section that `wl` reads, `wl plan start` stops before
+creating anything. `wl pr` goes on with the built-in shape and says so, because the work is
+already done.
+
+
 ## Repository rules
 
 `wl rules` lists guidance, contribution guides, pull request templates, commit conventions and
@@ -943,6 +983,8 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `prd-budget` | `25000` | The output tokens an initiative may spend on its PRD, measured by `wl plan check` |
 | `worktrees` | `on` | Whether a new build runs in its own worktree, leaving your checkout untouched. `off` builds on your checkout, switching it to the build's branch, and keeps the working files in the repository |
 | `workspace` | `user` | Where [working files and build worktrees](#where-everything-lives) go: `user` is your own folder, `repository` is `.wholeloop/` in the repository. It can also be a personal setting, with `--user` |
+| `spec-template`, `prd-template` | `built-in` | The Markdown file whose [sections a spec or a PRD follows](#your-own-templates). They can also be personal settings, with `--user` |
+| `pr-template` | `detect` | The Markdown file that a pull request description follows. `detect` uses the one the code host reads, or the built-in shape without one. It can also be a personal setting, with `--user` |
 | `setup` | `detect` | The command that installs what the checks need in a new worktree. `detect` uses the lockfile's, `none` runs nothing |
 | `format` | `detect` | The command `wl check --for` runs before the checks, so a commit hook has nothing left to reformat: `detect` uses the package `format` script, `none` runs nothing. It lists the files it changed; `wl doctor` shows it |
 | `worktree-links` | `none` | Ignored files to link, never copy, into a new worktree, such as `.env`, separated by spaces. Only paths git ignores are linked |
