@@ -42,6 +42,9 @@ export default defineConfig({
       CLAUDE_CODE_SESSION_ID: '',
       CODEX_THREAD_ID: '',
       OPENCODE_SESSION_ID: '',
+      // Most cases read the specs and checkouts of the repository layout. The ones for the person's
+      // folder choose it themselves, and none of them may reach the real one (#463).
+      WHOLELOOP_WORKSPACE: 'repository',
       // The last read for a deployment waits up to 20 seconds in real use (#285); tests that
       // exercise it set their own.
       WHOLELOOP_LAST_READ_MS: '0',

@@ -1,7 +1,7 @@
 // Resolve the person's grant and budget from the repository's recorded work (#338).
 import { homedir } from 'node:os'
 import { normalize, sep } from 'node:path'
-import { readConfig } from '../check/config.js'
+import { CONFIG_PATH, configSource, PROJECT_CONFIG, readConfig } from '../check/config.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { type policyDecision, policyGrant, type policyPoint } from '../contracts/policy.js'
@@ -243,7 +243,7 @@ export function restrictions(root: string, env: NodeJS.ProcessEnv) {
   const file = readConfig(root)?.policyForbid
   if (file !== undefined)
     documents.push({
-      file: '.wholeloop/config.json',
+      file: configSource(root, 'policyForbid'),
       paths: Array.isArray(file)
         ? file.map((part) => (typeof part === 'string' ? (relativePolicyPath(part) ?? '.') : '.'))
         : ['.'],
@@ -294,7 +294,7 @@ export function policyReach(policy: Policy, root: string, env: NodeJS.ProcessEnv
       return {
         point,
         delegated: false,
-        detail: `${rule.file} sets approvals to ${rule.value}. To delegate it, ${rule.file === '.wholeloop/config.json' ? 'run wl config set approvals none' : `change the rule in ${rule.file}`}, or remove the point.`,
+        detail: `${rule.file} sets approvals to ${rule.value}. To delegate it, ${[CONFIG_PATH, PROJECT_CONFIG].includes(rule.file) ? 'run wl config set approvals none' : `change the rule in ${rule.file}`}, or remove the point.`,
       }
     if (endpoint < minimum[point])
       return { point, delegated: false, detail: `The grant ends at ${policy.until}.` }

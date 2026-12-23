@@ -11,6 +11,7 @@ import {
   runProjectCommand,
 } from '../integrations/project-runner.js'
 import { type CriterionCheck, criterionLines, parseCriterion } from '../plan/criteria.js'
+import { locateScripts } from '../plan/scripts.js'
 import { parseSpec } from '../plan/spec.js'
 import { withFailureOutput } from '../shared/evidence.js'
 import { runCommand } from '../shared/process.js'
@@ -155,7 +156,7 @@ export async function runAppCommand(
   url: string,
   options: Pick<VerifyOptions, 'cwd' | 'env' | 'timeoutMs'>,
 ): Promise<{ status: CriterionStatus; evidence: string; exitCode: number | null }> {
-  const result = await runCommand(command, {
+  const result = await runCommand(locateScripts(command, options.cwd), {
     cwd: options.cwd,
     env: { ...commandEnv(options.env), WHOLELOOP_APP_URL: url },
     timeoutMs: options.timeoutMs,
@@ -229,7 +230,7 @@ async function verifyCommand(
       evidence: `command ${quoted(command)} is the check ${check.name}, which passed in this attempt`,
     }
   const result = await runProjectCommand(
-    command,
+    locateScripts(command, options.cwd),
     {
       cwd: options.cwd,
       env: commandEnv(options.env),

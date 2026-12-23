@@ -1,9 +1,10 @@
 // A deterministic initial draft isolates review and a real native follow-up from the plan smoke.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import type { JsonOutput } from '../../src/contracts/output.js'
 import { modelLine } from '../../src/cost/models.js'
 import { specPath } from '../../src/plan/workspace.js'
+import { withLocationEnv } from '../../src/state/location.js'
 import { configureFactory, modelArgs, QUEUE, type StepModels } from './factory.js'
 import { SmokeStop } from './initiative.js'
 import type { Fixture, Step } from './run.js'
@@ -29,7 +30,7 @@ export async function reviewSmoke(
     'Normalize task titles',
   )
   writeFileSync(
-    specPath(fixture.project, REVIEW_SLUG),
+    withLocationEnv(fixture.env, () => specPath(fixture.project, REVIEW_SLUG)),
     `# Normalize task titles
 
 ## Goal
@@ -48,7 +49,7 @@ node --test
   await fixture.scripted('build', 'start', REVIEW_SLUG)
   const started = fixture.status(REVIEW_SLUG)
   if (!started?.worktree) throw new SmokeStop('Review: expected a build worktree.')
-  const checkout = join(fixture.project, started.worktree)
+  const checkout = resolve(fixture.project, started.worktree)
   writeFileSync(
     join(checkout, 'titles.js'),
     "module.exports = (value) => value.trim().replace(/ +/g, ' ')\n",

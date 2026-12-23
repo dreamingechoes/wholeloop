@@ -16,10 +16,12 @@ import { prepareCommand } from '../integrations/repository-skill.js'
 import { learnCommand } from '../learn/command.js'
 import { lessonsCommand } from '../learn/lessons-command.js'
 import { logCommand } from '../log/command.js'
+import { openCommand } from '../open/command.js'
 import { planCommand } from '../plan/command.js'
 import { policyCommand } from '../policy/command.js'
 import { prCommand } from '../pr/command.js'
 import { releaseCommand } from '../release/command.js'
+import { repoCommand } from '../repo/command.js'
 import { reviewCommand } from '../review/command.js'
 import { rolloutCommand } from '../rollout/command.js'
 import { rulesCommand } from '../rules/command.js'
@@ -54,11 +56,13 @@ export const COMMANDS: Record<string, Command> = {
   lessons: lessonsCommand,
   log: logCommand,
   next: nextCommand,
+  open: openCommand,
   plan: planCommand,
   policy: policyCommand,
   prepare: prepareCommand,
   pr: prCommand,
   release: releaseCommand,
+  repo: repoCommand,
   review: reviewCommand,
   rollout: rolloutCommand,
   rules: rulesCommand,

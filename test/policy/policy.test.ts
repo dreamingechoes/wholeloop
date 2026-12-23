@@ -1,9 +1,9 @@
 // Real work and an isolated store show which decisions a grant can take without the person.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { delimiter, dirname, join } from 'node:path'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { delimiter, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
-import { specPath, workDir } from '../../src/plan/workspace.js'
+import { openWorkFolder, specPath } from '../../src/plan/workspace.js'
 import { budgetProblem } from '../../src/policy/policy.js'
 import { appendEvent, newRunId } from '../../src/state/store.js'
 import { committedBuild, SLUG } from '../helpers/flow.js'
@@ -54,8 +54,7 @@ function fixture(extra: Record<string, string> = {}) {
         : {}),
     })
     const file = specPath(repo, slug)
-    workDir(repo)
-    mkdirSync(dirname(file), { recursive: true })
+    openWorkFolder(repo, slug)
     writeFileSync(file, spec)
     return file
   }

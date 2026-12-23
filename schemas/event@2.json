@@ -1327,6 +1327,22 @@
           },
           "required": ["command", "seconds"],
           "additionalProperties": false
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "command": {
+                "type": "string"
+              }
+            },
+            "required": ["name", "command"],
+            "additionalProperties": false
+          }
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "branch", "base", "limit"],
@@ -1465,6 +1481,12 @@
         },
         "sensitivityProblem": {
           "type": "string"
+        },
+        "checksChanged": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "attempt", "passed", "tree", "checks"],

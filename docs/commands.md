@@ -35,10 +35,11 @@ wl check [--list] [--bail] [--timeout <seconds>] [--json] [--for <slug>]
 
 ## wl clean
 
-Remove the local worktree and branch of a merged or dropped build
+Remove the local worktree and branch of a merged or dropped build, or old work folders
 
 ```text
 wl clean <slug> [--discard] [--json]
+wl clean [--old-folders] [--json]
 ```
 
 ## wl config
@@ -46,13 +47,14 @@ wl clean <slug> [--discard] [--json]
 Declare the checks and set the preferences for this repository
 
 ```text
-wl config add-check <name> "<command>" [--replace] [--json]
-wl config set <approvals|branch|verify|limit|research-budget|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|run-review|review-client|review-model|verify-research|worktrees|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user] [--json]
+wl config add-check <name> "<command>" [--replace] [--shared] [--json]
+wl config set <approvals|branch|verify|limit|research-budget|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|run-review|review-client|review-model|verify-research|worktrees|workspace|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user | --shared] [--json]
 wl config set client.<id> <path> [--json]
 wl config show [--json]
+wl config personal [--json]
 wl config copy-checks [--for <slug>] [--json]
-wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--change "<template>"] [--user] [--json]
-wl config apply <recipe> [--user] [--json]
+wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--change "<template>"] [--user | --shared] [--json]
+wl config apply <recipe> [--user | --shared] [--json]
 wl config detect [--json]
 ```
 
@@ -163,6 +165,14 @@ Say what to do next in this repository, and the command for it
 wl next [--json]
 ```
 
+## wl open
+
+Show or open the folder and the build checkout of a piece of work
+
+```text
+wl open <slug> [--editor] [--json]
+```
+
 ## wl plan
 
 Start a spec for an idea, check what planning spent, or approve it
@@ -209,6 +219,14 @@ Record that a build was merged, and write its release notes
 
 ```text
 wl release <slug> [--json]
+```
+
+## wl repo
+
+Link the recorded work of a repository again after moving it
+
+```text
+wl repo moved <old-path> [--json]
 ```
 
 ## wl review

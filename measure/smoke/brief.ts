@@ -3,6 +3,7 @@
 import { cpSync, mkdirSync } from 'node:fs'
 import type { JsonOutput } from '../../src/contracts/output.js'
 import { briefPath } from '../../src/plan/workspace.js'
+import { withLocationEnv } from '../../src/state/location.js'
 import { modelArgs } from './factory.js'
 import { prepareFixture } from './fixture.js'
 import type { SmokeClient } from './run.js'
@@ -29,7 +30,8 @@ export async function seededBrief(
   await modelArgs(fixture, client, undefined, models)
   const question = 'Can the task server hold the tasks of a whole team?'
   await fixture.scripted('discover', 'start', SLUG, question)
-  cpSync('measure/brief/brief.md', briefPath(fixture.project, SLUG))
+  const brief = withLocationEnv(fixture.env, () => briefPath(fixture.project, SLUG))
+  cpSync('measure/brief/brief.md', brief)
   await fixture.scripted('discover', 'finish', SLUG)
   const { output } = await fixture.command(['discover', 'verify', SLUG, '--json'])
   return JSON.parse(output) as CheckedBrief

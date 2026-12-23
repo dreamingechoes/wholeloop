@@ -1,7 +1,6 @@
 // Rehearsing the approved spec records evidence alongside the build and leaves learn for release.
 
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import { formatCriteria } from '../build/criteria.js'
 import { previewHeader, readConfig, siteOrigin } from '../check/config.js'
 import { CliError, EXIT } from '../cli/errors.js'
@@ -9,6 +8,7 @@ import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { hostFor } from '../hosts/index.js'
 import { metricLines, metricOutput, readMetrics } from '../metrics/read.js'
+import { checkoutPath } from '../plan/workspace.js'
 import type { MetricReport, RehearsalGap } from '../state/events.js'
 import type { RunState } from '../state/project.js'
 import { REHEARSAL_GAPS } from '../state/status.js'
@@ -87,7 +87,7 @@ export async function rehearseSuccess(
       EXIT.refused,
       `open or update it with wl pr ${run.slug}, then rehearse again.`,
     )
-  const cwd = run.worktree ? join(root, run.worktree) : root
+  const cwd = run.worktree ? checkoutPath(root, run.worktree) : root
   if (!existsSync(cwd))
     throw new CliError(
       'The build worktree is missing.',

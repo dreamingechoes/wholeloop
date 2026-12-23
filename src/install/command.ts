@@ -1,16 +1,20 @@
 // wl install | uninstall <client> and wl doctor (#12, #16). Installation is two terminal steps:
-// npm install -g wholeloop, then wl install <client>. Client settings are never written.
+// npm install -g wholeloop, then wl install <client>. The one thing written in a client's settings
+// is the access to the person's own folder; a rule that lets commands run is only printed (#463).
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import { clientModules } from '../../adapters/registry.js'
 import {
   appSettings,
+  CONFIG_PATH,
   previewHeader,
   RepositoryClientDeclaration,
   readConfig,
+  unsharedConfig,
 } from '../check/config.js'
 import { formatCommand } from '../check/detect.js'
+import { oldFolders } from '../clean/old-folders.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
@@ -42,14 +46,21 @@ import { checksResearch, currentChoices, reviewsOn } from '../run/clients.js'
 import { repoRoot } from '../shared/git.js'
 import { findOnPath } from '../shared/path-command.js'
 import { leftoverLine, leftoverWorktrees } from '../state/leftover-worktrees.js'
-import { storeRoot } from '../state/location.js'
+import { projectsRoot, storeRoot } from '../state/location.js'
 import { listRuns } from '../state/runs.js'
 import { type InvalidEvent, invalidEventLine } from '../state/store.js'
 import { VERSION } from '../version.js'
+import {
+  type AccessResult,
+  allowedIn,
+  allowFolder,
+  usesOwnFolder,
+  withdrawFolder,
+} from './access.js'
 import type { AdapterContext, ClientAdapter, Scope } from './adapter.js'
 import { clientStatus } from './client-status.js'
 import { adapterContext } from './context.js'
-import { installFiles, readRecord, sha256, uninstallFiles } from './files.js'
+import { installFiles, readRecord, recordAccess, sha256, uninstallFiles } from './files.js'
 import { SKILLS } from './skills.js'
 
 const skillFiles = () =>
@@ -116,6 +127,38 @@ function scopeOf(value: string | undefined, ctx: AdapterContext): Scope {
   return scope
 }
 
+/** Adds the entry for the person's folder, replacing one that wl added for another place. */
+function openAccess(dir: string, adapter: ClientAdapter, ctx: AdapterContext): AccessResult | null {
+  if (!usesOwnFolder(null)) return null
+  const earlier = readRecord(dir)?.access
+  if (earlier && !allowedIn(adapter, ctx)) withdrawFolder(earlier)
+  const access = allowFolder(adapter, ctx)
+  if (access?.status === 'added') recordAccess(dir, access.record)
+  return access
+}
+
+const accessJson = ({ status, file, folder, ...rest }: AccessResult) => ({
+  status,
+  file,
+  folder,
+  ...('entry' in rest ? { entry: rest.entry } : {}),
+  ...('lines' in rest ? { lines: rest.lines } : {}),
+})
+
+function accessLines(adapter: ClientAdapter, access: AccessResult): string[] {
+  if (access.status === 'already there')
+    return [`${adapter.label} can already edit ${access.folder}, as ${access.file} says.`]
+  if (access.status === 'added')
+    return [
+      `Allowed ${adapter.label} to edit ${access.folder}, where the specs and build checkouts live. Added to ${access.file}:`,
+      `  ${access.entry}`,
+    ]
+  return [
+    `${access.file} could not be changed safely, so it was left alone. To let ${adapter.label} edit ${access.folder}, add:`,
+    ...access.lines.map((line) => `  ${line}`),
+  ]
+}
+
 const INSTALL_USAGE = 'wl install <client> [--scope user|project] [--json]'
 const UNINSTALL_USAGE = 'wl uninstall <client> [--scope user|project] [--json]'
 const DOCTOR_USAGE = 'wl doctor [<client>] [--json]'
@@ -138,6 +181,7 @@ export const installCommand: Command = {
     const settings = adapter.settingsFile(scope, ctx)
     const matchedRule =
       result.status === 'refused' ? undefined : ruleFile(adapter, scope, ctx, settings)
+    const access = result.status === 'refused' ? null : openAccess(dir, adapter, ctx)
     const {
       skill,
       args: skillArgs,
@@ -153,6 +197,7 @@ export const installCommand: Command = {
         rule: adapter.rule,
         ...(matchedRule && matchedRule !== settings ? { ruleFile: matchedRule } : {}),
         ...(result.status === 'refused' ? {} : { skill, args: skillArgs }),
+        ...(access ? { access: accessJson(access) } : {}),
         ...(result.status !== 'refused' && adapter.installNotes
           ? { notes: adapter.installNotes }
           : {}),
@@ -181,6 +226,7 @@ export const installCommand: Command = {
             `To let them run wl without asking each time, add this rule to ${settings}:`,
             `  ${adapter.ruleSnippet}`,
           ]),
+      ...(access ? accessLines(adapter, access) : []),
       `Restart ${adapter.label}, then try: ${command}`,
       // Uncommitted skills would block wl build start and could end up inside a feature commit.
       ...(scope === 'project' && ctx.root
@@ -213,7 +259,9 @@ export const uninstallCommand: Command = {
     const ctx = adapterContext(io)
     const scope = scopeOf(values.scope, ctx)
     const dir = adapter.skillsDir(scope, ctx)
+    const added = readRecord(dir)?.access
     const result = uninstallFiles(dir)
+    const access = added && { file: added.file, status: withdrawFolder(added) }
     if (values.json) {
       printJson(io, 'wholeloop/uninstall@1', {
         client: adapter.id,
@@ -221,6 +269,7 @@ export const uninstallCommand: Command = {
         dir,
         installed: Boolean(result),
         ...result,
+        ...(access ? { access } : {}),
       })
       return EXIT.ok
     }
@@ -233,6 +282,12 @@ export const uninstallCommand: Command = {
     ]
     for (const path of result.kept)
       lines.push(`Kept ${join(dir, path)}: it was edited after installation.`)
+    if (access)
+      lines.push(
+        access.status === 'removed'
+          ? `Removed the access to ${added.folder} from ${access.file}.`
+          : `Kept ${access.file}: the entry for ${added.folder} was edited after installation. Remove it by hand if you do not want it.`,
+      )
     io.out(lines.join('\n'))
     return EXIT.ok
   },
@@ -307,6 +362,7 @@ export const doctorCommand: Command = {
     })
     let installedSomewhere = false
     for (const adapter of selected ? [selected] : Object.values(ADAPTERS)) {
+      let needsFolder = false
       for (const scope of ['user', 'project'] as const) {
         if (scope === 'project' && !ctx.root) continue
         const dir = adapter.skillsDir(scope, ctx)
@@ -356,6 +412,18 @@ export const doctorCommand: Command = {
           detail: matchedRule
             ? `${adapter.rule} in ${matchedRule}`
             : `add ${adapter.ruleSnippet} to ${settings}`,
+        })
+        needsFolder = true
+      }
+      if (needsFolder && adapter.folderAccess && usesOwnFolder(ctx.root)) {
+        const allowed = allowedIn(adapter, ctx)
+        const folder = projectsRoot(io.env)
+        findings.push({
+          name: `${adapter.id} folder`,
+          ok: Boolean(allowed),
+          detail: allowed
+            ? `can edit ${folder}, as ${allowed} says`
+            : `cannot edit ${folder} without asking; run wl install ${adapter.id}`,
         })
       }
     }
@@ -418,7 +486,7 @@ export const doctorCommand: Command = {
     }
     const preview = previewFinding(ctx.root, io.env)
     if (preview) findings.push(preview)
-    if (ctx.root) findings.push(formatFinding(ctx.root))
+    if (ctx.root) findings.push(formatFinding(ctx.root), ...folderFindings(ctx.root, store))
     const resolved = resolveSession(io.env)
     const session = resolved && {
       ...resolved,
@@ -598,6 +666,31 @@ function formatFinding(root: string): Finding {
       ? `${format.command}, run before the checks of each attempt (${format.source === 'declared' ? 'the format setting' : 'the package format script'})`
       : 'none; set one with wl config set format "<command>" if a commit hook reformats files',
   }
+}
+
+/** What the person's own folder leaves behind in a repository that did not use it before (#463). */
+function folderFindings(root: string, store: string): Finding[] {
+  if (!usesOwnFolder(root)) return []
+  const offers: Finding[] = []
+  if (unsharedConfig(root))
+    offers.push({
+      name: 'settings',
+      ok: true,
+      detail: `${CONFIG_PATH} is not committed; run wl config personal to keep it as your own settings, or commit it to share it`,
+    })
+  let old: ReturnType<typeof oldFolders> = null
+  try {
+    old = oldFolders(store, root)
+  } catch {
+    // The store finding says why its runs cannot be read.
+  }
+  if (old && !old.open.length)
+    offers.push({
+      name: 'old folders',
+      ok: true,
+      detail: `no open work needs ${old.folders.join(' and ')}; run wl clean to see what is in them`,
+    })
+  return offers
 }
 
 function previewFinding(root: string | null, env: NodeJS.ProcessEnv): Finding | null {

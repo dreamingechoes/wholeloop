@@ -20,6 +20,7 @@ import type { Schema } from '../contracts/schema.js'
 import { matches, valid } from '../contracts/validate.js'
 import { ownProcess, type ProcessRecord, processState } from '../shared/processes.js'
 import type { ClientSession, NewEvent, RunEvent } from './events.js'
+import { repositoryKey } from './repositories.js'
 
 export interface RepoEntry {
   path: string
@@ -117,7 +118,11 @@ export function readRun(store: string, run: string, invalid?: InvalidEvent[]): R
 }
 
 function lockPath(store: string, root: string, task: string) {
-  const key = createHash('sha256').update(root).update('\0').update(task).digest('hex')
+  const key = createHash('sha256')
+    .update(repositoryKey(store, root))
+    .update('\0')
+    .update(task)
+    .digest('hex')
   return join(store, 'locks', key)
 }
 
@@ -223,10 +228,25 @@ export function registerRepo(
   const repos = readRepos(store).filter((entry) => entry.path !== path)
   repos.push({ path, remote, lastUsed: now.toISOString() })
   repos.sort((a, b) => a.path.localeCompare(b.path))
+  writeRepos(store, repos)
+}
+
+function writeRepos(store: string, repos: RepoEntry[]): void {
   mkdirSync(store, { recursive: true })
   writeAtomic(
     reposFile(store),
     `${JSON.stringify({ schema: 'wholeloop/repos@1', repos }, null, 2)}\n`,
+  )
+}
+
+/** The list of used repositories after one of them moved. */
+export function moveRepo(store: string, from: string, to: string): void {
+  const known = readRepos(store).find((entry) => entry.path === from)
+  if (!known) return
+  registerRepo(store, to, known.remote, new Date(known.lastUsed))
+  writeRepos(
+    store,
+    readRepos(store).filter((entry) => entry.path !== from),
   )
 }
 
@@ -251,13 +271,24 @@ function writeAtomic(file: string, content: string): void {
   renameSync(temporary, file)
 }
 
-type RepositoryState = 'policy' | 'factory' | 'watch' | 'runner' | 'reviews' | 'log'
+const REPOSITORY_STATES = [
+  'policy',
+  'factory',
+  'watch',
+  'runner',
+  'reviews',
+  'log',
+  'settings',
+] as const
+type RepositoryState = (typeof REPOSITORY_STATES)[number]
 
 /** Repository-scoped authorization and queue state stay out of branch-controlled files. */
 function repositoryStatePath(store: string, kind: RepositoryState, root: string) {
-  const key = createHash('sha256').update(root).digest('hex')
-  return join(store, kind, `${key}.json`)
+  return join(store, kind, `${repositoryKey(store, root)}.json`)
 }
+
+export const hasRepositoryState = (store: string, root: string): boolean =>
+  REPOSITORY_STATES.some((kind) => existsSync(repositoryStatePath(store, kind, root)))
 
 export function readRepositoryState(store: string, kind: RepositoryState, root: string): unknown {
   const path = repositoryStatePath(store, kind, root)

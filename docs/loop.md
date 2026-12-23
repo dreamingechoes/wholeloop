@@ -94,18 +94,15 @@ for the current session, or for the only client installed when you run them from
    an attempt, and refuses a base that is behind origin, so the change never builds on code that
    is already out of date. Without a network it says so and builds on the local base. The agent then implements the spec on its own branch and runs `wl check` until the
    project's checks pass, up to a limit. The build runs in its own worktree,
-   `.wholeloop/worktrees/<slug>/`, which git ignores: your checkout keeps its branch and any
-   uncommitted changes, and `wl` commands work from either place. A new worktree holds only what
+   in [your folder for the repository](#where-everything-lives): your checkout keeps its branch and
+   any uncommitted changes, and `wl` commands work from either place. `wl open <slug>` prints where
+   the spec and the worktree are, and `--editor` opens them. A new worktree holds only what
    git tracks, so `wl` first links the ignored files listed in `worktree-links`, such as `.env`,
    and runs the setup command: the one in `setup`, or the one the lockfile implies (`npm ci` for
    `package-lock.json`, and likewise for pnpm, yarn, Bundler and Mix). A failed setup cleans up
    the worktree and branch it created. Repeat `wl build start` after an interruption. If there are
    changes or new commits, review them before discarding them with `wl clean <slug> --discard`.
-   A tool in your checkout that
-   reads every file without honouring `.gitignore`, such as Prettier 2 run on `.`, can see a
-   worktree's files while a build runs, and a formatter would rewrite them. List `.wholeloop/` in
-   that tool's own ignore file, such as `.prettierignore`; `wl config set worktrees off` builds on
-   your checkout as before. When a check the agent wrote fails because of the check
+   `wl config set worktrees off` builds on your checkout instead. When a check the agent wrote fails because of the check
    itself, it records why in one line with `wl build note <slug> "<cause>"`, and `wl lessons`
    shows those causes once two builds have needed one. A file the spec deletes, or one that
    becomes a build output and must leave the index, goes with `wl build remove <slug> <path>...`,
@@ -244,7 +241,7 @@ for the current session, or for the only client installed when you run them from
    `wl status` shows the latest run of each slug and says how many earlier runs it left out.
    `wl status --all` lists the full history across repositories. `--json` keeps the full history
    in its scope and marks earlier runs with `replaced: true`. `wl status` names leftover
-   worktrees under `.wholeloop/worktrees/` and offers `wl clean` for the ones a merged or
+   build worktrees and offers `wl clean` for the ones a merged or
    dropped run owns. Review a leftover without a recorded owner before removing it.
 
    `wl cost <slug>` shows what each step of a run cost: plan, each approved revision, build,
@@ -264,6 +261,61 @@ for the current session, or for the only client installed when you run them from
    left out: prices change and depend on the plan.
 
 `wl <command> --help` shows how each command is used.
+
+
+## Where everything lives
+
+`wl` adds nothing to your checkout. It keeps three kinds of files:
+
+| What | Where |
+| --- | --- |
+| Specs, briefs, other working files and build worktrees | One folder for each repository in `~/.wholeloop/projects/` |
+| Your settings, and the record of what happened | The [store](philosophy.md#store), which `wl doctor` names and only `wl` writes |
+| Settings, recipes and lessons that a team shares | `.wholeloop/` in the repository, once somebody runs a command with `--shared` or adds one |
+
+The folder of a repository comes from its path. Two repositories, or two clones of one, never
+share a file, and you can build in all of them at the same time. `wl open <slug>` prints the
+folder and the worktree of a piece of work, so there is no path to remember.
+
+A criterion names a script in that folder as `.wholeloop/work/<slug>/<file>`, wherever the folder
+is. A build worktree has a link with that name, and `wl` finds the script when it runs the
+criterion anywhere else.
+
+- **Another place.** `WHOLELOOP_PROJECTS` moves the folder, for example to a larger disk.
+  `WHOLELOOP_HOME` moves the store, and the folder with it.
+- **In the repository.** `wl config set workspace repository` keeps working files and worktrees in
+  `.wholeloop/work/` and `.wholeloop/worktrees/`, which Git ignores. Add `--user` for every
+  repository, or set `WHOLELOOP_WORKSPACE=repository` for one command. Use it when the checks run in a
+  container that mounts only the repository. A tool that reads every file, such as a
+  formatter without ignore rules, then sees the worktrees too: list `.wholeloop/` in its own
+  ignore file.
+- **Work that already started.** A piece of work ends where it began. New work uses the new place.
+- **A repository that moved.** Run `wl repo moved <old-path>` from its new location. It links the
+  history, settings and working files again and repairs the build worktrees.
+
+### What a client can reach
+
+`wl install <client>` allows the client to edit `~/.wholeloop/projects/`, with one entry in its
+settings. It names the file and the entry, keeps the rest of the file as it is, and `wl uninstall`
+takes back only that entry. When it cannot change the file safely, it prints the lines for you
+to add. `wl doctor` says whether each client has access.
+
+That entry covers the folders of all your repositories, so an interactive session in one can
+edit the working files of another. It does not cover the store. A headless turn receives access
+to its own worktree and working files only, whatever your settings allow.
+
+### Who a setting applies to
+
+| Command | Who gets it |
+| --- | --- |
+| `wl config set <key> <value>` | You, in this repository |
+| `wl config set <key> <value> --shared` | Everyone, once you commit `.wholeloop/config.json` |
+| `wl config set <key> <value> --user` | You, in every repository |
+
+When the repository already has `.wholeloop/config.json`, the first form writes there too, so a
+team's settings stay together. A shared setting wins over yours for the repository, and that one
+over yours for every repository. `wl config show` names the source of each one. To keep a file that
+nobody committed as your own settings, run `wl config personal`.
 
 
 ## Researching a question
@@ -385,6 +437,11 @@ reports what it removed and what it kept. A branch with commits beyond the merge
 out elsewhere, is kept. Your checkout and the remote branch stay in place. `--json` returns
 `removed` and `kept`; running the command again reports what remains.
 
+Without a slug, `wl clean` looks at the `.wholeloop/work` and `.wholeloop/worktrees` folders of a
+repository that no longer uses them. It names the work that still needs them, or the files in
+them that `wl` did not write, such as the script of a criterion. Nothing is removed until you run
+`wl clean --old-folders`, which refuses while any open work reads its files there.
+
 
 ## Specs
 
@@ -500,10 +557,9 @@ When rules disagree, use this order:
    for that step.
 2. **Repository rules.** Follow the order from `wl rules`. The active client's override, when
    present, comes before shared guidance, then the contribution guides. For example, a guide
-   containing `` Branch pattern: `team/{slug}` `` wins over `branch` in `.wholeloop/config.json`.
-3. **Per-user preferences.** A personal branch pattern or approvals level fills a gap in the
-   repository's settings. Set it with `wl config set branch "mine/{slug}" --user` or use
-   `--user` with `approvals`.
+   containing `` Branch pattern: `team/{slug}` `` wins over the `branch` setting.
+3. **Settings.** Those the repository shares come first, then yours for this repository, then
+   yours for every repository. See [who a setting applies to](#who-a-setting-applies-to).
 4. **Defaults.** With no branch rule or setting, use `{type}/{issue}-{slug}`.
 
 Use `` Approvals: `spec-and-result` `` in a guide to require review of both the spec and result.
@@ -544,7 +600,7 @@ A lesson about
 checks can point to the knowledge file that holds commands or gotchas. For a hook
 installed through a Husky shim, rules names the repository's own hook.
 
-If `.wholeloop/config.json` is uncommitted when a build starts, review its diff and record
+If a shared `.wholeloop/config.json` is uncommitted when a build starts, review its diff and record
 the person's choice with `wl build start <slug> --settings commit|use|leave`. The first
 commits the chosen settings separately, the second checks using the chosen settings but
 leaves them out of the commit, and the third builds without them. The last two use a
@@ -823,10 +879,10 @@ A build only ever creates its branch. If a branch with that name already exists,
 `origin`, for example from an earlier run of the same work, `wl build start` refuses and says what
 to do; it never adopts, renames or deletes it.
 
-To use another branch pattern, set it in `.wholeloop/config.json`:
+To use another branch pattern, set it, with `--shared` when the team uses it too:
 
-```json
-{ "branch": "{type}/{issue}-{slug}" }
+```sh
+wl config set branch "{type}/{issue}-{slug}"
 ```
 
 
@@ -840,8 +896,8 @@ To use another branch pattern, set it in `.wholeloop/config.json`:
   ignored.
 - Scripts run with the package manager your lockfile names (npm, pnpm, yarn or bun).
 
-To choose the checks yourself, declare them; this writes `.wholeloop/config.json`, which overrides
-detection:
+To choose the checks yourself, declare them, which overrides detection. They are yours
+for this repository. Add `--shared` to write them to `.wholeloop/config.json` for your team:
 
 ```sh
 wl config add-check test "npm test"
@@ -849,14 +905,17 @@ wl config add-check lint "npm run lint"
 wl check --list
 ```
 
-Commit the file, or leave it as the only change: `wl build start` then commits it on its own,
+Your own checks are not part of the repository, so the pull request lists the ones that ran. If
+they change after a build starts, its report and the pull request name what changed.
+
+Commit a shared file, or leave it as the only change: `wl build start` then commits it on its own,
 before the build, so it never mixes with the change being reviewed. The commit names what
 changed, such as `chore(wholeloop): update the site setting`. When slices start from the same
 uncommitted change, each branch carries that commit: `wl build start` and the pull request name
 the other branch, and whichever merges second takes it in with nothing to resolve.
 `wl check --list --for <slug>`
 lists a build's checks and its criterion commands without running them or spending an attempt.
-Inside a build worktree, `wl config` reads and writes that checkout's config. The build commits
+Inside a build worktree, `wl config` reads and writes that checkout's shared config. The build commits
 those edits with its other changes. `wl check` warns when checks from the main checkout are
 missing. Run `wl config copy-checks` from the worktree or `wl config copy-checks --for <slug>`
 from the main checkout to bring in the missing names and keep the worktree's own commands.
@@ -882,7 +941,8 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `verify-research` | `off` | Whether `wl discover finish` asks for a [check of the brief](#check-a-brief-with-another-model) by `review-client` and `review-model`. It can also be a personal setting, with `--user` |
 | `plan-budget` | `10000` | The output tokens a plan may spend, questions included, such as `10000` or `10k`. `wl plan check` measures it as `wl discover check` measures research; `wl plan approve` prints what was spent |
 | `prd-budget` | `25000` | The output tokens an initiative may spend on its PRD, measured by `wl plan check` |
-| `worktrees` | `on` | Whether a new build runs in its own worktree under `.wholeloop/worktrees/`, leaving your checkout untouched. `off` builds on your checkout, switching it to the build's branch |
+| `worktrees` | `on` | Whether a new build runs in its own worktree, leaving your checkout untouched. `off` builds on your checkout, switching it to the build's branch, and keeps the working files in the repository |
+| `workspace` | `user` | Where [working files and build worktrees](#where-everything-lives) go: `user` is your own folder, `repository` is `.wholeloop/` in the repository. It can also be a personal setting, with `--user` |
 | `setup` | `detect` | The command that installs what the checks need in a new worktree. `detect` uses the lockfile's, `none` runs nothing |
 | `format` | `detect` | The command `wl check --for` runs before the checks, so a commit hook has nothing left to reformat: `detect` uses the package `format` script, `none` runs nothing. It lists the files it changed; `wl doctor` shows it |
 | `worktree-links` | `none` | Ignored files to link, never copy, into a new worktree, such as `.env`, separated by spaces. Only paths git ignores are linked |

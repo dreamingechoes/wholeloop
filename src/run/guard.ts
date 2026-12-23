@@ -1,18 +1,19 @@
 // A scheduled prompt cannot answer for the person, or select a different run or step.
-import { join } from 'node:path'
+
 import { ADAPTERS } from '../../adapters/index.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { detectSession, resolveSession } from '../cli/session.js'
 import type { headlessStep } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
+import { checkoutPath, linkedSpec, specPath } from '../plan/workspace.js'
 import { activePolicy, applyBudget, ask, HEADLESS, type Policy } from '../policy/policy.js'
 import { ancestorNames } from '../shared/ancestry.js'
 import { repositoryRoots } from '../shared/git.js'
 import { personSpoke } from '../shared/heard.js'
 import type { RunEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
-import { projectRun } from '../state/project.js'
+import { readRunState } from '../state/runs.js'
 import { appendEvent, readRun } from '../state/store.js'
 import { syncPlanFile } from './work-files.js'
 
@@ -72,7 +73,7 @@ function scopedRun(io: Io) {
   const { main: root, checkout } = roots
   const store = storeRoot(io.env)
   const events = readRun(store, id)
-  const run = projectRun(events)
+  const run = readRunState(store, events)
   if (run?.repo !== root || !run.headless || run.headless.stop) return null
   return { root, checkout, store, id, events, run }
 }
@@ -83,7 +84,7 @@ export function openCheck(io: Io, slug: string | undefined) {
   const root = repositoryRoots(io.cwd)?.main
   if (!root || !check || step !== VERIFY || !id || !/^[a-z0-9-]+$/.test(id)) return null
   const store = storeRoot(io.env)
-  const run = projectRun(readRun(store, id))
+  const run = readRunState(store, readRun(store, id))
   const current = run?.research?.check
   return run?.repo === root && run.slug === slug && current?.id === check && !current.ended
     ? { root, store, run, check: current }
@@ -132,7 +133,7 @@ export function guardHeadless(command: string, args: string[], io: Io) {
   if (!plan && !build && !pr && !review)
     return ask('This command is outside the recorded headless step.')
   const assigned = plan ? run.planningWorktree : run.worktree
-  if (assigned && checkout !== join(root, assigned))
+  if (assigned && checkout !== checkoutPath(root, assigned))
     return ask('Continue the headless step from its recorded worktree.')
   const grant = activePolicy(store, root)
   const capped = (value: string | undefined, limit: number) => {
@@ -151,7 +152,7 @@ export function guardHeadless(command: string, args: string[], io: Io) {
   )
   if (command === 'check' && run.history.length >= grant.attempts)
     return ask(`The policy allows ${grant.attempts} attempts.`)
-  if (plan && assigned) syncPlanFile(join(root, assigned), root, run.slug)
+  if (plan && assigned) syncPlanFile(linkedSpec(checkout, run.slug), specPath(root, run.slug))
 }
 
 export function recordHeadlessRefusal(io: Io, error: CliError) {

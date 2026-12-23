@@ -12,6 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, join } from 'node:path'
+import type { AccessRecord } from './access.js'
 
 export const RECORD = '.wholeloop-install.json'
 
@@ -20,6 +21,8 @@ export interface InstallRecord {
   client: string
   version: string
   files: { path: string; sha256: string }[]
+  /** The entry added to the client's settings, so that it can be taken back (#463). */
+  access?: AccessRecord
 }
 
 export const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
@@ -32,6 +35,14 @@ export function readRecord(dir: string): InstallRecord | null {
   } catch {
     return null
   }
+}
+
+const writeRecord = (dir: string, record: InstallRecord) =>
+  writeFileSync(join(dir, RECORD), `${JSON.stringify(record, null, 2)}\n`)
+
+export function recordAccess(dir: string, access: AccessRecord): void {
+  const record = readRecord(dir)
+  if (record) writeRecord(dir, { ...record, access })
 }
 
 export interface InstallResult {
@@ -81,8 +92,13 @@ export function installFiles(
     sha256: kept.includes(path) ? (owned.get(path) as string) : sha256(content),
   }))
   mkdirSync(dir, { recursive: true })
-  const next: InstallRecord = { schema: 'wholeloop/install@1', client, version, files: recordFiles }
-  writeFileSync(join(dir, RECORD), `${JSON.stringify(next, null, 2)}\n`)
+  writeRecord(dir, {
+    ...record,
+    schema: 'wholeloop/install@1',
+    client,
+    version,
+    files: recordFiles,
+  })
   return { status: record ? 'updated' : 'installed', written, kept, foreign }
 }
 

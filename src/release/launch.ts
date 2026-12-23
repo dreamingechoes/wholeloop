@@ -8,7 +8,7 @@ import { criterionLines, parseSuccessCriterion } from '../plan/criteria.js'
 import { ownerOf } from '../plan/initiative.js'
 import { readPrdFields } from '../plan/prd-fields.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
-import { WORK_DIR } from '../plan/workspace.js'
+import { workFolder } from '../plan/workspace.js'
 import { markdownSection } from '../shared/markdown-headings.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
@@ -19,7 +19,7 @@ const NOTES = 'Launch notes'
 const CHECKLIST = 'Before release'
 
 type PlanScope = { root: string; store: string; run: RunState }
-const file = ({ root, run }: PlanScope) => join(root, WORK_DIR, run.slug, 'launch.md')
+const file = ({ root, run }: PlanScope) => join(workFolder(root, run.slug), 'launch.md')
 
 export function releasePlan({ root, store, run }: PlanScope) {
   const name = run.kind === 'initiative' ? 'initiative.md' : 'spec.md'

@@ -53,6 +53,21 @@ export interface HeadlessClient {
   trace(output: string, context?: HeadlessTraceContext): HeadlessTrace
 }
 
+/**
+ * How a client is allowed to edit the folder that holds the person's specs and build checkouts
+ * (#463). The adapter knows the client's format; the core reads, writes and undoes the file.
+ */
+export interface FolderAccess {
+  /** The client's own settings files, the one to change first when several exist. */
+  files(context: AdapterContext): string[]
+  /** What a person would add by hand, for a file that wl cannot change safely. */
+  lines(folder: string): string[]
+  /** Whether these settings already let the client edit the folder. */
+  allows(settingsText: string, folder: string, context: AdapterContext): boolean
+  /** The one insertion that allows it, or null when the file is not one wl can change safely. */
+  insertion(settingsText: string, folder: string): { at: number; text: string } | null
+}
+
 export interface ClientAdapter {
   id: string
   label: string
@@ -70,6 +85,7 @@ export interface ClientAdapter {
   ruleSnippet: string
   /** Optional permission guidance shown once at installation, without editing settings (#207). */
   installNotes?: readonly string[]
+  folderAccess?: FolderAccess
   /** Repository guidance files this client reads, besides the open AGENTS.md. */
   guidanceFiles: string[]
   /** Names that take precedence over the shared file in a recognised session. */

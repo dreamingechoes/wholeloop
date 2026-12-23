@@ -73,6 +73,7 @@ const lastCheck = object({
   checks: array(checkResult),
   criteria: nullable(array(criterionResult)),
   sensitivityProblem: optional(string),
+  checksChanged: optional(strings),
 })
 const finding = object({ name: string, ok: boolean, detail: string })
 const leftoverWorktree = object({
@@ -314,6 +315,7 @@ export const outputSchemas = {
       ),
       criteria: array(criterionResult),
       sensitivityProblem: optional(string),
+      checksChanged: optional(strings),
       attempt: number,
       limit: nullable(number),
     }),
@@ -328,6 +330,12 @@ export const outputSchemas = {
         name: string,
       }),
     ),
+  }),
+  'wholeloop/clean-folders@1': object({
+    folders: strings,
+    open: array(object({ slug: string, phase: string })),
+    files: strings,
+    removed: strings,
   }),
   'wholeloop/config@1': union(
     object({
@@ -513,6 +521,15 @@ export const outputSchemas = {
     notes: optional(strings),
     skill: optional(string),
     args: optional(string),
+    access: optional(
+      object({
+        status: oneOf('added', 'already there', 'not changed'),
+        file: string,
+        folder: string,
+        entry: optional(string),
+        lines: optional(strings),
+      }),
+    ),
     ruleFile: optional(string),
     settings: string,
     rule: string,
@@ -906,6 +923,7 @@ export const outputSchemas = {
           }),
         ),
         setupCommits: strings,
+        startChecks: optional(array(object({ name: string, command: string }))),
         settingsDecision: optional(buildSettingsDecision),
         history: array(
           object({
@@ -1004,9 +1022,18 @@ export const outputSchemas = {
     ),
     invalidEvents: optional(array(invalidEvent)),
   }),
+  'wholeloop/open@1': object({ ...run, folder: nullable(string), checkout: nullable(string) }),
+  'wholeloop/repo-moved@1': object({
+    from: string,
+    to: string,
+    runs: number,
+    repaired: strings,
+    failed: strings,
+  }),
   'wholeloop/uninstall@1': object({
     removed: optional(strings),
     kept: optional(strings),
+    access: optional(object({ file: string, status: oneOf('removed', 'kept') })),
     client: string,
     scope: oneOf('user', 'project'),
     dir: string,

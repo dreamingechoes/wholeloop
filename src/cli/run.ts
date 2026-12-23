@@ -2,6 +2,7 @@
 import { withClientModules } from '../../adapters/registry.js'
 import { loadClientModules } from '../install/extensions.js'
 import { guardHeadless, recordHeadlessRefusal } from '../run/guard.js'
+import { withLocationEnv } from '../state/location.js'
 import { setEventSession } from '../state/store.js'
 import { VERSION } from '../version.js'
 import { COMMANDS, type Command } from './commands.js'
@@ -60,7 +61,8 @@ export async function run(argv: string[], io: Io): Promise<number> {
   }
   const loading = loadClientModules(io.env)
   const modules = loading instanceof Promise ? await loading : loading
-  return withClientModules(modules, async () => {
+  const scope = <T>(run: () => T) => withClientModules(modules, () => withLocationEnv(io.env, run))
+  return scope(async () => {
     try {
       setEventSession(detectSession(io.env))
       guardHeadless(first, rest, io)

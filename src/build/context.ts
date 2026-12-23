@@ -1,11 +1,10 @@
 // Looks up a run by slug in the current repository; shared by build, check --for and pr.
 import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { requireRoot } from '../check/command.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { bodyHash, parseSpec } from '../plan/spec.js'
-import { specPath } from '../plan/workspace.js'
+import { checkoutPath, specPath } from '../plan/workspace.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { findRun } from '../state/runs.js'
@@ -60,7 +59,7 @@ export function loadRun(
         : `finish its brief with wl discover finish ${run.slug}.`,
     )
   if (!allowDropped) requireActiveRun(run)
-  const worktree = run.worktree ? join(root, run.worktree) : null
+  const worktree = run.worktree ? checkoutPath(root, run.worktree) : null
   return { root, store, run, work: worktree && existsSync(worktree) ? worktree : root }
 }
 

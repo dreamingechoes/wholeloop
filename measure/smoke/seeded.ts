@@ -1,9 +1,10 @@
 // Runs the headless review over builds that pass every check and still hold one known defect, so
 // what a model finds, and what it invents, can be read next to what it cost.
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import type { JsonOutput } from '../../src/contracts/output.js'
 import { specPath } from '../../src/plan/workspace.js'
+import { withLocationEnv } from '../../src/state/location.js'
 import { modelArgs } from './factory.js'
 import { prepareFixture } from './fixture.js'
 import type { SmokeClient } from './run.js'
@@ -36,13 +37,16 @@ export async function seededReview(
   })
   prepared(fixture)
   await fixture.scripted('plan', 'start', SLUG, '--type', 'fix', 'Collapse repeated spaces')
-  writeFileSync(specPath(fixture.project, SLUG), readFileSync('measure/spec.md', 'utf8'))
+  writeFileSync(
+    withLocationEnv(fixture.env, () => specPath(fixture.project, SLUG)),
+    readFileSync('measure/spec.md', 'utf8'),
+  )
   await fixture.scripted('plan', 'approve', SLUG)
   await fixture.scripted('build', 'start', SLUG)
   const { worktree } = fixture.status(SLUG) ?? {}
   if (!worktree) throw new Error('The seeded build has no worktree.')
   for (const file of ['titles.js', 'titles.test.js'])
-    cpSync(join('measure/review/cases', name, file), join(fixture.project, worktree, file))
+    cpSync(join('measure/review/cases', name, file), resolve(fixture.project, worktree, file))
   await fixture.scripted('check', '--for', SLUG)
   await fixture.scripted('build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces')
   const args = await modelArgs(fixture, client, undefined, { review: model })

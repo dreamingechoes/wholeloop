@@ -253,7 +253,8 @@ wl config apply http-page-weight
 wl config show
 ```
 
-Applying a recipe records the sources in `.wholeloop/config.json` and lists what it added or
+Applying a recipe records the sources in your settings for the repository, or in
+`.wholeloop/config.json` with `--shared`, and lists what it added or
 kept. Add `--user` to write the per-user layer. Both forms keep existing bindings at their
 destination and keep repository choices. Use `wl config bind <point> <channel> "<source>" --user`
 to change an effective binding for yourself. `wl config show` lists the effective points.
@@ -357,6 +358,21 @@ export interface HeadlessClient {
   trace(output: string, context?: HeadlessTraceContext): HeadlessTrace
 }
 
+/**
+ * How a client is allowed to edit the folder that holds the person's specs and build checkouts
+ * (#463). The adapter knows the client's format; the core reads, writes and undoes the file.
+ */
+export interface FolderAccess {
+  /** The client's own settings files, the one to change first when several exist. */
+  files(context: AdapterContext): string[]
+  /** What a person would add by hand, for a file that wl cannot change safely. */
+  lines(folder: string): string[]
+  /** Whether these settings already let the client edit the folder. */
+  allows(settingsText: string, folder: string, context: AdapterContext): boolean
+  /** The one insertion that allows it, or null when the file is not one wl can change safely. */
+  insertion(settingsText: string, folder: string): { at: number; text: string } | null
+}
+
 export interface ClientAdapter {
   id: string
   label: string
@@ -374,6 +390,7 @@ export interface ClientAdapter {
   ruleSnippet: string
   /** Optional permission guidance shown once at installation, without editing settings (#207). */
   installNotes?: readonly string[]
+  folderAccess?: FolderAccess
   /** Repository guidance files this client reads, besides the open AGENTS.md. */
   guidanceFiles: string[]
   /** Names that take precedence over the shared file in a recognised session. */
@@ -653,7 +670,9 @@ an unavailable environment from a command that fails with any exit code, includi
 `wl config detect` proposes `container-docker` when Docker is on PATH. Only an explicit
 `wl config apply container-docker` records its binding. The recipe uses an existing local
 `node:22` image, mounts only the worktree at `/work`, sets the working directory and disables
-container networking. It forwards no host environment variables. To choose another image,
+container networking. A script that a criterion names in the work folder is outside that mount:
+keep it in the repository with `wl config set workspace repository` and mount the repository, or
+mount the folder that `wl open <slug>` prints. It forwards no host environment variables. To choose another image,
 allow network access or forward a named variable, copy the recipe's source into a repository
 wrapper and edit the Docker create arguments. For example, `--network bridge` permits
 networking and `--env BUILD_MODE` forwards that named variable without placing its value in

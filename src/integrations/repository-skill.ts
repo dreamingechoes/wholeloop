@@ -1,5 +1,6 @@
 // A skill prepares a local artifact. Its recorded result never stands in for delivery or a read.
-import { join } from 'node:path'
+import { lstatSync, readFileSync } from 'node:fs'
+import { isAbsolute, join } from 'node:path'
 import { loadRun } from '../build/context.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
@@ -8,7 +9,7 @@ import { printJson } from '../cli/output.js'
 import type { preparation, skillHandoff } from '../contracts/rules.js'
 import type { Value } from '../contracts/schema.js'
 import { sha256 } from '../install/files.js'
-import { WORK_DIR } from '../plan/workspace.js'
+import { shownPath, workFolder } from '../plan/workspace.js'
 import { repositoryFile } from '../rules/files.js'
 import { repositorySkills } from '../rules/inventory.js'
 import type { RunState } from '../state/project.js'
@@ -36,9 +37,15 @@ export function skillHandoffFor(
     point: binding.point,
     skill: rule.name,
     instructions: rule.file,
-    file: join(WORK_DIR, scope.run.slug, 'prepared', artifact),
+    file: shownPath(scope.root, join(workFolder(scope.root, scope.run.slug), 'prepared', artifact)),
     record: `wl prepare ${scope.run.slug} ${binding.point}${activity ? ` --activity ${activity}` : ''}`,
   }
+}
+
+/** A draft as a regular file of the work folder, wherever that is. A link could lead anywhere. */
+function draftText(scope: Scope, file: string): string | null {
+  if (!isAbsolute(file)) return repositoryFile(scope.root, file)
+  return lstatSync(file, { throwIfNoEntry: false })?.isFile() ? readFileSync(file, 'utf8') : null
 }
 
 export function handoffLines(handoff: SkillHandoff): string[] {
@@ -87,7 +94,7 @@ export function recordedPreparation(scope: Scope, handoff: SkillHandoff): Prepar
 
 export function preparationLines(scope: Scope, handoff: SkillHandoff): string[] {
   const prepared = recordedPreparation(scope, handoff)
-  const draft = prepared ? repositoryFile(scope.root, prepared.file) : null
+  const draft = prepared ? draftText(scope, prepared.file) : null
   return prepared && draft && sha256(draft) === prepared.hash
     ? [`${prepared.point}: ${prepared.evidence} ${prepared.skill}. Draft: ${prepared.file}.`]
     : handoffLines(handoff)
@@ -125,7 +132,7 @@ export const prepareCommand: Command = {
         EXIT.refused,
         'run wl rules to find the repository skills.',
       )
-    const draft = repositoryFile(scope.root, handoff.file)
+    const draft = draftText(scope, handoff.file)
     let prepared: Preparation | undefined
     if (draft?.trim()) {
       const hash = sha256(draft)

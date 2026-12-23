@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { AdapterContext, ClientAdapter } from '../../src/install/adapter.js'
 import { enabledServers, settingsText } from '../mcp-settings.js'
+import { access } from './access.js'
 import { headless } from './headless.js'
 import { hasRule, otherShellEffect, parseSettings } from './rules.js'
 import { canReadStore, findSessions, readSession, readToolCalls } from './sessions.js'
@@ -80,6 +81,10 @@ export const opencode: ClientAdapter = {
     '  When the client runs a separate command printed by wl, it needs its own shell allow',
     '  rule or approval. See adapters/opencode/README.md.',
   ],
+  folderAccess: access((context) => {
+    const custom = customSettings(context)
+    return [...(custom ? [custom] : []), ...settingsIn(configDir(context))]
+  }),
   guidanceFiles: ['CLAUDE.md'],
   session: (env) => env.OPENCODE_SESSION_ID || null,
   environment: {

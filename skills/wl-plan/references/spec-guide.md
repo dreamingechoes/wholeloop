@@ -71,8 +71,8 @@ proves each claim: split a line until one check covers it.
 
 Prefer them in that order. Anything a program can compute is checked by a test or a command, not
 by the person: comparing two outputs, counting results, checking that a file is ignored or stays
-unchanged. A short script in the spec's folder, `.wholeloop/work/<slug>/`, is a good command:
-that folder is never committed. When `wl plan start` lists checks kept by earlier work and this
+unchanged. A short script next to the spec, named `.wholeloop/work/<slug>/<file>`
+wherever `wl` keeps that folder, is a good command: it is never committed. When `wl plan start` lists checks kept by earlier work and this
 change touches files one of them changed, use that script as a regression criterion checked by
 command. If you replace a kept check on purpose, name it in a sentence in Context and say why.
 

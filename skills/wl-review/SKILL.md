@@ -40,10 +40,10 @@ A question or comment without a place in a file needs the person. Never post, re
    `wl build finish <slug>`
 
    It prints the checks, each criterion's result and anything worth a look, and writes the
-   build's change to `.wholeloop/work/<slug>/change.diff`: what a commit would hold, or the
-   build commit once there is one, as its last line says.
+   build's change to the `change.diff` that its last line names: what a commit would hold, or
+   the build commit once there is one.
 
-2. Read the spec at `.wholeloop/work/<slug>/spec.md`, then `change.diff`. Read the repository's
+2. Read `spec.md`, in the same folder as `change.diff`, then `change.diff`. Read the repository's
    guidance file if there is one (`AGENTS.md` or `CONTRIBUTING.md`), and the source files you
    need to judge the change in context. Read no more than that.
 

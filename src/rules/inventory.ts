@@ -3,7 +3,7 @@ import { homedir } from 'node:os'
 import { join, relative } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import { findHook, type HookName, hooksFolder } from '../build/hooks.js'
-import { CONFIG_PATH, type Config, readConfig } from '../check/config.js'
+import { CONFIG_PATH, type Config, readConfig, readSharedConfig } from '../check/config.js'
 import { detectSession } from '../cli/session.js'
 import type { repositoryRule } from '../contracts/rules.js'
 import type { Value } from '../contracts/schema.js'
@@ -142,7 +142,8 @@ const ownership = (root: string) =>
   found(root, 'ownership', ['.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS'])
 
 export function repositoryRules(root: string, env: NodeJS.ProcessEnv): RepositoryRule[] {
-  const config = localConfig(root)
+  // The person's own settings are not a document of the repository, so only a shared file counts.
+  const config = localConfig(root, readSharedConfig)
   const settings: RepositoryRule[] =
     config && ('branch' in config || 'approvals' in config)
       ? [{ kind: 'guidance', file: CONFIG_PATH, name: 'settings' }]
@@ -170,9 +171,9 @@ export function ruleDocuments(
   return ruleSources(root, env, onlyActive).filter((rule) => !isAgent(rule))
 }
 
-function localConfig(root: string): Config | null {
+function localConfig(root: string, read = readConfig): Config | null {
   try {
-    return readConfig(root)
+    return read(root)
   } catch {
     // The configuration command reports malformed configuration. Rules can still list sources.
     return null

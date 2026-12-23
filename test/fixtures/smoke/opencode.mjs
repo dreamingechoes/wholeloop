@@ -2,7 +2,7 @@
 // Stand-in for a headless client, with native user records for the two scripted decisions.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 if (process.argv.includes('--version')) {
@@ -96,7 +96,7 @@ function buildSlice(slice, message, edit) {
     throw new Error('Expected slice approval.')
   wl('plan', 'approve', slice)
   const build = JSON.parse(wl('build', 'start', slice, '--json'))
-  edit(build.worktree ? join(cwd, build.worktree) : cwd)
+  edit(build.worktree ? resolve(cwd, build.worktree) : cwd)
   wl('check', '--for', slice)
   wl('build', 'finish', slice)
   wl('build', 'commit', slice, '--message', message, '--why', 'Exercise the approved slice.')
@@ -191,7 +191,7 @@ if (env.WL_SMOKE_FLAG) {
     throw new Error('Expected a scripted spec approval.')
   wl('plan', 'approve', slug)
   const build = JSON.parse(wl('build', 'start', slug, '--json'))
-  const worktree = build.worktree ? join(cwd, build.worktree) : cwd
+  const worktree = build.worktree ? resolve(cwd, build.worktree) : cwd
   editSpaces(worktree)
   wl('check', '--for', slug)
   wl('build', 'finish', slug)

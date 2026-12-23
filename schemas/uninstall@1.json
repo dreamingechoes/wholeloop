@@ -18,6 +18,19 @@
         "type": "string"
       }
     },
+    "access": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "status": {
+          "enum": ["removed", "kept"]
+        }
+      },
+      "required": ["file", "status"],
+      "additionalProperties": false
+    },
     "client": {
       "type": "string"
     },

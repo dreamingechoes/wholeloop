@@ -1,6 +1,5 @@
 // Recover only the artifacts of the recorded start. Git still guards checked-out branches (#215).
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import {
   buildWorktree,
   deleteBranchArgs,
@@ -8,11 +7,11 @@ import {
   removeWorktreeArgs,
 } from '../clean/repository.js'
 import { asRefusal, CliError, EXIT } from '../cli/errors.js'
+import { checkoutPath, ownsWorktree } from '../plan/workspace.js'
 import { branchExists, commitsBeyond, defaultBranch, git, gitWorktrees } from '../shared/git.js'
 import type { RunState } from '../state/project.js'
 import { appendEvent } from '../state/store.js'
 import type { RunContext } from './context.js'
-import { worktreePath } from './worktree.js'
 
 type Preparation = NonNullable<RunState['preparing']>
 
@@ -35,8 +34,8 @@ export function clearPreparation(
   try {
     if (
       branch === defaultBranch(root) ||
-      worktree !== worktreePath(run.slug) ||
-      (!owned && existsSync(join(root, worktree))) ||
+      !ownsWorktree(root, run.slug, worktree) ||
+      (!owned && existsSync(checkoutPath(root, worktree))) ||
       gitWorktrees(root).some((tree) => tree.branch === branch && tree.path !== owned?.path)
     )
       throw new CliError(

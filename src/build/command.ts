@@ -20,12 +20,20 @@ import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
 import { hostFor } from '../hosts/index.js'
+import { noticeAccess } from '../install/access.js'
 import { followLessons } from '../learn/adopted.js'
 import { headlessLessons, startLines } from '../learn/lessons.js'
 import { trackerReference } from '../plan/issue.js'
 import { branchName, DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
 import { parseSpec } from '../plan/spec.js'
-import { specPath } from '../plan/workspace.js'
+import {
+  checkoutPath,
+  shownPath,
+  specPath,
+  WORK_DIR,
+  workFolder,
+  worktreePath,
+} from '../plan/workspace.js'
 import {
   actor,
   authorize,
@@ -73,6 +81,7 @@ import { appendEvent, readRun, readRunFile } from '../state/store.js'
 import { formatAttention } from './attention.js'
 import { checkBase, describeBaseline } from './baseline.js'
 import { attentionBetween, otherCommits, treeChanges } from './changes.js'
+import { checksChangedLine } from './check-changes.js'
 import { loadRun, type RunContext, requireApprovedSpec } from './context.js'
 import { formatCriteria } from './criteria.js'
 import { type HookName, runCommitHooks } from './hooks.js'
@@ -94,13 +103,7 @@ import { prepareBuildSetup } from './setup.js'
 import { sharedSettings } from './shared-settings.js'
 import { commitTree, treeWithoutSettings, workingTree } from './tree.js'
 import { mergeBase, merging, refuseUnresolved } from './update.js'
-import {
-  buildingIn,
-  openWorktree,
-  type Prepared,
-  prepareWorktreeLinks,
-  worktreePath,
-} from './worktree.js'
+import { buildingIn, openWorktree, type Prepared, prepareWorktreeLinks } from './worktree.js'
 
 const START_USAGE =
   'wl build start <slug> [--limit <n>] [--recheck-base] [--update] [--settings commit|use|leave]'
@@ -110,6 +113,9 @@ const USAGE = `wl build start <slug> [--limit <n>] [--recheck-base] [--update] [
 /** A note is one line a lesson can quote, not a report. */
 const NOTE_LIMIT = 300
 const DEFAULT_LIMIT = 3
+
+/** Where a build keeps its checkout: where it started, or where a new one belongs. */
+const checkoutOf = (root: string, run: RunState) => run.worktree ?? worktreePath(root, run.slug)
 
 /**
  * A base behind origin would build on code that is already out of date: the pull request would
@@ -198,7 +204,7 @@ async function start(args: string[], io: Io): Promise<number> {
         limit,
         approvals,
         verify,
-        worktree: worktreePath(run.slug),
+        worktree: checkoutOf(root, run),
         ...(started.prepared?.setup
           ? {
               setup: {
@@ -208,6 +214,7 @@ async function start(args: string[], io: Io): Promise<number> {
             }
           : {}),
         ...(started.configCommit ? { setupCommit: started.configCommit } : {}),
+        checks: started.checks,
       })
     return reportStart(io, values.json === true, {
       context,
@@ -220,7 +227,7 @@ async function start(args: string[], io: Io): Promise<number> {
       checks: started.checks,
       configCommit: started.configCommit,
       baseCheck: started.baseCheck,
-      worktree: worktreePath(run.slug),
+      worktree: checkoutOf(root, run),
       prepared: started.prepared,
       recovered,
       selected,
@@ -277,6 +284,7 @@ async function start(args: string[], io: Io): Promise<number> {
         approvals,
         verify,
         ...(configCommit ? { setupCommit: configCommit } : {}),
+        checks,
       })
   } catch (error) {
     throw asRefusal(
@@ -381,7 +389,7 @@ async function startInWorktree(
   const { root, store, run } = context
   if (!run.branch) refuseStaleBase(root, base, run.slug, io)
   const fresh = !branchExists(root, branch)
-  const existed = existsSync(join(root, worktreePath(run.slug)))
+  const existed = existsSync(checkoutPath(root, checkoutOf(root, run)))
   if (fresh && existed)
     throw new CliError(
       'The build worktree path already exists.',
@@ -391,7 +399,7 @@ async function startInWorktree(
   const prep = fresh
     ? {
         branch,
-        worktree: worktreePath(run.slug),
+        worktree: checkoutOf(root, run),
         base: baseCommit(root, base),
         pid: process.pid,
       }
@@ -399,7 +407,7 @@ async function startInWorktree(
   if (prep) appendEvent(store, run.id, root, { type: 'build.preparing', ...prep })
   let work: string
   try {
-    work = openWorktree(root, run.slug, branch, prep?.base ?? null)
+    work = openWorktree(root, run.slug, branch, prep?.base ?? null, checkoutOf(root, run))
   } catch (error) {
     throw asRefusal(
       error,
@@ -478,7 +486,7 @@ function reportStart(
   const { context, branch, limit, attemptsUsed, reopening, approvals, verify, checks } = started
   const { root, store, run } = context
   const { configCommit, baseCheck, worktree, prepared } = started
-  const checkout = worktree ? join(root, worktree) : root
+  const checkout = worktree ? checkoutPath(root, worktree) : root
   const rules = rulesFor(
     checkout,
     io.env,
@@ -518,6 +526,7 @@ function reportStart(
     lessons: io.env[HEADLESS] ? headlessLessons(lessons.current) : lessons.current,
     ...rulesPayload(rules),
   }
+  noticeAccess(io, root)
   if (json) printJson(io, 'wholeloop/build-start@1', payload)
   else
     io.out(
@@ -546,7 +555,7 @@ function reportStart(
           ({ branch: other }) =>
             `The same settings are committed on ${other}; both ${hostFor(root, io.env, run.pr?.url).change}s show them until one merges.`,
         ),
-        `Spec: .wholeloop/work/${run.slug}/spec.md`,
+        `Spec: ${workFile(root, run, 'spec.md', io)}`,
         ...rulesLines(rules),
         `Checks: ${checks.map((check) => check.name).join(', ')}`,
         ...(baseCheck ? [describeBaseline(baseCheck.baseline, baseCheck.reused)] : []),
@@ -624,7 +633,14 @@ function prepareConfigCommit(root: string, checks: Check[], slug: string) {
   return { tree, message: hooked.message }
 }
 
-const relativeChange = (slug: string) => `.wholeloop/work/${slug}/change.diff`
+/**
+ * A file of the work, as this step can open it. A headless turn may only read its own checkout,
+ * where the work folder is at hand; anyone else gets the path of the file itself.
+ */
+function workFile(root: string, run: RunState, name: string, io: Io): string {
+  const linked = join(WORK_DIR, run.slug, name)
+  return io.env[HEADLESS] ? linked : shownPath(root, join(workFolder(root, run.slug), name))
+}
 
 /** Writes the change between two trees or commits next to the spec, and returns its path. */
 function writeChange(root: string, work: string, slug: string, from: string, to: string): string {
@@ -698,7 +714,7 @@ async function finish(args: string[], io: Io): Promise<number> {
     return passed ? EXIT.ok : EXIT.negative
   }
   const commitCommand = `wl build commit ${run.slug} --message "<subject>"`
-  const reviewLine = `For an independent review first, the person can run ${review.command} in a new session; it reads ${relativeChange(run.slug)}.`
+  const reviewLine = `For an independent review first, the person can run ${review.command} in a new session; it reads ${workFile(root, run, 'change.diff', io)}.`
   const lines = [
     last
       ? `Last check (attempt ${last.attempt} of ${run.limit}): ${last.checks
@@ -707,12 +723,13 @@ async function finish(args: string[], io: Io): Promise<number> {
       : `No checks recorded yet. Run wl check --for ${run.slug}.`,
     ...formatCriteria(last?.criteria ?? []),
     ...(last?.sensitivityProblem ? [last.sensitivityProblem] : []),
+    ...(last?.checksChanged ? [checksChangedLine(last.checksChanged)] : []),
     ...(changedSince
       ? [
           `Files changed after the last check. Run wl check --for ${run.slug} again.`,
           ...(added.length
             ? [
-                `New since then: ${added.join(', ')}. A temporary file belongs in .wholeloop/work/${run.slug}/, which is never committed.`,
+                `New since then: ${added.join(', ')}. A temporary file belongs in ${dirname(workFile(root, run, 'spec.md', io))}/, which is never committed.`,
               ]
             : []),
         ]
@@ -731,7 +748,7 @@ async function finish(args: string[], io: Io): Promise<number> {
         ]
       : []),
     committed
-      ? `Committed as ${committed.slice(0, 7)}. The committed change is in ${relativeChange(run.slug)}, for ${review.command} in a new session.`
+      ? `Committed as ${committed.slice(0, 7)}. The committed change is in ${workFile(root, run, 'change.diff', io)}, for ${review.command} in a new session.`
       : next === 'approve'
         ? `Ready to commit once the person approves: ${commitCommand}\n${reviewLine}`
         : next === 'commit'

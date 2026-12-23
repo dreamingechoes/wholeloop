@@ -3,6 +3,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeAll, expect, it } from 'vitest'
 import { configureFactory, OPEN_QUESTION, QUEUE } from '../../measure/smoke/factory.js'
+import { specPath } from '../../src/plan/workspace.js'
+import { withLocationEnv } from '../../src/state/location.js'
 import { appendEvent } from '../../src/state/store.js'
 import { endedProcess } from '../helpers/crash.js'
 import { watchFixture } from './watch-fixture.js'
@@ -44,7 +46,10 @@ it.concurrent('uses the answer the dead watch was using, and asks nothing twice'
   expect(result.report.items, result.text).toEqual([
     expect.objectContaining({ id: '32', endpoint: 'planned' }),
   ])
-  const spec = readFileSync(join(f.project, '.wholeloop', 'work', slug, 'spec.md'), 'utf8')
+  const spec = readFileSync(
+    withLocationEnv(f.env, () => specPath(f.project, slug)),
+    'utf8',
+  )
   expect(spec.match(/Use an ellipsis\./g)).toHaveLength(1)
   expect(f.events(slug).filter(({ type }) => type === 'headless.replied')).toHaveLength(1)
   expect(f.sent()).toHaveLength(1)

@@ -46,6 +46,11 @@ commands need. Use either permission profiles or the older sandbox settings for 
 See the [Codex rules](https://learn.chatgpt.com/docs/agent-configuration/rules) and
 [permission profiles](https://learn.chatgpt.com/docs/permissions).
 
+Install adds `sandbox_workspace_write.writable_roots` with the folder of specs and worktrees to the
+user's `config.toml`. With a permission profile, multi-line strings or an inline table it changes
+nothing and prints the lines. A headless turn starts with an empty list of extra roots. A session
+of Codex 0.179.0 on macOS edited the folder and not the store.
+
 | What needs access | Setting | Checked in |
 | --- | --- | --- |
 | Worktree setup, such as `npm ci` | Allow the package registry's exact host in `network.domains`. Use the registry the repository's package manager actually contacts. | [Permission profiles, configuration spec](https://learn.chatgpt.com/docs/permissions#configuration-spec), network domains and proxy. |

@@ -1,6 +1,7 @@
-// wl config: declare checks and set preferences in .wholeloop/config.json without writing JSON by
-// hand (#27, #56). Every preference has a default; a repository only stores what it changes.
-import { existsSync } from 'node:fs'
+// wl config: declare checks and set preferences without writing JSON by hand (#27, #56). They stay
+// with the person unless the repository shares a .wholeloop/config.json (#463). Every preference
+// has a default, and only what differs from it is stored.
+import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
@@ -38,29 +39,40 @@ import { requireCheckout, requireRoot } from './command.js'
 import {
   CONFIG_PATH,
   type Config,
+  configFile,
+  configSource,
+  configTarget,
   configuredChecks,
   missingChecks,
+  PROJECT_CONFIG,
   RUN_SETTINGS,
   readConfig,
+  readProjectConfig,
+  readSharedConfig,
+  readTarget,
   SETTING_KEYS,
   SETTINGS,
   settingValues,
   setupCommand,
+  targetName,
+  unsharedConfig,
   withCheck,
   withSetting,
-  writeConfig,
+  workspaceSetting,
+  writeTarget,
 } from './config.js'
 
-const ADD_CHECK = 'wl config add-check <name> "<command>" [--replace] [--json]'
-const SET = `wl config set <${SETTING_KEYS.join('|')}> <value> [--user] [--json]`
+const ADD_CHECK = 'wl config add-check <name> "<command>" [--replace] [--shared] [--json]'
+const SET = `wl config set <${SETTING_KEYS.join('|')}> <value> [--user | --shared] [--json]`
 const SET_CLIENT = 'wl config set client.<id> <path> [--json]'
 const SHOW = 'wl config show [--json]'
 const COPY = 'wl config copy-checks [--for <slug>] [--json]'
-const BIND = `wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--change "<template>"] [--user] [--json]`
+const BIND = `wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--change "<template>"] [--user | --shared] [--json]`
+const PERSONAL = 'wl config personal [--json]'
 
-function current(root: string): Config | null {
+function current(root: string, read = readConfig): Config | null {
   try {
-    const config = readConfig(root)
+    const config = read(root)
     configuredChecks(config)
     bindingsIn(config)
     return config
@@ -81,6 +93,8 @@ function show(
 ): number {
   const resolved = root ? repositoryPreferences(root, io.env, config) : null
   const user = readUserConfig(storeRoot(io.env))
+  const personal = root ? readProjectConfig(root) : null
+  const file = root ? targetName(configTarget(root)) : CONFIG_PATH
   const host = root ? hostChoice(root) : null
   const settings: {
     key: string
@@ -88,7 +102,19 @@ function show(
     source: 'file' | 'default'
     sourceFile?: string
   }[] = settingValues(config).map((setting) => {
-    if (setting.key === 'host' && host) return { ...setting, value: host.id }
+    // Only this command chooses a workspace through its environment, so it is not a setting.
+    if (setting.key === 'workspace' && root && setting.source === 'default') {
+      const value = String(user?.workspace ?? '')
+      return value === workspaceSetting(root)
+        ? { ...setting, value, source: 'file' as const, sourceFile: USER_CONFIG }
+        : { ...setting, sourceFile: undefined }
+    }
+    const own =
+      root && personal?.[setting.key] !== undefined && setting.source === 'file'
+        ? configSource(root, setting.key)
+        : CONFIG_PATH
+    const sourceFile = own === CONFIG_PATH ? undefined : own
+    if (setting.key === 'host' && host) return { ...setting, value: host.id, sourceFile }
     const chosen =
       setting.key === 'branch'
         ? resolved?.branch
@@ -101,7 +127,7 @@ function show(
             : undefined
     return chosen && chosen.file !== CONFIG_PATH && chosen.file !== APPROVAL_DEFAULT
       ? { ...setting, value: chosen.value, source: 'file' as const, sourceFile: chosen.file }
-      : { ...setting, sourceFile: undefined }
+      : { ...setting, sourceFile }
   })
   settings.push(
     ...clientDeclarations(readUserConfig(storeRoot(io.env))).map(({ id, value }) => ({
@@ -131,7 +157,7 @@ function show(
     const metrics = bindings.filter(isMetricBinding)
     const integrations = bindings.filter((binding) => !isMetricBinding(binding))
     printJson(io, 'wholeloop/config@1', {
-      file: CONFIG_PATH,
+      file,
       settings,
       checks,
       setup,
@@ -147,7 +173,7 @@ function show(
   const width = Math.max(...settings.map(({ key }) => key.length))
   io.out(
     [
-      `Settings (${CONFIG_PATH}):`,
+      `Settings (${file}):`,
       ...settings.map(
         ({ key, value, source, sourceFile }) =>
           `  ${key.padEnd(width)}  ${value === '' ? 'unset' : value}${sourceFile ? `  (${sourceFile})` : source === 'default' ? '  (default)' : ''}`,
@@ -185,6 +211,7 @@ function bind(args: string[], io: Io): number {
     {
       json: { type: 'boolean' },
       user: { type: 'boolean' },
+      shared: { type: 'boolean' },
       args: { type: 'string' },
       value: { type: 'string' },
       change: { type: 'string' },
@@ -203,6 +230,7 @@ function bind(args: string[], io: Io): number {
       : undefined
   const binding = bindingFor(point, channel, source, tool, values.change, value)
   if (typeof binding === 'string') throw usageError(binding, BIND)
+  if (values.user && values.shared) throw usageError('Choose --user or --shared.', BIND)
   if (values.user) {
     const store = storeRoot(io.env)
     const user = readUserConfig(store)
@@ -212,15 +240,16 @@ function bind(args: string[], io: Io): number {
     return show(io, root, root ? current(root) : null, values.json)
   }
   const root = requireCheckout(io.cwd)
-  const config = withBinding(current(root), binding)
-  writeConfig(root, config)
-  return show(io, root, config, values.json)
+  const target = configTarget(root, values.shared)
+  const layer = current(root, () => readTarget(root, target))
+  writeTarget(root, target, withBinding(layer, binding))
+  return show(io, root, current(root), values.json)
 }
 
 async function addCheck(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,
-    { replace: { type: 'boolean' }, json: { type: 'boolean' } },
+    { replace: { type: 'boolean' }, shared: { type: 'boolean' }, json: { type: 'boolean' } },
     ADD_CHECK,
     true,
   )
@@ -228,22 +257,27 @@ async function addCheck(args: string[], io: Io): Promise<number> {
   if (!name || command === undefined || extra.length)
     throw usageError('Name the check and quote its command.', ADD_CHECK)
   const root = requireCheckout(io.cwd)
-  const result = withCheck(current(root), { name, command }, values.replace === true)
+  const target = configTarget(root, values.shared)
+  const layer = current(root, () => readTarget(root, target))
+  const result = withCheck(layer, { name, command }, values.replace === true)
   if ('problem' in result)
     throw new CliError(result.problem, EXIT.refused, `run it as ${ADD_CHECK}`)
-  writeConfig(root, result.config)
+  writeTarget(root, target, result.config)
+  const file = targetName(target)
   const checks = configuredChecks(result.config) ?? []
   if (values.json) {
-    printJson(io, 'wholeloop/config@1', { file: CONFIG_PATH, checks })
+    printJson(io, 'wholeloop/config@1', { file, checks })
     return EXIT.ok
   }
   io.out(
     [
-      `Checks in ${CONFIG_PATH}:`,
+      `Checks in ${file}:`,
       ...checks.map((check) => `  ${check.name}: ${check.command}`),
-      requireRoot(io.cwd) === root
-        ? 'wl build start commits this file on its own before the build when it is the only change.'
-        : 'The worktree config is part of the build.',
+      target === 'project'
+        ? 'Only you have them. Add --shared to write them for everyone who uses this repository.'
+        : requireRoot(io.cwd) === root
+          ? 'wl build start commits this file on its own before the build when it is the only change.'
+          : 'The worktree config is part of the build.',
     ].join('\n'),
   )
   return EXIT.ok
@@ -252,13 +286,14 @@ async function addCheck(args: string[], io: Io): Promise<number> {
 async function set(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,
-    { json: { type: 'boolean' }, user: { type: 'boolean' } },
+    { json: { type: 'boolean' }, user: { type: 'boolean' }, shared: { type: 'boolean' } },
     SET,
     true,
   )
   const [key, value, ...extra] = positionals
   if (!key || value === undefined || extra.length)
     throw usageError('Name the setting and its value.', SET)
+  if (values.user && values.shared) throw usageError('Choose --user or --shared.', SET)
   const id = clientKey(key)
   if (id !== null) {
     const root = repoRoot(io.cwd)
@@ -291,7 +326,7 @@ async function set(args: string[], io: Io): Promise<number> {
       resolved &&
       resolved.file !== USER_CONFIG &&
       resolved.file !== APPROVAL_DEFAULT &&
-      (values.user || resolved.file !== CONFIG_PATH)
+      (values.user || ![CONFIG_PATH, PROJECT_CONFIG].includes(resolved.file))
     )
       throw new CliError(
         `${key} is set by ${resolved.file}.`,
@@ -300,7 +335,9 @@ async function set(args: string[], io: Io): Promise<number> {
       )
   }
   const store = storeRoot(io.env)
-  const result = withSetting(values.user ? readUserConfig(store) : repository, key, value)
+  const target = configTarget(root, values.shared, key)
+  const layer = values.user ? readUserConfig(store) : readTarget(root, target)
+  const result = withSetting(layer, key, value)
   if ('problem' in result)
     throw new CliError(
       result.problem,
@@ -319,8 +356,26 @@ async function set(args: string[], io: Io): Promise<number> {
         )
     }
   if (values.user) writeUserConfig(store, result.config)
-  else writeConfig(root, result.config)
-  return show(io, root, values.user ? repository : result.config, values.json)
+  else writeTarget(root, target, result.config)
+  return show(io, root, current(root), values.json)
+}
+
+/** Moves settings nobody shared yet out of the checkout, at the person's request (#463). */
+function personal(args: string[], io: Io): number {
+  const { values } = parse(args, { json: { type: 'boolean' } }, PERSONAL)
+  const root = requireRoot(io.cwd)
+  const shared = current(root, readSharedConfig)
+  if (!shared)
+    throw new CliError(`There is no ${CONFIG_PATH} here.`, EXIT.refused, 'wl config show')
+  if (!unsharedConfig(root))
+    throw new CliError(
+      `${CONFIG_PATH} is committed, so the repository shares it.`,
+      EXIT.refused,
+      'change it with wl config set, or remove it in a commit of its own.',
+    )
+  writeTarget(root, 'project', { ...readProjectConfig(root), ...shared })
+  rmSync(configFile(root))
+  return show(io, root, current(root), values.json)
 }
 
 async function copyChecks(args: string[], io: Io): Promise<number> {
@@ -338,7 +393,7 @@ async function copyChecks(args: string[], io: Io): Promise<number> {
   const local = current(work)
   const added = missingChecks(current(root), local)
   const checks = [...(configuredChecks(local) ?? []), ...added]
-  if (added.length) writeConfig(work, { ...local, checks })
+  if (added.length) writeTarget(work, 'shared', { ...current(work, readSharedConfig), checks })
   if (values.json) printJson(io, 'wholeloop/config@1', { file: CONFIG_PATH, checks })
   else
     io.out(
@@ -351,7 +406,7 @@ async function copyChecks(args: string[], io: Io): Promise<number> {
 
 export const configCommand: Command = {
   summary: 'Declare the checks and set the preferences for this repository',
-  usage: [ADD_CHECK, SET, SET_CLIENT, SHOW, COPY, BIND, APPLY, DETECT],
+  usage: [ADD_CHECK, SET, SET_CLIENT, SHOW, PERSONAL, COPY, BIND, APPLY, DETECT],
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub === 'add-check') return addCheck(rest, io)
@@ -360,14 +415,15 @@ export const configCommand: Command = {
     if (sub === 'apply') return applyRecipe(rest, io)
     if (sub === 'detect') return detectRecipeCommand(rest, io)
     if (sub === 'copy-checks') return copyChecks(rest, io)
+    if (sub === 'personal') return personal(rest, io)
     if (sub === 'show') {
       const { values } = parse(rest, { json: { type: 'boolean' } }, SHOW)
       const root = requireCheckout(io.cwd)
       return show(io, root, current(root), values.json)
     }
     throw usageError(
-      'Choose add-check, set, show, copy-checks, bind, apply or detect.',
-      [ADD_CHECK, SET, SET_CLIENT, SHOW, COPY, BIND, APPLY, DETECT].join(' | '),
+      'Choose add-check, set, show, personal, copy-checks, bind, apply or detect.',
+      [ADD_CHECK, SET, SET_CLIENT, SHOW, PERSONAL, COPY, BIND, APPLY, DETECT].join(' | '),
     )
   },
 }

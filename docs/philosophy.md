@@ -62,7 +62,9 @@ prints its location; `wl status --json` exposes the recorded state.
 
 ### Work folder
 
-A directory under `.wholeloop/work/<slug>/` in the project for the working documents and related artifacts.
+The directory of one piece of work, with its working documents and related artifacts. It is in the
+person's own folder, or in the repository when they
+[choose that layout](loop.md#where-everything-lives). `wl open <slug>` prints it.
 
 ### Worktree
 
@@ -95,7 +97,7 @@ A framed opportunity with an owner, evidence and a success measure, ready for a 
 
 ### Spec
 
-The document for a change at `.wholeloop/work/<slug>/spec.md`. It contains the goal, context,
+The document for a change, `spec.md` in its work folder. It contains the goal, context,
 acceptance criteria, exclusions, checks and open questions.
 
 ### Acceptance criterion

@@ -4,6 +4,7 @@ import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AdapterContext, ClientAdapter } from '../../src/install/adapter.js'
 import { enabledServers, settingsText } from '../mcp-settings.js'
+import { access } from './access.js'
 import { headless } from './headless.js'
 import { findSessions, readSession, readToolCalls } from './sessions.js'
 
@@ -50,6 +51,7 @@ export const codex: ClientAdapter = {
     '  wl pr and wl release: allow only the GitHub API and HTTPS origin hosts in network.domains.',
     '  See adapters/codex/README.md for the settings and their scope.',
   ],
+  folderAccess: access((context) => [join(configDir(context), 'config.toml')]),
   guidanceFiles: ['AGENTS.override.md'],
   guidanceOverrides: ['AGENTS.override.md'],
   session: (env) => env.CODEX_THREAD_ID || null,

@@ -1,6 +1,6 @@
 // Exercise public JSON through the same command routing and repository fixtures as a real run.
 import { once } from 'node:events'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { delimiter, join } from 'node:path'
 import { afterAll, beforeAll, expect, it } from 'vitest'
@@ -263,6 +263,7 @@ New styles.
     name: name('plan-start'),
     args: ['plan', 'start', SLUG, '--in', initiative, 'Collapse spaces in titles'],
   },
+  { name: name('open'), args: ['open', SLUG] },
   { name: name('plan-check'), args: ['plan', 'check', SLUG] },
   {
     name: name('plan-check'),
@@ -470,7 +471,18 @@ Flag: flag.checkout
   { name: name('drop'), args: ['drop', SCOPED, 'The site closes'] },
   { name: name('log'), args: ['log'] },
   { name: name('log'), args: ['log', 'parked-change'] },
+  { name: name('clean-folders'), args: ['clean'] },
   { name: name('error'), args: ['build', 'start', 'absent-slug'], code: 3 },
+  {
+    name: name('repo-moved'),
+    args: ['repo', 'moved', '<old-path>'],
+    // Last, because every other case runs where the repository was.
+    before(fixture) {
+      const to = join(tempDir(), 'moved')
+      renameSync(fixture.repo, to)
+      fixture.repo = to
+    },
+  },
 ]
 
 beforeAll(async () => {
@@ -511,8 +523,10 @@ beforeAll(async () => {
   const fixture = { repo, origin, env }
   for (const test of cases) {
     test.before?.(fixture)
-    const io = memoryIo(repo, { ...env })
-    const args = test.args.map((arg) => (arg === '<site>' ? origin : arg))
+    const io = memoryIo(fixture.repo, { ...env })
+    const args = test.args.map((arg) =>
+      arg === '<site>' ? origin : arg === '<old-path>' ? repo : arg,
+    )
     const code = await run([...args, '--json'], io)
     expect(code, `wl ${args.join(' ')}: ${[...io.stderr, ...io.stdout].join('\n')}`).toBe(
       test.code ?? 0,

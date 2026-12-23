@@ -1,9 +1,10 @@
 // wl discover: research a question into a short, sourced brief within a token budget (#254). wl cannot
 // stop a client, so it measures what the research spent from the client's own records and says when to
 // write up and when to stop; the agent's word is not asked. Another model can then check it (#456).
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+
+import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, relative } from 'node:path'
+import { dirname } from 'node:path'
 import { requireCheckout, requireRoot } from '../check/command.js'
 import { chainOn, readConfig, researchBudget, siteOrigin } from '../check/config.js'
 import { parse } from '../cli/args.js'
@@ -14,9 +15,10 @@ import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
 import { standing } from '../cost/budget.js'
 import { spentSoFar } from '../cost/command.js'
+import { noticeAccess } from '../install/access.js'
 import type { AdapterContext } from '../install/adapter.js'
 import { slugProblem } from '../plan/naming.js'
-import { briefPath, workDir } from '../plan/workspace.js'
+import { briefPath, openWorkFolder, shownPath } from '../plan/workspace.js'
 import { guidanceFile } from '../rules/inventory.js'
 import { checksResearch } from '../run/clients.js'
 import { openCheck } from '../run/guard.js'
@@ -55,7 +57,7 @@ function start(args: string[], io: Io): number {
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
   const file = briefPath(root, slug)
-  const folder = relative(io.cwd, dirname(file)) || dirname(file)
+  const folder = shownPath(io.cwd, dirname(file))
   // Same rule as a plan or a frame: a silent suffix would hide the clash.
   if (existsSync(dirname(file)))
     throw new CliError(
@@ -66,8 +68,8 @@ function start(args: string[], io: Io): number {
   const config = readConfig(root)
   const budget = researchBudget(config)
   const site = siteOrigin(config?.site)
-  workDir(root)
-  mkdirSync(dirname(file), { recursive: true })
+  openWorkFolder(root, slug)
+  noticeAccess(io, root)
   const run = newRunId(slug)
   registerRepo(store, root, remoteUrl(root))
   appendEvent(store, run, root, { type: 'discover.started', slug, question, budget })
@@ -86,7 +88,7 @@ function start(args: string[], io: Io): number {
   }
   io.out(
     [
-      `Brief: ${relative(io.cwd, file) || file}`,
+      `Brief: ${shownPath(io.cwd, file)}`,
       `Sections: ${BRIEF_SECTIONS.join(', ')}`,
       `Budget: ${count(budget)} output tokens (research-budget)`,
       ...(site ? [`Site: ${site}`] : []),
@@ -322,7 +324,7 @@ function finish(args: string[], io: Io): number {
   io.out(
     [
       ...(check && results ? resultLines(check, results) : []),
-      `Brief finished: ${relative(io.cwd, file) || file} (${spentLine(result.spent, result.budget)})`,
+      `Brief finished: ${shownPath(io.cwd, file)} (${spentLine(result.spent, result.budget)})`,
       next,
     ].join('\n'),
   )

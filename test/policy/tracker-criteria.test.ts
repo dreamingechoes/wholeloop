@@ -1,11 +1,10 @@
 // A policy approves only the person's own words, so a changed criterion is named while it can still
 // be restored in the same turn.
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { writeFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { configureFactory, OPEN_QUESTION } from '../../measure/smoke/factory.js'
 import { run } from '../../src/cli/run.js'
-import { specPath, workDir } from '../../src/plan/workspace.js'
+import { openWorkFolder, specPath } from '../../src/plan/workspace.js'
 import { appendEvent, newRunId } from '../../src/state/store.js'
 import { watchFixture } from '../factory/watch-fixture.js'
 import { memoryIo } from '../helpers/io.js'
@@ -40,8 +39,7 @@ function planned(text: string, tracker = true) {
       : {}),
   })
   const file = specPath(repo, slug)
-  workDir(repo)
-  mkdirSync(dirname(file), { recursive: true })
+  openWorkFolder(repo, slug)
   writeFileSync(file, text)
   return async (...args: string[]) => {
     const io = memoryIo(repo, { WHOLELOOP_HOME: store })

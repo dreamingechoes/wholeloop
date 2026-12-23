@@ -2011,6 +2011,12 @@
                   },
                   "sensitivityProblem": {
                     "type": "string"
+                  },
+                  "checksChanged": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
                   }
                 },
                 "required": ["attempt", "passed", "tree", "checks", "criteria"],
@@ -2438,6 +2444,22 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "startChecks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "command": {
+                  "type": "string"
+                }
+              },
+              "required": ["name", "command"],
+              "additionalProperties": false
             }
           },
           "settingsDecision": {
