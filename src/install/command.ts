@@ -49,6 +49,7 @@ import { leftoverLine, leftoverWorktrees } from '../state/leftover-worktrees.js'
 import { projectsRoot, storeRoot } from '../state/location.js'
 import { listRuns } from '../state/runs.js'
 import { type InvalidEvent, invalidEventLine } from '../state/store.js'
+import { chosenTemplates, templateAdvice } from '../templates/choice.js'
 import { VERSION } from '../version.js'
 import {
   type AccessResult,
@@ -555,6 +556,12 @@ export const doctorCommand: Command = {
       } catch {
         // A broken config is reported by wl check; doctor still shows the rest.
       }
+      for (const { document, choice } of chosenTemplates(checkout, io.env))
+        findings.push({
+          name: `${document} template`,
+          ok: !choice.problem,
+          detail: templateAdvice(document, choice) || `${choice.file ?? 'built-in'}`,
+        })
     }
     const choice = checkout ? hostChoice(checkout) : null
     const codeHost =

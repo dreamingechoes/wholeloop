@@ -316,7 +316,15 @@ if (mode === 'refusal') {
   const text = criteria
     ? `# ${run.tracker.title}\n\n## Goal\n${run.tracker.title}.\n\n## Acceptance criteria\n${criteria}\n\n## Checks\nnpm test\n\n## Open questions\n`
     : env.WL_TEST_RUN_SPEC
-  writeFileSync(spec, text)
+  // Like a model, it knows only the relative path that its prompt names.
+  const template = /Follow (.+?): keep the usual/.exec(prompt)?.[1]
+  const added = template
+    ? readFileSync(join(process.cwd(), template), 'utf8')
+        .match(/^## .+$/gm)
+        .filter((heading) => !text.includes(heading))
+        .map((heading) => `\n${heading}\nTitles are public already.\n`)
+    : []
+  writeFileSync(spec, text + added.join(''))
   await hang('plan')
   await wl('plan', 'check', slug)
   // A model can take the decision itself instead of asking.

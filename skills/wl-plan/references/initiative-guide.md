@@ -42,7 +42,8 @@ separately, with a default of 25,000 output tokens.
 - **Slices.** List the pieces in the order they should be reviewed and merged.
 
 Fill each section, or use `N/A — <reason>` when it does not apply. Problem, Goal, Acceptance
-and Slices are required. Resolve open questions with the person before approval.
+and Slices are required. When `wl plan start` prints `Template:`, the skeleton already has the
+team's sections: follow its comments, and answer the ones it adds in the same way. Resolve open questions with the person before approval.
 
 ```markdown
 ## Measurement plan

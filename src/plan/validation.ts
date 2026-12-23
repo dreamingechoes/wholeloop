@@ -5,6 +5,7 @@ import { plannedMetrics } from '../metrics/plan.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { readRunFile } from '../state/store.js'
+import { TEMPLATE_FILE, unansweredSections } from '../templates/sections.js'
 import { criterionLines, parseCriterion } from './criteria.js'
 import { initiativeProblems, sliceRuns } from './initiative.js'
 import { hasPrd, PRD_DRAFT_HASH, prdProblems } from './prd.js'
@@ -43,7 +44,12 @@ export function appProblems(root: string, spec: Spec): string[] {
 }
 
 export function changeApprovalProblems(root: string, store: string, run: RunState, spec: Spec) {
-  const problems = [...approvalProblems(spec, hasChecks(root)), ...appProblems(root, spec)]
+  const problems = [
+    ...approvalProblems(spec, hasChecks(root)),
+    // The copy the plan started with, so an edit of the original changes only later plans.
+    ...unansweredSections('spec', readRunFile(store, run.id, TEMPLATE_FILE), spec),
+    ...appProblems(root, spec),
+  ]
   if (run.partOf) {
     const own = readPrdFields(spec.sections).rollout
     const prd = parseSpec(readRunFile(store, run.partOf.run, 'initiative.md') ?? '')
@@ -80,9 +86,11 @@ export function initiativeApprovalProblems(root: string, store: string, run: Run
       }
     : undefined
   const scoped = hasScopes(spec.sections)
+  const template = readRunFile(store, run.id, TEMPLATE_FILE)
   const { slices, problems } = initiativeProblems(spec, taken, revision, scoped)
   if (scoped || readRunFile(store, run.id, PRD_DRAFT_HASH) || hasPrd(spec))
-    problems.push(...prdProblems(spec, slices))
+    problems.push(...prdProblems(spec, slices, template))
+  problems.push(...unansweredSections('prd', template, spec))
   problems.push(
     ...scopeProblems(spec, slices, { taken, dropped: revision?.dropped ?? new Set<string>() }),
   )

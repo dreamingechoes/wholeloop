@@ -376,6 +376,9 @@
             ],
             "additionalProperties": false
           }
+        },
+        "templateProblem": {
+          "type": "string"
         }
       },
       "required": ["schema", "url", "number", "draft", "existing", "updated", "rehearse"],
@@ -745,6 +748,9 @@
             ],
             "additionalProperties": false
           }
+        },
+        "templateProblem": {
+          "type": "string"
         }
       },
       "required": ["schema", "url", "number", "draft", "existing", "rehearse"],

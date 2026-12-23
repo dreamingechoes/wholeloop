@@ -15,7 +15,14 @@ import {
   table,
 } from './prd-fields.js'
 import { scopePlans } from './scopes.js'
-import { parseSpec, placeholderLine, placeholderProblem, type Spec } from './spec.js'
+import {
+  parseSpec,
+  placeholderLine,
+  placeholderProblem,
+  type Spec,
+  sectionsOf,
+  withoutComments,
+} from './spec.js'
 
 const PRD_SECTIONS = [
   'Problem',
@@ -43,16 +50,15 @@ export const hasPrd = (spec: Spec) =>
       spec.sections.has(section),
   )
 
-export function prdDraft(
-  slug: string,
+type Frame = { problem: string; successMeasure: string } | null
+type Brief = { answer: string } | null
+
+function sectionDrafts(
   idea: string,
-  imported: string | null,
-  frame: { problem: string; successMeasure: string } | null,
-  brief: { answer: string } | null,
-) {
-  const source = imported === null ? null : parseSpec(imported.replace(/\r\n/g, '\n'))
-  const title = source?.title || idea || slug.replaceAll('-', ' ')
-  const drafts: Record<(typeof PRD_SECTIONS)[number], string> = {
+  frame: Frame,
+  brief: Brief,
+): Record<(typeof PRD_SECTIONS)[number], string> {
+  return {
     Problem: frame?.problem || brief?.answer || '<Describe the problem and its evidence.>',
     Hypothesis: frame
       ? `${idea || '<Describe what will change.>'}\n\nExpected result: ${frame.successMeasure}`
@@ -77,6 +83,51 @@ export function prdDraft(
     'Out of scope': '<Describe what stays out of this initiative.>',
     Slices: '- [ ] <slice-slug> (<type>): <What this slice delivers.>',
   }
+}
+
+/** The names of the built-in sections, or the sections themselves as an empty PRD has them. */
+export function prdSections(template: string | null, written = false): string[] {
+  if (written) {
+    const drafts = sectionDrafts('', null, null)
+    return PRD_SECTIONS.map((name) => `## ${name}\n${drafts[name]}`)
+  }
+  if (template === null) return [...PRD_SECTIONS]
+  // A template can leave out what wl does not need, and then nothing asks for it.
+  const named = parseSpec(template).sections
+  return PRD_SECTIONS.filter((name) => named.has(name))
+}
+
+const COMMENT = /<!--[\s\S]*?-->/g
+
+/** A template's sections in its own order: its guidance, then what is known or its own text. */
+function templateDrafts(
+  template: string,
+  drafts: Record<string, string>,
+  known: ReadonlySet<string>,
+): Map<string, string> {
+  const { body, sections } = parseSpec(template)
+  const guidance = sectionsOf(withoutComments(body), body)
+  return new Map(
+    [...sections].map(([name, own]) => {
+      const text = known.has(name) ? drafts[name] : own || drafts[name]
+      // The person's own code blocks are content, so a comment inside one is not guidance.
+      const comments = (guidance.get(name) ?? '').replace(/^(`{3,}|~{3,})[\s\S]*?^\1/gm, '')
+      return [name, [...(comments.match(COMMENT) ?? []), text].filter(Boolean).join('\n')]
+    }),
+  )
+}
+
+export function prdDraft(
+  slug: string,
+  idea: string,
+  imported: string | null,
+  frame: Frame,
+  brief: Brief,
+  template: string | null = null,
+) {
+  const source = imported === null ? null : parseSpec(imported.replace(/\r\n/g, '\n'))
+  const title = source?.title || idea || slug.replaceAll('-', ' ')
+  const drafts = sectionDrafts(idea, frame, brief)
   const supplied = new Map(
     [...(source?.sections ?? [])].map(([name, text]) => [name.toLowerCase(), text]),
   )
@@ -85,21 +136,48 @@ export function prdDraft(
     [...PRD_SECTIONS, SCOPES].map((name) => [name.toLowerCase(), name]),
   )
   const missing = PRD_SECTIONS.filter((name) => !supplied.get(name.toLowerCase()))
-  const sections = [
-    ...[...supplied].flatMap(([key, text]) => {
-      const name = headings.get(key)
-      return name && text ? [`## ${name}\n${text}`] : []
-    }),
-    ...missing.map((name) => `## ${name}\n${drafts[name]}`),
-  ]
-  return {
-    text: [
-      `---\nslug: ${slug}\ntype: initiative\nstatus: draft\n---`,
-      `# ${title.replace(/\s+/g, ' ')}`,
-      ...sections,
-      '',
-    ].join('\n\n'),
-    ...(imported === null ? {} : { missing }),
+  if (template !== null) {
+    const known = new Set([
+      ...(idea ? ['Goal'] : []),
+      ...(frame || brief ? ['Problem'] : []),
+      ...(frame ? ['Hypothesis', MEASUREMENT] : []),
+    ])
+    const shape = templateDrafts(template, drafts, known)
+    const names = new Map([...shape.keys()].map((name) => [name.toLowerCase(), name]))
+    // The document's own sections are kept whole, including those the template does not name.
+    const extra = [...(source?.sections ?? [])].filter(
+      ([name, text]) => text && !names.has(name.toLowerCase()),
+    )
+    const lacking = [...shape.keys()].filter((name) => !supplied.get(name.toLowerCase()))
+    return document(
+      [
+        ...[...shape].map(([name, text]) => [name, supplied.get(name.toLowerCase()) || text]),
+        ...extra.map(([name, text]) => [headings.get(name.toLowerCase()) ?? name, text]),
+      ].map(([name, text]) => `## ${name}\n${text}`),
+      lacking,
+    )
+  }
+  return document(
+    [
+      ...[...supplied].flatMap(([key, text]) => {
+        const name = headings.get(key)
+        return name && text ? [`## ${name}\n${text}`] : []
+      }),
+      ...missing.map((name) => `## ${name}\n${drafts[name]}`),
+    ],
+    missing,
+  )
+
+  function document(sections: string[], missing: string[]) {
+    return {
+      text: [
+        `---\nslug: ${slug}\ntype: initiative\nstatus: draft\n---`,
+        `# ${title.replace(/\s+/g, ' ')}`,
+        ...sections,
+        '',
+      ].join('\n\n'),
+      ...(imported === null ? {} : { missing }),
+    }
   }
 }
 
@@ -110,11 +188,17 @@ export function acceptanceItems(section: string) {
   })
 }
 
-export function prdProblems(spec: Spec, slices: readonly Slice[]): string[] {
+export function prdProblems(
+  spec: Spec,
+  slices: readonly Slice[],
+  template: string | null = null,
+): string[] {
   // The initiative validator already covers Goal and Slices, including earlier revisions.
   const problems: string[] = []
   const readable = new Map(spec.sections)
+  const asked = new Set([...REQUIRED, ...prdSections(template)])
   for (const section of PRD_SECTIONS) {
+    if (!asked.has(section) && !readable.has(section)) continue
     const text = readable.get(section) ?? ''
     if (section === 'Goal' || section === 'Slices') {
       if (notApplicable(text)) problems.push(`${section} is required.`)

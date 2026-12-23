@@ -16,7 +16,8 @@ import { feedbackBrief } from '../pr/status.js'
 import { runTurn } from '../shared/headless.js'
 import { processStart } from '../shared/processes.js'
 import type { ClientSession, NewEvent } from '../state/events.js'
-import { appendEvent, readRun } from '../state/store.js'
+import { appendEvent, readRun, readRunFile } from '../state/store.js'
+import { TEMPLATE_FILE } from '../templates/sections.js'
 import {
   type Correction,
   correctable,
@@ -63,6 +64,7 @@ export function planPrompt(
   delegated: boolean,
   idea: string,
   issue?: number | null,
+  template = false,
 ) {
   const spec = linkedSpec('.', slug)
   return [
@@ -72,6 +74,11 @@ export function planPrompt(
     tracker
       ? `Read ${join(dirname(spec), 'issue.md')}. If it has open questions or says that something is not decided, write that under the spec's Open questions, ask the person and end the turn. Otherwise ask only what blocks the plan, and put the reading you chose under Assumptions. Keep its acceptance criteria verbatim and use the recorded type and slug${issue ? ` and issue number ${issue}` : ''}.`
       : `Idea: ${idea}`,
+    ...(template
+      ? [
+          `Follow ${join(dirname(spec), TEMPLATE_FILE)}: keep the usual front matter, write every section it has, in its order, and answer N/A — <reason> where one does not apply.`,
+        ]
+      : []),
     delegated
       ? `With no question, use wl plan approve ${slug} --by policy.`
       : 'Stop before approval and ask for the person’s decision.',
@@ -115,6 +122,10 @@ export async function takeTurn(
   const origin = before[0]
   const spec = work === root ? specPath(root, run.slug) : linkedSpec(work, run.slug)
   const tracker = run.tracker ? join(dirname(spec), 'issue.md') : undefined
+  const template =
+    step === 'plan' && !review && readRunFile(store, run.id, TEMPLATE_FILE) !== null
+      ? join(dirname(spec), TEMPLATE_FILE)
+      : undefined
   const findings = review ? undefined : openFollowUp(run)
   const brief =
     step === 'plan' || review
@@ -156,6 +167,7 @@ export async function takeTurn(
             ),
             origin?.type === 'plan.started' ? (origin.idea ?? '') : '',
             run.issue,
+            template !== undefined,
           ),
         ].join('\n')
       : [
@@ -212,7 +224,14 @@ export async function takeTurn(
     model: model ?? undefined,
     session: session?.id,
     writes,
-    reads: review ? [] : [spec, ...(tracker ? [tracker] : []), ...(feedback ? [feedback] : [])],
+    reads: review
+      ? []
+      : [
+          spec,
+          ...(tracker ? [tracker] : []),
+          ...(template ? [template] : []),
+          ...(feedback ? [feedback] : []),
+        ],
     readDirs: skillReadDirs(adapter, clientContext),
     cwd: work,
   })

@@ -33,22 +33,20 @@ export interface Spec {
   body: string
 }
 
-export function template(slug: string, idea: string): string {
-  return `---
-slug: ${slug}
-type: feat
-status: draft
----
-# ${idea.trim().replace(/\s+/g, ' ')}
+/** The built-in shape, which the plan skill writes and wl template prints as a start. */
+export const specTemplate = () => `# <A short title>
 
 ## Goal
 <One or two sentences: what changes for the user or the code.>
 
 ## Context
-${idea.trim()}
+<What exists today and why this is needed.>
 
 ## Acceptance criteria
 - [ ] <Observable result> — checked by <a test name, a command, or the person>
+
+## Success
+- [ ] <How to tell after release that it worked> — checked by <a command, or the person>
 
 ## Out of scope
 - <What this change deliberately does not do.>
@@ -57,8 +55,35 @@ ${idea.trim()}
 <The commands that prove it, normally those wl check runs, plus any new test to add.>
 
 ## Open questions
-<Empty when approved.>
 `
+
+// A comment that starts its line guides whoever writes the document, and is not content. One in
+// the middle of a line stays, because a criterion's command can search for it. Lines are kept so
+// that a masked text and its original can be read side by side.
+const BLOCK_COMMENTS =
+  /(^[ \t]*(`{3,}|~{3,})[\s\S]*?(?:^[ \t]*\2|(?![\s\S])))|^[ \t]*(?:<!--(?:(?!-->)[\s\S])*-->[ \t]*)+$/gm
+export const withoutComments = (text: string) =>
+  text.replace(BLOCK_COMMENTS, (match, fence) => fence ?? match.replace(/[^\n]/g, ''))
+
+/** The sections of a body, with their content read from the same lines of `source`. */
+export function sectionsOf(body: string, source = body): Map<string, string> {
+  const sections = new Map<string, string>()
+  const lines = source.split('\n')
+  let current: string | null = null
+  let start = 0
+  const flush = (end: number) => {
+    if (current) sections.set(current, lines.slice(start, end).join('\n').trim())
+  }
+  const read = body.split('\n')
+  read.forEach((line, index) => {
+    const heading = /^##\s+(.+?)\s*$/.exec(line)
+    if (!heading?.[1]) return
+    flush(index)
+    current = heading[1]
+    start = index + 1
+  })
+  flush(read.length)
+  return sections
 }
 
 export function parseSpec(text: string): Spec {
@@ -72,23 +97,9 @@ export function parseSpec(text: string): Spec {
     }
     body = text.slice(match[0].length)
   }
-  const title = /^#\s+(.+)$/m.exec(body)?.[1]?.trim() ?? ''
-  const sections = new Map<string, string>()
-  let current: string | null = null
-  const lines: string[] = []
-  const flush = () => {
-    if (current) sections.set(current, lines.join('\n').trim())
-    lines.length = 0
-  }
-  for (const line of body.split('\n')) {
-    const heading = /^##\s+(.+?)\s*$/.exec(line)
-    if (heading?.[1]) {
-      flush()
-      current = heading[1]
-    } else if (current) lines.push(line)
-  }
-  flush()
-  return { frontMatter, title, sections, body }
+  const content = withoutComments(body)
+  const title = /^#\s+(.+)$/m.exec(content)?.[1]?.trim() ?? ''
+  return { frontMatter, title, sections: sectionsOf(content), body }
 }
 
 // Code spans are literal text: `<time>` names an HTML element, not a gap to fill in (#36).

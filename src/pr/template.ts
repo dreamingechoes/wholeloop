@@ -11,7 +11,7 @@ const ALIASES: Record<string, RegExp> = {
   verify: /\b(verify|verification level)\b/i,
   success: /\bsuccess\b/i,
   'full spec': /^spec$|\b(full spec(?:ification)?|specification|approved spec)\b/i,
-  checks: /\b(checks|tests?|testing|verification|validation|verified|tested)\b/i,
+  checks: /\b(checks|tests?|testing|verification|validation|verified|tested|checked)\b/i,
 }
 const normalize = (heading: string) =>
   heading

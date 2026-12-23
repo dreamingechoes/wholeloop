@@ -46,7 +46,7 @@ export function projectWorkFiles(
       for (const name of ['change.diff', 'description.md', 'commits.txt'])
         copy(join(review, name), join(folder, basename(review), name))
     else {
-      for (const name of ['spec.md', 'issue.md', 'feedback.md'])
+      for (const name of ['spec.md', 'issue.md', 'template.md', 'feedback.md'])
         copy(join(workFolder(root, run.slug), name), join(folder, run.slug, name))
       mkdirSync(join(folder, run.slug), { recursive: true })
     }

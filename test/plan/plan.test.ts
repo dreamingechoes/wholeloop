@@ -5,7 +5,7 @@ import { NO_CHECKS } from '../../src/check/command.js'
 import { run } from '../../src/cli/run.js'
 import { formatIssue } from '../../src/plan/issue.js'
 import { branchName, slugProblem } from '../../src/plan/naming.js'
-import { approvalProblems, bodyHash, parseSpec, template } from '../../src/plan/spec.js'
+import { approvalProblems, bodyHash, parseSpec, specTemplate } from '../../src/plan/spec.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { readRun, readRunFile } from '../../src/state/store.js'
 import { fakeGh } from '../helpers/flow.js'
@@ -242,7 +242,11 @@ describe('wl plan approve', () => {
 
   it('lists every problem with the untouched template at once', async () => {
     const { io, slug, file } = await started()
-    writeFileSync(file, template(slug, 'Collapse spaces in titles'))
+    // A plan can leave Success out, and its title is usually the first thing written.
+    const untouched = specTemplate()
+      .replace('<A short title>', 'Collapse spaces in titles')
+      .replace(/## Success\n.*\n\n/, '')
+    writeFileSync(file, untouched)
     const out = io()
     expect(await run(['plan', 'approve', slug], out)).toBe(3)
     expect(out.stderr.join('\n')).toBe(

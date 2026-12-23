@@ -51,6 +51,7 @@ import { followNext, nextForRepository } from '../state/next.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRun, readRunFile, writeRunFile } from '../state/store.js'
+import { templateFor, templateProblemLine } from '../templates/choice.js'
 import { observeBeforeChange } from './before-change.js'
 import { pullRequestBody } from './body.js'
 import { printPrStatus } from './status.js'
@@ -60,6 +61,8 @@ const USAGE =
   'wl pr <slug> [--ready [--by policy] | --update [--section "<name>" --note "<text>"]] [--no-wait] [--json]'
 const STATUS = 'wl pr <slug> --status [--json]'
 const GENERATED_BODY = 'pr-generated.md'
+/** The chosen template a description was opened with, so its later refreshes keep that shape. */
+const CHOSEN_TEMPLATE = 'pr-template.md'
 type BodyNote = SectionNote & { heard: Heard; replyAt?: string }
 
 const beforeChangeLines = (success: RehearsalResult[] | undefined) =>
@@ -339,8 +342,16 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       readRunFile(store, run.id, 'spec.md') ?? run.slug,
       changedRulePaths(work, run.base, head),
     )
-    const templateFile = rules.find(({ kind }) => kind === 'template')?.file
-    const template = templateFile ? repositoryFile(work, templateFile) : null
+    const choice = templateFor(work, io.env, 'pull-request')
+    const opened = run.pr ? readRunFile(store, run.id, CHOSEN_TEMPLATE) : null
+    // An open description keeps the shape it has. Only the repository's own file is read again.
+    const settled = run.pr !== null && choice.source !== 'repository'
+    const template = opened ?? (settled ? null : choice.text)
+    // The work is done by now, so a template that cannot be used never keeps it from review.
+    const templateProblem =
+      choice.problem && !settled
+        ? `${templateProblemLine('pull-request', choice)} The description uses the built-in shape.`
+        : undefined
     const ownersFile = rules.find(({ kind }) => kind === 'ownership')?.file
     const owners = ownersFile ? repositoryFile(work, ownersFile) : null
     const reviewers = owners
@@ -408,6 +419,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       ...metricOutput(metrics),
       ...rulesPayload(rules),
       ...(reviewers.length ? { reviewers } : {}),
+      ...(templateProblem ? { templateProblem } : {}),
     }
     if (open) {
       if (!run.pr)
@@ -489,6 +501,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
                 : marked
                   ? `Marked the ${host.change} ready for review: ${open.url}`
                   : `A ${host.change} is already open${draft === false ? ' and ready for review' : draft ? ' as a draft' : ''}: ${open.url}${draft ? `\nTo mark it ready, run wl pr ${run.slug} --ready.` : ''}`,
+            ...(templateProblem ? [templateProblem] : []),
             ...beforeChangeLines(beforeChange),
             ...rulesLines(rules),
             ...(policy ? [decisionLine(policy)] : []),
@@ -539,6 +552,8 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
         )
       }
       writeRunFile(store, run.id, GENERATED_BODY, body)
+      if (template !== null && choice.source !== 'repository')
+        writeRunFile(store, run.id, CHOSEN_TEMPLATE, template)
       const { url, number } = created
       appendEvent(store, run.id, root, {
         type: 'pr.opened',
@@ -560,6 +575,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
         io.out(
           [
             `Opened ${values.ready ? 'a' : 'a draft'} ${host.change}: ${url}`,
+            ...(templateProblem ? [templateProblem] : []),
             ...rulesLines(rules),
             ...(policy ? [decisionLine(policy)] : []),
             ...reviewerLines,

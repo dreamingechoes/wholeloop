@@ -7,7 +7,13 @@ import { parseSpec, SUCCESS } from './spec.js'
 import { WORK_DIR } from './workspace.js'
 
 /** What wl itself writes in a work folder: everything else there was kept by the build. */
-export const WL_FILES = new Set(['spec.md', 'issue.md', 'initiative.md', 'change.diff'])
+export const WL_FILES = new Set([
+  'spec.md',
+  'issue.md',
+  'template.md',
+  'initiative.md',
+  'change.diff',
+])
 
 /** At most this many earlier runs are listed, so the plan start stays short. */
 export const MAX_KEPT = 5
