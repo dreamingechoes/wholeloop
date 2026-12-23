@@ -94,7 +94,7 @@ it.each([
   'git status && npm run lint && npm run types | head -5',
   'node -e "check(1)" | grep passed',
 ])('lets a turn go on after the project check in %s', (command) => {
-  expect(harmless(command, projectChecks)).toBe('check')
+  expect(harmless(command, { checks: projectChecks })).toBe('check')
   // Without that check in the project it is any other command.
   expect(harmless(command)).toBeUndefined()
 })
@@ -115,13 +115,47 @@ it.each([
   'cd packages && npm test',
   'node -e "check(2)"',
 ])('stops at %s, which is not a check of the project', (command) => {
-  expect(harmless(command, projectChecks)).toBeUndefined()
+  expect(harmless(command, { checks: projectChecks })).toBeUndefined()
+})
+
+it.each([
+  ['node server.js', 'node server.js'],
+  ['node server.js', '  node server.js > /dev/null 2>&1 &'],
+  ['node server.js', 'PORT=3117 HOST=127.0.0.1 node server.js'],
+  ['node server.js', `NAME="a b" FILE='x y' node server.js`],
+  ['node server.js', 'ls; node server.js 2>&1 | head -5'],
+  ['node server.js', 'wl check --for tidy-titles && node server.js'],
+  ['npm run seed && npm run dev', 'PORT=1 npm run seed && npm run dev'],
+])('lets a turn go on after an attempt to start %s with %s', (app, command) => {
+  expect(harmless(command, { checks: projectChecks, app })).toBe('app')
+  expect(harmless(command, { checks: projectChecks })).toBeUndefined()
+})
+
+it.each([
+  'node server.js --watch',
+  'node server.json',
+  'node other.js',
+  'node server.js & curl http://localhost:3000/tasks',
+  'node server.js & kill $!',
+  'node server.js; git push',
+  'node server.js > server.log',
+  'PORT=$(git push) node server.js',
+  'PORT=`git push` node server.js',
+  'NAME="$(git push)" node server.js',
+  'nohup node server.js',
+  'npx node server.js',
+])('stops at %s, which does more than start the app', (command) => {
+  expect(harmless(command, { checks: projectChecks, app: 'node server.js' })).toBeUndefined()
+})
+
+it('names a check first when one command asks for both', () => {
+  expect(harmless('npm test; npm start', { checks: ['npm test'], app: 'npm start' })).toBe('check')
 })
 
 it('knows the two names of the test script only where they are the same command', () => {
-  expect(harmless('pnpm run test', ['pnpm test'])).toBe('check')
-  expect(harmless('bun test', ['bun run test'])).toBeUndefined()
-  expect(harmless('npm lint', ['npm run lint'])).toBeUndefined()
+  expect(harmless('pnpm run test', { checks: ['pnpm test'] })).toBe('check')
+  expect(harmless('bun test', { checks: ['bun run test'] })).toBeUndefined()
+  expect(harmless('npm lint', { checks: ['npm run lint'] })).toBeUndefined()
 })
 
 it.each([

@@ -58,7 +58,13 @@ export const modelCost = object({
  * Refused commands that changed nothing, so the turn could go on: looks at the repository and, among
  * them in `checks`, project checks that wl check has to run instead.
  */
-export const refusedLooks = object({ count: number, first: string, checks: optional(number) })
+export const refusedLooks = object({
+  count: number,
+  first: string,
+  checks: optional(number),
+  /** Attempts to start the app, which wl check does for the criteria that need it. */
+  starts: optional(number),
+})
 export const headlessTurn = object({
   step: headlessStep,
   /** The id of the review, when the turn read a build instead of making it. */
