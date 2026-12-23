@@ -7,8 +7,16 @@ import type { ProjectCommands } from './project-commands.js'
 /** Refused looks, checks and starts of the app a turn may have before it is ended: by then the model is not learning the rule. */
 export const MAX_LOOKS = 5
 
+// Git has commands that only read, and others that also write or open a program with some options. A
+// closed list fails by stopping for a person, where a list of what writes would fail by hiding it.
+const GIT = String.raw`^git(?:\s+(?:--no-pager|-C\s+[^\s-]\S*))*\s+`
 const LOOKS = [
-  /^git(?:\s+(?:--no-pager|-C\s+[^\s-]\S*))*\s+(?:status|log|diff|show)(?=\s|$)(?!.*\s--output\b)/,
+  new RegExp(String.raw`${GIT}(?:status|log|diff|show)(?=\s|$)(?!.*\s--output\b)`),
+  new RegExp(String.raw`${GIT}(?:ls-files|ls-tree|rev-parse|blame)(?=\s|$)`),
+  // -O opens the files it finds in a program. It can be joined to other options, and Git also takes
+  // the start of its long name.
+  new RegExp(String.raw`${GIT}grep(?=\s|$)(?!.*\s-(?:\w*O|-op))`),
+  new RegExp(String.raw`${GIT}branch\s+--show-current$`),
   /^find(?=\s|$)(?!.*\s-(?:delete|exec|ok|fprint|fls))/,
   /^tree(?=\s|$)(?!.*\s-\w*o)/,
   /^rg(?=\s|$)(?!.*\s--(?:pre|hostname-bin)\b)/,

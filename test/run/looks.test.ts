@@ -17,6 +17,16 @@ const turnsIn = (log: string) =>
     .split('\n')
     .filter((line) => line.startsWith('{"step"'))
     .map((line) => JSON.parse(line) as { config: string; prompt: string })
+/** The rules the client got are those of a turn that was refused nothing. */
+const onlyWl = (log: string) => {
+  for (const { config } of turnsIn(log)) {
+    const allowed = JSON.parse(config).permissions.filter(
+      (rule: { action: string; effect: string }) =>
+        rule.action === 'shell' && rule.effect === 'allow',
+    )
+    expect(allowed).toEqual([{ action: 'shell', resource: 'wl *', effect: 'allow' }])
+  }
+}
 const grant = (until: string) => ['policy', 'grant', '--until', until, '--hours', '0.1']
 
 it('goes on to the end of its step in the same turn, for a plan and for a build', async () => {
@@ -29,14 +39,15 @@ it('goes on to the end of its step in the same turn, for a plan and for a build'
   const { slug } = planned.result
   const { code, result } = await f.invoke(
     ['run', slug, '--reply', 'I approve the spec as written.'],
-    env,
+    looks('git ls-files', 'git grep -n trim; git branch --show-current'),
   )
   expect({ code, stop: result.stop.reason }).toEqual({ code: 0, stop: 'endpoint' })
   const seen = { count: 2, first: 'ls -la' }
+  const listed = { count: 2, first: 'git ls-files' }
   expect(result.turns).toMatchObject([
     { step: 'plan', recorded: ['plan.checked'], looks: seen },
-    { step: 'plan', recorded: ['plan.approved'], looks: seen },
-    { step: 'build', looks: seen },
+    { step: 'plan', recorded: ['plan.approved'], looks: listed },
+    { step: 'build', recorded: ['check.recorded', 'build.committed'], looks: listed },
   ])
   for (const turn of result.turns) {
     expect(turn).not.toHaveProperty('refused')
@@ -45,6 +56,7 @@ it('goes on to the end of its step in the same turn, for a plan and for a build'
   expect(reportLines(result).join('\n')).toContain(
     '4 output tokens). 2 refused looks at the repository, first ls -la.',
   )
+  onlyWl(f.log)
   // The commit does not name the next command, which is not the build's to run.
   const log = readFileSync(f.log, 'utf8')
   expect(log).toContain('The step is done: end the turn here, and the run goes on by itself.')
@@ -67,14 +79,7 @@ it('takes a factory item to its endpoint, and the report shows what was refused'
   expect(await f.scripted('factory', 'report')).toContain(
     '  2 refused looks at the repository, first ls -la.',
   )
-  // The rules the client got are those of a turn that was refused nothing.
-  for (const { config } of turnsIn(f.log)) {
-    const allowed = JSON.parse(config).permissions.filter(
-      (rule: { action: string; effect: string }) =>
-        rule.action === 'shell' && rule.effect === 'allow',
-    )
-    expect(allowed).toEqual([{ action: 'shell', resource: 'wl *', effect: 'allow' }])
-  }
+  onlyWl(f.log)
 }, 20_000)
 
 it('stops at once when a look is followed by anything else', async () => {
