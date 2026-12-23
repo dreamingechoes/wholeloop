@@ -8,6 +8,7 @@ import { decisionLine } from '../policy/decision.js'
 import { policySummary, projectCosts } from '../policy/policy.js'
 import { endpoint, looksLine } from '../run/command.js'
 import { interruptionLine, withInterruption } from '../run/interruption.js'
+import { reviewLines, reviewSummaryOf } from '../run/review.js'
 import { factoryStanding } from '../state/factory.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
@@ -16,6 +17,11 @@ import { escalationLines, escalationsOf, watchLines } from './escalation.js'
 const spentOn = (turns: Parameters<typeof modelCosts>[0]) => {
   const models = modelCosts(turns)
   return models.length ? { models } : {}
+}
+
+function reviewIn(run: RunState) {
+  const review = reviewSummaryOf(run)
+  return review ? { review } : {}
 }
 
 function looksIn(turns: NonNullable<RunState['headless']>['turns']) {
@@ -58,6 +64,7 @@ export function factoryReportFor(
           ...(interrupted ? { interrupted } : {}),
           cost: { tokens: output, seconds, ...spentOn(run.headless?.turns ?? []) },
           ...looksIn(run.headless?.turns ?? []),
+          ...reviewIn(run),
           ...(run.trackerComment ? { comment: run.trackerComment } : {}),
         },
       ]
@@ -96,6 +103,7 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
         `- ${item.id} ${item.title}: ${item.endpoint} (${item.cost.seconds}s, ${item.cost.tokens ?? 'unknown'} output tokens).`,
         ...(item.cost.models ? [`  ${modelLine(item.cost.models)}`] : []),
         ...(item.looks ? [`  ${looksLine(item.looks)}`] : []),
+        ...(item.review ? reviewLines(item.review).map((line) => `  ${line}`) : []),
         ...(item.requeuedFrom ? [`  Requeued from: ${item.requeuedFrom.slug}`] : []),
         ...(item.interrupted
           ? [`  Interrupted: ${interruptionLine(item.interrupted, item.slug)}.`]

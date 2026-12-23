@@ -73,6 +73,26 @@
           },
           "required": ["client", "model"],
           "additionalProperties": false
+        },
+        "review": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": ["client", "model"],
+          "additionalProperties": false
         }
       },
       "required": ["plan", "build"],
@@ -85,6 +105,9 @@
         "properties": {
           "step": {
             "enum": ["plan", "build", "pull request"]
+          },
+          "review": {
+            "type": "string"
           },
           "at": {
             "type": "string"
@@ -207,6 +230,9 @@
               "enum": ["plan", "build", "pull request"]
             }
           },
+          "review": {
+            "const": true
+          },
           "turns": {
             "type": "number"
           },
@@ -228,6 +254,57 @@
         "additionalProperties": false
       }
     },
+    "review": {
+      "type": "object",
+      "properties": {
+        "reviews": {
+          "type": "number"
+        },
+        "open": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "line": {
+                "type": "number"
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": ["file", "line", "note"],
+            "additionalProperties": false
+          }
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "line": {
+                "type": "number"
+              },
+              "note": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": ["file", "line", "note", "reason"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["reviews", "open", "answers"],
+      "additionalProperties": false
+    },
     "stop": {
       "type": "object",
       "properties": {
@@ -245,6 +322,9 @@
         },
         "step": {
           "enum": ["plan", "build", "pull request"]
+        },
+        "review": {
+          "const": true
         }
       },
       "required": ["reason", "message", "next"],

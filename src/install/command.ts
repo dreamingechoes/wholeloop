@@ -30,8 +30,13 @@ import { restrictionLines } from '../policy/policy.js'
 import { repositoryConflicts, repositoryPreferences, repositoryRules } from '../rules/inventory.js'
 import { conflictLine } from '../rules/order.js'
 import { unreadGuidance, unreadLines } from '../rules/unread.js'
-import { stepSourceLine, stepSources } from '../run/choice-lines.js'
-import { currentChoices } from '../run/clients.js'
+import {
+  reviewSourceLine,
+  reviewSourceOf,
+  stepSourceLine,
+  stepSources,
+} from '../run/choice-lines.js'
+import { currentChoices, reviewsOn } from '../run/clients.js'
 import { repoRoot } from '../shared/git.js'
 import { findOnPath } from '../shared/path-command.js'
 import { leftoverLine, leftoverWorktrees } from '../state/leftover-worktrees.js'
@@ -376,17 +381,26 @@ export const doctorCommand: Command = {
     })
     // Only a client someone chose is a problem when missing: others may never run headless.
     let headless: ReturnType<typeof stepSources> = []
+    let review: ReturnType<typeof reviewSourceOf> = null
     try {
-      headless = selected ? [] : stepSources(currentChoices(ctx.root, store, io.env))
+      if (!selected) {
+        const choices = currentChoices(ctx.root, store, io.env)
+        headless = stepSources(choices)
+        review = reviewSourceOf(choices, reviewsOn(ctx.root, store))
+      }
     } catch {
       // A config that cannot be read has its own error elsewhere.
     }
-    for (const source of headless) {
+    const shown = [
+      ...headless.map((source) => ({ source, name: source.step, line: stepSourceLine(source) })),
+      ...(review ? [{ source: review, name: 'review', line: reviewSourceLine(review) }] : []),
+    ]
+    for (const { source, name, line } of shown) {
       const ready = Object.hasOwn(ADAPTERS, source.client) && findOnPath(source.client, io.env)
       findings.push({
-        name: `headless ${source.step}`,
+        name: `headless ${name}`,
         ok: Boolean(ready) || !/-client in /.test(source.clientFrom),
-        detail: `${stepSourceLine(source)}${ready ? '' : `; ${source.client} is not on your PATH`}`,
+        detail: `${line}${ready ? '' : `; ${source.client} is not on your PATH`}`,
       })
     }
     const preview = previewFinding(ctx.root, io.env)
@@ -489,6 +503,7 @@ export const doctorCommand: Command = {
         ...(proposals.length ? { recipes: proposals } : {}),
         recipeCatalog: catalog,
         ...(headless.length ? { headless } : {}),
+        ...(review ? { headlessReview: review } : {}),
         ...(modules.length ? { clientModules: modules } : {}),
         ...(invalidEvents.length ? { invalidEvents } : {}),
         ...(session && !selected ? { session } : {}),

@@ -99,7 +99,8 @@ export function strayRead(path: string, { root, work }: { root: string; work: st
   return within(root, target) && !within(work, target)
 }
 
-export type Correction = 'command' | 'check' | 'read'
+/** The last one is for a review that said what it found without recording it. */
+export type Correction = 'command' | 'check' | 'read' | 'review'
 
 export function correctionText(kind: Correction, spec: string, slug: string) {
   const alone = 'Run each wl command on its own.'
@@ -107,5 +108,7 @@ export function correctionText(kind: Correction, spec: string, slug: string) {
     return `The client refused to read outside this step's checkout. The repository is the current directory and the spec is at ${spec}: read every file by its relative path. ${alone}`
   if (kind === 'check')
     return `The client refused a project check: only plain wl commands run in this step. Run wl check --for ${slug} instead. It runs every check of the project and every criterion command, and records the result. ${alone}`
+  if (kind === 'review')
+    return `The review has to be recorded, and it is not finished. Record each finding with wl review finding, then run wl review finish, as the instructions say. ${alone}`
   return `The client refused the last command: only plain wl commands run in this step, and others such as git, ls or cat do not. The spec is at ${spec} and the source files are in the current directory; list and read them with your file tools. ${alone}`
 }

@@ -12,7 +12,7 @@ import {
   symlinkSync,
   unlinkSync,
 } from 'node:fs'
-import { dirname, join, relative } from 'node:path'
+import { basename, dirname, join, relative } from 'node:path'
 import type { RunContext } from '../build/context.js'
 import { specPath, WORK_DIR } from '../plan/workspace.js'
 import { ask } from '../policy/policy.js'
@@ -24,7 +24,12 @@ function copy(source: string, destination: string) {
   copyFileSync(source, destination)
 }
 
-export function projectWorkFiles({ root, work, run }: RunContext, plan: boolean) {
+export function projectWorkFiles(
+  { root, work, run }: RunContext,
+  plan: boolean,
+  /** A review sees its own prepared folder, and nothing else of the work. */
+  review?: string,
+) {
   if (root === work) return () => {}
   const folder = join(work, WORK_DIR)
   if (!lstatSync(folder).isSymbolicLink())
@@ -37,9 +42,14 @@ export function projectWorkFiles({ root, work, run }: RunContext, plan: boolean)
   }
   try {
     mkdirSync(folder, { recursive: true })
-    for (const name of ['spec.md', 'issue.md', 'feedback.md'])
-      copy(join(root, WORK_DIR, run.slug, name), join(folder, run.slug, name))
-    mkdirSync(join(folder, run.slug), { recursive: true })
+    if (review)
+      for (const name of ['change.diff', 'description.md', 'commits.txt'])
+        copy(join(review, name), join(folder, basename(review), name))
+    else {
+      for (const name of ['spec.md', 'issue.md', 'feedback.md'])
+        copy(join(root, WORK_DIR, run.slug, name), join(folder, run.slug, name))
+      mkdirSync(join(folder, run.slug), { recursive: true })
+    }
   } catch (error) {
     restore()
     throw error

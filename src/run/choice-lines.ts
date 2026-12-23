@@ -1,5 +1,5 @@
 // How wl config show and wl doctor tell which client and model each step of a headless run would use.
-import type { stepSource } from '../contracts/headless.js'
+import type { reviewSource, stepSource } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { choiceName, MODEL_STEPS, type ModelStep, type Resolved } from './choice.js'
 
@@ -9,3 +9,17 @@ export const stepSources = (
 
 export const stepSourceLine = (source: Value<typeof stepSource>) =>
   `${choiceName(source)} (${[...new Set([source.clientFrom, source.modelFrom].filter(Boolean))].join('; ')})`
+
+/** What the review would use, or nothing while run-review is off. */
+export function reviewSourceOf(
+  resolved: Record<ModelStep | 'run', Resolved>,
+  on: boolean,
+): Value<typeof reviewSource> | null {
+  const { build, review } = resolved
+  return on
+    ? { ...review, sameAsBuild: build.client === review.client && build.model === review.model }
+    : null
+}
+
+export const reviewSourceLine = (source: Value<typeof reviewSource>) =>
+  `${stepSourceLine({ step: 'build', ...source })}${source.sameAsBuild ? ', the same model that builds' : ''}`

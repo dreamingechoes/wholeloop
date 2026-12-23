@@ -17,8 +17,14 @@ database. Claude Code uses its existing sign-in. Credentials stay in the client'
 
 With `--factory`, pass `--build-model <model>` to plan with `--model` and build with another one. Both
 belong to the same client and go through `plan-model` and `build-model`, as a person would set them.
+`--review-model <model>` turns `run-review` on with that model. The report then shows its open findings.
 The report shows the tokens of each model. For a model on local hardware, OpenCode receives the
 address and the model list of the provider the person declared, and none of its other options.
+
+`npm run smoke -- --client <client> --seeded --review-model <model> --confirm` reviews three builds that
+pass their checks and hold one known defect each, described in `review/README.md`. It only runs the
+review of a headless run, and writes what the model found and its tokens to `seeded.md`. Compare
+those findings with the known defects by hand.
 
 Each scenario copies the task-title project to a temporary repository with a bare local origin,
 a local pull request record and an isolated wholeloop store. The runner sets the shell directory to

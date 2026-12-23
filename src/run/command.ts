@@ -41,9 +41,9 @@ import {
   takeRepositoryTask,
 } from '../state/store.js'
 import { choiceName, choicesFor, type ModelStep } from './choice.js'
-import { clientAdapter, currentChoices, requireClients } from './clients.js'
+import { clientAdapter, currentChoices, requireClients, reviewsOn } from './clients.js'
 import type { Correction } from './correction.js'
-import { type HeadlessStep, isOwnTerminal, ownTerminal } from './guard.js'
+import { type HeadlessStep, isOwnTerminal, ownTerminal, type RunStep } from './guard.js'
 import { answerInUse, openAttempt } from './interruption.js'
 import { limitDetails } from './limit.js'
 import { publish } from './publish.js'
@@ -59,6 +59,16 @@ import {
   SPEC_DECISION,
   workSinceStop,
 } from './reply.js'
+import {
+  keepCommit,
+  openReview,
+  pendingReview,
+  type RunReview,
+  recordReview,
+  reviewLines,
+  reviewStop,
+  reviewSummaryOf,
+} from './review.js'
 import { takeTurn } from './turn.js'
 import { openPlanWorktree, removePlanWorktree } from './workspace.js'
 
@@ -91,10 +101,21 @@ function building(run: RunState) {
 }
 
 /** The steps of a run that will still need a model to reach the policy's endpoint. */
-export const modelSteps = (run: RunState | null, until: Policy['until']): ModelStep[] => [
-  ...(run?.specHash ? [] : (['plan'] as const)),
-  ...(until !== 'planned' && (!run || building(run)) ? (['build'] as const) : []),
-]
+export function modelSteps(
+  run: RunState | null,
+  until: Policy['until'],
+  reviewing = false,
+): ModelStep[] {
+  const builds = until !== 'planned' && (!run || building(run))
+  // A committed build that still has to be reviewed can come back for a follow-up.
+  const reviews =
+    reviewing && until !== 'planned' && (builds || (run && pendingReview(run, true) !== null))
+  return [
+    ...(run?.specHash ? [] : (['plan'] as const)),
+    ...(builds || reviews ? (['build'] as const) : []),
+    ...(reviews ? (['review'] as const) : []),
+  ]
+}
 
 export function endpoint(run: RunState): Policy['until'] | 'none' {
   if (run.integrated) return 'integrated'
@@ -113,7 +134,8 @@ function nextStep(
   reply: boolean,
   env: NodeJS.ProcessEnv,
   person = false,
-): HeadlessStep | Stop {
+  reviewing = false,
+): RunStep | Stop {
   const { run, store, work, root } = context
   if (run.pr && run.pr.head === run.commit && run.prObservation && !run.merge && !run.integrated) {
     if (run.prObservation.head !== run.commit)
@@ -165,6 +187,10 @@ function nextStep(
         'The host reported a failed required check or review finding. A follow-up needs authorization.',
         `Run wl run ${run.slug} from your terminal, or grant the result point.`,
       )
+  }
+  if (reviewing && grant.until !== 'planned') {
+    const pending = pendingReview(run, run.history.length < grant.attempts)
+    if (pending) return pending === 'review' ? 'review' : 'build'
   }
   if (!needsRework(run) && endpoints.indexOf(endpoint(run)) >= endpoints.indexOf(grant.until))
     return stop('endpoint', `Reached ${grant.until}.`, 'Review the recorded work.')
@@ -316,8 +342,10 @@ async function control(
   const { run } = initial
   if (run.kind !== 'change' || !grant.kinds.includes(run.workType))
     return ask(`The policy does not cover ${run.workType} ${run.kind} work.`)
+  const reviewing = reviewsOn(root, store)
   if (
-    endpoints.indexOf(endpoint(run)) < endpoints.indexOf(grant.until) &&
+    (endpoints.indexOf(endpoint(run)) < endpoints.indexOf(grant.until) ||
+      (reviewing && grant.until !== 'planned' && pendingReview(run, false))) &&
     (!worktreesOn(readConfig(root)) || (run.branch && initial.work === root))
   )
     return ask(
@@ -344,7 +372,7 @@ async function control(
     : answer === null
       ? given
       : { ...given, reply: answer }
-  const choices = choicesFor(run, options, currentChoices(root, store, io.env, options))
+  const choices = choicesFor(run, options, currentChoices(root, store, io.env, options), reviewing)
   const { client, model, steps } = choices
   if (options.client) clientAdapter(options.client, USAGE)
   const format = (state: RunContext, outcome: Stop): HeadlessReport => {
@@ -352,6 +380,7 @@ async function control(
     const warning = policySummary(store, root).warning
     const turns = run.headless?.turns ?? []
     const models = modelCosts(turns)
+    const review = reviewSummaryOf(run)
     return {
       run: run.id,
       slug: run.slug,
@@ -362,6 +391,7 @@ async function control(
       steps,
       turns,
       ...(models.length ? { models } : {}),
+      ...(review ? { review } : {}),
       stop: outcome,
       decisions: run.policyDecisions ?? [],
       pullRequest: run.pr?.url ?? null,
@@ -396,7 +426,7 @@ async function control(
     !((options.person || grant.points.includes('result')) && feedbackFor(run))
   )
     return format(initial, priorStop)
-  requireClients(modelSteps(run, grant.until), steps, io.env, USAGE)
+  requireClients(modelSteps(run, grant.until, reviewing), steps, io.env, USAGE)
   const unlock = recovered?.unlock ?? holdRun(store, root, run.id)
   const record = (event: Parameters<typeof appendEvent>[3]) =>
     appendEvent(store, run.id, root, event)
@@ -421,12 +451,13 @@ async function control(
     let session =
       last?.session &&
       last.step !== 'pull request' &&
+      !last.review &&
       last.session.client === steps[last.step].client &&
       priorStop?.reason !== 'refused' &&
       (!interrupted || inUse)
         ? last.session
         : undefined
-    let conversationStep = last?.step
+    let conversationStep: RunStep | undefined = last?.review ? 'review' : last?.step
     let correction: Correction | undefined
     let correctedStep: typeof conversationStep
     let reply: { id: string; text: string; question: boolean } | undefined
@@ -498,11 +529,16 @@ async function control(
           : { message: problem, next: 'Review wl policy show and the run cost.' }
         return finish(stop('limit', details.message, details.next))
       }
-      const step = nextStep(context, current, Boolean(reply), io.env, options.person)
-      if (typeof step !== 'string') return finish(step)
+      if (keepCommit(context)) context = lookup()
+      const next = nextStep(context, current, Boolean(reply), io.env, options.person, reviewing)
+      if (typeof next !== 'string') return finish(next)
+      // The published names of the steps know no review, so its records say it is part of the build.
+      const step: HeadlessStep = next === 'review' ? 'build' : next
       if (
-        step === 'build' &&
-        (!context.run.branch || (needsRework(context.run) && context.run.phase !== 'building'))
+        next === 'build' &&
+        (!context.run.branch ||
+          ((needsRework(context.run) || context.run.phase === 'committed') &&
+            context.run.phase !== 'building'))
       ) {
         const reopening = Boolean(context.run.commit)
         const feedback = feedbackFor(context.run)
@@ -534,7 +570,7 @@ async function control(
         current.seconds.run - usage.current.seconds,
         current.seconds.day - usage.day.seconds,
       )
-      if (step !== conversationStep) {
+      if (next !== conversationStep) {
         session = undefined
         correctedStep = undefined
       }
@@ -542,15 +578,31 @@ async function control(
         const work = openPlanWorktree(context)
         context = { ...lookup(), work }
       }
-      const result =
+      const adapter =
         step === 'pull request'
+          ? undefined
+          : clientAdapter((next === 'review' ? steps.review : steps[step])?.client ?? client, USAGE)
+      let review: RunReview | undefined
+      if (next === 'review' && adapter) {
+        try {
+          review = await openReview(context, io.env, adapter)
+        } catch (error) {
+          if (!(error instanceof CliError)) throw error
+          return finish(reviewStop(slug, stop('refused', error.message, '')))
+        }
+        // The controller can have died after the model finished and before it was recorded here.
+        if (recordReview(context, review)) continue
+      }
+      const result =
+        step === 'pull request' || !adapter
           ? await publish({ context, policy: current, seconds }, io)
           : await takeTurn(
               {
-                adapter: clientAdapter(steps[step].client, USAGE),
-                model: steps[step].model,
+                adapter,
+                model: (review ? steps.review : steps[step])?.model,
+                review,
                 session,
-                reply,
+                reply: review ? undefined : reply,
                 seconds,
                 reserved: {
                   tokens: Math.min(
@@ -566,7 +618,7 @@ async function control(
               },
               io,
             )
-      conversationStep = step
+      conversationStep = next
       record({
         type: 'headless.turn',
         turn: {
@@ -580,21 +632,22 @@ async function control(
       const answered = reply
       reply = undefined
       correction = undefined
+      const halt = (outcome: Stop) => finish(review ? reviewStop(slug, outcome) : outcome)
       if (result.refusal?.type === 'headless.refused') {
         const decisionRefusal =
           /(?:requires the person's approval at (?:spec|result)|policy does not cover (?:spec|result)|no verified reply for the current|spec still has open questions|spec does not preserve the tracker item|spec did not start from a tracker item|checked tree needs a recorded review)/.test(
             result.refusal.message,
           )
-        if (decisionRefusal && (step === 'plan' || step === 'build')) {
+        if (!review && decisionRefusal && (step === 'plan' || step === 'build')) {
           const observed = nextStep(lookup(), current, false, io.env, options.person)
           if (typeof observed !== 'string' && observed.reason === 'person') return finish(observed)
           return finish(needsPerson(slug, step, result.refusal.message))
         }
-        return finish(stop('refused', result.refusal.message, result.refusal.next, step))
+        return halt(stop('refused', result.refusal.message, result.refusal.next, step))
       }
       if (result.correction && !result.changedCheckout) {
-        if (correctedStep === step)
-          return finish(
+        if (correctedStep === next)
+          return halt(
             stop(
               'refused',
               `The client refused a second command after one correction: ${result.denied}.`,
@@ -613,15 +666,16 @@ async function control(
             ),
           )
         correction = result.correction
-        correctedStep = step
+        correctedStep = next
         // A fresh session forgets the refusal, but an answer only means something, and only
         // counts as heard, in the session that asked for it.
         reply = answered
-        if (!answered) session = undefined
+        // A review that only missed its commands was refused nothing, and still knows what it read.
+        if (!answered && correction !== 'review') session = undefined
         continue
       }
       if (result.denied)
-        return finish(
+        return halt(
           stop(
             'refused',
             `The client refused ${result.denied}.`,
@@ -630,10 +684,12 @@ async function control(
           ),
         )
       if (result.changedCheckout)
-        return finish(
+        return halt(
           stop(
             'refused',
-            'The plan turn changed files outside the spec.',
+            review
+              ? 'It changed files in the checkout.'
+              : 'The plan turn changed files outside the spec.',
             'Review the checkout before resuming.',
             step,
           ),
@@ -647,7 +703,7 @@ async function control(
           usageFor(current, store, io.env, timed),
           `The ${scope} reached its ${current.seconds[scope]}s time limit: ${result.error}.`,
         )
-        return finish(stop('timeout', details.message, details.next, step))
+        return halt(stop('timeout', details.message, details.next, step))
       }
       if (result.error && step === 'pull request')
         return finish(
@@ -659,7 +715,7 @@ async function control(
           ),
         )
       if (result.error)
-        return finish(
+        return halt(
           stop(
             'client',
             result.error,
@@ -667,6 +723,10 @@ async function control(
             step,
           ),
         )
+      if (review) {
+        if (recordReview(context, review)) continue
+        return halt(stop('refused', 'The turn ended without recording it.', '', step))
+      }
       if (!session && step !== 'pull request')
         return finish(
           stop(
@@ -676,12 +736,13 @@ async function control(
             step,
           ),
         )
+      if (keepCommit(lookup())) continue
       let after = lookup()
       const progress =
         step === 'plan'
           ? after.run.specHash !== context.run.specHash
           : step === 'build'
-            ? after.run.commit !== context.run.commit
+            ? after.run.commit !== context.run.commit || after.run.phase === 'committed'
             : after.run.pr?.url !== context.run.pr?.url ||
               after.run.pr?.head !== context.run.pr?.head ||
               after.run.ready !== context.run.ready
@@ -700,7 +761,7 @@ async function control(
         }
       }
       if (!progress) {
-        const observed = nextStep(after, current, false, io.env, options.person)
+        const observed = nextStep(after, current, false, io.env, options.person, reviewing)
         if (typeof observed !== 'string') return finish(observed)
         return finish(
           needsPerson(
@@ -734,9 +795,10 @@ export function reportLines(report: HeadlessReport) {
     `${report.slug}: ${report.endpoint}.`,
     ...report.turns.map(
       (turn) =>
-        `- ${turn.step}${turn.corrected ? ', corrected' : ''}${turn.interrupted ? ', interrupted' : ''}: ${turn.recorded.join(', ') || 'no recorded step'} (${turn.client ? `${choiceName({ client: turn.client, model: turn.model ?? null })}, ` : ''}${turn.seconds}s, ${turn.tokens ?? 'unknown'} output tokens${turn.allowance ? ', all it was allowed, because the client recorded no usage' : ''}).${turn.denied ? ` The client refused ${turn.denied}.` : ''}${turn.looks ? ` ${looksLine(turn.looks)}` : ''}`,
+        `- ${turn.review ? 'review' : turn.step}${turn.corrected ? ', corrected' : ''}${turn.interrupted ? ', interrupted' : ''}: ${turn.recorded.join(', ') || (turn.review ? 'read the build' : 'no recorded step')} (${turn.client ? `${choiceName({ client: turn.client, model: turn.model ?? null })}, ` : ''}${turn.seconds}s, ${turn.tokens ?? 'unknown'} output tokens${turn.allowance ? ', all it was allowed, because the client recorded no usage' : ''}).${turn.denied ? ` The client refused ${turn.denied}.` : ''}${turn.looks ? ` ${looksLine(turn.looks)}` : ''}`,
     ),
     ...(report.models && report.models.length > 1 ? [modelLine(report.models)] : []),
+    ...(report.review ? reviewLines(report.review) : []),
     ...report.decisions.map((decision) => `- ${decisionLine(decision)}`),
     ...(report.pullRequest ? [report.pullRequest] : []),
     ...(report.stop ? [report.stop.message, `Next: ${report.stop.next}`] : []),
@@ -818,7 +880,7 @@ export const runCommand: Command = {
     // Before anything is recorded, so a refusal leaves no run behind.
     const starting = () =>
       requireClients(
-        modelSteps(null, grant.until),
+        modelSteps(null, grant.until, reviewsOn(root, store)),
         currentChoices(root, store, io.env, values),
         io.env,
         USAGE,

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { JsonOutput } from '../../src/contracts/output.js'
 import { modelLine } from '../../src/cost/models.js'
 import { specPath } from '../../src/plan/workspace.js'
-import { configureFactory, modelArgs, QUEUE } from './factory.js'
+import { configureFactory, modelArgs, QUEUE, type StepModels } from './factory.js'
 import { SmokeStop } from './initiative.js'
 import type { Fixture, Step } from './run.js'
 
@@ -14,7 +14,7 @@ export async function reviewSmoke(
   client: string,
   model: string | undefined,
   steps: Step[],
-  buildModel?: string,
+  models?: StepModels,
 ) {
   console.log('Smoke: Review the seeded fixture pull request')
   await configureFactory(fixture, [QUEUE[0]])
@@ -145,7 +145,7 @@ node --test
   const result = await fixture.command([
     'run',
     REVIEW_SLUG,
-    ...(await modelArgs(fixture, client, model, buildModel)),
+    ...(await modelArgs(fixture, client, model, models)),
     '--json',
   ])
   const run = JSON.parse(result.output) as JsonOutput<'wholeloop/run@1'>

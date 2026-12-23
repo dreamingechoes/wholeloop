@@ -15,6 +15,7 @@ import { ADAPTERS } from '../../adapters/index.js'
 import { runTurn } from '../../src/shared/headless.js'
 import { findRun } from '../../src/state/runs.js'
 import { writeExecutable } from './executable.js'
+import type { StepModels } from './factory.js'
 import type { SmokeClient } from './run.js'
 
 export const SLUG = 'collapse-repeated-spaces-in-titles'
@@ -55,7 +56,7 @@ export function prepareFixture(
   client: SmokeClient,
   model?: string,
   compiledCli?: string,
-  buildModel?: string,
+  models?: StepModels,
 ) {
   const project = join(work, 'project')
   const store = join(work, 'store')
@@ -155,7 +156,7 @@ import(require('node:url').pathToFileURL(process.argv[1]).href).catch((error) =>
   writeExecutable(join(bin, 'gh'), readFileSync(join(repo, 'measure/smoke/gh-fast.sh'), 'utf8'))
 
   git('init', '--quiet', '--template=', '--initial-branch=main')
-  configureClient(client, project, work, env, model, buildModel)
+  configureClient(client, project, work, env, model, models)
   wl('install', client, '--scope', client === 'opencode' ? 'user' : 'project')
   // Factory tests exercise queue and policy. The native smoke still detects the package script.
   // The task list is served over HTTP, so a spec can check it against the running change (#411).
@@ -259,7 +260,7 @@ function configureClient(
   work: string,
   env: NodeJS.ProcessEnv,
   model?: string,
-  buildModel?: string,
+  models?: StepModels,
 ) {
   if (client === 'claude') {
     mkdirSync(join(project, '.claude'), { recursive: true })
@@ -280,7 +281,7 @@ function configureClient(
   writeFileSync(
     config,
     JSON.stringify({
-      ...declaredProviders([model, buildModel]),
+      ...declaredProviders([model, models?.build, models?.review]),
       permissions: [
         { action: 'shell', resource: '*', effect: 'deny' },
         { action: 'shell', resource: 'wl *', effect: 'allow' },

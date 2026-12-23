@@ -21,16 +21,17 @@ import { parseSpec } from '../../src/plan/spec.js'
 import { runTurn } from '../../src/shared/headless.js'
 import { readRun, readRunFile } from '../../src/state/store.js'
 import { standaloneRun } from './autonomy.js'
-import { factorySmoke } from './factory.js'
+import { factorySmoke, type StepModels } from './factory.js'
 import { prepareFixture, SLUG } from './fixture.js'
 import { INITIATIVE, initiativeSmoke, SmokeStop } from './initiative.js'
 import { smokeOrigins } from './origins.js'
 import { REVIEW_SLUG, reviewSmoke } from './review.js'
+import { CASES, seededReport, seededReview } from './seeded.js'
 
 const IDEA =
   'Collapse repeated spaces in task titles, keep trimming the ends, and leave tabs unchanged.'
 const USAGE =
-  'npm run smoke -- --client <claude|opencode> [--model <model>] [--autonomy|--factory [--build-model <model>]] --confirm [--out <directory>]'
+  'npm run smoke -- --client <claude|opencode> [--model <model>] [--autonomy|--factory [--build-model <model>] [--review-model <model>]|--seeded --review-model <model>] --confirm [--out <directory>]'
 
 export type SmokeClient = 'claude' | 'opencode'
 export type Fixture = ReturnType<typeof prepareFixture>
@@ -54,6 +55,8 @@ export async function main(argv: string[]): Promise<number> {
       client: { type: 'string' },
       model: { type: 'string' },
       'build-model': { type: 'string' },
+      'review-model': { type: 'string' },
+      seeded: { type: 'boolean' },
       confirm: { type: 'boolean' },
       autonomy: { type: 'boolean' },
       factory: { type: 'boolean' },
@@ -65,8 +68,14 @@ export async function main(argv: string[]): Promise<number> {
     return 3
   }
   const client = values.client
-  const buildModel = values['build-model']
-  if ((values.factory && values.autonomy) || (buildModel && !values.factory)) {
+  const models: StepModels = { build: values['build-model'], review: values['review-model'] }
+  const modes = [values.factory, values.autonomy, values.seeded].filter(Boolean).length
+  if (
+    modes > 1 ||
+    (models.build && !values.factory) ||
+    (models.review && !values.factory && !values.seeded) ||
+    (values.seeded && !models.review)
+  ) {
     console.error(`Use ${USAGE}.`)
     return 2
   }
@@ -77,6 +86,16 @@ export async function main(argv: string[]): Promise<number> {
   // The installed skill path and the external-directory allow rule must use the same path.
   const work = realpathSync(mkdtempSync(join(tmpdir(), 'wl-smoke-')))
   const out = resolve(values.out ?? join(work, 'report'))
+  if (values.seeded && models.review) {
+    const reviewer = models.review
+    const results = await Promise.all(
+      CASES.map((name) => seededReview(join(work, name), name, client, reviewer)),
+    )
+    mkdirSync(out, { recursive: true })
+    writeFileSync(join(out, 'seeded.md'), seededReport(reviewer, results))
+    console.log(`Seeded review report: ${join(out, 'seeded.md')}`)
+    return results.every(({ finished }) => finished) ? 0 : 1
+  }
   const steps: Step[] = []
   let cost: Cost | undefined
   let phase = 'none'
@@ -86,7 +105,7 @@ export async function main(argv: string[]): Promise<number> {
   const origins = await smokeOrigins()
   let clientStore = 'unavailable'
   try {
-    const fixture = prepareFixture(process.cwd(), work, client, model, undefined, buildModel)
+    const fixture = prepareFixture(process.cwd(), work, client, model, undefined, models)
     clientStore = fixture.clientStore
     fixture.env.WL_SMOKE_PREVIEW = origins.preview
     fixture.env.WL_SMOKE_SITE = origins.site
@@ -99,7 +118,7 @@ export async function main(argv: string[]): Promise<number> {
     }).trim()
     try {
       if (values.factory) {
-        await factorySmoke(fixture, client, model, steps, 0.25, buildModel)
+        await factorySmoke(fixture, client, model, steps, 0.25, models)
         phase = 'draft'
       } else if (values.autonomy) await standaloneRun(fixture, client, model, steps)
       else await smoke(client, fixture, work, steps, model)
@@ -126,10 +145,10 @@ export async function main(argv: string[]): Promise<number> {
         client,
         model,
         undefined,
-        buildModel,
+        models,
       )
       try {
-        await reviewSmoke(fixture, client, model, reviewSteps, buildModel)
+        await reviewSmoke(fixture, client, model, reviewSteps, models)
         reviewPhase = 'repaired'
       } finally {
         const state = fixture.status(REVIEW_SLUG)
@@ -171,7 +190,14 @@ export async function main(argv: string[]): Promise<number> {
   } finally {
     origins.close()
   }
-  const models = buildModel ? `${model ?? 'client default'} to plan, ${buildModel} to build` : model
+  const main = model ?? 'client default'
+  const named =
+    models.build || models.review
+      ? [
+          models.build ? `${main} to plan, ${models.build} to build` : `${main} to plan and build`,
+          ...(models.review ? [`${models.review} to review`] : []),
+        ].join(', ')
+      : model
   mkdirSync(out, { recursive: true })
   const path = join(out, 'smoke.md')
   writeFileSync(
@@ -180,7 +206,7 @@ export async function main(argv: string[]): Promise<number> {
       report(
         values.factory ? 'Factory' : 'Standalone',
         `${client} (${version})`,
-        models,
+        named,
         clientStore,
         steps,
         phase,
@@ -197,7 +223,7 @@ export async function main(argv: string[]): Promise<number> {
             report(
               'Review',
               `${client} (${version})`,
-              models,
+              named,
               clientStore,
               reviewSteps,
               reviewPhase,

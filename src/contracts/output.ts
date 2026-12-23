@@ -4,7 +4,14 @@
 import { checkpoints, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
 import { answerReport, escalation, factoryReport, factoryState } from './factory.js'
-import { headlessReport, headlessState, headlessStop, modelCost, stepSource } from './headless.js'
+import {
+  headlessReport,
+  headlessState,
+  headlessStop,
+  modelCost,
+  reviewSource,
+  stepSource,
+} from './headless.js'
 import { integrationBinding, recipeProposal, recipeSource } from './integrations.js'
 import { metricBinding, metricReport, toolMetricReport } from './metrics.js'
 import {
@@ -17,7 +24,7 @@ import {
   reviewEvidence,
   trackerItem,
 } from './policy.js'
-import { hostFeedback, prObservation, reviewSession } from './review.js'
+import { hostFeedback, modelReview, prObservation, reviewSession } from './review.js'
 import { releaseLaunch, rollout } from './rollout.js'
 import { preparation, repositoryRule, ruleConflict, skillHandoff, unreadRule } from './rules.js'
 import {
@@ -237,6 +244,7 @@ export const outputSchemas = {
     otherCommits: array(object({ sha: string, subject: string })),
     launchFile: optional(string),
   }),
+  'wholeloop/build-answer@1': object({ ...run, finding: number, reason: string }),
   'wholeloop/build-note@1': object({ ...run, note: string }),
   'wholeloop/build-remove@1': object({
     ...run,
@@ -331,6 +339,7 @@ export const outputSchemas = {
       integrations: optional(array(integrationBinding)),
       unbound: optional(strings),
       headless: optional(array(stepSource)),
+      headlessReview: optional(reviewSource),
     }),
     object({ file: string, checks: array(check) }),
   ),
@@ -389,6 +398,7 @@ export const outputSchemas = {
     recipes: optional(array(recipeProposal)),
     recipeCatalog: optional(array(recipeSource)),
     headless: optional(array(stepSource)),
+    headlessReview: optional(reviewSource),
     clientModules: optional(
       array(object({ id: string, source: string, loaded: boolean, findings: array(finding) })),
     ),
@@ -798,6 +808,7 @@ export const outputSchemas = {
         review: optional(reviewEvidence),
         prObservation: optional(prObservation),
         hostFeedback: optional(hostFeedback),
+        modelReviews: optional(array(modelReview)),
         integrated: optional(object({ branch: string, commit: string })),
         ready: optional(literal(true)),
         decisionState: optional(

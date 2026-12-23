@@ -283,6 +283,27 @@ New styles.
     name: name('build-commit'),
     args: ['build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces'],
   },
+  {
+    name: name('build-answer'),
+    args: ['build', 'answer', SLUG, '1', 'The spec leaves tabs out.'],
+    before({ repo, env }) {
+      const { id, commit, committedTree } = findRun(env.WHOLELOOP_HOME ?? '', repo, SLUG) ?? {}
+      if (!id || !commit || !committedTree) throw new Error('Expected the committed build.')
+      appendEvent(env.WHOLELOOP_HOME ?? '', id, repo, {
+        type: 'headless.reviewed',
+        review: 'review-fixture',
+        commit,
+        tree: committedTree,
+        findings: [{ file: 'titles.js', line: 1, note: 'Tabs stay.' }],
+      })
+      appendEvent(env.WHOLELOOP_HOME ?? '', id, repo, { type: 'build.reopened' })
+    },
+  },
+  {
+    // Nothing changed and every finding has its answer, so the same commit stands.
+    name: name('build-commit'),
+    args: ['build', 'commit', SLUG, '--message', 'fix(titles): keep the change'],
+  },
   { name: name('pr'), args: ['pr', SLUG] },
   { name: name('review'), args: ['review', 'start', `fix/${SLUG}`] },
   {

@@ -73,3 +73,6 @@
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"headless.client","pid":4321,"process":"Tue Dec  1 10:00:00 2026"}
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"headless.conversation","conversation":{"client":"codex","id":"fixture"}}
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"headless.interrupted","interruption":{"at":"2026-12-01T10:00:00.000Z","step":"build"},"found":["The build turn had no recorded end."],"done":["Put the link to the work files back."]}
+{"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"headless.reviewed","review":"review-fixture","commit":"aabbccddee","tree":"checked-tree","findings":[{"file":"titles.js","line":1,"note":"Tabs stay."}]}
+{"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"build.answered","finding":1,"reason":"The spec leaves tabs out."}
+{"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"build.kept","commit":"aabbccddee"}

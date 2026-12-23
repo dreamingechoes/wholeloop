@@ -287,6 +287,9 @@
                   "enum": ["plan", "build", "pull request"]
                 }
               },
+              "review": {
+                "const": true
+              },
               "turns": {
                 "type": "number"
               },
@@ -625,6 +628,9 @@
                         "enum": ["plan", "build", "pull request"]
                       }
                     },
+                    "review": {
+                      "const": true
+                    },
                     "turns": {
                       "type": "number"
                     },
@@ -792,6 +798,9 @@
                 "items": {
                   "enum": ["plan", "build", "pull request"]
                 }
+              },
+              "review": {
+                "const": true
               },
               "turns": {
                 "type": "number"

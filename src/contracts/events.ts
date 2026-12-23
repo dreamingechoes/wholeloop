@@ -17,7 +17,7 @@ import {
   toolMetricReport,
 } from './metrics.js'
 import { policyDecision, policyPoint, reviewEvidence, trackerItem } from './policy.js'
-import { hostFeedback, prObservation } from './review.js'
+import { hostFeedback, prObservation, reviewFinding } from './review.js'
 import { releaseLaunch, rollout } from './rollout.js'
 import { preparation } from './rules.js'
 import type { Shape } from './schema.js'
@@ -181,6 +181,10 @@ export const eventSchema = union(
     feedback: optional(strings),
   }),
   event('build.noted', { note: string }),
+  // The build's reason for leaving the code as it is for a finding of the model's review, counted
+  // from 1. When every finding has one and nothing changed, the same commit stands.
+  event('build.answered', { finding: number, reason: string }),
+  event('build.kept', { commit: string }),
   event('notes.retired', { reason: string }),
   event('pr.observed', { observation: prObservation }),
   event('pr.followUp', { feedback: hostFeedback }),
@@ -217,6 +221,7 @@ export const eventSchema = union(
   // Written before and during a turn, so another controller can finish what a dead one left.
   event('headless.turn-started', {
     step: headlessStep,
+    review: optional(string),
     reserved: object({ tokens: number, seconds: number }),
   }),
   event('headless.client', { pid: number, process: optional(string) }),
@@ -227,6 +232,13 @@ export const eventSchema = union(
     done: strings,
   }),
   event('headless.turn', { turn: headlessTurn }),
+  // Another model read the commit. It never counts as the person's review, policy.reviewed.
+  event('headless.reviewed', {
+    review: string,
+    commit: string,
+    tree: string,
+    findings: array(reviewFinding),
+  }),
   event('headless.stopped', { stop: headlessStop }),
   event('headless.refused', { step: headlessStep, message: string, next: string }),
   event('headless.replied', {

@@ -1,7 +1,18 @@
 // The same run record drives the headless report, status and factory summary.
 
 import { policyRecord } from './policy.js'
-import { array, literal, nullable, number, object, oneOf, optional, string } from './schema.js'
+import { reviewSummary } from './review.js'
+import {
+  array,
+  boolean,
+  literal,
+  nullable,
+  number,
+  object,
+  oneOf,
+  optional,
+  string,
+} from './schema.js'
 import { clientSession, strings } from './shared.js'
 
 export const headlessStep = oneOf('plan', 'build', 'pull request')
@@ -9,7 +20,12 @@ export const headlessStep = oneOf('plan', 'build', 'pull request')
 export const modelStep = oneOf('plan', 'build')
 /** A null model is the client's own default. */
 export const stepChoice = object({ client: string, model: nullable(string) })
-export const stepChoices = object({ plan: stepChoice, build: stepChoice })
+export const stepChoices = object({
+  plan: stepChoice,
+  build: stepChoice,
+  /** Present when another model reviews the build. The review belongs to the build step. */
+  review: optional(stepChoice),
+})
 /** What a step would run with now, and the settings that decide it. */
 export const stepSource = object({
   step: modelStep,
@@ -18,11 +34,22 @@ export const stepSource = object({
   clientFrom: string,
   modelFrom: nullable(string),
 })
+/** What the review of a build would run with, while the setting is on. */
+export const reviewSource = object({
+  client: string,
+  model: nullable(string),
+  clientFrom: string,
+  modelFrom: nullable(string),
+  /** The model that builds would review its own work. */
+  sameAsBuild: boolean,
+})
 /** What one client and model spent, over the steps it worked on. */
 export const modelCost = object({
   client: string,
   model: nullable(string),
   steps: array(headlessStep),
+  /** These turns reviewed builds, which costs apart from making them. */
+  review: optional(literal(true)),
   turns: number,
   tokens: nullable(number),
   seconds: number,
@@ -34,6 +61,8 @@ export const modelCost = object({
 export const refusedLooks = object({ count: number, first: string, checks: optional(number) })
 export const headlessTurn = object({
   step: headlessStep,
+  /** The id of the review, when the turn read a build instead of making it. */
+  review: optional(string),
   at: string,
   seconds: number,
   tokens: nullable(number),
@@ -62,9 +91,15 @@ export const headlessStop = object({
   next: string,
   fingerprint: optional(string),
   step: optional(headlessStep),
+  /** The build was committed, and its review is what stopped. */
+  review: optional(literal(true)),
 })
 /** When a controller was last known to work on a run it never finished, and at which step. */
-export const headlessInterruption = object({ at: string, step: optional(headlessStep) })
+export const headlessInterruption = object({
+  at: string,
+  step: optional(headlessStep),
+  review: optional(string),
+})
 export const headlessState = object({
   started: string,
   client: string,
@@ -74,7 +109,7 @@ export const headlessState = object({
   turns: array(headlessTurn),
   stop: optional(headlessStop),
   /** The turn in progress. */
-  current: optional(object({ step: headlessStep, at: string })),
+  current: optional(object({ step: headlessStep, at: string, review: optional(string) })),
   /** Set when read, or once recovered: the controller is gone and the work waits to go on. */
   interrupted: optional(headlessInterruption),
   /** Set when read: a lock that does not say who holds it, for the person to look at. */
@@ -90,6 +125,7 @@ export const headlessReport = object({
   steps: optional(stepChoices),
   turns: array(headlessTurn),
   models: optional(array(modelCost)),
+  review: optional(reviewSummary),
   stop: headlessStop,
   decisions: array(policyRecord),
   pullRequest: nullable(string),

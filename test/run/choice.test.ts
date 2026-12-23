@@ -7,6 +7,7 @@ import {
   PERSONAL,
   REPOSITORY,
   resolveChoices,
+  reviewOn,
 } from '../../src/run/choice.js'
 
 const fallback = { client: 'claude', from: 'the default client' }
@@ -166,5 +167,55 @@ describe('choicesFor', () => {
     const run = { headless } as Parameters<typeof choicesFor>[0]
     const chosen = choicesFor(run, given, resolve(settings, given)).steps
     expect([plain(chosen.plan), plain(chosen.build)]).toEqual([plan, build])
+  })
+})
+
+describe('the review', () => {
+  it.each<[string, Files, Given | undefined, string]>([
+    ['nothing chosen', {}, undefined, 'claude default'],
+    ['its own model', { user: { 'review-model': 'reader' } }, undefined, 'claude reader'],
+    [
+      'the repository before the person',
+      { repository: { 'review-model': 'team' }, user: { 'review-model': 'mine' } },
+      undefined,
+      'claude team',
+    ],
+    [
+      'the command before both',
+      { repository: { 'review-model': 'team' } },
+      { model: 'now' },
+      'claude now',
+    ],
+    [
+      'never the model of the build',
+      { user: { 'build-client': 'codex', 'build-model': 'small' } },
+      undefined,
+      'claude default',
+    ],
+  ])('uses %s', (_name, files, given, review) => {
+    expect(plain(resolve(files, given).review)).toBe(review)
+  })
+
+  it('is kept from the start of the run, and is absent while it is off', () => {
+    const review = { client: 'claude', model: 'first' }
+    const steps = { plan: review, build: review, review }
+    const run = {
+      headless: { started: '', client: 'claude', model: null, turns: [], steps },
+    } as unknown as Parameters<typeof choicesFor>[0]
+    const later = resolve({ user: { 'review-model': 'later' } })
+    expect(choicesFor(run, {}, later, true).steps.review).toMatchObject(review)
+    expect(choicesFor(run, {}, later).steps).not.toHaveProperty('review')
+    expect(choicesFor({ headless: undefined }, {}, later, true).steps.review).toMatchObject({
+      model: 'later',
+    })
+  })
+
+  it.each([
+    [{}, {}, false],
+    [{}, { 'run-review': 'on' }, true],
+    [{ 'run-review': 'off' }, { 'run-review': 'on' }, false],
+    [{ 'run-review': 'on' }, { 'run-review': 'off' }, true],
+  ])('with %j here and %j for the person is on: %s', (repository, user, on) => {
+    expect(reviewOn(repository, user)).toBe(on)
   })
 })

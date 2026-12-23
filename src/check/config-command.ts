@@ -21,8 +21,13 @@ import { isMetricBinding } from '../metrics/bindings.js'
 import { branchName } from '../plan/naming.js'
 import { repositoryPreferences } from '../rules/inventory.js'
 import { APPROVAL_DEFAULT, USER_CONFIG } from '../rules/order.js'
-import { resolveChoices } from '../run/choice.js'
-import { stepSourceLine, stepSources } from '../run/choice-lines.js'
+import { resolveChoices, reviewOn } from '../run/choice.js'
+import {
+  reviewSourceLine,
+  reviewSourceOf,
+  stepSourceLine,
+  stepSources,
+} from '../run/choice-lines.js'
 import { fallbackClient } from '../run/clients.js'
 import { repoRoot, validBranchName } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
@@ -111,9 +116,13 @@ function show(
   )
   // Shown next to the settings, as detected checks are: what a new worktree would run (#158).
   const setup = setupCommand(config, (file) => root !== null && existsSync(join(root, file)))
-  const headless = stepSources(
-    resolveChoices({ repository: config, user, fallback: fallbackClient(io.env) }),
-  )
+  const choices = resolveChoices({
+    repository: config,
+    user,
+    fallback: fallbackClient(io.env),
+  })
+  const headless = stepSources(choices)
+  const review = reviewSourceOf(choices, reviewOn(config, user))
   if (json) {
     // Consumers of config@1 still see the original metric fields and channel values.
     const metrics = bindings.filter(isMetricBinding)
@@ -127,6 +136,7 @@ function show(
       ...(integrations.length ? { integrations } : {}),
       ...(unbound.length ? { unbound } : {}),
       headless,
+      ...(review ? { headlessReview: review } : {}),
     })
     return EXIT.ok
   }
@@ -139,6 +149,7 @@ function show(
           `  ${key.padEnd(width)}  ${value === '' ? 'unset' : value}${sourceFile ? `  (${sourceFile})` : source === 'default' ? '  (default)' : ''}`,
       ),
       ...headless.map((source) => `Headless ${source.step}: ${stepSourceLine(source)}.`),
+      ...(review ? [`Headless review: ${reviewSourceLine(review)}.`] : []),
       setup
         ? `Setup for a new worktree: ${setup.command}${setup.source === 'declared' ? '' : `, detected from ${setup.source}`}.`
         : 'Setup for a new worktree: none.',

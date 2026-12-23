@@ -3,7 +3,7 @@
 
 import type { headlessState, headlessStop } from '../contracts/headless.js'
 import type { policyRecord, reviewEvidence, trackerItem } from '../contracts/policy.js'
-import type { hostFeedback, prObservation } from '../contracts/review.js'
+import type { hostFeedback, modelReview, prObservation } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
 import type { FlagRemoval } from '../learn/follow-up.js'
 import type { Checkpoints, ImpactRow } from '../learn/impact.js'
@@ -65,6 +65,7 @@ export interface RunState {
   review?: Value<typeof reviewEvidence>
   prObservation?: Value<typeof prObservation>
   hostFeedback?: Value<typeof hostFeedback>
+  modelReviews?: Value<typeof modelReview>[]
   integrated?: { branch: string; commit: string }
   ready?: true
   /** The released run this one iterates on or removes (#97); null for new work. */
@@ -192,6 +193,11 @@ export function isUncommittedBuild(run: RunState): boolean {
   return (run.phase === 'building' || run.phase === 'blocked') && run.commit === null
 }
 
+function closeFollowUp(state: RunState) {
+  const review = state.modelReviews?.at(-1)
+  if (review?.followUp === 'open') review.followUp = 'done'
+}
+
 export function projectRun(events: readonly RunEvent[]): RunState | null {
   const first = events[0]
   if (
@@ -276,7 +282,12 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         }
         break
       case 'headless.turn-started':
-        if (state.headless) state.headless.current = { step: event.step, at: event.at }
+        if (state.headless)
+          state.headless.current = {
+            step: event.step,
+            at: event.at,
+            ...(event.review ? { review: event.review } : {}),
+          }
         break
       case 'headless.interrupted':
         if (state.headless) state.headless.interrupted = event.interruption
@@ -311,6 +322,31 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       }
       case 'policy.reviewed':
         state.review = event.review
+        break
+      case 'headless.reviewed':
+        state.modelReviews = [
+          ...(state.modelReviews ?? []),
+          {
+            id: event.review,
+            commit: event.commit,
+            tree: event.tree,
+            findings: event.findings,
+            answers: [],
+          },
+        ]
+        break
+      case 'build.answered': {
+        const review = state.modelReviews?.at(-1)
+        if (review)
+          review.answers = [
+            ...review.answers.filter(({ finding }) => finding !== event.finding),
+            { finding: event.finding, reason: event.reason },
+          ].sort((a, b) => a.finding - b.finding)
+        break
+      }
+      case 'build.kept':
+        closeFollowUp(state)
+        state.phase = 'committed'
         break
       case 'policy.overridden':
         state.policyDecisions = state.policyDecisions?.map((decision) =>
@@ -447,6 +483,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         break
       case 'build.committed':
         delete state.hostFeedback
+        closeFollowUp(state)
         // A reworded commit replaces the one it rewords; any other is one more build commit.
         if (event.reworded && state.commit)
           state.buildCommits = state.buildCommits.map((sha) =>
@@ -465,6 +502,12 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         break
       case 'build.reopened':
         delete state.ready
+        // Read before the phase changes: only a build waiting on its review reopens for it.
+        if (state.phase === 'committed' && !state.pr) {
+          const review = state.modelReviews?.at(-1)
+          if (review?.findings.length && !review.followUp && review.tree === state.committedTree)
+            review.followUp = 'open'
+        }
         state.phase = 'building'
         state.followUp += 1
         if (event.update) state.updates += 1

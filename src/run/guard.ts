@@ -17,6 +17,8 @@ import { appendEvent, readRun } from '../state/store.js'
 import { syncPlanFile } from './work-files.js'
 
 export type HeadlessStep = Value<typeof headlessStep>
+/** The review runs with limits of its own, and is recorded as part of the build step. */
+export type RunStep = HeadlessStep | 'review'
 export const STEP = 'WHOLELOOP_HEADLESS_STEP'
 export const REPLY = 'WHOLELOOP_HEADLESS_REPLY'
 export const TOKENS = 'WHOLELOOP_HEADLESS_TOKENS'
@@ -33,7 +35,7 @@ export function withoutSessions(own: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 /** What limits the wl commands of one step. Spread it last, so that no client can replace it. */
 export const stepLimits = (
   run: string,
-  step: HeadlessStep,
+  step: RunStep,
   policy: Policy,
   reply?: string,
 ): NodeJS.ProcessEnv => ({
@@ -94,11 +96,19 @@ export function guardHeadless(command: string, args: string[], io: Io) {
     step === 'build' &&
     target === run.slug &&
     ((command === 'build' &&
-      (['finish', 'note', 'commit', 'remove'].includes(sub ?? '') ||
+      (['finish', 'note', 'answer', 'commit', 'remove'].includes(sub ?? '') ||
         (sub === 'start' && options.every((option) => option === '--json')))) ||
       (command === 'check' && sub === '--for' && options.every((option) => option === '--json')))
   const pr = step === 'pull request' && command === 'pr' && sub === run.slug
-  if (!plan && !build && !pr) return ask('This command is outside the recorded headless step.')
+  // The model can only say what it found in the review that wl prepared for it.
+  const review =
+    step === 'review' &&
+    command === 'review' &&
+    (sub === 'finding' || sub === 'finish') &&
+    target === run.headless?.current?.review &&
+    !options.includes('--post')
+  if (!plan && !build && !pr && !review)
+    return ask('This command is outside the recorded headless step.')
   const assigned = plan ? run.planningWorktree : run.worktree
   if (assigned && checkout !== join(root, assigned))
     return ask('Continue the headless step from its recorded worktree.')
@@ -124,12 +134,16 @@ export function guardHeadless(command: string, args: string[], io: Io) {
 
 export function recordHeadlessRefusal(io: Io, error: CliError) {
   const step = io.env[STEP]
-  if (!io.env[HEADLESS] || (step !== 'plan' && step !== 'build' && step !== 'pull request')) return
+  if (
+    !io.env[HEADLESS] ||
+    (step !== 'plan' && step !== 'build' && step !== 'pull request' && step !== 'review')
+  )
+    return
   const scope = scopedRun(io)
   if (scope)
     appendEvent(scope.store, scope.id, scope.root, {
       type: 'headless.refused',
-      step,
+      step: step === 'review' ? 'build' : step,
       message: error.message,
       next: error.next,
     })

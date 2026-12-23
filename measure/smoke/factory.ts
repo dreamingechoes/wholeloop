@@ -11,6 +11,7 @@ import type { JsonOutput } from '../../src/contracts/output.js'
 import { modelLine } from '../../src/cost/models.js'
 import { recordAnswer } from '../../src/factory/answer.js'
 import { standing } from '../../src/factory/escalation.js'
+import { reviewLines } from '../../src/run/review.js'
 import { listRuns } from '../../src/state/runs.js'
 import { readRun } from '../../src/state/store.js'
 import { SmokeStop } from './initiative.js'
@@ -206,21 +207,30 @@ export async function watchQueue(
   return { shell, actions, meantime }
 }
 
+/** The models of the steps that do not use the main one. */
+export interface StepModels {
+  build?: string
+  review?: string
+}
+
 /**
- * How the factory and run commands of the smoke choose their models. A second model for the build
- * goes through the settings, as a person would set it, because the flags cover every step.
+ * How the factory and run commands of the smoke choose their models. A model for one step goes
+ * through the settings, as a person would set it, because the flags cover every step.
  */
 export async function modelArgs(
   fixture: Pick<Fixture, 'scripted'>,
   client: string,
   model?: string,
-  buildModel?: string,
+  { build, review }: StepModels = {},
 ) {
-  if (!buildModel) return ['--client', client, ...(model ? ['--model', model] : [])]
+  if (!build && !review) return ['--client', client, ...(model ? ['--model', model] : [])]
   for (const [key, value] of [
     ['run-client', client],
-    ['plan-model', model],
-    ['build-model', buildModel],
+    // Only a build with its own model leaves the main one to the plan.
+    [build ? 'plan-model' : 'run-model', model],
+    ['build-model', build],
+    ['run-review', review && 'on'],
+    ['review-model', review],
   ])
     if (key && value) await fixture.scripted('config', 'set', key, value, '--user')
   return []
@@ -233,7 +243,7 @@ export async function factorySmoke(
   steps: Step[],
   /** Minutes between passes. Without it, the factory makes its single pass. */
   interval?: number,
-  buildModel?: string,
+  models?: StepModels,
 ) {
   await configureFactory(fixture, interval ? [OPEN_QUESTION, QUEUE[0]] : QUEUE)
   await fixture.scripted(
@@ -246,14 +256,15 @@ export async function factorySmoke(
     '--runs',
     '2',
     '--tokens',
-    '16000,32000',
+    // A build can be reviewed twice and followed up once, and all of it counts.
+    models?.review ? '48000,96000' : '16000,32000',
     '--hours',
     '0.5,1',
     '--paths',
     'titles.js,titles.test.js',
   )
   const base = fixture.head()
-  const args = [...(await modelArgs(fixture, client, model, buildModel)), '--json']
+  const args = [...(await modelArgs(fixture, client, model, models)), '--json']
   const killed = interval ? await killWatch(fixture, args, interval) : []
   const { shell, actions, meantime } = interval
     ? await watchQueue(fixture, args, interval)
@@ -281,6 +292,7 @@ export async function factorySmoke(
       ...report.items.flatMap((item) => [
         `Item ${item.id}: ${item.endpoint} (${item.cost.seconds}s, ${item.cost.tokens ?? 'unknown'} output tokens).`,
         ...(item.cost.models ? [modelLine(item.cost.models)] : []),
+        ...(item.review ? reviewLines(item.review) : []),
         ...(item.pullRequest ? [`Pull request: ${item.pullRequest}`] : []),
         ...item.decisions.map((record) => `${record.point}: ${record.evidence}`),
         ...(item.stop ? [`${item.stop.message}\nNext: ${item.stop.next}`] : []),

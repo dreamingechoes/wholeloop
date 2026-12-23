@@ -53,6 +53,7 @@ import {
 } from '../rules/inventory.js'
 import { changedRulePaths } from '../rules/matching.js'
 import { requireHeadlessReply } from '../run/guard.js'
+import { keepCommit, openFollowUp } from '../run/review.js'
 import {
   baseCommit,
   branchExists,
@@ -104,7 +105,8 @@ import {
 const START_USAGE =
   'wl build start <slug> [--limit <n>] [--recheck-base] [--update] [--settings commit|use|leave]'
 const NOTE_USAGE = 'wl build note <slug> "<cause>"'
-const USAGE = `wl build start <slug> [--limit <n>] [--recheck-base] [--update] [--settings commit|use|leave] | wl build finish <slug> | wl build commit <slug> --message "<subject>" [--why "<paragraph>"] [--by policy] | ${NOTE_USAGE} | ${REMOVE_USAGE}`
+const ANSWER_USAGE = 'wl build answer <slug> <finding> "<reason>"'
+const USAGE = `wl build start <slug> [--limit <n>] [--recheck-base] [--update] [--settings commit|use|leave] | wl build finish <slug> | wl build commit <slug> --message "<subject>" [--why "<paragraph>"] [--by policy] | ${NOTE_USAGE} | ${ANSWER_USAGE} | ${REMOVE_USAGE}`
 /** A note is one line a lesson can quote, not a report. */
 const NOTE_LIMIT = 300
 const DEFAULT_LIMIT = 3
@@ -778,6 +780,28 @@ async function commit(args: string[], io: Io): Promise<number> {
       EXIT.refused,
       `wl build start ${run.slug}`,
     )
+  // Nothing to commit is a good end for a follow-up that only answered its findings.
+  if (openFollowUp(run) && run.commit && workingTree(work) === run.committedTree) {
+    if (!keepCommit(context))
+      throw new CliError(
+        `Nothing changed for ${run.slug}, and a review finding has no answer yet.`,
+        EXIT.negative,
+        `change the code for it, or run ${ANSWER_USAGE.replace('<slug>', run.slug)}.`,
+      )
+    if (values.json)
+      printJson(io, 'wholeloop/build-commit@1', {
+        run: run.id,
+        slug: run.slug,
+        commit: run.commit,
+        recovered: true,
+        hooks: [],
+      })
+    else
+      io.out(
+        `Kept ${run.commit.slice(0, 7)}: every finding has an answer and nothing changed.${io.env[HEADLESS] ? ` ${STEP_DONE}` : ''}`,
+      )
+    return EXIT.ok
+  }
   const last = run.lastCheck
   if (!last?.passed) {
     const failed = (last?.criteria ?? []).filter((criterion) => criterion.status === 'failed')
@@ -932,6 +956,40 @@ async function note(args: string[], io: Io): Promise<number> {
   return EXIT.ok
 }
 
+/**
+ * Records why the build leaves the code as it is for a finding of the model's review (#437). The
+ * next review and the person read the reason, so a finding is never dropped in silence.
+ */
+async function answer(args: string[], io: Io): Promise<number> {
+  const { values, positionals } = parse(args, { json: { type: 'boolean' } }, ANSWER_USAGE, true)
+  const number = Number(positionals[1])
+  const reason = positionals[2]?.trim() ?? ''
+  if (!reason || positionals.length > 3)
+    throw usageError('Give the number of the finding and one quoted reason.', ANSWER_USAGE)
+  if (reason.includes('\n') || reason.length > NOTE_LIMIT)
+    throw usageError(`A reason is one line of at most ${NOTE_LIMIT} characters.`, ANSWER_USAGE)
+  const { root, store, run } = loadRun(io, positionals[0], ANSWER_USAGE)
+  const review = openFollowUp(run)
+  if (!review)
+    throw new CliError(
+      `The build of ${run.slug} has no review findings to answer.`,
+      EXIT.negative,
+      `see the build with wl build finish ${run.slug}.`,
+    )
+  if (!review.findings[number - 1])
+    throw usageError(`Name a finding from 1 to ${review.findings.length}.`, ANSWER_USAGE)
+  appendEvent(store, run.id, root, { type: 'build.answered', finding: number, reason })
+  if (values.json)
+    printJson(io, 'wholeloop/build-answer@1', {
+      run: run.id,
+      slug: run.slug,
+      finding: number,
+      reason,
+    })
+  else io.out(`Answered finding ${number} of ${review.findings.length} for ${run.slug}.`)
+  return EXIT.ok
+}
+
 export const buildCommand: Command = {
   summary: 'Start, finish or commit the build of an approved spec, and remove files from it',
   usage: USAGE.split(' | '),
@@ -941,7 +999,8 @@ export const buildCommand: Command = {
     if (sub === 'finish') return finish(rest, io)
     if (sub === 'commit') return commit(rest, io)
     if (sub === 'note') return note(rest, io)
+    if (sub === 'answer') return answer(rest, io)
     if (sub === 'remove') return remove(rest, io)
-    throw usageError('Choose start, finish, commit, note or remove.', USAGE)
+    throw usageError('Choose start, finish, commit, note, answer or remove.', USAGE)
   },
 }

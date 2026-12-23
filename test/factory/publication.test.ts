@@ -19,7 +19,7 @@ it.concurrent('takes two labelled items to drafts and reworks a review finding w
   )
   const steps: Step[] = []
   // Two models, so the same two items also show that the smoke gives each step its own.
-  await factorySmoke(f, 'opencode', 'large', steps, undefined, 'small')
+  await factorySmoke(f, 'opencode', 'large', steps, undefined, { build: 'small' })
   const turns = readFileSync(f.log, 'utf8')
     .split('\n')
     .filter((line) => line.startsWith('{"step"'))
