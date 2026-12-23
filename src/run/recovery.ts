@@ -53,12 +53,13 @@ function measureTurn(
       : opened.review
         ? using?.steps?.review
         : (using?.steps?.[opened.step] ?? using)
-  // An answer belongs to the step it was given for, and a later one may run in another client.
+  // An answer belongs to the start and the step it was given for. A later one may run in another
+  // client, and a turn without a conversation is better than one with a conversation of others.
   const replied =
     opened.review ||
     attempt.some((event) => event.type === 'headless.turn' && event.turn.step !== opened.step)
       ? undefined
-      : latest(events, 'headless.replied')?.conversation
+      : latest(attempt, 'headless.replied')?.conversation
   const session =
     latest(during, 'headless.conversation')?.conversation ??
     replied ??
