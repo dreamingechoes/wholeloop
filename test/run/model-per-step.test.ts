@@ -165,6 +165,59 @@ it('recovers an interrupted build with its own client, and measures the lost tur
   expect(lost.session.client).toBe('claude')
 })
 
+it.each(['opencode', 'claude'])(
+  'gives a build lost before %s named it no earlier conversation (#455)',
+  async (client) => {
+    const f = await twoClients()
+    await set(f, 'plan-client', 'opencode')
+    await set(f, 'build-client', client)
+    await grant(f, 'planned')
+    const { slug } = (await f.invoke(idea)).result
+    expect((await f.invoke(['run', slug, '--reply', APPROVE])).code).toBe(0)
+    const plan = only(f).headless?.turns.at(-1)?.session
+    expect(plan?.client).toBe('opencode')
+    await grant(f, 'built')
+    await crashDuring('build', ['run', slug], f.root, f.environment())
+    // The controller died between starting the client and reading the name of its conversation.
+    rewrite(f, (events) =>
+      events.slice(0, events.map(({ type }) => type).lastIndexOf('headless.client') + 1),
+    )
+    const reserved = eventsOf(f)
+      .filter(({ type }) => type === 'headless.turn-started')
+      .at(-1)
+    const { result } = await f.invoke(['run', slug])
+    // All that the turn was allowed counts, so nothing is left for another one.
+    expect(result.stop).toMatchObject({ reason: 'limit' })
+    const lost = result.turns.find(({ interrupted }: { interrupted?: true }) => interrupted)
+    expect(lost).toMatchObject({
+      step: 'build',
+      client,
+      allowance: true,
+      ...(reserved?.type === 'headless.turn-started' ? reserved.reserved : {}),
+    })
+    expect(lost).not.toHaveProperty('session')
+    expect(await printed(f, 'log', slug)).toMatch(/Turn ended, build, interrupted/)
+    expect(await printed(f, 'cost', slug)).toMatch(/\(build\)/)
+  },
+)
+
+it('measures a lost answer in the conversation that asked for it', async () => {
+  const f = await twoClients()
+  await set(f, 'plan-client', 'opencode')
+  await grant(f, 'planned')
+  const { slug } = (await f.invoke(idea)).result
+  const asked = only(f).headless?.turns.at(-1)?.session
+  expect((await f.invoke(['run', slug, '--reply', APPROVE])).code).toBe(0)
+  // As if the controller had died after starting the client, which went on and recorded its usage.
+  rewrite(f, (events) =>
+    events.slice(0, events.map(({ type }) => type).lastIndexOf('headless.client') + 1),
+  )
+  const { result } = await f.invoke(['run', slug])
+  const lost = result.turns.find(({ interrupted }: { interrupted?: true }) => interrupted)
+  expect(lost).toMatchObject({ step: 'plan', session: asked, tokens: 4 })
+  expect(lost).not.toHaveProperty('allowance')
+})
+
 it('reads a run recorded before each turn named its model', async () => {
   const f = await fixture()
   await grant(f, 'planned')
