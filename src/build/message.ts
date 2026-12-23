@@ -27,6 +27,7 @@ export interface CommitText {
   /** The build commit this one follows up, after a review or the person's look (#76). */
   followUp?: string | null
   feedback?: string[]
+  coAuthors?: string[]
 }
 
 /** Backticks are replaced, so the message is never misread if someone pastes it into a shell. */
@@ -51,6 +52,10 @@ export function commitMessage(text: CommitText): string {
       : text.issue
         ? [`Refs #${text.issue}`]
         : []),
+    // Git reads trailers only from a last paragraph with nothing else in it.
+    ...(text.coAuthors?.length
+      ? [text.coAuthors.map((author) => `Co-authored-by: ${author}`).join('\n')]
+      : []),
   ].filter(Boolean)
   return `${text.subject}\n\n${body.join('\n\n')}\n`
 }

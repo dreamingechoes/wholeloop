@@ -93,6 +93,12 @@
       "items": {
         "enum": ["pre-commit", "commit-msg"]
       }
+    },
+    "leftOut": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     }
   },
   "required": ["schema", "run", "slug", "commit", "recovered", "hooks"],
