@@ -18,8 +18,11 @@ export default defineConfig({
     environment: 'node',
     // Native fixture subprocesses compete with test workers for the same cores.
     maxWorkers: Math.min(availableParallelism(), 8),
-    // A thread for each file starts sooner than a process, and has modules and variables of its own.
     pool: 'threads',
+    // Reading the modules again for each file took a sixth of the time. test/helpers/file-state.ts
+    // fails a file that leaves something behind for the next one of its thread.
+    isolate: false,
+    setupFiles: ['test/helpers/file-state.ts'],
     globalSetup: ['test/helpers/setup-build.ts'],
     env: {
       // Fixtures copy entire git directories. Background maintenance can change a lock or object
