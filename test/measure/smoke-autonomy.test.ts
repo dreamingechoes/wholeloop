@@ -87,9 +87,10 @@ it('reviews a seeded build of its own repository from several angles', async () 
     'opencode',
     'fixture/reader',
     { angles: true, compiledCli: join(process.cwd(), 'dist', 'wl.mjs') },
-    ({ env }) => {
+    ({ env, cli }) => {
       env.PATH = `${bin}${delimiter}${env.PATH}`
       env.WL_TEST_RUN_LOG = join(bin, 'turns')
+      env.WL_TEST_CLI = cli
       env.OPENCODE_DB = join(bin, 'records.db')
       env.WL_TEST_ANGLES = JSON.stringify({
         security: { findings: [found] },
