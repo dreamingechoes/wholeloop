@@ -19,8 +19,9 @@ export const SPEC_DECISION = 'The checked spec needs the person’s approval.'
 export const RESULT_DECISION = 'The result needs a person’s review or approval.'
 
 /** A stop where the client asked something, as opposed to one asking to approve checked work. */
-export const isQuestion = (stop: Pick<Stop, 'reason' | 'step' | 'message'>) =>
+export const isQuestion = (stop: Pick<Stop, 'reason' | 'step' | 'message' | 'held'>) =>
   stop.reason === 'person' &&
+  !stop.held &&
   (stop.step === 'plan' || stop.step === 'build') &&
   stop.message !== SPEC_DECISION &&
   stop.message !== RESULT_DECISION
@@ -39,6 +40,15 @@ export const heardSinceStop = (events: readonly RunEvent[]) =>
 export const readyDecision = (stop: Stop | undefined) =>
   Boolean(stop?.reason === 'person' && stop.step === 'pull request' && stop.fingerprint)
 
+/**
+ * The turn whose conversation asked the person. The reviewers of a build with a minimum work after it,
+ * in conversations that end with them.
+ */
+export const askingTurn = (headless: RunState['headless']) =>
+  headless?.stop?.reason === 'person'
+    ? headless.turns.filter(({ review }) => !review).at(-1)
+    : headless?.turns.at(-1)
+
 export function replyProblem(
   run: RunState,
   events: readonly RunEvent[],
@@ -48,9 +58,10 @@ export function replyProblem(
   using?: Choice,
 ): string | null {
   const stop = run.headless?.stop
-  const last = run.headless?.turns.at(-1)
+  const last = askingTurn(run.headless)
   const session = last?.session
   const changed = workSinceStop(events)
+  if (stop?.held) return `Words do not let this build through. ${stop.next}`
   if (readyDecision(stop))
     return changed ||
       text.trim().toLowerCase() !== 'approve' ||

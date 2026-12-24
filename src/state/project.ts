@@ -16,6 +16,7 @@ import type { Checkpoints, ImpactRow } from '../learn/impact.js'
 import type { Difficulty } from '../plan/difficulty.js'
 import type { WorkType } from '../plan/naming.js'
 import type { ReleaseLaunch } from '../release/launch.js'
+import type { ReviewGate } from '../review/gate.js'
 import type { RolloutState } from '../rollout/state.js'
 import type {
   AdoptedLesson,
@@ -82,6 +83,8 @@ export interface RunState {
   /** The ids of the comments that the person was told about. */
   toldComments?: string[]
   modelReviews?: Value<typeof modelReview>[]
+  /** What the review has to reach before a commit, and every round that looked at it (#523). */
+  gate?: ReviewGate
   integrated?: { branch: string; commit: string }
   ready?: true
   /** The released run this one iterates on or removes (#97); null for new work. */
@@ -248,6 +251,13 @@ export function releaseStarted(run: RunState): boolean {
 
 export function isUncommittedBuild(run: RunState): boolean {
   return (run.phase === 'building' || run.phase === 'blocked') && run.commit === null
+}
+
+/** Another series of rounds. What earlier ones said stays, because later ones read only what changed. */
+function restartRounds(state: RunState) {
+  if (!state.gate) return
+  state.gate.used = 0
+  delete state.gate.stopped
 }
 
 function closeFollowUp(state: RunState) {
@@ -428,8 +438,35 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         ]
         delete state.headless?.current
         break
+      case 'build.reviewed': {
+        const { gate } = state
+        if (!gate) break
+        const { stopped, passed } = event.result
+        gate.reviews.push({ ...event.result, answers: [] })
+        delete gate.stopped
+        if (stopped) gate.stopped = stopped
+        // After one that passed, a new change has all its rounds again.
+        gate.used = passed ? 0 : gate.used + 1
+        // The attempts are for making the checks pass, and a correction starts that again.
+        if (!passed) state.attempts = 0
+        break
+      }
+      case 'review.extended':
+        if (state.gate) {
+          state.gate.rounds = event.rounds
+          delete state.gate.stopped
+        }
+        break
+      case 'review.accepted':
+        heardFrom(state, event.heard)
+        if (state.gate) {
+          state.gate.accepted = { ...event.accepted, at: event.at }
+          restartRounds(state)
+        }
+        break
       case 'build.answered': {
-        const review = state.modelReviews?.at(-1)
+        // Rounds in use mean that this review holds the build. Later, answers are for its follow-up.
+        const review = state.gate?.used ? state.gate.reviews.at(-1) : state.modelReviews?.at(-1)
         if (review)
           review.answers = [
             ...review.answers.filter(({ finding }) => finding !== event.finding),
@@ -582,6 +619,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.limit = event.limit
         state.approvals = event.approvals ?? state.approvals
         state.verify = event.verify ?? state.verify
+        if (event.gate) state.gate ??= { ...event.gate, used: 0, reviews: [] }
         if (event.setupCommit) state.setupCommits.push(event.setupCommit)
         state.phase = 'building'
         break
@@ -653,6 +691,8 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         break
       case 'build.updating':
         state.merging = { base: event.base, conflicts: event.conflicts }
+        // From here on, what the base brought is not part of the change.
+        if (state.gate) state.gate.base = event.base
         break
       case 'build.reopened':
         delete state.ready
@@ -663,6 +703,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
             review.followUp = 'open'
         }
         state.phase = 'building'
+        restartRounds(state)
         state.followUp += 1
         if (event.update) state.updates += 1
         state.attempts = 0

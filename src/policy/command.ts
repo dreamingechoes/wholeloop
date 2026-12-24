@@ -15,18 +15,17 @@ import { taskBindings } from '../factory/queue.js'
 import { routineUse, useLine } from '../maintenance/grant.js'
 import { routineNamed } from '../maintenance/routines.js'
 import { isWorkType } from '../plan/naming.js'
+import { reviewRounds } from '../run/clients.js'
 import { defaultBranch, validBranchName } from '../shared/git.js'
-import { personSpoke } from '../shared/heard.js'
 import { storeRoot } from '../state/location.js'
 import { checkedTree } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, newRunId, readRun, writeRepositoryState } from '../state/store.js'
-import { decisionLine } from './decision.js'
+import { decisionLine, personDecides } from './decision.js'
 import {
   ask,
   costDefaults,
   DAY,
-  HEADLESS,
   type Policy,
   policyReach,
   policySummary,
@@ -118,12 +117,6 @@ function routines(raw: string | undefined, root: string, store: string): Policy[
   return granted
 }
 
-function person(root: string, io: Io, since = 0) {
-  const heard = io.env[HEADLESS] ? 'no' : personSpoke([], root, io.env, undefined, since)
-  if (heard === 'yes' || heard === 'no session') return heard
-  return ask('This authorization needs the person’s recorded answer or their own terminal.')
-}
-
 function show(
   io: Io,
   root: string,
@@ -135,6 +128,7 @@ function show(
   const { active, policy, warning } = summary
   const usage = policy ? usageFor(policy, store, io.env).day : { runs: 0, tokens: 0, seconds: 0 }
   const reach = policy ? policyReach(policy, root, io.env) : undefined
+  const rounds = reviewRounds(root, store)
   const maintenance = (policy?.maintain ?? []).map((entry) =>
     routineUse({ root, store }, entry, io.clock?.now() ?? Date.now()),
   )
@@ -163,6 +157,11 @@ function show(
           : []),
         `Kinds: ${policy.kinds.join(', ')}. Paths: ${policy.paths.join(', ')}. Forbidden: ${policy.forbid.join(', ') || 'none declared'}.`,
         `Per build: ${policy.attempts} attempts, ${policy.maxDiff} diff lines, ${policy.tokens.run} output tokens and ${policy.seconds.run}s.`,
+        ...(rounds && rounds > policy.attempts
+          ? [
+              `A build can be reviewed ${rounds} times, and each correction is an attempt, so it stops after ${policy.attempts}. Grant --attempts ${rounds} to use every round.`,
+            ]
+          : []),
         `Today: ${usage.runs}/${policy.runs} runs, ${usage.tokens ?? 'unknown'}/${policy.tokens.day} output tokens and ${usage.seconds}/${policy.seconds.day}s.`,
         ...(enough ? [enoughLine(enough)] : []),
         `Tracker comments: ${policy.comment ? 'one per item' : 'off'}.`,
@@ -217,7 +216,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
   if (integration && (!validBranchName(root, integration) || integration === defaultBranch(root)))
     return ask('The integration branch must be a valid branch distinct from the default branch.')
   const previous = storedPolicy(store, root)
-  person(root, io, Date.parse(previous?.changedAt ?? '') || 0)
+  personDecides(root, io, Date.parse(previous?.changedAt ?? '') || 0)
   const baselines =
     (!values.preset || presetName === 'overnight') &&
     (!values.tokens || !values.hours || !values.runs)
@@ -331,7 +330,7 @@ export const policyCommand: Command = {
         `wl policy ${sub}`,
       )
       const prior = storedPolicy(store, root) ?? ask('There is no policy for this repository.')
-      person(root, io, Date.parse(prior.changedAt))
+      personDecides(root, io, Date.parse(prior.changedAt))
       const now = new Date()
       if (sub === 'extend' && prior.revoked) return ask('A revoked policy needs a new grant.')
       writeRepositoryState(store, 'policy', root, {
@@ -370,7 +369,7 @@ export const policyCommand: Command = {
           .at(-1)
         if (!selected || !prior || !values.note?.trim())
           return ask('Name a recorded policy decision and the person’s reason to replace it.')
-        person(root, io, Date.parse(prior.at))
+        personDecides(root, io, Date.parse(prior.at))
         appendEvent(store, run.id, root, {
           type: 'policy.overridden',
           point: selected,
@@ -378,7 +377,7 @@ export const policyCommand: Command = {
         })
         return show(io, root, store, values.json)
       }
-      const heard = person(root, io, Date.parse(events.at(-1)?.at ?? '') || 0)
+      const heard = personDecides(root, io, Date.parse(events.at(-1)?.at ?? '') || 0)
       const tree = workingTree(work)
       if (!run.lastCheck?.passed || !checkedTree(run.lastCheck, tree))
         return ask('Run the checks on this tree before recording its review.')

@@ -33,7 +33,7 @@ import { CASES, type Seeded, seededReport, seededReview } from './seeded.js'
 const IDEA =
   'Collapse repeated spaces in task titles, keep trimming the ends, and leave tabs unchanged.'
 const USAGE =
-  'npm run smoke -- --client <claude|opencode> [--model <model>] [--autonomy|--factory [--build-model <model>] [--review-model <model>]|--seeded [--angles] --review-model <model>|--brief --review-model <model>|--flow <change|initiative>] --confirm [--out <directory>]'
+  'npm run smoke -- --client <claude|opencode> [--model <model>] [--autonomy|--factory [--build-model <model>] [--review-model <model>]|--seeded [--angles|--minimum <n> [--build-model <model>]] --review-model <model>|--brief --review-model <model>|--flow <change|initiative>] --confirm [--out <directory>]'
 
 export type SmokeClient = 'claude' | 'opencode'
 export type Fixture = ReturnType<typeof prepareFixture>
@@ -60,6 +60,7 @@ export async function main(argv: string[]): Promise<number> {
       'review-model': { type: 'string' },
       seeded: { type: 'boolean' },
       angles: { type: 'boolean' },
+      minimum: { type: 'string' },
       brief: { type: 'boolean' },
       confirm: { type: 'boolean' },
       autonomy: { type: 'boolean' },
@@ -83,10 +84,11 @@ export async function main(argv: string[]): Promise<number> {
   if (
     modes > 1 ||
     (values.flow !== undefined && (modes || !/^(?:change|initiative)$/.test(values.flow))) ||
-    (models.build && !values.factory) ||
+    (models.build && !values.factory && !values.minimum) ||
     (models.review && !values.factory && !seeded) ||
     (seeded && !models.review) ||
-    (values.angles && !values.seeded)
+    ((values.angles || values.minimum) && !values.seeded) ||
+    (values.angles && values.minimum)
   ) {
     console.error(`Use ${USAGE}.`)
     return 2
@@ -100,11 +102,12 @@ export async function main(argv: string[]): Promise<number> {
   const out = resolve(values.out ?? join(work, 'report'))
   if (values.seeded && models.review) {
     const reviewer = models.review
-    const angles = values.angles ?? false
+    const { angles, minimum } = values
+    const options = { angles, minimum, build: models.build }
     // Each review with angles starts four clients, and every client is a large program.
     const done = new Map<string, Seeded>()
-    await atOnce(CASES, angles ? 2 : 4, async (name) => {
-      done.set(name, await seededReview(join(work, name), name, client, reviewer, { angles }))
+    await atOnce(CASES, angles || minimum ? 2 : 4, async (name) => {
+      done.set(name, await seededReview(join(work, name), name, client, reviewer, options))
     })
     const results = CASES.flatMap((name) => done.get(name) ?? [])
     mkdirSync(out, { recursive: true })

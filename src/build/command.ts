@@ -52,6 +52,10 @@ import {
 } from '../policy/policy.js'
 import { publishedReference } from '../publication/reference.js'
 import { prepareLaunch } from '../release/launch.js'
+import { roundsText, stopText } from '../review/gate.js'
+import { gateReport, nextLines } from '../review/gate-lines.js'
+import { heldGate } from '../review/held.js'
+import { standingNow } from '../review/round.js'
 import { commitProblem } from '../rules/commit.js'
 import { repositoryFile } from '../rules/files.js'
 import {
@@ -62,6 +66,7 @@ import {
   rulesPayload,
 } from '../rules/inventory.js'
 import { changedRulePaths } from '../rules/matching.js'
+import { buildGate } from '../run/clients.js'
 import { requireHeadlessReply } from '../run/guard.js'
 import { keepCommit, openFollowUp } from '../run/review.js'
 import {
@@ -111,10 +116,10 @@ import { mergeBase, merging, refuseUnresolved } from './update.js'
 import { buildingIn, openWorktree, type Prepared, prepareWorktreeLinks } from './worktree.js'
 
 const START_USAGE =
-  'wl build start <slug> [--limit <n>] [--recheck-base] [--update] [--settings commit|use|leave]'
+  'wl build start <slug> [--limit <n>] [--review-rounds <n>] [--recheck-base] [--update] [--settings commit|use|leave]'
 const NOTE_USAGE = 'wl build note <slug> "<cause>"'
 const ANSWER_USAGE = 'wl build answer <slug> <finding> "<reason>"'
-const USAGE = `wl build start <slug> [--limit <n>] [--recheck-base] [--update] [--settings commit|use|leave] | wl build finish <slug> | wl build commit <slug> --message "<subject>" [--why "<paragraph>"] [--by policy] | ${NOTE_USAGE} | ${ANSWER_USAGE} | ${REMOVE_USAGE}`
+const USAGE = `${START_USAGE} | wl build finish <slug> | wl build commit <slug> --message "<subject>" [--why "<paragraph>"] [--by policy] | ${NOTE_USAGE} | ${ANSWER_USAGE} | ${REMOVE_USAGE}`
 /** A note is one line a lesson can quote, not a report. */
 const NOTE_LIMIT = 300
 const DEFAULT_LIMIT = 3
@@ -147,6 +152,7 @@ async function start(args: string[], io: Io): Promise<number> {
     args,
     {
       limit: { type: 'string' },
+      'review-rounds': { type: 'string' },
       'recheck-base': { type: 'boolean' },
       update: { type: 'boolean' },
       settings: { type: 'string' },
@@ -182,6 +188,29 @@ async function start(args: string[], io: Io): Promise<number> {
   const verify = run.verify ?? verifyLevel(settings)
   if (!Number.isInteger(limit) || limit < 1)
     throw usageError('--limit needs a whole number of attempts, 1 or more.', START_USAGE)
+  const rounds = values['review-rounds'] === undefined ? null : Number(values['review-rounds'])
+  if (rounds !== null) {
+    if (!Number.isInteger(rounds) || rounds < 1)
+      throw usageError('--review-rounds needs a whole number of rounds, 1 or more.', START_USAGE)
+    if (!run.gate)
+      throw new CliError(
+        `${run.slug} has no minimum for its review.`,
+        EXIT.refused,
+        'set one before its build starts, with wl config set review-minimum <1 to 10>.',
+      )
+    if (!reopening && rounds <= run.gate.used)
+      throw new CliError(
+        `The review of ${run.slug} already used ${roundsText(run.gate.used)}.`,
+        EXIT.refused,
+        `give it more with wl build start ${run.slug} --review-rounds ${run.gate.used + 1}.`,
+      )
+  }
+  // Read before anything is created, because an angle that cannot be used has to be corrected first.
+  const gate = run.branch || run.gate ? null : buildGate(root, store, io.env)
+  const extend = () => {
+    if (rounds !== null) appendEvent(store, run.id, root, { type: 'review.extended', rounds })
+  }
+  if (values.update) extend()
   if (values.update) return startUpdate(context, { reopening, limit }, values.json === true, io)
 
   const recovered = run.preparing ? clearPreparation(context, run.preparing, false) : false
@@ -220,7 +249,9 @@ async function start(args: string[], io: Io): Promise<number> {
           : {}),
         ...(started.configCommit ? { setupCommit: started.configCommit } : {}),
         checks: started.checks,
+        ...(gate ? { gate } : {}),
       })
+    extend()
     return reportStart(io, values.json === true, {
       context,
       branch,
@@ -290,7 +321,9 @@ async function start(args: string[], io: Io): Promise<number> {
         verify,
         ...(configCommit ? { setupCommit: configCommit } : {}),
         checks,
+        ...(gate ? { gate } : {}),
       })
+    extend()
   } catch (error) {
     throw asRefusal(
       error,
@@ -685,7 +718,11 @@ async function finish(args: string[], io: Io): Promise<number> {
   const passed = Boolean(last?.passed) && !changedSince
   const launch = passed || committed ? prepareLaunch({ root, store, run }) : null
   const approvals = run.approvals ?? repositoryPreferences(root, io.env).approvals.value
-  const next = !passed || committed ? null : approvals === 'spec-and-result' ? 'approve' : 'commit'
+  // A build with a minimum shows the person nothing to approve until its review let it through.
+  const standing = passed && !committed ? standingNow(root, run, current) : null
+  const held = run.gate && standing && standing !== 'passed' ? { gate: run.gate, standing } : null
+  const next =
+    !passed || committed || held ? null : approvals === 'spec-and-result' ? 'approve' : 'commit'
   const review = skillInvoker(io.env, root)('wl-review', run.slug)
   // A file that appeared after the last check, such as a temporary fixture left in the project's
   // own folders, is named, so the cause of "changed after the last check" is visible (#84).
@@ -701,6 +738,15 @@ async function finish(args: string[], io: Io): Promise<number> {
       slug: run.slug,
       passed,
       next,
+      ...(run.gate && standing
+        ? {
+            review: {
+              ...{ standing, minimum: run.gate.minimum, rounds: run.gate.rounds },
+              round: run.gate.reviews.at(-1)?.round ?? 0,
+              next: nextLines(run.slug, run.gate, standing),
+            },
+          }
+        : {}),
       changedSinceCheck: changedSince,
       addedSinceCheck: added,
       attempts: run.attempts,
@@ -752,13 +798,20 @@ async function finish(args: string[], io: Io): Promise<number> {
           ...others.map((other) => `  ${other.sha.slice(0, 7)} ${other.subject}`),
         ]
       : []),
-    committed
-      ? `Committed as ${committed.slice(0, 7)}. The committed change is in ${workFile(root, run, 'change.diff', io)}, for ${review.command} in a new session.`
-      : next === 'approve'
-        ? `Ready to commit once the person approves: ${commitCommand}\n${reviewLine}`
-        : next === 'commit'
-          ? `${reviewLine}\nNext: commit now with ${commitCommand} --why "<paragraph>"${io.env[HEADLESS] ? '' : `, then open the ${hostFor(root, io.env, run.pr?.url).change} with wl pr ${run.slug}`}.`
-          : 'Not ready to commit.',
+    ...(run.gate && standing ? gateReport(run.slug, run.gate, standing) : []),
+    ...(held
+      ? nextLines(run.slug, held.gate, held.standing).map(
+          (line, index) => `${index ? '     ' : 'Next:'} ${line}`,
+        )
+      : [
+          committed
+            ? `Committed as ${committed.slice(0, 7)}. The committed change is in ${workFile(root, run, 'change.diff', io)}, for ${review.command} in a new session.`
+            : next === 'approve'
+              ? `Ready to commit once the person approves: ${commitCommand}\n${reviewLine}`
+              : next === 'commit'
+                ? `${reviewLine}\nNext: commit now with ${commitCommand} --why "<paragraph>"${io.env[HEADLESS] ? '' : `, then open the ${hostFor(root, io.env, run.pr?.url).change} with wl pr ${run.slug}`}.`
+                : 'Not ready to commit.',
+        ]),
   ]
   io.out(lines.join('\n'))
   return passed ? EXIT.ok : EXIT.negative
@@ -850,6 +903,7 @@ async function commit(args: string[], io: Io): Promise<number> {
       EXIT.refused,
       `wl check --for ${run.slug}`,
     )
+  requireReviewed(context, tree, io.env)
   const delegated = actor(values.by)
   const heard =
     io.env[HEADLESS] &&
@@ -927,6 +981,22 @@ async function commit(args: string[], io: Io): Promise<number> {
     audit,
     leftOut,
   )
+}
+
+/** Refuses files that their review did not let through, whoever asks for the commit (#523). */
+function requireReviewed({ root, run }: RunContext, tree: string, env: NodeJS.ProcessEnv) {
+  const { gate } = run
+  const standing = standingNow(root, run, tree)
+  if (!gate || !standing || standing === 'passed') return
+  const message = {
+    review: `The files of ${run.slug} need a review that reaches ${gate.minimum} before their commit.`,
+    correct: `The review of ${run.slug} did not reach its minimum.`,
+    stopped: stopText(gate),
+  }[standing]
+  // In a run the review is the next step of wl, so a model that comes early did nothing wrong.
+  if (env[HEADLESS])
+    throw new CliError(message, EXIT.negative, 'end the turn here. The run goes on by itself.')
+  throw new CliError(message, EXIT.refused, nextLines(run.slug, gate, standing).join('\n      '))
 }
 
 function recordCommit(
@@ -1024,7 +1094,8 @@ async function answer(args: string[], io: Io): Promise<number> {
   if (reason.includes('\n') || reason.length > NOTE_LIMIT)
     throw usageError(`A reason is one line of at most ${NOTE_LIMIT} characters.`, ANSWER_USAGE)
   const { root, store, run } = loadRun(io, positionals[0], ANSWER_USAGE)
-  const review = openFollowUp(run)
+  const gate = heldGate(run)
+  const review = gate?.used ? gate.reviews.at(-1) : openFollowUp(run)
   if (!review)
     throw new CliError(
       `The build of ${run.slug} has no review findings to answer.`,

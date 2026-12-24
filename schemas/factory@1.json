@@ -193,6 +193,9 @@
               },
               "review": {
                 "const": true
+              },
+              "held": {
+                "const": true
               }
             },
             "required": ["reason", "message", "next"],
@@ -401,6 +404,15 @@
                   "required": ["file", "line", "note", "reason"],
                   "additionalProperties": false
                 }
+              },
+              "minimum": {
+                "type": "number"
+              },
+              "passed": {
+                "type": "boolean"
+              },
+              "accepted": {
+                "type": "string"
               }
             },
             "required": ["reviews", "open", "answers"],

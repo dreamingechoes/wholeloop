@@ -302,7 +302,11 @@ if (step === 'angle') {
   if (own.endsWith('/refute')) {
     const numbers = [...prompt.matchAll(/^(\d+)\. \S+:\d+, /gm)].map((match) => match[1])
     for (const number of numbers) {
-      const [verdict, note] = plan.verdicts?.[number] ?? ['confirmed', 'It happens.']
+      // Each time it is asked, it can say something else of the same finding.
+      const [verdict, note] = plan.verdictRounds?.[
+        Math.min(earlier, plan.verdictRounds.length - 1)
+      ] ??
+        plan.verdicts?.[number] ?? ['confirmed', 'It happens.']
       await wl('review', 'verdict', id, number, verdict, ...(note ? ['--note', note] : []))
     }
   } else {
@@ -449,6 +453,31 @@ if (mode === 'refusal') {
   if (relative(process.cwd(), realpathSync(path)).startsWith('..'))
     throw new Error('Build spec outside checkout.')
   const approvedSpec = readFileSync(path, 'utf8')
+  // A build with a minimum: the review comes between its checks and its commit.
+  if (prompt.includes('go straight to the commit')) {
+    await wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces')
+    process.exit(0)
+  }
+  if (prompt.includes('Reviewers read these files')) {
+    const round = readFileSync(env.WL_TEST_RUN_LOG, 'utf8').split('{"corrects"').length
+    const plan = JSON.parse(env.WL_TEST_HELD ?? '[]')[round - 1] ?? {
+      code: `// correction ${round}`,
+    }
+    const brief = readFileSync(join('.wholeloop', 'work', slug, 'feedback.md'), 'utf8')
+    const log = (entry) => appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify(entry)}\n`)
+    log({ corrects: round, brief, resumed, prompt })
+    for (const args of plan.calls ?? []) {
+      const { status, stderr } = await call(...args)
+      log({ called: args.join(' '), status, said: stderr })
+    }
+    for (const [number, reason] of Object.entries(plan.answers ?? {}))
+      await wl('build', 'answer', slug, number, reason)
+    if (plan.code) {
+      appendFileSync('titles.js', `${plan.code}\n`)
+      await call('check', '--for', slug)
+    }
+    process.exit(0)
+  }
   if (resumed) {
     if (words !== 'I approve the checked result.')
       throw new Error('Expected the person’s exact result approval.')
@@ -540,6 +569,19 @@ if (mode === 'refusal') {
   )
   await hang('build')
   await wl('check', '--for', slug)
+  if (prompt.includes('The review of wl comes next')) {
+    if (!env.WL_TEST_HASTY) process.exit(0)
+    const { status, stderr } = await call(
+      'build',
+      'commit',
+      slug,
+      '--message',
+      'fix(titles): early',
+    )
+    const early = { early: status, said: stderr }
+    appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify(early)}\n`)
+    process.exit(0)
+  }
   if (run.approvals === 'spec-and-result') process.exit(0)
   // A model can take its own commit for the last step, once the checks have passed.
   if (mode === 'checked-once' && !corrected) process.exit(0)

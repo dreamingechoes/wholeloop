@@ -30,7 +30,7 @@ import type { RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { appendWatchEvent, newRunId, readRun } from '../state/store.js'
 import { availableItem } from './claims.js'
-import { openRuns, standing } from './escalation.js'
+import { letThrough, openRuns, standing } from './escalation.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
 import { tellPerson } from './notify.js'
 import { lookAtPulls } from './pulls.js'
@@ -298,7 +298,8 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
         if (state.answer) {
           answered += 1
           jobs.push({ key: run.id, run, answer: state.answer.id })
-        } else if (
+        } else if (letThrough(run)) jobs.push({ key: run.id, run })
+        else if (
           current.until === 'integrated' &&
           awaitsIntegration(run, current) &&
           (!state.stop || state.reviewed)

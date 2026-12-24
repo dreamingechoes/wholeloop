@@ -3,11 +3,13 @@
 import { ADAPTERS, DEFAULT_ADAPTER } from '../../adapters/index.js'
 import { clientModules } from '../../adapters/registry.js'
 import {
+  type Config,
   readConfig,
   readProjectConfig,
   readSharedConfig,
   reviewKeys,
   reviewSettings,
+  settingIn,
   sharedConfigAt,
   withProjectConfig,
 } from '../check/config.js'
@@ -16,7 +18,8 @@ import { detectSession } from '../cli/session.js'
 import type { ClientAdapter } from '../install/adapter.js'
 import { LEVELS, type Level } from '../plan/difficulty.js'
 import { angleFiles, angleProblem, touches } from '../review/angle-files.js'
-import { type Angle, MAX_ANGLES } from '../review/angles.js'
+import { type Angle, DEFAULT_ROUNDS, MAX_ANGLES, MAX_MINIMUM } from '../review/angles.js'
+import { type Asks, type Gate, gateOf } from '../review/gate.js'
 import { findOnPath } from '../shared/path-command.js'
 import { readUserConfig } from '../state/store.js'
 import {
@@ -138,6 +141,61 @@ export function anglePlan(
     skipped,
     problems,
   }
+}
+
+const minimumIn = (config: Config | null) => {
+  const value = settingIn(config, 'review-minimum')
+  return typeof value === 'number' ? value : undefined
+}
+
+/** The minimum that one side asks for, with the ones of its own angles. */
+const asks = (from: Asks['from'], config: Config | null, angles: readonly Angle[]): Asks => {
+  const minimum = minimumIn(config)
+  const own = (angle: Angle) => {
+    const set = Number(config?.[`review.${angle.name}.minimum`])
+    if (Number.isInteger(set) && set >= 1 && set <= MAX_MINIMUM) return set
+    return (angle.source === 'repository') === (from === 'repository') ? angle.minimum : undefined
+  }
+  return {
+    from,
+    ...(minimum === undefined ? {} : { minimum }),
+    angles: Object.fromEntries(
+      angles.flatMap((angle) => {
+        const value = own(angle)
+        return value === undefined ? [] : [[angle.name, value]]
+      }),
+    ),
+  }
+}
+
+const gateLayers = (root: string, store: string) => ({
+  shared: readSharedConfig(root),
+  person: { ...readUserConfig(store), ...readProjectConfig(root) },
+})
+type GateLayers = ReturnType<typeof gateLayers>
+const held = ({ shared, person }: GateLayers) =>
+  [shared, person].some((config) => minimumIn(config) !== undefined)
+const roundsIn = ({ shared, person }: GateLayers) =>
+  Number(settingIn(shared, 'review-rounds') ?? settingIn(person, 'review-rounds') ?? DEFAULT_ROUNDS)
+
+/** How often a build that starts now can be reviewed, or null when it needs no minimum. */
+export const reviewRounds = (root: string, store: string): number | null => {
+  const layers = gateLayers(root, store)
+  return held(layers) ? roundsIn(layers) : null
+}
+
+/** What a build that starts now has to reach before its commit, or null when nobody asks (#523). */
+export function buildGate(root: string, store: string, env: NodeJS.ProcessEnv): Gate | null {
+  const layers = gateLayers(root, store)
+  if (!held(layers)) return null
+  const plan = anglePlan(root, store, env)
+  requireAngles(plan)
+  const angles = plan.angles.map(({ angle }) => angle)
+  return gateOf(
+    [asks('repository', layers.shared, angles), asks('user', layers.person, angles)],
+    angles.map(({ name }) => name),
+    roundsIn(layers),
+  )
 }
 
 /** Refuses a review that would leave out a question without anybody asking for it. */

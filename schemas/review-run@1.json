@@ -164,6 +164,9 @@
                 "required": ["client", "model"],
                 "additionalProperties": false
               },
+              "look": {
+                "enum": ["changes", "answers", "kept"]
+              },
               "read": {
                 "const": true
               },
@@ -198,6 +201,16 @@
                     },
                     "reason": {
                       "type": "string"
+                    },
+                    "carried": {
+                      "type": "object",
+                      "properties": {
+                        "answer": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": false
                     }
                   },
                   "required": ["number", "file", "line", "note", "level"],
@@ -335,6 +348,9 @@
         },
         "run": {
           "type": "string"
+        },
+        "round": {
+          "type": "number"
         }
       },
       "required": [
@@ -413,6 +429,16 @@
               "reason": {
                 "type": "string"
               },
+              "carried": {
+                "type": "object",
+                "properties": {
+                  "answer": {
+                    "type": "string"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              },
               "angle": {
                 "type": "string"
               }
@@ -440,6 +466,221 @@
       },
       "required": ["state", "scores", "findings", "leftOut"],
       "additionalProperties": false
+    },
+    "gate": {
+      "type": "object",
+      "properties": {
+        "minimum": {
+          "type": "number"
+        },
+        "from": {
+          "enum": ["repository", "user"]
+        },
+        "rounds": {
+          "type": "number"
+        },
+        "angles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "angle": {
+                "type": "string"
+              },
+              "minimum": {
+                "type": "number"
+              }
+            },
+            "required": ["angle", "minimum"],
+            "additionalProperties": false
+          }
+        },
+        "used": {
+          "type": "number"
+        },
+        "reviews": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "review": {
+                "type": "string"
+              },
+              "round": {
+                "type": "number"
+              },
+              "tree": {
+                "type": "string"
+              },
+              "base": {
+                "type": "string"
+              },
+              "passed": {
+                "type": "boolean"
+              },
+              "scores": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "angle": {
+                      "type": "string"
+                    },
+                    "score": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "minimum": {
+                      "type": "number"
+                    },
+                    "client": {
+                      "type": "string"
+                    },
+                    "model": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "kept": {
+                      "const": true
+                    }
+                  },
+                  "required": ["angle", "score", "minimum", "client", "model"],
+                  "additionalProperties": false
+                }
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "file": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "number"
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "angle": {
+                      "type": "string"
+                    },
+                    "level": {
+                      "enum": ["serious", "important", "minor"]
+                    }
+                  },
+                  "required": ["file", "line", "note"],
+                  "additionalProperties": false
+                }
+              },
+              "aside": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "file": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "number"
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "angle": {
+                      "type": "string"
+                    },
+                    "level": {
+                      "enum": ["serious", "important", "minor"]
+                    },
+                    "why": {
+                      "enum": ["minor", "refuted", "apart"]
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["file", "line", "note", "why"],
+                  "additionalProperties": false
+                }
+              },
+              "stopped": {
+                "enum": ["rounds", "no progress"]
+              },
+              "answers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "finding": {
+                      "type": "number"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["finding", "reason"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "review",
+              "round",
+              "tree",
+              "base",
+              "passed",
+              "scores",
+              "findings",
+              "aside",
+              "answers"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "stopped": {
+          "enum": ["rounds", "no progress"]
+        },
+        "accepted": {
+          "type": "object",
+          "properties": {
+            "review": {
+              "type": "string"
+            },
+            "tree": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            },
+            "at": {
+              "type": "string"
+            }
+          },
+          "required": ["review", "tree", "note", "at"],
+          "additionalProperties": false
+        },
+        "base": {
+          "type": "string"
+        }
+      },
+      "required": ["minimum", "from", "rounds", "angles", "used", "reviews"],
+      "additionalProperties": false
+    },
+    "standing": {
+      "enum": ["review", "correct", "stopped", "passed"]
     },
     "next": {
       "type": "string"

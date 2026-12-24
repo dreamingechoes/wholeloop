@@ -50,8 +50,8 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
 
    `wl build finish <slug>`
 
-   If it says `Next: commit now`, go straight to step 6. Otherwise show its output, what changed
-   and why, and how each criterion was verified. Ask for approval or changes, and mention the
+   If it says `Next: commit now`, go straight to step 6. If it names a review, follow "A review with
+   a minimum" in the guide. Otherwise show its output, what changed and why, and how each criterion was verified. Ask for approval or changes, and mention the
    independent `wl-review` skill for this slug in a new session. If changes are requested, go back
    to step 4: any edit after a check needs a new check.
 

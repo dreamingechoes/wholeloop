@@ -12,6 +12,7 @@ import {
 import { join, resolve } from 'node:path'
 import type { JsonOutput } from '../../src/contracts/output.js'
 import { specPath } from '../../src/plan/workspace.js'
+import { git } from '../../src/shared/git.js'
 import { withLocationEnv } from '../../src/state/location.js'
 import { readReviews } from '../../src/state/reviews.js'
 import { modelArgs } from './factory.js'
@@ -42,6 +43,9 @@ export interface Seeded {
   tokens: number | null
   seconds: number
   stop: string
+  /** With a minimum, what each round found and the change that was left at the end. */
+  rounds?: { passed: boolean; scores: string; findings: string[]; answers: string[] }[]
+  change?: string
 }
 
 export async function seededReview(
@@ -49,14 +53,19 @@ export async function seededReview(
   name: (typeof CASES)[number],
   client: SmokeClient,
   model: string,
-  { angles, compiledCli }: { angles?: boolean; compiledCli?: string } = {},
+  {
+    angles,
+    minimum,
+    build,
+    compiledCli,
+  }: { angles?: boolean; minimum?: string; build?: string; compiledCli?: string } = {},
   /** Lets a test put its own client on the PATH. */
   prepared: (fixture: ReturnType<typeof prepareFixture>) => void = () => {},
 ): Promise<Seeded> {
   mkdirSync(work, { recursive: true })
   // Named as the main model too, because only then does the fixture use the person's sign-in.
   const fixture = prepareFixture(process.cwd(), work, client, model, compiledCli, {
-    review: model,
+    ...{ build, review: model },
   })
   prepared(fixture)
   const folder = join('measure/review/cases', name)
@@ -77,26 +86,31 @@ export async function seededReview(
     ),
   )
   await fixture.scripted('plan', 'approve', SLUG)
+  const args = await modelArgs(fixture, client, undefined, { build, review: model })
+  if (angles) await fixture.scripted('config', 'set', 'run-review', 'angles', '--user')
+  if (minimum) await fixture.scripted('config', 'set', 'review-minimum', minimum, '--user')
   await fixture.scripted('build', 'start', SLUG)
   const { worktree } = fixture.status(SLUG) ?? {}
   if (!worktree) throw new Error('The seeded build has no worktree.')
   for (const file of readdirSync(folder).filter((file) => file.endsWith('.js')))
     cpSync(join(folder, file), resolve(fixture.project, worktree, file))
   await fixture.scripted('check', '--for', SLUG)
-  await fixture.scripted('build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces')
-  const args = await modelArgs(fixture, client, undefined, { review: model })
-  if (angles) await fixture.scripted('config', 'set', 'run-review', 'angles', '--user')
+  if (!minimum)
+    await fixture.scripted('build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces')
   // With a single attempt the findings stay as the review left them, and nothing is built again.
-  const grant = ['--until', 'built', '--points', 'spec', '--attempts', '1']
-  await fixture.scripted('policy', 'grant', ...grant, '--tokens', '80000,160000')
+  // A minimum is the opposite: the build goes on until it reaches it, or cannot.
+  const grant = ['--until', 'built', '--points', 'spec', '--attempts', minimum ? '6' : '1']
+  const tokens = minimum ? '400000,800000' : '80000,160000'
+  await fixture.scripted('policy', 'grant', ...grant, '--tokens', tokens, '--hours', '1')
   const { output } = await fixture.command(['run', SLUG, ...args, '--json'])
   const report = JSON.parse(output) as JsonOutput<'wholeloop/run@1'>
-  const turns = report.turns.filter(({ review }) => review)
+  const turns = report.turns.filter(({ review }) => review || minimum)
+  const { gate, base } = fixture.status(SLUG) ?? {}
   const record = readReviews(fixture.store, realpathSync(fixture.project)).at(-1)
   const at = turns.map(({ at }) => Date.parse(at))
   return {
     name,
-    finished: Boolean(report.review),
+    finished: gate ? gate.reviews.length > 0 : Boolean(report.review),
     findings: report.review?.open ?? [],
     leftOut: (record?.angles ?? []).flatMap(({ angle, findings }) =>
       findings
@@ -118,6 +132,20 @@ export async function seededReview(
       : null,
     seconds: turns.reduce((sum, { seconds }) => sum + seconds, 0),
     stop: report.stop?.message ?? 'No stop was recorded.',
+    ...(gate
+      ? {
+          rounds: gate.reviews.map(({ passed, scores, findings, answers }) => ({
+            passed,
+            scores: scores.map(({ angle, score }) => `${angle} ${score}`).join(', '),
+            findings: findings.map(
+              ({ angle, level, file, line, note }) =>
+                `${angle}, ${level} — ${file}:${line} — ${note}`,
+            ),
+            answers: answers.map(({ finding, reason }) => `${finding}: ${reason}`),
+          })),
+          change: git(resolve(fixture.project, worktree), ['diff', base ?? 'HEAD']),
+        }
+      : {}),
   }
 }
 
@@ -126,7 +154,7 @@ export const seededReport = (model: string, results: Seeded[]) =>
     `# Seeded reviews with ${model}`,
     '',
     'Each build passes its checks. measure/review/README.md says which defect each one holds, if any.',
-    ...results.flatMap(({ name, finished, findings, leftOut, tokens, seconds, elapsed, stop }) => [
+    ...results.flatMap(({ name, finished, findings, leftOut, rounds, change, ...rest }) => [
       '',
       `## ${name}`,
       '',
@@ -138,7 +166,15 @@ export const seededReport = (model: string, results: Seeded[]) =>
         : [finished ? 'No findings.' : 'The review did not finish.']),
       '',
       ...(leftOut.length ? ['Not counted:', '', ...leftOut.map((line) => `- ${line}`), ''] : []),
-      `${stop} ${elapsed}s, ${seconds}s of turns, ${tokens ?? 'unknown'} output tokens.`,
+      ...(rounds ?? []).flatMap(({ passed, scores, findings, answers }, index) => [
+        `Round ${index + 1}: ${passed ? 'passed' : 'not passed'}. ${scores}.`,
+        '',
+        ...findings.map((line) => `- ${line}`),
+        ...answers.map((line) => `- Answer to ${line}`),
+        ...(findings.length ? [''] : []),
+      ]),
+      ...(change ? ['```diff', change.trimEnd(), '```', ''] : []),
+      `${rest.stop} ${rest.elapsed}s, ${rest.seconds}s of turns, ${rest.tokens ?? 'unknown'} output tokens.`,
     ]),
     '',
   ].join('\n')

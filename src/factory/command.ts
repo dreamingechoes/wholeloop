@@ -24,6 +24,7 @@ import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { availableItem } from './claims.js'
+import { letThrough, openRuns } from './escalation.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
 import { tellPerson } from './notify.js'
 import { lookAtPulls } from './pulls.js'
@@ -120,6 +121,7 @@ async function intake(
     const history = attached()
     const remaining: (Candidate | RunState)[] = [
       ...pulls.due,
+      ...openRuns(store, root).filter(letThrough),
       ...queue.flatMap((item) => availableItem(item, history, root, store, io.env, notes)),
       ...(await proposalsFor(factory, grant, io.clock?.now() ?? Date.now())),
     ]

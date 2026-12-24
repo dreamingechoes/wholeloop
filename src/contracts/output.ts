@@ -49,8 +49,10 @@ import {
   researchSources,
 } from './research.js'
 import {
+  acceptedReview,
   angleEntry,
   angleRow,
+  gateState,
   hostComment,
   hostFeedback,
   modelReview,
@@ -285,6 +287,16 @@ export const outputSchemas = {
     args: optional(string),
     passed: boolean,
     next: nullable(string),
+    /** What the review of the build says about these files, when it has a minimum. */
+    review: optional(
+      object({
+        standing: oneOf('review', 'correct', 'stopped', 'passed'),
+        minimum: number,
+        round: number,
+        rounds: number,
+        next: strings,
+      }),
+    ),
     changedSinceCheck: boolean,
     addedSinceCheck: strings,
     attempts: number,
@@ -999,8 +1011,12 @@ export const outputSchemas = {
   'wholeloop/review-run@1': object({
     review: reviewSession,
     result: reviewResult,
+    /** The build that this review holds back, with every round that it had (#523). */
+    gate: optional(gateState),
+    standing: optional(oneOf('review', 'correct', 'stopped', 'passed')),
     next: optional(string),
   }),
+  'wholeloop/review-accept@1': object({ ...run, accepted: acceptedReview }),
   'wholeloop/pr-status@1': object({
     ...run,
     host: optional(oneOf('github', 'gitlab')),
@@ -1047,6 +1063,7 @@ export const outputSchemas = {
         waitingComments: optional(array(hostComment)),
         toldComments: optional(array(string)),
         modelReviews: optional(array(modelReview)),
+        gate: optional(gateState),
         integrated: optional(object({ branch: string, commit: string })),
         ready: optional(literal(true)),
         decisionState: optional(

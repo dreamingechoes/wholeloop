@@ -1150,6 +1150,64 @@ More angles cost more. In a measurement with eight small builds and one model, a
 the same six seeded defects, and the angles used almost four times the output tokens. `/wl-review`, or `run-review on`
 in an unattended run, is enough for many small changes. Your own numbers are in `wl cost --by angle`.
 
+### Hold a build back until its review is good enough
+
+A review is advice unless you set a minimum. With one, `wl build commit` refuses a build until every angle reaches it,
+on exactly the files that passed the checks:
+
+```sh
+wl config set review-minimum 10 --user
+```
+
+```text
+build → checks and criteria → review → every angle at the minimum? → approval → commit → pull request
+  ↑            failed │                          no │
+  └───────────────────┴──────────── findings ───────┘
+```
+
+`wl build finish` asks for the review once the checks pass, and `wl review run <slug>` does one round:
+
+```text
+Review of sort-by-date, round 2 of 3 (minimum 10, set by you)
+               round 1   round 2
+  correctness        10        10
+  security           10        10   not touched
+  guidelines          8        10
+  tests               5        10
+Passed on the files that passed the checks.
+```
+
+- **Each finding is corrected or answered.** The build changes the code, or says why it is right with
+  `wl build answer <slug> <number> "<reason>"`. The second reviewer judges the answer, and never the build that wrote it.
+- **Every check runs again** after a correction, because it can break something else.
+- **The next round reads less.** An angle that found something reads its findings, the answers and what changed. One that
+  passed reads only what changed, and keeps its score when none of its files did.
+- **What comes later counts too.** A follow-up of the pull request needs its own review. Bringing the base in needs
+  one only when it touches the files of the change.
+
+A 10 means that nobody confirmed a serious or important finding. It does not mean that there is nothing to find. Minor
+remarks are listed and hold nothing back, because there is always another one.
+
+The review takes nobody's place. After it passes, your [approvals](#settings) decide what follows: with `spec-and-result`
+you see the change with its scores and approve it, and with `spec` or `none` the build goes on to its commit and pull
+request. [Unattended runs](autonomy.md#hold-an-unattended-build-back) go round by themselves.
+
+The rounds end without a commit after `review-rounds`, or after one that closed no finding, since another would repeat
+it. The work stays where it is, and you choose:
+
+| Choice | Command |
+| --- | --- |
+| Give it more rounds | `wl build start <slug> --review-rounds <n>` |
+| Accept what is open | `wl review accept <slug> --note "<why>"` |
+| Drop the work | `wl drop <slug> "<why>"` |
+
+Only you can accept. The pull request then shows what was open and your reason, and a later change needs its own review.
+It always shows the last scores, who reviewed, the rounds, and what was minor or refuted.
+
+An angle can have a minimum of its own, with `review.<angle>.minimum` or `minimum` in its file. When the repository and you
+both set one, the higher counts. A build keeps the minimum and the angles that it started with, so lowering them does not let
+work in progress through. `wl config set review-minimum none --user` turns it off for the next ones.
+
 ### Answers on the pull request
 
 For a wholeloop draft, `wl pr <slug> --status` records the code host's checks and comments since
@@ -1263,6 +1321,8 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `review-angles` | `correctness,security,guidelines,tests` | The questions of a [review from several angles](#review-from-several-angles), 8 at most, built-in or [your own](extending.md#write-an-angle-of-your-own). A shared list is the least that is asked, and a personal one adds to it. It can also be a personal setting, with `--user` |
 | `review-parallel` | `4` | How many angles work at the same time, from 1 to 8. It can also be a personal setting, with `--user` |
 | `review.<angle>.client`, `review.<angle>.model` | Unset | The client and the model of one angle, such as `review.security.model`. Unset uses `review-client` and `review-model`. They can also be personal settings, with `--user` |
+| `review-minimum` | `none` | The score, from 1 to 10, that every angle has to reach [before a build is committed](#hold-a-build-back-until-its-review-is-good-enough). It can also be a personal setting, with `--user`, and the higher one counts |
+| `review-rounds` | `3` | How many times a build with a minimum is reviewed before it stops for you. It can also be a personal setting, with `--user` |
 | `review-refute-client`, `review-refute-model` | Unset | The client and the model of the second look at the findings. They can also be personal settings, with `--user` |
 | `verify-research` | `off` | Whether `wl discover finish` asks for a [check of the brief](#check-a-brief-with-another-model) by `review-client` and `review-model`. It can also be a personal setting, with `--user` |
 | `plan-budget` | `10000` | The output tokens a plan may spend, questions included, such as `10000` or `10k`. `wl plan check` measures it as `wl discover check` measures research; `wl plan approve` prints what was spent |

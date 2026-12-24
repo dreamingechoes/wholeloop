@@ -33,6 +33,9 @@ import {
 } from '../policy/policy.js'
 import { prCommand } from '../pr/command.js'
 import { feedbackFor, forCurrentHead, readPrStatus, strangersNote } from '../pr/status.js'
+import { choicesFor as gateChoices, stopText } from '../review/gate.js'
+import { heldGate } from '../review/held.js'
+import { standingNow } from '../review/round.js'
 import { unownedLock } from '../state/factory.js'
 import { storeRoot } from '../state/location.js'
 import { checkedTree, projectRun, type RunState } from '../state/project.js'
@@ -47,6 +50,7 @@ import {
 import { reviewFromAngles, runPlan } from './angles.js'
 import { buildChoice, choiceName, choicesFor, type ModelStep } from './choice.js'
 import {
+  buildGate,
   clientAdapter,
   currentChoices,
   neededChoices,
@@ -67,6 +71,7 @@ import { pullRequestStop, waitingStop } from './pull-request.js'
 import { settleRun } from './recovery.js'
 import {
   AnswerRefused,
+  askingTurn,
   heardSinceStop,
   isQuestion,
   RESULT_DECISION,
@@ -123,6 +128,13 @@ const unbuilt = (run: RunState) =>
   !run.commit || run.phase === 'building' || run.phase === 'blocked'
 const building = (run: RunState, person: boolean) => unbuilt(run) || needsRework(run, person)
 
+/** What the review of a build says about its files now, once their checks passed. */
+function heldNow({ root, run, work }: RunContext) {
+  if (!heldGate(run) || !run.lastCheck?.passed) return null
+  const tree = workingTree(work)
+  return checkedTree(run.lastCheck, tree) ? standingNow(root, run, tree) : null
+}
+
 /** The steps of a run that will still need a model to reach the policy's endpoint. */
 export function modelSteps(
   run: RunState | null,
@@ -162,6 +174,7 @@ function nextStep(
   reviewing = false,
 ): RunStep | Stop {
   const { run, store, work, root } = context
+  const held = grant.until === 'planned' ? null : heldNow(context)
   const asked = pullRequestStop(run, readRun(store, run.id), grant, person)
   if (asked) return asked
   if (reviewing && grant.until !== 'planned') {
@@ -204,6 +217,24 @@ function nextStep(
           ? 'Review the remaining authorization with wl policy show.'
           : `Review the failed checks with wl build finish ${run.slug}.`,
       )
+    if (held === 'review') return 'review'
+    if (held === 'stopped' && run.gate)
+      return {
+        ...needsPerson(
+          run.slug,
+          'build',
+          `${stopText(run.gate)} Nothing was committed.`,
+          `Look at it with wl review show ${run.slug}. Then choose one: ${gateChoices(run.slug, run.gate.rounds).join('; ')}.`,
+        ),
+        held: true,
+      }
+    if (held === 'correct' && run.history.length >= grant.attempts)
+      return stop(
+        'limit',
+        `The build used its ${grant.attempts} attempts, and its review still has open findings. Nothing was committed.`,
+        `See them with wl review show ${run.slug}.`,
+      )
+    if (held === 'correct') return 'build'
     if (
       !reply &&
       !rework &&
@@ -346,12 +377,14 @@ async function control(
   const { run } = initial
   if (run.kind !== 'change' || !grant.kinds.includes(run.workType))
     return ask(`The policy does not cover ${run.workType} ${run.kind} work.`)
-  const mode = reviewModeOf(root, store)
+  // With a minimum the review comes before the commit, whatever the setting for advice says.
+  const gated = run.branch ? Boolean(run.gate) : buildGate(root, store, io.env) !== null
+  const mode = gated ? 'angles' : reviewModeOf(root, store)
   const reviewing = mode !== 'off'
   if (
     (endpoints.indexOf(endpoint(run)) < endpoints.indexOf(grant.until) ||
       needsRework(run, Boolean(given.person)) ||
-      (reviewing && grant.until !== 'planned' && pendingReview(run, false))) &&
+      (reviewing && !gated && grant.until !== 'planned' && pendingReview(run, false))) &&
     (!worktreesOn(readConfig(root)) || (run.branch && initial.work === root))
   )
     return ask(
@@ -362,7 +395,7 @@ async function control(
   const interrupted = openAttempt(events) >= 0
   const inUse = given.reply === undefined && given.answer === undefined ? answerInUse(events) : null
   const asked = inUse?.asked ?? run
-  const last = asked.headless?.turns.at(-1)
+  const last = askingTurn(asked.headless)
   const priorStop = asked.headless?.stop
   // The answer is read from the record, so no caller can supply the person's words itself.
   const answer = given.answer === undefined ? null : recordedAnswer(events, given.answer)
@@ -446,8 +479,8 @@ async function control(
     )
   )
     return format(initial, priorStop)
-  const planFor = (change?: { base: string; paths?: readonly string[] }) =>
-    runPlan(root, store, io.env, options, run.headless?.steps?.review, change)
+  const planFor = (change?: { base: string; paths?: readonly string[] }, gate = run.gate) =>
+    runPlan(root, store, io.env, options, run.headless?.steps?.review, change, gate)
   const plan = mode === 'angles' ? planFor(run.base ? { base: run.base } : undefined) : null
   // Said before the build is paid for, and again with the change itself.
   if (plan) requireAngles(plan)
@@ -564,7 +597,14 @@ async function control(
         return finish(stop('limit', details.message, details.next))
       }
       if (keepCommit(context)) context = lookup()
-      const next = nextStep(context, current, Boolean(reply), io.env, options.person, reviewing)
+      const next = nextStep(
+        context,
+        current,
+        Boolean(reply),
+        io.env,
+        options.person,
+        reviewing && !gated,
+      )
       if (typeof next !== 'string') return finish(next)
       // The published names of the steps know no review, so its records say it is part of the build.
       const step: HeadlessStep = next === 'review' ? 'build' : next
@@ -626,7 +666,8 @@ async function control(
         current.seconds.run - usage.current.seconds,
         current.seconds.day - usage.day.seconds,
       )
-      if (next !== conversationStep) {
+      // The build goes on in its own conversation after its review, which has others.
+      if (next !== conversationStep && !(gated && next === 'review')) {
         session = undefined
         correctedStep = undefined
       }
@@ -639,9 +680,11 @@ async function control(
         step === 'pull request' ? undefined : clientAdapter(choice?.client ?? client, USAGE)
       if (next === 'review' && plan) {
         const outcome = await reviewFromAngles({ context, policy: current, planFor }, io)
-        session = undefined
+        if (!gated) {
+          session = undefined
+          conversationStep = next
+        }
         correction = undefined
-        conversationStep = next
         if (outcome) return finish(outcome)
         continue
       }
@@ -872,7 +915,19 @@ async function control(
         }
       }
       if (!progress) {
-        const observed = nextStep(after, current, false, io.env, options.person, reviewing)
+        const observed = nextStep(
+          after,
+          current,
+          false,
+          io.env,
+          options.person,
+          reviewing && !gated,
+        )
+        // The checks passed, so the build ended where its review starts.
+        if (observed === 'review' && gated) continue
+        // A correction that broke a check is not finished. Its attempts say when to stop trying.
+        const tried = after.run.history.length > context.run.history.length
+        if (observed === 'build' && tried && after.run.gate?.used) continue
         if (typeof observed !== 'string') return finish(observed)
         return finish(
           needsPerson(

@@ -142,6 +142,10 @@ export const openRuns = (store: string, root: string) =>
     (run) => takenByFactory(run) && !run.integrated && !FINISHED.includes(run.phase),
   )
 
+/** Its review had stopped it, and the person allowed more rounds or accepted what was open (#523). */
+export const letThrough = (run: RunState) =>
+  Boolean(run.headless?.stop?.held && run.gate && !run.gate.stopped && !run.factoryStop)
+
 const waited = (since: string, until: number) =>
   Math.max(0, Math.round((until - Date.parse(since)) / 1000))
 

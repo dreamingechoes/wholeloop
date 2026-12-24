@@ -164,6 +164,9 @@
                 "required": ["client", "model"],
                 "additionalProperties": false
               },
+              "look": {
+                "enum": ["changes", "answers", "kept"]
+              },
               "read": {
                 "const": true
               },
@@ -198,6 +201,16 @@
                     },
                     "reason": {
                       "type": "string"
+                    },
+                    "carried": {
+                      "type": "object",
+                      "properties": {
+                        "answer": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": false
                     }
                   },
                   "required": ["number", "file", "line", "note", "level"],
@@ -335,6 +348,9 @@
         },
         "run": {
           "type": "string"
+        },
+        "round": {
+          "type": "number"
         }
       },
       "required": [

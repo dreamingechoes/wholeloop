@@ -334,6 +334,28 @@ New styles.
   { name: 'wholeloop/build-finish@2', args: ['build', 'finish', SLUG] },
   { name: name('policy-review'), args: ['policy', 'review', SLUG] },
   {
+    // A review that did not reach its minimum, without a client that has to answer.
+    name: name('review-accept'),
+    args: ['review', 'accept', SLUG, '--note', 'Nobody types a tab here.'],
+    before({ repo, env }) {
+      const store = env.WHOLELOOP_HOME ?? ''
+      const { id, branch, base, limit, lastCheck } = findRun(store, repo, SLUG) ?? {}
+      if (!id || !branch || !base || !limit || !lastCheck) throw new Error('Expected the build.')
+      const angles = [{ angle: 'tests', minimum: 10 }]
+      const gate = { minimum: 10, from: 'user' as const, rounds: 1, angles }
+      appendEvent(store, id, repo, { type: 'build.started', branch, base, limit, gate })
+      const choice = { client: 'opencode', model: null }
+      const found = { file: 'titles.js', line: 1, note: 'Tabs stay.', angle: 'tests' }
+      const result = {
+        ...{ review: 'review-held', round: 1, tree: lastCheck.tree, base, passed: false },
+        scores: [{ angle: 'tests', score: 5, minimum: 10, ...choice }],
+        findings: [{ ...found, level: 'serious' as const }],
+        ...{ aside: [], stopped: 'rounds' as const },
+      }
+      appendEvent(store, id, repo, { type: 'build.reviewed', result })
+    },
+  },
+  {
     name: name('build-commit'),
     args: ['build', 'commit', SLUG, '--message', 'fix(titles): collapse spaces'],
   },

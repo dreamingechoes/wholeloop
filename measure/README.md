@@ -28,7 +28,8 @@ address and the model list of the provider the person declared, and none of its 
 pass their checks: six with one known defect each and two without any, described in `review/README.md`. It
 only runs the review of a headless run, and writes what the model found, its tokens and its time to
 `seeded.md`. Compare those findings with the known defects by hand. `--angles` runs the review from several
-angles over the same builds, and also lists what the second look left out.
+angles over the same builds, and also lists what the second look left out. `--minimum 10` holds each build back
+until its angles reach that score, corrects it with `--build-model`, and adds every round and the change that was left.
 
 `npm run smoke -- --client <client> --brief --review-model <model> --confirm` checks a finished brief
 with two false findings and an answer that does not follow from them, described in `brief/README.md`.

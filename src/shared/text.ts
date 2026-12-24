@@ -70,3 +70,6 @@ export function oneLine(text: string, limit: number): string {
 
 /** Quotes a line that wl did not write. A quote inside it cannot close the quotation. */
 export const quotedLine = (text: string) => `"${text.replaceAll('"', "'")}"`
+
+/** A value inside one cell of a Markdown table. */
+export const cell = (text: string) => text.replaceAll('|', '\\|').replace(/\s*\n\s*/g, ' ')
