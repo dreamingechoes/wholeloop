@@ -94,6 +94,7 @@ export function applyRecipe(args: string[], io: Io): number {
         `Recipe ${name} (${values.user ? 'per-user config.json' : targetName(target)}).`,
         ...added.map(({ point, channel }) => `Added ${point} (${channel}).`),
         ...kept.map(({ point, channel }) => `Kept ${point} (${channel}).`),
+        ...(recipe.note && added.length ? [recipe.note] : []),
       ].join('\n'),
     )
   return EXIT.ok

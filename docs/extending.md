@@ -534,6 +534,9 @@ export interface SessionEntry {
   "title": "wholeloop/recipe@1",
   "type": "object",
   "properties": {
+    "note": {
+      "type": "string"
+    },
     "bindings": {
       "type": "object",
       "properties": {},
@@ -920,7 +923,8 @@ locally. Git, pull request operations, client turns and metric readers remain on
 A person's binding takes precedence over the repository's binding.
 
 A command binding gives the wrapper the same environment as a local command, with the
-command in `WHOLELOOP_COMMAND` and the actual checkout in `WHOLELOOP_WORKTREE`. It starts in
+command in `WHOLELOOP_COMMAND` and the actual checkout in `WHOLELOOP_WORKTREE`. `WHOLELOOP_PURPOSE`
+is `setup` for the command that installs the dependencies, and `command` for any other. It starts in
 the checkout where the binding was selected, so a repository wrapper script remains the same
 even in the detached trial. The wrapper must use `WHOLELOOP_WORKTREE` for the project command.
 It returns the command's output and exit status. If it cannot start the environment, it writes
@@ -932,17 +936,52 @@ an unavailable environment from a command that fails with any exit code, includi
 
 `wl config detect` proposes `container-docker` when Docker is on PATH. Only an explicit
 `wl config apply container-docker` records its binding. The recipe uses an existing local
-`node:22` image, mounts only the worktree at `/work`, sets the working directory and disables
-container networking. A script that a criterion names in the work folder is outside that mount:
-keep it in the repository with `wl config set workspace repository` and mount the repository, or
-mount the folder that `wl open <slug>` prints. It forwards no host environment variables. To choose another image,
-allow network access or forward a named variable, copy the recipe's source into a repository
-wrapper and edit the Docker create arguments. For example, `--network bridge` permits
-networking and `--env BUILD_MODE` forwards that named variable without placing its value in
-the configuration. Bind the modified wrapper with
-`wl config bind run.project command "sh .wholeloop/run-container.sh"`.
-The wrapper inspects the container's final status so a command exiting 125 is still a command
+`node:22` image, mounts only the worktree at `/work` and forwards no variable of the host.
+
+- **The setup of a build has a network**, because it downloads the dependencies. Each command has its
+  own container, and checks, criteria and the formatter have no network.
+- **The files belong to you.** The commands run with your user, so what the setup installs in the
+  worktree can be removed. Docker without root does this by itself.
+- **Dependencies have to be in the worktree**, as `node_modules` is. What a setup writes anywhere else
+  goes away with its container. For other languages, choose a folder of the project, for example
+  with `BUNDLE_PATH` or a virtual environment.
+- **Work folder.** A script that a criterion names there is outside the mount. Keep it in the
+  repository with `wl config set workspace repository`, or also mount the folder that
+  `wl open <slug>` prints.
+- `wl check` in your own checkout uses the dependencies that you installed there. A package with
+  compiled code for another system can fail in the container.
+
+The wrapper inspects the container's final status, so a command exiting 125 is still a command
 result. It removes the container after execution. The image must already be available.
+
+To choose another image or forward a variable, write a wrapper in the repository. This one gives the
+setup the token of a private registry, by its name. The value stays in your environment, and no
+other command receives it:
+
+```sh
+# .wholeloop/run-container.sh: runs a project command in a container.
+fail() { printf '%s\n' "$1" > "$WHOLELOOP_WRAPPER_ERROR"; exit 1; }
+set -- --network none
+if [ "$WHOLELOOP_PURPOSE" = setup ]; then
+  [ -n "$NPM_TOKEN" ] || fail 'Set NPM_TOKEN to install the dependencies.'
+  set -- --network bridge --env NPM_TOKEN
+fi
+id=$(docker create --pull never "$@" --user "$(id -u):$(id -g)" --env HOME=/tmp \
+  --mount "type=bind,source=$WHOLELOOP_WORKTREE,target=/work" --workdir /work \
+  node:22 sh -c "$WHOLELOOP_COMMAND") || fail 'Docker could not create the container.'
+trap 'docker rm -f "$id" >/dev/null 2>&1 || :' EXIT
+trap 'exit 143' TERM HUP INT
+docker start -a "$id"
+state=$(docker inspect --format '{{.State.Status}}:{{.State.ExitCode}}:{{.State.Error}}' "$id")
+case "$state" in
+  exited:*:) code=${state#exited:}; exit "${code%:}" ;;
+  *) fail 'Docker could not run the container.' ;;
+esac
+```
+
+Bind it with `wl config bind run.project command "sh .wholeloop/run-container.sh"`. A binding keeps
+the text that a recipe had when you applied it. To get a newer one, run
+`wl config bind run.project none`, remove that binding from the file it names and apply it again.
 
 ### Remote host
 

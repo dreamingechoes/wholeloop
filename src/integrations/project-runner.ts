@@ -63,6 +63,8 @@ export async function runProjectCommand(
   command: string,
   options: CommandOptions,
   runner: ProjectRunner,
+  /** Only the setup has to download something, so a wrapper can give a network to it alone (#508). */
+  purpose: 'setup' | 'command' = 'command',
 ) {
   const { source } = runner
   if (!source) return runCommand(command, options)
@@ -77,6 +79,7 @@ export async function runProjectCommand(
         env: {
           ...options.env,
           WHOLELOOP_COMMAND: command,
+          WHOLELOOP_PURPOSE: purpose,
           WHOLELOOP_WORKTREE: realpathSync(options.cwd),
           WHOLELOOP_WRAPPER_ERROR: failure,
         },

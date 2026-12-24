@@ -155,6 +155,9 @@
           },
           "command": {
             "type": "string"
+          },
+          "note": {
+            "type": "string"
           }
         },
         "required": ["recipe", "evidence", "unbound", "command"],

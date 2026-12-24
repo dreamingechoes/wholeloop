@@ -7,6 +7,7 @@ import type { Value } from '../contracts/schema.js'
 import { matches } from '../contracts/validate.js'
 import type { AdapterContext, ClientAdapter } from '../install/adapter.js'
 import { findOnPath } from '../shared/path-command.js'
+import { oneLine } from '../shared/text.js'
 import { storeRoot } from '../state/location.js'
 import { type Binding, bindingsIn } from './bindings.js'
 import { dependencyFound, dependencyNames, MANIFESTS, type Manifest } from './manifests.js'
@@ -18,6 +19,7 @@ const RECIPE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 const INDICATOR = /^[a-z0-9_@][a-z0-9_@./+-]*$/i
 
 type Recipe = {
+  note?: string
   bindings: Binding[]
   mcp: string[]
   cli: string[]
@@ -47,6 +49,7 @@ function parseRecipe(raw: unknown): Recipe {
   if (files.some((name) => name.includes('/') || name.startsWith('..')))
     throw new Error('Detect files by their name at the root of the repository.')
   return {
+    ...(raw.note ? { note: oneLine(raw.note, 200) } : {}),
     bindings,
     mcp: indicators(detect.mcp),
     cli,
@@ -165,7 +168,13 @@ export function detectRecipes(
     }
     const unbound = recipe.bindings.map(({ point }) => point).filter((point) => !bound.has(point))
     if (evidence.length && unbound.length)
-      proposals.push({ recipe: name, evidence, unbound, command: `wl config apply ${name}` })
+      proposals.push({
+        recipe: name,
+        evidence,
+        unbound,
+        command: `wl config apply ${name}`,
+        ...(recipe.note ? { note: recipe.note } : {}),
+      })
   }
   return {
     mcp,
@@ -176,5 +185,5 @@ export function detectRecipes(
   }
 }
 
-export const proposalLine = ({ command, evidence, unbound }: Proposal) =>
-  `${command}  (${unbound.join(', ')} · ${evidence.join(', ')})`
+export const proposalLine = ({ command, evidence, unbound, note }: Proposal) =>
+  `${command}  (${unbound.join(', ')} · ${evidence.join(', ')})${note ? `\n  ${note}` : ''}`

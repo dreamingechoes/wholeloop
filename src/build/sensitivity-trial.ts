@@ -141,6 +141,7 @@ export async function onBase<T>(
             timeoutMs: options.timeoutMs,
           },
           project,
+          'setup',
         )
         if (prepared.exitCode !== 0 || prepared.timedOut)
           return { reason: `base setup did not pass: ${setup.command}` }

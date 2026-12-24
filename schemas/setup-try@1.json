@@ -29,6 +29,9 @@
             "command": {
               "type": "string"
             },
+            "location": {
+              "type": "string"
+            },
             "seconds": {
               "type": "number"
             },
@@ -59,6 +62,9 @@
             "type": "string"
           },
           "command": {
+            "type": "string"
+          },
+          "location": {
             "type": "string"
           },
           "seconds": {
