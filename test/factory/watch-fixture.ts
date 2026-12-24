@@ -11,20 +11,26 @@ import { memoryIo } from '../helpers/io.js'
 import { fixture } from './fixture.js'
 
 type Action = (now: number) => unknown
+/** How often a run looks at the checks of its pull request. A pass is always further away. */
+const HOST_MS = 15_000
 
 export function watchFixture() {
   const f = fixture()
   const sends = join(f.project, '..', 'notifications.jsonl')
   const active = () => readFactory(f.store, f.project)?.watch?.active ?? []
 
-  /** `during` runs once, while the first work is in progress. */
+  /**
+   * `during` runs once, while the first work is in progress. `host` runs each time that a run waits
+   * for the checks of its pull request, which takes no real time either.
+   */
   async function watch(
     actions: Action[],
     {
       args = [],
       start = Date.now(),
       during,
-    }: { args?: string[]; start?: number; during?: Action } = {},
+      host,
+    }: { args?: string[]; start?: number; during?: Action; host?: Action } = {},
   ) {
     let now = start
     let interrupt = during
@@ -32,6 +38,10 @@ export function watchFixture() {
     const clock: Clock = {
       now: () => now,
       async sleep(until, wake) {
+        if (host && until - now <= HOST_MS) {
+          now = until
+          return void (await host(now))
+        }
         if (active().length && interrupt) {
           await interrupt(now)
           interrupt = undefined

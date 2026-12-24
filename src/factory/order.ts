@@ -13,6 +13,8 @@ export interface Queued extends Task {
   /** The ids of what has to be finished before. Null when the queue gave something else. */
   blockedBy?: string[] | null
   type?: string
+  /** Who has it. Empty when the queue says that nobody does. */
+  assignees?: string[]
 }
 
 export const QUEUE_ORDER = ['source', 'priority', 'position', 'oldest'] as const
@@ -20,12 +22,33 @@ export type Order = (typeof QUEUE_ORDER)[number]
 /** What happens with a task that has no acceptance criteria (#546). */
 export const INCOMPLETE = ['skip', 'ask', 'propose'] as const
 export type Incomplete = (typeof INCOMPLETE)[number]
+/** Where the work of a task is, as its board can show it (#547). */
+export const CARD_STATES = ['taken', 'waiting', 'review', 'done', 'returned'] as const
+export type CardState = (typeof CARD_STATES)[number]
+/** What happens with a task that somebody has assigned. */
+export const ASSIGNED = ['skip', 'take'] as const
 export const DEFAULT_PRIORITIES = 'urgent,high,normal,low'
 
 export interface QueueRules {
   order: readonly Order[]
   /** Highest first. A number is a place in the same scale, so 1 is the first name. */
   priorities: readonly string[]
+}
+
+/** The names that a team gives to the states, or null when the text is not that. */
+export function parseStates(value: string): Partial<Record<CardState, string>> | null {
+  if (value.trim() === 'none') return {}
+  const pairs = value.split(',').map((part) => {
+    const at = part.indexOf('=')
+    const state = CARD_STATES.find((known) => known === part.slice(0, at).trim())
+    const name = part.slice(at + 1).trim()
+    return at > 0 && state && name ? ([state, name] as const) : null
+  })
+  const known = pairs.filter((pair) => pair !== null)
+  return known.length === pairs.length &&
+    new Set(known.map(([state]) => state)).size === known.length
+    ? Object.fromEntries(known)
+    : null
 }
 
 /** The rules of a setting, or null when it is not one. */

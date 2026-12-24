@@ -223,6 +223,14 @@ it('skips a task without criteria only when it is told to', () => {
   })
 })
 
+it('leaves what somebody has assigned, unless it is told to take it', () => {
+  const queue = [item(1, { assignees: ['ada'] }), item(2, { assignees: [] }), item(3)]
+  expect(board().choose(queue)).toMatchObject({ free: ['2', '3'], left: { 1: 'ada has it' } })
+  expect(board({ 'queue-assigned': 'take' }).choose(queue).free).toEqual(['1', '2', '3'])
+  const [both] = [item(4, { assignees: ['ada', 'grace'] })]
+  expect(board().choose([both]).left).toEqual({ 4: 'ada and grace have it' })
+})
+
 it('names a priority that nobody ordered, and only reads when it is asked to', () => {
   const { add, run, choose } = board({ 'queue-order': 'priority', 'queue-priorities': 'now,later' })
   run(1, 'CLOSED')

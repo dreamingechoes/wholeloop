@@ -35,6 +35,7 @@ import { findRun } from '../state/runs.js'
 import { appendEvent, readRun } from '../state/store.js'
 import { type Chosen, sliceNamed } from './choose.js'
 import { integrateRun } from './integration.js'
+import { moveCards } from './move.js'
 import { commentOnTask, type Task } from './queue.js'
 
 export interface Candidate extends Partial<Omit<Chosen, 'item'>> {
@@ -200,7 +201,11 @@ export async function advance(
     const current = authorized().current
     const run = findRun(store, root, slug)
     // An answer belongs to the session that asked, whatever client the factory uses for new work.
-    if (!run?.integrated) await drive(slug, io, answer ? { answer, share } : { ...options, share })
+    // The next item starts from the integration branch. If it did not have this one yet, both would
+    // leave the same commit and only one of them could advance the branch.
+    const waits = current.until === 'integrated'
+    if (!run?.integrated)
+      await drive(slug, io, answer ? { answer, share, waits } : { ...options, share, waits })
     const checked = findRun(store, root, slug)
     if (
       current.until === 'integrated' &&
@@ -218,6 +223,7 @@ export async function advance(
   } catch (error) {
     notes.push(`${slug}: ${cause(error)}`)
   }
+  await moveCards(factory, slug)
 }
 
 export async function take(
@@ -265,11 +271,14 @@ export async function take(
     )
     openPlanWorktree(loadRun(io, slug, usage))
     started?.(slug)
+    await moveCards(factory, slug)
     await advance(factory, slug, { share })
   } catch (error) {
     const id = routine ? trackerId(routine, item.id) : item.id
-    if (slug && findRun(store, root, slug)?.tracker?.id === id) trackStop(factory, slug, error)
-    else
+    if (slug && findRun(store, root, slug)?.tracker?.id === id) {
+      trackStop(factory, slug, error)
+      await moveCards(factory, slug)
+    } else
       notes.push(
         `${routine ? `Maintenance ${routine}: ${item.id}` : `Item ${id}`}: ${cause(error)}`,
       )

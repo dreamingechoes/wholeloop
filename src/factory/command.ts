@@ -26,6 +26,7 @@ import { listRuns } from '../state/runs.js'
 import { beforeRoutines, type Choice, chooseItems } from './choose.js'
 import { dayResumes, letThrough, openRuns } from './escalation.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
+import { moveCards } from './move.js'
 import { NEXT, showNext } from './next.js'
 import { tellPerson } from './notify.js'
 import { lookAtPulls } from './pulls.js'
@@ -122,6 +123,7 @@ async function intake(
     }
     // What is already open goes before anything new.
     const pulls = lookAtPulls(factory, grant)
+    await moveCards(factory)
     const reading = { root, store, env: io.env, said: new Map() }
     const offered = new Set<string>()
     const itemsNow = (current: Policy): Candidate[] => {

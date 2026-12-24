@@ -84,6 +84,7 @@ const DURING_ROLLOUT: { [T in RunEvent['type']]: StepKind | null } = {
   'factory.answer-refused': null,
   'factory.answered': null,
   'factory.commented': null,
+  'factory.moved': null,
   'factory.escalated': null,
   'factory.notified': null,
   'factory.passed': null,

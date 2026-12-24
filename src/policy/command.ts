@@ -12,6 +12,7 @@ import { POLICY_ENDPOINTS, POLICY_POINTS } from '../contracts/policy.js'
 import { enoughFor, enoughLine } from '../cost/forecast.js'
 import { readSamples } from '../cost/samples.js'
 import { queueRules } from '../factory/choose.js'
+import { cardNames, moveBinding, moveProblem } from '../factory/move.js'
 import { taskBindings } from '../factory/queue.js'
 import { routineUse, useLine } from '../maintenance/grant.js'
 import { routineNamed } from '../maintenance/routines.js'
@@ -38,7 +39,7 @@ import {
 import { specGrantProblem } from './proposal.js'
 
 const GRANT =
-  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--questions person|model] [--criteria person|proposed] [--comment] [--maintain <routine>=<n>,...] [--json]'
+  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--json]'
 const REVIEW = 'wl policy review <slug> [--finding "<open finding>"] [--json]'
 const OVERRIDE = 'wl policy override <slug> <point> --note "<why>" [--json]'
 const PRESETS = {
@@ -175,6 +176,7 @@ function show(
         ...criteriaLines(policy, root, store, io.env),
         ...(enough ? [enoughLine(enough)] : []),
         `Tracker comments: ${policy.comment ? 'one per item' : 'off'}.`,
+        ...moveLines(policy, root, store),
         ...maintenance.map(useLine),
         ...(warning ? [warning] : []),
       ].join('\n'),
@@ -241,6 +243,24 @@ function criteriaFrom(
   return { by: who, minimum: gate.minimum, angles: gate.angles }
 }
 
+/** Moving a card writes in the tracker, so the grant keeps the command that the person can see now. */
+function moveFrom(root: string, store: string) {
+  const binding = moveBinding(root, store)
+  if (!binding)
+    throw new CliError(
+      'There is no command to move the cards of your board.',
+      EXIT.refused,
+      'bind one with wl config bind tasks.move command "<command>", then grant the policy again.',
+    )
+  return binding.fingerprint
+}
+
+function moveLines(policy: Policy, root: string, store: string): string[] {
+  if (!policy.move) return []
+  const names = Object.entries(cardNames(root, store)).map(([state, name]) => `${state}: ${name}`)
+  return [moveProblem(policy, root, store) ?? `Cards move to ${names.join(', ')}.`]
+}
+
 function criteriaLines(
   { criteria }: Policy,
   root: string,
@@ -303,6 +323,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
       questions: text,
       criteria: text,
       comment: bool,
+      move: bool,
       maintain: text,
       json: bool,
     },
@@ -331,6 +352,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
   const review = reviewFrom(values.review, points, root, store, io)
   const questions = questionsFrom(values.questions, points)
   const criteria = criteriaFrom(values.criteria, points, root, store, io)
+  const move = values.move ? moveFrom(root, store) : undefined
   const previous = storedPolicy(store, root)
   personDecides(root, io, Date.parse(previous?.changedAt ?? '') || 0)
   const baselines =
@@ -385,6 +407,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
     runs,
     comment: values.comment === true,
     ...(queue ? { queue } : {}),
+    ...(move ? { move } : {}),
     ...(maintain?.length ? { maintain } : {}),
     ...(review ? { review } : {}),
     ...(questions ? { questions } : {}),

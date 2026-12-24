@@ -44,6 +44,16 @@ const idOf = (raw: unknown) =>
     ? oneLine(String(raw), 200)
     : ''
 
+/** A name, or a person as a tracker describes them. */
+function personOf(raw: unknown) {
+  const { login, name } = (raw && typeof raw === 'object' ? raw : { name: raw }) as {
+    login?: unknown
+    name?: unknown
+  }
+  const found = [login, name].find((value) => typeof value === 'string' && value.trim())
+  return typeof found === 'string' ? oneLine(found, 80) : ''
+}
+
 /**
  * What an item says of its turn. A queue could print a field of this name before wl read it, so one
  * that cannot be read is left out and named. Only blockedBy holds the item back: starting work that
@@ -51,7 +61,7 @@ const idOf = (raw: unknown) =>
  */
 function turnFields(entry: Record<string, unknown>, key: string, problems: string[]) {
   const given = Object.fromEntries(
-    ['priority', 'position', 'createdAt', 'type', 'blockedBy'].flatMap((name) =>
+    ['priority', 'position', 'createdAt', 'type', 'blockedBy', 'assignees'].flatMap((name) =>
       entry[name] === undefined || entry[name] === null || entry[name] === ''
         ? []
         : [[name, entry[name]]],
@@ -61,10 +71,11 @@ function turnFields(entry: Record<string, unknown>, key: string, problems: strin
     problems.push(`Item ${key}: its ${name} is not ${needs}, so it does not count.`)
     return {}
   }
-  const { priority, position, createdAt, type, blockedBy } = given
+  const { priority, position, createdAt, type, blockedBy, assignees } = given
   const text = (value: unknown): value is string => typeof value === 'string'
   const number = (value: unknown): value is number =>
     typeof value === 'number' && Number.isFinite(value)
+  const people = Array.isArray(assignees) ? assignees.map(personOf) : []
   const ids = Array.isArray(blockedBy) ? blockedBy.map(idOf) : []
   return {
     ...(priority === undefined
@@ -87,6 +98,11 @@ function turnFields(entry: Record<string, unknown>, key: string, problems: strin
       : text(type)
         ? { type: oneLine(type, 40).toLowerCase() }
         : wrong('type', 'a name')),
+    ...(assignees === undefined
+      ? {}
+      : Array.isArray(assignees) && people.every(Boolean)
+        ? { assignees: people }
+        : wrong('assignees', 'a list of names')),
     ...(blockedBy === undefined
       ? {}
       : {

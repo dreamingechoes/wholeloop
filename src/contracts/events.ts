@@ -4,7 +4,7 @@ import { caseEnded, casePoint, caseSettles, caseStarted, decisionOption } from '
 import { boardContent } from './board.js'
 import { checkpoint, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
-import { escalationKind, leftItem, notificationState } from './factory.js'
+import { cardMove, escalationKind, leftItem, notificationState } from './factory.js'
 import { keptForecast, stepCost } from './forecast.js'
 import {
   headlessInterruption,
@@ -316,6 +316,7 @@ export const eventSchema = union(
   event('factory.worktree', { path: string }),
   event('factory.stopped', { stop: headlessStop }),
   event('factory.commented', { state: oneOf('attempted', 'sent', 'unconfirmed') }),
+  event('factory.moved', { card: cardMove }),
   // A watch keeps its own log. These have no run: `run` carries the watch's id.
   event('factory.watch-started', { interval: number, parallel: number, pid: number }),
   event('factory.passed', {

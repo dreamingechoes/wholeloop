@@ -107,6 +107,9 @@
             "queue": {
               "type": "string"
             },
+            "move": {
+              "type": "string"
+            },
             "maintain": {
               "type": "array",
               "items": {
