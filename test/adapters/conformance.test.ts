@@ -192,6 +192,27 @@ it('gives a turn without pages no way to open one', () => {
   expect(JSON.stringify(opencode)).not.toMatch(/web|fetch/)
 })
 
+it.each(['claude', 'codex', 'opencode'])('gives a reviewer on %s no file to change', (id) => {
+  const { args = [], env } =
+    ADAPTERS[id]?.headless.start({
+      ...{ prompt: 'Review it.', cwd: '/fixture', writes: [], pages: false },
+    }) ?? {}
+  if (id === 'claude') {
+    expect(args[args.indexOf('--permission-mode') + 1]).toBe('default')
+    expect(args[args.indexOf('--allowedTools') + 1]).toBe('Bash(wl:*)')
+  } else if (id === 'codex') {
+    // It has no rule for each file: wl compares the checkout afterwards.
+    expect(args.join(' ')).toContain(
+      'network_access=false -c sandbox_workspace_write.writable_roots=[]',
+    )
+  } else {
+    const { permissions } = JSON.parse(env?.OPENCODE_CONFIG_CONTENT ?? '{}')
+    expect(permissions[0]).toEqual({ action: '*', resource: '*', effect: 'deny' })
+    const allowed = permissions.filter(({ effect }: { effect: string }) => effect === 'allow')
+    expect(allowed.map(({ action }: { action: string }) => action)).not.toContain('edit')
+  }
+})
+
 it('scopes headless file edits to the current location and reads to the planned evidence', () => {
   const adapter = ADAPTERS.opencode
   const result = adapter?.headless.start({

@@ -81,7 +81,7 @@ Report what each step of a run cost, from the client session files
 
 ```text
 wl cost [<slug>] [--json]
-wl cost --by difficulty [--json]
+wl cost --by <difficulty|angle> [--json]
 ```
 
 ## Take a change to its pull request
@@ -153,6 +153,8 @@ wl confirm <slug> "<criterion>" --note "<what the person saw>" [--not | --not-me
 Review a pull request or branch, and record what it finds
 
 ```text
+wl review run <slug|branch|pull request> [--angles <name,name>] [--client <id>] [--model <id>] [--json]
+wl review show <slug|branch|pull request|id> [--json]
 wl review start <target> [--json]
 wl review finding <id> --file <path> --line <n> --note "<finding>" [--json]
 wl review finish <id> [--post] [--json]
@@ -293,7 +295,8 @@ Declare the checks and set the preferences for this repository
 
 ```text
 wl config add-check <name> "<command>" [--replace] [--shared] [--json]
-wl config set <approvals|branch|verify|limit|research-budget|research-sources|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|build-easy-client|build-easy-model|build-hard-client|build-hard-model|escalate|run-review|review-client|review-model|verify-research|worktrees|workspace|spec-template|prd-template|pr-template|attribution|terminal|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user | --shared] [--json]
+wl config set <approvals|branch|verify|limit|research-budget|research-sources|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|build-easy-client|build-easy-model|build-hard-client|build-hard-model|escalate|run-review|review-client|review-model|review-angles|review-parallel|review-refute-client|review-refute-model|verify-research|worktrees|workspace|spec-template|prd-template|pr-template|attribution|terminal|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user | --shared] [--json]
+wl config set review.<angle>.<client|model> <value> [--user | --shared] [--json]
 wl config set client.<id> <path> [--json]
 wl config show [--all] [--json]
 wl config personal [--json]

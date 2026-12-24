@@ -30,7 +30,7 @@ import {
   researchPlace,
   researchSources,
 } from './research.js'
-import { hostFeedback, prObservation, reviewFinding } from './review.js'
+import { angleScore, hostFeedback, prObservation, reviewFinding } from './review.js'
 import { releaseLaunch, rollout } from './rollout.js'
 import { preparation } from './rules.js'
 import type { Shape } from './schema.js'
@@ -278,6 +278,8 @@ export const eventSchema = union(
   event('headless.turn-started', {
     step: headlessStep,
     review: optional(string),
+    /** How many questions the review still asks. Their turns end one by one after this. */
+    angles: optional(number),
     reserved: object({ tokens: number, seconds: number }),
   }),
   event('headless.client', { pid: number, process: optional(string) }),
@@ -295,6 +297,7 @@ export const eventSchema = union(
     commit: string,
     tree: string,
     findings: array(reviewFinding),
+    scores: optional(array(angleScore)),
   }),
   event('headless.stopped', { stop: headlessStop }),
   event('headless.refused', { step: headlessStep, message: string, next: string }),

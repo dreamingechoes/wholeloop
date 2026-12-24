@@ -16,11 +16,14 @@ import { isWorkType, slugProblem, taskSlug } from '../plan/naming.js'
 import { specPath } from '../plan/workspace.js'
 import { ask, type Policy } from '../policy/policy.js'
 import {
+  anglePlan,
   currentChoices,
   fallbackClient,
   neededChoices,
   requireClients,
+  reviewModeOf,
   reviewsOn,
+  withAngles,
 } from '../run/clients.js'
 import { drive, endpoint, modelSteps } from '../run/command.js'
 import { escalationOn } from '../run/escalation.js'
@@ -55,11 +58,18 @@ export interface Factory {
 
 type Clients = Pick<Factory, 'root' | 'store' | 'io' | 'options' | 'usage'>
 
+/** The reviewers of new work, when it is reviewed from several angles. */
+const angles = ({ root, store, io, options }: Omit<Clients, 'usage'>) =>
+  reviewModeOf(root, store) === 'angles' ? anglePlan(root, store, io.env, { given: options }) : null
+
 /** New work starts only when every client it will need is there. */
 function requireNewClients({ root, store, io, options, usage }: Clients, grant: Policy) {
   const choices = currentChoices(root, store, io.env, options)
   const steps = modelSteps(null, grant.until, reviewsOn(root, store))
-  const needed = neededChoices(steps, choices, { escalate: escalationOn(root, store) })
+  const needed = withAngles(
+    neededChoices(steps, choices, { escalate: escalationOn(root, store) }),
+    angles({ root, store, io, options }),
+  )
   requireClients(needed, io.env, usage)
 }
 
@@ -71,7 +81,10 @@ export function requireChosenClients({ root, store, io, options, usage }: Client
   const choices = currentChoices(root, store, io.env, options)
   const { from } = fallbackClient(io.env)
   const steps = modelSteps(null, grant.until, reviewsOn(root, store))
-  const needed = neededChoices(steps, choices, { escalate: escalationOn(root, store) })
+  const needed = withAngles(
+    neededChoices(steps, choices, { escalate: escalationOn(root, store) }),
+    angles({ root, store, io, options }),
+  )
   requireClients(
     needed.filter(({ choice }) => choice.clientFrom !== from),
     io.env,

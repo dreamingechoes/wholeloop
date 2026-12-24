@@ -8,6 +8,7 @@ import { didYouMean } from '../cli/suggest.js'
 import { outputTokens } from '../cost/budget.js'
 import { checkpointDays } from '../plan/checkpoint-days.js'
 import { DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
+import { ANGLE_NAMES, angleNamed, DEFAULT_ANGLES, MAX_ANGLES } from '../review/angles.js'
 import { git, mainRoot } from '../shared/git.js'
 import { webUrl } from '../shared/web-url.js'
 import { locationEnv, storeRoot } from '../state/location.js'
@@ -210,6 +211,20 @@ const modelSetting = (use: string) => ({
       ? { value }
       : { problem: 'Name a model or omit --model to use the client default.' },
 })
+const unknownAngle = (name: string) =>
+  `There is no angle named ${name || '""'}. ${didYouMean(name, ANGLE_NAMES) ?? `The angles are ${ANGLE_NAMES.join(', ')}.`}`
+
+/** A choice for one angle of a review, such as review.security.model (#521). */
+export function angleSetting(key: string): { angle: string; field: 'client' | 'model' } | null {
+  const match = /^review\.([^.]*)\.(client|model)$/.exec(key)
+  return match ? { angle: match[1] ?? '', field: match[2] as 'client' | 'model' } : null
+}
+/** The settings of single angles in one file, which have no place in the fixed list. */
+export const angleSettings = (config: Config | null | undefined) =>
+  Object.entries(config ?? {}).flatMap(([key, value]) =>
+    angleSetting(key) && typeof value === 'string' && value.trim() ? [{ key, value }] : [],
+  )
+
 /** The settings a person can also keep for every repository, besides branch and approvals. */
 export const RUN_SETTINGS: readonly string[] = [
   'run-client',
@@ -226,6 +241,10 @@ export const RUN_SETTINGS: readonly string[] = [
   'run-review',
   'review-client',
   'review-model',
+  'review-angles',
+  'review-parallel',
+  'review-refute-client',
+  'review-refute-model',
   'verify-research',
   'workspace',
   'spec-template',
@@ -360,12 +379,36 @@ export const SETTINGS = {
   },
   'run-review': {
     default: 'off',
-    help: 'on or off: whether another model reviews a headless build before its pull request',
+    help: 'on, off or angles: whether another model reviews a headless build before its pull request, in one reading or from several angles',
     parse: (value: string): Parsed =>
-      value === 'on' || value === 'off' ? { value } : { problem: 'run-review must be on or off.' },
+      value === 'on' || value === 'off' || value === 'angles'
+        ? { value }
+        : { problem: 'run-review must be on, off or angles.' },
   },
-  'review-client': clientSetting('the review of headless builds and the check of briefs'),
-  'review-model': modelSetting('the review of headless builds and the check of briefs'),
+  'review-client': clientSetting('reviews and the check of briefs'),
+  'review-model': modelSetting('reviews and the check of briefs'),
+  'review-angles': {
+    default: DEFAULT_ANGLES,
+    help: `the questions of a review from several angles, separated by commas, from ${ANGLE_NAMES.join(', ')}`,
+    parse: (value: string): Parsed => {
+      const names = [...new Set(value.split(',').map((name) => name.trim()))]
+      const unknown = names.find((name) => !angleNamed(name))
+      if (unknown !== undefined) return { problem: unknownAngle(unknown) }
+      return names.length <= MAX_ANGLES
+        ? { value: names.join(',') }
+        : { problem: `review-angles takes at most ${MAX_ANGLES} angles.` }
+    },
+  },
+  'review-parallel': {
+    default: 4,
+    help: `how many angles of a review work at the same time, 1 to ${MAX_ANGLES}`,
+    parse: (value: string): Parsed =>
+      /^[1-9]$/.test(value) && Number(value) <= MAX_ANGLES
+        ? { value: Number(value) }
+        : { problem: `review-parallel must be a whole number from 1 to ${MAX_ANGLES}.` },
+  },
+  'review-refute-client': clientSetting('the second look at the findings of a review'),
+  'review-refute-model': modelSetting('the second look at the findings of a review'),
   'verify-research': {
     default: 'off',
     help: 'on or off: whether a finished brief asks for a check of its sources by the reviewer',
@@ -550,7 +593,20 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'attribution',
     ],
   },
-  { title: 'Review', keys: ['run-review', 'review-client', 'review-model', 'pr-template', 'host'] },
+  {
+    title: 'Review',
+    keys: [
+      'run-review',
+      'review-client',
+      'review-model',
+      'review-angles',
+      'review-parallel',
+      'review-refute-client',
+      'review-refute-model',
+      'pr-template',
+      'host',
+    ],
+  },
   { title: 'Release', keys: ['site', 'preview-header', 'checkpoints'] },
   { title: 'Where things live and how they look', keys: ['workspace', 'terminal'] },
 ]
@@ -561,6 +617,12 @@ export function withSetting(
   key: string,
   raw: string,
 ): { config: Config } | { problem: string; meant?: true } {
+  const own = angleSetting(key)
+  if (own) {
+    if (!angleNamed(own.angle)) return { problem: unknownAngle(own.angle), meant: true }
+    const parsed = SETTINGS[`review-${own.field}`].parse(raw.trim())
+    return 'problem' in parsed ? parsed : { config: { ...config, [key]: parsed.value } }
+  }
   if (!(SETTING_KEYS as string[]).includes(key)) {
     const meant = didYouMean(key, SETTING_KEYS)
     return {
@@ -776,4 +838,16 @@ function writeConfig(root: string, config: Config): void {
   const file = configFile(root)
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`)
+}
+
+/** The questions of a review and how many of them work at once, with the repository's word first. */
+export function reviewSettings(config: Config | null, user: Config | null) {
+  const value = (key: 'review-angles' | 'review-parallel') =>
+    [config, user]
+      .map((layer) => settingValues(layer).find((setting) => setting.key === key))
+      .find((setting) => setting?.source === 'file')?.value ?? SETTINGS[key].default
+  return {
+    angles: String(value('review-angles')).split(','),
+    parallel: Number(value('review-parallel')),
+  }
 }

@@ -61,7 +61,7 @@ it('reviews a seeded build without building it again, and reports what was found
     'missing-edge-case',
     'opencode',
     'fixture/reader',
-    cli,
+    { compiledCli: cli },
     ({ env }) => {
       env.PATH = `${bin}${delimiter}${env.PATH}`
       env.WL_TEST_RUN_LOG = join(bin, 'turns')
@@ -74,6 +74,33 @@ it('reviews a seeded build without building it again, and reports what was found
   expect(turns).toEqual(['{"step":"review"'])
   expect(seededReport('fixture/reader', [result])).toContain(
     '- titles.js:3 — Three spaces still leave two.',
+  )
+})
+
+it('reviews a seeded build of its own repository from several angles', async () => {
+  const bin = tempDir()
+  writeExecutable(join(bin, 'opencode'), readFileSync('test/fixtures/run/opencode.mjs', 'utf8'))
+  const found = { level: 'serious', file: 'tasks.js', line: 24, note: 'Anybody can remove it.' }
+  const result = await seededReview(
+    tempDir(),
+    'missing-permission-check',
+    'opencode',
+    'fixture/reader',
+    { angles: true, compiledCli: join(process.cwd(), 'dist', 'wl.mjs') },
+    ({ env }) => {
+      env.PATH = `${bin}${delimiter}${env.PATH}`
+      env.WL_TEST_RUN_LOG = join(bin, 'turns')
+      env.OPENCODE_DB = join(bin, 'records.db')
+      env.WL_TEST_ANGLES = JSON.stringify({
+        security: { findings: [found] },
+        tests: { findings: [{ ...found, note: 'No test.' }] },
+        'tests/refute': { verdicts: { 1: ['refuted', 'tasks.test.js has one.'] } },
+      })
+    },
+  )
+  expect(result).toMatchObject({ findings: [{ ...found, angle: 'security' }], tokens: 24 })
+  expect(seededReport('fixture/reader', [result])).toContain(
+    '- tests, serious, refuted: tasks.test.js has one. — tasks.js:24 — No test.',
   )
 })
 

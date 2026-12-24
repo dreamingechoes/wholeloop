@@ -33,6 +33,8 @@ export const STEP = 'WHOLELOOP_HEADLESS_STEP'
 /** The check of a brief that a command records its results for (#456). */
 export const CHECK = 'WHOLELOOP_HEADLESS_CHECK'
 export const VERIFY = 'verify'
+/** One question of a review, which the same variable names with who answers it (#521). */
+export const ANGLE = 'angle'
 export const REPLY = 'WHOLELOOP_HEADLESS_REPLY'
 export const TOKENS = 'WHOLELOOP_HEADLESS_TOKENS'
 export const SECONDS = 'WHOLELOOP_HEADLESS_SECONDS'
@@ -100,6 +102,14 @@ export function openCheck(io: Io, slug: string | undefined) {
     : null
 }
 
+/** The question that this command answers, as wl said it when it started the reviewer. */
+export function angleTurn(env: NodeJS.ProcessEnv) {
+  const [angle, refute] = env[CHECK]?.split('/') ?? []
+  return env[STEP] === ANGLE && env[HEADLESS] && angle
+    ? { review: env[HEADLESS], angle, refutes: refute === 'refute' }
+    : null
+}
+
 export function guardHeadless(command: string, args: string[], io: Io) {
   if (!io.env[HEADLESS]) return
   // The checker has no run of its own to stop, so a refused command only does not happen.
@@ -107,6 +117,25 @@ export function guardHeadless(command: string, args: string[], io: Io) {
     const [sub, slug] = args
     if (command === 'discover' && sub === 'result' && openCheck(io, slug)) return
     return ask('A check of a brief can only record its own results with wl discover result.')
+  }
+  if (io.env[STEP] === ANGLE) {
+    const turn = angleTurn(io.env)
+    const [sub, id] = args
+    const own = turn?.refutes ? ['verdict'] : ['finding', 'finish']
+    if (
+      turn &&
+      command === 'review' &&
+      id === turn.review &&
+      own.includes(sub ?? '') &&
+      !args.some((arg) => /^--post\b/.test(arg))
+    )
+      return
+    const allowed = own.map((name) => `wl review ${name} ${turn?.review ?? '<id>'}`).join(' or ')
+    throw new CliError(
+      'A reviewer can only read files and record its answer.',
+      EXIT.refused,
+      `use only ${allowed}.`,
+    )
   }
   const scope = scopedRun(io) ?? ask('There is no active headless turn for this repository.')
   const [sub, target, ...options] = args

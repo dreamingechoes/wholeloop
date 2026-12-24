@@ -9,6 +9,7 @@ import {
   type ModelStep,
   type Resolved,
 } from './choice.js'
+import type { AnglePlan } from './clients.js'
 
 export const stepSources = (resolved: AllResolved): Value<typeof stepSource>[] =>
   MODEL_STEPS.flatMap((step) => {
@@ -40,6 +41,24 @@ export function reviewSourceOf(
 
 export const reviewSourceLine = (source: Value<typeof reviewSource>) =>
   `${stepSourceLine({ step: 'build', ...source })}${source.sameAsBuild ? ', the same model that builds' : ''}`
+
+/** What each angle of a review would use, once anything asks for one. */
+export const angleSources = ({ angles, refuter }: AnglePlan) => ({
+  angles: angles.map(({ angle, choice }) => ({ angle: angle.name, ...choice })),
+  refuter: { ...refuter },
+})
+
+export function angleSourceLines({ angles, refuter }: ReturnType<typeof angleSources>): string[] {
+  const line = (source: Value<typeof checkSource>) => stepSourceLine({ step: 'build', ...source })
+  if (new Set([...angles, refuter].map(line)).size === 1)
+    return [
+      `Review from several angles: ${line(refuter)}, for ${angles.map(({ angle }) => angle).join(', ')} and the second look.`,
+    ]
+  return [
+    ...angles.map((source) => `Review, ${source.angle}: ${line(source)}.`),
+    `Review, second look: ${line(refuter)}.`,
+  ]
+}
 
 /** The check of a brief uses the reviewer, and shows nothing while verify-research is off. */
 export const checkSourceOf = (

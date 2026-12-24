@@ -5,13 +5,13 @@ import { basename, join } from 'node:path'
 import type { RunContext } from '../build/context.js'
 import { workingTree } from '../build/tree.js'
 import type { headlessStop } from '../contracts/headless.js'
-import type { modelReview, reviewSummary } from '../contracts/review.js'
+import type { angleScore, modelReview, reviewSummary } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
 import type { ClientAdapter } from '../install/adapter.js'
 import { WORK_DIR } from '../plan/workspace.js'
 import { ask } from '../policy/policy.js'
-import { holdReviews } from '../review/command.js'
 import { findingLines, prepareReview } from '../review/prepare.js'
+import { holdReviews } from '../review/records.js'
 import { rulesFor, rulesLines } from '../rules/inventory.js'
 import { changedRulePaths } from '../rules/matching.js'
 import { headCommit, treeOf } from '../shared/git.js'
@@ -62,7 +62,12 @@ export function keepCommit({ root, store, run, work }: RunContext): boolean {
   return true
 }
 
-const place = ({ file, line, note }: ModelReview['findings'][number]) => `${file}:${line} — ${note}`
+const place = ({ file, line, note, angle, level }: ModelReview['findings'][number]) =>
+  `${file}:${line} — ${note}${angle ? ` (${level}, ${angle})` : ''}`
+
+/** correctness 10, tests 5 */
+export const scoresText = (scores: readonly Readonly<Value<typeof angleScore>>[]) =>
+  scores.map(({ angle, score }) => `${angle} ${score ?? 'no answer'}`).join(', ')
 const answerLines = (review: ModelReview) =>
   review.answers.flatMap(({ finding, reason }) => {
     const found = review.findings[finding - 1]
@@ -107,6 +112,7 @@ export function reviewSummaryOf(run: RunState): Value<typeof reviewSummary> | un
     reviews: reviews.length,
     // After a follow-up only another review can say what is left.
     open: last.followUp === 'done' ? [] : last.findings,
+    ...(last.scores ? { scores: last.scores } : {}),
     answers: reviews.flatMap(({ answers, findings }) =>
       answers.flatMap(({ finding, reason }) => {
         const found = findings[finding - 1]
@@ -116,8 +122,14 @@ export function reviewSummaryOf(run: RunState): Value<typeof reviewSummary> | un
   }
 }
 
-export const reviewLines = ({ reviews, open, answers }: Value<typeof reviewSummary, true>) => [
+export const reviewLines = ({
+  reviews,
+  open,
+  scores,
+  answers,
+}: Value<typeof reviewSummary, true>) => [
   `Model reviews: ${reviews}, with ${open.length || 'no'} open ${open.length === 1 ? 'finding' : 'findings'}. They are advice and approve nothing.`,
+  ...(scores ? [`  Scores of the last one: ${scoresText(scores)}`] : []),
   ...open.map((finding) => `  Open: ${place(finding)}`),
   ...answers.map((item) => `  Answered by the build: ${place(item)} Answer: ${item.reason}`),
 ]
@@ -132,6 +144,36 @@ export interface RunReview {
 }
 
 const targetOf = (run: RunState) => `run:${run.slug}`
+
+/** The committed build as a review from several angles reads it, with what the build answered before. */
+export function committedChange({ store, run, work }: RunContext) {
+  const { commit } = run
+  const base = run.setupCommits.at(-1) ?? run.base
+  if (!commit || !base || headCommit(work) !== commit || workingTree(work) !== run.committedTree)
+    return ask('The checkout does not hold the committed build, so it cannot be reviewed.')
+  const before = run.modelReviews?.at(-1)
+  return {
+    change: {
+      target: targetOf(run),
+      url: null,
+      head: commit,
+      base,
+      intent: `Approved spec for ${run.slug} as intent.`,
+      text: [
+        readRunFile(store, run.id, 'spec.md') ?? '',
+        ...personLines(readRun(store, run.id)),
+      ].join('\n'),
+    },
+    earlier: (name: string) =>
+      (before?.findings ?? []).flatMap((finding, index) => {
+        if (finding.angle !== name) return []
+        const reason = before?.answers.find((answer) => answer.finding === index + 1)?.reason
+        return [
+          `- ${finding.file}:${finding.line}: ${finding.note} ${reason ? `The build left the code as it is: ${reason}` : 'The build changed the code for it.'}`,
+        ]
+      }),
+  }
+}
 
 /** Prepare the review of the committed build, or take up the one that never finished. */
 export async function openReview(
@@ -160,7 +202,8 @@ export async function openReview(
   try {
     const records = readReviews(store, root)
     const known = records.find(
-      ({ id, target, head }) =>
+      ({ id, target, head, angles }) =>
+        !angles &&
         target === targetOf(run) &&
         head === commit &&
         !run.modelReviews?.some((review) => review.id === id),

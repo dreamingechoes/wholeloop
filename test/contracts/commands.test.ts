@@ -11,6 +11,7 @@ import { run } from '../../src/cli/run.js'
 import { outputSchemas } from '../../src/contracts/output.js'
 import type { Schema } from '../../src/contracts/schema.js'
 import { matches } from '../../src/contracts/validate.js'
+import { readReviews, saveReviews } from '../../src/state/reviews.js'
 import { findRun } from '../../src/state/runs.js'
 import { appendEvent, readRunFile, writeRunFile } from '../../src/state/store.js'
 import { fakeGh, SLUG, SPEC, titleTests } from '../helpers/flow.js'
@@ -359,6 +360,41 @@ New styles.
   },
   { name: name('pr'), args: ['pr', SLUG] },
   { name: name('review'), args: ['review', 'start', `fix/${SLUG}`] },
+  {
+    // One question that was already answered, so no client has to start.
+    name: name('review-run'),
+    args: ['review', 'show', 'review-angles'],
+    before({ repo, env }) {
+      const store = env.WHOLELOOP_HOME ?? ''
+      const [record] = readReviews(store, repo)
+      if (!record) throw new Error('Expected the review that was started.')
+      const at = '2026-12-01T10:00:00Z'
+      const refuter = { client: 'opencode', model: null }
+      saveReviews(store, repo, [
+        record,
+        {
+          ...record,
+          id: 'review-angles',
+          finished: at,
+          seconds: 30,
+          angles: [
+            {
+              ...{ angle: 'tests', question: 'fixture', client: 'opencode', model: null, refuter },
+              ...{ read: true, score: 5 },
+              findings: [
+                {
+                  ...{ number: 1, file: 'titles.js', line: 1, note: 'Tabs stay.' },
+                  ...{ level: 'serious', verdict: 'confirmed', reason: 'It happens.' },
+                },
+              ],
+              turns: [{ client: 'opencode', model: null, at, seconds: 30, tokens: 40 }],
+            },
+          ],
+        },
+      ])
+    },
+  },
+  { name: name('cost-angles'), args: ['cost', '--by', 'angle'] },
   {
     name: name('pr-status'),
     args: ['pr', SLUG, '--status'],

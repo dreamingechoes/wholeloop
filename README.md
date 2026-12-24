@@ -40,8 +40,8 @@ The core loop works with GitHub (using `gh`) and GitLab (using `glab`). Sign in 
 the host's CLI and run `wl doctor --all` to see the selected host, its source and sign-in state.
 Wholeloop detects the host from `origin` and defaults to GitHub. Set `wl config set host gitlab`
 or `wl config set host github` to override detection, including on self-hosted instances.
-GitLab opens merge requests, and reads their pipeline and comments. A review of a teammate's request
-and factory integration currently require GitHub.
+GitLab opens and reviews merge requests, and reads their pipeline and comments. Factory integration
+currently requires GitHub.
 
 ## Your first change
 
@@ -66,6 +66,9 @@ The same review skill accepts a teammate’s pull request number, URL or branch.
 pins the change and records findings locally; the person chooses whether to post them. For a
 wholeloop draft, `wl pr <slug> --status` records CI and reviewer feedback. `wl run <slug>` can
 reopen a bounded follow-up under your approvals or policy, and stops for questions.
+
+`wl review run <target>` reviews a change from several angles at the same time, each with its own question and, when you
+choose it, its own client and model. A second reviewer tries to refute what they find, and `wl` counts the score.
 
 The [getting started guide](docs/getting-started.md#your-first-change) walks through every step.
 Run `wl status` to see what needs you, `wl log` to see what happened since you last looked, or `wl next` for the next step.

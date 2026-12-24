@@ -96,7 +96,7 @@ function standingOf(
     return {
       group: 'working',
       since: turn?.at ?? headless?.started ?? run.updatedAt,
-      text: `${followUp}${turn ? `${turn.review ? 'review' : turn.step} turn in progress` : 'between two turns'}`,
+      text: `${followUp}${turn ? (turn.angles ? `review from ${turn.angles} ${turn.angles === 1 ? 'angle' : 'angles'} in progress` : `${turn.review ? 'review' : turn.step} turn in progress`) : 'between two turns'}`,
     }
   }
   const stoppedAt = Math.max(

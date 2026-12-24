@@ -25,9 +25,12 @@ export const readsLine = ({ count, first }: Value<typeof refusedReads>) =>
   `The client refused ${count} ${count === 1 ? 'read or search' : 'reads or searches'}, first ${first}, and the run went on.`
 
 export const turnName = (
-  turn: Pick<Value<typeof headlessTurn>, 'step' | 'review' | 'corrected' | 'interrupted'>,
+  turn: Pick<
+    Value<typeof headlessTurn>,
+    'step' | 'review' | 'angle' | 'refutes' | 'corrected' | 'interrupted'
+  >,
 ) =>
-  `${turn.review ? 'review' : turn.step}${turn.corrected ? ', corrected' : ''}${turn.interrupted ? ', interrupted' : ''}`
+  `${turn.review ? 'review' : turn.step}${turn.angle ? `, ${turn.refutes ? 'second look at ' : ''}${turn.angle}` : ''}${turn.corrected ? ', corrected' : ''}${turn.interrupted ? ', interrupted' : ''}`
 
 /** What the turn left recorded, what it ran with and what it cost. */
 export function turnLine(turn: Value<typeof headlessTurn>) {

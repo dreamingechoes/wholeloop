@@ -273,6 +273,51 @@ if (step === 'verify') {
   if (env.WL_TEST_CHECK_HANG) await new Promise((resolve) => setTimeout(resolve, 60_000))
   process.exit(0)
 }
+if (step === 'angle') {
+  // One reviewer with one question, which only its environment names.
+  const id = env.WHOLELOOP_HEADLESS
+  const own = env.WHOLELOOP_HEADLESS_CHECK
+  const plan = JSON.parse(env.WL_TEST_ANGLES ?? '{}')[own] ?? {}
+  const earlier = readFileSync(env.WL_TEST_RUN_LOG, 'utf8')
+    .split('\n')
+    .filter((line) => line.startsWith('{"angle"'))
+    .map((line) => JSON.parse(line).angle)
+    .filter((angle) => angle === own).length
+  const files = ['description.md', 'change.diff'].map((name) =>
+    readFileSync(join('.wholeloop', 'work', id, name), 'utf8'),
+  )
+  const log = (entry) => appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify(entry)}\n`)
+  log({ angle: own, at: Date.now(), pid: process.pid, cwd: process.cwd(), prompt, files })
+  if (plan.wait) await new Promise((resolve) => setTimeout(resolve, plan.wait))
+  if (plan.edits) appendFileSync('titles.js', '// edited by a reviewer\n')
+  for (const args of plan.calls ?? []) {
+    const { status, stderr, stdout } = await call(...args.map((arg) => arg.replace('<id>', id)))
+    log({ called: args.join(' '), status, said: `${stderr}${stdout}`.trim() })
+  }
+  if (earlier < (plan.hangs ?? 0)) {
+    log({ hung: process.pid })
+    await new Promise((resolve) => setTimeout(resolve, 60_000))
+  }
+  if (earlier < (plan.silent ?? 0)) process.exit(0)
+  if (own.endsWith('/refute')) {
+    const numbers = [...prompt.matchAll(/^(\d+)\. \S+:\d+, /gm)].map((match) => match[1])
+    for (const number of numbers) {
+      const [verdict, note] = plan.verdicts?.[number] ?? ['confirmed', 'It happens.']
+      await wl('review', 'verdict', id, number, verdict, ...(note ? ['--note', note] : []))
+    }
+  } else {
+    // Another round can find something else, such as after a correction.
+    const rounds = plan.rounds ?? [plan.findings ?? []]
+    for (const { level, file, line, note, because } of rounds[Math.min(earlier, rounds.length - 1)])
+      await wl(
+        ...['review', 'finding', id, '--level', level, '--file', file, '--line', String(line)],
+        ...['--note', note, ...(because ? ['--because', because] : [])],
+      )
+    await wl('review', 'finish', id)
+  }
+  log({ ended: own, at: Date.now() })
+  process.exit(0)
+}
 if (step === 'review') {
   // The model that builds and the one that reviews never share a conversation or an environment.
   const id = /Review (review-[\w-]+) is already prepared/.exec(prompt)?.[1]

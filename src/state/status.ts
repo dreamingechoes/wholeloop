@@ -41,6 +41,7 @@ import { factoryStanding } from './factory.js'
 import { leftoverWorktrees, statusLeftoverLine } from './leftover-worktrees.js'
 import { storeRoot } from './location.js'
 import type { Phase, RunState } from './project.js'
+import { reviewsAtWork } from './reviews.js'
 import { listRuns, noRunNamed } from './runs.js'
 import { type InvalidEvent, invalidEventLine } from './store.js'
 
@@ -488,7 +489,10 @@ export const statusCommand: Command = {
     const roots = new Set(root ? [root] : [])
     for (const run of recorded) roots.add(run.repo)
     const leftovers = [...roots].flatMap((repo) =>
-      leftoverWorktrees(repo, recorded, io.cwd).map((worktree) => ({ repo, worktree })),
+      leftoverWorktrees(repo, recorded, io.cwd, reviewsAtWork(store, repo)).map((worktree) => ({
+        repo,
+        worktree,
+      })),
     )
     const policy = root ? policySummary(store, root) : null
     const factory = root ? factoryStanding(store, root) : null

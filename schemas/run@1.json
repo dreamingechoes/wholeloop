@@ -231,6 +231,12 @@
           "review": {
             "type": "string"
           },
+          "angle": {
+            "type": "string"
+          },
+          "refutes": {
+            "const": true
+          },
           "at": {
             "type": "string"
           },
@@ -498,9 +504,38 @@
               },
               "note": {
                 "type": "string"
+              },
+              "angle": {
+                "type": "string"
+              },
+              "level": {
+                "enum": ["serious", "important", "minor"]
               }
             },
             "required": ["file", "line", "note"],
+            "additionalProperties": false
+          }
+        },
+        "scores": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "angle": {
+                "type": "string"
+              },
+              "score": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["angle", "score"],
             "additionalProperties": false
           }
         },
@@ -517,6 +552,12 @@
               },
               "note": {
                 "type": "string"
+              },
+              "angle": {
+                "type": "string"
+              },
+              "level": {
+                "enum": ["serious", "important", "minor"]
               },
               "reason": {
                 "type": "string"

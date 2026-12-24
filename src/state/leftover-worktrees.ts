@@ -1,7 +1,7 @@
 // Status and doctor report the worktrees Git still knows about. The run log decides whether
 // wholeloop is still using one; loose directories only look like worktrees (#179).
 import { existsSync } from 'node:fs'
-import { sep } from 'node:path'
+import { basename, sep } from 'node:path'
 import { canClean, cleanPrompt } from '../clean/repository.js'
 import { shownPath, worktreeFolders } from '../plan/workspace.js'
 import { gitWorktrees, uncommittedPaths } from '../shared/git.js'
@@ -21,6 +21,8 @@ export function leftoverWorktrees(
   root: string,
   runs: readonly RunState[],
   cwd: string,
+  /** Reviews with a client at work. Each one reads a checkout with its own name. */
+  reviewing: readonly string[] = [],
 ): LeftoverWorktree[] {
   const folders = worktreeFolders(root).filter((folder) => existsSync(folder))
   if (!folders.length) return []
@@ -34,6 +36,7 @@ export function leftoverWorktrees(
     if (active.some((run) => run.worktree === name && run.branch === branch)) return []
     if (!branch && here.some((run) => !FINISHED.has(run.phase) && run.planningWorktree === name))
       return []
+    if (!branch && reviewing.includes(basename(path))) return []
     const shown = cwd === root ? name : path
     const uncommitted = [...new Set(uncommittedPaths(path))]
     // The command resolves the latest run for its slug. A replaced run cannot own the offer.

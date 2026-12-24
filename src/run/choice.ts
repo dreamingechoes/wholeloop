@@ -101,9 +101,54 @@ export function resolveChoices({
   }
 }
 
-/** Whether another model reviews the build, with the repository's word before the person's. */
-export const reviewOn = (repository: Settings, user: Settings) =>
-  (text(repository?.['run-review']) ?? text(user?.['run-review'])) === 'on'
+/** What each angle of a review runs with, and what looks a second time at its findings (#521). */
+export function resolveAngles({
+  names,
+  given = {},
+  repository,
+  user,
+  review,
+}: {
+  names: readonly string[]
+  given?: Given
+  repository: Settings
+  user: Settings
+  /** What a whole review would run with, which decides for an angle without a choice of its own. */
+  review: Resolved
+}): { angles: { angle: string; choice: Resolved }[]; refuter: Resolved } {
+  const command: Source[] = [{ client: text(given.client), model: text(given.model), from: '--%s' }]
+  const own = (angle: string): Source[] =>
+    [
+      { settings: repository, from: REPOSITORY },
+      { settings: user, from: PERSONAL },
+    ].map(({ settings, from }) => ({
+      client: text(settings?.[`review.${angle}.client`]),
+      model: text(settings?.[`review.${angle}.model`]),
+      from: `review.${angle}.%s in ${from}`,
+    }))
+  const pick = (levels: Source[][]): Resolved => {
+    const chosen = choose([
+      ...levels,
+      [{ client: review.client, model: review.model ?? undefined, from: '%s' }],
+    ])
+    return {
+      ...chosen,
+      clientFrom: chosen.clientFrom === 'client' ? review.clientFrom : chosen.clientFrom,
+      modelFrom: chosen.modelFrom === 'model' ? review.modelFrom : chosen.modelFrom,
+    }
+  }
+  return {
+    angles: names.map((angle) => ({ angle, choice: pick([command, own(angle)]) })),
+    refuter: pick([command, level('review-refute', repository, user)]),
+  }
+}
+
+/** How a build is reviewed, with the repository's word before the person's. */
+export type ReviewMode = 'off' | 'on' | 'angles'
+export function reviewMode(repository: Settings, user: Settings): ReviewMode {
+  const value = text(repository?.['run-review']) ?? text(user?.['run-review'])
+  return value === 'on' || value === 'angles' ? value : 'off'
+}
 
 /** Whether a finished brief asks for a check of its sources, in the same order. */
 export const verifyResearchOn = (repository: Settings, user: Settings) =>
