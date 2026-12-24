@@ -17,6 +17,7 @@ import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { findRun, listRuns, noRunNamed } from '../state/runs.js'
 import { appendEvent, readRun, readRunFile, takeRepositoryTask } from '../state/store.js'
+import { planTemplate } from '../templates/choice.js'
 import { fingerprint, isEdited, marked, ownPart, replaced } from './marks.js'
 import { type Existing, type Published, type Target, targetOf } from './target.js'
 import { localPaths, milestoneText, type PlanText, type Refer, sliceText } from './text.js'
@@ -70,7 +71,14 @@ function initiativeNamed(store: string, root: string, slug: string): RunState {
   return run
 }
 
-function planTexts(store: string, root: string, run: RunState, spec: Spec, target: Target) {
+function planTexts(
+  store: string,
+  root: string,
+  run: RunState,
+  spec: Spec,
+  target: Target,
+  env: NodeJS.ProcessEnv,
+) {
   const work = sliceRuns(run, listRuns(store, { repo: root }))
   const slices = work.map(({ slice }) => slice)
   const published = new Set(
@@ -79,10 +87,11 @@ function planTexts(store: string, root: string, run: RunState, spec: Spec, targe
       : [],
   )
   const texts: PlanText[] = target.milestone ? [milestoneText(spec)] : []
+  const template = planTemplate(root, env, 'issue')
   work.forEach(({ slice, run: own }, index) => {
     // An issue for work that is already merged would never be closed.
     if (own?.phase === 'dropped' || (own?.merge && !published.has(slice.slug))) return
-    texts.push(sliceText(spec, run.slug, { slices, scopes: run.scopes }, index))
+    texts.push(sliceText(spec, run.slug, { slices, scopes: run.scopes }, index, template))
   })
   return texts
 }
@@ -351,7 +360,13 @@ export async function publishPlan(args: string[], io: Io): Promise<number> {
       { root, store, run, milestone: { title, body: text(() => null) } },
       io.env,
     )
-    const context = { root, store, run, target, texts: planTexts(store, root, run, spec, target) }
+    const context = {
+      root,
+      store,
+      run,
+      target,
+      texts: planTexts(store, root, run, spec, target, io.env),
+    }
     const items = survey(context)
     const pending = items.some(isPending)
     const digest = digestOf(context)

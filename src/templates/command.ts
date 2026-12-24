@@ -13,7 +13,7 @@ import {
 } from './choice.js'
 import { builtInTemplate, DOCUMENTS } from './sections.js'
 
-const USAGE = 'wl template <spec|prd|pull-request> [--default] [--json]'
+const USAGE = 'wl template <spec|prd|pull-request|issue> [--default] [--json]'
 
 const SOURCES: Record<TemplateSource, string> = {
   shared: 'shared by the repository',
@@ -24,7 +24,7 @@ const SOURCES: Record<TemplateSource, string> = {
 }
 
 export const templateCommand: Command = {
-  summary: 'Show the template a spec, a PRD or a pull request follows here',
+  summary: 'Show the template a spec, PRD, issue or pull request follows here',
   usage: [USAGE],
   async run(args, io) {
     const { values, positionals } = parse(
@@ -48,7 +48,7 @@ export const templateCommand: Command = {
     const text = choice.text ?? builtInTemplate(document)
     const file = 'file' in choice ? choice.file : undefined
     if (values.json)
-      printJson(io, 'wholeloop/template@1', {
+      printJson(io, 'wholeloop/template@2', {
         document,
         source: choice.source,
         ...(file ? { file } : {}),

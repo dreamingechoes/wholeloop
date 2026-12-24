@@ -708,13 +708,14 @@ from it: the issue's criteria and wording stay, and any change is listed under
 
 ### Your own templates
 
-A spec, a PRD and a pull request each have a built-in shape. To use your team's, or your own,
+A spec, a PRD, a pull request and the issue of a slice each have a built-in shape. To use your team's, or your own,
 choose a Markdown file for it:
 
 ```text
 wl config set spec-template docs/templates/spec.md --shared
 wl config set prd-template docs/templates/prd.md
 wl config set pr-template ~/templates/pull-request.md --user
+wl config set issue-template docs/templates/issue.md --shared
 ```
 
 They follow [the order of every setting](#who-a-setting-applies-to), with one difference: the
@@ -723,17 +724,23 @@ template that the code host reads, such as `.github/pull_request_template.md`, w
 with `.wholeloop/config.json`; a shared setting accepts only files of the repository. The value
 `built-in` goes back to the built-in shape.
 
-`wl template spec` prints the template in force and who chose it, and works for `prd` and
-`pull-request` too. With `--default` it prints the built-in one, ready to save and edit.
+`wl template spec` prints the template in force and who chose it, and works for `prd`,
+`pull-request` and `issue` too. With `--default` it prints the built-in one, ready to save and edit.
 `wl config detect` proposes files whose name says that they are a spec or PRD template, and
 never applies them. `wl doctor` names a chosen template that cannot be used.
 
 A template can add sections, put them in another order and explain each one in an HTML comment on
 lines of its own. The comments guide whoever writes the document and do not count as content. It
 has to keep the sections that `wl` reads, with their names: Goal, Acceptance criteria and Checks
-in a spec, and Problem, Goal, Acceptance and Slices in a PRD. `wl config set` refuses one without
-them. Every section it adds needs an answer, or `N/A — <reason>`, before `wl plan approve`
-accepts the plan.
+in a spec, Problem, Goal, Acceptance and Slices in a PRD, and Acceptance criteria in an issue.
+`wl config set` refuses one without them. Every section that the template of a spec or a PRD adds
+needs an answer, or `N/A — <reason>`, before `wl plan approve` accepts the plan.
+
+`wl` fills in an issue by the names of its sections: Problem, What this delivers, Acceptance
+criteria, Out of scope, Good to know, Measures and Waits for. What the template writes under one
+of them follows what `wl` knows, so a criterion that every issue shares goes there once. A part
+that the template does not name goes at the end, and a section of your own without text says that
+the plan does not answer it.
 
 `wl plan start` copies the template next to the spec and prints `Template: <path>`. That copy is
 the one the plan answers to, so a later edit of the original changes only the plans that start
@@ -1111,11 +1118,26 @@ you can publish: a policy or a headless turn cannot.
 
 The team sees:
 
-- **A milestone** with the title of the PRD, its goal, its acceptance criteria and its measures.
-- **An issue for each slice** with what it delivers, the criteria it covers, its metrics, flag and
-  scope, and the issues it waits for. Notes, research and open questions stay with you.
+- **A milestone** with the title of the PRD, its goal, the problem, who it is for, its acceptance criteria, its measures,
+  the risks and what stays out.
+- **An issue for each slice** that can be read on its own: the problem, what it delivers, the criteria it covers, what it
+  leaves out, its risk, flag, scope and metrics, and the issues it waits for. A part without content is left out.
 - **The `Type`, `Initiative` and `Slice` lines** that [the factory](autonomy.md#take-work-from-a-tracker)
   reads. `wl` adds no label, so the factory takes an issue only after a person labels it.
+
+Notes, research and open questions stay with you. The context of an issue comes from three optional lines under its slice
+in the PRD:
+
+```markdown
+- [ ] single-spaces (fix): Titles show one space between words.
+  Covers: acceptance 1
+  Why: Copied titles bring repeated spaces, and the list is hard to scan.
+  Leaves out: Capital letters; punctuation.
+  Risk: Titles inside code samples must keep their spaces.
+```
+
+Without `Why`, the issue shows the problem of the whole plan. To give issues the shape of your team, choose a file with
+[`issue-template`](#your-own-templates).
 
 They go to the repository's code host, GitHub or GitLab, with the sign-in of its own CLI. If you
 follow slices in another tracker, bind `tasks.track` as [the guide explains](extending.md#publish-slices-to-another-tracker).
@@ -1504,6 +1526,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `worktrees` | `on` | Whether a new build runs in its own worktree, leaving your checkout untouched. `off` builds on your checkout, switching it to the build's branch, and keeps the working files in the repository |
 | `workspace` | `user` | Where [working files and build worktrees](#where-everything-lives) go: `user` is your own folder, `repository` is `.wholeloop/` in the repository. It can also be a personal setting, with `--user` |
 | `spec-template`, `prd-template` | `built-in` | The Markdown file whose [sections a spec or a PRD follows](#your-own-templates). They can also be personal settings, with `--user` |
+| `issue-template` | `built-in` | The Markdown file whose [sections a published issue follows](#publishing-a-plan). It can also be a personal setting, with `--user` |
 | `pr-template` | `detect` | The Markdown file that a pull request description follows. `detect` uses the one the code host reads, or the built-in shape without one. It can also be a personal setting, with `--user` |
 | `attribution` | `drop` | Whether a commit names the co-authors that the reason of a build adds. Some clients sign the work of their model: `drop` leaves those lines out and says so, and `keep` writes the co-authors as trailers at the end of the commit. It can also be a personal setting, with `--user` |
 | `terminal` | `rich` | How `wl` looks in your own terminal: `rich` has colour, lines that fit in it and the progress of a slow command, and `plain` is the text that a pipe or a client gets. It is a personal setting for every repository, and works outside one |

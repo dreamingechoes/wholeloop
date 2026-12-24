@@ -385,6 +385,15 @@
             "goal": {
               "type": "string"
             },
+            "why": {
+              "type": "string"
+            },
+            "leavesOut": {
+              "type": "string"
+            },
+            "risk": {
+              "type": "string"
+            },
             "scope": {
               "type": "object",
               "properties": {

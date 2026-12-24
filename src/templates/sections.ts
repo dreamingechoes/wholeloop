@@ -14,7 +14,7 @@ import {
   specTemplate,
 } from '../plan/spec.js'
 
-export const DOCUMENTS = ['spec', 'prd', 'pull-request'] as const
+export const DOCUMENTS = ['spec', 'prd', 'pull-request', 'issue'] as const
 export type Document = (typeof DOCUMENTS)[number]
 
 /** The name of the copy a plan keeps, next to its spec and in its record. */
@@ -24,6 +24,8 @@ const REQUIRED: Record<Document, readonly string[]> = {
   spec: REQUIRED_SECTIONS,
   prd: ['Problem', 'Goal', 'Acceptance', 'Slices'],
   'pull-request': [],
+  // The factory and a plan that starts from the issue look for the criteria by this name.
+  issue: ['Acceptance criteria'],
 }
 
 const headings = (template: string) => [...parseSpec(template).sections.keys()]
@@ -64,11 +66,50 @@ export function unansweredSections(
     })
 }
 
-const PULL_REQUEST = `## Summary
-<!-- Why the change is made. -->
+/** What wl can fill in an issue, in the order of the built-in shape. */
+export const ISSUE_SECTIONS = [
+  'Problem',
+  'What this delivers',
+  'Acceptance criteria',
+  'Out of scope',
+  'Good to know',
+  'Measures',
+  'Waits for',
+] as const
 
-## Changes
+const ISSUE = `## Problem
+<!-- Why this part is needed: the Why line of its slice, or the problem of the whole plan. -->
+
+## What this delivers
+<!-- What the slice delivers. -->
+
+## Acceptance criteria
+<!-- The criteria that the slice covers. -->
+
+## Out of scope
+<!-- The Leaves out line of its slice. -->
+
+## Good to know
+<!-- Its Risk line, and the flag and the scope that it has. -->
+
+## Measures
+<!-- The metrics that the slice instruments. -->
+
+## Waits for
+<!-- The issues that come before it. A part without content is left out of the issue. -->
+`
+
+const PULL_REQUEST = `## Summary
+<!-- What was wrong or missing, in one to three sentences. -->
+
+## What changes
 <!-- What is different for the people who use it, and the files that changed. -->
+
+## How to try it
+<!-- Steps for the reviewer. wl does not run them. -->
+
+## Alternatives rejected
+<!-- What was not done, and why. -->
 
 ## Acceptance criteria
 <!-- Each criterion with its evidence. What wl could not verify is left for the reviewer. -->
@@ -81,5 +122,6 @@ const PULL_REQUEST = `## Summary
 export function builtInTemplate(document: Document): string {
   if (document === 'spec') return specTemplate()
   if (document === 'pull-request') return PULL_REQUEST
+  if (document === 'issue') return ISSUE
   return `${['# <A short title>', ...prdSections(null, true)].join('\n\n')}\n`
 }

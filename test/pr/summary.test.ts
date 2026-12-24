@@ -7,6 +7,7 @@ import { parseSpec } from '../../src/plan/spec.js'
 import { pullRequestBody } from '../../src/pr/body.js'
 import { openSummary, summaryProblems } from '../../src/pr/summary.js'
 import { fillTemplate } from '../../src/pr/template.js'
+import { builtInTemplate } from '../../src/templates/sections.js'
 import { committedBuild, SLUG } from '../helpers/flow.js'
 import { tempDir } from '../helpers/temp.js'
 import { run, specText } from './body-fixture.js'
@@ -111,6 +112,15 @@ it('puts each part where the template of the repository has it', () => {
   expect(testing).toContain('| test | passed |')
   expect(issue).toContain('Closes #7')
   expect(text).toContain('**A setting:**')
+})
+
+it('fills every part of the built-in template, so a copy of it loses nothing', () => {
+  const text = fillTemplate(builtInTemplate('pull-request'), body(good))
+  const titles = [...text.matchAll(/^## (.+)$/gm)].map(([, title]) => title)
+  expect(titles).toEqual(expect.arrayContaining(['What changes', 'How to try it']))
+  for (const part of ['**hard to scan**', '`tidy` keeps', '2. Write a title', '**A setting:**'])
+    expect(text.split(part)).toHaveLength(2)
+  expect(text).not.toMatch(/^## .+\n+(?=## )/m)
 })
 
 it('asks for it when the checks passed, and opens the pull request with what was written', async () => {
