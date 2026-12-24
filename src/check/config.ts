@@ -4,6 +4,7 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
+import { didYouMean } from '../cli/suggest.js'
 import { outputTokens } from '../cost/budget.js'
 import { checkpointDays } from '../plan/checkpoint-days.js'
 import { DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
@@ -540,9 +541,14 @@ export function withSetting(
   config: Config | null,
   key: string,
   raw: string,
-): { config: Config } | { problem: string } {
-  if (!(SETTING_KEYS as string[]).includes(key))
-    return { problem: `Unknown setting ${key}. The settings are ${SETTING_KEYS.join(', ')}.` }
+): { config: Config } | { problem: string; meant?: true } {
+  if (!(SETTING_KEYS as string[]).includes(key)) {
+    const meant = didYouMean(key, SETTING_KEYS)
+    return {
+      problem: `Unknown setting ${key}. ${meant ?? `The settings are ${SETTING_KEYS.join(', ')}.`}`,
+      ...(meant ? { meant: true } : {}),
+    }
+  }
   const parsed = SETTINGS[key as SettingKey].parse(raw.trim())
   if ('problem' in parsed) return { problem: parsed.problem }
   return { config: { ...config, [key]: parsed.value } }

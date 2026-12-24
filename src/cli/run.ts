@@ -14,6 +14,7 @@ import { CliError, EXIT, formatError } from './errors.js'
 import type { Io } from './io.js'
 import { printJson } from './output.js'
 import { detectSession, sandboxNote } from './session.js'
+import { closest, didYouMean, formsOf } from './suggest.js'
 import { isRich, richIo } from './terminal.js'
 import { wrapForm } from './wrap.js'
 
@@ -56,6 +57,50 @@ export async function run(argv: string[], plain: Io): Promise<number> {
   }
 }
 
+function report(failure: CliError, rest: readonly string[], io: Io): number {
+  // With --json a caller reads one object from stdout, so refusals come the same way.
+  if (rest.includes('--json'))
+    printJson(io, 'wholeloop/error@1', {
+      code: failure.code,
+      message: failure.message,
+      next: failure.next,
+    })
+  // A fault of wl has no next step that is worth a line of its own.
+  else io.err(failure.code === EXIT.unexpected ? failure.message : formatError(failure))
+  return failure.code
+}
+
+function unknownCommand(name: string): CliError {
+  const [meant, other] = closest(name, Object.keys(COMMANDS))
+  const either = other ? `wl ${meant} or wl ${other}` : `wl ${meant}`
+  return new CliError(
+    [`Unknown command "${name}".`, didYouMean(name, Object.keys(COMMANDS))]
+      .filter(Boolean)
+      .join(' '),
+    EXIT.usage,
+    `run ${meant ? `${either}, or ` : ''}wl --help to see every command.`,
+  )
+}
+
+/** The error of a command that did not know the first word after its name, with the one it meant. */
+function unknownForm(
+  error: CliError,
+  command: string,
+  word: string | undefined,
+  usage: readonly string[],
+): CliError | null {
+  const forms = formsOf(usage)
+  if (error.code !== EXIT.usage || !word || word.startsWith('-') || forms.includes(word))
+    return null
+  const meant = didYouMean(word, forms)
+  return (meant &&
+    new CliError(
+      `Unknown form "${word}" of wl ${command}. ${meant}`,
+      EXIT.usage,
+      `wl ${command} --help shows every form.`,
+    )) as CliError | null
+}
+
 function storeRefusal(error: unknown, io: Io): CliError {
   return (
     writeRefusal(error, io.env, sandboxNote(io.env)) ??
@@ -79,10 +124,7 @@ async function dispatch(argv: string[], io: Io, atHome = false): Promise<number>
     return EXIT.ok
   }
   const command = atHome ? here : COMMANDS[first]
-  if (!command) {
-    io.err(`Unknown command "${first}". Run wl --help.`)
-    return EXIT.usage
-  }
+  if (!command) return report(unknownCommand(first), rest, io)
   // Anything after -- is an argument, so a commit message or idea that reads --help stays one.
   const options = rest.includes('--') ? rest.slice(0, rest.indexOf('--')) : rest
   if (options.includes('--help') || options.includes('-h')) {
@@ -102,16 +144,7 @@ async function dispatch(argv: string[], io: Io, atHome = false): Promise<number>
       // A refusal of its own is recorded in the store, which this one says cannot be written.
       if (error instanceof CliError && error.code === EXIT.refused) recordHeadlessRefusal(io, error)
       const failure = error instanceof CliError ? error : storeRefusal(error, io)
-      // With --json a caller reads one object from stdout, so refusals come the same way.
-      if (rest.includes('--json'))
-        printJson(io, 'wholeloop/error@1', {
-          code: failure.code,
-          message: failure.message,
-          next: failure.next,
-        })
-      // A fault of wl has no next step that is worth a line of its own.
-      else io.err(failure.code === EXIT.unexpected ? failure.message : formatError(failure))
-      return failure.code
+      return report(unknownForm(failure, first, rest[0], command.usage) ?? failure, rest, io)
     }
   })
 }

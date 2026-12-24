@@ -1,6 +1,7 @@
 // Thin wrapper over node:util parseArgs that turns parse errors into usage errors with a hint.
 import { type ParseArgsConfig, parseArgs } from 'node:util'
 import { usageError } from './errors.js'
+import { didYouMean } from './suggest.js'
 
 export function parse<T extends NonNullable<ParseArgsConfig['options']>>(
   args: string[],
@@ -12,6 +13,12 @@ export function parse<T extends NonNullable<ParseArgsConfig['options']>>(
     return parseArgs({ args, options, allowPositionals, strict: true })
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
-    throw usageError(reason, usage)
+    const typed =
+      (error as NodeJS.ErrnoException).code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION'
+        ? /'(--[^' ]+)'/.exec(reason)?.[1]
+        : undefined
+    const names = [...Object.keys(options), 'help'].map((name) => `--${name}`)
+    const meant = typed && didYouMean(typed, names)
+    throw usageError(meant ? `Unknown option ${typed}. ${meant}` : reason, usage)
   }
 }

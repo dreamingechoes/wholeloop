@@ -40,7 +40,7 @@ import { factoryStanding } from './factory.js'
 import { leftoverWorktrees, statusLeftoverLine } from './leftover-worktrees.js'
 import { storeRoot } from './location.js'
 import type { Phase, RunState } from './project.js'
-import { listRuns } from './runs.js'
+import { listRuns, noRunNamed } from './runs.js'
 import { type InvalidEvent, invalidEventLine } from './store.js'
 
 const USAGE = 'wl status [--all] [--json]'
@@ -465,11 +465,11 @@ export const statusCommand: Command = {
     ).map((run) => withInterruption(store, run))
     const named = everything.filter((run) => run.slug === slug && !run.replaced)
     if (slug && !named.length)
-      throw new CliError(
-        `No work named ${slug} here.`,
-        EXIT.refused,
-        'check the name with wl status.',
-      )
+      throw noRunNamed(slug, {
+        what: 'work *',
+        next: 'check the name with wl status.',
+        among: everything,
+      })
     // An initiative is told with its scopes and its slices.
     const runs = slug
       ? everything.filter(

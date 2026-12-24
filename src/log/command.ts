@@ -9,7 +9,7 @@ import { isOwnTerminal } from '../run/guard.js'
 import { oneLine, spentLine } from '../state/attention.js'
 import type { RunEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
-import { listRuns } from '../state/runs.js'
+import { listRuns, noRunNamed } from '../state/runs.js'
 import {
   type InvalidEvent,
   invalidEventLine,
@@ -81,11 +81,7 @@ export const logCommand: Command = {
     const runs = listRuns(store, { repo: root, invalidEvents, events })
     const run = slug === undefined ? undefined : runs.find((known) => known.slug === slug)
     if (slug !== undefined && !run)
-      throw new CliError(
-        `No work named ${slug} here.`,
-        EXIT.refused,
-        'find its slug with wl status.',
-      )
+      throw noRunNamed(slug, { what: 'work *', next: 'find its slug with wl status.', among: runs })
     const seen = lastLook(store, root)
     const since =
       asked !== undefined

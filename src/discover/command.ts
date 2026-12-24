@@ -27,7 +27,7 @@ import { remoteUrl } from '../shared/git.js'
 import type { NewEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
-import { findRun } from '../state/runs.js'
+import { findRun, listRuns, noRunNamed } from '../state/runs.js'
 import { spentLine } from '../state/status.js'
 import { appendEvent, fullEvent, newRunId, registerRepo, writeRunFile } from '../state/store.js'
 import { BRIEF_SECTIONS, briefParts, briefProblems, parseBrief } from './brief.js'
@@ -106,11 +106,11 @@ function questionRun(io: Io, slug: string | undefined, usage: string) {
   const store = storeRoot(io.env)
   const run = findRun(store, root, slug)
   if (run?.kind !== 'question')
-    throw new CliError(
-      `No researched question named ${slug} here.`,
-      EXIT.refused,
-      `wl discover start ${slug} "<question>"`,
-    )
+    throw noRunNamed(slug, {
+      what: 'researched question *',
+      next: `wl discover start ${slug} "<question>"`,
+      among: listRuns(store, { repo: root }).filter((run) => run.kind === 'question'),
+    })
   return { root, store, run }
 }
 
