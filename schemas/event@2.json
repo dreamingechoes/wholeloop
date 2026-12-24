@@ -1645,6 +1645,12 @@
         },
         "approvalHash": {
           "type": "string"
+        },
+        "personChecks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "spent", "budget"],
@@ -4064,6 +4070,22 @@
             "held": {
               "const": true
             },
+            "criteria": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "criterion": {
+                    "type": "string"
+                  },
+                  "met": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["criterion"],
+                "additionalProperties": false
+              }
+            },
             "waiting": {
               "const": true
             }
@@ -5243,6 +5265,22 @@
             "held": {
               "const": true
             },
+            "criteria": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "criterion": {
+                    "type": "string"
+                  },
+                  "met": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["criterion"],
+                "additionalProperties": false
+              }
+            },
             "waiting": {
               "const": true
             }
@@ -5888,6 +5926,9 @@
             },
             "heard": {
               "enum": ["yes", "unknown", "no session"]
+            },
+            "tree": {
+              "type": "string"
             }
           },
           "required": ["criterion", "note", "met", "evidence", "heard"],

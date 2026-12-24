@@ -34,6 +34,22 @@ its authorized tracker item word for word. `wl plan check` names the ones that c
 missing, so they can be restored first, and the refusal names them too. An answer goes in the
 Context, or in a criterion of its own next to the original.
 
+It also refuses a criterion `checked by the person` that the item does not ask for, because nobody is there to look. Prove
+it with a test, a command or the running app. When only you can judge it, write it that way in the item, or answer the plan
+that asks you.
+
+Once the review of such a result has passed, the run stops and names what is left for you, with the command for each one:
+
+```text
+Waiting for your answer or decision
+  search-titles   Look at this, and say if it is met: The box is above the list
+                  Next: wl confirm search-titles "The box is above the list — checked by the person" --note "<what you saw>" (with --not-met when it is not)
+```
+
+After the last one, `wl factory --watch` goes on at its next pass, and a run of your own goes on with `wl run <slug>`. What
+you confirm counts for the files you saw. When they change, `wl` asks again. With `--not-met` the run stops with your note,
+and your answer says what to change. That answer never approves the same files.
+
 A PRD, frame, release, rollout, learn decision and manual evidence stay with the person. For a
 build, `wl policy review <slug>` records the person's review on the checked tree. Use
 `--finding "<open finding>"` to keep a finding open. `wl build commit --by policy` and

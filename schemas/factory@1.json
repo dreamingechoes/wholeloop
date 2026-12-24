@@ -210,6 +210,22 @@
               "held": {
                 "const": true
               },
+              "criteria": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "criterion": {
+                      "type": "string"
+                    },
+                    "met": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["criterion"],
+                  "additionalProperties": false
+                }
+              },
               "waiting": {
                 "const": true
               }

@@ -19,6 +19,7 @@ import { asRefusal, CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
+import { criteriaStop, personCriteria } from '../confirm/standing.js'
 import { buildCost } from '../cost/command.js'
 import { hostFor } from '../hosts/index.js'
 import { noticeAccess } from '../install/access.js'
@@ -914,6 +915,16 @@ async function commit(args: string[], io: Io): Promise<number> {
   const delegated = approval
     ? policyDecides(values.by, context, io.env, 'result', () => answeredHeadless(...asked))
     : actor(values.by)
+  // Their words can say what to change, so they are no approval of what they said is not met.
+  const unmet = io.env[HEADLESS]
+    ? criteriaStop(
+        run.slug,
+        personCriteria(run, readRunFile(store, run.id, 'spec.md') ?? '').filter(
+          ({ met }) => met === false,
+        ),
+      )
+    : null
+  if (unmet) throw new CliError(unmet.message, EXIT.refused, unmet.next)
   const heard = approval && !delegated ? requireHeadlessReply(...asked) : undefined
   const grant =
     delegated || io.env[HEADLESS] ? authorize(context, io, delegated ? 'result' : 'build') : null

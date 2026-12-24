@@ -1,6 +1,14 @@
 // What a piece of work needs from the person, read from its own record. wl status groups by it, so
 // what waits for them comes first however old it is.
-import { answerNext, duration, standing, stopText, takenByFactory } from '../factory/escalation.js'
+import { confirmed, criteriaLeft } from '../confirm/standing.js'
+import {
+  answerNext,
+  duration,
+  letThrough,
+  standing,
+  stopText,
+  takenByFactory,
+} from '../factory/escalation.js'
 import { countedCi } from '../hosts/types.js'
 import { forCurrentHead } from '../pr/status.js'
 import { interruptionLine } from '../run/interruption.js'
@@ -33,7 +41,6 @@ type Shown = Omit<RunState, 'phase'> & { phase: string; replaced?: true; decisio
 const OVER = ['missing', 'done', 'dropped', 'closed', 'released', 'learned']
 const LINE = 120
 const STOPS = ['headless.stopped', 'factory.stopped'] as const
-const byHand = ({ type }: RunEvent) => !unattended(type)
 
 /** One line of what can be a long message, and whether something was left out. */
 export function oneLine(text: string, limit = LINE): { line: string; cut: boolean } {
@@ -103,11 +110,24 @@ function standingOf(
     ...STOPS.map((type) => events.map((event) => event.type).lastIndexOf(type)),
   )
   // Work that the person went on with by hand is no longer where it stopped.
-  if (state?.stop && !events.slice(stoppedAt + 1).some(byHand)) {
-    const { stop, answer } = state
+  const by = ({ type }: RunEvent) =>
+    !unattended(type) && !(type === 'criterion.confirmed' && state?.stop?.criteria)
+  if (state?.stop && !events.slice(stoppedAt + 1).some(by)) {
+    const { answer } = state
+    // With several criteria to look at, only those that are left still wait.
+    const left = state.stop.criteria?.filter(({ criterion }) => !confirmed(run, criterion))
+    const stop = { ...state.stop, ...(left?.length ? criteriaLeft(run.slug, left) : {}) }
     const since = events[stoppedAt]?.at ?? run.updatedAt
     if (answer)
       return { ...other, since, text: 'answered, goes on at the next pass of wl factory --watch' }
+    if (state.stop.criteria && letThrough(run as RunState))
+      return {
+        ...other,
+        since,
+        text: takenByFactory(run)
+          ? 'confirmed, goes on at the next pass of wl factory --watch'
+          : `confirmed. Next: wl run ${run.slug}`,
+      }
     const asked = askedLine(stopText(run as RunState, stop))
     // wl answer takes only what the factory took.
     const next = takenByFactory(run) ? answerNext(run.slug, stop.next) : stop.next

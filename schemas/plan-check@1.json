@@ -114,6 +114,12 @@
             "type": "string"
           }
         },
+        "personChecks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "openQuestions": {
           "type": "array",
           "items": {
@@ -263,6 +269,12 @@
           "type": "string"
         },
         "changedCriteria": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "personChecks": {
           "type": "array",
           "items": {
             "type": "string"

@@ -1,5 +1,6 @@
 // Record an explicit check against approved text, using the same hearing gate as decisions (#324).
 import { loadRun } from '../build/context.js'
+import { workingTree } from '../build/tree.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
@@ -10,6 +11,7 @@ import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { releasePlan } from '../release/launch.js'
 import { derivedExit, rolloutRules } from '../rollout/criteria.js'
 import { requireReply } from '../shared/heard.js'
+import { checkedTree } from '../state/project.js'
 import { appendEvent, readRun, readRunFile } from '../state/store.js'
 
 const USAGE =
@@ -87,12 +89,15 @@ export const confirmCommand: Command = {
         USAGE,
       )
     const { heard, reply } = requireReply(readRun(store, run.id), root, io.env)
+    const tree = run.lastCheck?.passed ? workingTree(context.work) : null
+    const seen = tree && run.lastCheck && checkedTree(run.lastCheck, tree) ? { tree } : {}
     const confirmation = {
       criterion: selected[0],
       note,
       met: !values.not && !values['not-met'],
       evidence: 'checked by the person' as const,
       heard,
+      ...seen,
     }
     appendEvent(store, run.id, root, {
       type: 'criterion.confirmed',
@@ -104,6 +109,10 @@ export const confirmCommand: Command = {
     else
       io.out(
         `Checked by the person: ${confirmation.criterion} (${confirmation.met ? 'met' : 'not met'}). ${note}`,
+      )
+    if (!values.json && run.headless?.stop?.criteria && !confirmation.tree)
+      io.out(
+        `The files changed after the last check, so the run still waits. Next: wl run ${run.slug}`,
       )
     return EXIT.ok
   },

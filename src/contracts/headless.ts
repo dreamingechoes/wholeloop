@@ -161,6 +161,8 @@ export const headlessStop = object({
   review: optional(literal(true)),
   /** The review did not let the build through, so only one of the choices in next goes on (#523). */
   held: optional(literal(true)),
+  /** The criteria that only the person can check. The run goes on once they said how each one is. */
+  criteria: optional(array(object({ criterion: string, met: optional(boolean) }))),
   /** The draft becomes ready once the checks of its host pass, with nobody typing (#524). */
   waiting: optional(literal(true)),
 })
