@@ -1,5 +1,6 @@
 // Exec emits the thread identifier and process failures on its JSON stream.
-import type { HeadlessClient, HeadlessTrace } from '../../src/install/adapter.js'
+import type { HeadlessClient, HeadlessTrace, TurnTool } from '../../src/install/adapter.js'
+import { askProgram } from '../../src/shared/ask-program.js'
 import {
   fileCommands,
   message,
@@ -11,8 +12,59 @@ import {
   tracePath,
 } from '../headless.js'
 
+/** The client reads a dot in a key as another level, so a name with one cannot be turned off. */
+const PLAIN = /^[\w-]+$/
+/** Servers that come with an account or a plugin have no table of their own to turn off. */
+const NO_EXTRAS = ['-c', 'features.apps=false', '-c', 'features.plugins=false']
+
+const onlyTool = ({ server, tool, others }: TurnTool) => [
+  ...NO_EXTRAS,
+  ...[
+    `mcp_servers.${server}.enabled_tools=[${JSON.stringify(tool)}]`,
+    // Nobody is there to approve the call, and the client cancels one that still has to ask.
+    `mcp_servers.${server}.tools.${tool}.approval_mode="approve"`,
+    ...others.map((name) => `mcp_servers.${name}.enabled=false`),
+  ].flatMap((value) => ['-c', value]),
+]
+
+const same = (one: string, other: string) =>
+  one.toLowerCase().replace(/[^a-z0-9]+/g, '_') === other.toLowerCase().replace(/[^a-z0-9]+/g, '_')
+
 export const headless: HeadlessClient = {
-  start({ prompt, session, model, pages }) {
+  async reach(tool, context, limit) {
+    const ask = (id: number, method: string, params: object) =>
+      JSON.stringify({ id, method, params })
+    const servers = await askProgram('codex', {
+      args: [...NO_EXTRAS, 'app-server'],
+      cwd: context.cwd ?? context.root ?? context.home,
+      env: context.env,
+      limit,
+      input: `${[
+        ask(1, 'initialize', { clientInfo: { name: 'wl', version: '1' } }),
+        '{"method":"initialized"}',
+        ask(2, 'mcpServerStatus/list', { limit: 200 }),
+      ].join('\n')}\n`,
+      read(output) {
+        const data = object([...records(output)].find(({ id }) => id === 2)?.result)?.data
+        return Array.isArray(data) ? data.map(object) : undefined
+      },
+    })
+    if (!servers) return { state: 'failed' }
+    const found = servers.find((server) => same(string(server?.name) ?? '', tool.server))
+    const name = string(found?.name)
+    if (!found || !name) return { state: 'missing' }
+    const others = servers.flatMap((server) =>
+      typeof server?.name === 'string' && server.name !== name ? [server.name] : [],
+    )
+    // It cannot be limited to one tool, so it gets none.
+    if (![name, tool.tool, ...others].every((value) => PLAIN.test(value)))
+      return { state: 'elsewhere' }
+    if (found.authStatus === 'notLoggedIn') return { state: 'sign-in' }
+    if (found.toolsError) return { state: 'failed' }
+    if (!Object.hasOwn(object(found.tools) ?? {}, tool.tool)) return { state: 'no-tool' }
+    return { state: 'ready', use: { server: name, tool: tool.tool, others } }
+  },
+  start({ prompt, session, model, pages, tool }) {
     const options = ['--json', ...(model ? ['--model', model] : [])]
     return {
       args: [
@@ -27,6 +79,7 @@ export const headless: HeadlessClient = {
         'sandbox_workspace_write.writable_roots=[]',
         // The model's own web search runs outside the sandbox, so its network rule does not stop it.
         ...(pages === false ? ['-c', 'web_search="disabled"'] : []),
+        ...(tool ? onlyTool(tool) : []),
         'exec',
         ...(session ? ['resume', ...options, session] : options),
         '--',

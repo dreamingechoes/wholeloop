@@ -46,10 +46,45 @@ export interface HeadlessRequest {
   pages?: false
   /** Directories outside the workspace the skills read from, such as their references. */
   readDirs?: string[]
+  /** The one tool of a server that this turn can use. Only reach() makes one. */
+  tool?: TurnTool
 }
+
+/** A tool as the person bound it, server.tool. */
+export interface NamedTool {
+  server: string
+  tool: string
+}
+
+/** A bound tool that its client just reached, with what the turn needs to leave the rest out. */
+export interface TurnTool extends NamedTool {
+  /** The other servers of the client, for one that has to turn each of them off by name. */
+  others: readonly string[]
+  /** The client's own file that declares the server. wl passes its path and never reads a value. */
+  file?: string
+}
+
+/**
+ * How a turn of wl would find a tool (#525). The words of the client stay out of it, because an error
+ * of a connection can carry an address or a key.
+ */
+export type ToolState =
+  | {
+      state: 'ready'
+      use: TurnTool
+      /** The client does not say which tools the server has, so a wrong name shows only in a turn. */
+      unlisted?: true
+    }
+  | { state: 'missing' | 'elsewhere' | 'sign-in' | 'failed' | 'no-tool' }
 
 export interface HeadlessClient {
   start(request: HeadlessRequest): { args: string[]; env?: NodeJS.ProcessEnv }
+  /**
+   * Whether a turn can use this tool and nothing else that is connected. It starts no turn of a
+   * model. Optional: a client that cannot limit a turn to one tool leaves it out, and then wl gives
+   * it none.
+   */
+  reach?(tool: NamedTool, context: AdapterContext, limit: number): Promise<ToolState>
   trace(output: string, context?: HeadlessTraceContext): HeadlessTrace
 }
 

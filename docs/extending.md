@@ -380,10 +380,45 @@ export interface HeadlessRequest {
   pages?: false
   /** Directories outside the workspace the skills read from, such as their references. */
   readDirs?: string[]
+  /** The one tool of a server that this turn can use. Only reach() makes one. */
+  tool?: TurnTool
 }
+
+/** A tool as the person bound it, server.tool. */
+export interface NamedTool {
+  server: string
+  tool: string
+}
+
+/** A bound tool that its client just reached, with what the turn needs to leave the rest out. */
+export interface TurnTool extends NamedTool {
+  /** The other servers of the client, for one that has to turn each of them off by name. */
+  others: readonly string[]
+  /** The client's own file that declares the server. wl passes its path and never reads a value. */
+  file?: string
+}
+
+/**
+ * How a turn of wl would find a tool (#525). The words of the client stay out of it, because an error
+ * of a connection can carry an address or a key.
+ */
+export type ToolState =
+  | {
+      state: 'ready'
+      use: TurnTool
+      /** The client does not say which tools the server has, so a wrong name shows only in a turn. */
+      unlisted?: true
+    }
+  | { state: 'missing' | 'elsewhere' | 'sign-in' | 'failed' | 'no-tool' }
 
 export interface HeadlessClient {
   start(request: HeadlessRequest): { args: string[]; env?: NodeJS.ProcessEnv }
+  /**
+   * Whether a turn can use this tool and nothing else that is connected. It starts no turn of a
+   * model. Optional: a client that cannot limit a turn to one tool leaves it out, and then wl gives
+   * it none.
+   */
+  reach?(tool: NamedTool, context: AdapterContext, limit: number): Promise<ToolState>
   trace(output: string, context?: HeadlessTraceContext): HeadlessTrace
 }
 
@@ -1039,6 +1074,33 @@ Print only what helps to answer, because the research pays for every line that i
 first 20,000 characters and records none of them. When the command fails, it only says how it ended,
 since the output can hold what the place answered. A failure never stops the research: it goes to
 Unknowns.
+
+### A tool in a turn that `wl` starts
+
+Your own session reaches every tool that you connected. A turn that `wl` starts gets none of them, or exactly the one that
+you bound:
+
+```console
+$ wl doctor opencode
+✓ tool documents.search  a turn of wl can use its server, and no other tool.
+✗ tool numbers.query     numbers asks somebody to sign in, and nobody can in a turn of wl. Sign in once in OpenCode, then try again.
+```
+
+- **The connection stays with the client.** `wl` names a server that you already configured. It never reads, copies or
+  stores a key, and it changes no file of the client.
+- **Everything else is refused**, also another tool of the same server and one that your own settings allow.
+- **It is asked first.** Before a turn, the client starts its connections and says how they are, without calling a model.
+  `wl` tells apart a server that is not declared, one that fails, one that asks somebody to sign in and a tool that the
+  server does not have.
+
+| Client | How a turn is limited | What cannot be reached |
+| --- | --- | --- |
+| Claude Code | It gets the file that declares the server, one allowed tool and none of your settings | Connectors of your account, and servers declared for one project only outside `.mcp.json` |
+| Codex | The server offers one tool, and every other server, app and plugin is off | Servers with a dot in the name of any of them, and the ones of an app or a plugin |
+| OpenCode | Everything is denied except that tool | Nothing more. It does not list its tools, so a wrong name shows in the turn |
+
+`npm run measure:tool` repeats this with the clients that you have, a local server and a stand-in for the model, so it
+needs no account.
 
 `wl discover finish` compares the findings with the records of the client. A client module gives them
 with `toolsUsed`. Without it, the brief says that its sources were not checked.

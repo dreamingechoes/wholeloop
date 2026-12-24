@@ -31,6 +31,11 @@ only runs the review of a headless run, and writes what the model found, its tok
 angles over the same builds, and also lists what the second look left out. `--minimum 10` holds each build back
 until its angles reach that score, corrects it with `--build-model`, and adds every round and the change that was left.
 
+`npm run measure:tool` shows what each installed client does when a turn may use one bound tool: what `wl` says of a
+server that works, fails, asks to sign in or is not there, and which of three requested tools run. The clients are the
+real ones, with a home of their own. A stand-in answers for the model, so it needs no account and spends nothing. Name a
+client to measure only that one.
+
 `npm run smoke -- --client <client> --brief --review-model <model> --confirm` checks a finished brief
 with two false findings and an answer that does not follow from them, described in `brief/README.md`.
 It writes what the model caught, its false alarms and its tokens to `brief.md`.

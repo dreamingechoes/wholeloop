@@ -23,6 +23,11 @@ OpenCode 2.3.2 records direct MCP arguments and results in the assistant tool pa
 that may transform the tool result, so the person supplies the value there. Verified both modes
 with a local server returning a fixed count.
 
+One tool for a turn of `wl`, checked with 2.3.2 and `npm run measure:tool`: a permission named after the server and the
+tool, after a rule that denies everything, offers that tool alone and as a direct call. `GET /api/mcp` of a private
+`opencode serve` gives the state of each server. Its first answer is empty, because the connections start with it, and
+it does not list the tools.
+
 ## Session evidence
 
 [The reader](sessions.ts) opens SQLite read-only and supports both

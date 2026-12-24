@@ -112,10 +112,14 @@ describe('npm run measure', () => {
     const temporary = tempDir()
     const env: NodeJS.ProcessEnv = { ...process.env, TMPDIR: temporary }
     delete env.WHOLELOOP_LIVE_CONFIRM
-    const result = spawnSync(process.execPath, ['scripts/measure.mjs', '--skill', 'plan'], {
-      env,
-      encoding: 'utf8',
-    })
+    const result = spawnSync(
+      process.execPath,
+      ['scripts/measure.mjs', 'measure/run.ts', '--skill', 'plan'],
+      {
+        env,
+        encoding: 'utf8',
+      },
+    )
     expect(result.status).toBe(3)
     expect(result.stderr).toContain('WHOLELOOP_LIVE_CONFIRM=spend-quota')
     expect(readdirSync(temporary)).toEqual([])
@@ -140,7 +144,7 @@ describe('npm run measure', () => {
     chmodSync(join(bin, 'claude'), 0o755)
     const child = spawn(
       process.execPath,
-      ['scripts/measure.mjs', '--skill', 'plan', '--out', join(bin, 'out')],
+      ['scripts/measure.mjs', 'measure/run.ts', '--skill', 'plan', '--out', join(bin, 'out')],
       {
         env: {
           ...process.env,

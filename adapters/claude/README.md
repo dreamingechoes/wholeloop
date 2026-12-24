@@ -20,6 +20,12 @@ exercise the native JSONL layout this adapter reads.
 Claude Code 2.1.341 records a named MCP call in an assistant tool-use block. Its tool-result
 block pairs it to the response by the same ID. Verified with a local server returning a fixed count.
 
+One tool for a turn of `wl`, checked with 2.1.357 and `npm run measure:tool`: `--setting-sources ''` also leaves the
+person's servers out, so the turn gets the path of the file that declares the server with `--mcp-config`. With the
+person's settings loaded, a rule of theirs that allows another tool would let it run. The first event of a printed
+turn names each server as `connected`, `failed` or `needs-auth`, with the tools that it has. `wl` reads it with the
+address of the service pointing nowhere and ends the client there.
+
 ## Installation and diagnosis
 
 Set `CLAUDE_CONFIG_DIR` and `WHOLELOOP_HOME` to temporary paths to check a user

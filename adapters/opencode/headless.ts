@@ -1,6 +1,7 @@
 // Standalone turns remain resumable without sharing the interactive program's server.
 import { dirname, join, relative } from 'node:path'
 import type { HeadlessClient, HeadlessTrace } from '../../src/install/adapter.js'
+import { askProgram } from '../../src/shared/ask-program.js'
 import {
   fileCommands,
   message,
@@ -11,8 +12,60 @@ import {
   string,
 } from '../headless.js'
 
+const toolName = (server: string, tool: string) => `${server}_${tool}`.replace(/[^\w-]/g, '_')
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** What its private server says of each connection, once none of them is still being made. */
+async function connections(url: string, password: string, until: number) {
+  const headers = {
+    authorization: `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}`,
+  }
+  for (;;) {
+    const answer = object(await (await fetch(`${url}/api/mcp`, { headers })).json())
+    const servers = Array.isArray(answer?.data) ? answer.data.map(object) : []
+    const states = servers.map((server) => ({
+      name: string(server?.name) ?? '',
+      status: string(object(server?.status)?.status),
+    }))
+    // The first answers are empty or unfinished, because the connections start with the question.
+    const settled =
+      states.length && !states.some(({ status }) => /pending|connecting/.test(status ?? 'pending'))
+    if (settled || Date.now() > until) return states
+    await wait(150)
+  }
+}
+
 export const headless: HeadlessClient = {
-  start({ prompt, session, model, writes, reads = [], readDirs = [], cwd, skills = [] }) {
+  async reach(tool, context, limit) {
+    const until = Date.now() + limit * 0.8
+    const states = await askProgram('opencode', {
+      // One of its own, so the program that the person has open is not asked or restarted.
+      args: ['serve', '--port', '0', '--hostname', '127.0.0.1'],
+      cwd: context.cwd ?? context.root ?? context.home,
+      env: context.env,
+      limit,
+      read(output) {
+        const url = /http:\/\/127\.0\.0\.1:\d+/.exec(output)?.[0]
+        const password = /password (\S+)\s/.exec(output)?.[1]
+        return url && password ? connections(url, password, until) : undefined
+      },
+    })
+    if (!states) return { state: 'failed' }
+    const wanted = toolName(tool.server, tool.tool).toLowerCase()
+    const found = states.find(({ name }) => toolName(name, tool.tool).toLowerCase() === wanted)
+    if (!found) return { state: 'missing' }
+    if (found.status === 'needs_auth' || found.status === 'needs_client_registration')
+      return { state: 'sign-in' }
+    if (found.status === 'disabled') return { state: 'elsewhere' }
+    if (found.status !== 'connected') return { state: 'failed' }
+    return {
+      state: 'ready',
+      use: { server: found.name, tool: tool.tool, others: [] },
+      unlisted: true,
+    }
+  },
+  start({ prompt, session, model, writes, reads = [], readDirs = [], cwd, skills = [], tool }) {
     const editable = writes?.map((path) =>
       cwd && !relative(cwd, path).startsWith('../') ? relative(cwd, path) : path,
     )
@@ -42,6 +95,10 @@ export const headless: HeadlessClient = {
                   })),
                   ...skills.map((resource) => ({ action: 'skill', resource, effect: 'allow' })),
                   { action: 'shell', resource: 'wl *', effect: 'allow' },
+                  // The only tool of a server that passes the first rule.
+                  ...(tool
+                    ? [{ action: toolName(tool.server, tool.tool), resource: '*', effect: 'allow' }]
+                    : []),
                   ...[
                     ...new Set(
                       [...reads, ...writes]

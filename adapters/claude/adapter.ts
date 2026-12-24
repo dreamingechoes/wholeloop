@@ -3,12 +3,11 @@
 
 import { join } from 'node:path'
 import type { AdapterContext, ClientAdapter, Scope } from '../../src/install/adapter.js'
-import { enabledServers, jsonSettings } from '../mcp-settings.js'
 import { access } from './access.js'
 import { headless } from './headless.js'
+import { claudeConfigDir as configDir, serverNames } from './servers.js'
 import { findSessions, readSession, readToolCalls, toolsUsed } from './sessions.js'
 
-const configDir = ({ env, home }: AdapterContext) => env.CLAUDE_CONFIG_DIR || join(home, '.claude')
 const projectDir = ({ root }: AdapterContext) => {
   if (!root) throw new Error('Project scope needs a git repository.')
   return join(root, '.claude')
@@ -49,21 +48,7 @@ export const claude: ClientAdapter = {
     readToolCalls(join(configDir(context), 'projects'), id, tool, since),
   toolsUsed: (id, since, context) => toolsUsed(join(configDir(context), 'projects'), id, since),
   mcpServers(context) {
-    const user = jsonSettings(
-      join(context.env.CLAUDE_CONFIG_DIR ? configDir(context) : context.home, '.claude.json'),
-    )
-    const project = context.root ? jsonSettings(join(context.root, '.mcp.json')) : null
-    const saved = context.root ? user?.projects?.[context.root] : null
-    const configured = [user?.mcpServers, project?.mcpServers, saved?.mcpServers]
-    const disabled = Array.isArray(saved?.disabledMcpServers) ? saved.disabledMcpServers : []
-    return enabledServers(
-      configured.flatMap((servers) =>
-        Object.keys(servers ?? {}).map((name): [string, boolean] => [
-          name,
-          !disabled.includes(name),
-        ]),
-      ),
-    )
+    return serverNames(context)
   },
   hasRule(settingsText) {
     try {

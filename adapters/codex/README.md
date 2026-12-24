@@ -21,6 +21,11 @@ Codex CLI 0.177.3 records an MCP call in an `item_completed` event with the `Mcp
 The item has the server, tool, arguments and result, including when a program invoked it. Verified
 with a local server returning a fixed count.
 
+One tool for a turn of `wl`, checked with 0.180.0 and `npm run measure:tool`: `enabled_tools` limits a server, and
+`enabled = false` turns another one off. A tool also needs `approval_mode = "approve"`, because the client cancels a
+call that would ask somebody. `mcpServerStatus/list` of `codex app-server` gives the state and the tools of each server
+without a turn. Turning off a name that has no table is an error, so apps and plugins are left out with their features.
+
 ## Session evidence
 
 In the [first trial](https://github.com/dreamingechoes/wholeloop/issues/194), a nested Codex
