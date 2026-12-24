@@ -38,6 +38,8 @@ export const setupReport = object({
 
 const step = {
   command: string,
+  /** The binding of run.project that ran it, when it was not this machine. */
+  location: optional(string),
   seconds: number,
   passed: boolean,
   /** The end of its output, only when it failed. */

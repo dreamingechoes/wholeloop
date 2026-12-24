@@ -46,6 +46,7 @@ it('proposes Docker without applying it and runs the generated container command
 const fs = require('node:fs')
 const args = process.argv.slice(2)
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n')
+if (args[0] === 'info') console.log(process.env.WL_TEST_DOCKER_ROOTLESS ? '[name=rootless]' : '[name=seccomp]')
 if (args[0] === 'create') { if (process.env.WL_TEST_DOCKER_FAIL) { console.error('fixture image missing'); process.exit(1) } console.log('fixture-id') }
 if (args[0] === 'start') process.exit(125)
 if (args[0] === 'inspect') console.log('exited:125:')
@@ -57,7 +58,11 @@ if (args[0] === 'inspect') console.log('exited:125:')
   const detected = await f.invoke('config', 'detect')
   expect(detected.code).toBe(0)
   expect(detected.result.proposals).toContainEqual(
-    expect.objectContaining({ recipe: 'container-docker', unbound: ['run.project'] }),
+    expect.objectContaining({
+      recipe: 'container-docker',
+      unbound: ['run.project'],
+      note: expect.stringContaining('The setup of a build has a network'),
+    }),
   )
   expect(detected.result.recipeCatalog).toContainEqual(
     expect.objectContaining({ name: 'container-docker', valid: true, source: 'bundled' }),
@@ -76,12 +81,17 @@ if (args[0] === 'inspect') console.log('exited:125:')
       .trim()
       .split('\n')
       .map((line) => JSON.parse(line) as string[])
-  expect(calls()[0]).toEqual([
+  const created = () => calls().filter(([command]) => command === 'create')
+  const user = ['--user', `${process.getuid?.()}:${process.getgid?.()}`]
+  expect(created()[0]).toEqual([
     'create',
     '--pull',
     'never',
     '--network',
     'none',
+    ...user,
+    '--env',
+    'HOME=/tmp',
     '--mount',
     `type=bind,source=${f.root},target=/work`,
     '--workdir',
@@ -93,16 +103,29 @@ if (args[0] === 'inspect') console.log('exited:125:')
   ])
   expect(calls().at(-1)).toEqual(['rm', '-f', 'fixture-id'])
   expect(JSON.stringify(calls())).not.toContain('fixture-value')
+  // The setup alone downloads something, so it alone has a network.
+  const options = { cwd: f.root, env: f.env, timeoutMs: 5000 }
+  await runProjectCommand('npm ci', options, runner, 'setup')
+  expect(created().at(-1)?.slice(3, 7)).toEqual(['--network', 'bridge', ...user])
+  await runProjectCommand('npm test', options, runner)
+  expect(created().at(-1)?.slice(3, 7)).toEqual(['--network', 'none', ...user])
+  // Without root, the user of the container already is the person.
+  await runProjectCommand(
+    'npm ci',
+    { ...options, env: { ...f.env, WL_TEST_DOCKER_ROOTLESS: '1' } },
+    runner,
+    'setup',
+  )
+  expect(created().at(-1)?.slice(3, 7)).toEqual(['--network', 'bridge', '--env', 'HOME=/tmp'])
   // A repository can pass a selected variable by name, without exposing its value in argv.
   const source =
-    runner.source?.replace('--network none', '--network bridge --env FIXTURE_CREDENTIAL') ?? ''
+    runner.source?.replace('--network "$network"', '--network bridge --env FIXTURE_CREDENTIAL') ??
+    ''
   expect((await f.invoke('config', 'bind', 'run.project', 'command', source)).code).toBe(0)
   expect((await f.invoke('check')).code).toBe(1)
-  expect(
-    calls()
-      .filter(([command]) => command === 'create')
-      .at(-1),
-  ).toEqual(expect.arrayContaining(['--network', 'bridge', '--env', 'FIXTURE_CREDENTIAL']))
+  expect(created().at(-1)).toEqual(
+    expect.arrayContaining(['--network', 'bridge', '--env', 'FIXTURE_CREDENTIAL']),
+  )
   expect(JSON.stringify(calls())).not.toContain('fixture-value')
   f.env.WL_TEST_DOCKER_FAIL = '1'
   const refused = await f.invoke('check')
@@ -117,6 +140,38 @@ if (args[0] === 'inspect') console.log('exited:125:')
     { exitCode: 125, location: 'local' },
   ])
   expect(calls()).toHaveLength(count)
+})
+
+it('gives the token of a private registry to the setup alone, as the guide says', async () => {
+  const guide = readFileSync('docs/extending.md', 'utf8').split('### Container')[1] ?? ''
+  const wrapper = /```sh\n([\s\S]*?)\n```/.exec(guide)?.[1] ?? ''
+  const f = fixture({ '.wholeloop/run-container.sh': wrapper })
+  const log = join(f.bin, 'docker.log')
+  writeFileSync(
+    join(f.bin, 'docker'),
+    `#!/bin/sh\necho "$*" >> '${log}'\ncase "$1" in create) echo fixture-id ;; inspect) echo exited:0: ;; esac\n`,
+    { mode: 0o755 },
+  )
+  const bound = 'sh .wholeloop/run-container.sh'
+  expect((await f.invoke('config', 'bind', 'run.project', 'command', bound)).code).toBe(0)
+  const runner = projectRunner(f.root, f.env)
+  const run = (command: string, purpose?: 'setup', NPM_TOKEN = 'fixture-value') =>
+    runProjectCommand(
+      command,
+      { cwd: f.root, env: { ...f.env, NPM_TOKEN }, timeoutMs: 5000 },
+      runner,
+      purpose,
+    )
+  const created = () =>
+    readFileSync(log, 'utf8')
+      .split('\n')
+      .filter((line) => /^create/.test(line))
+  expect((await run('npm ci', 'setup')).exitCode).toBe(0)
+  expect(created().at(-1)).toContain('--network bridge --env NPM_TOKEN --user')
+  expect((await run('npm test')).exitCode).toBe(0)
+  expect(created().at(-1)).toContain('--network none --user')
+  expect(readFileSync(log, 'utf8')).not.toContain('fixture-value')
+  await expect(run('npm ci', 'setup', '')).rejects.toThrow('Set NPM_TOKEN to install')
 })
 
 it('runs the documented remote wrapper against a disposable fixture host', async () => {

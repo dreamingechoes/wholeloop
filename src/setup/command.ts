@@ -152,11 +152,11 @@ function nextStep(io: Io, root: string, trial: Trial): string {
   }
   return trial.setup?.passed === false
     ? 'wl config set setup "<the command that installs what the checks need>", then wl setup --try'
-    : `run the check in your checkout. If it fails there too, fix ${trial.base} first, because every build starts from it. If it passes, a new worktree lacks something that Git ignores`
+    : `run the check in your checkout. If it fails there too, fix ${trial.base} first, because every build starts from it. If it passes, a new worktree lacks something that Git ignores${trial.checks.some(({ location }) => location) ? ', or the environment of run.project lacks something that the check needs, such as a network' : ''}`
 }
 
 const stepLines = (name: string, step: NonNullable<Trial['setup']>) => [
-  `${step.passed ? '✓' : '✗'} ${name}  ${step.command}  ${step.seconds}s`,
+  `${step.passed ? '✓' : '✗'} ${name}  ${step.command}  ${step.seconds}s${step.location ? `  in ${step.location}` : ''}`,
   ...(step.output ?? []).map((line) => `    ${line}`),
 ]
 

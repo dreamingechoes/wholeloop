@@ -27,9 +27,12 @@ export const recipeProposal = object({
   evidence: array(string),
   unbound: array(string),
   command: string,
+  note: optional(string),
 })
 
 export const recipeSchema = object({
+  /** What the person should know before applying it, in one line. */
+  note: optional(string),
   bindings: record(
     object({
       channel: oneOf('command', 'person', 'client-tool', 'tool', 'repository-skill', 'none'),

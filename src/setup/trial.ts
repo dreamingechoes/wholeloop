@@ -55,6 +55,8 @@ export async function trySetup(
           'wl config add-check test "<command>"',
         )
       const project = projectRunner(checkout, io.env)
+      // Said only when the person chose another place than this machine.
+      const where = project.source ? { location: project.location } : {}
       const env = { ...io.env, PWD: checkout, INIT_CWD: checkout }
       const trial: Trial = {
         passed: false,
@@ -78,12 +80,13 @@ export async function trySetup(
         const result = await during(
           io.live,
           'setup',
-          () => runProjectCommand(setup.command, options, project),
+          () => runProjectCommand(setup.command, options, project, 'setup'),
           ({ exitCode, timedOut }) => exitCode === 0 && !timedOut,
         )
         const passed = result.exitCode === 0 && !result.timedOut
         trial.setup = {
           command: setup.command,
+          ...where,
           seconds: seconds(result.durationMs),
           passed,
           ...(passed ? {} : { output: relevantLines(result.output) }),
@@ -96,6 +99,7 @@ export async function trySetup(
         return {
           name,
           command,
+          ...where,
           seconds: seconds(durationMs),
           passed,
           ...(passed ? {} : { output: summary }),

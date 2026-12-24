@@ -101,6 +101,7 @@ export async function prepareBuildSetup(
         command,
         { cwd: work, env, timeoutMs: TIMEOUT },
         runner,
+        'setup',
       )
       if (installed.exitCode !== 0 || installed.timedOut)
         throw new CliError(

@@ -290,7 +290,11 @@ it('ships recipe declarations with sources and detection only, using environment
   for (const name of readdirSync(root)) {
     const file = readFileSync(new URL(`${name}/recipe.json`, root), 'utf8')
     const recipe = JSON.parse(file)
-    expect(Object.keys(recipe).sort()).toEqual(['bindings', 'detect'])
+    expect(
+      Object.keys(recipe)
+        .filter((key) => key !== 'note')
+        .sort(),
+    ).toEqual(['bindings', 'detect'])
     expect(matches(recipeSchema, recipe), name).toBe(true)
     for (const { source } of Object.values(recipe.bindings) as { source: string }[]) {
       expect(source).not.toMatch(/Bearer\s+(?!["'])[^\s]+|https?:\/\/[^\s/]+@|ph[cp]_[A-Za-z0-9]+/)

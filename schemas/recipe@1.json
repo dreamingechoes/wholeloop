@@ -3,6 +3,9 @@
   "title": "wholeloop/recipe@1",
   "type": "object",
   "properties": {
+    "note": {
+      "type": "string"
+    },
     "bindings": {
       "type": "object",
       "properties": {},

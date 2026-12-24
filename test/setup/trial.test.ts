@@ -33,8 +33,18 @@ it('proves that a build can work, and leaves nothing behind', async () => {
   )
   expect(out).toContain('A build can work here.\nNext: /wl-plan <idea>')
   expect(left(repo)).toEqual(before)
-  const status = f.io(repo)
+  // With run.project bound, each line says where it ran.
+  const bound = 'cd "$WHOLELOOP_WORKTREE" && sh -c "$WHOLELOOP_COMMAND"'
   const { run } = await import('../../src/cli/run.js')
+  expect(await run(['config', 'bind', 'run.project', 'command', bound, '--user'], f.io(repo))).toBe(
+    0,
+  )
+  const elsewhere = await f.call(repo, ['--try'])
+  expect(elsewhere.out).toMatch(
+    /✓ setup {2}touch installed {2}[\d.]+s {2}in cd "\$WHOLELOOP_WORKTREE/,
+  )
+  expect(elsewhere.out).toMatch(/✓ test {2}.+s {2}in cd /)
+  const status = f.io(repo)
   await run(['status', '--json'], status)
   expect(JSON.parse(status.stdout.join(''))).toMatchObject({ runs: [] })
 })
