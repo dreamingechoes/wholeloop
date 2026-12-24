@@ -7,13 +7,13 @@ import { writeExecutable } from '../../measure/smoke/executable.js'
 import { tempDir } from '../helpers/temp.js'
 
 it.each([
-  { ci: false, duration: 20_000, elapsed: 59_000, verdict: 'PASS' },
-  { ci: false, duration: 20_001, elapsed: 59_000, verdict: 'FAIL (test budget)' },
+  { ci: false, duration: 20_000, elapsed: 79_000, verdict: 'PASS' },
+  { ci: false, duration: 20_001, elapsed: 79_000, verdict: 'FAIL (test budget)' },
   { ci: true, duration: 20_001, elapsed: 90_000, verdict: 'PASS' },
-  { ci: false, duration: 20_000, elapsed: 60_000, verdict: 'PASS' },
-  { ci: false, duration: 20_000, elapsed: 61_000, verdict: 'PASS' },
-  { ci: false, duration: 20_001, elapsed: 61_000, verdict: 'FAIL (test budget)' },
-  { ci: true, duration: 20_000, elapsed: 60_000, verdict: 'PASS' },
+  { ci: false, duration: 20_000, elapsed: 80_000, verdict: 'PASS' },
+  { ci: false, duration: 20_000, elapsed: 81_000, verdict: 'PASS' },
+  { ci: false, duration: 20_001, elapsed: 81_000, verdict: 'FAIL (test budget)' },
+  { ci: true, duration: 20_000, elapsed: 80_000, verdict: 'PASS' },
 ])(
   'checks file $duration ms and total $elapsed ms with CI=$ci',
   ({ ci, duration, elapsed, verdict }) => {
@@ -43,7 +43,7 @@ it.each([
     copyFileSync('scripts/test-budget.mjs', join(repo, 'scripts/test-budget.mjs'))
     writeFileSync(join(repo, 'scripts/build.mjs'), '')
     // The runner marks completion, so the real gate can measure either side of the total
-    // limit without sleeping for a minute in a test of the gate's own policy.
+    // limit without sleeping for that long in a test of the gate's own policy.
     writeFileSync(
       join(repo, 'clock.mjs'),
       `import { existsSync } from 'node:fs'\nDate.now = () => existsSync('finished') ? ${elapsed} : 0\n`,
@@ -85,11 +85,11 @@ writeFileSync('finished', '')
     if (!ci && duration > 20_000) expect(text).toContain(message)
     else expect(text).not.toContain(message)
     const warning = `The gate took ${(elapsed / 1000).toFixed(1)}s. Reduce the work in the gate.`
-    if (!ci && elapsed >= 60_000) expect(text).toContain(warning)
+    if (!ci && elapsed >= 80_000) expect(text).toContain(warning)
     else expect(text).not.toContain('Reduce the work in the gate.')
-    // 59 seconds leave one. Past the limit there is nothing left, and a hosted runner has no limit.
-    if (!ci && elapsed < 60_000)
-      expect(text).toContain("\nMargin: 1.0s left before the gate's 60s limit.\nCHECK ")
+    // 79 seconds leave one. Past the limit there is nothing left, and a hosted runner has no limit.
+    if (!ci && elapsed < 80_000)
+      expect(text).toContain("\nMargin: 1.0s left before the gate's 80s limit.\nCHECK ")
     else expect(text).not.toContain('Margin:')
     if (verdict === 'PASS') {
       expect(result.status).toBe(0)
