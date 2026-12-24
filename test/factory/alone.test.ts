@@ -17,7 +17,10 @@ const ASKED = {
 /** The model asks this by itself. The task does not leave it open. */
 const ASKING = { ...first, body: `Type: fix\n\nThis has a fixture question.\n\n${first.body}` }
 
-async function watched(item: object, options: { minimum?: boolean; env?: object } = {}) {
+async function watched(
+  item: object,
+  options: { minimum?: boolean; env?: object; questions?: string } = {},
+) {
   const f = watchFixture()
   isolatePath(f)
   await configureFactory(f, [item] as never)
@@ -31,15 +34,16 @@ async function watched(item: object, options: { minimum?: boolean; env?: object 
       await f.scripted('config', 'set', key, value, '--user')
   await f.scripted(
     ...['policy', 'grant', '--until', 'draft', '--points', 'spec,result', '--runs', '4'],
-    ...['--hours', '1,2', '--questions', 'model'],
+    ...['--hours', '1,2', '--questions', options.questions ?? 'model'],
   )
   Object.assign(f.env, options.env)
   const result = await f.watch([f.stop], { args: ['--interval', '5'] })
   expect(result.code, result.text).toBe(0)
   const run = f.runFor(String((item as typeof first).number))
   const types = f.events(run.slug).map(({ type }) => type)
-  const plans = run.headless?.turns.filter(({ step, review }) => step === 'plan' && !review)
-  return { f, run, types, plans }
+  const turns = (of: string) =>
+    run.headless?.turns.filter(({ step, review }) => step === of && !review)
+  return { f, run, types, plans: turns('plan'), builds: turns('build') }
 }
 const answered = ['factory.answered', 'headless.replied']
 
@@ -85,4 +89,27 @@ it.concurrent('leaves to the person what the task says that is theirs', async ()
   const { run } = await watched(OPEN_QUESTION)
   expect(run.headless?.stop).toMatchObject({ reason: 'person', step: 'plan' })
   expect(run.specHash).toBeNull()
+}, 30_000)
+
+it.concurrent('gives one more turn to a build that asked, and no other', async () => {
+  const [once, always] = await Promise.all(
+    ['once', 'always'].map((asks) =>
+      watched(first as object, { env: { WL_TEST_BUILD_ASKS: asks } }),
+    ),
+  )
+  expect(once?.run.pr, JSON.stringify(once?.run.headless?.stop)).toBeTruthy()
+  expect(once?.builds?.slice(0, 2)).toMatchObject([{}, { corrected: true }])
+  expect(always?.run.headless?.stop).toMatchObject({ reason: 'person', step: 'build' })
+  expect(always?.builds).toHaveLength(2)
+}, 30_000)
+
+it.concurrent('refuses a plan that settles a question without the grant', async () => {
+  const { run, types } = await watched(first as object, {
+    questions: 'person',
+    env: { WL_TEST_SETTLES: '1' },
+  })
+  expect(run.specHash).toBeNull()
+  expect(types).not.toContain('plan.approved')
+  expect(run.headless?.stop?.message).toContain('settles them without the person')
+  expect(run.headless?.stop?.message).toContain(CHOICE)
 }, 30_000)
