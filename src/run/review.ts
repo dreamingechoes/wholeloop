@@ -101,7 +101,7 @@ export const reviewBrief = (review: ModelReview, events: readonly RunEvent[]) =>
 export const heldPrompt = (slug: string, standing: Standing | null, brief: string | undefined) =>
   standing === 'passed'
     ? [
-        'The checks passed and the review let these exact files through. Change no file and run no check: go straight to the commit.',
+        'The checks passed and the review let these exact files through. Change no file of the project and run no check: go straight to the commit.',
       ]
     : [
         ...(brief

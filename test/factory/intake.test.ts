@@ -45,12 +45,9 @@ it.concurrent('runs a second item while one waits for the person, and honors dai
   expect(f.git('log', '-1', '--format=%B', external?.branch ?? '')).toMatch(
     /Refs https:\/\/tracker.invalid\/tasks\/32$/,
   )
-  expect(
-    f
-      .pullRequests()
-      .find(({ head }) => head === external?.branch)
-      ?.body.trimEnd(),
-  ).toMatch(/Refs https:\/\/tracker.invalid\/tasks\/32$/)
+  expect(f.pullRequests().find(({ head }) => head === external?.branch)?.body).toMatch(
+    /^Refs https:\/\/tracker.invalid\/tasks\/32\n\nRepeated spaces/,
+  )
   const comments = readFileSync(`${queue}.comments`, 'utf8')
     .trim()
     .split('\n')

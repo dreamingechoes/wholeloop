@@ -114,29 +114,44 @@ export function gateMarkdown(gate: ReviewGate | undefined, tree: string | null):
   const said = (item: { file: string; line: number; angle?: string; note: string }) =>
     `\`${place(item)}\`${item.angle ? ` (${item.angle})` : ''}: ${item.note}`
   const series = lastSeries(gate.reviews)
+  const limit = Math.max(last.round, gate.rounds)
+  const folded = (title: string, lines: string[]) =>
+    lines.length ? ['', `<details><summary>${title}</summary>`, '', ...lines, '', '</details>'] : []
+  const minor = aside.filter(({ why }) => why === 'minor').map(said)
+  const refuted = aside
+    .filter(({ why }) => why === 'refuted')
+    .map((item) => `${said(item)}${item.reason ? ` Refuted: ${item.reason}` : ''}`)
+  const findings = (count: number) => `${count} ${count === 1 ? 'finding' : 'findings'}`
   return [
     '## Review',
-    `Before its commit, every angle had to reach its minimum. ${last.passed ? 'All of them did' : 'Not all of them did'} in round ${last.round} of ${Math.max(last.round, gate.rounds)}.`,
+    `${last.passed ? `Passed in round ${last.round}` : `Not passed after round ${last.round}`}, with a limit of ${limit} ${limit === 1 ? 'round' : 'rounds'}. The table has the score of each angle, out of 10, in every round.`,
     '',
     ...(last.scores.length
       ? [
-          '| Angle | Score | Minimum | Reviewer | Rounds |',
-          '| --- | --- | --- | --- | --- |',
+          `| Angle | Needed | ${series.map(({ round }) => `Round ${round}`).join(' | ')} |`,
+          `| --- | --- | ${series.map(() => '---').join(' | ')} |`,
           ...last.scores.map(
-            ({ angle, score, minimum, ...choice }) =>
-              `| ${cell(angle)} | ${shown(score)} | ${minimum} | ${cell(choiceName(choice))} | ${series.map(({ scores }) => shown(scores.find((one) => one.angle === angle)?.score ?? null)).join(', ')} |`,
+            ({ angle, minimum }) =>
+              `| ${cell(angle)} | ${minimum} | ${series.map(({ scores }) => shown(scores.find((one) => one.angle === angle)?.score ?? null)).join(' | ')} |`,
           ),
         ]
       : ['No angle was needed for this change.']),
     ...(accepted
       ? list(`Accepted by the person, because ${accepted.note}`, last.findings.map(said))
       : []),
-    ...list('Minor, and left as they are', aside.filter(({ why }) => why === 'minor').map(said)),
-    ...list(
-      'Refuted by the second reviewer',
-      aside
-        .filter(({ why }) => why === 'refuted')
-        .map((item) => `${said(item)}${item.reason ? ` Refuted: ${item.reason}` : ''}`),
+    ...folded(
+      `${findings(minor.length)} of little weight, left as they are`,
+      minor.map((line) => `- ${line}`),
+    ),
+    ...folded(
+      `${findings(refuted.length)} refuted by the second reviewer`,
+      refuted.map((line) => `- ${line}`),
+    ),
+    ...folded(
+      'Who reviewed',
+      last.scores.map(
+        ({ angle, score: _, minimum: __, ...choice }) => `- ${angle}: ${choiceName(choice)}`,
+      ),
     ),
     '',
   ]

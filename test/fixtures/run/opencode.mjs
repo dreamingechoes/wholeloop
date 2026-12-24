@@ -44,6 +44,16 @@ const env = {
   [claude ? 'CLAUDE_CODE_SESSION_ID' : 'OPENCODE_SESSION_ID']: session,
 }
 let commands = 0
+/** What a model writes for the reviewer before its commit, or what a test says that it writes. */
+function summarize(slug) {
+  const folder = join('.wholeloop', 'work', slug)
+  if (env.WL_TEST_SUMMARY === 'none' || !existsSync(folder)) return
+  writeFileSync(
+    join(folder, 'summary.md'),
+    env.WL_TEST_SUMMARY ??
+      'Repeated spaces made titles hard to read.\n\n## What changes\n- `titles.js` keeps **one space**.\n\n## How to try it\n1. Run `npm test`.\n',
+  )
+}
 /**
  * Runs one wl command and says how it ended. Where a test names the built CLI, it runs in this
  * process: a second Node for each command took longer than the command. The smoke cases do not name
@@ -54,6 +64,18 @@ async function call(...given) {
   const args = env.WL_TEST_RUN_FORGETS_BY
     ? given.filter((arg, index) => arg !== '--by' && given[index - 1] !== '--by')
     : given
+  if (args[0] === 'build' && args[1] === 'commit') {
+    // A first try that wl sends back, and then the good one in the same turn.
+    const early = env.WL_TEST_SUMMARY_FIRST
+    if (early) {
+      delete env.WL_TEST_SUMMARY_FIRST
+      env.WL_TEST_SUMMARY = early
+      const { status, stderr } = await call(...given)
+      appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify({ summary: status, said: stderr })}\n`)
+      delete env.WL_TEST_SUMMARY
+    }
+    summarize(args[2])
+  }
   if (!env.WL_TEST_CLI) return spawnSync('wl', args, { env, encoding: 'utf8' })
   const { argv: own, stdout, stderr } = process
   const write = [stdout.write, stderr.write]

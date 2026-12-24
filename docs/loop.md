@@ -835,6 +835,15 @@ records and the collapsed spec under **wholeloop** (the spec can also have its o
 it uses the usual description. It suggests reviewers from CODEOWNERS for the changed paths.
 The person chooses whom to ask.
 
+A description begins with what the build wrote for the reviewer, in `summary.md` next to the spec: the problem in a few
+sentences, **What changes**, **How to try it** and **Alternatives rejected**. It is apart from the message of the commit,
+which is plain text. `wl build finish` leaves the headings ready, and an unattended build cannot commit until the file is
+complete. `wl` checks its shape and never its truth, so the steps say that nobody ran them.
+
+What follows comes from the records: the changed files, the criteria with their evidence, the checks and the review, with
+one column for the scores of each round. The reviewers, the small findings and the detail of a policy are folded. With a
+[template](#your-own-templates) of your own, each part goes to the heading that asks for it.
+
 Use `wl pr <slug> --update` to refresh an open description after recording a person's check or a
 correction. It keeps edits to the template sections. To replace a particular section with the
 person's words, run `wl pr <slug> --update --section "<name>" --note "<text>"` after they give them.

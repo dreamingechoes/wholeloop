@@ -218,7 +218,7 @@ it('records readiness with its proof in the fixture pull request', async () => {
   const ready = await invoke('pr', SLUG, '--ready', '--by', 'policy')
   expect(ready.code, ready.error).toBe(0)
   expect(readFileSync(join(gh.bin, 'body.md'), 'utf8')).toMatch(
-    /## Policy decisions\n- ready decided by policy .+\. Passing attempt 1/,
+    /## Policy decisions\nDecided by a policy, and not by a person: ready\.\n\n<details>.+\n\n- ready decided by policy .+\. Passing attempt 1/,
   )
   expect((await invoke('policy', 'report', '--json')).text).toContain('"heard": "policy"')
   expect(repo).toBeTruthy()

@@ -1,9 +1,13 @@
 // Allocate each recorded section once. Comparisons
 // with the last generated text preserve edits to the team's sections across later refreshes.
+
 import { markdownHeadings, markdownSection } from '../shared/markdown-headings.js'
+import { FILES } from './body.js'
+import { REJECTED, TRY, WHAT } from './summary.js'
 
 const ALIASES: Record<string, RegExp> = {
   summary: /\b(summary|description|why|motivation|context|purpose|overview|problem)\b/i,
+  'how to try it': /\b(how to (?:try|test|verify)|steps|testing instructions|manual test)/i,
   issue: /\b(issue|ticket|tracking|related)\b/i,
   changes: /\b(changes|implementation|solution|what)\b/i,
   'acceptance criteria': /\b(acceptance|review checklist|reviewer checklist)\b/i,
@@ -43,6 +47,16 @@ function missing(title: string, instructions: string): string {
   return [text, ...hints].join('\n\n')
 }
 
+/** The sections of the summary go where a team already has that part (#562). */
+const SAME: Record<string, string> = {
+  [normalize(WHAT)]: 'changes',
+  [normalize(FILES)]: 'changes',
+}
+const FALLBACK: Record<string, string> = {
+  [normalize(TRY)]: 'checks',
+  [normalize(REJECTED)]: 'summary',
+}
+
 interface Block {
   key: string
   text: string
@@ -61,8 +75,8 @@ function recordedBlocks(generated: string, behaviour: string) {
   const body = main.replace(/^\*\*(?:Approvals|Verify):\*\* .+$/gm, '').trim()
   const headings = markdownHeadings(body).filter(({ level }) => level === 2)
   const lead = body.slice(0, headings[0]?.start).trim()
-  const issue = /^Closes #\d+$/m.exec(lead)?.[0]
-  const reason = lead.replace(/^Closes #\d+$/m, '').trim()
+  const issue = /^(?:Closes #\d+|Refs \S+)$/m.exec(lead)?.[0]
+  const reason = (issue ? lead.replace(issue, '') : lead).trim()
   const changes = behaviour
     .split(/\n\n+/)
     .filter((paragraph) => paragraph.trim() !== reason)
@@ -75,13 +89,18 @@ function recordedBlocks(generated: string, behaviour: string) {
       text: issue ?? (tail ? 'See the tracker reference at the end of the description.' : ''),
     },
     ...headings.map((heading, index) => {
-      const key = normalize(heading.title)
+      const title = normalize(heading.title)
+      const key = SAME[title] ?? title
       const content = body.slice(heading.after, headings[index + 1]?.start).trim()
       return {
         key,
         heading: heading.title,
-        text: key === 'changes' ? [changes, content].filter(Boolean).join('\n\n') : content,
+        text:
+          title === 'changes' || title === normalize(FILES)
+            ? [changes, content].filter(Boolean).join('\n\n')
+            : content,
         ...(key === 'acceptance criteria' || key === 'person checks' ? { fallback: 'checks' } : {}),
+        ...(FALLBACK[key] ? { fallback: FALLBACK[key] } : {}),
         ...(key === 'policy decisions' ? { fallback: 'approvals' } : {}),
       }
     }),
