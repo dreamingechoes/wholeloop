@@ -1,6 +1,7 @@
 // What a recorded event says to a person who was not there. It repeats the record and adds nothing:
 // a field that an earlier version did not write is left out.
 import { tally } from '../discover/results.js'
+import { ciWords } from '../pr/status.js'
 import { choiceName } from '../run/choice.js'
 import type { Of } from '../run/interruption.js'
 import { isQuestion } from '../run/reply.js'
@@ -180,7 +181,20 @@ const TELL: Tell = {
     matters: true,
   }),
   'notes.retired': null,
-  'pr.observed': null,
+  'pr.observed': ({ observation }, before) => {
+    const seen = last(before, 'pr.observed')?.observation
+    const known = new Set(seen?.comments.map(({ id }) => id))
+    const comments = observation.comments.filter(({ id }) => !known.has(id)).length
+    const words = observation.state === 'OPEN' ? ciWords(observation) : undefined
+    const same = seen?.head === observation.head && words === ciWords(seen)
+    const told = [
+      ...(words && !same ? [words] : []),
+      ...(comments ? [amount(comments, 'new comment')] : []),
+    ]
+    return told.length
+      ? { text: `Pull request: ${told.join(', ')}`, matters: /failed/.test(words ?? '') }
+      : null
+  },
   'pr.followUp': ({ feedback }) => ({
     text: `Follow-up from the pull request: ${amount(feedback.checks.length, 'check')} and ${amount(feedback.comments.length, 'comment')}`,
     matters: true,

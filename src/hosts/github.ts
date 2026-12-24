@@ -8,11 +8,14 @@ import { remoteUrl } from '../shared/git.js'
 import { shellWord } from '../shared/shell.js'
 import { webUrl } from '../shared/web-url.js'
 import { githubPlan } from './github-plan.js'
+import { hostText } from './text.js'
 import {
   type ChangeSummary,
   type ChangeView,
   type CodeHost,
+  ciOf,
   commitId,
+  countingChecks,
   type Deployment,
   type DeploymentState,
   type HostCheck,
@@ -98,15 +101,6 @@ function readHostPull(root: string, env: NodeJS.ProcessEnv, target: string): Hos
   } catch {
     throw refused(`Could not read the pinned pull request ${target}.`)
   }
-}
-
-// Host output can contain masked or exposed tokens. Keep the failure evidence without obvious credentials.
-function hostText(text: string) {
-  return text
-    .replace(/(Bearer\s+|[?&](?:token|key)=)\S+/gi, '$1<hidden>')
-    .replace(/\b(?:gh[pousr]_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+)\b/g, '<hidden>')
-    .replace(/(https?:\/\/)[^/\s@]+:[^/\s@]+@/gi, '$1<hidden>@')
-    .replace(/((?:TOKEN|API_KEY|SECRET|PASSWORD)\s*=\s*)[^\s]+/gi, '$1<hidden>')
 }
 
 function comment(raw: RawComment, kind: HostComment['kind'], head: string): HostComment[] {
@@ -261,11 +255,13 @@ function observeHost(root: string, env: NodeJS.ProcessEnv, url: string): PrObser
   const required = checks(root, env, url, true)
   const key = (check: RawCheck) => `${check.workflow ?? ''}\0${check.name}`
   const requiredNames = new Set(required.map(key))
-  const combined = [...all.filter((check) => !requiredNames.has(key(check))), ...required]
+  const combined = [...all.filter((check) => !requiredNames.has(key(check))), ...required].map(
+    (check) => ({ ...check, required: requiredNames.has(key(check)) }),
+  )
+  const counting = new Set(countingChecks(combined))
   const observed: HostCheck[] = combined.map((check) => {
-    const mandatory = requiredNames.has(key(check))
     const output =
-      mandatory && ['fail', 'cancel'].includes(check.bucket)
+      counting.has(check) && ['fail', 'cancel'].includes(check.bucket)
         ? failureOutput(root, env, view, check)
         : undefined
     return {
@@ -273,7 +269,7 @@ function observeHost(root: string, env: NodeJS.ProcessEnv, url: string): PrObser
       workflow: check.workflow ?? '',
       state: check.state,
       bucket: check.bucket,
-      required: mandatory,
+      required: check.required,
       ...(check.link ? { link: check.link } : {}),
       ...(output ? { output: hostText(output) } : {}),
     }
@@ -286,16 +282,73 @@ function observeHost(root: string, env: NodeJS.ProcessEnv, url: string): PrObser
     url,
     head: view.headRefOid,
     state: view.state,
-    ci: observed.some(({ bucket }) => ['fail', 'cancel'].includes(bucket))
-      ? 'failed'
-      : observed.some(({ bucket }) => bucket === 'pending')
-        ? 'pending'
-        : observed.length
-          ? 'passed'
-          : 'none',
+    ci: ciOf(observed),
     checks: observed,
     comments,
     reviewDecision: view.reviewDecision ?? null,
+  }
+}
+
+function canWrite(root: string, env: NodeJS.ProcessEnv, account: string, pr: string): boolean {
+  const target = pullRequestRepo(pr)
+  // An app, such as example[bot], is not a collaborator, so there is nothing to ask.
+  if (!target || !/^[a-z\d](?:[a-z\d]|-(?=[a-z\d]))*$/i.test(account)) return false
+  try {
+    // A role in the organization does not say what the account can do in this repository.
+    const { permission } = JSON.parse(
+      gh(
+        root,
+        env,
+        [
+          'api',
+          `repos/${target.repo}/collaborators/${account}/permission`,
+          '--hostname',
+          target.hostname,
+        ],
+        30_000,
+      ),
+    ) as { permission?: string }
+    return permission === 'admin' || permission === 'write'
+  } catch (error) {
+    if (/HTTP 404/.test(String((error as { stderr?: unknown }).stderr ?? ''))) return false
+    throw refused(`Could not read whether ${account} can write to the repository.`)
+  }
+}
+
+const RUN_FAILED = new Set(['failure', 'timed_out', 'startup_failure'])
+function failedChecks(root: string, env: NodeJS.ProcessEnv, commit: string, pr: string): string[] {
+  const target = pullRequestRepo(pr)
+  if (!target || !commitId(commit)) return []
+  const pages = <T>(path: string) =>
+    JSON.parse(
+      gh(
+        root,
+        env,
+        [
+          'api',
+          `repos/${target.repo}/commits/${commit}/${path}`,
+          '--hostname',
+          target.hostname,
+          '--paginate',
+          '--slurp',
+        ],
+        30_000,
+      ),
+    ) as T[]
+  try {
+    return [
+      ...pages<CheckPage>('check-runs')
+        .flatMap((page) => page.check_runs)
+        .filter(({ conclusion }) => RUN_FAILED.has(conclusion ?? ''))
+        .map(({ name }) => name),
+      ...pages<StatusPage>('status')
+        .flatMap((page) => page.statuses)
+        .filter(({ state }) => state === 'failure' || state === 'error')
+        .map(({ context }) => context),
+    ]
+  } catch {
+    // Without the answer, the failure counts as one of the change, which is what it looks like.
+    return []
   }
 }
 
@@ -619,6 +672,8 @@ export function github(root: string, env: NodeJS.ProcessEnv): CodeHost {
     reviewPull: (target) => readHostPull(root, env, target),
     reviewComments: (pull) => hostComments(root, env, pull),
     observe: (url) => observeHost(root, env, url),
+    canWrite: (account, url) => canWrite(root, env, account, url),
+    failedChecks: (commit, url) => failedChecks(root, env, commit, url),
     plan: githubPlan(root, env),
   }
 }

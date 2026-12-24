@@ -88,6 +88,9 @@ wait
 }
 type Project = ReturnType<typeof project>
 
+/** A process that was killed can still be listed for a moment, until the system removes it. */
+const gone = (f: Project) => eventually(() => !f.started().some(alive), 2000)
+
 async function planned(f: Project, criterion = BY_TEST) {
   await f.wl('plan', 'start', SLUG, '--type', 'fix', 'Collapse spaces')
   writeFileSync(specPath(f.repo, SLUG), SPEC.replace(BY_TEST, criterion))
@@ -184,7 +187,7 @@ describe('an interruption', () => {
       const { child, ended } = await f.running(...args)
       child.kill('SIGINT')
       expect(await ended).toMatchObject({ code: null, signal: 'SIGINT' })
-      expect(f.started().filter(alive)).toEqual([])
+      await gone(f)
       expect(readdirSync(f.temporary)).toEqual([])
       expect(
         gitWorktrees(f.repo).filter(({ path }) => /wl-(sensitivity|setup)-/.test(path)),
@@ -201,7 +204,7 @@ describe('an interruption', () => {
     const { child, ended } = await f.running('check')
     child.kill(signal)
     expect(await ended).toMatchObject({ code: null, signal, output: '' })
-    expect(f.started().filter(alive)).toEqual([])
+    await gone(f)
   })
 
   it.concurrent('kills what does not leave, at once when it is repeated', async () => {
@@ -217,7 +220,7 @@ describe('an interruption', () => {
     child.kill('SIGINT')
     expect(await ended).toMatchObject({ signal: 'SIGINT' })
     expect(performance.now() - again).toBeLessThan(3000)
-    expect(f.started().filter(alive)).toEqual([])
+    await gone(f)
   })
 
   it.concurrent('reaches the check when the terminal is closed', async () => {
@@ -234,6 +237,6 @@ describe('an interruption', () => {
     await eventually(() => f.started().length)
     closing.abort()
     await terminal
-    await eventually(() => !f.started().some(alive))
+    await gone(f)
   })
 })

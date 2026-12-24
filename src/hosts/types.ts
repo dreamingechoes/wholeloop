@@ -100,8 +100,32 @@ export interface CodeHost {
   reviewPull(target: string): HostPull
   reviewComments(pull: HostPull): HostComment[]
   observe(url: string): PrObservation
+  /** Whether an account can write to the repository. Bots and unknown accounts cannot. */
+  canWrite(account: string, url: string): boolean
+  /** The names of the checks that failed on a commit, or none when the host has no answer. */
+  failedChecks(commit: string, url: string): string[]
   plan: PlanHost
 }
+
+export const ciOf = (checks: readonly HostCheck[]): PrObservation['ci'] => {
+  const has = (...buckets: string[]) => checks.some(({ bucket }) => buckets.includes(bucket))
+  return has('fail', 'cancel')
+    ? 'failed'
+    : has('pending')
+      ? 'pending'
+      : checks.length
+        ? 'passed'
+        : 'none'
+}
+
+/** A repository that requires no check would never have a red one, so there every check counts. */
+export function countingChecks<T extends Pick<HostCheck, 'required'>>(checks: readonly T[]): T[] {
+  const required = checks.filter((check) => check.required)
+  return required.length ? required : [...checks]
+}
+
+/** The state of the checks that count. */
+export const countedCi = (checks: readonly HostCheck[]) => ciOf(countingChecks(checks))
 
 export const commitId = (value: unknown): value is string =>
   typeof value === 'string' && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(value)

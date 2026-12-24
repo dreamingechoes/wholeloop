@@ -6,6 +6,7 @@ import type { Value } from '../contracts/schema.js'
 import { modelCosts, modelLine } from '../cost/models.js'
 import { decisionLine } from '../policy/decision.js'
 import { policySummary, projectCosts } from '../policy/policy.js'
+import { pullWords } from '../pr/status.js'
 import { endpoint } from '../run/command.js'
 import { interruptionLine, withInterruption } from '../run/interruption.js'
 import { reviewLines, reviewSummaryOf } from '../run/review.js'
@@ -62,6 +63,7 @@ export function factoryReportFor(
     ({ run, output, seconds }) => {
       if (!run.tracker) return []
       const stop = run.factoryStop ?? run.headless?.stop
+      const pull = pullWords(run)
       const { interrupted } = withInterruption(store, run).headless ?? {}
       return [
         {
@@ -71,6 +73,8 @@ export function factoryReportFor(
           ...(run.requeuedFrom ? { requeuedFrom: run.requeuedFrom } : {}),
           endpoint: endpoint(run),
           pullRequest: run.pr?.url ?? null,
+          ...(pull ? { pullStatus: pull } : {}),
+          ...(run.followUps ? { followUps: run.followUps } : {}),
           decisions: run.policyDecisions ?? [],
           ...(stop ? { stop } : {}),
           ...(interrupted ? { interrupted } : {}),
@@ -126,7 +130,9 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
         ...(item.interrupted
           ? [`  Interrupted: ${interruptionLine(item.interrupted, item.slug)}.`]
           : []),
-        ...(item.pullRequest ? [`  Pull request: ${item.pullRequest}`] : []),
+        ...(item.pullRequest
+          ? [`  Pull request: ${item.pullRequest}${item.pullStatus ? ` (${item.pullStatus})` : ''}`]
+          : []),
         ...item.decisions.map(
           (record) =>
             `  ${decisionLine(record)}${record.replaced ? ` Replaced by the person: ${record.replaced}` : ''}`,

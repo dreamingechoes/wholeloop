@@ -4,7 +4,7 @@ import type { escalation, escalationKind } from '../contracts/factory.js'
 import type { headlessStop } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { isQuestion } from '../run/reply.js'
-import type { RunEvent } from '../state/events.js'
+import { type RunEvent, unattended } from '../state/events.js'
 import type { FactoryState } from '../state/factory.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
@@ -55,7 +55,7 @@ export function standing(run: Pick<RunState, 'id' | 'slug'>, events: RunEvent[])
     if (ending) leave(event.at, ending)
     // Recorded work after the stop is the person's own, so they need no reminder of it. A pending
     // answer is judged first, because it may no longer fit.
-    else if (state.stop && !state.answer && !/^(?:headless|factory)\./.test(event.type)) {
+    else if (state.stop && !state.answer && !unattended(event.type)) {
       close(event.at, 'continued by the person')
       state.told = true
     }

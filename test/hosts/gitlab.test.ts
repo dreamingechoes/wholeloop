@@ -89,10 +89,8 @@ it('plans, drafts from a template, edits, marks ready, rehearses, releases and l
     'Success checks not rehearsed',
   )
   const status = await invoke('pr', SLUG, '--status')
-  expect(status.code).toBe(3)
-  expect(status.err.split('\n')[0]).toBe(
-    'Reviewing a hosted merge request with CI and comments needs GitHub for now.',
-  )
+  expect(status.code, status.err).toBe(0)
+  expect(status.out).toMatch(/: OPEN, CI none\.$/)
   const head = git(build.repo, 'git', ['rev-parse', 'HEAD'])
   git(build.repo, 'git', ['push', 'origin', 'HEAD:main'])
   writeFileSync(
@@ -127,6 +125,96 @@ it('plans, drafts from a template, edits, marks ready, rehearses, releases and l
   ).toHaveLength(2)
   expect(f.calls().some(({ args }) => args[1] === `${endpoint}merge_requests/7`)).toBe(true)
   expect(existsSync(build.gh.log)).toBe(false)
+})
+
+it('reads the pipeline and the notes of a merge request, and who can write', async () => {
+  const f = fixture()
+  const answers = join(f.bin, 'answers.json')
+  const build = await committedBuild({ host: { ...f, env: { ...f.env, GLAB_OBSERVED: answers } } })
+  expect(await run(['pr', SLUG], build.io())).toBe(0)
+  const head = git(build.repo, 'git', ['rev-parse', 'HEAD'])
+  const note = (id: number, username: string, rest: object = {}) => ({
+    id,
+    type: 'DiffNote',
+    body: 'Name this constant.',
+    system: false,
+    resolved: false,
+    author: { username },
+    created_at: new Date(Date.now() + 60_000).toISOString(),
+    position: { new_path: 'titles.js', new_line: 1 },
+    ...rest,
+  })
+  const job = (name: string, status: string, rest: object = {}) => ({
+    id: name.length,
+    name,
+    stage: 'test',
+    status,
+    web_url: `https://gitlab.invalid/group/subgroup/fixture/-/jobs/${name.length}`,
+    ...rest,
+  })
+  const read = async (answer: object) => {
+    writeFileSync(answers, JSON.stringify(answer))
+    const io = build.io()
+    expect(await run(['pr', SLUG, '--status', '--json'], io), io.stderr.join('\n')).toBe(0)
+    return JSON.parse(io.stdout.join('')).observation
+  }
+  const members = [
+    { username: 'reviewer', access_level: 30, state: 'active' },
+    { username: 'visitor', access_level: 20, state: 'active' },
+    { username: 'visitor-lead', access_level: 40, state: 'active' },
+  ]
+  const seen = await read({
+    pipeline: { id: 19, sha: head },
+    jobs: [
+      job('linux', 'failed'),
+      job('lint', 'success'),
+      job('preview', 'failed', { allow_failure: true }),
+      job('deploy', 'manual', { allow_failure: true }),
+    ],
+    trace: 'Error: expected 2 titles, got 3',
+    notes: [
+      note(1, 'reviewer'),
+      note(2, 'visitor'),
+      note(3, 'reviewer', { resolved: true }),
+      note(4, 'reviewer', { system: true }),
+      note(5, 'reviewer', { type: null, position: undefined, body: 'Please rename it.' }),
+    ],
+    members,
+  })
+  expect(seen).toMatchObject({ url, head, state: 'OPEN', ci: 'failed' })
+  expect(seen.checks).toEqual([
+    expect.objectContaining({
+      name: 'linux',
+      workflow: 'test',
+      bucket: 'fail',
+      required: true,
+      output: 'Error: expected 2 titles, got 3',
+    }),
+    expect.objectContaining({ name: 'lint', bucket: 'pass', required: true }),
+    expect.objectContaining({ name: 'preview', bucket: 'fail', required: false }),
+    expect.objectContaining({ name: 'deploy', bucket: 'skipping', required: false }),
+  ])
+  expect(seen.comments).toEqual([
+    expect.objectContaining({
+      id: 'inline:1',
+      author: 'reviewer',
+      path: 'titles.js',
+      line: 1,
+      requested: true,
+      writes: true,
+    }),
+    // Another member has a name that starts the same.
+    expect.objectContaining({ id: 'inline:2', author: 'visitor', writes: false }),
+    expect.objectContaining({ id: 'comment:5', kind: 'comment', writes: true }),
+  ])
+  expect(seen.comments[2].path).toBeUndefined()
+  // A pipeline of an earlier commit says nothing of this one. One that ran the merged result does.
+  const jobs = [job('linux', 'running')]
+  const pipeline = { id: 19, sha: 'c'.repeat(40) }
+  expect(await read({ pipeline, jobs })).toMatchObject({ ci: 'none', checks: [] })
+  expect(await read({ pipeline, jobs, parents: ['d'.repeat(40), head] })).toMatchObject({
+    ci: 'pending',
+  })
 })
 
 it('prints the GitLab draft cleanup and refuses a hosted review before contacting the host', async () => {

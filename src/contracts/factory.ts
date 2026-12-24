@@ -92,6 +92,9 @@ export const factoryReport = object({
       requeuedFrom: optional(runLink),
       endpoint: string,
       pullRequest: nullable(string),
+      /** What the code host last said of it, and the follow-up it is on. */
+      pullStatus: optional(string),
+      followUps: optional(number),
       decisions: array(policyRecord),
       stop: optional(headlessStop),
       interrupted: optional(headlessInterruption),

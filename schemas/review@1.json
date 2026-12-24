@@ -83,6 +83,9 @@
               },
               "requested": {
                 "type": "boolean"
+              },
+              "writes": {
+                "type": "boolean"
               }
             },
             "required": ["id", "kind", "author", "body", "at"],

@@ -38,7 +38,7 @@ import {
 import { errorReport, knownError, productError, repairOrigin } from './product-errors.js'
 import { publication, publicationDestination } from './publication.js'
 import { briefCheck, briefResults, checkCost, checkResultFields } from './research.js'
-import { hostFeedback, modelReview, prObservation, reviewSession } from './review.js'
+import { hostComment, hostFeedback, modelReview, prObservation, reviewSession } from './review.js'
 import { releaseLaunch, rollout } from './rollout.js'
 import { preparation, repositoryRule, ruleConflict, skillHandoff, unreadRule } from './rules.js'
 import {
@@ -986,6 +986,9 @@ export const outputSchemas = {
         review: optional(reviewEvidence),
         prObservation: optional(prObservation),
         hostFeedback: optional(hostFeedback),
+        followUps: optional(number),
+        waitingComments: optional(array(hostComment)),
+        toldComments: optional(array(string)),
         modelReviews: optional(array(modelReview)),
         integrated: optional(object({ branch: string, commit: string })),
         ready: optional(literal(true)),

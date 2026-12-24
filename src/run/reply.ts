@@ -4,7 +4,7 @@ import { workingTree } from '../build/tree.js'
 import { CliError } from '../cli/errors.js'
 import type { headlessStop } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
-import type { RunEvent } from '../state/events.js'
+import { type RunEvent, unattended } from '../state/events.js'
 import { checkedTree, type RunState } from '../state/project.js'
 import type { Choice } from './choice.js'
 
@@ -25,10 +25,15 @@ export const isQuestion = (stop: Pick<Stop, 'reason' | 'step' | 'message'>) =>
   stop.message !== SPEC_DECISION &&
   stop.message !== RESULT_DECISION
 
+const sinceStop = (events: readonly RunEvent[]) =>
+  events.slice(events.map(({ type }) => type).lastIndexOf('headless.stopped') + 1)
+
 export const workSinceStop = (events: readonly RunEvent[]) =>
-  events
-    .slice(events.map(({ type }) => type).lastIndexOf('headless.stopped') + 1)
-    .some(({ type }) => !type.startsWith('headless.') && !type.startsWith('factory.'))
+  sinceStop(events).some(({ type }) => !unattended(type))
+
+/** The code host said something new, which can answer what the run stopped at. */
+export const heardSinceStop = (events: readonly RunEvent[]) =>
+  sinceStop(events).some(({ type }) => type === 'pr.observed')
 
 /** A ready decision approves one committed tree instead of answering a client's session. */
 export const readyDecision = (stop: Stop | undefined) =>

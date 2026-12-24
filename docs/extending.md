@@ -27,7 +27,9 @@ Follow its code in this order:
 
 The [CodeHost interface](../src/hosts/types.ts) describes the exchanges the loop needs:
 repository and issue reads, change request creation and updates, merge state, commit checks,
-preview deployments, comments and hosted review. The [GitHub implementation](../src/hosts/github.ts)
+preview deployments, comments and hosted review. A host also says which accounts can write to the
+repository and which checks failed on a commit, because the factory needs both before it goes back
+to a [draft](autonomy.md#get-a-draft-to-green). The [GitHub implementation](../src/hosts/github.ts)
 and [GitLab implementation](../src/hosts/gitlab.ts) translate the host-specific CLI and API
 responses into those common contracts. The CLI's own sign-in provides credentials.
 

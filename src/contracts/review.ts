@@ -1,5 +1,15 @@
 // Host observations and local reviews are evidence tied to a particular commit.
-import { array, boolean, nullable, number, object, oneOf, optional, string } from './schema.js'
+import {
+  array,
+  boolean,
+  literal,
+  nullable,
+  number,
+  object,
+  oneOf,
+  optional,
+  string,
+} from './schema.js'
 import { strings } from './shared.js'
 
 export const hostComment = object({
@@ -12,6 +22,8 @@ export const hostComment = object({
   path: optional(string),
   line: optional(number),
   requested: optional(boolean),
+  /** Whether the author can write to the repository, as the host says. */
+  writes: optional(boolean),
 })
 export const hostCheck = object({
   name: string,
@@ -21,6 +33,8 @@ export const hostCheck = object({
   required: boolean,
   link: optional(string),
   output: optional(string),
+  /** It also fails on the commit that the change started from. */
+  failsOnBase: optional(literal(true)),
 })
 export const prObservation = object({
   url: string,
@@ -35,6 +49,8 @@ export const hostFeedback = object({
   head: string,
   checks: array(hostCheck),
   comments: array(hostComment),
+  /** Comments of accounts that cannot write, which no follow-up addresses and the person reads. */
+  waiting: optional(array(hostComment)),
 })
 export const reviewFinding = object({ file: string, line: number, note: string })
 export const reviewSession = object({

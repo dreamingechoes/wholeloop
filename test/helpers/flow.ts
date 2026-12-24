@@ -70,6 +70,7 @@ const args = process.argv.slice(2)
 fs.appendFileSync(file('gh.log'), JSON.stringify(args) + '\\n')
 if (args[0] === 'auth') process.exit(process.env.FAKE_GH_AUTH === 'fail' ? 1 : 0)
 if (args[0] === 'api' && (args[1].includes('/pulls/') || args[1].includes('/issues/')) && (args[1].endsWith('/comments') || args[1].endsWith('/reviews'))) { console.log('[[]]'); process.exit(0) }
+if (args[0] === 'api' && args[1].endsWith('/permission')) { console.log('{"permission":"read"}'); process.exit(0) }
 if (args[0] === 'pr' && args[1] === 'checks') { console.log('[]'); process.exit(0) }
 if (args[0] === 'api' && args[1].includes('/deployments')) {
   const file = process.env.FAKE_GH_PREVIEW

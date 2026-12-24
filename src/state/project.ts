@@ -8,7 +8,7 @@ import type { policyRecord, reviewEvidence, trackerItem } from '../contracts/pol
 import type { knownError, repairOrigin } from '../contracts/product-errors.js'
 import type { publication } from '../contracts/publication.js'
 import type { checkCost } from '../contracts/research.js'
-import type { hostFeedback, modelReview, prObservation } from '../contracts/review.js'
+import type { hostComment, hostFeedback, modelReview, prObservation } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
 import { type BriefCheck, carried, ended, started, withResult } from '../discover/results.js'
 import type { FlagRemoval } from '../learn/follow-up.js'
@@ -75,6 +75,12 @@ export interface RunState {
   review?: Value<typeof reviewEvidence>
   prObservation?: Value<typeof prObservation>
   hostFeedback?: Value<typeof hostFeedback>
+  /** How many times the code host sent the work back (#510). */
+  followUps?: number
+  /** Comments that a follow-up left for the person, until they are told. */
+  waitingComments?: Value<typeof hostComment>[]
+  /** The ids of the comments that the person was told about. */
+  toldComments?: string[]
   modelReviews?: Value<typeof modelReview>[]
   integrated?: { branch: string; commit: string }
   ready?: true
@@ -247,6 +253,12 @@ function closeFollowUp(state: RunState) {
   if (review?.followUp === 'open') review.followUp = 'done'
 }
 
+function tellComments(state: RunState, ids: string[] | undefined) {
+  if (!ids?.length) return
+  state.toldComments = [...new Set([...(state.toldComments ?? []), ...ids])]
+  delete state.waitingComments
+}
+
 export function projectRun(events: readonly RunEvent[]): RunState | null {
   const first = events[0]
   if (
@@ -324,6 +336,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     switch (event.type) {
       case 'factory.stopped':
         state.factoryStop = event.stop
+        tellComments(state, event.stop.comments)
         break
       case 'factory.worktree':
         state.planningWorktree = event.path
@@ -369,6 +382,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         }
         break
       case 'headless.stopped': {
+        tellComments(state, event.stop.comments)
         if (state.headless) {
           state.headless.stop = event.stop
           delete state.headless.current
@@ -603,6 +617,8 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         break
       case 'pr.followUp':
         state.hostFeedback = event.feedback
+        state.followUps = (state.followUps ?? 0) + 1
+        if (event.feedback.waiting) state.waitingComments = event.feedback.waiting
         break
       case 'build.committed':
         delete state.hostFeedback
@@ -618,7 +634,9 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.merging = null
         state.why = event.why ?? state.why
         // A reworded commit keeps the build in review if a pull request is already open.
-        if (!event.reworded) state.phase = 'committed'
+        // A follow-up can end without a change, and then its pull request is still the same one.
+        if (!event.reworded)
+          state.phase = state.pr?.head === event.commit ? 'in review' : 'committed'
         break
       case 'build.updating':
         state.merging = { base: event.base, conflicts: event.conflicts }

@@ -471,7 +471,7 @@ if (mode === 'refusal') {
   const rework = reviewed || prompt.includes('Address the recorded review finding:')
   const host = prompt.includes('Address the recorded host feedback')
   const brief = host ? readFileSync(join('.wholeloop', 'work', slug, 'feedback.md'), 'utf8') : ''
-  const repairBlank = brief.includes('Required check: blank title')
+  const repairBlank = /^## (?:Required check|Check): blank title$/m.test(brief)
   const existingBlank = readFileSync('titles.js', 'utf8').includes('Untitled')
   writeFileSync(
     'titles.js',

@@ -22,6 +22,7 @@ const MEASURES: ReadonlySet<RunEvent['type']> = new Set([
   'metric.tool-defined',
   'metric.read',
   'metric.tool-read',
+  'pr.observed',
 ])
 
 const DECISIONS = [

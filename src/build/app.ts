@@ -57,6 +57,8 @@ export async function startApp(
   const port = await freePort()
   const url = `http://127.0.0.1:${port}`
   if (interrupted()) return { reason: 'wl was interrupted', output: '' }
+  // Before the start: a signal that arrives between the two would end wl and leave the app.
+  const ended = endWithWl({ end: () => void stop(), kill: () => signalGroup('SIGKILL') })
   const child = spawn('sh', ['-c', settings.start], {
     cwd: options.cwd,
     env: { ...options.env, PORT: String(port), HOST: '127.0.0.1', WHOLELOOP_APP_URL: url },
@@ -102,7 +104,6 @@ export async function startApp(
       child.stderr.destroy()
       ended()
     })())
-  const ended = endWithWl({ end: () => void stop(), kill: () => signalGroup('SIGKILL') })
   const output = () => Buffer.concat(chunks).toString('utf8')
   const failed = async (reason: string): Promise<AppStart> => {
     await stop()

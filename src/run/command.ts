@@ -30,7 +30,7 @@ import {
   usageFor,
 } from '../policy/policy.js'
 import { prCommand } from '../pr/command.js'
-import { feedbackFor, readPrStatus, unplacedFeedback } from '../pr/status.js'
+import { feedbackFor, forCurrentHead, readPrStatus, strangersNote } from '../pr/status.js'
 import { unownedLock } from '../state/factory.js'
 import { storeRoot } from '../state/location.js'
 import { checkedTree, projectRun, type RunState } from '../state/project.js'
@@ -57,9 +57,11 @@ import { type HeadlessStep, isOwnTerminal, ownTerminal, type RunStep } from './g
 import { answerInUse, openAttempt } from './interruption.js'
 import { limitDetails } from './limit.js'
 import { publish } from './publish.js'
+import { pullRequestStop, waitingStop } from './pull-request.js'
 import { settleRun } from './recovery.js'
 import {
   AnswerRefused,
+  heardSinceStop,
   isQuestion,
   RESULT_DECISION,
   RunBusy,
@@ -96,28 +98,33 @@ function needsPerson(slug: string, step: HeadlessStep, message: string, next?: s
   return stop('person', message, next ?? `wl run ${slug} --reply "<answer>"`, step)
 }
 
-function needsRework(run: RunState) {
+/** The person or another reviewer left findings on the committed tree. */
+const reviewOpen = (run: RunState) =>
+  Boolean(run.review?.findings.length && run.review.tree === run.committedTree)
+
+function needsRework(run: RunState, person: boolean) {
   return Boolean(
     !run.merge &&
       !run.integrated &&
       run.phase !== 'building' &&
       run.phase !== 'blocked' &&
       run.commit &&
-      ((run.review?.findings.length && run.review.tree === run.committedTree) || feedbackFor(run)),
+      (reviewOpen(run) || feedbackFor(run, person)),
   )
 }
 
-function building(run: RunState) {
-  return !run.commit || run.phase === 'building' || run.phase === 'blocked' || needsRework(run)
-}
+const unbuilt = (run: RunState) =>
+  !run.commit || run.phase === 'building' || run.phase === 'blocked'
+const building = (run: RunState, person: boolean) => unbuilt(run) || needsRework(run, person)
 
 /** The steps of a run that will still need a model to reach the policy's endpoint. */
 export function modelSteps(
   run: RunState | null,
   until: Policy['until'],
   reviewing = false,
+  person = false,
 ): ModelStep[] {
-  const builds = until !== 'planned' && (!run || building(run))
+  const builds = until !== 'planned' && (!run || building(run, person))
   // A committed build that still has to be reviewed can come back for a follow-up.
   const reviews =
     reviewing && until !== 'planned' && (builds || (run && pendingReview(run, true) !== null))
@@ -130,7 +137,8 @@ export function modelSteps(
 
 export function endpoint(run: RunState): Policy['until'] | 'none' {
   if (run.integrated) return 'integrated'
-  if (building(run)) return run.specHash ? 'planned' : 'none'
+  // What the host asks for later does not take back the pull request that is there.
+  if (unbuilt(run) || (reviewOpen(run) && !run.merge)) return run.specHash ? 'planned' : 'none'
   if (run.pr?.head && run.pr.head !== run.commit) return 'built'
   if (run.ready) return 'ready'
   if (run.pr) return 'draft'
@@ -148,62 +156,18 @@ function nextStep(
   reviewing = false,
 ): RunStep | Stop {
   const { run, store, work, root } = context
-  if (run.pr && run.pr.head === run.commit && run.prObservation && !run.merge && !run.integrated) {
-    if (run.prObservation.head !== run.commit)
-      return needsPerson(
-        run.slug,
-        'pull request',
-        `The host reports a different head ${run.prObservation.head}.`,
-        `Review ${run.pr.url} before resuming.`,
-      )
-    if (run.prObservation.state !== 'OPEN')
-      return needsPerson(
-        run.slug,
-        'pull request',
-        `The host reports the pull request is ${run.prObservation.state}.`,
-        `Record the result with wl release ${run.slug}.`,
-      )
-    const comment = unplacedFeedback(run)
-    if (comment)
-      return needsPerson(
-        run.slug,
-        'pull request',
-        `Review comment ${comment.id} from ${comment.author} needs the person: "${comment.body}"`,
-        `Read and answer the comment at ${comment.url ?? run.pr.url}, then review the next change.`,
-      )
-    const cancelled = run.prObservation.checks.find(
-      (check) => check.required && check.bucket === 'cancel',
-    )
-    if (cancelled)
-      return needsPerson(
-        run.slug,
-        'pull request',
-        `Required check ${cancelled.name} was cancelled.`,
-        `Inspect ${cancelled.link ?? run.pr.url} before resuming.`,
-      )
-    const missing = run.prObservation.checks.find(
-      (check) => check.required && check.bucket === 'fail' && !check.output,
-    )
-    if (missing)
-      return needsPerson(
-        run.slug,
-        'pull request',
-        `Required check ${missing.name} failed, but the code host returned no failure output.`,
-        `Inspect ${missing.link ?? run.pr.url} before resuming.`,
-      )
-    if (feedbackFor(run) && !person && !grant.points.includes('result'))
-      return needsPerson(
-        run.slug,
-        'pull request',
-        'The host reported a failed required check or review finding. A follow-up needs authorization.',
-        `Run wl run ${run.slug} from your terminal, or grant the result point.`,
-      )
-  }
+  const asked = pullRequestStop(run, readRun(store, run.id), grant, person)
+  if (asked) return asked
   if (reviewing && grant.until !== 'planned') {
     const pending = pendingReview(run, run.history.length < grant.attempts)
     if (pending) return pending === 'review' ? 'review' : 'build'
   }
-  if (!needsRework(run) && endpoints.indexOf(endpoint(run)) >= endpoints.indexOf(grant.until))
+  const rework = needsRework(run, person)
+  if (!person && !rework && forCurrentHead(run)) {
+    const waiting = waitingStop(run)
+    if (waiting) return waiting
+  }
+  if (!rework && endpoints.indexOf(endpoint(run)) >= endpoints.indexOf(grant.until))
     return stop('endpoint', `Reached ${grant.until}.`, 'Review the recorded work.')
   if (!run.specHash) {
     const checked = readRun(store, run.id)
@@ -222,21 +186,21 @@ function nextStep(
       return needsPerson(run.slug, 'plan', SPEC_DECISION)
     return 'plan'
   }
-  if (building(run)) {
+  if (building(run, person)) {
     if (
       run.phase === 'blocked' ||
-      (run.history.length >= grant.attempts && (needsRework(run) || !run.lastCheck?.passed))
+      (run.history.length >= grant.attempts && (rework || !run.lastCheck?.passed))
     )
       return stop(
         'limit',
         `The build reached its ${run.history.length >= grant.attempts ? grant.attempts : (run.limit ?? grant.attempts)} attempts.`,
-        needsRework(run)
+        rework
           ? 'Review the remaining authorization with wl policy show.'
           : `Review the failed checks with wl build finish ${run.slug}.`,
       )
     if (
       !reply &&
-      !needsRework(run) &&
+      !rework &&
       (run.approvals === 'spec-and-result' ||
         approvalRestriction(root, env, 'result') ||
         (work !== root && approvalRestriction(work, env, 'result'))) &&
@@ -281,6 +245,25 @@ function nextStep(
       ...(run.committedTree ? { fingerprint: run.committedTree } : {}),
     }
   return 'pull request'
+}
+
+/**
+ * What a published pull request asks of a policy, with nobody typing: a follow-up, the person, or
+ * nothing (null).
+ */
+export function pullRequestNext(
+  context: RunContext,
+  grant: Policy,
+  env: NodeJS.ProcessEnv,
+): 'follow-up' | Stop | null {
+  const { run, store } = context
+  if (endpoints.indexOf(grant.until) < endpoints.indexOf('draft')) return null
+  const asked =
+    pullRequestStop(run, readRun(store, run.id), grant, false) ??
+    (feedbackFor(run, false) ? null : waitingStop(run))
+  if (asked || !feedbackFor(run, false)) return asked
+  const next = nextStep(context, grant, false, env)
+  return typeof next === 'string' ? 'follow-up' : next
 }
 
 interface Options {
@@ -356,6 +339,7 @@ async function control(
   const reviewing = reviewsOn(root, store)
   if (
     (endpoints.indexOf(endpoint(run)) < endpoints.indexOf(grant.until) ||
+      needsRework(run, Boolean(given.person)) ||
       (reviewing && grant.until !== 'planned' && pendingReview(run, false))) &&
     (!worktreesOn(readConfig(root)) || (run.branch && initial.work === root))
   )
@@ -441,14 +425,22 @@ async function control(
     !options.reply &&
     priorStop?.reason === 'person' &&
     !workSinceStop(events) &&
+    !heardSinceStop(events) &&
     !inspectionError &&
-    !((options.person || grant.points.includes('result')) && feedbackFor(run))
+    !(
+      (options.person || grant.points.includes('result')) &&
+      feedbackFor(run, Boolean(options.person))
+    )
   )
     return format(initial, priorStop)
-  const needed = neededChoices(modelSteps(run, grant.until, reviewing), steps, {
-    escalate: escalate && !run.headless?.movedUp,
-    ...(run.specHash ? { level: buildLevel(run) } : {}),
-  })
+  const needed = neededChoices(
+    modelSteps(run, grant.until, reviewing, Boolean(options.person)),
+    steps,
+    {
+      escalate: escalate && !run.headless?.movedUp,
+      ...(run.specHash ? { level: buildLevel(run) } : {}),
+    },
+  )
   requireClients(needed, io.env, USAGE)
   const unlock = recovered?.unlock ?? holdRun(store, root, run.id)
   const record = (event: Parameters<typeof appendEvent>[3]) =>
@@ -562,11 +554,11 @@ async function control(
       if (
         next === 'build' &&
         (!context.run.branch ||
-          ((needsRework(context.run) || context.run.phase === 'committed') &&
+          ((needsRework(context.run, Boolean(options.person)) ||
+            context.run.phase === 'committed') &&
             context.run.phase !== 'building'))
       ) {
         const reopening = Boolean(context.run.commit)
-        const feedback = feedbackFor(context.run)
         if (reopening) session = undefined
         try {
           removePlanWorktree(context)
@@ -584,12 +576,23 @@ async function control(
             ],
             { ...io, out() {}, err() {} },
           )
-          if (feedback) record({ type: 'pr.followUp', feedback })
           context = lookup()
         } catch (error) {
           if (!(error instanceof CliError)) throw error
           return finish(stop('refused', error.message, error.next, step))
         }
+      }
+      // Apart from the start of the build, because the controller can die between the two.
+      const feedback =
+        next === 'build' && !context.run.hostFeedback
+          ? feedbackFor(context.run, Boolean(options.person))
+          : undefined
+      if (feedback) {
+        record({ type: 'pr.followUp', feedback })
+        context = lookup()
+        // Said before the work starts, so the person can still stop it.
+        const unknown = strangersNote(feedback)
+        if (unknown) io.err(unknown)
       }
       const move =
         next === 'build' && !reply
@@ -873,7 +876,7 @@ const asked = (store: string, run: RunState | null) =>
 const waits = (store: string, run: RunState | null, until: Policy['until']) =>
   asked(store, run) ||
   (run !== null &&
-    !needsRework(run) &&
+    !needsRework(run, true) &&
     endpoints.indexOf(endpoint(run)) >= endpoints.indexOf(until))
 
 async function initiativeSlug(

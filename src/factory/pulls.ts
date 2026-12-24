@@ -1,0 +1,62 @@
+// The factory answers for the pull requests that it opened (#510). Each pass reads what the code
+// host says of them, once. It never waits for a check: the next pass reads it again.
+import { loadRun } from '../build/context.js'
+import { type Policy, policyForRun } from '../policy/policy.js'
+import { readPrStatus } from '../pr/status.js'
+import { pullRequestNext } from '../run/command.js'
+import type { RunEvent } from '../state/events.js'
+import type { RunState } from '../state/project.js'
+import { appendEvent, readRun } from '../state/store.js'
+import { openRuns, standing } from './escalation.js'
+import { cause, type Factory } from './work.js'
+
+/** Published as it was committed, and open when the host was last asked. */
+const published = (run: RunState) =>
+  run.phase === 'in review' &&
+  run.pr?.head === run.commit &&
+  (!run.prObservation ||
+    run.prObservation.url !== run.pr?.url ||
+    run.prObservation.state === 'OPEN')
+
+/** A controller already worked from this answer of the host and stopped. */
+function tried(events: readonly RunEvent[]) {
+  const last = (type: RunEvent['type']) => events.map((event) => event.type).lastIndexOf(type)
+  return last('headless.started') > last('pr.observed')
+}
+
+export interface Pulls {
+  /** Runs to carry on, oldest first. */
+  due: RunState[]
+  /** Runs that were left waiting for the person. */
+  parked: RunState[]
+}
+
+export function lookAtPulls(
+  { root, store, io, usage, notes }: Pick<Factory, 'root' | 'store' | 'io' | 'usage' | 'notes'>,
+  grant: Policy,
+  busy: ReadonlySet<string> = new Set(),
+): Pulls {
+  const found: Pulls = { due: [], parked: [] }
+  for (const seen of openRuns(store, root).filter(published).reverse()) {
+    if (busy.has(seen.slug)) continue
+    const before = standing(seen, readRun(store, seen.id))
+    if (before.running || before.answer) continue
+    try {
+      readPrStatus(loadRun(io, seen.slug, usage), io)
+      const context = loadRun(io, seen.slug, usage)
+      const { run } = context
+      if (run.prObservation?.state !== 'OPEN') continue
+      const next = pullRequestNext(context, policyForRun(grant, run), io.env)
+      if (next === 'follow-up') {
+        if (!tried(readRun(store, run.id))) found.due.push(run)
+      } else if (next && next.message !== before.stop?.message) {
+        appendEvent(store, run.id, root, { type: 'factory.stopped', stop: next })
+        found.parked.push(run)
+      }
+    } catch (error) {
+      // One pull request that cannot be read must not keep the others, or the queue, from going on.
+      notes.push(`${seen.slug}: ${cause(error)} The next pass tries again.`)
+    }
+  }
+  return found
+}

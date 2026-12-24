@@ -93,10 +93,11 @@ step you answered has not changed. A turn that had finished its step is not repe
 counts towards the limits, and the report shows what was refused.
 
 The grant and show reports name repository approval rules that narrow a grant, and the practical endpoint. Repository settings take precedence over personal settings. A ready endpoint requires a clear recorded review. If a checked draft has an open `wl policy review <slug> --finding "<finding>"`, resume with `wl run <slug>` to rework the same branch within the remaining policy attempts.
-`wl pr <slug> --status` reads required CI and review comments from the published head. A run
-can rework a failed required check or placed review finding from the person’s terminal or
-under a policy covering the result point. The same attempt limit covers the original build and
-all follow-ups. Questions and comments without a safe file location stop for the person.
+`wl pr <slug> --status` reads CI and the review comments of the published head. A run can rework
+a failed check or a placed review finding from the person’s terminal or under a policy covering
+the result point. The same attempt limit covers the original build and all follow-ups. Questions
+and comments without a safe file location stop for the person. The factory does this on its own,
+as [Get a draft to green](#get-a-draft-to-green) explains.
 
 Answer a stopped plan or build from your own terminal with `wl run <slug> --reply "<answer>"`.
 The reply resumes the native session and is checked against the spec or checked
@@ -340,6 +341,46 @@ replaces it, together with the runs it left in the middle of a step.
 A spent daily allowance does not end the watch. It waits for the next UTC day, when the
 allowance is counted from zero, and `wl status` says when that is. The limits for each run stay
 the same.
+
+### Get a draft to green
+
+A draft is not the end of an item. At each pass, `wl factory` and `wl factory --watch` read the open
+pull requests that the factory opened, before they take anything new:
+
+| What the code host says | What the pass does |
+| --- | --- |
+| Some check is still running | Nothing. The next pass reads it again |
+| All green, and nothing was asked | Nothing. A comment can still come later |
+| A check failed, or a change was asked for in a line of a file | One follow-up on the same branch, which updates the pull request |
+| A check was cancelled, or failed without any output | Leaves it to you |
+| A check that failed also fails on the base commit | Leaves it to you, because the change did not break it |
+| The same check fails with the same output after a follow-up | Leaves it to you |
+| A comment asks something, or names no line of a file | Leaves it to you |
+| It is merged or closed | Nothing. `wl release <slug>` records it |
+| It cannot be read | Says so in the report. The next pass tries again |
+
+`wl` never waits for a check inside a pass, and it never runs a failed check again. Between two
+passes nothing is asked of the host, so `wl status`, `wl log` and the report repeat what the last pass
+read, with the number of the follow-up.
+
+A follow-up is an attempt of the same build. It counts for `--attempts`, spends from the allowances of
+the run and of the day, and needs the result point in the policy:
+
+```sh
+wl policy grant --points spec,result --until draft --attempts 3
+```
+
+**Which checks count.** The ones that the repository requires. When it requires none, as in many
+private repositories, all of them count. This is the same for `wl run`.
+
+**Whose words count.** With nobody there, only a comment of an account that can write to the
+repository starts a follow-up. The host says which ones can: write or admin permission on GitHub, the
+Developer role or a higher one on GitLab. Any other comment, also one of an app, waits for you, and you
+are told once. `wl run <slug>` from your terminal answers every comment, because you decided to run it,
+and it says which accounts cannot write.
+
+The text of a comment or of a log reaches the model quoted, as evidence of what is wrong. It cannot
+change the approved spec, the paths that the policy allows or the policy.
 
 ### After a crash
 

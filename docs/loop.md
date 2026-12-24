@@ -1015,7 +1015,8 @@ new comments. Record each finding with `wl review finding <id> --file <path> --l
 
 For a wholeloop draft, `wl pr <slug> --status` records the code host's checks and comments since
 the last build, tied to the published head. `wl run <slug>` can start a follow-up on the same
-branch for a failed required check or requested change; the check output and placed comments
+branch for a failed check or requested change. Only the required checks count, or all of them when
+the repository requires none; the check output and placed comments
 are the brief. The original build and its follow-ups share the policy attempt limit. Follow-up
 commits list the review comment identifiers. A question, a comment without a file and line or
 a changed remote head stops for the person. Posting replies, resolving comments, requesting
