@@ -520,6 +520,26 @@ if (mode === 'refusal') {
   if (denied.status !== 3) throw new Error('Expected the out-of-step call to be refused.')
   const retry = spawnSync('wl', ['plan', 'check', slug], { env, encoding: 'utf8' })
   if (retry.status !== 3) throw new Error('The caller retried after refusal.')
+} else if (
+  step === 'plan' &&
+  prompt.includes('The spec was approved and its build began') &&
+  !prompt.includes('Reviewers read the spec')
+) {
+  const spec = join('.wholeloop', 'work', slug, 'spec.md')
+  const brief = readFileSync(join(spec, '..', 'feedback.md'), 'utf8')
+  await hang('replan')
+  // It leaves out what it decided, as a model can, and adds it once the check says so.
+  const { status, stderr } = await call('plan', 'check', slug)
+  appendFileSync(
+    env.WL_TEST_RUN_LOG,
+    `${JSON.stringify({ replans: slug, brief, prompt, status, said: stderr })}\n`,
+  )
+  const decided =
+    '## Assumptions\n- Decided without the person: Does a tab count as a space? Yes, because it looks like one.\n\n'
+  writeFileSync(spec, readFileSync(spec, 'utf8').replace('## Checks\n', `${decided}## Checks\n`))
+  await wl('plan', 'check', slug)
+  if (!prompt.includes('Do not approve in this turn'))
+    await wl('plan', 'approve', slug, '--by', 'policy')
 } else if (step === 'plan' && prompt.includes('The review let this text through')) {
   if (prompt.includes('--by policy')) await wl('plan', 'approve', slug, '--by', 'policy')
 } else if (
@@ -641,7 +661,7 @@ if (mode === 'refusal') {
     await wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces', ...by)
     process.exit(0)
   }
-  if (prompt.includes('Reviewers read these files')) {
+  if (/Reviewers read these files|Correct or answer each finding/.test(prompt)) {
     const round = readFileSync(env.WL_TEST_RUN_LOG, 'utf8').split('{"corrects"').length
     const plan = JSON.parse(env.WL_TEST_HELD ?? '[]')[round - 1] ?? {
       code: `// correction ${round}`,
@@ -655,6 +675,8 @@ if (mode === 'refusal') {
     }
     for (const [number, reason] of Object.entries(plan.answers ?? {}))
       await wl('build', 'answer', slug, number, reason)
+    for (const [number, reason] of Object.entries(plan.spec ?? {}))
+      await wl('build', 'answer', slug, number, '--spec', reason)
     if (plan.code) {
       appendFileSync('titles.js', `${plan.code}\n`)
       await call('check', '--for', slug)

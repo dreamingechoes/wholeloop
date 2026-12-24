@@ -1365,6 +1365,7 @@ Passed on the files that passed the checks.
 
 - **Each finding is corrected or answered.** The build changes the code, or says why it is right with
   `wl build answer <slug> <number> "<reason>"`. The second reviewer judges the answer, and never the build that wrote it.
+  When the approved spec is what stops the correction, `--spec "<what it has to decide>"` says so, and the spec can change first.
 - **Every check runs again** after a correction, because it can break something else.
 - **The first round reads everything.** Each reviewer is told that nobody reads the whole change again, and the build gets
   all of it at once. Small findings come without a number, to be corrected with the rest.

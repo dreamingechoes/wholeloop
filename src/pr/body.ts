@@ -13,6 +13,7 @@ import { decisionLine } from '../policy/decision.js'
 import { launchLines, type ReleaseLaunch } from '../release/launch.js'
 import { gateMarkdown, lateMarkdown } from '../review/gate-lines.js'
 import { movedLine } from '../run/escalation.js'
+import { replannedLines } from '../run/replan.js'
 import { unwrap } from '../shared/text.js'
 import type { RehearsalResult } from '../state/events.js'
 import type { RunState } from '../state/project.js'
@@ -255,6 +256,14 @@ export function pullRequestBody({
           '## Decided without the person',
           'Nobody was there to answer these questions. Change a choice before merging if it is not the right one:',
           ...chosen.map((line) => `- ${line}`),
+          '',
+        ]
+      : []),
+    ...(run.replanned
+      ? [
+          '## The spec changed during the build',
+          'The review of the build found this, and the first spec did not let it be corrected:',
+          ...replannedLines(run.replanned).map((line) => `- ${line}`),
           '',
         ]
       : []),

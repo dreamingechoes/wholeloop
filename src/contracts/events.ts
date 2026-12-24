@@ -47,6 +47,7 @@ import {
   planAccepted,
   planRound,
   prObservation,
+  replanned,
   reviewFinding,
   reviewGate,
 } from './review.js'
@@ -285,7 +286,10 @@ export const eventSchema = union(
   event('build.noted', { note: string }),
   // The build's reason for leaving the code as it is for a finding of the model's review, counted
   // from 1. When every finding has one and nothing changed, the same commit stands.
-  event('build.answered', { finding: number, reason: string }),
+  // With `spec`, no code is right until the spec decides something else (#569).
+  event('build.answered', { finding: number, reason: string, spec: optional(literal(true)) }),
+  // The policy lets the model settle questions, so the plan is open again for what the review found.
+  event('build.replanned', { replanned: replanned }),
   event('build.kept', { commit: string }),
   // A complete review of a build with a minimum. The commit reads what it says from here (#523).
   event('build.reviewed', { result: gateRound }),

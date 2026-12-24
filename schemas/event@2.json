@@ -3215,9 +3215,79 @@
         },
         "reason": {
           "type": "string"
+        },
+        "spec": {
+          "const": true
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "finding", "reason"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "build.replanned"
+        },
+        "replanned": {
+          "type": "object",
+          "properties": {
+            "review": {
+              "type": "string"
+            },
+            "findings": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string"
+                  },
+                  "line": {
+                    "type": "number"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": ["file", "line", "note", "reason"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["review", "findings"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "replanned"],
       "additionalProperties": false
     },
     {

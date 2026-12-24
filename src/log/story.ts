@@ -227,8 +227,13 @@ const TELL: Tell = {
     matters: true,
   }),
   'build.noted': ({ note }) => ({ text: `Noted: ${note}` }),
-  'build.answered': ({ finding, reason }) => ({
-    text: `The build kept its code for finding ${finding}: ${reason}`,
+  'build.answered': ({ finding, reason, spec }) => ({
+    text: `${spec ? 'The build needs another spec' : 'The build kept its code'} for finding ${finding}: ${reason}`,
+    matters: true,
+  }),
+  'build.replanned': ({ replanned: { findings } }) => ({
+    text: `Opened the plan again for ${findings.length} ${findings.length === 1 ? 'finding' : 'findings'} of the review`,
+    details: findings.map(({ file, line, note, reason }) => `${file}:${line} ${note} ${reason}`),
     matters: true,
   }),
   'build.kept': ({ commit }) => ({

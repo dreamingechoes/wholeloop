@@ -56,6 +56,7 @@ const DURING_ROLLOUT: { [T in RunEvent['type']]: StepKind | null } = {
   'build.answered': 'rollout',
   'build.committed': 'rollout',
   'build.kept': 'rollout',
+  'build.replanned': 'rollout',
   'build.noted': 'rollout',
   'build.reviewed': 'rollout',
   'review.accepted': 'rollout',

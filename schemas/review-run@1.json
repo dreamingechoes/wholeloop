@@ -723,6 +723,9 @@
                     },
                     "reason": {
                       "type": "string"
+                    },
+                    "spec": {
+                      "const": true
                     }
                   },
                   "required": ["finding", "reason"],

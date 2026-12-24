@@ -323,6 +323,20 @@ The pull request lists these lines under **Decided without the person**, so you 
 never recorded as your answer. A plan or a build that ends its turn with a question gets one more turn, and stops for you if
 it asks again.
 
+The review of a build can also find something that the approved spec does not let anybody correct. The build then says what
+the spec has to decide, instead of defending its code:
+
+```sh
+wl build answer export-titles 1 --spec "It says that titles are exported as written, and one can run as a formula."
+```
+
+With this grant and a [minimum for the build](loop.md#hold-a-build-back-until-its-review-is-good-enough), the plan is opened again for
+that finding. It corrects the spec, keeps the criteria of the task word for word and writes what it decided. The spec passes
+its check, its review and its approval once more, and the build goes on in the same branch. The pull request says that the
+spec changed during the build, and why. This happens once for each build. The second time, in a build
+whose pull request is already open, and always without the grant, the run stops and shows you the finding and the reason. Answer with `wl run <slug> --reply "<answer>"` to stay with the spec, or
+change it and approve it yourself.
+
 What the task has under Open questions still waits for you, because you wrote that it is yours to decide. Without
 `--questions model` every question waits, and no setting or preset turns it on.
 

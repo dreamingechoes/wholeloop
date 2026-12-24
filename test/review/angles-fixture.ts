@@ -62,7 +62,7 @@ export interface Told {
 export const told = (angles: Record<string, Told>) => ({ WL_TEST_ANGLES: JSON.stringify(angles) })
 
 /** What the fixture client wrote down, one entry for each thing it did. */
-export const heard = (f: Fixture) =>
+export const heard = (f: Pick<Fixture, 'log'>) =>
   readFileSync(f.log, 'utf8')
     .split('\n')
     .filter((line) => line.startsWith('{'))

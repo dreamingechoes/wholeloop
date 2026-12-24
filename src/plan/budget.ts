@@ -17,6 +17,7 @@ import { PLAN_WRITE_AT, type Standing, standing } from '../cost/budget.js'
 import { spentSoFar } from '../cost/command.js'
 import type { AdapterContext } from '../install/adapter.js'
 import { builderOf, plannedLevel } from '../run/planned-model.js'
+import { undecided } from '../run/replan.js'
 import { count } from '../shared/count.js'
 import type { NewEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
@@ -185,11 +186,19 @@ export function planCheck(args: string[], io: Io): number {
   const seed = run.kind === 'initiative' ? readRunFile(store, run.id, PRD_DRAFT_HASH) : null
   // Reserving a PRD writes the skeleton before exploration. Its unchanged body spends no writing.
   const written = text !== null && (seed === null || bodyHash(parseSpec(text)) !== seed)
+  const approvedSpec = () => {
+    const kept = readRunFile(store, run.id, 'spec.md')
+    return kept === null ? null : parseSpec(kept)
+  }
   const problems =
     written && text !== null
       ? run.kind === 'initiative'
         ? initiativeApprovalProblems(root, store, run, parseSpec(text)).problems
-        : changeApprovalProblems(root, store, run, parseSpec(text))
+        : [
+            ...changeApprovalProblems(root, store, run, parseSpec(text)),
+            // A person who takes the plan over decides it, and has nothing to declare.
+            ...(io.env.WHOLELOOP_HEADLESS ? undecided(run, parseSpec(text), approvedSpec()) : []),
+          ]
       : []
   const approve: Approval | null =
     written && text !== null

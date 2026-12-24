@@ -43,7 +43,7 @@ import { standingNow } from '../review/round.js'
 import { patience, systemClock } from '../shared/clock.js'
 import { unownedLock } from '../state/factory.js'
 import { storeRoot } from '../state/location.js'
-import { checkedTree, projectRun, type RunState } from '../state/project.js'
+import { checkedTree, isUncommittedBuild, projectRun, type RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
 import {
   appendEvent,
@@ -76,6 +76,7 @@ import { limitDetails, limitProblem, resumesAt, type SharedPolicy, withShare } f
 import { publish } from './publish.js'
 import { hostWait, pullRequestStop, waitingStop } from './pull-request.js'
 import { settleRun } from './recovery.js'
+import { specWanted, specWantedStop } from './replan.js'
 import {
   AnswerRefused,
   askingTurn,
@@ -217,7 +218,7 @@ function nextStep(
   const held = grant.until === 'planned' ? null : heldNow(context)
   const asked = pullRequestStop(run, readRun(store, run.id), grant, person)
   if (asked) return asked
-  if (reviewing && grant.until !== 'planned') {
+  if (reviewing && run.specHash && grant.until !== 'planned') {
     const pending = pendingReview(run, run.history.length < grant.attempts)
     if (pending) return pending === 'review' ? 'review' : 'build'
   }
@@ -257,6 +258,15 @@ function nextStep(
     return 'plan'
   }
   if (building(run, person)) {
+    const wanted = reply ? null : specWanted(run)
+    if (wanted) {
+      // What a pull request already shows is changed by the person, and not by a plan behind it.
+      const able = isUncommittedBuild(run) && run.phase !== 'blocked'
+      const left = run.history.length < grant.attempts
+      if (able && left && !run.replanned && decidesAlone(grant, context, env)) return 'plan'
+      const { message, next } = specWantedStop(run.slug, wanted, Boolean(run.replanned))
+      return needsPerson(run.slug, 'build', message, next)
+    }
     if (
       run.phase === 'blocked' ||
       (run.history.length >= grant.attempts && (rework || !run.lastCheck?.passed))
@@ -700,6 +710,13 @@ async function control(
         }
         continue
       }
+      const wanted = next === 'plan' ? specWanted(context.run) : null
+      if (wanted) {
+        // The build waits on its branch, with its change and its attempts, until the plan is approved.
+        record({ type: 'build.replanned', replanned: wanted })
+        io.err(`${slug}: the plan is open again for what the review of the build found.`)
+        continue
+      }
       if (next === 'review' && !context.run.specHash) {
         // The plan goes on in its own conversation after it, which the reviewers do not share.
         const outcome = await reviewSpecFromAngles({ context, policy: current, given: options }, io)
@@ -739,6 +756,8 @@ async function control(
           return finish(stop('refused', error.message, error.next, step))
         }
       }
+      // A build whose plan was opened again has its branch, so it does not start here.
+      if (next === 'build' && context.run.replanned) removePlanWorktree(context)
       // Apart from the start of the build, because the controller can die between the two.
       const feedback =
         next === 'build' && !context.run.hostFeedback
@@ -1053,6 +1072,8 @@ async function control(
           options.person,
           reviewing && !gated,
         )
+        // It cannot correct the review under this spec, and the plan can.
+        if (observed === 'plan' && step === 'build') continue
         // The checks passed, so the build ended where its review starts.
         if (observed === 'review' && (gated || !after.run.specHash)) continue
         // A correction that broke a check is not finished. Its attempts say when to stop trying.
