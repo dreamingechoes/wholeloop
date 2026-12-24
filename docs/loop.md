@@ -753,7 +753,8 @@ Reviewing the plan of export-limits, round 1 of 2, minimum 10: 3 of 3 angles, wi
    It says that the limit is read from the settings. src/export.js:12 has it written.
 ```
 
-- **The agent corrects what is right** and checks and reviews the text again, for at most `plan-rounds`.
+- **The agent corrects what is right** and checks and reviews the text again, for at most `plan-rounds`. The first round reads
+  everything, and the next ones what changed since then.
 - **A question is not a mistake.** When only you can decide something, `wl` writes the question under Open questions. The
   agent never answers it to raise the score. Your answer starts the review again, and the question takes no round.
 - **You still approve.** You see the spec with its scores. With a policy that covers the spec, one that passed is approved

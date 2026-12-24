@@ -91,6 +91,14 @@ it('approves only the text that its review let through', async () => {
   await write(f, corrected)
   const second = await f.invoke(REVIEW, finds(FOUND, YES, NO))
   expect(second, second.err).toMatchObject({ code: 0, result: { standing: 'passed' } })
+  for (const { prompt } of heard(f).filter(({ angle }) => angle))
+    expect(prompt).toContain('the build writes a test with that name')
+  // Nobody reads everything again, or a text would never stop having one more finding.
+  for (const name of ['criteria', 'scope']) {
+    const [whole, changes] = heard(f).filter(({ angle }) => angle === name)
+    expect(whole.prompt).not.toContain('since.diff')
+    expect(changes.prompt).toContain('since.diff has only what is different since then')
+  }
 
   // One more line needs its review again, and the approved text is exactly the reviewed one.
   await write(f, `${corrected}\n`.replace('- Tabs.', '- Tabs.\n- Line breaks.'))
