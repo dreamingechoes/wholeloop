@@ -52,6 +52,24 @@ interface Case {
 const name = <T extends string>(suffix: T) => `wholeloop/${suffix}@1` as const
 
 /** A client whose turn ends without recording anything. */
+const PROBLEM = `# Old cards linger
+
+## Problem
+Old cards look different.
+
+## Owner
+The pages team decides and readers see them.
+
+## Evidence
+- Old cards render in the archive. Source: the brief.
+
+## Unknowns
+How many pages readers visit.
+
+## Success measure
+Titles keep consistent spacing.
+`
+
 function endingClient({ env }: Fixture) {
   const bin = tempDir()
   writeExecutable(join(bin, client), '#!/bin/sh\n')
@@ -252,31 +270,42 @@ Whether it builds more at runtime.
     args: ['frame', 'start', frame, '--from', brief, 'Old cards linger'],
   },
   {
+    name: name('case-against'),
+    args: ['frame', 'decide', frame, '--against', 'go'],
+    // The client ends its turn without recording anything, and the person decides all the same.
+    code: 1,
+    before(fixture) {
+      writeDoc(fixture.repo, frame, 'problem.md', PROBLEM)
+      endingClient(fixture)
+    },
+  },
+  {
+    name: name('case-said'),
+    args: ['frame', 'decide', frame, '--settles', 'Count the visits.'],
+    before({ repo, env }) {
+      const store = env.WHOLELOOP_HOME ?? ''
+      const id = findRun(store, repo, frame)?.id ?? ''
+      appendEvent(store, id, repo, {
+        type: 'decision.case-started',
+        ...{
+          case: 'case-fixture',
+          option: 'go',
+          evidence: [],
+          client,
+          model: null,
+          pid: 99_999_999,
+        },
+      })
+      env.WHOLELOOP_HEADLESS = id
+      env.WHOLELOOP_HEADLESS_STEP = 'against'
+      env.WHOLELOOP_HEADLESS_CHECK = 'case-fixture'
+    },
+  },
+  {
     name: name('frame-decide'),
     args: ['frame', 'decide', frame, 'go', '--note', 'The archive should look consistent'],
-    before({ repo }) {
-      writeDoc(
-        repo,
-        frame,
-        'problem.md',
-        `# Old cards linger
-
-## Problem
-Old cards look different.
-
-## Owner
-The pages team decides and readers see them.
-
-## Evidence
-- Old cards render in the archive. Source: the brief.
-
-## Unknowns
-How many pages readers visit.
-
-## Success measure
-Titles keep consistent spacing.
-`,
-      )
+    before({ env }) {
+      for (const variable of ['', '_STEP', '_CHECK']) delete env[`WHOLELOOP_HEADLESS${variable}`]
     },
   },
   {

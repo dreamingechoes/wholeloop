@@ -1,5 +1,6 @@
 // A checkpoint captures its table once, then records the person's decision against that evidence.
 
+import { caseFirst, caseRead } from '../against/next.js'
 import { BOARD_NOTES, boardLines, boardNotes, boardStandingOf } from '../board/standing.js'
 import type { loadRun } from '../build/context.js'
 import { formatCriteria } from '../build/criteria.js'
@@ -229,6 +230,7 @@ async function runCheckpoint(
     appendEvent(store, run.id, root, {
       type: 'learn.checkpoint',
       checkpoint,
+      ...caseRead(run),
       decisionState,
       ...(reply ? { replyAt: reply.at } : {}),
     })
@@ -239,6 +241,7 @@ async function runCheckpoint(
         note: options.note,
         success: checkpoint.success,
         heard,
+        ...caseRead(run),
         decisionState,
         ...(reply ? { replyAt: reply.at } : {}),
       })
@@ -325,7 +328,7 @@ async function runCheckpoint(
               ? [checkpointStanding(progress) ?? 'All checkpoints are recorded.']
               : checkpoint.decision === null
                 ? [
-                    `Next: ask the person for ${canContinue ? 'continue, keep, iterate or remove' : 'keep, iterate or remove'}, then record the decision with wl learn ${run.slug} --decision <decision> --note "<why>".`,
+                    `Next: ${caseFirst(root, store, run, ['keep', 'iterate', 'remove'])}ask the person for ${canContinue ? 'continue, keep, iterate or remove' : 'keep, iterate or remove'}, then record the decision with wl learn ${run.slug} --decision <decision> --note "<why>".`,
                   ]
                 : []),
       ].join('\n'),

@@ -36,6 +36,11 @@ export const STEP: { [T in Type]: StepKind | 'around' | 'reading' | 'apart' } = 
   'discover.angle-read': 'apart',
   'discover.angle-looked': 'apart',
   'discover.angle-turn': 'apart',
+  // A case against a decision is written in a conversation of its own (#528).
+  'decision.case-started': 'apart',
+  'decision.case-point': 'apart',
+  'decision.case-settled': 'apart',
+  'decision.case-ended': 'apart',
   // Framing a problem and deciding on it is a step of its own, before any plan (#242).
   'frame.started': 'frame',
   'frame.decided': 'frame',

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/case-said@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/case-said@1"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "case": {
+      "type": "string"
+    },
+    "recorded": {
+      "type": "boolean"
+    }
+  },
+  "required": ["schema", "slug", "case", "recorded"],
+  "additionalProperties": false
+}

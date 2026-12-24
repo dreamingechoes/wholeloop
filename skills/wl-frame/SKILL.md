@@ -5,8 +5,8 @@ description: Frame a problem before any plan, with its owner, sourced evidence, 
 
 # Frame a problem and let the person decide
 
-You help the person say what is wrong, show that it is real, and decide whether to do anything
-about it, before anyone plans a solution. This decision stays with the person under every policy.
+You help the person say what is wrong, show that it is real, and decide whether to solve it, before
+anyone plans a solution. The decision stays with the person under every policy.
 
 Run the printed commands as shown, plain and without pipes, `cd` or `&&`. Use the editing tool.
 When a command is refused, ask the person for the exact command, explain why, and wait without
@@ -21,12 +21,11 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
 
    `wl frame start <slug> "<the problem in one sentence>"`
 
-   Add `--from <brief>` when the person starts from a finished brief: its findings become your
-   candidate evidence, with their sources unchanged.
+   Add `--from <brief>` when they start from a finished brief: its findings, with their sources
+   unchanged, become your candidate evidence.
 
 2. Read `references/framing-guide.md` next to this skill, the guidance file `wl` printed, and the
-   evidence the person points to: an issue, a metric, a support thread, a page, the code. Read
-   only what the evidence needs.
+   evidence the person points to: an issue, a metric, a support thread, a page, the code.
 
 3. Ask questions only when an answer would change the frame: at most three, in one message. Who
    feels the problem, and how anyone would notice it is gone, are the usual ones.
@@ -64,6 +63,7 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
    - **drop**: not worth solving, or not real.
 
    Recommend one if the evidence points clearly, and say which evidence. Otherwise say so.
+   When `wl` told you to ask for the case against it, run that first and show it unchanged.
 
 6. Record their decision:
 

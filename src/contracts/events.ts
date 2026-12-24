@@ -1,5 +1,6 @@
 // Recorded events are the source of truth for projection. Optional fields keep older logs readable.
 
+import { caseEnded, casePoint, caseSettles, caseStarted, decisionOption } from './against.js'
 import { boardContent } from './board.js'
 import { checkpoint, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
@@ -142,7 +143,13 @@ export const eventSchema = union(
     decision: frameDecision,
     note: string,
     heard: optional(heard),
+    against: optional(decisionOption),
   }),
+  // The best case against one option, written by another reader before the person decides (#528).
+  event('decision.case-started', caseStarted),
+  event('decision.case-point', casePoint),
+  event('decision.case-settled', caseSettles),
+  event('decision.case-ended', caseEnded),
   // Older plans recorded only the slug. Naming, links and budgets were added later.
   event('plan.started', {
     tracker: optional(trackerItem),
@@ -386,6 +393,7 @@ export const eventSchema = union(
   event('learn.slice-completed', { initiative: string }),
   event('learn.checkpoint', {
     checkpoint,
+    against: optional(decisionOption),
     decisionState: optional(string),
     replyAt: optional(string),
     inputState: optional(string),
@@ -458,6 +466,7 @@ export const eventSchema = union(
     success: array(criterionResult),
     deployment: optional(deployment),
     heard: optional(heard),
+    against: optional(decisionOption),
     impact: optional(array(impactRow)),
   }),
 )

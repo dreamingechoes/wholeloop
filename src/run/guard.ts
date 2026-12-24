@@ -38,6 +38,8 @@ export const VERIFY = 'verify'
 export const ANGLE = 'angle'
 /** One question of a research, named in the same way (#526). */
 export const RESEARCH = 'research'
+/** The case against a decision, whose reader the same variable names (#528). */
+export const AGAINST = 'against'
 export const REPLY = 'WHOLELOOP_HEADLESS_REPLY'
 export const TOKENS = 'WHOLELOOP_HEADLESS_TOKENS'
 export const SECONDS = 'WHOLELOOP_HEADLESS_SECONDS'
@@ -131,6 +133,17 @@ export function openAngle(io: Io, slug: string | undefined) {
     : null
 }
 
+/** The case that this command writes, while its turn is open. */
+export function openCase(io: Io, slug: string | undefined) {
+  const { [HEADLESS]: id, [STEP]: step, [CHECK]: reader } = io.env
+  const root = repositoryRoots(io.cwd)?.main
+  if (!root || !reader || step !== AGAINST || !id || !/^[a-z0-9-]+$/.test(id)) return null
+  const store = storeRoot(io.env)
+  const run = readRunState(store, readRun(store, id))
+  const own = run?.cases?.find((known) => known.id === reader)
+  return run?.repo === root && run.slug === slug && own?.working ? { root, store, run, own } : null
+}
+
 export function guardHeadless(command: string, args: string[], io: Io) {
   if (!io.env[HEADLESS]) return
   // The checker has no run of its own to stop, so a refused command only does not happen.
@@ -148,6 +161,21 @@ export function guardHeadless(command: string, args: string[], io: Io) {
       'A reader of a research can only ask its source and record what it says.',
       EXIT.refused,
       `use only ${own.map((name) => `wl discover ${name} ${slug ?? '<slug>'}`).join(', ')}.`,
+    )
+  }
+  if (io.env[STEP] === AGAINST) {
+    const words = command === 'frame' && args[0] === 'decide' ? args.slice(1) : args
+    // It argues against a decision, so the one thing that it can never do is take it.
+    if (
+      (command === 'learn' || words !== args) &&
+      openCase(io, words[0]) &&
+      ['--point', '--settles'].includes(words[1] ?? '')
+    )
+      return
+    throw new CliError(
+      'The reader of a case can only record its points and what would settle the question.',
+      EXIT.refused,
+      'use the two commands that you were given, with --point or --settles right after the name.',
     )
   }
   if (io.env[STEP] === ANGLE) {

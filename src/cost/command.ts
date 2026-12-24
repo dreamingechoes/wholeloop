@@ -443,6 +443,7 @@ export function costReport(
     ],
     run.research?.checkCosts,
     readerTurns(run.research?.angles),
+    run.cases,
   )
   const angles = angleCosts(run.research?.angles)
   // Reading a session can take longer than everything else, and the parts of a span share theirs.
@@ -622,6 +623,7 @@ export const costCommand: Command = {
         [...turns, ...reviewTurns(reviews, turns)],
         runs.flatMap(({ research }) => research?.checkCosts ?? []),
         runs.flatMap(({ research }) => readerTurns(research?.angles)),
+        runs.flatMap(({ cases }) => cases ?? []),
       )
       if (values.json)
         printJson(io, 'wholeloop/cost@1', {

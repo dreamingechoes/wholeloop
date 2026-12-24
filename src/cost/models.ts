@@ -16,6 +16,8 @@ export function modelCosts(
   checks: readonly Value<typeof checkCost>[] = [],
   /** Readers of a research, which the session of the person starts. */
   readers: readonly Value<typeof checkCost>[] = [],
+  /** The cases against a decision, which the person or their session asks for. */
+  cases: readonly Value<typeof checkCost>[] = [],
 ): ModelCost[] {
   const costs = new Map<string, ModelCost>()
   for (const { client, model = null, step, tokens, seconds, review } of turns) {
@@ -37,7 +39,11 @@ export function modelCosts(
     cost.seconds += seconds
     costs.set(key, cost)
   }
-  for (const [name, spent] of [['check', checks] as const, ['reader', readers] as const])
+  for (const [name, spent] of [
+    ['check', checks] as const,
+    ['reader', readers] as const,
+    ['against', cases] as const,
+  ])
     for (const { client, model, tokens, seconds } of spent) {
       const key = JSON.stringify([client, model, name])
       const cost = costs.get(key)
@@ -61,6 +67,6 @@ export const modelLine = (
   `Models: ${costs
     .map(
       (cost) =>
-        `${choiceName(cost)} (${cost.check ? 'check of the brief' : cost.reader ? 'readers of a research' : cost.review ? (cost.steps.includes('plan') ? 'review of the plan' : 'review') : cost.steps.join(', ')}) ${cost.tokens === null ? 'unknown' : count(cost.tokens)} output tokens in ${cost.turns} ${cost.turns === 1 ? 'turn' : 'turns'}`,
+        `${choiceName(cost)} (${cost.check ? 'check of the brief' : cost.reader ? 'readers of a research' : cost.against ? 'case against a decision' : cost.review ? (cost.steps.includes('plan') ? 'review of the plan' : 'review') : cost.steps.join(', ')}) ${cost.tokens === null ? 'unknown' : count(cost.tokens)} output tokens in ${cost.turns} ${cost.turns === 1 ? 'turn' : 'turns'}`,
     )
     .join('; ')}.`

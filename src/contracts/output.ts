@@ -1,6 +1,7 @@
 // Public CLI contracts describe the values at the wire boundary (#311). Command and projection
 // types may evolve internally, but an existing schema keeps the meanings already published.
 
+import { decisionOption, opposingCase } from './against.js'
 import { board, boardDestination, boardStanding, recordedBoard } from './board.js'
 import { checkpoints, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
@@ -667,6 +668,10 @@ export const outputSchemas = {
     heard: heard,
     chain: boolean,
   }),
+  /** The best case against one option, for the person to read before they decide (#528). */
+  'wholeloop/case-against@1': object({ slug: string, case: opposingCase, next: string }),
+  /** What the reader of a case recorded. */
+  'wholeloop/case-said@1': object({ slug: string, case: string, recorded: boolean }),
   'wholeloop/frame-start@1': object({
     ...run,
     site: optional(string),
@@ -1118,7 +1123,10 @@ export const outputSchemas = {
         repairs: optional(repairOrigin),
         rollout: optional(rollout),
         deploymentPending: optional(literal(true)),
-        learned: nullable(object({ decision: string, note: nullable(string) })),
+        learned: nullable(
+          object({ decision: string, note: nullable(string), against: optional(decisionOption) }),
+        ),
+        cases: optional(array(opposingCase)),
         tracker: optional(trackerItem),
         requeuedFrom: optional(runLink),
         sliceSlug: optional(string),
@@ -1181,7 +1189,9 @@ export const outputSchemas = {
             writing: optional(nullable(number)),
           }),
         ),
-        frame: optional(object({ decision: frameDecision, note: string })),
+        frame: optional(
+          object({ decision: frameDecision, note: string, against: optional(decisionOption) }),
+        ),
         unheard: optional(literal(true)),
         preparing: optional(
           object({

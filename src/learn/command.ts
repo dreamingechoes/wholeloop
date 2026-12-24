@@ -2,6 +2,9 @@
 // person decided: keep the change, iterate on it, or remove it (#90). The decision is theirs; wl
 // records it with the evidence it had.
 
+import { askAgainst, recordCase, SAID_OPTIONS, saysCase, showCase } from '../against/ask.js'
+import { learnEvidence } from '../against/evidence.js'
+import { caseFirst, caseRead } from '../against/next.js'
 import { BOARD_USAGE, boardCommand } from '../board/command.js'
 import { boardLines, boardStandingOf } from '../board/standing.js'
 import { loadRun, requireOneRelease } from '../build/context.js'
@@ -42,7 +45,7 @@ import { followNext } from '../state/next.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRun, readRunFile } from '../state/store.js'
 import { learnCheckpoint } from './checkpoint-command.js'
-import { activeWindow } from './checkpoints.js'
+import { activeWindow, checkpointPlan, checkpointProgress } from './checkpoints.js'
 import { planAfter, prepareFlagRemoval, rolloutReachedFull } from './follow-up.js'
 import { type CheckpointDecision, impactRows } from './impact.js'
 import { pendingSuccessChecks, requireSuccessChecks, successCheckLines } from './person-checks.js'
@@ -55,12 +58,15 @@ const USAGE =
 const REHEARSAL_USAGE = 'wl learn <slug> --rehearse [--json]'
 const METRIC_USAGE =
   'wl learn <slug> [--baseline] [--metric <name> --value "<number or no data>" | --redefine <name> --note "<why>"] [--json]'
+const AGAINST_USAGE = 'wl learn <slug> --against keep|iterate|remove [--json]'
 const DECISIONS = ['continue', 'keep', 'iterate', 'remove'] as const
+/** Continuing only waits for the next reading, so there is nothing to argue against. */
+const FINAL = ['keep', 'iterate', 'remove'] as const
 const TIMEOUT_MS = 10 * 60 * 1000
 
 export const learnCommand: Command = {
   summary: 'Check whether a released change succeeded, and record the decision',
-  usage: [USAGE, REHEARSAL_USAGE, METRIC_USAGE, BOARD_USAGE, ERRORS_USAGE],
+  usage: [USAGE, AGAINST_USAGE, REHEARSAL_USAGE, METRIC_USAGE, BOARD_USAGE, ERRORS_USAGE],
   async run(args, io) {
     const { values, positionals } = parse(
       args,
@@ -80,10 +86,26 @@ export const learnCommand: Command = {
         errors: { type: 'boolean' },
         error: { type: 'string' },
         known: { type: 'boolean' },
+        against: { type: 'string' },
+        ...SAID_OPTIONS,
       },
       USAGE,
       true,
     )
+    if (values.against !== undefined || saysCase(values)) {
+      const { against, point, evidence, settles, json, ...others } = values
+      if (
+        positionals.length > 1 ||
+        Object.keys(others).length ||
+        (against !== undefined && saysCase(values))
+      )
+        throw usageError('Ask for a case before the decision, and not with it.', AGAINST_USAGE)
+      if (against === undefined)
+        return recordCase(positionals[0], { point, evidence, settles, json }, io)
+    }
+    const against = FINAL.find((option) => option === values.against)
+    if (values.against !== undefined && !against)
+      throw usageError(`Choose one of ${FINAL.join(', ')}.`, AGAINST_USAGE)
     if (values.board || values.create || values.at !== undefined) {
       const { board, create, at, json, ...others } = values
       if (!board || positionals.length > 1 || Object.keys(others).length)
@@ -191,7 +213,7 @@ export const learnCommand: Command = {
     }
     const runs = run.partOf ? listRuns(store, { repo: root }) : []
     const rolloutOwner = lastRolloutSlice(run, runs)
-    if (rolloutOwner && decision)
+    if (rolloutOwner && (decision || against))
       throw new CliError(
         `The learn decision belongs to ${rolloutOwner.slug} after rollout.`,
         EXIT.refused,
@@ -199,6 +221,29 @@ export const learnCommand: Command = {
       )
     const spec =
       readRunFile(store, run.id, run.kind === 'initiative' ? 'initiative.md' : 'spec.md') ?? ''
+    if (against) {
+      const all = listRuns(store, { repo: root })
+      const progress = checkpointProgress(store, run, all)
+      const evidence = learnEvidence(
+        run,
+        readRun(store, run.id),
+        spec,
+        progress?.history,
+        checkpointPlan(store, run).days,
+      )
+      if (!evidence)
+        throw new CliError(
+          `Nothing was read about ${run.slug} since its release.`,
+          EXIT.refused,
+          `run wl learn ${run.slug} first. The case can only use what is recorded.`,
+        )
+      return showCase(
+        run.slug,
+        await askAgainst(context, against, evidence, io),
+        Boolean(values.json),
+        io,
+      )
+    }
     const pendingChecks = pendingSuccessChecks(spec, run)
     if (decision && !rolloutOwner) requireSuccessChecks(pendingChecks, values.note)
     const scheduled = rolloutOwner
@@ -218,7 +263,8 @@ export const learnCommand: Command = {
     const hearing = decision ? requireReply(history, root, io.env) : null
     const heard = hearing?.heard
     const reply = hearing?.reply ?? heardReply(history, root, io.env)
-    const replaces = decision ? run.learned : null
+    const { learned } = run
+    const replaces = decision && learned ? { decision: learned.decision, note: learned.note } : null
     const deployment =
       run.merge && !values['no-wait']
         ? await awaitDeployment(
@@ -311,6 +357,7 @@ export const learnCommand: Command = {
         decisionState: decisionFingerprint([...observation, ...errorObservation(errors)]),
         ...(deployment ? { deployment } : {}),
         ...(heard ? { heard } : {}),
+        ...caseRead(run),
         ...(reply ? { replyAt: reply.at } : {}),
       })
     const followUp =
@@ -401,7 +448,7 @@ export const learnCommand: Command = {
                 ? [followNext(chainOn(root))]
                 : []),
           ].join('\n')
-        : `Next: ask the person whether to keep the change, iterate on it or remove it, then run wl learn ${run.slug} --decision <keep|iterate|remove> --note "<why>"`,
+        : `Next: ${caseFirst(root, store, run, FINAL)}ask the person whether to keep the change, iterate on it or remove it, then run wl learn ${run.slug} --decision <keep|iterate|remove> --note "<why>"`,
     ]
     io.out(lines.join('\n'))
     return EXIT.ok

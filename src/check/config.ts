@@ -320,6 +320,9 @@ export const RUN_SETTINGS: readonly string[] = [
   'research-client',
   'research-model',
   'verify-research',
+  'decision-against',
+  'against-client',
+  'against-model',
   'workspace',
   'spec-template',
   'prd-template',
@@ -475,6 +478,16 @@ export const SETTINGS = {
   ),
   'plan-minimum': minimumSetting('plan-minimum', 'the spec of a change is approved'),
   'plan-rounds': roundsSetting('plan-rounds', DEFAULT_PLAN_ROUNDS, 'a spec'),
+  'decision-against': {
+    default: 'off',
+    help: 'on or off: whether another reader writes the best case against a decision, before the person takes it on a framed problem or a released change',
+    parse: (value: string): Parsed =>
+      value === 'on' || value === 'off'
+        ? { value }
+        : { problem: 'decision-against must be on or off.' },
+  },
+  'against-client': clientSetting('the case against a decision'),
+  'against-model': modelSetting('the case against a decision'),
   'review-refute-client': clientSetting('the second look at the findings of a review'),
   'review-refute-model': modelSetting('the second look at the findings of a review'),
   'verify-research': {
@@ -708,7 +721,17 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'host',
     ],
   },
-  { title: 'Release', keys: ['site', 'preview-header', 'checkpoints'] },
+  {
+    title: 'Release',
+    keys: [
+      'site',
+      'preview-header',
+      'checkpoints',
+      'decision-against',
+      'against-client',
+      'against-model',
+    ],
+  },
   { title: 'Where things live and how they look', keys: ['workspace', 'terminal'] },
 ]
 

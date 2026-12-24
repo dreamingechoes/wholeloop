@@ -49,6 +49,8 @@ function decisionBoundary(event: RunEvent, reply?: Reply): boolean {
     event.type.startsWith('headless.') ||
     // What readers do on their own. The angles themselves are shown to the person.
     event.type.startsWith('discover.angle-') ||
+    // A case is advice. Asking for it, or not getting it, never takes an answer back.
+    event.type.startsWith('decision.case-') ||
     event.type.startsWith('factory.')
   )
     return false

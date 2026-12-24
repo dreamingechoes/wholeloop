@@ -451,6 +451,9 @@
               "reader": {
                 "const": true
               },
+              "against": {
+                "const": true
+              },
               "turns": {
                 "type": "number"
               },
@@ -998,6 +1001,9 @@
                     "reader": {
                       "const": true
                     },
+                    "against": {
+                      "const": true
+                    },
                     "turns": {
                       "type": "number"
                     },
@@ -1218,6 +1224,9 @@
                 "const": true
               },
               "reader": {
+                "const": true
+              },
+              "against": {
                 "const": true
               },
               "turns": {
