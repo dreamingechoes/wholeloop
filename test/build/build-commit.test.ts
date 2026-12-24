@@ -185,7 +185,7 @@ describe('wl build finish and commit', () => {
     const message = 'fix(titles): collapse repeated spaces'
     chmodSync(events, 0o444)
     try {
-      expect(await run(['build', 'commit', SLUG, '--message', message], io())).toBe(4)
+      expect(await run(['build', 'commit', SLUG, '--message', message], io())).toBe(3)
     } finally {
       chmodSync(events, 0o644)
     }

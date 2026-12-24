@@ -286,7 +286,8 @@ is. A build worktree has a link with that name, and `wl` finds the script when i
 criterion anywhere else.
 
 - **Another place.** `WHOLELOOP_PROJECTS` moves the folder, for example to a larger disk.
-  `WHOLELOOP_HOME` moves the store, and the folder with it.
+  `WHOLELOOP_HOME` moves the store, and the folder with it. When `wl` cannot write in one of them, it
+  stops before it changes anything, and says which folder it is and how to allow it.
 - **In the repository.** `wl config set workspace repository` keeps working files and worktrees in
   `.wholeloop/work/` and `.wholeloop/worktrees/`, which Git ignores. Add `--user` for every
   repository, or set `WHOLELOOP_WORKSPACE=repository` for one command. Use it when the checks run in a

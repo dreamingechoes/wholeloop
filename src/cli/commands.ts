@@ -65,6 +65,15 @@ export const MOMENTS: readonly { title: string; commands: readonly string[] }[] 
   { title: 'Settings', commands: ['config', 'rules', 'template', 'repo'] },
 ]
 
+/**
+ * The commands that change something and then record it. They find out first whether they can, so
+ * that no branch, pull request or folder is left without its record.
+ */
+export const RECORDING: ReadonlySet<string> = new Set([
+  ...['answer', 'build', 'clean', 'confirm', 'discover', 'drop', 'factory', 'frame', 'learn'],
+  ...['maintain', 'plan', 'policy', 'pr', 'prepare', 'release', 'review', 'rollout', 'run'],
+])
+
 export const COMMANDS: Record<string, Command> = {
   answer: answerCommand,
   build: buildCommand,

@@ -19,7 +19,7 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
-import { resolveSession } from '../cli/session.js'
+import { resolveSession, sandboxNote } from '../cli/session.js'
 import { skillInvoker } from '../cli/skill.js'
 import { hostChoice, hostFor } from '../hosts/index.js'
 import { resolveBindings } from '../integrations/bindings.js'
@@ -52,6 +52,7 @@ import { leftoverLine, leftoverWorktrees } from '../state/leftover-worktrees.js'
 import { projectsRoot, storeRoot } from '../state/location.js'
 import { listRuns } from '../state/runs.js'
 import { type InvalidEvent, invalidEventLine } from '../state/store.js'
+import { probeWrite, writeRefusal } from '../state/writable.js'
 import { chosenTemplates, templateAdvice } from '../templates/choice.js'
 import { VERSION } from '../version.js'
 import { type AccessResult, allowedIn, usesOwnFolder, withdrawFolder } from './access.js'
@@ -341,23 +342,18 @@ export const doctorCommand: Command = {
         detail: `not installed anywhere; run wl install ${selected?.id ?? `<${Object.keys(ADAPTERS).join('|')}>`}`,
       })
     const store = storeRoot(io.env)
-    let writable = false
+    let refused: CliError | null = null
     try {
-      mkdirSync(store, { recursive: true })
-      const probe = join(store, `.doctor-${process.pid}`)
-      writeFileSync(probe, '')
-      rmSync(probe)
-      writable = true
-    } catch {
-      // Reported below.
+      probeWrite(store)
+    } catch (error) {
+      refused = writeRefusal(error, io.env, sandboxNote(io.env))
+      if (!refused) throw error
     }
     findings.push({
       name: 'store',
-      ok: writable,
-      detail: writable ? store : `cannot write ${store}`,
-      ...(writable
-        ? {}
-        : { next: 'make the folder writable, or set WHOLELOOP_HOME to another one' }),
+      ok: !refused,
+      detail: refused?.message ?? store,
+      ...(refused ? { next: refused.next } : {}),
     })
     let headless: ReturnType<typeof stepSources> = []
     let review: ReturnType<typeof reviewSourceOf> = null
