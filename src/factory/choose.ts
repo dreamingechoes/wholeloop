@@ -1,0 +1,254 @@
+// Which queued items can start now, in which order, and why each of the others stays (#545). A pass
+// and wl factory next share it, so what a person reads beforehand is what happens.
+import { readConfig, SETTINGS, settingIn } from '../check/config.js'
+import type { awaitedMerge, leftItem } from '../contracts/factory.js'
+import type { Value } from '../contracts/schema.js'
+import { writtenType } from '../maintenance/items.js'
+import { sliceRuns, waitingFor } from '../plan/initiative.js'
+import { isWorkType } from '../plan/naming.js'
+import type { Policy } from '../policy/policy.js'
+import { andList, oneLine } from '../shared/text.js'
+import type { RunState } from '../state/project.js'
+import { findRun, listRuns } from '../state/runs.js'
+import { readUserConfig } from '../state/store.js'
+import { claimOf, type HostReading, isFor, requestState } from './claims.js'
+import {
+  circles,
+  freedBy,
+  type Place,
+  parseOrder,
+  priorityOf,
+  type Queued,
+  type QueueRules,
+  sortQueue,
+  type Task,
+  whyFirst,
+} from './order.js'
+
+export type Left = Value<typeof leftItem>
+export type AwaitedMerge = Value<typeof awaitedMerge>
+export interface Chosen {
+  item: Task
+  why: string
+  /** The kind of work that the queue names, when the text of the item does not. */
+  type?: string
+  earlier?: RunState
+  /** The runs it waited for that only the code host knows as merged. */
+  merged: string[]
+}
+export interface Choice {
+  free: Chosen[]
+  left: Left[]
+  started: { id: string; run: string; slug: string }[]
+  merges: AwaitedMerge[]
+}
+/** Something an item waits for. The key is its id in the queue, when it is there. */
+interface Blocker {
+  key: string
+  words: string
+  run?: RunState
+}
+
+export function queueRules(root: string, store: string): QueueRules {
+  const layers = [readConfig(root), readUserConfig(store)]
+  const value = (key: 'queue-order' | 'queue-priorities') =>
+    String(
+      layers.map((layer) => settingIn(layer, key)).find((found) => found !== undefined) ??
+        SETTINGS[key].default,
+    )
+  return {
+    order: parseOrder(value('queue-order')) ?? ['source'],
+    priorities: value('queue-priorities').split(','),
+  }
+}
+
+/** The plan and the slice that an item names, as its text was published. */
+export function sliceNamed(body: string) {
+  return {
+    initiative: /^Initiative:\s*([a-z0-9-]+)\s*$/im.exec(body)?.[1],
+    slice: /^Slice:\s*([a-z0-9-]+)\s*$/im.exec(body)?.[1],
+  }
+}
+
+function kindProblem({ body, type }: Queued, { kinds }: Policy): string | undefined {
+  const kind = writtenType(body) ?? type
+  const covered = `the policy covers ${andList(kinds)}`
+  if (!kind) return kinds.length === 1 ? undefined : `names no kind of work, and ${covered}`
+  if (!isWorkType(kind)) return `of kind ${kind}, which is not a kind of work, and ${covered}`
+  return kinds.includes(kind) ? undefined : `of kind ${kind}, and ${covered}`
+}
+
+export function chooseItems({
+  queue,
+  grant,
+  reading,
+  notes,
+}: {
+  queue: readonly Queued[]
+  /** Without one, the kinds of work are not judged. */
+  grant?: Policy
+  reading: HostReading
+  notes: string[]
+}): Choice {
+  const { root, store } = reading
+  const rules = queueRules(root, store)
+  const runs = listRuns(store, { repo: root })
+  const attached = runs.filter((run) => run.tracker && !run.maintenance)
+  const merged = (run: RunState) => {
+    if (run.merge) return true
+    // On the host its request is merged too, and only into the branch that collects the work.
+    if (run.integrated)
+      return grant?.until === 'integrated' && run.integrated.branch === grant.integration
+    return requestState(run, reading) === 'merged'
+  }
+
+  const plans = new Map<string, ReturnType<typeof sliceRuns> | null>()
+  const planOf = (name: string) => {
+    if (!plans.has(name)) {
+      const found = findRun(store, root, name)
+      plans.set(name, found?.kind === 'initiative' && found.slices ? sliceRuns(found, runs) : null)
+    }
+    return plans.get(name) ?? null
+  }
+  const placeOf = ({ body }: Queued): Place | null => {
+    const { initiative, slice } = sliceNamed(body)
+    const index = initiative
+      ? (planOf(initiative)?.findIndex((entry) => entry.slice.slug === slice) ?? -1)
+      : -1
+    return initiative && index >= 0 ? { plan: initiative, index } : null
+  }
+
+  const blockersOf = (item: Queued): Blocker[] => {
+    const named = (item.blockedBy ?? []).flatMap((id): Blocker[] => {
+      const found = attached.filter((run) => isFor({ id, url: id }, run))
+      if (found.some(merged)) return []
+      const run = found.find(
+        (other) => other.phase !== 'dropped' && requestState(other, reading) !== 'closed',
+      )
+      const queued = queue.find((other) => other.id === id || other.url === id)
+      const branch = run?.integrated?.branch
+      return [
+        {
+          key: queued?.id ?? run?.tracker?.id ?? id,
+          words: branch
+            ? `${id} (only on ${branch})`
+            : queued || run
+              ? id
+              : `${id} (not in the queue)`,
+          ...(run ? { run } : {}),
+        },
+      ]
+    })
+    const place = placeOf(item)
+    const slices = place && planOf(place.plan)
+    const initiative = place && findRun(store, root, place.plan)
+    if (!slices || !initiative) return named
+    return [
+      ...named,
+      ...waitingFor(initiative, slices, place.index, merged).map(({ slice, run }): Blocker => {
+        const queued = queue.find((other) => {
+          const written = sliceNamed(other.body)
+          return written.initiative === place.plan && written.slice === slice.slug
+        })
+        return {
+          key: queued?.id ?? run?.tracker?.id ?? `${place.plan}/${slice.slug}`,
+          words: `the slice ${slice.slug}${queued || run ? '' : ' (not in the queue)'}`,
+          ...(run ? { run } : {}),
+        }
+      }),
+    ]
+  }
+
+  const choice: Choice = { free: [], left: [], started: [], merges: [] }
+  const claims = new Map(
+    queue.map((item) => [item.id, claimOf(item, attached, reading, notes)] as const),
+  )
+  const open = queue.filter(({ id }) => claims.get(id)?.state === 'free')
+  const blockers = new Map(open.map((item) => [item.id, blockersOf(item)]))
+  const waits = new Map([...blockers].map(([id, found]) => [id, found.map(({ key }) => key)]))
+  const round = circles(waits)
+  for (const [id, { state, run }] of claims)
+    if (state === 'taken' && run) choice.started.push({ id, run: run.id, slug: run.slug })
+  for (const item of sortQueue(open, rules, placeOf)) {
+    const { id, title, body, url, type } = item
+    const earlier = claims.get(id)?.earlier
+    if (rules.order.includes('priority') && item.priority !== undefined)
+      if (priorityOf(item, rules.priorities) === null)
+        notes.push(
+          `Item ${id}: queue-priorities does not have its priority ${item.priority}, so it goes after the others.`,
+        )
+    const pending = blockers.get(id) ?? []
+    const circle = round.get(id)
+    const reason =
+      (grant && kindProblem(item, grant)) ??
+      (item.blockedBy === null
+        ? 'its blockedBy is not a list of ids, so what it waits for is unknown'
+        : circle
+          ? circle.length === 2
+            ? 'waits for itself'
+            : `waits in a circle: ${circle.join(', ')}`
+          : pending.length
+            ? `waits for ${andList([...new Set(pending.map(({ words }) => words))])}`
+            : undefined)
+    if (reason) {
+      choice.left.push({ id, title, reason })
+      continue
+    }
+    const done = [...new Set(item.blockedBy ?? [])]
+    choice.free.push({
+      item: { id, title, body, url },
+      why: [
+        whyFirst(item, queue, rules),
+        ...(done.length ? [`what it waited for is done: ${done.join(', ')}`] : []),
+      ].join(', '),
+      ...(type ? { type } : {}),
+      ...(earlier ? { earlier } : {}),
+      merged: runs
+        .filter((run) => !run.merge && reading.said.get(run.id) === 'merged')
+        .map((run) => run.id),
+    })
+  }
+  if (!choice.free.length) choice.merges = awaited(choice.left, blockers, waits)
+  return choice
+}
+
+/** The open pull requests that queued work waits for, the one that frees most first. */
+function awaited(
+  left: readonly Left[],
+  blockers: ReadonlyMap<string, readonly Blocker[]>,
+  waits: ReadonlyMap<string, readonly string[]>,
+): AwaitedMerge[] {
+  const pulls = new Map<string, string>()
+  for (const { key, run } of [...blockers.values()].flat())
+    if (run?.pr && !run.integrated) pulls.set(key, run.pr.url)
+  const waiting = new Set(left.map(({ id }) => id))
+  return [...pulls]
+    .map(([key, url]) => ({ url, frees: freedBy(key, waits).filter((id) => waiting.has(id)) }))
+    .sort((a, b) => b.frees.length - a.frees.length)
+}
+
+export const leftLine = ({ id, title, reason }: Left) => `  ${id}  ${oneLine(title, 80)}: ${reason}`
+
+/** Queue items go after the work that is already open and before what a routine proposes. */
+export function beforeRoutines<T>(
+  others: readonly T[],
+  items: readonly T[],
+  routine: (entry: T) => boolean,
+): T[] {
+  const first = others.findIndex(routine)
+  const at = first < 0 ? others.length : first
+  return [...others.slice(0, at), ...items, ...others.slice(at)]
+}
+
+/** What a person reads of the queue, without the items that can start. */
+export function queueLines({ left = [], merges = [] }: Partial<Pick<Choice, 'left' | 'merges'>>) {
+  return [...(left.length ? ['Not now:', ...left.map(leftLine)] : []), ...mergeLines(merges)]
+}
+
+export const mergeLines = (merges: readonly AwaitedMerge[]) =>
+  merges.length
+    ? [
+        'Nothing in the queue can start before a merge. Look first at:',
+        ...merges.map(({ url, frees }) => `  ${url}, which frees ${andList(frees)}`),
+      ]
+    : []

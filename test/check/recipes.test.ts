@@ -134,7 +134,9 @@ it('proposes from native MCP settings, a PATH executable and four manifest forma
   expect(proposals.map(({ command }: { command: string }) => command)).toEqual([
     'wl config apply container-docker',
     'wl config apply flipper-exposure',
+    'wl config apply github-column --value owner="<the account that has the project>" --value project="<the number of the project>" --value column="<the name of the column>"',
     'wl config apply github-issues',
+    'wl config apply github-milestone --value milestone="<the title of the milestone>"',
     'wl config apply http-page-weight',
     'wl config apply posthog-signups',
   ])
@@ -292,7 +294,7 @@ it('ships recipe declarations with sources and detection only, using environment
     const recipe = JSON.parse(file)
     expect(
       Object.keys(recipe)
-        .filter((key) => key !== 'note')
+        .filter((key) => key !== 'note' && key !== 'values')
         .sort(),
     ).toEqual(['bindings', 'detect'])
     expect(matches(recipeSchema, recipe), name).toBe(true)

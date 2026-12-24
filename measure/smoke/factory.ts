@@ -23,6 +23,9 @@ interface FixtureIssue {
   body: string
   url: string
   labels: string[]
+  priority?: string
+  createdAt?: string
+  blockedBy?: number[]
 }
 
 export const QUEUE = [

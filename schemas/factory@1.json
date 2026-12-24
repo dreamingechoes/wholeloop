@@ -32,6 +32,44 @@
             "integrationPullRequest": {
               "type": "string"
             },
+            "left": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "title", "reason"],
+                "additionalProperties": false
+              }
+            },
+            "merges": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string"
+                  },
+                  "frees": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": ["url", "frees"],
+                "additionalProperties": false
+              }
+            },
             "watch": {
               "type": "object",
               "properties": {
@@ -66,6 +104,44 @@
                   "type": "array",
                   "items": {
                     "type": "string"
+                  }
+                },
+                "left": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["id", "title", "reason"],
+                    "additionalProperties": false
+                  }
+                },
+                "merges": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "url": {
+                        "type": "string"
+                      },
+                      "frees": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": ["url", "frees"],
+                    "additionalProperties": false
                   }
                 },
                 "stale": {
@@ -119,6 +195,9 @@
             },
             "required": ["run", "slug"],
             "additionalProperties": false
+          },
+          "chosen": {
+            "type": "string"
           },
           "endpoint": {
             "type": "string"

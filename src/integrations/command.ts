@@ -22,9 +22,18 @@ import { storeRoot } from '../state/location.js'
 import { readUserConfig, writeUserConfig } from '../state/store.js'
 import { detectedLine, detectTemplates } from '../templates/choice.js'
 import { type Binding, bindingsIn, resolveBindings, withBinding } from './bindings.js'
-import { detectRecipes, proposalLine, recipeFor, recipeSourceLine } from './recipes.js'
+import {
+  detectRecipes,
+  proposalLine,
+  type Recipe,
+  recipeFor,
+  recipeSourceLine,
+  valueArgs,
+  withValues,
+} from './recipes.js'
 
-export const APPLY = 'wl config apply <recipe> [--user | --shared] [--json]'
+export const APPLY =
+  'wl config apply <recipe> [--value <name>=<text>]... [--user | --shared] [--json]'
 export const DETECT = 'wl config detect [--json]'
 
 /** Keeps the bindings that exist, including an explicit none. Changing one is for config bind. */
@@ -50,13 +59,47 @@ export function withRecipe(
   return { config: next, added, kept }
 }
 
+/** The bindings with what the person gave. A recipe without values takes none. */
+function filled(name: string, recipe: Recipe, given: readonly string[]): Binding[] {
+  const values: Record<string, string> = {}
+  for (const entry of given) {
+    const [key = '', ...text] = entry.split('=')
+    if (!(key in recipe.values))
+      throw usageError(
+        Object.keys(recipe.values).length
+          ? `${name} asks for ${Object.keys(recipe.values).join(', ')}, and not for ${key}.`
+          : `${name} asks for no value.`,
+        APPLY,
+      )
+    values[key] = text.join('=').trim()
+  }
+  if (Object.keys(recipe.values).some((key) => !values[key]))
+    throw new CliError(
+      `The recipe ${name} needs ${Object.entries(recipe.values)
+        .filter(([key]) => !values[key])
+        .map(([key, help]) => `${key}, ${help}`)
+        .join('; ')}.`,
+      EXIT.refused,
+      `wl config apply ${name}${valueArgs(recipe)}`,
+    )
+  return recipe.bindings.map((binding) => ({
+    ...binding,
+    source: withValues(binding.source, values),
+  }))
+}
+
 export function applyRecipe(args: string[], io: Io): number {
   const {
     values,
     positionals: [name, ...extra],
   } = parse(
     args,
-    { user: { type: 'boolean' }, shared: { type: 'boolean' }, json: { type: 'boolean' } },
+    {
+      value: { type: 'string', multiple: true },
+      user: { type: 'boolean' },
+      shared: { type: 'boolean' },
+      json: { type: 'boolean' },
+    },
     APPLY,
     true,
   )
@@ -79,7 +122,9 @@ export function applyRecipe(args: string[], io: Io): number {
       EXIT.refused,
       'run wl config detect for matching recipes.',
     )
-  const result = withRecipe(config, [...bindingsIn(repo), ...bindingsIn(config)], name, recipe)
+  const result = withRecipe(config, [...bindingsIn(repo), ...bindingsIn(config)], name, {
+    bindings: filled(name, recipe, values.value ?? []),
+  })
   const { added, kept } = result
   config = result.config
   if (added.length && config) {

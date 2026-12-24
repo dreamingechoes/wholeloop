@@ -8,6 +8,7 @@ import type { Kind } from '../angles/files.js'
 import { didYouMean } from '../cli/suggest.js'
 import { outputTokens } from '../cost/budget.js'
 import { MAX_RESEARCH_ANGLES } from '../discover/angles.js'
+import { DEFAULT_PRIORITIES, parseOrder, QUEUE_ORDER } from '../factory/order.js'
 import { DEFAULT_PLAN_ANGLES, DEFAULT_PLAN_ROUNDS, PLAN_ANGLE_NAMES } from '../plan/angles.js'
 import { checkpointDays } from '../plan/checkpoint-days.js'
 import { DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
@@ -329,6 +330,8 @@ export const RUN_SETTINGS: readonly string[] = [
   'pr-template',
   'issue-template',
   'attribution',
+  'queue-order',
+  'queue-priorities',
   'terminal',
 ]
 
@@ -550,6 +553,32 @@ export const SETTINGS = {
         ? { value }
         : { problem: 'attribution must be drop or keep.' },
   },
+  'queue-order': {
+    default: 'source',
+    help: `what decides which queued task goes first: source for the order of the queue, or some of ${QUEUE_ORDER.slice(1).join(', ')}, separated by commas`,
+    parse: (value: string): Parsed => {
+      const order = parseOrder(value)
+      return order
+        ? { value: order.join(',') }
+        : {
+            problem:
+              'queue-order takes source alone, or priority, position and oldest once each, such as priority,oldest.',
+          }
+    },
+  },
+  'queue-priorities': {
+    default: DEFAULT_PRIORITIES,
+    help: 'the names of the priorities in your tracker, the highest first, separated by commas',
+    parse: (value: string): Parsed => {
+      const names = value.split(',').map((name) => name.trim())
+      return names.every(Boolean) &&
+        new Set(names.map((name) => name.toLowerCase())).size === names.length
+        ? { value: names.join(',') }
+        : {
+            problem: `queue-priorities needs different names separated by commas, such as ${DEFAULT_PRIORITIES}.`,
+          }
+    },
+  },
   terminal: {
     default: 'rich',
     help: 'rich or plain: whether your own terminal shows colour, progress and lines of its width',
@@ -656,6 +685,7 @@ export const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[]
 
 /** The settings under the moment when each one matters, for wl config show --all (#487). */
 export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKey[] }[] = [
+  { title: 'Queue', keys: ['queue-order', 'queue-priorities'] },
   {
     title: 'Plan',
     keys: [

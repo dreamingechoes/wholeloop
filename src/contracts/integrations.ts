@@ -35,6 +35,8 @@ export const recipeProposal = object({
 export const recipeSchema = object({
   /** What the person should know before applying it, in one line. */
   note: optional(string),
+  /** What the person has to give when they apply it, with what each value is. */
+  values: optional(record(string)),
   bindings: record(
     object({
       channel: oneOf('command', 'person', 'client-tool', 'tool', 'repository-skill', 'none'),

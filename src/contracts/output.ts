@@ -5,7 +5,7 @@ import { decisionOption, opposingCase } from './against.js'
 import { board, boardDestination, boardStanding, recordedBoard } from './board.js'
 import { checkpoints, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
-import { answerReport, escalation, factoryReport, factoryState } from './factory.js'
+import { answerReport, escalation, factoryNext, factoryReport, factoryState } from './factory.js'
 import { forecastResult, keptForecast, policyEnough } from './forecast.js'
 import {
   angleSource,
@@ -1053,6 +1053,7 @@ export const outputSchemas = {
   }),
   'wholeloop/run@1': headlessReport,
   'wholeloop/factory@1': factoryReport,
+  'wholeloop/factory-next@1': factoryNext,
   'wholeloop/answer@1': answerReport,
   'wholeloop/policy@1': object({
     ...policySummaryFields,
@@ -1142,6 +1143,7 @@ export const outputSchemas = {
         ),
         cases: optional(array(opposingCase)),
         tracker: optional(trackerItem),
+        chosen: optional(string),
         requeuedFrom: optional(runLink),
         sliceSlug: optional(string),
         policyDecisions: optional(array(policyRecord)),

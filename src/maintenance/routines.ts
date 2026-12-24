@@ -161,7 +161,7 @@ export function unfinishedRuns(place: Place, name: string) {
 /** Ask the host what became of the open requests, which leave their place once they are over. */
 export async function settleRequests(place: Place, name: string, env: NodeJS.ProcessEnv) {
   const merged = unfinishedRuns(place, name).filter(
-    (run) => requestState(run, place, env) === 'merged',
+    (run) => requestState(run, { ...place, env, said: new Map() }) === 'merged',
   )
   if (!merged.length) return
   await withProposals(place, () => {

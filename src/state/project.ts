@@ -80,6 +80,8 @@ export interface RunState {
   issue: number | null
   tracker?: Value<typeof trackerItem>
   requeuedFrom?: { run: string; slug: string }
+  /** Why it went before the rest of the queue (#545). */
+  chosen?: string
   sliceSlug?: string
   headless?: Value<typeof headlessState>
   factoryStop?: Value<typeof headlessStop>
@@ -330,6 +332,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     issue: plan?.issue ?? null,
     ...(plan?.tracker ? { tracker: plan.tracker } : {}),
     ...(plan?.requeuedFrom ? { requeuedFrom: plan.requeuedFrom } : {}),
+    ...(plan?.chosen ? { chosen: plan.chosen } : {}),
     ...(plan?.sliceSlug ? { sliceSlug: plan.sliceSlug } : {}),
     ...(plan?.integrationBase ? { integrationBase: plan.integrationBase } : {}),
     ...(plan?.maintenance ? { maintenance: { ...plan.maintenance, at: plan.at } } : {}),

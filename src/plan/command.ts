@@ -157,6 +157,9 @@ export async function startPlan(
     tracker?: Value<typeof trackerItem>
     integrationBase?: string
     requeuedFrom?: RunState['requeuedFrom']
+    chosen?: string
+    /** Runs that the code host says are merged, before anybody recorded the release. */
+    merged?: readonly string[]
     sliceSlug?: string
     maintenance?: Value<typeof maintenanceOrigin>
   } = {},
@@ -225,6 +228,7 @@ export async function startPlan(
           source.sliceSlug ?? slug,
           source.integrationBase,
           source.requeuedFrom?.run,
+          source.merged,
         )
   const prd = slice ? approvedSlicePrd(store, slice.initiative, slice.slice) : null
   if (slice && values.type !== undefined && values.type !== slice.slice.type)
@@ -306,6 +310,7 @@ export async function startPlan(
     issue,
     ...(source.tracker ? { tracker: source.tracker } : {}),
     ...(source.requeuedFrom ? { requeuedFrom: source.requeuedFrom } : {}),
+    ...(source.chosen ? { chosen: source.chosen } : {}),
     ...(source.sliceSlug ? { sliceSlug: source.sliceSlug } : {}),
     ...(source.integrationBase ? { integrationBase: source.integrationBase } : {}),
     ...(source.maintenance ? { maintenance: source.maintenance } : {}),
@@ -545,6 +550,7 @@ function sliceToStart(
   slug: string,
   integrationBase?: string,
   requeuedFrom?: string,
+  merged: readonly string[] = [],
 ): { initiative: RunState; slice: Slice; position: SliceOf } {
   const initiative = findRun(store, root, name)
   if (initiative?.kind !== 'initiative')
@@ -589,7 +595,11 @@ function sliceToStart(
     )
   // Only the slices this one needs: absent "after", the one before it, as slices first were (#159).
   const [waiting] = waitingFor(initiative, slices, index, (run) =>
-    Boolean(run.merge || (integrationBase && run.integrated?.branch === integrationBase)),
+    Boolean(
+      run.merge ||
+        merged.includes(run.id) ||
+        (integrationBase && run.integrated?.branch === integrationBase),
+    ),
   )
   if (waiting)
     throw new CliError(

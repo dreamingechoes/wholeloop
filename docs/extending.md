@@ -53,6 +53,72 @@ comment text from stdin, and can send it only under an explicit comment grant.
 when the person chooses them. See the [factory guide](autonomy.md#take-work-from-a-tracker).
 Experiments with tracker recipes use a fixture CLI and a fixture queue.
 
+## Read tasks from another place
+
+The factory reads its tasks from the command of `tasks.queue`, so any tracker with a command line or an
+API can be a queue:
+
+```text
+wl config bind tasks.queue command "./scripts/tasks"
+```
+
+The command prints a JSON list, or one JSON object for each line. It ends with another code than 0 when
+the tracker cannot be read, because an empty list means that there is nothing to do.
+
+| Field | Needed | What it says |
+| --- | --- | --- |
+| `id` | Yes | A name that never changes, with letters, digits and `. _ / -` |
+| `title` | Yes | What the work is called |
+| `body` | Yes | Its text, with the acceptance criteria. It can be empty |
+| `url` | No | Its page. Commits and pull requests link it |
+| `priority` | No | A name of `queue-priorities`, or a number where 1 goes first |
+| `position` | No | A number, its place in the column or the list |
+| `createdAt` | No | An ISO date |
+| `blockedBy` | No | The ids of what has to be finished before. Leave out what is finished already |
+| `type` | No | The kind of work, such as `fix`. A `Type:` line in the text goes first |
+
+For example, a tracker that prints `KEY`, `NAME`, `TEXT` and a level from 1 to 4 needs only another shape:
+
+```sh
+example-tracker list --state ready --json | node -e '
+const cards = JSON.parse(require("node:fs").readFileSync(0, "utf8"))
+console.log(JSON.stringify(cards.map((card, position) => ({
+  id: card.KEY,
+  title: card.NAME,
+  body: card.TEXT,
+  priority: card.LEVEL,
+  blockedBy: card.WAITS_FOR.filter(({ done }) => !done).map(({ KEY }) => KEY),
+  position,
+}))))
+'
+```
+
+An optional field that cannot be read does not count, and the report names it. The exception is
+`blockedBy`: the item stays until it is a list of ids. `wl factory next` shows the result without
+starting anything.
+
+The [github-milestone](../recipes/github-milestone/recipe.json) and
+[github-column](../recipes/github-column/recipe.json) recipes work in this way. They take `priority: high`
+and `type: fix` from the labels, and what an issue is blocked by from GitHub. The milestone one needs a `gh`
+that knows the `blockedBy` field.
+
+The [markdown-list](../recipes/markdown-list/recipe.json) recipe is for a person without a tracker. The
+indented lines under a task are its text:
+
+```markdown
+- [ ] Trim titles in the export
+  Type: fix
+  Priority: high
+
+  ## Acceptance criteria
+  - [ ] A title with repeated spaces is exported with one
+- [ ] Show the total in the summary
+  Type: feat
+  After: Trim titles in the export
+```
+
+The id of a task comes from its title, so a changed title is a new task. Tick the box when it is merged.
+
 ## Publish slices to another tracker
 
 `wl plan publish <initiative>` creates a milestone and its issues on the code host. Bind
@@ -314,6 +380,10 @@ win over the bundle. Existing repository-level `recipes/<name>/recipe.json` file
 within the repository layer. `wl config detect` and `wl doctor` report the source and reject invalid
 recipes. Follow the [metrics recipe](#a-metrics-recipe), [client module](#a-client-module) and
 [repository step](#a-step-prepared-by-a-repository-skill) exercises above.
+
+A recipe can ask for values, such as the name of a milestone. Name each one under `values` with what it
+is, and use it in a source as `{{milestone}}`, outside of any quotes. `wl config apply <recipe> --value
+milestone="Version 2"` gives it to the command as one quoted word.
 
 Register a trusted client module personally with `wl config set client.<id> <path>`.
 Client modules are executable and belong only in the per-user settings. A cloned repository
@@ -590,6 +660,15 @@ export interface SessionEntry {
   "properties": {
     "note": {
       "type": "string"
+    },
+    "values": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": {
+        "type": "string"
+      },
+      "minProperties": 0
     },
     "bindings": {
       "type": "object",

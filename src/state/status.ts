@@ -13,6 +13,7 @@ import { missingSessionAdapter } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { personCheckLines } from '../confirm/evidence.js'
 import { resultsOf } from '../discover/results.js'
+import { mergeLines } from '../factory/choose.js'
 import { duration, escalationsOf, openRuns, watchLines } from '../factory/escalation.js'
 import { hostFor } from '../hosts/index.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
@@ -550,6 +551,8 @@ export const statusCommand: Command = {
         }),
       )
     }
+    for (const { chosen, tracker } of named)
+      if (chosen && tracker) io.out(`Item ${tracker.id} went before the rest for this: ${chosen}.`)
     for (const { publication } of named)
       for (const line of publicationLines(publication)) io.out(line)
     for (const line of boardAddresses(named, runs, everything)) io.out(line)
@@ -558,6 +561,12 @@ export const statusCommand: Command = {
     if (policy?.warning) io.out(policy.warning)
     if (factory) io.out(`Factory ${factory.phase}.${factory.message ? ` ${factory.message}` : ''}`)
     for (const line of watchLines(factory, false)) io.out(line)
+    const { left = [], merges = [] } = factory?.watch ?? factory ?? {}
+    for (const line of mergeLines(merges)) io.out(line)
+    if (left.length)
+      io.out(
+        `${left.length} queued ${left.length === 1 ? 'item stays' : 'items stay'} for now. See why with wl factory next.`,
+      )
     if (maintenance)
       io.out(
         maintenance.readAt
