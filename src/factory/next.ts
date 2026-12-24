@@ -1,0 +1,86 @@
+// wl factory next: the queue as the next pass would take it, before anything is started. It only
+// reads, so a person can try an order of the queue without a policy and without moving any work.
+import { parse } from '../cli/args.js'
+import { EXIT } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
+import { printJson } from '../cli/output.js'
+import type { factoryNext } from '../contracts/factory.js'
+import type { Value } from '../contracts/schema.js'
+import { ask, budgetProblem, policySummary, usageFor } from '../policy/policy.js'
+import { andList, oneLine } from '../shared/text.js'
+import { readRun } from '../state/store.js'
+import { chooseItems, queueLines, queueRules } from './choose.js'
+import { dayResumes, letThrough, openRuns, standing } from './escalation.js'
+import { readQueue, taskBindings } from './queue.js'
+
+export const NEXT = 'wl factory next [--json]'
+
+export async function showNext(args: string[], io: Io, root: string, store: string) {
+  const { values } = parse(args, { json: { type: 'boolean' } }, NEXT)
+  const { queue: binding, fingerprint } = taskBindings(root, store)
+  if (!binding)
+    return ask('No task queue is bound here. Bind one with wl config bind tasks.queue command.')
+  const now = io.clock?.now() ?? Date.now()
+  const { policy, active } = policySummary(store, root, now)
+  const grant = policy && active ? policy : undefined
+  const notes = [
+    ...(grant
+      ? grant.queue === fingerprint
+        ? []
+        : [
+            'The policy does not cover this queue, so a pass takes nothing until you grant it again.',
+          ]
+      : ['Without an active policy no pass takes anything, and the kinds of work are not judged.']),
+  ]
+  const queue = await readQueue(root, io.env, binding.source, notes)
+  const { free, left, started, merges } = chooseItems({
+    queue,
+    ...(grant ? { grant } : {}),
+    reading: { root, store, env: io.env, said: new Map(), only: true },
+    notes,
+  })
+  const resumes = openRuns(store, root)
+    .filter(
+      (run) =>
+        letThrough(run) || dayResumes(run, now) || standing(run, readRun(store, run.id)).answer,
+    )
+    .map(({ slug }) => slug)
+  const waiting = grant
+    ? budgetProblem(grant, usageFor(grant, store, io.env, undefined, now), true)
+    : null
+  const shown: Value<typeof factoryNext> = {
+    order: [...queueRules(root, store).order],
+    next: free.map(({ item, why, earlier }) => ({
+      ...item,
+      why,
+      ...(earlier ? { requeuedFrom: { run: earlier.id, slug: earlier.slug } } : {}),
+    })),
+    left,
+    merges,
+    started,
+    resumes,
+    ...(waiting ? { waiting } : {}),
+    notes: [...new Set(notes)],
+  }
+  if (values.json) {
+    printJson(io, 'wholeloop/factory-next@1', shown)
+    return EXIT.ok
+  }
+  io.out(
+    [
+      ...(resumes.length ? [`Goes on first: ${andList(resumes)}.`] : []),
+      ...(shown.next.length
+        ? shown.next.map(
+            ({ id, title, why }, index) => `${index + 1}. ${id}  ${oneLine(title, 80)}: ${why}`,
+          )
+        : [queue.length ? 'Nothing in the queue can start now.' : 'The queue is empty.']),
+      ...queueLines({ left, merges }),
+      ...(started.length
+        ? [`Already started: ${started.map(({ id, slug }) => `${id} (${slug})`).join(', ')}.`]
+        : []),
+      ...(waiting ? [`${waiting} Nothing new starts today.`] : []),
+      ...shown.notes,
+    ].join('\n'),
+  )
+  return EXIT.ok
+}

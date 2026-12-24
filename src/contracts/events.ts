@@ -4,7 +4,7 @@ import { caseEnded, casePoint, caseSettles, caseStarted, decisionOption } from '
 import { boardContent } from './board.js'
 import { checkpoint, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
-import { escalationKind, notificationState } from './factory.js'
+import { escalationKind, leftItem, notificationState } from './factory.js'
 import { keptForecast, stepCost } from './forecast.js'
 import {
   headlessInterruption,
@@ -155,6 +155,8 @@ export const eventSchema = union(
   event('plan.started', {
     tracker: optional(trackerItem),
     requeuedFrom: optional(runLink),
+    /** Why it went before the rest of the queue (#545). */
+    chosen: optional(string),
     sliceSlug: optional(string),
     integrationBase: optional(string),
     maintenance: optional(maintenanceOrigin),
@@ -311,6 +313,8 @@ export const eventSchema = union(
     answered: number,
     waiting: optional(string),
     notes: optional(strings),
+    /** What stays in the queue for a reason that no earlier pass told. */
+    left: optional(array(leftItem)),
   }),
   event('factory.watch-ended', { reason: string, message: string }),
   event('factory.escalated', {

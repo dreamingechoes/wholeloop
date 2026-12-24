@@ -32,12 +32,12 @@ import { openPlanWorktree } from '../run/workspace.js'
 import type { RunState } from '../state/project.js'
 import { findRun } from '../state/runs.js'
 import { appendEvent, readRun } from '../state/store.js'
+import { type Chosen, sliceNamed } from './choose.js'
 import { integrateRun } from './integration.js'
 import { commentOnTask, type Task } from './queue.js'
 
-export interface Candidate {
+export interface Candidate extends Partial<Omit<Chosen, 'item'>> {
   item: Task
-  earlier?: RunState
   /** The routine that proposed it. Its text then stays a proposal until the run starts. */
   routine?: string
 }
@@ -108,12 +108,13 @@ export function workFrom(
   root: string,
   store: string,
   requeued: boolean,
+  type?: string,
 ) {
-  const kind = writtenType(item.body) ?? (grant.kinds.length === 1 ? grant.kinds[0] : undefined)
+  const kind =
+    writtenType(item.body) ?? type ?? (grant.kinds.length === 1 ? grant.kinds[0] : undefined)
   if (!kind || !isWorkType(kind) || !grant.kinds.includes(kind))
     return ask(`Item ${item.id} needs one work type covered by the policy.`)
-  const initiative = /^Initiative:\s*([a-z0-9-]+)\s*$/im.exec(item.body)?.[1]
-  const slice = /^Slice:\s*([a-z0-9-]+)\s*$/im.exec(item.body)?.[1]
+  const { initiative, slice } = sliceNamed(item.body)
   if (Boolean(initiative) !== Boolean(slice) || (slice && slugProblem(slice)))
     return ask(`Item ${item.id} needs both a valid initiative and slice or neither.`)
   const slug =
@@ -217,7 +218,7 @@ export async function advance(
 
 export async function take(
   factory: Factory,
-  { item, earlier, routine }: Candidate,
+  { item, earlier, routine, why, type, merged }: Candidate,
   current: Policy,
   share: Share,
   started?: (slug: string) => void,
@@ -236,7 +237,7 @@ export async function take(
       started?.(slug)
       return await advance(factory, slug, { share })
     }
-    const work = workFrom(item, current, root, store, Boolean(earlier))
+    const work = workFrom(item, current, root, store, Boolean(earlier), type)
     slug = work.slug
     await startPlan(
       [
@@ -250,6 +251,8 @@ export async function take(
       quiet,
       {
         tracker: item,
+        ...(why ? { chosen: why } : {}),
+        ...(merged?.length ? { merged } : {}),
         integrationBase: current.integration ?? undefined,
         ...(earlier ? { requeuedFrom: { run: earlier.id, slug: earlier.slug } } : {}),
         ...(work.slice && work.slice !== slug ? { sliceSlug: work.slice } : {}),

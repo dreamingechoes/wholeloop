@@ -4,18 +4,24 @@ import type { RunState } from '../state/project.js'
 import { appendEvent } from '../state/store.js'
 import type { Task } from './queue.js'
 
-/** What the host says of a run's request. A close is recorded, because it frees the item. */
-export function requestState(
-  run: RunState,
-  { root, store }: { root: string; store: string },
-  env: NodeJS.ProcessEnv,
-): 'merged' | 'closed' | 'open' | 'other' | 'unknown' | 'none' {
+export type RequestState = 'merged' | 'closed' | 'open' | 'other' | 'unknown' | 'none'
+export interface HostReading {
+  root: string
+  store: string
+  env: NodeJS.ProcessEnv
+  /** What the host already said in this pass, so it is asked once for each pull request. */
+  said: Map<string, RequestState>
+  /** Only reads, so a close that it sees is not recorded. */
+  only?: boolean
+}
+
+function ask(run: RunState, { root, store, env, only }: HostReading): RequestState {
   if (!run.pr) return 'none'
   try {
     const view = hostFor(root, env, run.pr.url).view(run.pr.url, ['state', 'mergedAt'], 15_000)
     if (view.state === 'MERGED' || view.mergedAt) return 'merged'
     if (view.state !== 'CLOSED') return view.state === 'OPEN' ? 'open' : 'other'
-    if (run.phase !== 'closed' && run.phase !== 'dropped')
+    if (!only && run.phase !== 'closed' && run.phase !== 'dropped')
       appendEvent(store, run.id, root, {
         type: 'pr.closed',
         url: run.pr.url,
@@ -27,37 +33,45 @@ export function requestState(
   }
 }
 
-export function availableItem(
+/** What the host says of a run's request. A close is recorded, because it frees the item. */
+export function requestState(run: RunState, reading: HostReading): RequestState {
+  const state = reading.said.get(run.id) ?? ask(run, reading)
+  reading.said.set(run.id, state)
+  return state
+}
+
+export const isFor = (item: Pick<Task, 'id' | 'url'>, { tracker }: RunState) =>
+  tracker?.id === item.id || Boolean(item.url && tracker?.url === item.url)
+
+/** Whether an item can be taken, what already works on it and which run it would follow. */
+export function claimOf(
   item: Task,
-  attached: RunState[],
-  root: string,
-  store: string,
-  env: NodeJS.ProcessEnv,
+  attached: readonly RunState[],
+  reading: HostReading,
   notes: string[],
-): { item: Task; earlier?: RunState }[] {
-  const history = attached.filter(
-    ({ tracker }) => tracker?.id === item.id || tracker?.url === item.url,
-  )
-  let taken = false
-  let merged = false
+): { state: 'free' | 'taken' | 'merged'; run?: RunState; earlier?: RunState } {
+  const history = attached.filter((run) => isFor(item, run))
+  let taken: RunState | undefined
+  let merged: RunState | undefined
   for (const run of history) {
     if (run.merge || run.integrated) {
-      merged = true
+      merged = run
       continue
     }
     if (!run.pr) {
-      taken ||= run.phase !== 'dropped'
+      if (run.phase !== 'dropped') taken ??= run
       continue
     }
-    const state = requestState(run, { root, store }, env)
-    if (state === 'merged') merged = true
+    const state = requestState(run, reading)
+    if (state === 'merged') merged = run
     else if (state === 'unknown') {
-      taken = true
+      taken ??= run
       notes.push(`Item ${item.id}: could not confirm the state of ${run.pr.url}.`)
-    } else if (state !== 'closed' && (state !== 'open' || run.phase !== 'dropped')) taken = true
+    } else if (state !== 'closed' && (state !== 'open' || run.phase !== 'dropped')) taken ??= run
   }
   if (merged) notes.push(`Item ${item.id} already merged; queue a new item for another change.`)
-  if (merged || taken) return []
+  if (merged) return { state: 'merged', run: merged }
+  if (taken) return { state: 'taken', run: taken }
   const superseded = new Set(history.flatMap((run) => run.requeuedFrom?.run ?? []))
-  return [{ item, earlier: history.find((run) => !superseded.has(run.id)) }]
+  return { state: 'free', earlier: history.find((run) => !superseded.has(run.id)) }
 }

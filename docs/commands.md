@@ -272,6 +272,7 @@ Take queued items through the repository policy
 ```text
 wl factory [--parallel <n>] [--client <id>] [--model <id>] [--json]
 wl factory --watch [--interval <minutes>] [--parallel <n>] [--client <id>] [--model <id>] [--json]
+wl factory next [--json]
 wl factory report [--since <date>] [--json]
 wl factory stop [--json]
 ```
@@ -303,14 +304,14 @@ Declare the checks and set the preferences for this repository
 
 ```text
 wl config add-check <name> "<command>" [--replace] [--shared] [--json]
-wl config set <approvals|branch|verify|limit|research-budget|research-sources|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|build-easy-client|build-easy-model|build-hard-client|build-hard-model|escalate|run-review|review-client|review-model|review-angles|review-parallel|review-minimum|review-rounds|plan-angles|plan-minimum|plan-rounds|decision-against|against-client|against-model|review-refute-client|review-refute-model|verify-research|research-angles|research-parallel|research-required|research-client|research-model|worktrees|workspace|spec-template|prd-template|pr-template|issue-template|attribution|terminal|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user | --shared] [--json]
+wl config set <approvals|branch|verify|limit|research-budget|research-sources|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|build-easy-client|build-easy-model|build-hard-client|build-hard-model|escalate|run-review|review-client|review-model|review-angles|review-parallel|review-minimum|review-rounds|plan-angles|plan-minimum|plan-rounds|decision-against|against-client|against-model|review-refute-client|review-refute-model|verify-research|research-angles|research-parallel|research-required|research-client|research-model|worktrees|workspace|spec-template|prd-template|pr-template|issue-template|attribution|queue-order|queue-priorities|terminal|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user | --shared] [--json]
 wl config set review.<angle>.<client|model|minimum> <value> [--user | --shared] [--json]
 wl config set client.<id> <path> [--json]
 wl config show [--all] [--json]
 wl config personal [--json]
 wl config copy-checks [--for <slug>] [--json]
 wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--fields '<json>'] [--change "<template>"] [--about "<what for>"] [--user | --shared] [--json]
-wl config apply <recipe> [--user | --shared] [--json]
+wl config apply <recipe> [--value <name>=<text>]... [--user | --shared] [--json]
 wl config detect [--json]
 ```
 

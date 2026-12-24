@@ -14,6 +14,7 @@ import { looksLine, readsLine } from '../run/turn-line.js'
 import { factoryStanding } from '../state/factory.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
+import { queueLines } from './choose.js'
 import { escalationLines, escalationsOf, takenByFactory, watchLines } from './escalation.js'
 
 const spentOn = (turns: Parameters<typeof modelCosts>[0]) => {
@@ -71,6 +72,7 @@ export function factoryReportFor(
           run: run.id,
           slug: run.slug,
           ...(run.requeuedFrom ? { requeuedFrom: run.requeuedFrom } : {}),
+          ...(run.chosen ? { chosen: run.chosen } : {}),
           endpoint: endpoint(run),
           pullRequest: run.pr?.url ?? null,
           ...(pull ? { pullStatus: pull } : {}),
@@ -126,6 +128,7 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
         ...(item.looks ? [`  ${looksLine(item.looks)}`] : []),
         ...(item.reads ? [`  ${readsLine(item.reads)}`] : []),
         ...(item.review ? reviewLines(item.review).map((line) => `  ${line}`) : []),
+        ...(item.chosen ? [`  Why now: ${item.chosen}`] : []),
         ...(item.requeuedFrom ? [`  Requeued from: ${item.requeuedFrom.slug}`] : []),
         ...(item.interrupted
           ? [`  Interrupted: ${interruptionLine(item.interrupted, item.slug)}.`]
@@ -143,6 +146,7 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
         ...(item.comment ? [`  Tracker comment: ${item.comment}.`] : []),
       ]),
       ...(escalations.length ? ['Escalations:', ...escalationLines(escalations)] : []),
+      ...queueLines(factory?.watch ?? factory ?? {}),
       ...(factory?.notes ?? []),
       ...(factory?.integrationPullRequest
         ? [`Integration pull request: ${factory.integrationPullRequest}`]

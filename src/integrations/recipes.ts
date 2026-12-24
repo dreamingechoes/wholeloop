@@ -18,14 +18,33 @@ export type RecipeSource = Value<typeof recipeSource>
 const RECIPE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 const INDICATOR = /^[a-z0-9_@][a-z0-9_@./+-]*$/i
 
-type Recipe = {
+export type Recipe = {
   note?: string
+  /** The name of each value that it asks for, with what it is. */
+  values: Record<string, string>
   bindings: Binding[]
   mcp: string[]
   cli: string[]
   files: string[]
   dependencies: [Manifest, string[]][]
 }
+
+const PLACEHOLDER = /\{\{([a-z][a-z0-9-]*)\}\}/g
+const placeholders = (source: string) =>
+  [...source.matchAll(PLACEHOLDER)].map(([, name = '']) => name)
+
+/** A value is a word of the person inside a command, so the shell gets it as one quoted argument. */
+export const withValues = (source: string, values: Record<string, string>) =>
+  source.replace(
+    PLACEHOLDER,
+    (_, name: string) => `'${(values[name] ?? '').replaceAll("'", `'\\''`)}'`,
+  )
+
+/** How a person gives the values, in the command that applies the recipe. */
+export const valueArgs = ({ values }: Pick<Recipe, 'values'>) =>
+  Object.entries(values)
+    .map(([name, help]) => ` --value ${name}="<${help}>"`)
+    .join('')
 
 function indicators(value: unknown): string[] {
   if (value === undefined) return []
@@ -40,6 +59,13 @@ function indicators(value: unknown): string[] {
 function parseRecipe(raw: unknown): Recipe {
   if (!matches(recipeSchema, raw)) throw new Error('The recipe does not match recipe@1.')
   const bindings = bindingsIn(raw)
+  const values = raw.values ?? {}
+  const used = new Set(bindings.flatMap(({ source }) => placeholders(source)))
+  if (
+    Object.keys(values).some((name) => !RECIPE.test(name) || !used.has(name)) ||
+    [...used].some((name) => !(name in values))
+  )
+    throw new Error('Declare each value that a source uses, and no other.')
   const { detect } = raw
   const dependencies = detect.dependencies ?? {}
   const cli = indicators(detect.cli)
@@ -50,6 +76,7 @@ function parseRecipe(raw: unknown): Recipe {
     throw new Error('Detect files by their name at the root of the repository.')
   return {
     ...(raw.note ? { note: oneLine(raw.note, 200) } : {}),
+    values,
     bindings,
     mcp: indicators(detect.mcp),
     cli,
@@ -172,7 +199,7 @@ export function detectRecipes(
         recipe: name,
         evidence,
         unbound,
-        command: `wl config apply ${name}`,
+        command: `wl config apply ${name}${valueArgs(recipe)}`,
         ...(recipe.note ? { note: recipe.note } : {}),
       })
   }

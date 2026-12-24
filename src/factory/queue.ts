@@ -1,14 +1,14 @@
 // Treat tracker output as data. The grant pins the commands that may read or comment on it.
 import { createHash } from 'node:crypto'
-import type { trackerItem } from '../contracts/policy.js'
-import type { Value } from '../contracts/schema.js'
 import { resolveBindings } from '../integrations/bindings.js'
 import { ask, type Policy } from '../policy/policy.js'
 import { jsonEntries } from '../shared/json-entries.js'
 import { runCommand } from '../shared/process.js'
+import { oneLine } from '../shared/text.js'
 import { webUrl } from '../shared/web-url.js'
+import type { Queued, Task } from './order.js'
 
-export type Task = Value<typeof trackerItem>
+export type { Queued, Task } from './order.js'
 
 export function taskBindings(root: string, store: string) {
   const bindings = resolveBindings(root, store)
@@ -38,40 +38,112 @@ export function grantedBindings(grant: Policy, root: string, store: string) {
     : ask('The task bindings changed or were never granted. Review them and grant a policy again.')
 }
 
-export function parseQueue(text: string): Task[] {
+const ID = /^[a-z0-9][a-z0-9._/-]*$/i
+const idOf = (raw: unknown) =>
+  typeof raw === 'string' || (typeof raw === 'number' && Number.isSafeInteger(raw))
+    ? oneLine(String(raw), 200)
+    : ''
+
+/**
+ * What an item says of its turn. A queue could print a field of this name before wl read it, so one
+ * that cannot be read is left out and named. Only blockedBy holds the item back: starting work that
+ * has to wait would be worse than asking.
+ */
+function turnFields(entry: Record<string, unknown>, key: string, problems: string[]) {
+  const given = Object.fromEntries(
+    ['priority', 'position', 'createdAt', 'type', 'blockedBy'].flatMap((name) =>
+      entry[name] === undefined || entry[name] === null || entry[name] === ''
+        ? []
+        : [[name, entry[name]]],
+    ),
+  )
+  const wrong = (name: string, needs: string) => {
+    problems.push(`Item ${key}: its ${name} is not ${needs}, so it does not count.`)
+    return {}
+  }
+  const { priority, position, createdAt, type, blockedBy } = given
+  const text = (value: unknown): value is string => typeof value === 'string'
+  const number = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isFinite(value)
+  const ids = Array.isArray(blockedBy) ? blockedBy.map(idOf) : []
+  return {
+    ...(priority === undefined
+      ? {}
+      : text(priority) || number(priority)
+        ? { priority: text(priority) ? oneLine(priority, 40) : priority }
+        : wrong('priority', 'a name or a number')),
+    ...(position === undefined
+      ? {}
+      : number(position)
+        ? { position }
+        : wrong('position', 'a number')),
+    ...(createdAt === undefined
+      ? {}
+      : text(createdAt) && Number.isFinite(Date.parse(createdAt))
+        ? { createdAt: new Date(createdAt).toISOString() }
+        : wrong('createdAt', 'a date')),
+    ...(type === undefined
+      ? {}
+      : text(type)
+        ? { type: oneLine(type, 40).toLowerCase() }
+        : wrong('type', 'a name')),
+    ...(blockedBy === undefined
+      ? {}
+      : {
+          blockedBy: Array.isArray(blockedBy) && ids.every(Boolean) ? [...new Set(ids)] : null,
+        }),
+  }
+}
+
+export function parseQueue(text: string, problems: string[] = []): Queued[] {
   const entries = jsonEntries(text)
   if (!entries) return ask('The task queue needs a JSON list or one JSON item per line.')
-  const unique = new Map<string, Task>()
+  const unique = new Map<string, Queued>()
   const links = new Map<string, string>()
   for (const entry of entries) {
     if (!entry || typeof entry !== 'object') return ask('The task queue contains an invalid item.')
     const { id, number, title, body, url } = entry as Record<string, unknown>
-    const raw = id ?? number
-    const key =
-      typeof raw === 'string' || (typeof raw === 'number' && Number.isSafeInteger(raw))
-        ? String(raw)
-        : ''
-    const link = typeof url === 'string' ? webUrl(url)?.href : undefined
+    const key = idOf(id ?? number)
+    // A list in a file has no page for each task.
+    const link =
+      url === undefined || url === null || url === ''
+        ? ''
+        : typeof url === 'string'
+          ? webUrl(url)?.href
+          : undefined
     if (
-      !/^[a-z0-9][a-z0-9._/-]*$/i.test(key) ||
+      !ID.test(key) ||
       typeof title !== 'string' ||
       !title.trim() ||
       typeof body !== 'string' ||
-      !link ||
-      (links.has(link) && links.get(link) !== key)
+      link === undefined ||
+      (link && links.has(link) && links.get(link) !== key)
     )
-      return ask('A queued item needs a stable id, title, body and unique HTTP link.')
-    const item = { id: key, title: title.trim(), body, url: link }
+      return ask(
+        'A queued item needs a stable id, a title and a body, and its url has to be an HTTP link of its own.',
+      )
+    const item = {
+      id: key,
+      title: title.trim(),
+      body,
+      url: link,
+      ...turnFields(entry as Record<string, unknown>, key, problems),
+    }
     const prior = unique.get(key)
     if (prior && JSON.stringify(prior) !== JSON.stringify(item))
       return ask(`The task queue returned conflicting records for ${key}.`)
-    links.set(link, key)
+    if (link) links.set(link, key)
     unique.set(key, item)
   }
   return [...unique.values()]
 }
 
-export async function readQueue(root: string, env: NodeJS.ProcessEnv, command: string) {
+export async function readQueue(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  command: string,
+  problems: string[] = [],
+) {
   const result = await runCommand(command, {
     cwd: root,
     env,
@@ -80,7 +152,7 @@ export async function readQueue(root: string, env: NodeJS.ProcessEnv, command: s
   })
   if (result.exitCode !== 0 || result.truncated)
     return ask('The bound task queue command failed or returned too much data.')
-  return parseQueue(result.stdout ?? '')
+  return parseQueue(result.stdout ?? '', problems)
 }
 
 export async function commentOnTask(

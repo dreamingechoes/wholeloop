@@ -29,12 +29,12 @@ import {
 import type { RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { appendWatchEvent, newRunId, readRun } from '../state/store.js'
-import { availableItem } from './claims.js'
+import { beforeRoutines, type Choice, chooseItems } from './choose.js'
 import { dayResumes, letThrough, openRuns, standing } from './escalation.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
 import { tellPerson } from './notify.js'
 import { lookAtPulls } from './pulls.js'
-import { grantedBindings, readQueue, type Task, taskBindings } from './queue.js'
+import { grantedBindings, type Queued, readQueue, taskBindings } from './queue.js'
 import { factoryReportFor, printFactory } from './report.js'
 import {
   advance,
@@ -97,7 +97,15 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
   let waiting: string | undefined
   let settled = false
   let closing: Ending | undefined
-  let pull = readFactory(store, root)?.integrationPullRequest
+  const before = readFactory(store, root)
+  let pull = before?.integrationPullRequest
+  let queue: Queued[] = []
+  let reading = { root, store, env: io.env, said: new Map() }
+  const offered = new Set<string>()
+  let waits: Pick<Choice, 'left' | 'merges'> = { left: [], merges: [] }
+  // Each reason is told once, also by the watch that takes over from another.
+  let told = new Map((before?.watch ?? before)?.left?.map(({ id, reason }) => [id, reason]))
+  let news: Choice['left'] = []
   let integrated = -1
   let announced: string | undefined
 
@@ -116,6 +124,8 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       ...(waiting ? { waiting } : {}),
       active: [...active.values()].map(({ slug }) => slug),
       ...(notes.length ? { notes: [...new Set(notes)] } : {}),
+      ...(waits.left.length ? { left: waits.left } : {}),
+      ...(waits.merges.length ? { merges: waits.merges } : {}),
     })
   const authorized = () => {
     const current = activePolicy(store, root, clock.now())
@@ -210,6 +220,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       reserved,
     }
     active.set(job.key, entry)
+    if (job.candidate && !job.candidate.routine) offered.add(job.candidate.item.id)
     say(`${job.candidate ? 'Taking' : 'Resuming'} ${entry.slug}.`)
     const work = job.candidate
       ? take(factory, job.candidate, current, share, (slug) => {
@@ -226,6 +237,23 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
         settled = true
       })
     working.add(settle)
+  }
+
+  /** Put what can start now after the work that is open and before maintenance. */
+  const offer = (current: Policy) => {
+    const { free, left, merges } = chooseItems({ queue, grant: current, reading, notes })
+    waits = { left, merges }
+    for (const item of left)
+      if (told.get(item.id) !== item.reason) {
+        news.push(item)
+        say(`Left ${item.id}: ${item.reason}.`)
+      }
+    told = new Map(left.map(({ id, reason }) => [id, reason]))
+    const items = free
+      .filter(({ item: { id } }) => !offered.has(id) && !active.has(`item ${id}`))
+      .map((candidate): Job => ({ key: `item ${candidate.item.id}`, candidate }))
+    const others = jobs.filter(({ key }) => !key.startsWith('item '))
+    jobs = beforeRoutines(others, items, ({ key }) => key.startsWith('maintenance '))
   }
 
   const busySlugs = () => new Set([...active.values()].map(({ slug }) => slug))
@@ -276,6 +304,10 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
     pass += 1
     notes.length = 0
     jobs = []
+    queue = []
+    offered.clear()
+    news = []
+    reading = { ...reading, said: new Map() }
     const interrupted: Job[] = []
     let queued = 0
     let answered = 0
@@ -315,23 +347,15 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       for (const run of lookAtPulls(factory, current, busy).due)
         if (!jobs.some(({ key }) => key === run.id)) jobs.push({ key: run.id, run })
       jobs.unshift(...interrupted)
-      let queue: Task[] = []
       if (!waiting && binding) {
         try {
-          queue = await readQueue(root, io.env, binding.source)
+          queue = await readQueue(root, io.env, binding.source, notes)
+          offer(current)
         } catch (error) {
           notes.push(`${causeOf(error)} The next pass tries again.`)
         }
       }
       queued = queue.length
-      const history = listRuns(store, { repo: root }).filter(
-        (run) => run.tracker && !run.maintenance,
-      )
-      for (const item of queue) {
-        if (active.has(`item ${item.id}`)) continue
-        for (const candidate of availableItem(item, history, root, store, io.env, notes))
-          jobs.push({ key: `item ${item.id}`, candidate })
-      }
       if (current.until === 'integrated' && jobs.length && !active.size) {
         try {
           prepareIntegration(root, store, io, current)
@@ -357,6 +381,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       answered,
       ...(waiting ? { waiting } : {}),
       ...(notes.length ? { notes: [...new Set(notes)] } : {}),
+      ...(news.length ? { left: news } : {}),
     })
   }
 
@@ -418,6 +443,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       `Watching ${pinned ? 'the queue' : 'the maintenance routines'} every ${interval} minutes. End it with wl factory stop.`,
     )
     for (;;) {
+      const ended = settled
       settled = false
       const now = clock.now()
       closing ??= ending()
@@ -427,6 +453,9 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
         next = clock.now() + every
       }
       try {
+        // What just ended can be what another item waited for.
+        if (ended && !due && !closing && waits.left.length && queue.length)
+          offer(authorized().current)
         if (!closing) fill(now)
       } catch (error) {
         // Settings can be unreadable for a moment while the person edits them.

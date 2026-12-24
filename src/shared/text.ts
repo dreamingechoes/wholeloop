@@ -68,6 +68,10 @@ export function oneLine(text: string, limit: number): string {
   return line.length > limit ? `${line.slice(0, limit - 1).join('')}…` : line.join('')
 }
 
+/** Names in a sentence: a, b and c. */
+export const andList = (names: readonly string[]) =>
+  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+
 /** Quotes a line that wl did not write. A quote inside it cannot close the quotation. */
 export const quotedLine = (text: string) => `"${text.replaceAll('"', "'")}"`
 

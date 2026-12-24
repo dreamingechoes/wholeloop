@@ -391,8 +391,19 @@ Without `--review`, or with `--review person`, these points wait for your review
 ### Take work from a tracker
 
 Bind `tasks.queue` to a command that prints a JSON list or one JSON object per
-line. Items carry `id`, `title`, `body` and an HTTP link in `url`. Apply
-`wl config apply github-issues` to use open issues labelled `wl-autonomous`.
+line. Items carry `id`, `title`, `body` and an HTTP link in `url`, which a list without pages can leave
+out. A recipe binds the command for a common place:
+
+| Where the tasks are | Recipe |
+| --- | --- |
+| The open issues with the label `wl-autonomous` | `wl config apply github-issues` |
+| The open issues of a milestone | `wl config apply github-milestone --value milestone="Version 2"` |
+| A column of a GitHub project | `wl config apply github-column --value owner=example --value project=3 --value column=Todo` |
+| A Markdown list in the repository | `wl config apply markdown-list --value file=TODO.md` |
+
+Each one is only a command, so you can edit it. The [extending guide](extending.md#read-tasks-from-another-place)
+shows how to read another tracker, and what the Markdown list looks like.
+
 Give each item written acceptance criteria. Put what is not decided yet under an `Open questions`
 heading, one question for each list item or paragraph:
 
@@ -422,6 +433,46 @@ and worktree remain for the person. A merged item needs a new tracker item.
 If a token or time limit stops a run, the report breaks down recorded turns by
 step, including refusals. Review the limit with `wl policy grant` or open an
 already committed build with `wl pr <slug>` from your own terminal.
+
+### Choose which task goes first
+
+The factory takes the items in the order in which the command prints them. To use the priorities of your
+board, say what decides, in order:
+
+```sh
+wl config set queue-order priority,position,oldest
+wl config set queue-priorities urgent,high,normal,low
+```
+
+| Value of `queue-order` | What goes first |
+| --- | --- |
+| `source` | What the command prints first. This is the default |
+| `priority` | The highest `priority` of `queue-priorities`. A number is a place in that list, so 1 is the first |
+| `position` | The lowest `position`, which is the place in the column or the list |
+| `oldest` | The earliest `createdAt` |
+
+An item without a field goes after those that have it. The order of the command settles what is left.
+
+An item with `blockedBy` waits until each of those items is merged, or is on the integration branch when
+the policy ends there. The slices of a published plan wait for each other in the same way and keep the
+order of their plan, whatever their priority.
+
+`wl factory next` shows what the next pass would take, and why, without changing anything. It works
+before you grant a policy, so you can try an order first:
+
+```text
+1. 42  Trim titles in the export: priority high, first in its column
+2. 57  Show the total in the summary: priority normal, waiting since 2027-01-04
+Not now:
+  48  Export in the background: waits for 42
+  51  Rewrite the importer: of kind feat, and the policy covers fix
+```
+
+Follow-ups of open pull requests go before any item, and maintenance goes after all of them. The next pass
+reads both, so they are not in this list. When nothing can start before a merge, `wl status` and the report
+name the pull requests that free the most work.
+
+### Stop and report
 
 Use `wl factory stop` to stop taking items while active work finishes.
 `wl factory report [--since <date>] [--json]` shows the recorded endpoint and

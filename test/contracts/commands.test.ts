@@ -154,6 +154,15 @@ const cases: Case[] = [
     name: name('config'),
     args: ['config', 'bind', 'comms.readers', 'repository-skill', 'reader-notes', '--user'],
   },
+  {
+    name: name('config'),
+    args: [
+      ...['config', 'bind', 'tasks.queue', 'command'],
+      `printf '{"id":"%s","title":"Titles","body":"","blockedBy":[%s]}\\n' 1 '' 2 1 7 ''`,
+      '--user',
+    ],
+  },
+  { name: name('factory-next'), args: ['factory', 'next'] },
   { name: name('config-detect'), args: ['config', 'detect'] },
   { name: name('config-apply'), args: ['config', 'apply', 'http-page-weight'] },
   { name: name('config'), args: ['config', 'add-check', 'test', 'node --test'] },

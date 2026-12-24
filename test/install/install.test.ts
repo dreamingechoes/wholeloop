@@ -124,7 +124,7 @@ describe('wl doctor', () => {
     const out = io()
     expect(await run(['doctor', '--all'], out)).toBe(0)
     expect(out.stdout.join('\n')).toMatch(
-      /✓ wl .*\n[\s\S]*✓ claude user +skills [\d.]+ in [\s\S]*✓ claude user rule[\s\S]*✓ store[\s\S]*Everything is in place\.(?:\nwl config apply [^\n]+)*$/,
+      /✓ wl .*\n[\s\S]*✓ claude user +skills [\d.]+ in [\s\S]*✓ claude user rule[\s\S]*✓ store[\s\S]*Everything is in place\.(?:\n(?:wl config apply | {2})[^\n]+)*$/,
     )
   })
 

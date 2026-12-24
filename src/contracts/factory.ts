@@ -54,6 +54,15 @@ export const escalation = object({
     }),
   ),
 })
+/** What stays in the queue, and why. */
+export const leftItem = object({ id: string, title: string, reason: string })
+/** A pull request that queued work waits for, with the items that its merge lets go on. */
+export const awaitedMerge = object({ url: string, frees: strings })
+const queueStanding = {
+  left: optional(array(leftItem)),
+  /** Set when nothing in the queue can start before a merge, the one that frees most first. */
+  merges: optional(array(awaitedMerge)),
+}
 export const factoryWatch = object({
   started: string,
   pid: number,
@@ -64,6 +73,7 @@ export const factoryWatch = object({
   waiting: optional(string),
   active: strings,
   notes: optional(strings),
+  ...queueStanding,
   /** Set when read: the recorded process is no longer running. */
   stale: optional(literal(true)),
 })
@@ -74,6 +84,7 @@ export const factoryState = object({
   message: optional(string),
   notes: optional(array(string)),
   integrationPullRequest: optional(string),
+  ...queueStanding,
   watch: optional(factoryWatch),
 })
 const factoryCost = object({
@@ -90,6 +101,8 @@ export const factoryReport = object({
       run: string,
       slug: string,
       requeuedFrom: optional(runLink),
+      /** Why it went before the rest of the queue. */
+      chosen: optional(string),
       endpoint: string,
       pullRequest: nullable(string),
       /** What the code host last said of it, and the follow-up it is on. */
@@ -112,6 +125,19 @@ export const factoryReport = object({
   total: factoryCost,
   escalations: optional(array(escalation)),
   warning: optional(string),
+})
+/** The queue as the next pass would take it. Reading it changes nothing. */
+export const factoryNext = object({
+  order: strings,
+  next: array(object({ ...trackerItem.properties, why: string, requeuedFrom: optional(runLink) })),
+  left: array(leftItem),
+  merges: array(awaitedMerge),
+  /** Items with work in progress, or in a pull request. */
+  started: array(object({ id: string, run: string, slug: string })),
+  /** Stopped runs that go on before any item. */
+  resumes: strings,
+  waiting: optional(string),
+  notes: strings,
 })
 export const answerReport = object({
   run: string,

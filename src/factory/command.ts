@@ -23,12 +23,13 @@ import {
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
-import { availableItem } from './claims.js'
+import { beforeRoutines, type Choice, chooseItems } from './choose.js'
 import { dayResumes, letThrough, openRuns } from './escalation.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
+import { NEXT, showNext } from './next.js'
 import { tellPerson } from './notify.js'
 import { lookAtPulls } from './pulls.js'
-import { grantedBindings, readQueue, type Task } from './queue.js'
+import { grantedBindings, type Queued, readQueue } from './queue.js'
 import { factoryReportFor, printFactory } from './report.js'
 import { WATCH, watchFactory } from './watch.js'
 import {
@@ -67,6 +68,7 @@ async function intake(
     ? 'No untaken items in the queue.'
     : 'No proposals that the policy lets the factory start.'
   let integrationPrepared = false
+  let waits: Pick<Choice, 'left' | 'merges'> = { left: [], merges: [] }
   const stop = (why: Reason, explanation: string) => {
     reason = why
     message = explanation
@@ -76,7 +78,9 @@ async function intake(
     started,
     ...(phase === 'stopped' ? { reason, message } : {}),
     ...(integrationPull ? { integrationPullRequest: integrationPull } : {}),
-    ...(notes.length ? { notes } : {}),
+    ...(notes.length ? { notes: [...new Set(notes)] } : {}),
+    ...(waits.left.length ? { left: waits.left } : {}),
+    ...(waits.merges.length ? { merges: waits.merges } : {}),
   })
   const attached = () =>
     listRuns(store, { repo: root }).filter((run) => run.tracker && !run.maintenance)
@@ -92,10 +96,10 @@ async function intake(
   const factory: Factory = { root, store, io, usage: START, options, notes, authorized }
   try {
     saveFactory(store, root, state('running'))
-    let queue: Task[]
+    let queue: Queued[]
     try {
       const binding = authorized().queue
-      queue = binding ? await readQueue(root, io.env, binding.source) : []
+      queue = binding ? await readQueue(root, io.env, binding.source, notes) : []
     } catch (error) {
       stop('queue', cause(error))
       return EXIT.refused
@@ -118,13 +122,20 @@ async function intake(
     }
     // What is already open goes before anything new.
     const pulls = lookAtPulls(factory, grant)
-    const history = attached()
-    const remaining: (Candidate | RunState)[] = [
+    const reading = { root, store, env: io.env, said: new Map() }
+    const offered = new Set<string>()
+    const itemsNow = (current: Policy): Candidate[] => {
+      const { free, left, merges } = chooseItems({ queue, grant: current, reading, notes })
+      waits = { left, merges }
+      return free.filter(({ item }) => !offered.has(item.id))
+    }
+    const isItem = (entry: Candidate | RunState) => !('slug' in entry) && !entry.routine
+    let remaining: (Candidate | RunState)[] = [
       ...pulls.due,
       ...openRuns(store, root).filter(
         (run) => letThrough(run) || dayResumes(run, io.clock?.now() ?? Date.now()),
       ),
-      ...queue.flatMap((item) => availableItem(item, history, root, store, io.env, notes)),
+      ...itemsNow(grant),
       ...(await proposalsFor(factory, grant, io.clock?.now() ?? Date.now())),
     ]
     while (remaining.length) {
@@ -159,6 +170,8 @@ async function intake(
         selected.push(entry)
       }
       remaining.splice(0, selected.length)
+      for (const entry of selected)
+        if (!('slug' in entry) && isItem(entry)) offered.add(entry.item.id)
       // Give each simultaneous run a share of the remaining budget before any native turn starts.
       const share = {
         tokens: Math.floor(tokens / selected.length),
@@ -178,7 +191,14 @@ async function intake(
           })
         }),
       )
+      // What just ended can be what another item waited for.
+      if (waits.left.length) {
+        const others = remaining.filter((entry) => !isItem(entry))
+        remaining = beforeRoutines(others, itemsNow(current), (entry) => !('slug' in entry))
+      }
     }
+    if (reason === 'empty' && waits.left.length)
+      stop('empty', 'Nothing else in the queue can start now.')
     if (pulls.due.length || pulls.parked.length) {
       const binding = resolveBindings(root, store).find(
         ({ point, channel }) => point === 'notify.person' && channel === 'command',
@@ -204,7 +224,7 @@ async function intake(
 
 export const factoryCommand: Command = {
   summary: 'Take queued items through the repository policy',
-  usage: [START, WATCH, REPORT, STOP],
+  usage: [START, WATCH, NEXT, REPORT, STOP],
   async run(args, io) {
     const root = requireRoot(io.cwd)
     const store = storeRoot(io.env)
@@ -220,6 +240,7 @@ export const factoryCommand: Command = {
       printFactory(io, factoryReportFor(root, store, io, since), values.json)
       return EXIT.ok
     }
+    if (sub === 'next') return showNext(remaining, io, root, store)
     if (sub === 'stop') {
       const { values } = parse(remaining, { json: { type: 'boolean' } }, STOP)
       requestStop(store, root)

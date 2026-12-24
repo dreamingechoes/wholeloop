@@ -1,0 +1,21 @@
+{
+  "note": "It reads the open issues of this repository in that column, with their place, Priority field and labels. Order them with wl config set queue-order priority,position.",
+  "values": {
+    "owner": "the account that has the project",
+    "project": "the number of the project",
+    "column": "the name of the column"
+  },
+  "bindings": {
+    "tasks.queue": {
+      "channel": "command",
+      "source": "column={{column}}\nrepository=$(gh repo view --json nameWithOwner --jq .nameWithOwner) || exit 1\npages=$(gh api graphql --paginate --slurp -f owner={{owner}} -F project={{project}} -f filter=\"status:\\\"$column\\\" is:issue is:open repo:$repository\" -f query='query($owner: String!, $project: Int!, $filter: String!, $endCursor: String) { repositoryOwner(login: $owner) { ... on ProjectV2Owner { projectV2(number: $project) { items(first: 50, after: $endCursor, query: $filter) { pageInfo { hasNextPage endCursor } nodes { priority: fieldValueByName(name: \"Priority\") { ... on ProjectV2ItemFieldSingleSelectValue { name } ... on ProjectV2ItemFieldNumberValue { number } } content { ... on Issue { number title body url createdAt labels(first: 50) { nodes { name } } blockedBy(first: 50) { nodes { number url state } } } } } } } } } }') || exit 1\nprintf '%s' \"$pages\" | node -e '\nconst kinds = { bug: \"fix\", feature: \"feat\", enhancement: \"feat\", documentation: \"docs\" }\nconst item = (issue) => {\n  const labels = issue.labels.map(({ name }) => name.toLowerCase())\n  const after = (word) => labels.find((name) => name.startsWith(word + \":\"))?.slice(word.length + 1).trim()\n  const type = after(\"type\") || labels.find((name) => name in kinds)\n  const here = issue.url.split(\"/issues/\")[0] + \"/\"\n  return {\n    id: String(issue.number),\n    title: issue.title,\n    body: issue.body,\n    url: issue.url,\n    createdAt: issue.createdAt,\n    priority: after(\"priority\"),\n    type: kinds[type] || type,\n    blockedBy: issue.blockedBy.nodes\n      .filter(({ state }) => state === \"OPEN\")\n      .map(({ number, url }) => (url.startsWith(here) ? String(number) : url)),\n  }\n}\nconst pages = JSON.parse(require(\"node:fs\").readFileSync(0, \"utf8\"))\nconst cards = pages.flatMap(({ data }) => data.repositoryOwner.projectV2.items.nodes)\nconst items = cards.filter(({ content }) => content && content.number).map(({ content, priority }, position) => {\n  const issue = item({ ...content, labels: content.labels.nodes })\n  return { ...issue, position, priority: (priority && (priority.name || priority.number)) || issue.priority }\n})\nconsole.log(JSON.stringify(items))\n'"
+    },
+    "tasks.comment": {
+      "channel": "command",
+      "source": "printf '%s\\n' \"$WHOLELOOP_TASK_COMMENT\" | gh issue comment \"$WHOLELOOP_TASK_ID\" --body-file -"
+    }
+  },
+  "detect": {
+    "cli": ["gh"]
+  }
+}

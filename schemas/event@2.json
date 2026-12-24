@@ -1405,6 +1405,9 @@
           "required": ["run", "slug"],
           "additionalProperties": false
         },
+        "chosen": {
+          "type": "string"
+        },
         "sliceSlug": {
           "type": "string"
         },
@@ -4335,6 +4338,25 @@
           "type": "array",
           "items": {
             "type": "string"
+          }
+        },
+        "left": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "title", "reason"],
+            "additionalProperties": false
           }
         }
       },

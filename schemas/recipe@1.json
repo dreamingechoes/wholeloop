@@ -6,6 +6,15 @@
     "note": {
       "type": "string"
     },
+    "values": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": {
+        "type": "string"
+      },
+      "minProperties": 0
+    },
     "bindings": {
       "type": "object",
       "properties": {},
