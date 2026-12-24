@@ -2,12 +2,21 @@
 // could not finish because its client is missing.
 import { ADAPTERS, DEFAULT_ADAPTER } from '../../adapters/index.js'
 import { clientModules } from '../../adapters/registry.js'
-import { readConfig, reviewSettings } from '../check/config.js'
+import {
+  readConfig,
+  readProjectConfig,
+  readSharedConfig,
+  reviewKeys,
+  reviewSettings,
+  sharedConfigAt,
+  withProjectConfig,
+} from '../check/config.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { detectSession } from '../cli/session.js'
 import type { ClientAdapter } from '../install/adapter.js'
 import { LEVELS, type Level } from '../plan/difficulty.js'
-import { type Angle, angleNamed } from '../review/angles.js'
+import { angleFiles, angleProblem, touches } from '../review/angle-files.js'
+import { type Angle, MAX_ANGLES } from '../review/angles.js'
 import { findOnPath } from '../shared/path-command.js'
 import { readUserConfig } from '../state/store.js'
 import {
@@ -53,6 +62,21 @@ export interface AnglePlan {
   angles: { angle: Angle; choice: Resolved }[]
   refuter: Resolved
   parallel: number
+  /** Angles that were chosen and that this change does not need, with the reason. */
+  skipped: { angle: string; reason: string }[]
+  /** Those that the repository asks of everybody. */
+  floor: string[]
+  /** Why a chosen angle cannot be used. A review does not start with one. */
+  problems: string[]
+}
+
+interface PlanOptions {
+  given?: Given
+  /** The angles of this one review, in place of those that the person chose. */
+  names?: readonly string[]
+  review?: Choice
+  /** The change under review. Its base decides which shared angles there are, and their settings. */
+  change?: { base: string; paths?: readonly string[] }
 }
 
 /** The questions of a review now, and what answers each one. */
@@ -60,27 +84,70 @@ export function anglePlan(
   root: string | null,
   store: string,
   env: NodeJS.ProcessEnv,
-  { given, names, review }: { given?: Given; names?: readonly string[]; review?: Choice } = {},
+  { given, names, review, change }: PlanOptions = {},
 ): AnglePlan {
-  const repository = root ? readConfig(root) : null
   const user = readUserConfig(store)
-  const settings = reviewSettings(repository, user)
-  const whole = currentChoices(root, store, env, given).review
+  const current = root ? readSharedConfig(root) : null
+  const shared =
+    root && change
+      ? {
+          ...Object.fromEntries(
+            Object.entries(current ?? {}).filter(([key]) => !(key in reviewKeys(current))),
+          ),
+          ...reviewKeys(sharedConfigAt(root, change.base)),
+        }
+      : current
+  const repository = root ? withProjectConfig(root, shared) : null
+  const settings = reviewSettings(
+    { shared, project: root ? readProjectConfig(root) : null, user },
+    names,
+  )
+  const files = angleFiles(root, env, change?.base)
+  const now = change ? angleFiles(root, env) : files
+  const skipped: AnglePlan['skipped'] = []
+  const problems: string[] = []
+  const angles = settings.angles.flatMap((name) => {
+    const problem = angleProblem(files, name)
+    const angle = files.angles.get(name)
+    if (problem === undefined && angle) {
+      if (!change?.paths || touches(angle, change.paths)) return [angle]
+      skipped.push({ angle: name, reason: `the change does not touch ${angle.when?.join(', ')}` })
+    } else if (problem && now.angles.get(name)?.source === 'repository' && !files.angles.has(name))
+      // The change is older than the angle, or is the one that adds it.
+      skipped.push({ angle: name, reason: 'the base of the change does not have it' })
+    else if (problem) problems.push(problem)
+    return []
+  })
+  if (settings.angles.length > MAX_ANGLES)
+    problems.push(
+      `A review has at most ${MAX_ANGLES} angles, and ${settings.angles.length} are chosen here.`,
+    )
+  const whole = resolveChoices({ given, repository, user, fallback: fallbackClient(env) }).review
   const resolved = resolveAngles({
-    names: names ?? settings.angles,
-    given,
-    repository,
-    user,
+    ...{ angles, given, repository, user },
     review: review ? { ...whole, ...review } : whole,
   })
   return {
-    angles: resolved.angles.flatMap(({ angle, choice }) => {
-      const known = angleNamed(angle)
-      return known ? [{ angle: known, choice }] : []
+    angles: angles.flatMap((angle, index) => {
+      const choice = resolved.angles[index]?.choice
+      return choice ? [{ angle, choice }] : []
     }),
     refuter: resolved.refuter,
     parallel: settings.parallel,
+    floor: settings.floor,
+    skipped,
+    problems,
   }
+}
+
+/** Refuses a review that would leave out a question without anybody asking for it. */
+export function requireAngles({ problems }: AnglePlan) {
+  if (problems.length)
+    throw new CliError(
+      problems.join('\n'),
+      EXIT.refused,
+      'correct it, or choose the angles with wl config set review-angles <name,name>. wl review angles lists them.',
+    )
 }
 
 /** What has to be there for a review from several angles, said before its first turn. */

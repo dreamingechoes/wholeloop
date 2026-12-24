@@ -8,7 +8,7 @@ import type { headlessStop, headlessTurn } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { budgetProblem, type Policy, usageFor } from '../policy/policy.js'
 import { choiceLines } from '../review/angle-lines.js'
-import { openAngles } from '../review/angles-command.js'
+import { openAngles, withPaths } from '../review/angles-command.js'
 import { type AngleTurn, runAngles } from '../review/run-angles.js'
 import { answered, countedFindings, resultOf } from '../review/score.js'
 import { patience } from '../shared/clock.js'
@@ -16,7 +16,7 @@ import { treeOf } from '../shared/git.js'
 import type { ReviewSession } from '../state/reviews.js'
 import { appendEvent, takeRepositoryTask } from '../state/store.js'
 import type { Choice, Given } from './choice.js'
-import { type AnglePlan, anglePlan } from './clients.js'
+import { type AnglePlan, angleNeeds, anglePlan, requireAngles, requireClients } from './clients.js'
 import { committedChange, reviewStop } from './review.js'
 
 type Stop = Value<typeof headlessStop>
@@ -56,6 +56,8 @@ export const runPlan = (
   env: NodeJS.ProcessEnv,
   given: Given,
   review?: Choice,
+  /** Known once there is a build. Until then the clients are looked for with what is there now. */
+  change?: { base: string; paths?: readonly string[] },
 ): AnglePlan =>
   anglePlan(root, store, env, {
     given: {
@@ -63,17 +65,19 @@ export const runPlan = (
       ...(given.model ? { model: given.model } : {}),
     },
     ...(review ? { review } : {}),
+    ...(change ? { change } : {}),
   })
 
 export interface RunAngles {
   context: RunContext
   policy: Policy
-  plan: AnglePlan
+  /** The choices for the change that is about to be reviewed. */
+  planFor(change: { base: string; paths: readonly string[] }): AnglePlan
 }
 
 /** Reviews the committed build and records what counts. Returns why the run has to stop, if it does. */
 export async function reviewFromAngles(
-  { context, policy, plan }: RunAngles,
+  { context, policy, planFor }: RunAngles,
   io: Io,
 ): Promise<Stop | null> {
   const { root, store, run } = context
@@ -84,7 +88,11 @@ export async function reviewFromAngles(
   if (!release) return halt('refused', 'Another review of this build is running.')
   let limited: string | null = null
   try {
-    const { change, earlier } = committedChange(context)
+    const { change: committed, earlier } = committedChange(context)
+    const change = withPaths(root, committed)
+    const plan = planFor(change)
+    requireAngles(plan)
+    if (plan.angles.length) requireClients(angleNeeds(plan), io.env, 'wl run <slug>')
     const opened = await openAngles({ root, store, plan }, change, {
       id: run.id,
       addressed: (run.modelReviews ?? []).map(({ id }) => id),
@@ -122,6 +130,7 @@ export async function reviewFromAngles(
         plan.refuter,
       ))
         io.err(line)
+      for (const { angle, reason } of plan.skipped) io.err(`  ${angle}  not needed: ${reason}`)
       review = await runAngles(
         {
           root,
@@ -149,6 +158,8 @@ export async function reviewFromAngles(
         opened.id,
       )
     }
+    // Nothing was needed for this change, and the record still has to say that it ended.
+    else if (!opened.finished) review = await runAngles({ root, store, io, plan }, opened.id)
     const angles = review.angles ?? []
     const { state, scores } = resultOf(angles)
     if (state === 'incomplete') {

@@ -30,6 +30,12 @@ export function projectsRoot(env: NodeJS.ProcessEnv): string {
   return join(homeOf(env, 'WHOLELOOP_PROJECTS'), '.wholeloop', 'projects')
 }
 
+/** The questions that a person wrote for the reviews of every repository (#522). */
+export function anglesRoot(env: NodeJS.ProcessEnv): string {
+  if (env.WHOLELOOP_HOME) return resolve(env.WHOLELOOP_HOME, 'angles')
+  return join(homeOf(env, 'WHOLELOOP_HOME'), '.wholeloop', 'angles')
+}
+
 /** A path as Git reports it, with links resolved, also when its last folders do not exist yet. */
 export function realPath(path: string): string {
   if (existsSync(path)) return realpathSync(path)

@@ -1109,6 +1109,9 @@ once its files passed the checks.
 | `performance` | Does it repeat work for each item, or do in a loop what could be done once? |
 | `simplicity` | Does it write again something that exists, or leave code that nobody uses? |
 
+A team can add [questions of its own](extending.md#write-an-angle-of-your-own), such as whether a screen uses the
+design system. `wl review angles` lists all of them, with who wrote each one and what would answer it.
+
 The first four are the default. `review-angles` chooses others, and `--angles security,tests` does it for one
 review. `review-parallel` says how many work at the same time.
 
@@ -1257,7 +1260,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `research-sources` | unset | The sources a [research](#choose-where-a-research-looks) uses, such as `repository,decisions`. Unset uses all of them |
 | `research-budget` | `30000` | The output tokens a researched brief may spend, such as `30000` or `30k`. `wl discover check` measures it from the client's records; `wl doctor <client>` says whether they can be read |
 | `run-review` | `off` | Whether another model [reviews a headless build](autonomy.md#review-the-build-with-another-model) before its pull request: `on` is one reviewer, and `angles` one for each question. It can also be a personal setting, with `--user` |
-| `review-angles` | `correctness,security,guidelines,tests` | The questions of a [review from several angles](#review-from-several-angles), 8 at most. It can also be a personal setting, with `--user` |
+| `review-angles` | `correctness,security,guidelines,tests` | The questions of a [review from several angles](#review-from-several-angles), 8 at most, built-in or [your own](extending.md#write-an-angle-of-your-own). A shared list is the least that is asked, and a personal one adds to it. It can also be a personal setting, with `--user` |
 | `review-parallel` | `4` | How many angles work at the same time, from 1 to 8. It can also be a personal setting, with `--user` |
 | `review.<angle>.client`, `review.<angle>.model` | Unset | The client and the model of one angle, such as `review.security.model`. Unset uses `review-client` and `review-model`. They can also be personal settings, with `--user` |
 | `review-refute-client`, `review-refute-model` | Unset | The client and the model of the second look at the findings. They can also be personal settings, with `--user` |

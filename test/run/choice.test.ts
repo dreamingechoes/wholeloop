@@ -228,7 +228,7 @@ describe('the review', () => {
 describe('the angles of a review', () => {
   const show = ({ repository, user }: Files, given?: Given) => {
     const { angles, refuter } = resolveAngles({
-      names: ['security', 'tests'],
+      angles: [{ name: 'security' }, { name: 'tests' }],
       given,
       repository,
       user,
@@ -284,10 +284,34 @@ describe('the angles of a review', () => {
     expect(show(files, given)).toEqual(expected)
   })
 
+  it('lets a setting go before what the file of an angle names', () => {
+    const file = '.wholeloop/angles/review/design-system.md'
+    const own = { name: 'design-system', client: 'codex', model: 'eyes', file }
+    const used = (user: Record<string, string>, given?: Given) =>
+      resolveAngles({
+        angles: [own],
+        given,
+        repository: {},
+        user,
+        review: resolve({ user }).review,
+      }).angles[0]?.choice
+    expect(used({ 'review-model': 'large' })).toMatchObject({
+      ...{ client: 'codex', model: 'eyes', clientFrom: `client in ${file}` },
+    })
+    expect(used({ 'review.design-system.model': 'mine' })).toMatchObject({
+      ...{ client: 'codex', model: 'mine' },
+    })
+    // The model of the file belongs to its own client.
+    expect(used({ 'review.design-system.client': 'claude' })).toMatchObject({
+      ...{ client: 'claude', model: null },
+    })
+    expect(used({}, { model: 'given' })).toMatchObject({ client: 'codex', model: 'given' })
+  })
+
   it('says where each choice comes from', () => {
     const user = { 'review-client': 'codex', 'review.security.model': 'careful' }
     const { angles, refuter } = resolveAngles({
-      names: ['security'],
+      angles: [{ name: 'security' }],
       repository: {},
       user,
       review: resolve({ user }).review,

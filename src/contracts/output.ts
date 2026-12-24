@@ -49,6 +49,7 @@ import {
   researchSources,
 } from './research.js'
 import {
+  angleEntry,
   angleRow,
   hostComment,
   hostFeedback,
@@ -994,6 +995,7 @@ export const outputSchemas = {
     rules: optional(array(repositoryRule)),
     next: optional(string),
   }),
+  'wholeloop/review-angles@1': object({ angles: array(angleEntry), problems: strings }),
   'wholeloop/review-run@1': object({
     review: reviewSession,
     result: reviewResult,

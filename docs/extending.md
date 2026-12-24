@@ -734,6 +734,75 @@ for each direct dependency with a newer version inside the range that `package.j
 change raises the minimum of that range, and the project's setup updates the lockfile. It leaves out
 major versions and what the dependencies bring with them.
 
+## Write an angle of your own
+
+A [review from several angles](loop.md#review-from-several-angles) asks one question to each reviewer. Six
+questions come with `wl`. A team has others, and adding one is writing a Markdown file. This one keeps the
+screens inside a design system, in `.wholeloop/angles/review/design-system.md`:
+
+```markdown
+---
+name: design-system
+about: Uses the components and the tokens of the design system
+when: src/ui/**, **/*.css
+---
+Check that the change follows docs/design-system.md. Read it first.
+
+- It is serious to create a component that already exists. Name the one to use, and its file.
+- It is important to use a colour, a size or a space that is not a token of src/ui/tokens.css.
+- It is minor to order the properties in another way than the components next to it.
+
+A component that the design system does not have yet is not a finding.
+```
+
+And this one keeps the documentation true, in `.wholeloop/angles/review/documentation.md`:
+
+```markdown
+---
+name: documentation
+about: Leaves the documentation true for whoever reads it next
+when: src/**, docs/**, README.md
+---
+Would somebody who only reads the documentation still use this project correctly after the change?
+
+- Look for each command, option, default and message that the change adds, renames or removes, and search
+  for it in README.md and docs/. It is serious when the documentation now says something false.
+- It is important when something new that people use is not written anywhere.
+- It is important when an example would no longer work. Follow it step by step in the code.
+
+Internal functions, and texts that are only shorter than you would write them, are not findings.
+```
+
+| Field | What it is for |
+| --- | --- |
+| `name` | How the settings and the report call it. The name of a built-in angle replaces that angle |
+| `about` | One line for whoever chooses |
+| `when` | Glob patterns of the files that it looks at, separated by commas. Without it, it looks at every change |
+| `client`, `model` | What answers it, when no setting says so |
+
+Choose them next to the ones you already use, and look at the result:
+
+```sh
+wl config set review-angles correctness,security,design-system,documentation --shared
+wl review angles
+```
+
+- **Say what is serious.** The levels decide the score, so the question is the place to say what weighs more, and
+  what is not a problem at all.
+- **Start from one that works.** `wl review angles security --default` prints a built-in angle in this format.
+- **Ask what is not written anywhere.** The `guidelines` angle already reads the rules and the documentation of the
+  repository. Your own is worth its turns when it says what weighs more, or asks what nobody wrote down.
+- **Keep some for yourself.** Files in `~/.wholeloop/angles/review/` are yours in every repository, and nobody else
+  gets them. A shared angle with the same name goes first.
+- **The shared list is the least that is asked.** When the repository shares `review-angles`, each person can add
+  angles to it and cannot leave one out.
+- **A change cannot choose its judge.** The shared angles and their settings are read from the base of the change.
+  When a pull request edits them, the report says so, and they apply from the next one.
+- **An angle is only a question.** It cannot give its reviewer another permission, change the levels or approve
+  anything.
+
+`wl doctor` names a file that cannot be used and why. A review does not start while one of its angles is broken.
+
 ## Tell the person about a parked run
 
 A [factory watch](autonomy.md#keep-the-factory-watching) runs the `notify.person` command once for

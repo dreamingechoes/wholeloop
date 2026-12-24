@@ -50,6 +50,7 @@ import {
   clientAdapter,
   currentChoices,
   neededChoices,
+  requireAngles,
   requireClients,
   reviewModeOf,
   reviewsOn,
@@ -445,8 +446,11 @@ async function control(
     )
   )
     return format(initial, priorStop)
-  const plan =
-    mode === 'angles' ? runPlan(root, store, io.env, options, run.headless?.steps?.review) : null
+  const planFor = (change?: { base: string; paths?: readonly string[] }) =>
+    runPlan(root, store, io.env, options, run.headless?.steps?.review, change)
+  const plan = mode === 'angles' ? planFor(run.base ? { base: run.base } : undefined) : null
+  // Said before the build is paid for, and again with the change itself.
+  if (plan) requireAngles(plan)
   const needed = withAngles(
     neededChoices(modelSteps(run, grant.until, reviewing, Boolean(options.person)), steps, {
       escalate: escalate && !run.headless?.movedUp,
@@ -634,7 +638,7 @@ async function control(
       const adapter =
         step === 'pull request' ? undefined : clientAdapter(choice?.client ?? client, USAGE)
       if (next === 'review' && plan) {
-        const outcome = await reviewFromAngles({ context, policy: current, plan }, io)
+        const outcome = await reviewFromAngles({ context, policy: current, planFor }, io)
         session = undefined
         correction = undefined
         conversationStep = next

@@ -103,13 +103,14 @@ export function resolveChoices({
 
 /** What each angle of a review runs with, and what looks a second time at its findings (#521). */
 export function resolveAngles({
-  names,
+  angles,
   given = {},
   repository,
   user,
   review,
 }: {
-  names: readonly string[]
+  /** With the client and the model that the file of an angle names, which come after its settings. */
+  angles: readonly { name: string; client?: string; model?: string; file?: string }[]
   given?: Given
   repository: Settings
   user: Settings
@@ -138,7 +139,10 @@ export function resolveAngles({
     }
   }
   return {
-    angles: names.map((angle) => ({ angle, choice: pick([command, own(angle)]) })),
+    angles: angles.map(({ name, client, model, file }) => ({
+      angle: name,
+      choice: pick([command, own(name), [{ client, model, from: `%s in ${file}` }]]),
+    })),
     refuter: pick([command, level('review-refute', repository, user)]),
   }
 }

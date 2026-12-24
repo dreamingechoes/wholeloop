@@ -31,6 +31,7 @@ import {
   recipeSourceLine,
 } from '../integrations/recipes.js'
 import { restrictionLines } from '../policy/policy.js'
+import { angleFiles } from '../review/angle-files.js'
 import { repositoryConflicts, repositoryPreferences, repositoryRules } from '../rules/inventory.js'
 import { conflictLine } from '../rules/order.js'
 import { unreadGuidance, unreadLines } from '../rules/unread.js'
@@ -497,6 +498,20 @@ export const doctorCommand: Command = {
         })
       } catch {
         // A broken config is reported by wl check; doctor still shows the rest.
+      }
+      for (const { file, problem } of angleFiles(checkout, io.env).broken)
+        findings.push({
+          name: `review angle ${file}`,
+          ok: false,
+          detail: `cannot be used: ${problem}`,
+        })
+      try {
+        // A broken file has its own line, chosen or not.
+        for (const problem of anglePlan(checkout, store, io.env).problems)
+          if (!problem.startsWith('The angle in '))
+            findings.push({ name: 'review-angles', ok: false, detail: problem })
+      } catch {
+        // Settings that cannot be read have their own error.
       }
       for (const { document, choice } of chosenTemplates(checkout, io.env))
         findings.push({
