@@ -11,14 +11,14 @@ import { levelOf, reviewPlanRound } from '../plan/review.js'
 import { checkedText } from '../plan/standing.js'
 import { decidesAlone } from '../policy/decision.js'
 import { ask, budgetProblem, type Policy, usageFor } from '../policy/policy.js'
-import { choiceLines } from '../review/angle-lines.js'
+import { choiceLines, waitingLine } from '../review/angle-lines.js'
 import { editedAngles, openAngles, withPaths } from '../review/angles-command.js'
-import type { ReviewGate } from '../review/gate.js'
+import { type ReviewGate, startersOf } from '../review/gate.js'
 import { heldGate } from '../review/held.js'
 import { pinTree } from '../review/pinned.js'
 import { openRound, recordRound, reviewBase } from '../review/round.js'
 import { type AngleTurn, runAngles } from '../review/run-angles.js'
-import { answered, countedFindings, resultOf } from '../review/score.js'
+import { answered, countedFindings, resultOf, silentOf } from '../review/score.js'
 import { patience } from '../shared/clock.js'
 import { headCommit, treeOf } from '../shared/git.js'
 import { checkedTree } from '../state/project.js'
@@ -170,7 +170,7 @@ function allowance(
 
 /** Which angles gave no answer, with what the first of them said about it. */
 function silence(angles: NonNullable<ReviewSession['angles']>) {
-  const silent = angles.filter((angle) => !answered(angle))
+  const silent = silentOf(angles)
   const problem = silent.flatMap(({ turns }) => turns.at(-1)?.problem ?? [])[0]
   return `No answer from ${silent.map(({ angle }) => angle).join(', ')}.${problem ? ` ${problem}` : ''}`
 }
@@ -204,14 +204,16 @@ export async function reviewSpecFromAngles(
         turns = allowance(context, policy, io, {
           ...{ review: opened.id, parallel: plan.parallel, missing: missing.length, step: 'plan' },
         })
+        const first = startersOf(opened.angles ?? []).length
         io.err(
-          `${slug}, review of the spec from ${missing.length} ${missing.length === 1 ? 'angle' : 'angles'}${gate ? `, round ${used + 1} of ${gate.rounds}` : ''}.`,
+          `${slug}, review of the spec from ${first} ${first === 1 ? 'angle' : 'angles'}${gate ? `, round ${used + 1} of ${gate.rounds}` : ''}.`,
         )
         for (const line of [
           ...choiceLines(
             plan.angles.map(({ angle, choice }) => ({ angle: angle.name, choice })),
             plan.refuter,
           ),
+          ...waitingLine(first < missing.length ? (opened.angles ?? []) : []),
           ...plan.skipped.map(({ angle, reason }) => `  ${angle}  not needed: ${reason}`),
         ])
           io.err(line)
@@ -296,13 +298,17 @@ export async function reviewFromAngles(
       turns = allowance(context, policy, io, {
         ...{ review: opened.id, parallel: plan.parallel, missing: missing.length, step: 'build' },
       })
+      const first = startersOf(opened.angles ?? []).length
       io.err(
-        `${slug}, review from ${missing.length} ${missing.length === 1 ? 'angle' : 'angles'}${gate ? `, round ${gate.used + 1} of ${gate.rounds}` : ''}.`,
+        `${slug}, review from ${first} ${first === 1 ? 'angle' : 'angles'}${gate ? `, round ${gate.used + 1} of ${gate.rounds}` : ''}.`,
       )
-      for (const line of choiceLines(
-        plan.angles.map(({ angle, choice }) => ({ angle: angle.name, choice })),
-        plan.refuter,
-      ))
+      for (const line of [
+        ...choiceLines(
+          plan.angles.map(({ angle, choice }) => ({ angle: angle.name, choice })),
+          plan.refuter,
+        ),
+        ...waitingLine(first < missing.length ? missing : []),
+      ])
         io.err(line)
       for (const { angle, reason } of plan.skipped) io.err(`  ${angle}  not needed: ${reason}`)
       review = await runAngles(
@@ -311,6 +317,7 @@ export async function reviewFromAngles(
           store,
           io,
           plan,
+          gate,
           ...(earlier ? { earlier } : {}),
           mayStart: turns.mayStart,
           ended: turns.ended,

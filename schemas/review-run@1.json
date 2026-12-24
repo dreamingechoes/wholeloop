@@ -170,6 +170,54 @@
               "look": {
                 "enum": ["changes", "answers", "kept"]
               },
+              "since": {
+                "type": "string"
+              },
+              "waits": {
+                "type": "object",
+                "properties": {
+                  "client": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": ["client", "model"],
+                "additionalProperties": false
+              },
+              "small": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "file": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "number"
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "level": {
+                      "enum": ["serious", "important", "minor"]
+                    },
+                    "late": {
+                      "const": true
+                    }
+                  },
+                  "required": ["file", "line", "note", "level"],
+                  "additionalProperties": false
+                }
+              },
               "read": {
                 "const": true
               },
@@ -197,6 +245,9 @@
                       "type": "string"
                     },
                     "apart": {
+                      "const": true
+                    },
+                    "late": {
                       "const": true
                     },
                     "verdict": {
@@ -442,6 +493,9 @@
               "apart": {
                 "const": true
               },
+              "late": {
+                "const": true
+              },
               "verdict": {
                 "enum": ["confirmed", "refuted", "unsure"]
               },
@@ -479,6 +533,9 @@
               "type": "number"
             },
             "apart": {
+              "type": "number"
+            },
+            "late": {
               "type": "number"
             }
           },
@@ -576,6 +633,9 @@
                     },
                     "kept": {
                       "const": true
+                    },
+                    "waits": {
+                      "const": true
                     }
                   },
                   "required": ["angle", "score", "minimum", "client", "model"],
@@ -638,11 +698,17 @@
                     },
                     "reason": {
                       "type": "string"
+                    },
+                    "late": {
+                      "const": true
                     }
                   },
                   "required": ["file", "line", "note", "why"],
                   "additionalProperties": false
                 }
+              },
+              "whole": {
+                "const": true
               },
               "stopped": {
                 "enum": ["rounds", "no progress"]

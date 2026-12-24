@@ -14,13 +14,13 @@ import { treeOf } from '../shared/git.js'
 import { checkedTree, type RunState } from '../state/project.js'
 import type { ReviewSession } from '../state/reviews.js'
 import { appendEvent, readRun, takeRepositoryTask } from '../state/store.js'
-import { choiceLines, spentLine } from './angle-lines.js'
+import { choiceLines, spentLine, waitingLine } from './angle-lines.js'
 import { type Changed, editedAngles, type Prepared, withPaths } from './angles-command.js'
-import type { ReviewGate, Standing } from './gate.js'
+import { type ReviewGate, type Standing, startersOf } from './gate.js'
 import { gateReport, nextLines } from './gate-lines.js'
 import { openRound, recordRound, standingNow } from './round.js'
 import { type AngleRun, runAngles } from './run-angles.js'
-import { answered, resultOf } from './score.js'
+import { answered, resultOf, silentOf } from './score.js'
 
 export const ACCEPT = 'wl review accept <slug> --note "<why>" [--json]'
 
@@ -62,7 +62,7 @@ export async function reviewRound(
       opened,
       missing.map(({ angle }) => angle),
     )
-  const record = await runAngles({ root, store, ...given }, opened.id)
+  const record = await runAngles({ root, store, gate, ...given }, opened.id)
   const complete = (record.angles ?? []).every(answered)
   return {
     record,
@@ -93,12 +93,10 @@ function printHeld(
       [
         ...(incomplete
           ? [
-              ...(record.angles ?? [])
-                .filter((angle) => !answered(angle))
-                .map(
-                  ({ angle, turns }) =>
-                    `No answer from ${angle}. ${turns.filter(({ problem }) => problem).at(-1)?.problem ?? ''}`,
-                ),
+              ...silentOf(record.angles ?? []).map(
+                ({ angle, turns }) =>
+                  `No answer from ${angle}. ${turns.filter(({ problem }) => problem).at(-1)?.problem ?? ''}`,
+              ),
               'The review is incomplete, so it does not count as a round.',
             ]
           : gateReport(run.slug, gate, standing)),
@@ -143,15 +141,17 @@ export async function reviewHeld(
     if (plan.angles.length) requireClients(angleNeeds(plan), io.env, ACCEPT)
     const { record } = await reviewRound(now, gate, change, {
       ...{ io, plan },
-      starting(_record, missing) {
+      starting(opened, missing) {
+        const first = startersOf(opened.angles ?? [])
         for (const line of [
-          `Reviewing ${slug}, round ${gate.used + 1} of ${gate.rounds}, minimum ${gate.minimum}: ${missing.length} of ${plan.angles.length} angles, with up to ${missing.length * 2} turns, or ${missing.length * 4} if they have to be repeated.`,
+          `Reviewing ${slug}, round ${gate.used + 1} of ${gate.rounds}, minimum ${gate.minimum}: ${first.length} of ${plan.angles.length} angles, with up to ${missing.length * 2} turns, or ${missing.length * 4} if they have to be repeated.`,
           ...choiceLines(
             plan.angles
-              .filter(({ angle }) => missing.includes(angle.name))
+              .filter(({ angle }) => first.includes(angle.name))
               .map(({ angle, choice }) => ({ angle: angle.name, choice })),
             plan.refuter,
           ),
+          ...waitingLine(first.length < missing.length ? (opened.angles ?? []) : []),
           ...plan.skipped.map(({ angle, reason }) => `  ${angle}  not needed: ${reason}`),
         ])
           io.err(line)

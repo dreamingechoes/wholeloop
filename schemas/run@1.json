@@ -683,6 +683,9 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "waits": {
+                      "const": true
                     }
                   },
                   "required": ["angle", "score", "client", "model"],
@@ -761,11 +764,17 @@
                     },
                     "reason": {
                       "type": "string"
+                    },
+                    "late": {
+                      "const": true
                     }
                   },
                   "required": ["file", "line", "note", "why"],
                   "additionalProperties": false
                 }
+              },
+              "whole": {
+                "const": true
               },
               "stopped": {
                 "enum": ["rounds", "no progress"]

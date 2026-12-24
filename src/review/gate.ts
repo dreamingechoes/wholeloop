@@ -5,7 +5,14 @@ import type { Value } from '../contracts/schema.js'
 import { count } from '../shared/count.js'
 import { touches } from './angle-files.js'
 import type { Angle } from './angles.js'
-import { type AngleFinding, type AngleReview, resultOf, scoreOf, standing } from './score.js'
+import {
+  type AngleFinding,
+  type AngleReview,
+  answered,
+  resultOf,
+  scoreOf,
+  standing,
+} from './score.js'
 
 export type Gate = Value<typeof reviewGate>
 export type Round = Value<typeof gateRound>
@@ -78,21 +85,91 @@ export function lookOf(
   return { look: findings.some(({ verdict }) => !verdict) ? 'answers' : 'kept', findings }
 }
 
+const minimumIn = (gate: Pick<Gate, 'minimum' | 'angles'>, name: string) =>
+  gate.angles.find(({ angle }) => angle === name)?.minimum ?? gate.minimum
+
+/** The last round in which an angle read for itself. While it waits, more can change than one round. */
+export const lastReading = <
+  R extends { scores: readonly { angle: string; waits?: true | undefined }[] },
+>(
+  reviews: readonly R[],
+  name: string,
+): R | undefined =>
+  reviews.filter(({ scores }) => scores.some(({ angle, waits }) => angle === name && !waits)).at(-1)
+
+/** What an angle found before that holds nothing back. */
+export const smallIn = (
+  round: Pick<GateReview, 'aside'> | undefined,
+  name: string,
+): NonNullable<AngleReview['small']> =>
+  (round?.aside ?? [])
+    .filter(({ angle, why, late }) => angle === name && (why === 'minor' || late))
+    .map(({ file, line, note, level = 'minor', late }) => ({
+      ...{ file, line, note, level },
+      ...(late ? { late } : {}),
+    }))
+
+/**
+ * An angle that reached its minimum with nothing to correct waits for the others (#566). Reading each
+ * correction of somebody else was a quarter of the cost of a review, and one reading at the end sees
+ * the same.
+ */
+export function waitsFor(
+  gate: Pick<Gate, 'minimum' | 'angles'> | undefined,
+  name: string,
+  { look, findings }: Look,
+  known: GateReview['scores'][number] | Omit<GateReview['scores'][number], 'minimum'> | undefined,
+): Pick<AngleReview, 'waits'> {
+  if (!gate || look !== 'changes' || findings.length || !known) return {}
+  if (known.score === null || known.score < minimumIn(gate, name)) return {}
+  return { waits: { client: known.client, model: known.model } }
+}
+
+/** What the angles that wait can do now, from what the others said. */
+export function turnOfWaiting(
+  gate: Pick<Gate, 'minimum' | 'angles'>,
+  angles: readonly AngleReview[],
+): 'read' | 'stay' | 'wait' {
+  const others = angles.filter(({ waits }) => !waits)
+  const scores = others.map((angle) => ({ score: scoreOf(angle), needs: angle.angle }))
+  if (scores.some(({ score, needs }) => score !== null && score < minimumIn(gate, needs)))
+    return 'stay'
+  return others.every(answered) ? 'read' : 'wait'
+}
+
+/** The round cannot pass, so an angle that waited keeps the score of its last reading. */
+export const stayed = (angle: AngleReview): AngleReview =>
+  angle.waits && !answered(angle)
+    ? {
+        ...angle,
+        ...angle.waits,
+        look: 'kept',
+        read: true,
+        score: scoreOf({ ...angle, read: true }),
+      }
+    : angle
+
+/** Who works first: the angles that do not wait, or the ones that waited once nobody else is left. */
+export function startersOf(angles: readonly AngleReview[]): string[] {
+  const left = angles.filter((angle) => !answered(angle))
+  const first = left.filter(({ waits }) => !waits)
+  return (first.length ? first : left).map(({ angle }) => angle)
+}
+
 /** What a complete review says about the build, and whether another round can follow. */
 export function roundOf(
   gate: Gate & Pick<ReviewGate, 'used'>,
   angles: readonly AngleReview[],
   at: Pick<Round, 'review' | 'tree' | 'base'>,
 ): Round {
-  const minimumOf = (name: string) =>
-    gate.angles.find(({ angle }) => angle === name)?.minimum ?? gate.minimum
   const scores = angles.map((angle) => ({
     angle: angle.angle,
     score: scoreOf(angle),
-    minimum: minimumOf(angle.angle),
+    minimum: minimumIn(gate, angle.angle),
     client: angle.client,
     model: angle.model,
     ...(angle.look === 'kept' ? { kept: true as const } : {}),
+    ...(angle.look === 'kept' && angle.waits ? { waits: true as const } : {}),
   }))
   const passed = scores.every(({ score, minimum }) => score !== null && score >= minimum)
   const round = gate.used + 1
@@ -110,15 +187,28 @@ export function roundOf(
       ...{ file, line, note, angle, level },
       ...(asks ? { asks } : {}),
     })),
-    aside: angles.flatMap(({ angle, findings }) =>
-      findings
-        .filter((finding) => !standing([finding]).length)
-        .map(({ file, line, note, level, apart, reason }) => ({
+    aside: angles.flatMap(({ angle, findings, look, small = [] }) => [
+      // Nobody read for this angle, so what it had said is still what is known.
+      ...(look === 'kept' || look === 'answers' ? small : []).map(
+        ({ file, line, note, level, late }) => ({
           ...{ file, line, note, angle, level },
-          why: apart ? ('apart' as const) : level === 'minor' ? ('minor' as const) : 'refuted',
+          ...(late ? { why: 'apart' as const, late } : { why: 'minor' as const }),
+        }),
+      ),
+      ...findings
+        .filter((finding) => !standing([finding]).length)
+        .map(({ file, line, note, level, apart, late, reason }) => ({
+          ...{ file, line, note, angle, level },
+          why: apart
+            ? ('apart' as const)
+            : level === 'minor'
+              ? ('minor' as const)
+              : ('refuted' as const),
+          ...(late ? { late } : {}),
           ...(reason ? { reason } : {}),
         })),
-    ),
+    ]),
+    whole: true,
     ...(stopped ? { stopped } : {}),
   }
 }

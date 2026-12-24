@@ -4,11 +4,16 @@ import type { Angle } from '../../src/review/angles.js'
 import {
   type GateReview,
   gateOf,
+  lastReading,
   lookOf,
   type ReviewGate,
   roundOf,
   standingOf,
+  stayed,
+  turnOfWaiting,
+  waitsFor,
 } from '../../src/review/gate.js'
+import { gateMarkdown } from '../../src/review/gate-lines.js'
 import type { AngleFinding, AngleReview } from '../../src/review/score.js'
 
 const angle = (name: string, when?: string[]): Angle => ({
@@ -271,5 +276,67 @@ describe('what a build needs before its commit', () => {
     ],
   ] as const)('needs %s', (_name, held, tree, same, standing) => {
     expect(standingOf(held, tree, same)).toBe(standing)
+  })
+})
+
+describe('the angles that wait for the others', () => {
+  const one = (name: string, more: Partial<AngleReview> = {}): AngleReview => ({
+    ...{ angle: name, question: 'q', client: 'other', model: 'new', turns: [] },
+    ...{ refuter: { client: 'opencode', model: null }, findings: [], score: null },
+    ...more,
+  })
+  const open = {
+    ...{ number: 1, file: 'a.js', line: 1, note: 'x', level: 'important' as const },
+    verdict: 'confirmed' as const,
+  }
+  const waiting = one('security', { waits: { client: 'opencode', model: null }, look: 'changes' })
+  const score = (value: number | null) => ({
+    ...{ angle: 'security', score: value, minimum: 10, client: 'opencode', model: null },
+  })
+
+  it.each([
+    ['one with nothing to correct', gate(), 'changes', [], score(10), true],
+    ['one below its minimum', gate(), 'changes', [], score(8), false],
+    ['one with something open', gate(), 'changes', [open], score(10), false],
+    ['one with no answer yet', gate(), 'changes', [], score(null), false],
+    ['one that has nothing to read', gate(), 'kept', [], score(10), false],
+    ['one without a minimum', undefined, 'changes', [], score(10), false],
+  ] as const)('are decided for %s', (_name, held, look, findings, known, waits) => {
+    const looked = { look, findings: [...findings] }
+    expect(Boolean(waitsFor(held, 'security', looked, known).waits)).toBe(waits)
+  })
+
+  it.each([
+    ['wait while another has no answer', [one('tests')], 'wait'],
+    ['read once every other one passed', [one('tests', { read: true })], 'read'],
+    ['read when nobody else is left', [], 'read'],
+    ['stay when another did not pass', [one('tests', { read: true, findings: [open] })], 'stay'],
+  ] as const)('%s', (_name, others, expected) => {
+    expect(turnOfWaiting(gate(), [...others, waiting])).toBe(expected)
+  })
+
+  it('keep the score and the reviewer of their last reading', () => {
+    const kept = stayed({
+      ...waiting,
+      small: [{ file: 'a.js', line: 2, note: 'y', level: 'minor' }],
+    })
+    const round = roundOf(gate(), [kept], { review: 'r2', tree: 't2', base: 'b' })
+    expect(round.scores).toEqual([{ ...score(10), kept: true, waits: true }])
+    expect(round.aside).toMatchObject([{ note: 'y', why: 'minor', angle: 'security' }])
+    const last = lastReading([review(), { ...round, answers: [] } as GateReview], 'security')
+    expect(last?.review).toBe('r1')
+  })
+})
+
+describe('the small findings in a pull request', () => {
+  const small = { file: 'a.js', line: 1, note: 'Small.', angle: 'tests', why: 'minor' as const }
+  const passed = { passed: true, round: 2, findings: [] }
+  it.each([
+    ['are the ones that are left', { whole: true as const }, false],
+    ['are all of them in an earlier record', {}, true],
+  ])('%s', (_name, more, shown) => {
+    const reviews = [review({ aside: [small] }), review({ ...passed, ...more })]
+    const text = gateMarkdown(gate({ reviews }), 't1').join('\n')
+    expect(text.includes('Small.')).toBe(shown)
   })
 })

@@ -27,13 +27,20 @@ import { allFindings, angleReport, choiceLines, nameOf, spentLine } from './angl
 import { reviewOutlook } from './forecast.js'
 import { heldGate, reviewHeld } from './held.js'
 import { intentOf } from './intent.js'
-import { pinTree } from './pinned.js'
+import { pinTree, sinceFile } from './pinned.js'
 import { prepareReview } from './prepare.js'
 import { changeReview, findReview, keepReview } from './records.js'
 import { reviewBase } from './round.js'
 import { type AngleRun, anglesFor, runAngles } from './run-angles.js'
-import { type AngleReview, answered, LEVELS, resultOf, standing } from './score.js'
-import { lineInChange, lineInHunks, reviewTarget } from './target.js'
+import {
+  type AngleFinding,
+  type AngleReview,
+  answered,
+  LEVELS,
+  resultOf,
+  standing,
+} from './score.js'
+import { inHunks, lineInChange, lineInHunks, reviewTarget } from './target.js'
 
 export const RUN =
   'wl review run <slug|branch|pull request> [--angles <name,name>] [--client <id>] [--model <id>] [--json]'
@@ -318,6 +325,23 @@ const again = (message: string, next: string): never => {
   throw new CliError(message, EXIT.negative, next)
 }
 
+const LATE =
+  '. It is not in what the correction changed, so it is kept as late and holds nothing back. If the correction causes it, record it again with --because.'
+
+/** What the place of a finding makes of it, when this angle had already read the rest (#566). */
+function placed(level: AngleFinding['level'], corrected: boolean, because: string | undefined) {
+  if (corrected || level !== 'important') return {}
+  return because ? { because } : { apart: true as const, late: true as const }
+}
+
+/** Recorded again with the reason that was missing. */
+function explain(finding: AngleFinding, because: string | undefined) {
+  if (!finding.apart || !because) return
+  delete finding.apart
+  delete finding.late
+  finding.because = because
+}
+
 /** The commands of a reviewer that wl started. Its question comes from wl and never from the model. */
 export async function answerAngle(sub: string | undefined, args: string[], io: Io) {
   const turn = angleTurn(io.env)
@@ -400,7 +424,9 @@ export async function answerAngle(sub: string | undefined, args: string[], io: I
   const file = values.file.replace(/^\.\//, '')
   if (record.plan) {
     const asks = values.asks?.replace(/\s+/g, ' ').trim()
-    const lines = readFileSync(join(record.folder, PLAN_FILE), 'utf8').trimEnd().split('\n').length
+    const because = values.because?.trim()
+    const read = (name: string) => readFileSync(join(record.folder, name), 'utf8')
+    const lines = read(PLAN_FILE).trimEnd().split('\n').length
     if (basename(file) !== PLAN_FILE || line > lines)
       return again(
         basename(file) === PLAN_FILE
@@ -408,17 +434,22 @@ export async function answerAngle(sub: string | undefined, args: string[], io: I
           : 'The place of a finding is a line of the document.',
         `use --file ${PLAN_FILE} with one of its lines, and name the code in the note.`,
       )
+    const corrected = own.since === undefined || inHunks(read(sinceFile(own)), line)
     const saved = await save(({ findings }) => {
-      if (findings.some((item) => item.line === line && item.note === note)) return
+      const same = findings.find((item) => item.line === line && item.note === note)
+      if (same) return explain(same, because)
       findings.push({
         ...{ number: findings.length + 1, file: PLAN_FILE, line, note, level },
+        ...placed(level, corrected, because),
         ...(asks ? { asks } : {}),
       })
     })
     const kept = saved.angles
       ?.find(({ angle }) => angle === turn.angle)
       ?.findings.find((item) => item.line === line && item.note === note)
-    io.out(`Recorded finding ${kept?.number}${asks ? ', with a question for the person' : ''}.`)
+    io.out(
+      `Recorded finding ${kept?.number}${kept?.late ? LATE : asks ? ', with a question for the person.' : '.'}`,
+    )
     return EXIT.ok
   }
   if (values.asks)
@@ -434,32 +465,30 @@ export async function answerAngle(sub: string | undefined, args: string[], io: I
   const because = values.because?.trim()
   const inside =
     record.paths.includes(file) && lineInHunks(root, record.base, record.head, file, line)
+  const corrected = own.since === undefined || lineInHunks(root, own.since, record.head, file, line)
   const saved = await save(({ findings }) => {
     const same = findings.find(
       (item) => item.file === file && item.line === line && item.note === note,
     )
-    if (same) {
-      // Recorded again with the reason that was missing.
-      if (same.apart && because) {
-        delete same.apart
-        same.because = because
-      }
-      return
-    }
+    if (same) return explain(same, because)
     findings.push({
       number: findings.length + 1,
       file,
       line,
       note,
       level,
-      ...(inside ? {} : because ? { because } : { apart: true as const }),
+      ...(inside
+        ? placed(level, corrected, because)
+        : because
+          ? { because }
+          : { apart: true as const }),
     })
   })
   const kept = saved.angles
     ?.find(({ angle }) => angle === turn.angle)
     ?.findings.find((item) => item.file === file && item.line === line && item.note === note)
   io.out(
-    `Recorded finding ${kept?.number}${kept?.apart ? '. Its line is not in the change, so it does not count. If this change causes it, record it again with --because.' : '.'}`,
+    `Recorded finding ${kept?.number}${kept?.late ? LATE : kept?.apart ? '. Its line is not in the change, so it does not count. If this change causes it, record it again with --because.' : '.'}`,
   )
   return EXIT.ok
 }

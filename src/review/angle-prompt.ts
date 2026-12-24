@@ -18,6 +18,21 @@ const PLACE =
 const NOTE = 'in double quotes, without backticks or $'
 const LIMITS =
   'You can read and search files, and run only the wl commands named here, each on its own. You cannot edit files, run checks or tests, start the application, commit or publish.'
+/** Without it a reviewer reports what it saw first, and each round then finds one thing more (#566). */
+export const WHOLE =
+  'Nobody reads all of it for this question again: a later round looks only at what a correction changes. So go through every part of the question before you finish, and record every problem at once, each one apart, also the small ones.'
+export const smallLines = (
+  small: NonNullable<AngleReview['small']>,
+  place: (finding: { file: string; line: number }) => string,
+) =>
+  small.length
+    ? [
+        '# Small findings from before',
+        'They hold nothing back. Record again, with the same level, each one that is still true. The others count as solved.',
+        ...small.map((finding) => `- ${place(finding)}, ${finding.level}: ${finding.note}`),
+        '',
+      ]
+    : []
 const AGAIN =
   'An earlier reviewer ended without recording its answer. Record yours with the commands below: a message is not read.'
 
@@ -28,11 +43,16 @@ export const readerPrompt = (
     again,
     earlier = [],
     correction,
+    small = [],
+    bounded = false,
   }: {
     again: boolean
     earlier?: readonly string[]
     /** What this question found before, when only a correction is left to read. */
     correction?: readonly AngleFinding[]
+    small?: NonNullable<AngleReview['small']>
+    /** What it finds outside the correction holds nothing back, unless the correction causes it. */
+    bounded?: boolean
   },
 ) =>
   [
@@ -43,7 +63,7 @@ export const readerPrompt = (
       ? [
           `This question was already answered for an earlier version of the change. ${since} has only what is different since then. Look for problems that it brings, and use the rest to understand it.`,
         ]
-      : []),
+      : [WHOLE]),
     ...rules,
     ...(again ? [AGAIN] : []),
     '',
@@ -66,6 +86,7 @@ export const readerPrompt = (
           '',
         ]
       : []),
+    ...smallLines(small, ({ file, line }) => `${file}:${line}`),
     '# How to answer',
     LIMITS,
     'Record each problem with its place, a level and one sentence that says what is wrong and what it causes:',
@@ -73,7 +94,9 @@ export const readerPrompt = (
     '- serious: a wrong result, a broken contract, a security problem or lost data.',
     '- important: it should be corrected before the merge.',
     '- minor: everything else.',
-    'When the line is not in the change, add --because "<how this change makes it a problem>". Without it, it is a problem that was already there and does not count.',
+    bounded
+      ? `When the line is not in ${since}, add --because "<how the correction causes it>". Without it, it was already there and holds nothing back.`
+      : 'When the line is not in the change, add --because "<how this change makes it a problem>". Without it, it is a problem that was already there and does not count.',
     'Record only what you checked in the code. Another reviewer will try to refute it. No findings is a good answer when the change is right.',
     `Then always finish, also with no findings: wl review finish ${id}`,
   ].join('\n')
@@ -82,8 +105,14 @@ export const readerPrompt = (
 const carriedText = (answer: string | undefined) =>
   ` It was found before the last correction, so its line may have moved. ${answer === undefined ? 'The build changed the code since then.' : `The build left the code as it is and says: ${answer}`}`
 
+/** A finding outside what this question had to read counts only if its cause is there. */
+export const causeText = (because: string, since: string | undefined) =>
+  since === undefined
+    ? ` The line is not in the change, and the finding says that the change causes it: ${because}`
+    : ` The line is not in the last correction, which is ${since}, and the finding says that the correction causes it: ${because}. When the correction does not cause it, it is refuted.`
+
 export const refuterPrompt = (
-  { id, description, diff, rules }: PromptFiles,
+  { id, description, diff, since, rules }: PromptFiles,
   review: AngleReview,
   { again }: { again: boolean },
 ) => {
@@ -98,7 +127,7 @@ export const refuterPrompt = (
     '# Findings',
     ...open.map(
       ({ number, file, line, level, note, because, carried }) =>
-        `${number}. ${file}:${line}, ${level}: ${note}${carried ? carriedText(carried.answer) : ''}${because ? ` The line is not in the change, and the finding says that the change causes it: ${because}` : ''}`,
+        `${number}. ${file}:${line}, ${level}: ${note}${carried ? carriedText(carried.answer) : ''}${because ? causeText(because, review.since === undefined ? undefined : since) : ''}`,
     ),
     '',
     '# How to answer',
