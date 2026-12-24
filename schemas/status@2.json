@@ -275,6 +275,9 @@
                     "additionalProperties": false
                   }
                 },
+                "questions": {
+                  "const": "model"
+                },
                 "review": {
                   "type": "object",
                   "properties": {

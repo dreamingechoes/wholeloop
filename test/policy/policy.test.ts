@@ -3,6 +3,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
+import { parseSpec } from '../../src/plan/spec.js'
+import { decidedAlone } from '../../src/plan/tracker-questions.js'
 import { openWorkFolder, specPath } from '../../src/plan/workspace.js'
 import { budgetProblem } from '../../src/policy/policy.js'
 import { appendEvent, newRunId } from '../../src/state/store.js'
@@ -99,6 +101,7 @@ it('bounds a grant, warns before expiry and renews or revokes in the person’s 
     seconds: { run: 1800, day: 7200 },
     comment: false,
   })
+  expect(policy).not.toHaveProperty('questions')
   expect((await invoke('policy', 'show')).out).toContain('expires within 24 hours')
   expect(JSON.parse((await invoke('status', '--json')).out).policy.warning).toContain(
     'expires within 24 hours',
@@ -277,4 +280,17 @@ it('takes default wall time from completed work of the allowed kind', async () =
     runs: 40,
     seconds: { run: 180, day: 7200 },
   })
+})
+
+it('leaves the questions of a plan to the person unless the grant says otherwise', async () => {
+  const { invoke } = fixture()
+  const grant = (...args: string[]) => invoke('policy', 'grant', '--until', 'draft', ...args)
+  expect(await grant('--points', 'result', '--questions', 'model')).toMatchObject({ code: 2 })
+  expect(await grant('--points', 'spec', '--questions', 'nobody')).toMatchObject({ code: 2 })
+  expect((await grant('--points', 'spec', '--questions', 'person')).out).not.toContain('Questions')
+  expect((await grant('--points', 'spec', '--questions', 'model')).code).toBe(0)
+  expect((await invoke('policy', 'show')).out).toContain('Questions of a plan: the model takes')
+  expect(
+    decidedAlone(parseSpec('## Context\n- Decided without the person: Tabs? They stay.\n')),
+  ).toEqual(['Tabs? They stay.'])
 })

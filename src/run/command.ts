@@ -23,7 +23,7 @@ import { isWorkType } from '../plan/naming.js'
 import { reviewedLines } from '../plan/review-lines.js'
 import { standingOf } from '../plan/standing.js'
 import { angleReview } from '../policy/angle-review.js'
-import { decisionLine } from '../policy/decision.js'
+import { decidesAlone, decisionLine } from '../policy/decision.js'
 import {
   activePolicy,
   applyBudget,
@@ -884,6 +884,20 @@ async function control(
           /(?:requires the person's approval at (?:spec|result)|policy does not cover (?:spec|result)|no verified reply for the current|(?:spec|tracker item) still has open questions|spec does not preserve the tracker item|spec did not start from a tracker item|checked tree needs a recorded review|to the person that nobody asked for|said that this is not met|and say if (?:it|each one) is met)/.test(
             result.refusal.message,
           )
+        // The plan left a question or a check to a person who will not come, and can still settle it.
+        const settles =
+          step === 'plan' &&
+          !review &&
+          correctedStep !== next &&
+          decidesAlone(current, lookup(), io.env) &&
+          /spec still has open questions\.|to the person that nobody asked for/.test(
+            result.refusal.message,
+          )
+        if (settles) {
+          correction = 'question'
+          correctedStep = next
+          continue
+        }
         if (!review && decisionRefusal && (step === 'plan' || step === 'build')) {
           const observed = nextStep(lookup(), current, false, io.env, options.person)
           if (typeof observed !== 'string' && observed.reason === 'person') return finish(observed)
@@ -1023,6 +1037,18 @@ async function control(
         const tried = after.run.history.length > context.run.history.length
         if (observed === 'build' && tried && after.run.gate?.used) continue
         if (typeof observed !== 'string') return finish(observed)
+        // It ended with a question or without a word, and nobody will answer. One more turn says so.
+        if (
+          observed === step &&
+          step !== 'pull request' &&
+          !answered &&
+          correctedStep !== next &&
+          decidesAlone(current, after, io.env)
+        ) {
+          correction = step === 'plan' ? 'question' : 'build question'
+          correctedStep = next
+          continue
+        }
         return finish(
           needsPerson(
             slug,

@@ -304,6 +304,28 @@ A question that only you can answer stops the run at once, with the question in 
 words in the text, and the review reads it again before anything is approved. A spec that uses its `plan-rounds` is
 parked, and the factory goes on with the next item.
 
+### When nobody will answer
+
+You can say beforehand that the model settles the questions of a plan, for a queue that has to go on without you:
+
+```sh
+wl policy grant --until draft --points spec,result --review angles --questions model
+```
+
+A question of the review then goes back to the plan. It takes the answer that loses nothing and is the easiest to undo, and
+writes it under Assumptions, where the next review reads it:
+
+```text
+- Decided without the person: Will the file be opened in a spreadsheet program? It starts with a byte-order mark, because every program reads it and some need it.
+```
+
+The pull request lists these lines under **Decided without the person**, so you can change a choice before you merge. They are
+never recorded as your answer. A plan or a build that ends its turn with a question gets one more turn, and stops for you if
+it asks again.
+
+What the task has under Open questions still waits for you, because you wrote that it is yours to decide. Without
+`--questions model` every question waits, and no setting or preset turns it on.
+
 ### Go to ready with nobody there
 
 A draft is where an unattended run usually ends, because `ready` and an integration branch need your review of those

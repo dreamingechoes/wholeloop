@@ -5,7 +5,7 @@ import type { Io } from '../cli/io.js'
 import { criteriaStop, personCriteria } from '../confirm/standing.js'
 import type { Spec } from '../plan/spec.js'
 import { trackerCriteria, UNASKED_NEXT, unaskedChecks } from '../plan/tracker-criteria.js'
-import { unansweredQuestions } from '../plan/tracker-questions.js'
+import { decidedAlone, unansweredQuestions } from '../plan/tracker-questions.js'
 import { scoresText } from '../review/gate.js'
 import { defaultBranch, git } from '../shared/git.js'
 import { personSpoke } from '../shared/heard.js'
@@ -52,6 +52,20 @@ export function policyDecides(
       !answered(),
   )
 }
+
+/** Whether the plan of this run settles its questions, because the person granted it (#559). */
+export const decidesAlone = (
+  policy: Policy,
+  { root, work, run }: Pick<RunContext, 'root' | 'work' | 'run'>,
+  env: NodeJS.ProcessEnv,
+) =>
+  Boolean(
+    policy.questions === 'model' &&
+      run.tracker &&
+      policy.points.includes('spec') &&
+      !approvalRestriction(root, env, 'spec') &&
+      !approvalRestriction(work, env, 'spec'),
+  )
 
 /** A decision that no policy, headless turn or silent session can take. */
 export function personDecides(root: string, io: Io, since = 0) {
@@ -113,6 +127,13 @@ export function specEvidence(context: RunContext, spec: Spec, fingerprint: strin
   if (!written.length || changed.length)
     ask(
       `The spec does not preserve the tracker item’s written acceptance criteria${changed.length ? `: ${changed.map((line) => `“${line}”`).join(', ')}` : ''}.`,
+    )
+  const chosen = activePolicy(store, context.root).questions ? [] : decidedAlone(spec)
+  if (chosen.length)
+    throw new CliError(
+      `The spec still has open questions, and settles them without the person: ${chosen.map((line) => `“${line}”`).join(', ')}.`,
+      EXIT.refused,
+      'ask the person and end the turn. Do not choose an answer for them.',
     )
   const added = unaskedChecks(item, spec, readRun(store, run.id))
   if (added.length)

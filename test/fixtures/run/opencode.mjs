@@ -31,6 +31,9 @@ const prompt = claude ? argv[argv.indexOf('-p') + 1] : argv.at(-1)
 const words = prompt?.split('\n\nFrom wl, not the person: ')[0]
 const QUESTION = 'Which character should mark a shortened title?'
 const asks = (body = '') => /fixture question|Ask which text to use/.test(body)
+/** What a plan writes when nobody will answer. */
+const settled = () =>
+  `## Assumptions\n- Decided without the person: ${QUESTION} An ellipsis, because every font has it.\n\n`
 const step = process.env.WHOLELOOP_HEADLESS_STEP
 const mode = process.env.WL_TEST_RUN_MODE
 const resume = claude ? '--resume' : '--session'
@@ -503,14 +506,22 @@ if (mode === 'refusal') {
     `${JSON.stringify({ corrects: round, brief, resumed, prompt, text })}\n`,
   )
   if (!env.WL_TEST_SPEC_STUCK) {
+    const alone = prompt.includes('settle it') ? settled() : ''
     const more = answers ? words.split('\n')[0] : `Corrected in round ${round}.`
     const [body] = answers ? text.split('## Open questions') : [text]
     writeFileSync(
       spec,
-      `${body.replace('## Goal\n', `## Goal\n${more}\n`)}${answers ? '## Open questions\n' : ''}`,
+      `${body.replace('## Goal\n', `## Goal\n${more}\n`).replace('## Checks\n', `${alone}## Checks\n`)}${answers ? '## Open questions\n' : ''}`,
     )
     await wl('plan', 'check', slug)
   }
+} else if (step === 'plan' && prompt.includes('Nobody will answer a question in this run')) {
+  // The turn before asked, and this one either settles it or asks again.
+  if (env.WL_TEST_STILL_ASKS) process.exit(0)
+  const spec = join('.wholeloop', 'work', slug, 'spec.md')
+  writeFileSync(spec, readFileSync(spec, 'utf8').replace('## Checks\n', `${settled()}## Checks\n`))
+  await wl('plan', 'check', slug)
+  await wl('plan', 'approve', slug, '--by', 'policy')
 } else if (step === 'plan' && !resumed) {
   const spec =
     /Write only (.+?)\. Run wl plan check/.exec(prompt)?.[1] ??

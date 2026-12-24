@@ -1,0 +1,88 @@
+// The person can grant that nobody answers the questions of a plan. The choices are in the draft, and
+// no record says that the person took them.
+import { readFileSync } from 'node:fs'
+import { expect, it } from 'vitest'
+import { configureFactory, OPEN_QUESTION, QUEUE } from '../../measure/smoke/factory.js'
+import { told } from '../review/angles-fixture.js'
+import { isolatePath } from './fixture.js'
+import { watchFixture } from './watch-fixture.js'
+
+const [first] = QUEUE
+const QUESTION = 'Which character should mark a shortened title?'
+const CHOICE = `${QUESTION} An ellipsis, because every font has it.`
+const ASKED = {
+  ...{ level: 'important', file: 'spec.md', line: 4, asks: QUESTION },
+  note: 'It does not say which character ends the title.',
+}
+/** The model asks this by itself. The task does not leave it open. */
+const ASKING = { ...first, body: `Type: fix\n\nThis has a fixture question.\n\n${first.body}` }
+
+async function watched(item: object, options: { minimum?: boolean; env?: object } = {}) {
+  const f = watchFixture()
+  isolatePath(f)
+  await configureFactory(f, [item] as never)
+  await f.notifier()
+  if (options.minimum)
+    for (const [key, value] of [
+      ['review-model', 'fixture/reader'],
+      ['plan-minimum', '10'],
+      ['plan-angles', 'criteria'],
+    ] as const)
+      await f.scripted('config', 'set', key, value, '--user')
+  await f.scripted(
+    ...['policy', 'grant', '--until', 'draft', '--points', 'spec,result', '--runs', '4'],
+    ...['--hours', '1,2', '--questions', 'model'],
+  )
+  Object.assign(f.env, options.env)
+  const result = await f.watch([f.stop], { args: ['--interval', '5'] })
+  expect(result.code, result.text).toBe(0)
+  const run = f.runFor(String((item as typeof first).number))
+  const types = f.events(run.slug).map(({ type }) => type)
+  const plans = run.headless?.turns.filter(({ step, review }) => step === 'plan' && !review)
+  return { f, run, types, plans }
+}
+const answered = ['factory.answered', 'headless.replied']
+
+it.concurrent('settles a question of the review and lists the choice in the draft', async () => {
+  const { f, run, types } = await watched(first, {
+    minimum: true,
+    env: told({
+      criteria: { rounds: [[ASKED], []] },
+      'criteria/refute': {
+        verdictRounds: [
+          ['confirmed', 'Nothing says it.'],
+          ['refuted', 'It says so now.'],
+        ],
+      },
+    }),
+  })
+  expect(run.pr, JSON.stringify(run.headless?.stop)).toBeTruthy()
+  expect(types.filter((type) => type === 'plan.reviewed')).toHaveLength(2)
+  expect(types.filter((type) => answered.includes(type))).toEqual([])
+  expect(f.sent()).toEqual([])
+  const pull = JSON.parse(
+    readFileSync(`${f.env.WL_SMOKE_PR}.items/${run.pr?.number}.json`, 'utf8'),
+  ).body
+  expect(pull).toContain('## Decided without the person')
+  expect(pull).toContain(`- ${CHOICE}`)
+}, 30_000)
+
+it.concurrent('gives one more turn to a plan that asked by itself', async () => {
+  const { run, plans } = await watched(ASKING)
+  expect(run.pr, JSON.stringify(run.headless?.stop)).toBeTruthy()
+  expect(plans).toMatchObject([{}, { corrected: true }])
+  expect(plans).toHaveLength(2)
+}, 30_000)
+
+it.concurrent('waits for the person when the second turn asks again', async () => {
+  const { f, run, plans } = await watched(ASKING, { env: { WL_TEST_STILL_ASKS: '1' } })
+  expect(run.headless?.stop).toMatchObject({ reason: 'person', step: 'plan' })
+  expect(plans).toHaveLength(2)
+  expect(f.sent()).toHaveLength(1)
+}, 30_000)
+
+it.concurrent('leaves to the person what the task says that is theirs', async () => {
+  const { run } = await watched(OPEN_QUESTION)
+  expect(run.headless?.stop).toMatchObject({ reason: 'person', step: 'plan' })
+  expect(run.specHash).toBeNull()
+}, 30_000)
