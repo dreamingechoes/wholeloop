@@ -22,7 +22,7 @@ import type {
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRun } from '../state/store.js'
 import { type MetricScope, metricName, plannedMetrics } from './plan.js'
-import { amountText, meetsTarget, metricValue, relativeChange } from './value.js'
+import { amountText, meetsTarget, metricValue, relativeChange, uncompared } from './value.js'
 
 type ObservationFields = 'value' | 'unit' | 'state' | 'channel' | 'evidence' | 'detail'
 type Observation =
@@ -522,6 +522,7 @@ export function metricLines(reports: readonly MetricReport[]): string[] {
       met,
       when,
     }) => {
+      const reason = when === 'baseline' ? null : uncompared({ value, unit, baseline, target, met })
       const before = baseline
         ? `${amountText(baseline)} before (${baseline.provenance})`
         : 'baseline unavailable'
@@ -531,7 +532,7 @@ export function metricLines(reports: readonly MetricReport[]): string[] {
       const outcome = target
         ? `: target ${target}, ${met === null ? 'unverified' : met ? 'met' : 'not met'}`
         : ''
-      return `${metric}: ${when === 'baseline' ? before : `${before}, ${latest}${comparison}${outcome}`}${detail ? `\n  ${detail.replaceAll('\n', '\n  ')}` : ''}`
+      return `${metric}: ${when === 'baseline' ? before : `${before}, ${latest}${comparison}${outcome}`}${detail ? `\n  ${detail.replaceAll('\n', '\n  ')}` : ''}${reason ? `\n  ${reason}` : ''}`
     },
   )
 }

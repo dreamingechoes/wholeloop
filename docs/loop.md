@@ -935,7 +935,10 @@ have prose above and below them. When no earlier reading exists, a measured or d
 baseline in the plan supplies the number, unit and its original provenance. In a compound
 cell, put the comparison value after `=`. Plan check shows which value will be used.
 Relative targets include `at most baseline +5%`, `at most +5% over baseline`,
-`at most baseline (+0%)` and `at least +20% relative`.
+`at most baseline (+0%)` and `at least +20% relative`. A target can also say when it applies, as in
+`at least +20% relative at full exposure` or `at least 30% at D+30`. `wl` leaves those words out of the
+comparison, because the rollout and the checkpoints decide when a metric is read. Plan check names the targets
+that it cannot read, and a reading that cannot be compared says why. Give a value with the unit of its baseline.
 
 Unconfirmed person Success checks are listed by `wl learn` with their confirmation commands.
 A learn decision needs those confirmations, or the person's decision note giving the reason

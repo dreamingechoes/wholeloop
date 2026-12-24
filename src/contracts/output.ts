@@ -161,6 +161,7 @@ const approvePlan = object({
   assumptions: strings,
   questions: strings,
   baselines: optional(strings),
+  targets: optional(strings),
   /** Each part of the initiative with its metrics and its flag. */
   scopes: optional(strings),
   /** One for a change, or one for each slice that has a level. */
