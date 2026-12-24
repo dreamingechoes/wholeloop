@@ -5,6 +5,7 @@ import type { recordedBoard } from '../contracts/board.js'
 import type { headlessState, headlessStop } from '../contracts/headless.js'
 import type { maintenanceRun } from '../contracts/maintenance.js'
 import type { policyRecord, reviewEvidence, trackerItem } from '../contracts/policy.js'
+import type { knownError, repairOrigin } from '../contracts/product-errors.js'
 import type { publication } from '../contracts/publication.js'
 import type { checkCost } from '../contracts/research.js'
 import type { hostFeedback, modelReview, prObservation } from '../contracts/review.js'
@@ -206,6 +207,10 @@ export interface RunState {
   flagRemoval?: FlagRemoval
   /** Where the team follows the launch, and what that board showed when it was recorded (#496). */
   board?: Value<typeof recordedBoard>
+  /** Errors that the person said are not from this change, or do not matter (#503). */
+  knownErrors?: Value<typeof knownError>[]
+  /** The released change that this fix repairs, and the error that it starts from. */
+  repairs?: Value<typeof repairOrigin>
   launch?: ReleaseLaunch
   rollout?: RolloutState
   metrics?: LegacyMetricReport[]
@@ -266,6 +271,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     ...(plan?.integrationBase ? { integrationBase: plan.integrationBase } : {}),
     ...(plan?.maintenance ? { maintenance: { ...plan.maintenance, at: plan.at } } : {}),
     after: plan?.after ?? null,
+    ...(plan?.repairs ? { repairs: plan.repairs } : {}),
     lesson: plan?.lesson ?? null,
     kind: plan ? (plan.kind ?? 'change') : scope ? 'initiative' : question ? 'question' : 'problem',
     ...(scope ? { scopeOf: scope.initiative } : {}),
@@ -722,6 +728,13 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
             : { destination, ...(url ? { url } : {}), evidence, at, content }
         break
       }
+      case 'errors.known':
+        heardFrom(state, event.heard)
+        state.knownErrors = [
+          ...(state.knownErrors ?? []).filter(({ id }) => id !== event.error.id),
+          event.error,
+        ]
+        break
       case 'learn.checkpoint':
         delete state.deploymentPending
         if (event.decisionState)

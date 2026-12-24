@@ -80,6 +80,7 @@ it('keeps repository choices, fills the user layer separately and reads explicit
       'run.project',
       'notify.person',
       'board.publish',
+      'errors.read',
     ],
     bindings: [{ point: 'metric.page-weight', source: 'printf 42' }],
     integrations: [{ point: 'flag.checkout' }],

@@ -444,6 +444,97 @@
       "required": ["slug", "url", "behind", "command"],
       "additionalProperties": false
     },
+    "errors": {
+      "type": "object",
+      "properties": {
+        "since": {
+          "type": "string"
+        },
+        "channel": {
+          "enum": ["command", "client-tool", "person"]
+        },
+        "state": {
+          "enum": ["read", "no answer", "unreadable", "not read"]
+        },
+        "evidence": {
+          "enum": ["observed", "unavailable"]
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "count": {
+                "type": "number"
+              },
+              "firstSeen": {
+                "type": "string"
+              },
+              "people": {
+                "type": "number"
+              },
+              "location": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "touched": {
+                "const": true
+              }
+            },
+            "required": ["id", "title", "count", "firstSeen"],
+            "additionalProperties": false
+          }
+        },
+        "others": {
+          "type": "number"
+        },
+        "before": {
+          "type": "number"
+        },
+        "known": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "note"],
+            "additionalProperties": false
+          }
+        },
+        "skipped": {
+          "type": "number"
+        },
+        "detail": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "since",
+        "channel",
+        "state",
+        "evidence",
+        "errors",
+        "others",
+        "before",
+        "known",
+        "skipped"
+      ],
+      "additionalProperties": false
+    },
     "handoffs": {
       "type": "array",
       "items": {

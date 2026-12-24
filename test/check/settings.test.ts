@@ -164,6 +164,7 @@ describe('wl config set and show', () => {
         '  run.project: unbound',
         '  notify.person: unbound',
         '  board.publish: unbound',
+        '  errors.read: unbound',
       ].join('\n'),
     )
     const set = io()

@@ -720,6 +720,53 @@
             }
           ]
         },
+        "repairs": {
+          "type": "object",
+          "properties": {
+            "run": {
+              "type": "string"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "error": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "number"
+                },
+                "firstSeen": {
+                  "type": "string"
+                },
+                "people": {
+                  "type": "number"
+                },
+                "location": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "title", "count", "firstSeen"],
+              "additionalProperties": false
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": ["run", "slug", "error", "files"],
+          "additionalProperties": false
+        },
         "lesson": {
           "anyOf": [
             {

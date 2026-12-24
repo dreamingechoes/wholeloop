@@ -26,6 +26,9 @@ import {
 } from '../plan/initiative.js'
 import { readPrdFields } from '../plan/prd-fields.js'
 import { parseSpec } from '../plan/spec.js'
+import { ERRORS_USAGE, errorsCommandRun, errorsForDecision } from '../product-errors/command.js'
+import { errorObservation, readErrors } from '../product-errors/read.js'
+import { errorLines } from '../product-errors/text.js'
 import { awaitDeployment, deploymentLine } from '../release/deployment.js'
 import { rolloutPersonPeriod } from '../rollout/state.js'
 import {
@@ -57,7 +60,7 @@ const TIMEOUT_MS = 10 * 60 * 1000
 
 export const learnCommand: Command = {
   summary: 'Check whether a released change succeeded, and record the decision',
-  usage: [USAGE, REHEARSAL_USAGE, METRIC_USAGE, BOARD_USAGE],
+  usage: [USAGE, REHEARSAL_USAGE, METRIC_USAGE, BOARD_USAGE, ERRORS_USAGE],
   async run(args, io) {
     const { values, positionals } = parse(
       args,
@@ -74,6 +77,9 @@ export const learnCommand: Command = {
         board: { type: 'boolean' },
         create: { type: 'boolean' },
         at: { type: 'string' },
+        errors: { type: 'boolean' },
+        error: { type: 'string' },
+        known: { type: 'boolean' },
       },
       USAGE,
       true,
@@ -83,6 +89,19 @@ export const learnCommand: Command = {
       if (!board || positionals.length > 1 || Object.keys(others).length)
         throw usageError('Follow a board separately from readings and decisions.', BOARD_USAGE)
       return boardCommand(positionals[0], { create, at, json }, io)
+    }
+    if (values.errors || values.error !== undefined || values.known) {
+      const { errors, error, known, note, json, ...others } = values
+      if (
+        positionals.length > 1 ||
+        Object.keys(others).length ||
+        (errors && (error || known || note))
+      )
+        throw usageError(
+          'Look at the new errors, or mark one of them, and nothing else.',
+          ERRORS_USAGE,
+        )
+      return errorsCommandRun(positionals[0], { errors, error, known, note, json }, io)
     }
     const decision = values.decision
     const declaration =
@@ -252,6 +271,7 @@ export const learnCommand: Command = {
     const observation = learnObservation(impact, success)
     const anchor = [...history].reverse().find((event) => event.type === 'learn.checked')
     const lastRead = anchor?.observation
+    const reading = { env: io.env, period: 'learn' }
     const prior = priorInputs(history, anchor, reply, metrics, run.confirmations)
     const adjusted = prior.adjusted
       ? learnObservation(
@@ -277,14 +297,18 @@ export const learnCommand: Command = {
           EXIT.refused,
           `show the updated evidence from wl learn ${run.slug} to the person and ask for their decision again.`,
         )
-    } else
+    }
+    const errors = decision
+      ? await errorsForDecision(context, reading, { heard, reply, show: `wl learn ${run.slug}` })
+      : await readErrors(context, reading)
+    if (decision)
       appendEvent(store, run.id, root, {
         type: 'learn.recorded',
         decision: decision as Exclude<CheckpointDecision, 'continue'>,
         ...(values.note ? { note: values.note } : {}),
         success,
         ...(metrics.length ? { impact } : {}),
-        decisionState: decisionFingerprint(observation),
+        decisionState: decisionFingerprint([...observation, ...errorObservation(errors)]),
         ...(deployment ? { deployment } : {}),
         ...(heard ? { heard } : {}),
         ...(reply ? { replyAt: reply.at } : {}),
@@ -317,6 +341,7 @@ export const learnCommand: Command = {
         ...(pendingChecks.length ? { pendingChecks } : {}),
         ...(run.merge?.confirmed === undefined ? {} : { confirmed: run.merge.confirmed }),
         ...(board ? { board } : {}),
+        ...(errors ? { errors: errors.report } : {}),
       })
       return EXIT.ok
     }
@@ -343,6 +368,7 @@ export const learnCommand: Command = {
       ...personCheckLines(run.confirmations),
       ...metricLines(metrics),
       ...boardLines(board),
+      ...(!decision || errors?.unseen.length ? errorLines(errors?.report, run.slug) : []),
       ...(!decision && followUp
         ? [
             `Flag removal proposal: ${followUp.file} (${followUp.evidence}).`,

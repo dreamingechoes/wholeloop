@@ -35,6 +35,7 @@ import {
   reviewEvidence,
   trackerItem,
 } from './policy.js'
+import { errorReport, knownError, productError, repairOrigin } from './product-errors.js'
 import { publication, publicationDestination } from './publication.js'
 import { briefCheck, briefResults, checkCost, checkResultFields } from './research.js'
 import { hostFeedback, modelReview, prObservation, reviewSession } from './review.js'
@@ -604,6 +605,7 @@ export const outputSchemas = {
       checkpoints: optional(checkpoints),
       followUp: optional(flagRemoval),
       board: optional(boardStanding),
+      errors: optional(errorReport),
       follow: optional(object({ skill: string, args: string, command: string })),
       sliceCompleted: optional(string),
       confirmed: optional(strings),
@@ -820,6 +822,8 @@ export const outputSchemas = {
           decision: oneOf('iterate', 'remove'),
         }),
       ),
+      /** The error that the fix starts from, with the files of the released change at its place. */
+      repairs: optional(object({ run: string, slug: string, error: productError, files: strings })),
       lesson: nullable(adoptedLesson),
     }),
     object({
@@ -902,6 +906,7 @@ export const outputSchemas = {
     rollout,
     bindingProposal: optional(object({ command: string, slice: string })),
     board: optional(boardStanding),
+    errors: optional(errorReport),
     handoffs: optional(array(skillHandoff)),
   }),
   'wholeloop/rules@1': object({
@@ -969,6 +974,8 @@ export const outputSchemas = {
         checkpoints: optional(checkpoints),
         flagRemoval: optional(flagRemoval),
         board: optional(recordedBoard),
+        knownErrors: optional(array(knownError)),
+        repairs: optional(repairOrigin),
         rollout: optional(rollout),
         deploymentPending: optional(literal(true)),
         learned: nullable(object({ decision: string, note: nullable(string) })),

@@ -37,6 +37,7 @@ import { type Lesson, startLines } from '../learn/lessons.js'
 import { rehearsalGaps } from '../learn/success.js'
 import { actor, authorize, decisionLine, proof, specEvidence } from '../policy/decision.js'
 import { ask, HEADLESS } from '../policy/policy.js'
+import { repairFrom, repairLines } from '../product-errors/repair.js'
 import { PUBLISH_USAGE, publishPlan } from '../publication/command.js'
 import { publishedIssue } from '../publication/reference.js'
 import {
@@ -120,7 +121,7 @@ import {
 } from './workspace.js'
 
 const START_USAGE =
-  'wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--from <problem>|<brief>] [--after <slug>] [--lesson <id>] [--in <initiative>] [--prd <path>] "<idea>" [--json]'
+  'wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--from <problem>|<brief>] [--after <slug> [--error <id>]] [--lesson <id>] [--in <initiative>] [--prd <path>] "<idea>" [--json]'
 const USAGE = `${START_USAGE} | ${CHECK_USAGE} | wl plan approve <slug> [--by policy] [--json]`
 
 /**
@@ -153,6 +154,7 @@ export async function startPlan(
       type: { type: 'string' },
       issue: { type: 'string' },
       after: { type: 'string' },
+      error: { type: 'string' },
       lesson: { type: 'string' },
       in: { type: 'string' },
       from: { type: 'string' },
@@ -171,11 +173,24 @@ export async function startPlan(
       'A plan starts from one origin: drop --in, --lesson and --after with --from. A slice carries the problem or brief of its initiative.',
       START_USAGE,
     )
+  if (values.error !== undefined && (!values.after || values.lesson !== undefined))
+    throw usageError(
+      'Name the released change that the error comes from with --after, and no lesson.',
+      START_USAGE,
+    )
+  if (values.error !== undefined && (values.type ?? 'fix') !== 'fix')
+    throw usageError(
+      'A plan that starts from an error is a fix: drop --type or use --type fix.',
+      START_USAGE,
+    )
   if (values.type === 'initiative') return startInitiative(values, positionals, io)
   if (values.prd !== undefined)
     throw usageError('--prd imports a document for --type initiative.', START_USAGE)
   const [slug = '', ...words] = positionals
-  const idea = words.join(' ').trim()
+  // The title of the error is not a name for the work, because anybody can have written it.
+  const idea =
+    words.join(' ').trim() ||
+    (values.error === undefined ? '' : `Fix error ${values.error} of ${values.after}`)
   const badSlug = slugProblem(slug)
   if (badSlug) throw usageError(badSlug, START_USAGE)
   if (!idea) throw usageError('Describe the idea in quotes after the slug.', START_USAGE)
@@ -206,7 +221,9 @@ export async function startPlan(
     )
   // A lesson becomes a line of the repository's guidance, which is documentation (#117).
   const workType =
-    values.type ?? slice?.slice.type ?? (values.lesson === undefined ? 'feat' : 'docs')
+    values.type ??
+    slice?.slice.type ??
+    (values.lesson !== undefined ? 'docs' : values.error !== undefined ? 'fix' : 'feat')
   if (!isWorkType(workType)) throw usageError(typeProblem(workType) ?? '', START_USAGE)
   if (values.lesson !== undefined && workType !== 'docs')
     throw usageError(
@@ -229,10 +246,16 @@ export async function startPlan(
       EXIT.refused,
       `choose another slug, or ask the person whether ${folder} can be removed because its work is finished.`,
     )
+  const released = values.after === undefined ? null : releasedRun(store, root, values.after)
+  const repairs =
+    released && values.error !== undefined
+      ? repairFrom({ root, store, run: released }, values.error, io.env)
+      : null
+  // A fix cannot wait for a decision, but one that asked for more work is still answered by it.
   const earlier =
-    values.after === undefined
-      ? null
-      : earlierRun(store, root, values.after, skillInvoker(io.env, root))
+    released && (!repairs || sentBack(released))
+      ? earlierRun(released, skillInvoker(io.env, root))
+      : null
   const origin = values.from === undefined ? null : originRun(store, root, values.from)
   // A slice inherits the problem or brief its initiative was planned from (#244, #256).
   const inherited = slice?.initiative.from ? findRun(store, root, slice.initiative.from.slug) : null
@@ -272,6 +295,7 @@ export async function startPlan(
     ...(source.integrationBase ? { integrationBase: source.integrationBase } : {}),
     ...(source.maintenance ? { maintenance: source.maintenance } : {}),
     ...(earlier ? { after: earlier.after } : {}),
+    ...(repairs ? { repairs: { run: repairs.run, slug: repairs.slug, error: repairs.error } } : {}),
     ...(adopted ? { lesson: adopted } : {}),
     ...(slice ? { partOf: { run: slice.initiative.id, slug: slice.initiative.slug } } : {}),
     ...(fromRun ? { from: { run: fromRun.id, slug: fromRun.slug } } : {}),
@@ -349,6 +373,7 @@ export async function startPlan(
             ...(earlier.impact ? { impact: earlier.impact } : {}),
           }
         : null,
+      ...(repairs ? { repairs } : {}),
       lesson: adopted,
       ...(prd ? { prd } : fromPayload(framed, brief)),
       proposeSuccess: workType === 'feat' || framed !== null,
@@ -397,6 +422,7 @@ export async function startPlan(
               : []),
           ]
         : []),
+      ...(repairs ? repairLines(repairs) : []),
       ...(adopted ? [`Adopts lesson: ${adopted.finding} (${adopted.runs.join(', ')})`] : []),
       ...(adopted?.file ? [`Spec context: adopt the lesson in ${adopted.file}.`] : []),
       ...(prd ? slicePrdLines(prd) : []),
@@ -954,31 +980,36 @@ function currentLesson(lessons: readonly Lesson[], id: string): AdoptedLesson {
   }
 }
 
+function releasedRun(store: string, root: string, slug: string): RunState {
+  const run = findRun(store, root, slug)
+  if (run) return run
+  throw new CliError(
+    `No run named ${slug} here to continue.`,
+    EXIT.refused,
+    'check the slug with wl status, or plan without --after.',
+  )
+}
+
+const sentBack = ({ learned }: RunState) =>
+  learned?.decision === 'iterate' || learned?.decision === 'remove' ? learned.decision : null
+
 /**
  * The released run a plan continues (#97). Only a change the person sent back can be continued:
  * linking to one they kept would claim a reason the record does not hold.
  */
 function earlierRun(
-  store: string,
-  root: string,
-  slug: string,
+  earlier: RunState,
   invoke: SkillInvoker,
 ): { after: AfterRun; note: string | null; impact?: ImpactRow[] } {
-  const earlier = findRun(store, root, slug)
-  if (!earlier)
+  const { slug } = earlier
+  const decision = sentBack(earlier)
+  if (!decision)
     throw new CliError(
-      `No run named ${slug} here to continue.`,
-      EXIT.refused,
-      'check the slug with wl status, or plan without --after.',
-    )
-  const decision = earlier.learned?.decision
-  if (decision !== 'iterate' && decision !== 'remove')
-    throw new CliError(
-      decision
+      earlier.learned?.decision
         ? `${slug} was kept, so there is nothing to iterate on or remove.`
         : `${slug} has no decision recorded after release.`,
       EXIT.refused,
-      decision
+      earlier.learned?.decision
         ? 'plan the idea as new work, without --after.'
         : `run ${invoke('wl-learn', slug).command} first, or plan without --after.`,
     )

@@ -2,8 +2,7 @@
 // "checked by test" is verified against what really ran rather than against the agent's word.
 // Each pattern reads one runner's line format; output no pattern recognises yields no results,
 // and the criterion is then reported as not verifiable, never as passed.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: ANSI escape sequences start with ESC.
-const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]/g
+import { ANSI } from '../shared/text.js'
 
 export type TestStatus = 'passed' | 'failed' | 'skipped'
 

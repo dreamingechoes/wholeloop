@@ -34,6 +34,7 @@ const DECISIONS = [
   'pr.body-updated',
   'plan.published',
   'learn.board',
+  'errors.known',
 ] as const
 type Decision = (typeof DECISIONS)[number]
 
@@ -71,8 +72,17 @@ export function sameReply(event: RunEvent, reply: Reply | undefined) {
 
 function latestBoundary(events: readonly RunEvent[], reply?: Reply) {
   const seen = new Map<string, Observation>()
+  const errors = new Set<string>()
   let latest: { at: string; changed?: string } | undefined
   for (const event of events) {
+    if (event.type === 'errors.read') {
+      // One that nobody was shown asks for an answer. One that grows or goes away does not (#503).
+      const added = event.reading.errors.filter(({ id }) => !errors.has(id))
+      for (const { id } of added) errors.add(id)
+      if (added.length)
+        latest = { at: event.at, changed: `new errors, ${added.map(({ id }) => id).join(', ')}` }
+      continue
+    }
     const observed = observedDecisionState(event)
     if (observed) {
       const before = seen.get(event.type)

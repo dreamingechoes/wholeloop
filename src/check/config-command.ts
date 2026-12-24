@@ -18,6 +18,7 @@ import {
   withBinding,
 } from '../integrations/bindings.js'
 import { APPLY, applyRecipe, DETECT, detectRecipeCommand } from '../integrations/command.js'
+import { toolArguments } from '../integrations/tool-value.js'
 import { isMetricBinding } from '../metrics/bindings.js'
 import { branchName } from '../plan/naming.js'
 import { repositoryPreferences } from '../rules/inventory.js'
@@ -70,7 +71,7 @@ const SET = `wl config set <${SETTING_KEYS.join('|')}> <value> [--user | --share
 const SET_CLIENT = 'wl config set client.<id> <path> [--json]'
 const SHOW = 'wl config show [--all] [--json]'
 const COPY = 'wl config copy-checks [--for <slug>] [--json]'
-const BIND = `wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--change "<template>"] [--user | --shared] [--json]`
+const BIND = `wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--fields '<json>'] [--change "<template>"] [--user | --shared] [--json]`
 const PERSONAL = 'wl config personal [--json]'
 
 function current(root: string, read = readConfig): Config | null {
@@ -249,6 +250,7 @@ function bind(args: string[], io: Io): number {
       args: { type: 'string' },
       value: { type: 'string' },
       change: { type: 'string' },
+      fields: { type: 'string' },
     },
     BIND,
     true,
@@ -257,10 +259,18 @@ function bind(args: string[], io: Io): number {
     throw usageError('Name the point, channel and source.', BIND)
   if (channel === 'command' && values.args !== undefined)
     throw usageError('--args belongs to the tool channel.', BIND)
+  if (values.fields !== undefined && values.args === undefined)
+    throw usageError('--fields belongs to the tool channel, with --args and --value.', BIND)
   const value = channel === 'command' ? values.value : undefined
   const tool =
     channel !== 'command' && (values.args !== undefined || values.value !== undefined)
-      ? { args: values.args ?? '', value: values.value ?? '' }
+      ? {
+          args: values.args ?? '',
+          value: values.value ?? '',
+          ...(values.fields === undefined
+            ? {}
+            : { fields: (toolArguments(values.fields) ?? { '': '' }) as Record<string, string> }),
+        }
       : undefined
   const binding = bindingFor(point, channel, source, tool, values.change, value)
   if (typeof binding === 'string') throw usageError(binding, BIND)

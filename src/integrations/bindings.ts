@@ -4,7 +4,13 @@ import { readConfig } from '../check/config.js'
 import type { clientToolBinding, integrationBinding } from '../contracts/integrations.js'
 import type { Value } from '../contracts/schema.js'
 import { readUserConfig } from '../state/store.js'
-import { TOOL_NAME, type ToolReading, toolArguments, validSelector } from './tool-value.js'
+import {
+  TOOL_NAME,
+  type ToolReading,
+  toolArguments,
+  validFields,
+  validSelector,
+} from './tool-value.js'
 
 export type Binding = Value<typeof integrationBinding>
 export type ClientToolBinding = Value<typeof clientToolBinding>
@@ -21,6 +27,17 @@ export const FILE_POINTS = [
   'run.project',
   'notify.person',
   'board.publish',
+  'errors.read',
+] as const
+/** What wl reads of each error. The last three are optional. */
+export const ERROR_FIELDS = [
+  'id',
+  'title',
+  'count',
+  'firstSeen',
+  'people',
+  'location',
+  'url',
 ] as const
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
@@ -73,10 +90,18 @@ export function bindingFor(
     return 'Use a command binding for run.project, or none for local execution.'
   if (point === 'notify.person' && channel !== 'command')
     return 'Use a command binding for notify.person, or none to send nothing.'
+  if (point === 'errors.read' && channel === 'repository-skill')
+    return 'Use a command, a tool or a person for errors.read, or none to read nothing.'
+  if (tool?.fields && (point !== 'errors.read' || !validFields(tool.fields, ERROR_FIELDS)))
+    return `--fields belongs to errors.read. Give a JSON object from ${ERROR_FIELDS.join(', ')} to the name in the tool.`
   if (!source.trim()) return 'Give the command, tool or source for the channel.'
   if (
     channel === 'client-tool' &&
-    (tool || match?.[1] === 'metric' || match?.[1] === 'flag' || point === 'board.publish')
+    (tool ||
+      match?.[1] === 'metric' ||
+      match?.[1] === 'flag' ||
+      point === 'board.publish' ||
+      point === 'errors.read')
   ) {
     if (!TOOL_NAME.test(source.trim())) return 'Name the tool as server.tool.'
     const args = tool && toolArguments(tool.args)
@@ -86,7 +111,11 @@ export function bindingFor(
       point,
       channel,
       source: source.trim(),
-      tool: { args: JSON.stringify(args), value: tool.value },
+      tool: {
+        args: JSON.stringify(args),
+        value: tool.value,
+        ...(tool.fields ? { fields: tool.fields } : {}),
+      },
       ...template,
     }
   }
@@ -114,6 +143,7 @@ export function bindingsIn(config: Config | null): Binding[] {
         : {
             args: typeof entry?.tool?.args === 'string' ? entry.tool.args : '',
             value: typeof entry?.tool?.value === 'string' ? entry.tool.value : '',
+            ...(entry?.tool?.fields === undefined ? {} : { fields: entry.tool.fields }),
           },
       entry?.change === undefined
         ? undefined

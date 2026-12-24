@@ -1,7 +1,12 @@
 // Config and doctor expose the same portable binding and proposal shapes (#309).
 import { array, boolean, object, oneOf, optional, record, string } from './schema.js'
 
-export const toolReading = object({ args: string, value: string })
+export const toolReading = object({
+  args: string,
+  value: string,
+  /** What the tool calls each field of an error. */
+  fields: optional(record(string)),
+})
 export const clientToolBinding = object({
   point: string,
   channel: oneOf('client-tool'),

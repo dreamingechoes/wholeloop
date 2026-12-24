@@ -3,7 +3,7 @@ import { metricValue } from '../metrics/value.js'
 
 const PATH = /^\$(?:\.[\w-]+|\[\d+\])*$/
 const PATTERN = 're:'
-export type ToolReading = { args: string; value: string }
+export type ToolReading = { args: string; value: string; fields?: Readonly<Record<string, string>> }
 export const TOOL_NAME = /^[a-z0-9_-]+\.[a-z0-9_-]+$/i
 
 export function toolArguments(source: string): Record<string, unknown> | null {
@@ -25,6 +25,15 @@ export const filledArguments = (args: string, values: Readonly<Record<string, st
       : value,
   )
 
+/** The tool can call a field by another name. Only the names of the fields that wl reads count. */
+export const validFields = (fields: unknown, known: readonly string[]): boolean =>
+  Boolean(fields) &&
+  typeof fields === 'object' &&
+  Object.entries(fields as object).every(
+    ([name, path]) =>
+      known.includes(name) && typeof path === 'string' && /^[\w-]+(?:\.[\w-]+)*$/.test(path),
+  )
+
 export function validSelector(value: string): boolean {
   if (PATH.test(value)) return true
   if (!value.startsWith(PATTERN) || value.length <= PATTERN.length) return false
@@ -36,7 +45,7 @@ export function validSelector(value: string): boolean {
   }
 }
 
-function atPath(value: unknown, path: string): unknown {
+export function atPath(value: unknown, path: string): unknown {
   if (typeof value === 'string') {
     try {
       value = JSON.parse(value)

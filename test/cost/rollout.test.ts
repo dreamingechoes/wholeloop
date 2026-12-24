@@ -61,6 +61,9 @@ const DURING_ROLLOUT: { [T in RunEvent['type']]: StepKind | null } = {
   'discover.started': 'discover',
   'discover.verified': null,
   'discover.verifying': null,
+  'errors.known': 'rollout',
+  // The recorded example was read for a step.
+  'errors.read': 'rollout',
   'factory.answer-refused': null,
   'factory.answered': null,
   'factory.commented': null,

@@ -57,6 +57,8 @@ export const STEP: { [T in Type]: StepKind | 'around' | 'reading' | 'apart' } = 
   'integration.tool-requested': 'around',
   'metric.defined': 'around',
   'metric.tool-defined': 'around',
+  'errors.known': 'around',
+  'errors.read': 'reading',
   'metric.read': 'reading',
   'metric.tool-read': 'reading',
   'notes.retired': 'around',
@@ -113,7 +115,12 @@ export const STEP: { [T in Type]: StepKind | 'around' | 'reading' | 'apart' } = 
 
 /** The step a reading was taken for, when its period or the release before it says so. */
 function readingFor(event: RunEvent, released: boolean): StepKind | undefined {
-  if (event.type !== 'metric.read' && event.type !== 'metric.tool-read') return undefined
+  if (
+    event.type !== 'metric.read' &&
+    event.type !== 'metric.tool-read' &&
+    event.type !== 'errors.read'
+  )
+    return undefined
   // The period of a reading by a person starts with rollout-person.
   if (/^rollout\b/.test(event.period ?? '')) return 'rollout'
   // A checkpoint names its day. A reading with no period after the release comes from wl learn.

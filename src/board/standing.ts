@@ -88,3 +88,14 @@ export function boardCheck(scope: MetricScope): string | null {
 
 /** A small change needs no board, so leaving this one unticked is not worth a warning. */
 export const isBoardOffer = (text: string) => text.startsWith(PREPARE)
+
+/** Release notes of a launch that has its board, so they give its address and ask for nothing. */
+export function withoutBoardOffer(notes: string): string {
+  const offer = (line: string) => isBoardOffer(line.replace(/^- \[[ xX]\] /, ''))
+  const lines = notes.split('\n')
+  if (!lines.some(offer)) return notes
+  return lines
+    .filter((line) => !offer(line))
+    .join('\n')
+    .replace(/^## Before release\n\n+(?=## )/m, '')
+}

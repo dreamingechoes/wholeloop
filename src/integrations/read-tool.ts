@@ -19,6 +19,9 @@ type ToolScope = {
 export const TOOL_UNAVAILABLE =
   'The client does not keep a readable result for this tool. Ask the person for the value.'
 
+/** A call that was asked for and is no use: it was not made, it had other arguments or it failed. */
+export class ToolCallProblem extends CliError {}
+
 export const toolKey = (binding: ClientToolBinding, purpose: string) =>
   createHash('sha256')
     .update(JSON.stringify([binding.point, binding.source, binding.tool, purpose]))
@@ -87,19 +90,19 @@ export function observedToolCall(
   }
   const latest = records.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0]
   if (!latest)
-    throw new CliError(
+    throw new ToolCallProblem(
       `No recorded call to ${binding.source} after ${binding.point} was requested.`,
       EXIT.refused,
       next,
     )
   if (!isDeepStrictEqual(args, latest.args))
-    throw new CliError(
+    throw new ToolCallProblem(
       `The recorded call to ${binding.source} used other arguments (${differences(args, latest.args)}).`,
       EXIT.refused,
       next,
     )
   if (latest.failed)
-    throw new CliError(`The recorded call to ${binding.source} failed.`, EXIT.refused, next)
+    throw new ToolCallProblem(`The recorded call to ${binding.source} failed.`, EXIT.refused, next)
   return { result: latest.result, call: { session, id: latest.id } }
 }
 

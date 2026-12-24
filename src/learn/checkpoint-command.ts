@@ -13,6 +13,9 @@ import { hostFor } from '../hosts/index.js'
 import { metricOutput, readMetrics } from '../metrics/read.js'
 import { readPrdFields } from '../plan/prd-fields.js'
 import { parseSpec } from '../plan/spec.js'
+import { errorsForDecision } from '../product-errors/command.js'
+import { type ErrorView, errorObservation, readErrors } from '../product-errors/read.js'
+import { errorLines } from '../product-errors/text.js'
 import { awaitDeployment, deploymentLine } from '../release/deployment.js'
 import { writeReleaseSection } from '../release/sections.js'
 import { checkpointObservation, decisionFingerprint } from '../shared/decision-state.js'
@@ -90,6 +93,7 @@ async function runCheckpoint(
           ? `run wl rollout ${run.slug} to read exposure.`
           : `run wl learn ${run.slug} when the checkpoint is due.`,
       )
+    const errors = await readErrors(context, { env: io.env, period: 'learn' })
     if (options.json)
       printJson(io, 'wholeloop/learn@1', {
         host: hostFor(root, io.env, run.pr?.url).id,
@@ -99,8 +103,9 @@ async function runCheckpoint(
         decision: null,
         note: null,
         ...(standing ? { checkpoints: standing } : {}),
+        ...(errors ? { errors: errors.report } : {}),
       })
-    else io.out(message)
+    else io.out([message, ...errorLines(errors?.report, run.slug)].join('\n'))
     return EXIT.ok
   }
 
@@ -131,6 +136,8 @@ async function runCheckpoint(
             event.period === key),
       )
   let deployment: Awaited<ReturnType<typeof awaitDeployment>> | null = null
+  let errors: ErrorView | null = null
+  const reading = { env: io.env, period: key || 'learn' }
   if (
     (!checkpoint || changedReading || (!decision && checkpoint.decision === null)) &&
     next?.ready &&
@@ -209,7 +216,15 @@ async function runCheckpoint(
     const hearing = requireReply(readRun(store, run.id), root, io.env)
     heard = hearing.heard
     const reply = hearing.reply
-    const decisionState = decisionFingerprint(checkpointObservation(checkpoint))
+    errors = await errorsForDecision(context, reading, {
+      heard,
+      reply,
+      show: `wl learn ${run.slug}`,
+    })
+    const decisionState = decisionFingerprint([
+      ...checkpointObservation(checkpoint),
+      ...errorObservation(errors),
+    ])
     checkpoint = { ...checkpoint, decision, note: options.note ?? null }
     appendEvent(store, run.id, root, {
       type: 'learn.checkpoint',
@@ -234,6 +249,7 @@ async function runCheckpoint(
       EXIT.refused,
       `read the current checkpoint with wl learn ${run.slug}.`,
     )
+  if (!decision && !checkpoint.decision) errors = await readErrors(context, reading)
   const final =
     checkpoint.decision && checkpoint.decision !== 'continue' ? checkpoint.decision : null
   const rerun = listRuns(store, { repo: root })
@@ -273,12 +289,14 @@ async function runCheckpoint(
       ...(follow ? { follow } : {}),
       ...(heard ? { heard } : {}),
       ...(board ? { board } : {}),
+      ...(errors ? { errors: errors.report } : {}),
     })
   else
     io.out(
       [
         ...checkpointLines(checkpoint),
         ...boardLines(board),
+        ...(!decision || errors?.unseen.length ? errorLines(errors?.report, run.slug) : []),
         ...personCheckLines(run.confirmations),
         ...formatCriteria(checkpoint.success),
         ...successCheckLines(pendingChecks),

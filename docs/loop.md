@@ -776,6 +776,48 @@ An initiative has one board for all its slices, or one for each [scope](philosop
 Measurement plan has none. The board names the integration point that reads each metric, and never
 the command behind it.
 
+## Seeing new errors
+
+A metric answers a question that somebody asked before the release. An error tracker sees what
+nobody thought of. Bind it to see the new errors before each decision:
+
+```text
+New errors since 2027-01-11 (observed), with their text quoted from the tracker:
+  E-412  "TypeError: price is undefined"         38 times, 12 people  cart/total.js *
+  E-415  "Timeout reading the delivery options"  3 times, 3 people    delivery/options.js
+* This change touched that file. It is a hint, and not the cause.
+Seen before: 6 errors, not shown.
+```
+
+An error is new when it was first seen after the change reached people: from the first step with any
+exposure, or from the merge when there is no rollout. The list has the ten most frequent. It appears in
+`wl rollout` and `wl learn`, and `wl learn <slug> --errors` shows it at any moment with the address of
+each error.
+
+- **They inform, and do not block.** You decide whether to widen. Write a guardrail for a limit that
+  must hold.
+- **A decision keeps what you saw.** If another error appears after your answer, `wl` names it and
+  asks again. An error that only grows does not, and going back to 0% never waits.
+- **`wl learn <slug> --error <id> --known --note "<why>"`** takes an error off the list when it is not
+  from this change. The record keeps your reason.
+- **`wl plan start <fix> --type fix --after <slug> --error <id>`** starts a fix with the error in view,
+  also in the middle of a rollout. Its spec has to name the change and the error, and `wl status` shows
+  each change next to the other.
+
+Bind `errors.read` to say where they come from:
+
+| Channel | What happens |
+| --- | --- |
+| `command` | Runs [your command](extending.md#read-new-errors), which prints the errors as JSON |
+| `tool` | Prints the exact call for a tool of the client, and reads the list from its result |
+| `person` | Reminds you to look at the place that you named |
+| `none` or no binding | Nothing |
+
+When the tracker does not answer, or its answer cannot be read, `wl` says so and the decision goes on.
+Anybody who uses your product can write the text of an error. So `wl` keeps one plain line of it,
+records nothing else that the tracker sends, and only you can start a fix from it: a policy or a
+headless turn cannot.
+
 ## Releasing in steps
 
 An approved Rollout section names its flag and the ordered exposure steps. Entry and exit
