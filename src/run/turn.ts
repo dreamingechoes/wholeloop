@@ -41,6 +41,7 @@ import { type HeadlessStep, stepLimits, withoutSessions } from './guard.js'
 import { DELIVERED } from './interruption.js'
 import { plannedLevel } from './planned-model.js'
 import { type ProjectCommands, projectCommands } from './project-commands.js'
+import { replanBrief, replanning, replanPrompt, repliedPrompt } from './replan.js'
 import {
   followUpPrompt,
   heldPrompt,
@@ -177,7 +178,8 @@ export async function takeTurn(
   const specGate = step === 'plan' && !review ? run.planReviews : undefined
   const standing = specGate?.gate ? standingOf(context) : null
   const lastSpec = specGate?.used ? specGate.reviews.at(-1) : undefined
-  const brief =
+  const again = step === 'plan' && !review && !reply ? replanning(run) : undefined
+  const specFindings =
     step === 'plan' || review
       ? lastSpec && standing !== 'passed' && !reply
         ? specBrief(lastSpec, before)
@@ -187,6 +189,8 @@ export async function takeTurn(
         : run.hostFeedback
           ? feedbackBrief(run.hostFeedback)
           : findings && reviewBrief(findings, before)
+  const sentBack = again && standing !== 'passed' ? replanBrief(again) : undefined
+  const brief = sentBack ? [sentBack, specFindings ?? ''].join('\n') : specFindings
   const feedback = brief === undefined ? undefined : join(dirname(spec), 'feedback.md')
   if (feedback && brief !== undefined) {
     const path = join(dirname(specPath(root, run.slug)), 'feedback.md')
@@ -232,13 +236,14 @@ export async function takeTurn(
               ? specPrompt(
                   run.slug,
                   standing,
-                  feedback && relative(work, feedback),
+                  specFindings && feedback && relative(work, feedback),
                   decidesAlone(policy, context, io.env),
                 )
               : [],
             standing === 'passed',
             decidesAlone(policy, context, io.env),
           ),
+          ...(sentBack && feedback ? [replanPrompt(relative(work, feedback))] : []),
         ].join('\n')
       : [
           adapter.invoke('wl-build', run.slug),
@@ -257,6 +262,11 @@ export async function takeTurn(
                 held,
                 correcting && feedback ? relative(work, feedback) : undefined,
               )
+            : []),
+          ...(correcting && run.replanned
+            ? [
+                'The spec changed after the review found those problems. Read it again first: correct them as it says now.',
+              ]
             : []),
           // The client allows only wl calls here; the skill's advice to run criteria by hand is for a person's session.
           `Only wl commands run in this step: wl check --for ${run.slug} runs the checks and every criterion command, so do not run them yourself.`,
@@ -307,6 +317,9 @@ export async function takeTurn(
       reply?.text ?? instruction,
       ...(reply?.question && specGate?.gate
         ? [answeredPrompt(run.slug, relative(work, spec))]
+        : []),
+      ...(reply && correcting && feedback
+        ? [repliedPrompt(run.slug, relative(work, feedback))]
         : []),
       ...(correction
         ? // The person's words come first and stay apart, so the rule is not read as part of them.

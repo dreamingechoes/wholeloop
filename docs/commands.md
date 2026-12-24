@@ -133,6 +133,7 @@ wl build finish <slug>
 wl build commit <slug> --message "<subject>" [--why "<paragraph>"] [--by policy]
 wl build note <slug> "<cause>"
 wl build answer <slug> <finding> "<reason>"
+wl build answer <slug> <finding> --spec "<what it has to decide>"
 wl build remove <slug> <path>... [--keep] [--json]
 ```
 

@@ -17,6 +17,12 @@
     },
     "reason": {
       "type": "string"
+    },
+    "spec": {
+      "const": true
+    },
+    "next": {
+      "type": "string"
     }
   },
   "required": ["schema", "run", "slug", "finding", "reason"],

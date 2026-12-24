@@ -2445,6 +2445,9 @@
                           },
                           "reason": {
                             "type": "string"
+                          },
+                          "spec": {
+                            "const": true
                           }
                         },
                         "required": ["finding", "reason"],
@@ -2493,6 +2496,38 @@
               }
             },
             "required": ["minimum", "from", "rounds", "angles", "used", "reviews"],
+            "additionalProperties": false
+          },
+          "replanned": {
+            "type": "object",
+            "properties": {
+              "review": {
+                "type": "string"
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "file": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "number"
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["file", "line", "note", "reason"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["review", "findings"],
             "additionalProperties": false
           },
           "integrated": {

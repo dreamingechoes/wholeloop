@@ -34,6 +34,7 @@ import {
   specAngles,
 } from '../run/clients.js'
 import { plannedLevel } from '../run/planned-model.js'
+import { replannedLines, replanning } from '../run/replan.js'
 import { personLines } from '../run/review.js'
 import { git, headCommit } from '../shared/git.js'
 import type { RunEvent } from '../state/events.js'
@@ -99,6 +100,12 @@ function askedText({ store, run }: PlanContext, events: readonly RunEvent[]): st
       : []),
     ...(run.after ? part('The change it follows', `${run.after.slug}: ${run.after.decision}`) : []),
     ...part('The lesson it adopts', run.lesson?.finding),
+    // Its build began, so the text can say more than the item did (#569).
+    ...part(
+      'What the review of its build found, which this text has to settle',
+      replanning(run) &&
+        replannedLines(run.replanned as NonNullable<typeof run.replanned>).join('\n'),
+    ),
     // An error is text of a tracker that anybody can have written.
     ...part(
       'The error it repairs, quoted from its tracker',

@@ -308,6 +308,11 @@ export const planAccepted = object({ note: string, review: optional(string) })
 /** The person's decision to go on with what a review left open. */
 const accepted = { review: string, tree: string, note: string }
 export const acceptedReview = object(accepted)
+/** What the review of a build found and only another spec settles, for the plan that takes it up (#569). */
+export const replanned = object({
+  review: string,
+  findings: array(object({ file: string, line: number, note: string, reason: string })),
+})
 /** The minimum of a build with everything that happened at it. */
 export const gateState = object({
   minimum: number,
@@ -315,7 +320,13 @@ export const gateState = object({
   rounds: number,
   angles: array(object({ angle: string, minimum: number })),
   used: number,
-  reviews: array(object({ ...round, answers: array(object({ finding: number, reason: string })) })),
+  reviews: array(
+    object({
+      ...round,
+      /** With `spec`, the reason is what the spec has to decide before the finding can be corrected (#569). */
+      answers: array(object({ finding: number, reason: string, spec: optional(literal(true)) })),
+    }),
+  ),
   stopped: optional(oneOf('rounds', 'no progress')),
   accepted: optional(object({ ...accepted, at: string })),
   base: optional(string),

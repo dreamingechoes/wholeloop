@@ -18,6 +18,10 @@ export class RunBusy extends CliError {}
 export const SPEC_DECISION = 'The checked spec needs the person’s approval.'
 export const RESULT_DECISION = 'The result needs a person’s review or approval.'
 
+/** How the reason begins when only another spec lets the build go on (#569). */
+export const SPEC_CHANGE =
+  'The review found something that the approved spec does not let the build correct.'
+
 /** A stop where the client asked something, as opposed to one asking to approve checked work. */
 export const isQuestion = (stop: Pick<Stop, 'reason' | 'step' | 'message' | 'held' | 'criteria'>) =>
   stop.reason === 'person' &&
@@ -34,7 +38,12 @@ export const isQuestion = (stop: Pick<Stop, 'reason' | 'step' | 'message' | 'hel
 export const askedWords = (
   stop: Pick<Stop, 'reason' | 'step' | 'message' | 'held' | 'criteria'>,
   turn: { message?: string; refused?: boolean } | undefined,
-) => (isQuestion(stop) && !(stop.step === 'build' && turn?.refused) ? turn?.message : undefined)
+) =>
+  isQuestion(stop) &&
+  !stop.message.startsWith(SPEC_CHANGE) &&
+  !(stop.step === 'build' && turn?.refused)
+    ? turn?.message
+    : undefined
 
 const sinceStop = (events: readonly RunEvent[]) =>
   events.slice(events.map(({ type }) => type).lastIndexOf('headless.stopped') + 1)

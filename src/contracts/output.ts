@@ -65,6 +65,7 @@ import {
   modelReview,
   planReviews,
   prObservation,
+  replanned,
   reviewResult,
   reviewSession,
 } from './review.js'
@@ -332,7 +333,14 @@ export const outputSchemas = {
     otherCommits: array(object({ sha: string, subject: string })),
     launchFile: optional(string),
   }),
-  'wholeloop/build-answer@1': object({ ...run, finding: number, reason: string }),
+  'wholeloop/build-answer@1': object({
+    ...run,
+    finding: number,
+    reason: string,
+    /** The finding needs another spec, and what to do about it. */
+    spec: optional(literal(true)),
+    next: optional(string),
+  }),
   'wholeloop/build-note@1': object({ ...run, note: string }),
   'wholeloop/build-remove@1': object({
     ...run,
@@ -1146,6 +1154,7 @@ export const outputSchemas = {
         modelReviews: optional(array(modelReview)),
         planReviews: optional(planReviews),
         gate: optional(gateState),
+        replanned: optional(replanned),
         integrated: optional(object({ branch: string, commit: string })),
         ready: optional(literal(true)),
         decisionState: optional(

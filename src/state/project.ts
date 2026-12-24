@@ -9,7 +9,13 @@ import type { policyRecord, reviewEvidence, trackerItem } from '../contracts/pol
 import type { knownError, repairOrigin } from '../contracts/product-errors.js'
 import type { publication } from '../contracts/publication.js'
 import type { checkCost, doneWithout, researchPlace } from '../contracts/research.js'
-import type { hostComment, hostFeedback, modelReview, prObservation } from '../contracts/review.js'
+import type {
+  hostComment,
+  hostFeedback,
+  modelReview,
+  prObservation,
+  replanned,
+} from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
 import { type ResearchAngle, withAngle } from '../discover/angles.js'
 import {
@@ -95,6 +101,8 @@ export interface RunState {
   modelReviews?: Value<typeof modelReview>[]
   /** What the review has to reach before a commit, and every round that looked at it (#523). */
   gate?: ReviewGate
+  /** The spec was opened again for these findings, once for each build (#569). */
+  replanned?: Value<typeof replanned>
   /** The same for the text of the plan, before its approval (#527). */
   planReviews?: PlanReviews
   integrated?: { branch: string; commit: string }
@@ -276,6 +284,16 @@ function restartRounds(state: RunState) {
   if (!state.gate) return
   state.gate.used = 0
   delete state.gate.stopped
+}
+
+/** The findings that waited for another spec, or for the words of the person, are the build's again. */
+function settleSpecAnswers(state: RunState, by: 'spec' | 'person') {
+  const last = state.gate?.used ? state.gate.reviews.at(-1) : undefined
+  if (!state.gate || !last?.answers.some(({ spec }) => spec)) return
+  // With an answer left the review would come first, and the build has not read those words yet.
+  last.answers = by === 'person' ? [] : last.answers.filter(({ spec }) => !spec)
+  // Another spec has its own rounds. The last one stays, because the build still has to correct it.
+  if (by === 'spec') state.gate.used = 1
 }
 
 /** Which option the person had read a case against when they decided. */
@@ -494,10 +512,22 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         if (review)
           review.answers = [
             ...review.answers.filter(({ finding }) => finding !== event.finding),
-            { finding: event.finding, reason: event.reason },
+            {
+              finding: event.finding,
+              reason: event.reason,
+              ...(event.spec ? { spec: event.spec } : {}),
+            },
           ].sort((a, b) => a.finding - b.finding)
         break
       }
+      case 'build.replanned':
+        state.replanned = event.replanned
+        // Nothing is approved until the plan is again, so no command builds or commits meanwhile.
+        state.specHash = null
+        break
+      case 'headless.replied':
+        settleSpecAnswers(state, 'person')
+        break
       case 'build.kept':
         closeFollowUp(state)
         state.phase = 'committed'
@@ -615,6 +645,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         if (isUncommittedBuild(state)) {
           if (state.specHash !== event.hash && state.lastCheck?.passed) state.lastCheck = null
         } else if (!event.successOnly) state.phase = 'approved'
+        if (state.specHash !== event.hash) settleSpecAnswers(state, 'spec')
         if (state.planReviews) {
           // What was approved ends its rounds, and a later revision has all of them again.
           state.planReviews.used = 0

@@ -128,7 +128,8 @@ import { buildingIn, openWorktree, type Prepared, prepareWorktreeLinks } from '.
 const START_USAGE =
   'wl build start <slug> [--limit <n>] [--review-rounds <n>] [--recheck-base] [--update] [--settings commit|use|leave]'
 const NOTE_USAGE = 'wl build note <slug> "<cause>"'
-const ANSWER_USAGE = 'wl build answer <slug> <finding> "<reason>"'
+const ANSWER_USAGE =
+  'wl build answer <slug> <finding> "<reason>" | wl build answer <slug> <finding> --spec "<what it has to decide>"'
 const USAGE = `${START_USAGE} | wl build finish <slug> | wl build commit <slug> --message "<subject>" [--why "<paragraph>"] [--by policy] | ${NOTE_USAGE} | ${ANSWER_USAGE} | ${REMOVE_USAGE}`
 /** A note is one line a lesson can quote, not a report. */
 const NOTE_LIMIT = 300
@@ -1141,10 +1142,16 @@ async function note(args: string[], io: Io): Promise<number> {
  * next review and the person read the reason, so a finding is never dropped in silence.
  */
 async function answer(args: string[], io: Io): Promise<number> {
-  const { values, positionals } = parse(args, { json: { type: 'boolean' } }, ANSWER_USAGE, true)
+  const { values, positionals } = parse(
+    args,
+    { json: { type: 'boolean' }, spec: { type: 'string' } },
+    ANSWER_USAGE,
+    true,
+  )
   const number = Number(positionals[1])
-  const reason = positionals[2]?.trim() ?? ''
-  if (!reason || positionals.length > 3)
+  const spec = values.spec !== undefined
+  const reason = (values.spec ?? positionals[2])?.trim() ?? ''
+  if (!reason || positionals.length > (spec ? 2 : 3))
     throw usageError('Give the number of the finding and one quoted reason.', ANSWER_USAGE)
   if (reason.includes('\n') || reason.length > NOTE_LIMIT)
     throw usageError(`A reason is one line of at most ${NOTE_LIMIT} characters.`, ANSWER_USAGE)
@@ -1159,15 +1166,34 @@ async function answer(args: string[], io: Io): Promise<number> {
     )
   if (!review.findings[number - 1])
     throw usageError(`Name a finding from 1 to ${review.findings.length}.`, ANSWER_USAGE)
-  appendEvent(store, run.id, root, { type: 'build.answered', finding: number, reason })
+  // A review that only advises holds nothing back, so its reports show the reason and the build goes on.
+  const wants = spec && Boolean(gate?.used)
+  const next = !wants
+    ? undefined
+    : io.env[HEADLESS]
+      ? 'end the turn. wl takes it to the plan or to the person.'
+      : `show the person this finding and your reason. They can change the spec, and then you run wl plan check ${run.slug} and wl plan approve ${run.slug}. Or they say what to do under this one.`
+  appendEvent(store, run.id, root, {
+    type: 'build.answered',
+    finding: number,
+    reason,
+    ...(wants ? { spec: true } : {}),
+  })
   if (values.json)
     printJson(io, 'wholeloop/build-answer@1', {
       run: run.id,
       slug: run.slug,
       finding: number,
       reason,
+      ...(wants ? { spec: true } : {}),
+      ...(next ? { next } : {}),
     })
-  else io.out(`Answered finding ${number} of ${review.findings.length} for ${run.slug}.`)
+  else
+    io.out(
+      wants
+        ? `Finding ${number} of ${review.findings.length} for ${run.slug} needs another spec.\nNext: ${next}`
+        : `Answered finding ${number} of ${review.findings.length} for ${run.slug}.`,
+    )
   return EXIT.ok
 }
 
