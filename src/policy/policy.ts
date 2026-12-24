@@ -44,6 +44,15 @@ export const personCreatesBoard = (): never => {
   )
 }
 
+/** Anybody who uses the product can write the text of an error, so it never starts work by itself. */
+export const personStartsFix = (): never => {
+  throw new CliError(
+    'Only the person decides to start a fix from an error. A policy or a headless turn cannot.',
+    EXIT.refused,
+    'ask the person to run wl plan start with --error in a session of their own.',
+  )
+}
+
 export function storedPolicy(store: string, root: string): Policy | null {
   const value = readRepositoryState(store, 'policy', root)
   return matches(policyGrant, value) && (value as Policy).root === root ? (value as Policy) : null

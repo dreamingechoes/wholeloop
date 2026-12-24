@@ -5,6 +5,7 @@ import { choiceName } from '../run/choice.js'
 import type { Of } from '../run/interruption.js'
 import { isQuestion } from '../run/reply.js'
 import { turnLine } from '../run/turn-line.js'
+import { quotedLine } from '../shared/text.js'
 import { askedLine } from '../state/attention.js'
 import type { RunEvent } from '../state/events.js'
 
@@ -291,6 +292,23 @@ const TELL: Tell = {
   'learn.checkpoint': ({ checkpoint: { day } }) => ({ text: `Measured at D+${day}` }),
   'learn.flag-removal': null,
   'learn.board-shown': null,
+  'errors.read': ({ reading: { errors } }, before) => {
+    const seen = before.flatMap((event) =>
+      event.type === 'errors.read' ? event.reading.errors : [],
+    )
+    const added = errors.filter(({ id }) => !seen.some((error) => error.id === id))
+    return added.length
+      ? {
+          text: `New errors: ${added.map(({ id }) => id).join(', ')}`,
+          details: added.map(({ id, title }) => `${id}: ${quotedLine(title)}`),
+          matters: true,
+        }
+      : null
+  },
+  'errors.known': ({ error: { id, note } }) => ({
+    text: `Marked error ${id} as known by the person`,
+    details: [note],
+  }),
   'learn.board': ({ evidence, url, file }, before) => ({
     text:
       evidence === 'prepared'

@@ -15,6 +15,7 @@ import {
   type Policy,
   personCreatesBoard,
   personPublishes,
+  personStartsFix,
 } from '../policy/policy.js'
 import { ancestorNames } from '../shared/ancestry.js'
 import { repositoryRoots } from '../shared/git.js'
@@ -122,6 +123,8 @@ export function guardHeadless(command: string, args: string[], io: Io) {
   if (command === 'setup' && !args.some((arg) => arg === '--apply' || arg === '--try')) return
   if (command === 'plan' && sub === 'publish') return personPublishes()
   if (command === 'learn' && args.includes('--board')) return personCreatesBoard()
+  if (command === 'plan' && sub === 'start' && args.some((arg) => /^--error(?:=|$)/.test(arg)))
+    return personStartsFix()
   const plan =
     step === 'plan' &&
     command === 'plan' &&

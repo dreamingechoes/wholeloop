@@ -965,6 +965,63 @@
             "required": ["destination"],
             "additionalProperties": false
           },
+          "knownErrors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "note"],
+              "additionalProperties": false
+            }
+          },
+          "repairs": {
+            "type": "object",
+            "properties": {
+              "run": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "error": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "count": {
+                    "type": "number"
+                  },
+                  "firstSeen": {
+                    "type": "string"
+                  },
+                  "people": {
+                    "type": "number"
+                  },
+                  "location": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "title", "count", "firstSeen"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["run", "slug", "error"],
+            "additionalProperties": false
+          },
           "rollout": {
             "type": "object",
             "properties": {

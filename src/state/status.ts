@@ -120,11 +120,25 @@ const afterNote = (run: StatusRun, runs: readonly RunState[]) => {
 }
 
 const changeNote = (run: StatusRun) =>
-  run.after
-    ? ` (${run.after.decision === 'iterate' ? 'iterates on' : 'removes'} ${run.after.slug})`
-    : run.lesson
-      ? ` (adopts lesson ${run.lesson.id})`
-      : fromNote(run)
+  run.repairs
+    ? ` (repairs ${run.repairs.slug}, error ${run.repairs.error.id})`
+    : run.after
+      ? ` (${run.after.decision === 'iterate' ? 'iterates on' : 'removes'} ${run.after.slug})`
+      : run.lesson
+        ? ` (adopts lesson ${run.lesson.id})`
+        : fromNote(run)
+
+/** The fixes that started from an error of this change, so both sides name each other (#503). */
+const repairedBy = (run: StatusRun, runs: readonly RunState[]) =>
+  runs
+    .filter(
+      ({ repairs, phase }) => repairs?.run === run.id && !['dropped', 'closed'].includes(phase),
+    )
+    .map(
+      ({ slug, repairs, merge }) =>
+        `error ${repairs?.error.id} ${merge ? 'repaired by' : 'has a fix in progress,'} ${slug}`,
+    )
+    .join(', ')
 
 // A plan names the framed problem it started from, and the problem its plans (#244).
 const fromNote = (run: StatusRun) => (run.from ? ` (from ${run.from.slug})` : '')
@@ -174,14 +188,27 @@ export function describe(
     const initiative = describeInitiative(run, runs)
     const decision =
       run.decisionDue && `waits for your decision: ${invoke('wl-learn', run.slug).command}`
-    return [initiative, rollout && `rollout ${rollout}`, checkpoint, confirmations, decision]
+    return [
+      initiative,
+      rollout && `rollout ${rollout}`,
+      checkpoint,
+      confirmations,
+      repairedBy(run, runs),
+      decision,
+    ]
       .filter(Boolean)
       .join('; ')
   }
   if (run.kind === 'problem') return describeProblem(run, runs)
   if (run.kind === 'question') return describeQuestion(run, runs)
   const change = describeChange(run, runs, invoke, request)
-  const text = [change, rollout && `rollout ${rollout}`, checkpoint, confirmations]
+  const text = [
+    change,
+    rollout && `rollout ${rollout}`,
+    checkpoint,
+    confirmations,
+    repairedBy(run, runs),
+  ]
     .filter(Boolean)
     .join('; ')
   const slice = sliceOf(run as RunState, runs)

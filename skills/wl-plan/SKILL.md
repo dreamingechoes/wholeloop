@@ -16,7 +16,7 @@ When `wl` refuses, show its message and `Next:` line and follow it or ask. Never
 1. If a headless turn already reserved the plan, read its tracker snapshot and continue at step 2. Otherwise name the work: a 2 to 5 word English kebab-case slug saying what changes, and its type (feat,
    fix, refactor, perf, docs, test, build, ci or chore). Add `--issue <n>` if the person named one,
    `--from <name>` for a framed problem decided go or a finished brief, `--after <slug>` after a `wl-learn` iterate
-   or remove, `--lesson <id>` to adopt a lesson in its owning file, or `--in <initiative>` for a
+   or remove, `--after <slug> --error <id>` for a fix of an error that the person chose, `--lesson <id>` to adopt a lesson in its owning file, or `--in <initiative>` for a
    slice. When the idea needs more than one change, read `references/initiative-guide.md` and complete the initiative's PRD skeleton. Read `references/scopes-guide.md` only when parts of it should be released and measured apart:
 
    `wl plan start <slug> --type <type> "<the idea>"`

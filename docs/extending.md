@@ -290,6 +290,7 @@ to change an effective binding for yourself. `wl config show` lists the effectiv
 | `prd.import`, `prd.publish` | Where a document is read or prepared for publication |
 | `tasks.track` | Where [slices are created](#publish-slices-to-another-tracker) and followed |
 | `board.publish` | Where [the board of a launch](#create-a-board) is created |
+| `errors.read` | Where [the errors after a release](#read-new-errors) are read |
 | `maintenance.<name>` | A command that prints [proposals of maintenance](#write-a-maintenance-routine) |
 | `notify.person` | A command that tells the person about a [parked run](#tell-the-person-about-a-parked-run) |
 
@@ -552,6 +553,15 @@ export interface SessionEntry {
               },
               "value": {
                 "type": "string"
+              },
+              "fields": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "minProperties": 0
               }
             },
             "required": ["args", "value"],
@@ -829,6 +839,75 @@ wl config bind board.publish tool boards.save --args '{"key":"{board-key}","url"
 
 The arguments can also use `{board-json}` and `{board-file}`. The tool has to update the board that
 has the same key or address. If yours always creates a new one, use a command.
+
+## Read new errors
+
+`wl rollout` and `wl learn` can show the [errors that appeared after a release](loop.md#seeing-new-errors).
+Bind the command that asks your error tracker:
+
+```text
+wl config bind errors.read command "node bin/errors.mjs"
+```
+
+`wl` runs it with these variables:
+
+- `WHOLELOOP_ERRORS_FROM` is when the change reached people, and `WHOLELOOP_ERRORS_TO` is now.
+- `WHOLELOOP_RELEASE_COMMIT` is the commit that was merged.
+
+It prints a JSON list, or an object with the list in `errors`:
+
+| Field | What it holds |
+| --- | --- |
+| `id` | The identifier in the tracker, with letters, digits and any of `._:/-` |
+| `title` | One line. `wl` cuts it at 120 characters |
+| `count` | How often it happened in the period |
+| `firstSeen` | When the tracker first saw it, as an ISO date with its time |
+| `people` | Optional: how many people it reached |
+| `location` | Optional: the file, with or without a line |
+| `url` | Optional: the address of the error |
+
+Print the errors that were there before too. `wl` compares `firstSeen` with the release, lists the
+new ones and counts the rest. It ignores every other field, and never repeats the output of a
+command that fails.
+
+This example works with a tracker that has an HTTP interface. Adapt the paths and the names of the
+fields to yours:
+
+```js
+#!/usr/bin/env node
+// Prints the errors of a period. ERRORS_URL and ERRORS_TOKEN come from the environment.
+const { ERRORS_URL, ERRORS_TOKEN, WHOLELOOP_ERRORS_FROM, WHOLELOOP_ERRORS_TO } = process.env
+const period = new URLSearchParams({ from: WHOLELOOP_ERRORS_FROM, to: WHOLELOOP_ERRORS_TO })
+
+const response = await fetch(`${ERRORS_URL}/api/issues?${period}`, {
+  headers: { authorization: `Bearer ${ERRORS_TOKEN}` },
+})
+// A failed request has to end with an error. An empty list would say that nothing is new.
+if (!response.ok) throw new Error(`The tracker answered ${response.status}`)
+
+const issues = await response.json()
+console.log(
+  JSON.stringify(
+    issues.map((issue) => ({
+      id: issue.key,
+      title: issue.message,
+      count: issue.events,
+      people: issue.users,
+      firstSeen: issue.first_seen,
+      location: issue.file,
+      url: issue.link,
+    })),
+  ),
+)
+```
+
+Keep the token in the environment or in the keyring of the system, and never in the command of the
+binding. When a tool of the client reads the tracker, bind it instead. `--value` says where the list
+is in its result, and `--fields` how the tool calls each field:
+
+```text
+wl config bind errors.read tool tracker.search --args '{"since":"{since}","release":"{commit}"}' --value '$.issues' --fields '{"id":"key","title":"message","firstSeen":"first_seen"}'
+```
 
 ## Project commands in another environment
 

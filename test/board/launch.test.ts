@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
+import { withoutBoardOffer } from '../../src/board/standing.js'
 import { findRun } from '../../src/state/runs.js'
 import { readRunFile } from '../../src/state/store.js'
 import { SLUG, SPEC } from '../helpers/flow.js'
@@ -82,6 +83,9 @@ it('keeps its text ready until the person says that the board has it', async () 
   expect(await done(f, ...call)).toContain('Board: its text is in ')
   await done(f, ...board, '--at', URL)
   expect(notesOf(f)).toContain(`## Board\n\n${URL} (declared by the person)`)
+  // It is no longer something to prepare, and what is left stays.
+  expect(notesOf(f)).not.toContain('Prepare the board')
+  expect(notesOf(f)).toContain('- [ ] Set flag.checkout to 25%.')
   await apply(f, 25)
   await done(f, ...board)
   expect(await done(f, ...board, '--create')).toContain(`The board at ${URL} did not change.`)
@@ -89,6 +93,22 @@ it('keeps its text ready until the person says that the board has it', async () 
   expect(waiting).toContain('The board is behind: a rollout step was applied. Its new text is in ')
   await done(f, ...board, '--at', URL)
   expect(await done(f, ...call)).not.toContain('behind')
+})
+
+it('is not left to prepare in notes written after it exists', async () => {
+  const f = await fixture('command')
+  await done(f, 'build', 'finish', SLUG)
+  await done(f, 'pr', SLUG)
+  await done(f, ...board)
+  await done(f, ...board, '--at', URL)
+  f.merge(bodyOf(f))
+  const released = await done(f, 'release', SLUG)
+  expect(released).toContain(`## Board\n\n${URL}`)
+  expect(released).not.toContain('Prepare the board')
+  expect(released).toContain('- [ ] Set flag.checkout to 25%.')
+  const only =
+    '# Title\n\n## Before release\n\n- [ ] Prepare the board of the launch with `x`.\n\n## Board\n'
+  expect(withoutBoardOffer(only)).toBe('# Title\n\n## Board\n')
 })
 
 it('says nothing about a board when the plan measures nothing', async () => {

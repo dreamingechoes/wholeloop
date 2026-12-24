@@ -2,7 +2,7 @@
 // what wl recorded (#89). It reads the merge; it never merges, tags or deploys anything (#88).
 
 import { boardFor } from '../board/plan.js'
-import { isBoardOffer } from '../board/standing.js'
+import { isBoardOffer, withoutBoardOffer } from '../board/standing.js'
 import { loadRun } from '../build/context.js'
 import { chainOn } from '../check/config.js'
 import { buildWorktree, unmergedCommits } from '../clean/repository.js'
@@ -241,8 +241,9 @@ export const releaseCommand: Command = {
         return '(commit not available locally)'
       }
     }
+    const board = boardFor(context, runs)?.run.board
     const unconfirmed = reviewed.filter((item) => !item.confirmed)
-    const notes = releaseNotes({
+    const written = releaseNotes({
       title: view.title,
       spec,
       run,
@@ -254,8 +255,9 @@ export const releaseCommand: Command = {
       earlier: earlierRelease(store, run),
       reviewed,
       slice: sliceOf(run, runs),
-      board: boardFor(context, runs)?.run.board,
+      board,
     })
+    const notes = board?.url ? withoutBoardOffer(written) : written
     writeRunFile(store, run.id, 'release.md', notes)
     const repository = repositoryState(
       root,

@@ -567,6 +567,47 @@
           "required": ["run", "slug", "decision"],
           "additionalProperties": false
         },
+        "repairs": {
+          "type": "object",
+          "properties": {
+            "run": {
+              "type": "string"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "error": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "number"
+                },
+                "firstSeen": {
+                  "type": "string"
+                },
+                "people": {
+                  "type": "number"
+                },
+                "location": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "title", "count", "firstSeen"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["run", "slug", "error"],
+          "additionalProperties": false
+        },
         "lesson": {
           "type": "object",
           "properties": {
@@ -4731,6 +4772,192 @@
           "additionalProperties": false
         },
         "type": {
+          "const": "errors.read"
+        },
+        "reading": {
+          "type": "object",
+          "properties": {
+            "since": {
+              "type": "string"
+            },
+            "channel": {
+              "enum": ["command", "client-tool", "person"]
+            },
+            "state": {
+              "enum": ["read", "no answer", "unreadable", "not read"]
+            },
+            "evidence": {
+              "enum": ["observed", "unavailable"]
+            },
+            "errors": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "count": {
+                    "type": "number"
+                  },
+                  "firstSeen": {
+                    "type": "string"
+                  },
+                  "people": {
+                    "type": "number"
+                  },
+                  "location": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "title", "count", "firstSeen"],
+                "additionalProperties": false
+              }
+            },
+            "others": {
+              "type": "number"
+            },
+            "before": {
+              "type": "number"
+            },
+            "skipped": {
+              "type": "number"
+            },
+            "detail": {
+              "type": "string"
+            },
+            "call": {
+              "type": "object",
+              "properties": {
+                "session": {
+                  "type": "object",
+                  "properties": {
+                    "client": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["client", "id"],
+                  "additionalProperties": false
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": ["session", "id"],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "since",
+            "channel",
+            "state",
+            "evidence",
+            "errors",
+            "others",
+            "before",
+            "skipped"
+          ],
+          "additionalProperties": false
+        },
+        "period": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "reading"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "errors.known"
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": ["id", "note"],
+          "additionalProperties": false
+        },
+        "heard": {
+          "enum": ["yes", "unknown", "no session"]
+        },
+        "replyAt": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "error"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
           "const": "release.launch"
         },
         "launch": {
@@ -5607,6 +5834,15 @@
                     },
                     "value": {
                       "type": "string"
+                    },
+                    "fields": {
+                      "type": "object",
+                      "properties": {},
+                      "required": [],
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "minProperties": 0
                     }
                   },
                   "required": ["args", "value"],

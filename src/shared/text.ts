@@ -53,3 +53,20 @@ function fill(text: string, width: number, first: string, rest: string): string 
   if (line.trim()) lines.push(line)
   return lines.join('\n')
 }
+
+// biome-ignore lint/suspicious/noControlCharactersInRegex: ANSI escape sequences start with ESC.
+export const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]/g
+
+/** Text from outside as one plain line: no colours, controls or characters that reorder it. */
+export function oneLine(text: string, limit: number): string {
+  const line = [
+    ...text
+      .replace(ANSI, '')
+      .replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\s]+/gu, ' ')
+      .trim(),
+  ]
+  return line.length > limit ? `${line.slice(0, limit - 1).join('')}…` : line.join('')
+}
+
+/** Quotes a line that wl did not write. A quote inside it cannot close the quotation. */
+export const quotedLine = (text: string) => `"${text.replaceAll('"', "'")}"`

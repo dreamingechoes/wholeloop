@@ -21,6 +21,9 @@ import {
 import { readMetrics } from '../metrics/read.js'
 import { initiativeComplete, missingSlices, ownerOf } from '../plan/initiative.js'
 import { baselineProblem, readPrdFields } from '../plan/prd-fields.js'
+import { errorsForDecision } from '../product-errors/command.js'
+import { type ErrorView, errorObservation, readErrors } from '../product-errors/read.js'
+import { ERRORS_NEXT, errorLines } from '../product-errors/text.js'
 import { draftFor, releasePlan } from '../release/launch.js'
 import { writeReleaseSection } from '../release/sections.js'
 import {
@@ -68,6 +71,7 @@ function response(
   handoffs: SkillHandoff[] = [],
   preparedLines: string[] = [],
   board: BoardStanding | null = null,
+  errors: ErrorView | null = null,
 ) {
   if (json)
     printJson(io, 'wholeloop/rollout@1', {
@@ -77,6 +81,7 @@ function response(
       ...(proposal ? { bindingProposal: proposal } : {}),
       ...(handoffs.length ? { handoffs } : {}),
       ...(board ? { board } : {}),
+      ...(errors ? { errors: errors.report } : {}),
     })
   else if (proposal)
     io.out(
@@ -112,6 +117,7 @@ function response(
               ? [`Checked by the person: ${criterion.note}`]
               : []
         }),
+        ...errorLines(errors?.report, slug),
         ...(state.decision
           ? [
               `Decision: ${state.decision.correction ?? state.decision.decision} · ${state.decision.note}`,
@@ -130,7 +136,9 @@ function response(
             ? [
                 `Next: ask the person for the exposure, then run wl rollout ${slug} --exposure <percent>.`,
               ]
-            : []),
+            : errors?.report.errors.length
+              ? [ERRORS_NEXT]
+              : []),
         ...state.sent.map(
           ({ audience, note, evidence }) => `Sent to ${audience}: ${note} (${evidence}).`,
         ),
@@ -270,6 +278,7 @@ export const rolloutCommand: Command = {
     const reply = hearing?.reply ?? heardReply(history, root, io.env)
     let evidence = rolloutObservation(state)
     let readInputs: ReturnType<typeof inputState> = {}
+    let errors: ErrorView | null = null
 
     const record = (next: RolloutState, decided = false) => {
       const current = readRun(store, run.id).filter(({ type }) => type === 'rollout.updated').length
@@ -285,7 +294,7 @@ export const rolloutCommand: Command = {
         ...(decided && heard
           ? {
               heard,
-              decisionState: decisionFingerprint(evidence),
+              decisionState: decisionFingerprint([...evidence, ...errorObservation(errors)]),
               ...(reply ? { replyAt: reply.at } : {}),
             }
           : readInputs),
@@ -320,6 +329,8 @@ export const rolloutCommand: Command = {
         values.json ? [] : handoffs.flatMap((handoff) => preparationLines(context, handoff)),
         // A step that was applied a moment ago already puts the board behind.
         boardStandingOf({ ...context, run: { ...run, rollout: next } }),
+        // After a decision the person knows them, and the next action is the one to read.
+        decision && !errors?.unseen.length ? null : errors,
       )
     }
     const finish = (next: RolloutState) => {
@@ -341,6 +352,16 @@ export const rolloutCommand: Command = {
         )
       }
       evidence = observed
+    }
+
+    const period = `rollout:${state.steps.at(-1)?.id ?? 'start'}`
+    // Going back to 0% never waits for a tracker, and holding or widening can depend on what it saw.
+    const seeErrors = async () => {
+      errors = await errorsForDecision(
+        context,
+        { env: io.env, period },
+        { heard, reply, show: `wl rollout ${run.slug}` },
+      )
     }
 
     if (decline && note) {
@@ -528,8 +549,10 @@ export const rolloutCommand: Command = {
         `run wl rollout ${run.slug}.`,
       )
     if (decision === 'hold' || decision === 'rollback') verifyReading({ ...known, exposure })
-    if (decision === 'hold' && note)
+    if (decision === 'hold' && note) {
+      await seeErrors()
       return finish({ ...known, exposure, decision: { decision, note } })
+    }
     if (decision === 'rollback' && note) return prepare(known, decision, note, 0, null)
     const { step, next } = stepNumbers(rollout, exposure.percent)
     const measurements = readPrdFields(plan.spec.sections).metrics
@@ -593,6 +616,7 @@ export const rolloutCommand: Command = {
     readInputs = inputState(reply, evidence, adjusted)
     if (decision === 'widen' && note) {
       verifyReading({ ...seen, due: rolloutDue(seen, next) }, adjusted)
+      await seeErrors()
       const target = next === null ? undefined : rollout.steps[next - 1]
       const failed = preventsWidening(criteria)
       if (!target || exposure.percent === null || failed.length) {
@@ -616,6 +640,7 @@ export const rolloutCommand: Command = {
       )
       return prepare({ ...seen, steps }, decision, note, target.exposure, next)
     }
+    if (!decision) errors = await readErrors(context, { env: io.env, period })
     return finish({ ...seen, due: rolloutDue(seen, next) })
   },
 }

@@ -1,7 +1,7 @@
 // Picks the few lines of a failing check's output that explain the failure, so the agent can fix
 // it in one more attempt without reading thousands of lines of log.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: ANSI escape sequences start with ESC.
-const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]/g
+import { ANSI } from '../shared/text.js'
+
 const DECORATION = /^[\s⎯─━═\-=*_.]*$/
 const FAILURE_MARK = /^\s*(FAIL\b|×|✖|✗|✕|●|not ok\b)/
 const DETAIL =

@@ -43,12 +43,25 @@ export function appProblems(root: string, spec: Spec): string[] {
   ]
 }
 
+/** Whoever reads the spec of a fix alone has to find the change and the error that it answers. */
+function repairProblems({ repairs }: RunState, spec: Spec): string[] {
+  if (!repairs) return []
+  const text = [...spec.sections.values()].join('\n')
+  const missing = [repairs.slug, repairs.error.id].filter((name) => !text.includes(name))
+  return missing.length
+    ? [
+        `Name ${missing.join(' and ')} in the Context: this fix repairs ${repairs.slug}, where error ${repairs.error.id} appeared.`,
+      ]
+    : []
+}
+
 export function changeApprovalProblems(root: string, store: string, run: RunState, spec: Spec) {
   const problems = [
     ...approvalProblems(spec, hasChecks(root)),
     // The copy the plan started with, so an edit of the original changes only later plans.
     ...unansweredSections('spec', readRunFile(store, run.id, TEMPLATE_FILE), spec),
     ...appProblems(root, spec),
+    ...repairProblems(run, spec),
   ]
   if (run.partOf) {
     const own = readPrdFields(spec.sections).rollout

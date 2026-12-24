@@ -20,6 +20,7 @@ import {
   toolMetricReport,
 } from './metrics.js'
 import { policyDecision, policyPoint, reviewEvidence, trackerItem } from './policy.js'
+import { errorReading, knownError, repairOrigin } from './product-errors.js'
 import { publishedItem } from './publication.js'
 import { checkEnded, checkResultFields, checkStarted } from './research.js'
 import { hostFeedback, prObservation, reviewFinding } from './review.js'
@@ -108,6 +109,7 @@ export const eventSchema = union(
     workType: optional(workType),
     issue: optional(nullable(number)),
     after: optional(afterRun),
+    repairs: optional(repairOrigin),
     lesson: optional(adoptedLesson),
     kind: optional(literal('initiative')),
     partOf: optional(runLink),
@@ -335,6 +337,14 @@ export const eventSchema = union(
     url: optional(string),
     file: optional(string),
     content: boardContent,
+    heard: optional(heard),
+    replyAt: optional(string),
+  }),
+  // What an error tracker saw since the change reached people. It asks for an answer only when it has
+  // an error that no earlier reading had (#503).
+  event('errors.read', { reading: errorReading, period: optional(string) }),
+  event('errors.known', {
+    error: knownError,
     heard: optional(heard),
     replyAt: optional(string),
   }),

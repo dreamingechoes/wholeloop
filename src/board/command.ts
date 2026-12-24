@@ -4,12 +4,19 @@ import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { sha256 } from '../install/files.js'
+import { sliceRuns } from '../plan/initiative.js'
 import { writeReleaseSection } from '../release/sections.js'
 import { requireReply, UNHEARD_LINE } from '../shared/heard.js'
 import { listRuns } from '../state/runs.js'
-import { appendEvent, readRun, readRunFile, takeRepositoryTask } from '../state/store.js'
+import {
+  appendEvent,
+  readRun,
+  readRunFile,
+  takeRepositoryTask,
+  writeRunFile,
+} from '../state/store.js'
 import { boardFor } from './plan.js'
-import { BOARD_NOTES, boardCommandFor, boardNotes } from './standing.js'
+import { BOARD_NOTES, boardCommandFor, boardNotes, withoutBoardOffer } from './standing.js'
 import {
   addressIn,
   boardFile,
@@ -152,8 +159,15 @@ export async function boardCommand(
         ...(reply ? { replyAt: reply.at } : {}),
       })
       // The notes of a change that is already released are written, so they get the address here.
-      if (event.evidence !== 'prepared' && readRunFile(store, run.id, 'release.md') !== null)
+      if (event.evidence === 'prepared') return
+      if (readRunFile(store, run.id, 'release.md') !== null)
         writeReleaseSection(store, run.id, board.title, BOARD_NOTES, boardNotes(event))
+      const runs = run.kind === 'initiative' ? listRuns(store, { repo: root }) : []
+      for (const { id } of [run, ...sliceRuns(run, runs).flatMap((slice) => slice.run ?? [])]) {
+        const notes = readRunFile(store, id, 'release.md')
+        const left = notes && withoutBoardOffer(notes)
+        if (left && left !== notes) writeRunFile(store, id, 'release.md', left)
+      }
     }
     const unheard = heard === 'unknown' && !json ? [UNHEARD_LINE] : []
     if (address) {
