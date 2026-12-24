@@ -16,6 +16,7 @@ const issue = (number: number, labels: string[] = [], blockedBy: object[] = []) 
   ...{ number, title: `Task ${number}`, body: '', url: `${REPOSITORY}/issues/${number}` },
   createdAt: `2027-01-0${number}T08:00:00Z`,
   labels: labels.map((name) => ({ name })),
+  assignees: number === 1 ? [{ login: 'ada' }] : [],
   blockedBy: { nodes: blockedBy },
 })
 const blocker = (number: number, state = 'OPEN', url = `${REPOSITORY}/issues/${number}`) => ({
@@ -83,6 +84,7 @@ const read = (id: 1 | 2 | 3, turn: object = {}) => ({
   ...{ id: String(id), title: `Task ${id}`, body: '', url: `${REPOSITORY}/issues/${id}` },
   createdAt: `2027-01-0${id}T08:00:00.000Z`,
   blockedBy: [],
+  assignees: id === 1 ? ['ada'] : [],
   ...TURNS[id],
   ...turn,
 })
@@ -107,7 +109,11 @@ it('reads a column of a project from the top, with its own priorities', async ()
     priority,
     content:
       'labels' in (content ?? {})
-        ? { ...content, labels: { nodes: (content as (typeof ISSUES)[0])?.labels } }
+        ? {
+            ...content,
+            labels: { nodes: (content as (typeof ISSUES)[0])?.labels },
+            assignees: { nodes: (content as (typeof ISSUES)[0])?.assignees },
+          }
         : content,
   }))
   const page = (nodes: object[]) => ({
@@ -212,4 +218,115 @@ it('gives a value to the shell as one word', async () => {
   const source = withValues('printf %s {{text}}', { text: value })
   const result = await runCommand(source, { cwd: tempDir(), env: process.env, timeoutMs: 2000 })
   expect(result.output).toBe(value)
+})
+
+/** The move of a recipe, with what it printed and what it asked the tracker to change. */
+async function moved(
+  recipe: readonly string[],
+  answers: Record<string, unknown>,
+  card: { from?: string; to?: string } = {},
+) {
+  const [root, store, bin] = [tempRepo({ 'README.md': '#\n' }), tempDir(), tempDir()]
+  const log = join(bin, 'log')
+  writeFileSync(log, '')
+  writeExecutable(
+    join(bin, 'gh'),
+    `#!/usr/bin/env node
+const { appendFileSync } = require('node:fs')
+const args = process.argv.slice(2)
+if (args[0] === 'repo') { console.log('example/fixture'); process.exit(0) }
+if (args[1] === 'edit' || args.some((arg) => arg.includes('mutation'))) {
+  appendFileSync(${JSON.stringify(log)}, JSON.stringify(args.filter((arg) => !arg.includes('mutation'))))
+  process.exit(0)
+}
+const answer = ${JSON.stringify(answers)}[args[0]]
+console.log(typeof answer === 'string' ? answer : JSON.stringify(answer))
+`,
+  )
+  const env = {
+    ...{ ...isolatedClientEnv(), WHOLELOOP_HOME: store },
+    PATH: `${bin}${delimiter}${process.env.PATH}`,
+  }
+  const io = memoryIo(root, env)
+  expect(await run(['config', 'apply', ...recipe], io), io.stderr.join('\n')).toBe(0)
+  const source = resolveBindings(root, store).find(({ point }) => point === 'tasks.move')?.source
+  const { exitCode, output } = await runCommand(source ?? '', {
+    ...{ cwd: root, timeoutMs: 10_000 },
+    env: {
+      ...env,
+      ...{ WHOLELOOP_TASK_ID: '7', WHOLELOOP_TASK_STATE: 'review' },
+      WHOLELOOP_TASK_FROM: card.from ?? '',
+      WHOLELOOP_TASK_TO: card.to ?? 'In review',
+    },
+  })
+  return { exitCode, said: output.trim(), changed: readFileSync(log, 'utf8') }
+}
+
+const LABELS = ['github-issues'] as const
+it.each([
+  ['adds the first one', 'bug', {}, 0, ['--add-label', 'In review']],
+  [
+    'changes the one that wl gave',
+    'bug\nIn progress',
+    { from: 'In progress' },
+    0,
+    ['--add-label', 'In review', '--remove-label', 'In progress'],
+  ],
+  ['has it already', 'in review', { from: 'In progress' }, 0, null],
+  ['was changed by a person', 'Blocked', { from: 'In progress' }, 3, null],
+] as const)('moves a card by its labels: %s', async (_name, issue, card, exitCode, change) => {
+  const result = await moved(LABELS, { issue }, card)
+  expect(result.exitCode, result.said).toBe(exitCode)
+  expect(result.changed).toBe(change ? JSON.stringify(['issue', 'edit', '7', ...change]) : '')
+})
+
+const PROJECT = [
+  ...['github-column', '--value', 'owner=Example', '--value', 'project=3'],
+  ...['--value', 'column=To do'],
+]
+const project = (column: string | null, number = 3) => ({
+  data: {
+    repository: {
+      issue: {
+        projectItems: {
+          nodes: [
+            {
+              id: 'card',
+              fieldValueByName: column && { name: column },
+              project: {
+                ...{ id: 'board', number, owner: { login: 'example' } },
+                field: { id: 'status', options: [{ id: 'ready', name: 'In review' }] },
+              },
+            },
+          ],
+        },
+      },
+    },
+  },
+})
+it.each([
+  ['from the column of the queue', project('To do'), {}, 0, '', true],
+  ['from where wl left it', project('In progress'), { from: 'In progress' }, 0, '', true],
+  ['not when it is there', project('In review'), { from: 'In progress' }, 0, '', false],
+  ['not when a person moved it', project('Blocked'), {}, 3, 'it is in Blocked', false],
+  ['not when a person took it out', project('To do', 4), {}, 3, 'it is not in the project', false],
+  [
+    'not to a column that is not there',
+    project('To do'),
+    { to: 'Shipped' },
+    1,
+    'the project has no column Shipped',
+    false,
+  ],
+] as const)('moves a card of a project %s', async (_name, api, card, exitCode, said, changes) => {
+  const result = await moved(PROJECT, { api }, card)
+  expect(result).toMatchObject({ exitCode, said })
+  expect(result.changed).toBe(
+    changes
+      ? JSON.stringify([
+          ...['api', 'graphql', '-f', 'project=board', '-f', 'item=card', '-f', 'field=status'],
+          ...['-f', 'option=ready', '-f'],
+        ])
+      : '',
+  )
 })

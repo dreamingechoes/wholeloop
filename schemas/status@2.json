@@ -332,6 +332,9 @@
                 "queue": {
                   "type": "string"
                 },
+                "move": {
+                  "type": "string"
+                },
                 "maintain": {
                   "type": "array",
                   "items": {
@@ -4531,6 +4534,25 @@
           },
           "trackerComment": {
             "enum": ["attempted", "sent", "unconfirmed"]
+          },
+          "card": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "enum": ["taken", "waiting", "review", "done", "returned"]
+              },
+              "name": {
+                "type": "string"
+              },
+              "outcome": {
+                "enum": ["attempted", "moved", "left", "failed"]
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "required": ["state", "name", "outcome"],
+            "additionalProperties": false
           },
           "updatedAt": {
             "type": "string"

@@ -4314,6 +4314,60 @@
           "additionalProperties": false
         },
         "type": {
+          "const": "factory.moved"
+        },
+        "card": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": ["taken", "waiting", "review", "done", "returned"]
+            },
+            "name": {
+              "type": "string"
+            },
+            "outcome": {
+              "enum": ["attempted", "moved", "left", "failed"]
+            },
+            "detail": {
+              "type": "string"
+            }
+          },
+          "required": ["state", "name", "outcome"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "card"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
           "const": "factory.watch-started"
         },
         "interval": {

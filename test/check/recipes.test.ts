@@ -77,6 +77,7 @@ it('keeps repository choices, fills the user layer separately and reads explicit
       'tasks.track',
       'tasks.queue',
       'tasks.comment',
+      'tasks.move',
       'run.project',
       'notify.person',
       'board.publish',

@@ -32,6 +32,7 @@ import { appendWatchEvent, newRunId, readRun } from '../state/store.js'
 import { beforeRoutines, type Choice, chooseItems } from './choose.js'
 import { dayResumes, letThrough, openRuns, standing } from './escalation.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
+import { moveCards } from './move.js'
 import { tellPerson } from './notify.js'
 import { lookAtPulls } from './pulls.js'
 import { grantedBindings, type Queued, readQueue, taskBindings } from './queue.js'
@@ -347,6 +348,8 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       for (const run of lookAtPulls(factory, current, busy).due)
         if (!jobs.some(({ key }) => key === run.id)) jobs.push({ key: run.id, run })
       jobs.unshift(...interrupted)
+      // What the person did since the last pass, such as a merge or a drop, is on the board too.
+      await moveCards(factory)
       if (!waiting && binding) {
         try {
           queue = await readQueue(root, io.env, binding.source, notes)

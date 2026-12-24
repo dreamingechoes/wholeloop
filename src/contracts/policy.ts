@@ -37,6 +37,8 @@ export const policyGrant = object({
   seconds: allowance,
   comment: boolean,
   queue: optional(string),
+  /** The fingerprint of the command that may move cards. Without it, none moves (#547). */
+  move: optional(string),
   maintain: optional(array(maintenanceGrant)),
   /** Who settles a question of a plan. Without it, only the person. */
   questions: optional(literal('model')),

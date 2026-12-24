@@ -26,6 +26,7 @@ export const FILE_POINTS = [
   'tasks.track',
   'tasks.queue',
   'tasks.comment',
+  'tasks.move',
   'run.project',
   'notify.person',
   'board.publish',
@@ -123,8 +124,8 @@ export function bindingFor(
     channel !== 'repository-skill'
   )
     return 'The channel must be command, person, client-tool, repository-skill or none.'
-  if ((point === 'tasks.queue' || point === 'tasks.comment') && channel !== 'command')
-    return 'Use a command binding for the task queue and tracker comments.'
+  if (['tasks.queue', 'tasks.comment', 'tasks.move'].includes(point) && channel !== 'command')
+    return 'Use a command binding for the task queue, tracker comments and card moves.'
   if (match?.[1] === 'maintenance') {
     if (channel !== 'command') return 'Use a command binding for a maintenance routine.'
     // wl maintain takes these words as its own steps.

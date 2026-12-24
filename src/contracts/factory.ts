@@ -23,6 +23,16 @@ import {
 } from './schema.js'
 import { runLink, strings } from './shared.js'
 
+/** The last move of the card of a task, and why it did not happen (#547). */
+export const cardMove = object({
+  state: oneOf('taken', 'waiting', 'review', 'done', 'returned'),
+  /** What the team calls it. */
+  name: string,
+  /** left: the card was not where wl put it, because somebody had moved it. */
+  outcome: oneOf('attempted', 'moved', 'left', 'failed'),
+  detail: optional(string),
+})
+
 export const escalationKind = oneOf('question', 'decision', 'refusal', 'limit')
 export const notificationState = oneOf('attempted', 'sent', 'failed')
 /** One stop that needed the person, from the moment the run was parked to how it ended. */
@@ -120,6 +130,7 @@ export const factoryReport = object({
       /** What the review by another model left for the person. */
       review: optional(reviewSummary),
       comment: optional(oneOf('attempted', 'sent', 'unconfirmed')),
+      card: optional(cardMove),
       /** The routine that proposed the item, which is not from the queue. */
       maintenance: optional(maintenanceRun),
     }),

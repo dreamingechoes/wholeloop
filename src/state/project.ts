@@ -3,6 +3,7 @@
 
 import { afterDecision, type OpposingCase, type Option, withCase } from '../against/case.js'
 import type { recordedBoard } from '../contracts/board.js'
+import type { cardMove } from '../contracts/factory.js'
 import type { headlessState, headlessStop } from '../contracts/headless.js'
 import type { maintenanceRun } from '../contracts/maintenance.js'
 import type {
@@ -97,6 +98,8 @@ export interface RunState {
   maintenance?: Value<typeof maintenanceRun>
   planningWorktree?: string
   trackerComment?: 'attempted' | 'sent' | 'unconfirmed'
+  /** The last move of its card on the board of the team (#547). */
+  card?: Value<typeof cardMove>
   policyDecisions?: Value<typeof policyRecord>[]
   review?: Value<typeof reviewEvidence>
   prObservation?: Value<typeof prObservation>
@@ -412,6 +415,9 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         break
       case 'factory.worktree':
         state.planningWorktree = event.path
+        break
+      case 'factory.moved':
+        state.card = event.card
         break
       case 'factory.commented':
         state.trackerComment = event.state

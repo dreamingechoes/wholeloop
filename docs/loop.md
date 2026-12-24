@@ -1537,6 +1537,8 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `queue-order` | `source` | [What decides which queued task goes first](autonomy.md#choose-which-task-goes-first): `source`, or some of `priority`, `position` and `oldest`. It can also be a personal setting, with `--user` |
 | `queue-priorities` | `urgent,high,normal,low` | The names of the priorities in your tracker, the highest first. It can also be a personal setting, with `--user` |
 | `queue-incomplete` | `ask` | What happens with a [queued task without acceptance criteria](autonomy.md#tasks-without-acceptance-criteria): `skip`, `ask` or `propose`. It can also be a personal setting, with `--user` |
+| `queue-states` | `none` | What your board calls [each state of a task](autonomy.md#show-the-work-on-your-board), as in `taken=In progress,review=In review`. It can also be a personal setting, with `--user` |
+| `queue-assigned` | `skip` | Whether the factory leaves a queued task that has somebody assigned: `skip` or `take`. It can also be a personal setting, with `--user` |
 | `issue-template` | `built-in` | The Markdown file whose [sections a published issue follows](#publishing-a-plan). It can also be a personal setting, with `--user` |
 | `pr-template` | `detect` | The Markdown file that a pull request description follows. `detect` uses the one the code host reads, or the built-in shape without one. It can also be a personal setting, with `--user` |
 | `attribution` | `drop` | Whether a commit names the co-authors that the reason of a build adds. Some clients sign the work of their model: `drop` leaves those lines out and says so, and `keep` writes the co-authors as trailers at the end of the commit. It can also be a personal setting, with `--user` |

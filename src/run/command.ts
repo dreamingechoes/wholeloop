@@ -16,6 +16,7 @@ import type { Value } from '../contracts/schema.js'
 import { outlookLine, tightLine } from '../cost/forecast.js'
 import { modelCosts, modelLine } from '../cost/models.js'
 import { forecastResults, lookAhead } from '../cost/outlook.js'
+import { moveCards } from '../factory/move.js'
 import { tell } from '../log/story.js'
 import { startPlan } from '../plan/command.js'
 import { sliceRuns, waitingFor } from '../plan/initiative.js'
@@ -414,7 +415,10 @@ interface Options {
   reply?: string
   share?: { tokens: number; seconds: number }
   person?: boolean
-  /** Stay until the checks of the host end. The factory looks again at its next pass instead. */
+  /**
+   * Stay until the checks of the host end. The factory looks again at its next pass instead, except
+   * with an integration branch, where the next item needs this one.
+   */
   waits?: boolean
   /** The id of an answer wl answer recorded from the person's own terminal. */
   answer?: string
@@ -1275,11 +1279,13 @@ export const runCommand: Command = {
         values.reply !== undefined,
       )
     }
+    const notes: string[] = []
     const report = await drive(slug, io, {
       ...values,
       person: Boolean(named && isOwnTerminal(io.env)),
       waits: true,
-    })
+    }).finally(() => moveCards({ root, store, io, notes }, slug))
+    for (const note of notes) io.err(note)
     if (values.json) printJson(io, 'wholeloop/run@1', report)
     else io.out(reportLines(report).join('\n'))
     return report.stop?.reason === 'endpoint' ? EXIT.ok : EXIT.refused

@@ -6,11 +6,15 @@
   "bindings": {
     "tasks.queue": {
       "channel": "command",
-      "source": "issues=$(gh issue list --state open --milestone {{milestone}} --limit 200 --json number,title,body,url,createdAt,labels,blockedBy) || exit 1\nprintf '%s' \"$issues\" | node -e '\nconst kinds = { bug: \"fix\", feature: \"feat\", enhancement: \"feat\", documentation: \"docs\" }\nconst item = (issue) => {\n  const labels = issue.labels.map(({ name }) => name.toLowerCase())\n  const after = (word) => labels.find((name) => name.startsWith(word + \":\"))?.slice(word.length + 1).trim()\n  const type = after(\"type\") || labels.find((name) => name in kinds)\n  const here = issue.url.split(\"/issues/\")[0] + \"/\"\n  return {\n    id: String(issue.number),\n    title: issue.title,\n    body: issue.body,\n    url: issue.url,\n    createdAt: issue.createdAt,\n    priority: after(\"priority\"),\n    type: kinds[type] || type,\n    blockedBy: issue.blockedBy.nodes\n      .filter(({ state }) => state === \"OPEN\")\n      .map(({ number, url }) => (url.startsWith(here) ? String(number) : url)),\n  }\n}\nconst issues = JSON.parse(require(\"node:fs\").readFileSync(0, \"utf8\"))\nconsole.log(JSON.stringify(issues.sort((a, b) => a.number - b.number).map(item)))\n'"
+      "source": "issues=$(gh issue list --state open --milestone {{milestone}} --limit 200 --json number,title,body,url,createdAt,labels,blockedBy,assignees) || exit 1\nprintf '%s' \"$issues\" | node -e '\nconst kinds = { bug: \"fix\", feature: \"feat\", enhancement: \"feat\", documentation: \"docs\" }\nconst item = (issue) => {\n  const labels = issue.labels.map(({ name }) => name.toLowerCase())\n  const after = (word) => labels.find((name) => name.startsWith(word + \":\"))?.slice(word.length + 1).trim()\n  const type = after(\"type\") || labels.find((name) => name in kinds)\n  const here = issue.url.split(\"/issues/\")[0] + \"/\"\n  return {\n    id: String(issue.number),\n    title: issue.title,\n    body: issue.body,\n    url: issue.url,\n    createdAt: issue.createdAt,\n    priority: after(\"priority\"),\n    type: kinds[type] || type,\n    assignees: issue.assignees.map(({ login }) => login),\n    blockedBy: issue.blockedBy.nodes\n      .filter(({ state }) => state === \"OPEN\")\n      .map(({ number, url }) => (url.startsWith(here) ? String(number) : url)),\n  }\n}\nconst issues = JSON.parse(require(\"node:fs\").readFileSync(0, \"utf8\"))\nconsole.log(JSON.stringify(issues.sort((a, b) => a.number - b.number).map(item)))\n'"
     },
     "tasks.comment": {
       "channel": "command",
       "source": "printf '%s\\n' \"$WHOLELOOP_TASK_COMMENT\" | gh issue comment \"$WHOLELOOP_TASK_ID\" --body-file -"
+    },
+    "tasks.move": {
+      "channel": "command",
+      "source": "labels=$(gh issue view \"$WHOLELOOP_TASK_ID\" --json labels --jq '.labels[].name') || exit 1\nhas() { printf '%s\\n' \"$labels\" | grep -qixF -- \"$1\"; }\nhas \"$WHOLELOOP_TASK_TO\" && exit 0\nif [ -n \"$WHOLELOOP_TASK_FROM\" ] && ! has \"$WHOLELOOP_TASK_FROM\"; then\n  printf 'it no longer has the label %s\\n' \"$WHOLELOOP_TASK_FROM\"\n  exit 3\nfi\ngh issue edit \"$WHOLELOOP_TASK_ID\" --add-label \"$WHOLELOOP_TASK_TO\" ${WHOLELOOP_TASK_FROM:+--remove-label \"$WHOLELOOP_TASK_FROM\"} >/dev/null"
     }
   },
   "detect": {

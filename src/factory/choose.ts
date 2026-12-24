@@ -54,9 +54,12 @@ interface Blocker {
   run?: RunState
 }
 
-export function queueRules(root: string, store: string): QueueRules & { incomplete: Incomplete } {
+export function queueRules(
+  root: string,
+  store: string,
+): QueueRules & { incomplete: Incomplete; assigned: boolean } {
   const layers = [readConfig(root), readUserConfig(store)]
-  const value = (key: 'queue-order' | 'queue-priorities' | 'queue-incomplete') =>
+  const value = (key: 'queue-order' | 'queue-priorities' | 'queue-incomplete' | 'queue-assigned') =>
     String(
       layers.map((layer) => settingIn(layer, key)).find((found) => found !== undefined) ??
         SETTINGS[key].default,
@@ -65,6 +68,7 @@ export function queueRules(root: string, store: string): QueueRules & { incomple
     order: parseOrder(value('queue-order')) ?? ['source'],
     priorities: value('queue-priorities').split(','),
     incomplete: INCOMPLETE.find((known) => known === value('queue-incomplete')) ?? 'ask',
+    assigned: value('queue-assigned') === 'take',
   }
 }
 
@@ -197,6 +201,9 @@ export function chooseItems({
     const circle = round.get(id)
     const reason =
       (grant && kindProblem(item, grant)) ??
+      (item.assignees?.length && !rules.assigned
+        ? `${andList(item.assignees)} ${item.assignees.length === 1 ? 'has' : 'have'} it`
+        : undefined) ??
       (item.blockedBy === null
         ? 'its blockedBy is not a list of ids, so what it waits for is unknown'
         : circle

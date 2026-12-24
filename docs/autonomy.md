@@ -414,8 +414,8 @@ This is the whole path of an item with `wl factory --watch`:
 | Mark it ready | The policy, `ready` | The checks of the host ended and passed, and nothing was asked |
 | Advance the integration branch, with `--until integrated` | The policy, `integrate` | A ready pull request on that branch |
 
-The watch looks at the checks of the host at each pass, so no run stays open for them. `wl run` waits for them itself, for
-up to 30 minutes. A host that has not reported any check a minute after the push counts as one without checks.
+The watch looks at the checks of the host at each pass, so no run stays open for them. With an integration branch it waits
+for them, because the next item starts from this one. `wl run` waits for them too. Both wait for up to 30 minutes. A host that has not reported any check a minute after the push counts as one without checks.
 
 **What does not count.** A review below the minimum, one that is not complete, or one of other files. If you accepted what a
 review left open, that is your decision and not a review that passed, so the change waits for `wl policy review`. A finding
@@ -517,6 +517,39 @@ Not now:
 Follow-ups of open pull requests go before any item, and maintenance goes after all of them. The next pass
 reads both, so they are not in this list. When nothing can start before a merge, `wl status` and the report
 name the pull requests that free the most work.
+
+### Show the work on your board
+
+The factory can move the card of a task while it works on it, so the board says the truth. Give your names to
+the states that you want to see, and allow it in the grant:
+
+```sh
+wl config set queue-states "taken=In progress,waiting=Needs you,review=In review"
+wl policy grant --until draft --points spec,result --move
+```
+
+| State | When |
+| --- | --- |
+| `taken` | The factory starts the task, or goes on with it after your answer |
+| `waiting` | It needs you |
+| `review` | Its pull request is open |
+| `done` | It was merged |
+| `returned` | Its work was dropped, or its pull request was closed without a merge |
+
+A state without a name moves nothing. The recipes for GitHub have the command: `github-column` moves the card to
+another column of its project, and `github-issues` and `github-milestone` change a label that already exists.
+[Another tracker](extending.md#move-the-cards-of-another-tracker) needs a command of yours, bound to `tasks.move`.
+
+- **It has its own permission.** `--comment` does not cover it, and a changed command needs a new grant.
+- **It never moves a card that you moved.** The report says where it is. Put it back, and it follows the work again.
+- **A failed move does not stop the work.** The report names it, and the next pass sends the latest state only.
+- `wl` does not close the task. The pull request says `Closes`, or your tracker has its own rules.
+
+An item that has somebody assigned stays in the queue, because that person has it. To take those too:
+
+```sh
+wl config set queue-assigned take
+```
 
 ### Stop and report
 
@@ -733,7 +766,7 @@ A dependent slice can use an earlier slice on that branch. One draft pull
 request carries the integrated items to the person for review.
 
 Tracker comments need both `--comment` in the grant and a separate
-`tasks.comment` command binding. The GitHub recipe supplies both bindings.
+`tasks.comment` command binding. The GitHub recipes supply both bindings.
 The comment command reads `WHOLELOOP_TASK_ID`, `WHOLELOOP_TASK_URL` and
 `WHOLELOOP_TASK_COMMENT` from its environment. The factory reserves one
 attempt for each item before sending, so an uncertain response cannot produce

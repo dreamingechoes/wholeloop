@@ -9,10 +9,13 @@ import { didYouMean } from '../cli/suggest.js'
 import { outputTokens } from '../cost/budget.js'
 import { MAX_RESEARCH_ANGLES } from '../discover/angles.js'
 import {
+  ASSIGNED,
+  CARD_STATES,
   DEFAULT_PRIORITIES,
   INCOMPLETE,
   type Incomplete,
   parseOrder,
+  parseStates,
   QUEUE_ORDER,
 } from '../factory/order.js'
 import { DEFAULT_PLAN_ANGLES, DEFAULT_PLAN_ROUNDS, PLAN_ANGLE_NAMES } from '../plan/angles.js'
@@ -339,6 +342,8 @@ export const RUN_SETTINGS: readonly string[] = [
   'queue-order',
   'queue-priorities',
   'queue-incomplete',
+  'queue-states',
+  'queue-assigned',
   'terminal',
 ]
 
@@ -594,6 +599,31 @@ export const SETTINGS = {
         ? { value }
         : { problem: `queue-incomplete must be one of ${INCOMPLETE.join(', ')}.` },
   },
+  'queue-states': {
+    default: 'none',
+    help: `none, or what your board calls each state, as in review=In review, separated by commas; the states are ${CARD_STATES.join(', ')}`,
+    parse: (value: string): Parsed => {
+      const names = parseStates(value)
+      return names
+        ? {
+            value:
+              Object.entries(names)
+                .map((pair) => pair.join('='))
+                .join(',') || 'none',
+          }
+        : {
+            problem: `queue-states needs none, or a name for each state as in review=In review, separated by commas. The states are ${CARD_STATES.join(', ')}.`,
+          }
+    },
+  },
+  'queue-assigned': {
+    default: 'skip' as (typeof ASSIGNED)[number],
+    help: 'skip or take: whether the factory leaves a queued task that has somebody assigned',
+    parse: (value: string): Parsed =>
+      ASSIGNED.some((known) => known === value)
+        ? { value }
+        : { problem: `queue-assigned must be one of ${ASSIGNED.join(', ')}.` },
+  },
   terminal: {
     default: 'rich',
     help: 'rich or plain: whether your own terminal shows colour, progress and lines of its width',
@@ -700,7 +730,10 @@ export const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[]
 
 /** The settings under the moment when each one matters, for wl config show --all (#487). */
 export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKey[] }[] = [
-  { title: 'Queue', keys: ['queue-order', 'queue-priorities', 'queue-incomplete'] },
+  {
+    title: 'Queue',
+    keys: ['queue-order', 'queue-priorities', 'queue-incomplete', 'queue-states', 'queue-assigned'],
+  },
   {
     title: 'Plan',
     keys: [

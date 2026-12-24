@@ -75,6 +75,7 @@ the tracker cannot be read, because an empty list means that there is nothing to
 | `position` | No | A number, its place in the column or the list |
 | `createdAt` | No | An ISO date |
 | `blockedBy` | No | The ids of what has to be finished before. Leave out what is finished already |
+| `assignees` | No | A list of names. The factory leaves an item that somebody has, unless `queue-assigned` is `take` |
 | `type` | No | The kind of work, such as `fix`. A `Type:` line in the text goes first |
 
 For example, a tracker that prints `KEY`, `NAME`, `TEXT` and a level from 1 to 4 needs only another shape:
@@ -118,6 +119,47 @@ indented lines under a task are its text:
 ```
 
 The id of a task comes from its title, so a changed title is a new task. Tick the box when it is merged.
+
+## Move the cards of another tracker
+
+The command of `tasks.move` puts a card where its work is, with the
+[names that you gave to the states](autonomy.md#show-the-work-on-your-board):
+
+```text
+wl config bind tasks.move command "./scripts/move-card"
+```
+
+| Variable | What it has |
+| --- | --- |
+| `WHOLELOOP_TASK_ID` | The `id` of the item |
+| `WHOLELOOP_TASK_URL` | Its page, or nothing |
+| `WHOLELOOP_TASK_STATE` | `taken`, `waiting`, `review`, `done` or `returned` |
+| `WHOLELOOP_TASK_TO` | Your name for that state |
+| `WHOLELOOP_TASK_FROM` | The last name that `wl` gave to the card. Empty the first time |
+
+It ends with one of these codes:
+
+| Code | What it means |
+| --- | --- |
+| 0 | The card is in its new place, also when it was there before |
+| 3 | A person moved it, so the command left it alone. Its last line can say where it is |
+| Another one | It could not be moved. `wl` tries again on the next pass |
+
+For example, for a tracker with a command line:
+
+```sh
+#!/bin/sh
+now=$(example-tracker show "$WHOLELOOP_TASK_ID" --field state) || exit 1
+[ "$now" = "$WHOLELOOP_TASK_TO" ] && exit 0
+if [ "$now" != "${WHOLELOOP_TASK_FROM:-Ready}" ]; then
+  echo "it is in $now"
+  exit 3
+fi
+example-tracker move "$WHOLELOOP_TASK_ID" "$WHOLELOOP_TASK_TO"
+```
+
+Here `Ready` is the state of the tasks in the queue. Compare before you move, because a card that somebody moved
+says something that `wl` does not know.
 
 ## Publish slices to another tracker
 

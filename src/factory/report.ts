@@ -17,6 +17,7 @@ import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { queueLines } from './choose.js'
 import { escalationLines, escalationsOf, takenByFactory, watchLines } from './escalation.js'
+import { cardLine } from './move.js'
 
 const spentOn = (turns: Parameters<typeof modelCosts>[0]) => {
   const models = modelCosts(turns)
@@ -87,6 +88,7 @@ export function factoryReportFor(
           ...readsIn(run.headless?.turns ?? []),
           ...reviewIn(run),
           ...(run.trackerComment ? { comment: run.trackerComment } : {}),
+          ...(run.card ? { card: run.card } : {}),
           ...(run.maintenance ? { maintenance: run.maintenance } : {}),
         },
       ]
@@ -151,6 +153,7 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
             : [`  ${item.stop.message} Next: ${item.stop.next}`]
           : []),
         ...(item.comment ? [`  Tracker comment: ${item.comment}.`] : []),
+        ...(item.card ? [`  ${cardLine(item.card)}`] : []),
       ]),
       ...(escalations.length ? ['Escalations:', ...escalationLines(escalations)] : []),
       ...queueLines(factory?.watch ?? factory ?? {}),

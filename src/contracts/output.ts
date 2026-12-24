@@ -5,7 +5,14 @@ import { decisionOption, opposingCase } from './against.js'
 import { board, boardDestination, boardStanding, recordedBoard } from './board.js'
 import { checkpoints, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
-import { answerReport, escalation, factoryNext, factoryReport, factoryState } from './factory.js'
+import {
+  answerReport,
+  cardMove,
+  escalation,
+  factoryNext,
+  factoryReport,
+  factoryState,
+} from './factory.js'
 import { forecastResult, keptForecast, policyEnough } from './forecast.js'
 import {
   angleSource,
@@ -1258,6 +1265,7 @@ export const outputSchemas = {
         integrationBase: optional(string),
         maintenance: optional(maintenanceRun),
         trackerComment: optional(oneOf('attempted', 'sent', 'unconfirmed')),
+        card: optional(cardMove),
         updatedAt: string,
         phase: oneOf(
           'go',

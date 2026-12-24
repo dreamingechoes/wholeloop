@@ -1,9 +1,11 @@
 // What a recorded event says to a person who was not there. It repeats the record and adds nothing:
 // a field that an earlier version did not write is left out.
+
 import { isCase, type OpposingCase, type Option, withCase } from '../against/case.js'
 import { labelsOf } from '../against/lines.js'
 import { DOING } from '../against/prompt.js'
 import { tally } from '../discover/results.js'
+import { cardLine } from '../factory/move.js'
 import { agreedLines } from '../plan/proposal.js'
 import { ciWords } from '../pr/status.js'
 import { choiceName } from '../run/choice.js'
@@ -287,6 +289,12 @@ const TELL: Tell = {
   'factory.stopped': stopped,
   'factory.commented': ({ state }) =>
     state === 'sent' ? { text: 'Commented on the tracker item' } : null,
+  'factory.moved': ({ card }) =>
+    card.outcome === 'attempted'
+      ? null
+      : card.outcome === 'moved'
+        ? { text: `Its card moved to ${card.name}` }
+        : { text: cardLine(card) ?? '' },
   'factory.watch-started': null,
   'factory.passed': null,
   'factory.watch-ended': null,

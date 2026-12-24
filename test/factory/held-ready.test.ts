@@ -66,7 +66,7 @@ it.concurrent('goes on to the integration branch', async () => {
     ...['--points', 'spec,result,ready,integrate'],
   )
   const base = f.head()
-  await f.watch([() => f.host('pass'), f.stop], { args: ['--interval', '5'] })
+  await f.watch([f.stop], { args: ['--interval', '5'], host: () => f.host('pass') })
   const item = f.runFor(String(first?.number))
   expect(item.integrated).toMatchObject({ branch: 'review/queue' })
   expect(item.policyDecisions?.map(({ point, angles }) => [point, angles?.length])).toEqual([
@@ -76,5 +76,28 @@ it.concurrent('goes on to the integration branch', async () => {
   ])
   expect(f.git('rev-parse', 'review/queue')).toBe(item.commit)
   expect(f.head()).toBe(base)
+  expect(f.sent()).toEqual([])
+}, 30_000)
+
+it.concurrent('starts each item from the one before it, although its checks take a while', async () => {
+  const f = await granted(
+    [first, second] as never,
+    ...['--until', 'integrated', '--integration', 'review/queue'],
+    ...['--points', 'spec,result,ready,integrate'],
+  )
+  let looks = 0
+  const host = () => {
+    looks += 1
+    if (looks > 1) f.host('pass')
+  }
+  await f.watch([f.stop], { args: ['--interval', '5'], host })
+  const items = [first, second].map((item) => f.runFor(String(item?.number)))
+  expect(items.map(({ integrated }) => integrated?.branch)).toEqual([
+    'review/queue',
+    'review/queue',
+  ])
+  expect(f.git('rev-parse', 'review/queue^')).toBe(items[0]?.commit)
+  expect(f.git('rev-parse', 'review/queue')).toBe(items[1]?.commit)
+  expect(looks).toBe(2)
   expect(f.sent()).toEqual([])
 }, 30_000)
