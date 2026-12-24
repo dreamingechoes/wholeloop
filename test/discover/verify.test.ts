@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { findRun } from '../../src/state/runs.js'
 import { readRun } from '../../src/state/store.js'
+import { fixture } from '../run/headless-fixture.js'
 import {
   ALL,
   brief,
@@ -197,6 +198,33 @@ describe('wl discover verify', () => {
       ],
     })
     expect(turn(f).prompt).toContain('Leave out finding 2: its source cannot be read from here')
+  })
+
+  it('asks a bound command itself, and believes no result about one that it did not ask', async () => {
+    const f = await fixture()
+    const bind = (name: string, channel: string, source: string) =>
+      f.invoke(['config', 'bind', `research.${name}`, channel, source, '--about', 'Use'])
+    await bind('usage', 'command', 'echo 40')
+    await bind('orders', 'command', 'echo 12')
+    await f.invoke(['discover', 'start', SLUG, 'What happens to spaces in titles?'], SESSION)
+    const used = '40 people do it. Source: usage, "Weekly", 2026-11-12'
+    const sold = '12 people pay. Source: orders, "Weekly", 2026-11-12'
+    write(f, brief([used, sold]))
+    for (const name of ['usage', 'orders'])
+      await f.invoke(['discover', 'ask', SLUG, name, 'titles'], SESSION)
+    const done = await f.invoke(['discover', 'finish', SLUG], SESSION)
+    expect(done.code, JSON.stringify(done.result)).toBe(0)
+    const { result: report } = await verify(f, [
+      ['discover', 'ask', '<slug>', 'usage', 'titles'],
+      ...[result(1, 'supported'), result(2, 'supported'), result('answer', 'supported')],
+    ])
+    expect(report.results.findings).toEqual([
+      { finding: used, result: 'supported' },
+      { finding: sold, result: 'unchecked', note: 'The check did not get an answer from orders.' },
+    ])
+    expect(turn(f).prompt).toContain(
+      `Finding 1: ask usage, with one plain command: wl discover ask ${SLUG} usage "<query>"`,
+    )
   })
 
   it('refuses a brief that is not finished as it stands, or a client that is missing', async () => {

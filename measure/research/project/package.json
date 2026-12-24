@@ -1,0 +1,7 @@
+{
+  "name": "orders-export",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}

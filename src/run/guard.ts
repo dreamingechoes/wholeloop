@@ -35,6 +35,8 @@ export const CHECK = 'WHOLELOOP_HEADLESS_CHECK'
 export const VERIFY = 'verify'
 /** One question of a review, which the same variable names with who answers it (#521). */
 export const ANGLE = 'angle'
+/** One question of a research, named in the same way (#526). */
+export const RESEARCH = 'research'
 export const REPLY = 'WHOLELOOP_HEADLESS_REPLY'
 export const TOKENS = 'WHOLELOOP_HEADLESS_TOKENS'
 export const SECONDS = 'WHOLELOOP_HEADLESS_SECONDS'
@@ -110,13 +112,42 @@ export function angleTurn(env: NodeJS.ProcessEnv) {
     : null
 }
 
+/** The question of a research that this command answers, while its turn is open. */
+export function openAngle(io: Io, slug: string | undefined) {
+  const { [HEADLESS]: id, [STEP]: step, [CHECK]: reader } = io.env
+  const root = repositoryRoots(io.cwd)?.main
+  if (!root || !reader || step !== RESEARCH || !id || !/^[a-z0-9-]+$/.test(id)) return null
+  const store = storeRoot(io.env)
+  const run = readRunState(store, readRun(store, id))
+  const [name, second] = reader.split('/')
+  const angle = run?.research?.angles?.find((item) => item.angle === name)
+  const refutes = second === 'refute'
+  return run?.repo === root &&
+    run.slug === slug &&
+    angle?.working &&
+    Boolean(angle.working.refutes) === refutes
+    ? { root, store, run, angle, reader, refutes }
+    : null
+}
+
 export function guardHeadless(command: string, args: string[], io: Io) {
   if (!io.env[HEADLESS]) return
   // The checker has no run of its own to stop, so a refused command only does not happen.
   if (io.env[STEP] === VERIFY) {
     const [sub, slug] = args
-    if (command === 'discover' && sub === 'result' && openCheck(io, slug)) return
+    if (command === 'discover' && (sub === 'result' || sub === 'ask') && openCheck(io, slug)) return
     return ask('A check of a brief can only record its own results with wl discover result.')
+  }
+  if (io.env[STEP] === RESEARCH) {
+    const [sub, slug] = args
+    const open = openAngle(io, slug)
+    const own = open?.refutes ? ['result', 'ask'] : ['finding', 'read', 'ask']
+    if (open && command === 'discover' && own.includes(sub ?? '')) return
+    throw new CliError(
+      'A reader of a research can only ask its source and record what it says.',
+      EXIT.refused,
+      `use only ${own.map((name) => `wl discover ${name} ${slug ?? '<slug>'}`).join(', ')}.`,
+    )
   }
   if (io.env[STEP] === ANGLE) {
     const turn = angleTurn(io.env)

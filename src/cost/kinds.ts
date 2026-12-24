@@ -21,13 +21,21 @@ type Type = RunEvent['type']
 export const STEP: { [T in Type]: StepKind | 'around' | 'reading' | 'apart' } = {
   // Researching a question is a step of its own, before any frame or plan (#254).
   'discover.started': 'discover',
-  'discover.asked': 'around',
+  'discover.asked': 'discover',
   'discover.checked': 'discover',
   'discover.finished': 'discover',
   // A check runs in a conversation of its own, and what it spent is reported apart (#456).
   'discover.verifying': 'apart',
   'discover.result': 'apart',
   'discover.verified': 'apart',
+  // So do the readers of a research from several angles (#526). Proposing an angle is of the session.
+  'discover.angle': 'discover',
+  'discover.angle-reading': 'apart',
+  'discover.angle-asked': 'apart',
+  'discover.angle-found': 'apart',
+  'discover.angle-read': 'apart',
+  'discover.angle-looked': 'apart',
+  'discover.angle-turn': 'apart',
   // Framing a problem and deciding on it is a step of its own, before any plan (#242).
   'frame.started': 'frame',
   'frame.decided': 'frame',

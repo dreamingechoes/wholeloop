@@ -92,9 +92,11 @@ Research a question into a sourced brief, within a token budget
 
 ```text
 wl discover start <slug> "<question>" [--sources <names>] [--json]
+wl discover angle <slug> [<name>] [--source <source> "<question>"] [--skip "<why>"] [--json]
+wl discover run <slug> [--client <id>] [--model <id>] [--json]
 wl discover ask <slug> <source> "<query>" [--json]
 wl discover check <slug> [--json]
-wl discover finish <slug> [--json]
+wl discover finish <slug> [--without <source> --note "<why>"] [--json]
 wl discover verify <slug> [--json]
 wl discover result <slug> <finding|answer> <supported|unsupported|unchecked> [--note "<what the source says>"] [--json]
 ```
@@ -297,7 +299,7 @@ Declare the checks and set the preferences for this repository
 
 ```text
 wl config add-check <name> "<command>" [--replace] [--shared] [--json]
-wl config set <approvals|branch|verify|limit|research-budget|research-sources|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|build-easy-client|build-easy-model|build-hard-client|build-hard-model|escalate|run-review|review-client|review-model|review-angles|review-parallel|review-minimum|review-rounds|review-refute-client|review-refute-model|verify-research|worktrees|workspace|spec-template|prd-template|pr-template|attribution|terminal|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user | --shared] [--json]
+wl config set <approvals|branch|verify|limit|research-budget|research-sources|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|build-easy-client|build-easy-model|build-hard-client|build-hard-model|escalate|run-review|review-client|review-model|review-angles|review-parallel|review-minimum|review-rounds|review-refute-client|review-refute-model|verify-research|research-angles|research-parallel|research-required|research-client|research-model|worktrees|workspace|spec-template|prd-template|pr-template|attribution|terminal|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user | --shared] [--json]
 wl config set review.<angle>.<client|model|minimum> <value> [--user | --shared] [--json]
 wl config set client.<id> <path> [--json]
 wl config show [--all] [--json]

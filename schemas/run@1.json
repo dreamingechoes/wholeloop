@@ -383,6 +383,9 @@
           "check": {
             "const": true
           },
+          "reader": {
+            "const": true
+          },
           "turns": {
             "type": "number"
           },

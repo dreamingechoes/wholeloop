@@ -376,8 +376,12 @@ export interface HeadlessRequest {
   skills?: string[]
   /** Files from the run's common work folder that the current checkout needs to read. */
   reads?: string[]
-  /** False for a turn that must not search the web or open its pages. */
-  pages?: false
+  /**
+   * False for a turn that must not search the web or open its pages, and true for one that has no
+   * other source. That one gets no file tools where its client can leave them out, because a page
+   * could ask it to send what they show.
+   */
+  pages?: boolean
   /** Directories outside the workspace the skills read from, such as their references. */
   readDirs?: string[]
   /** The one tool of a server that this turn can use. Only reach() makes one. */

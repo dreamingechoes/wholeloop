@@ -2,7 +2,7 @@
 // spent is measured here, so that nobody has to believe what the client says about itself.
 import { homedir } from 'node:os'
 import { duration } from '../cost/command.js'
-import type { AdapterContext, ClientAdapter } from '../install/adapter.js'
+import type { AdapterContext, ClientAdapter, TurnTool } from '../install/adapter.js'
 import { runTurn } from '../shared/headless.js'
 import { type ProcessRecord, processStart } from '../shared/processes.js'
 import type { ClientSession } from '../state/events.js'
@@ -20,6 +20,10 @@ export interface ReaderTurn {
   env: NodeJS.ProcessEnv
   /** What tells the wl commands of the turn which work they record for. */
   marks: NodeJS.ProcessEnv
+  /** Its source is the web, and nothing else. */
+  pages?: boolean
+  /** The one tool that it may use. */
+  tool?: TurnTool
   limit: number
   started?(leader: ProcessRecord): void
   conversation?(session: string): void
@@ -47,8 +51,9 @@ export async function readOnlyTurn(turn: ReaderTurn): Promise<Read> {
     prompt: turn.prompt,
     model: model ?? undefined,
     writes: [],
-    pages: false,
+    pages: turn.pages ?? false,
     cwd: work,
+    ...(turn.tool ? { tool: turn.tool } : {}),
   })
   const from = Date.now()
   let told: string | undefined
@@ -82,7 +87,7 @@ export async function readOnlyTurn(turn: ReaderTurn): Promise<Read> {
       : error
         ? `Its client stopped: ${short(error)}`
         : refused
-          ? `It ended after it asked for ${short(refused.command)}, which a reviewer cannot run.`
+          ? `It ended after it asked for ${short(refused.command)}, which it cannot run.`
           : undefined
   return {
     at: new Date(from).toISOString(),

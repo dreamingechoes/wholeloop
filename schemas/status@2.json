@@ -3021,6 +3021,171 @@
                   "required": ["client", "model", "seconds", "tokens"],
                   "additionalProperties": false
                 }
+              },
+              "angles": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "angle": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "question": {
+                      "type": "string"
+                    },
+                    "file": {
+                      "type": "string"
+                    },
+                    "skipped": {
+                      "type": "string"
+                    },
+                    "findings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "number": {
+                            "type": "number"
+                          },
+                          "finding": {
+                            "type": "string"
+                          },
+                          "where": {
+                            "type": "string"
+                          },
+                          "matters": {
+                            "const": true
+                          },
+                          "result": {
+                            "enum": ["supported", "unsupported", "unchecked"]
+                          },
+                          "note": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["number", "finding", "where"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "read": {
+                      "const": true
+                    },
+                    "missing": {
+                      "type": "string"
+                    },
+                    "turns": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "refutes": {
+                            "const": true
+                          },
+                          "client": {
+                            "type": "string"
+                          },
+                          "model": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "at": {
+                            "type": "string"
+                          },
+                          "seconds": {
+                            "type": "number"
+                          },
+                          "tokens": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "conversation": {
+                            "type": "object",
+                            "properties": {
+                              "client": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["client", "id"],
+                            "additionalProperties": false
+                          },
+                          "problem": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["client", "model", "at", "seconds", "tokens"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "working": {
+                      "type": "object",
+                      "properties": {
+                        "refutes": {
+                          "const": true
+                        },
+                        "client": {
+                          "type": "string"
+                        },
+                        "model": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "at": {
+                          "type": "string"
+                        },
+                        "pid": {
+                          "type": "number"
+                        },
+                        "process": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["client", "model", "at", "pid"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["angle", "source", "question", "findings", "turns"],
+                  "additionalProperties": false
+                }
+              },
+              "without": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string"
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["source", "note"],
+                  "additionalProperties": false
+                }
               }
             },
             "required": ["question", "budget", "spent"],

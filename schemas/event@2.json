@@ -250,9 +250,461 @@
           },
           "required": ["client", "model", "seconds", "tokens"],
           "additionalProperties": false
+        },
+        "looked": {
+          "type": "object",
+          "properties": {
+            "by": {
+              "type": "string"
+            },
+            "results": {
+              "type": "object",
+              "properties": {
+                "answer": {
+                  "type": "object",
+                  "properties": {
+                    "result": {
+                      "enum": ["supported", "unsupported", "unchecked"]
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["result"],
+                  "additionalProperties": false
+                },
+                "findings": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "finding": {
+                        "type": "string"
+                      },
+                      "result": {
+                        "enum": ["supported", "unsupported", "unchecked"]
+                      },
+                      "note": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["finding", "result"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["answer", "findings"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["by", "results"],
+          "additionalProperties": false
+        },
+        "without": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": ["source", "note"],
+            "additionalProperties": false
+          }
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "spent", "budget"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "discover.angle"
+        },
+        "angle": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "question": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "skipped": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "angle", "source", "question"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "discover.angle-reading"
+        },
+        "angle": {
+          "type": "string"
+        },
+        "refutes": {
+          "const": true
+        },
+        "client": {
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pid": {
+          "type": "number"
+        },
+        "process": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "angle", "client", "model", "pid"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "discover.angle-asked"
+        },
+        "reader": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "answered": {
+          "type": "boolean"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "reader", "source", "answered"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "discover.angle-found"
+        },
+        "angle": {
+          "type": "string"
+        },
+        "finding": {
+          "type": "string"
+        },
+        "where": {
+          "type": "string"
+        },
+        "matters": {
+          "const": true
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "angle", "finding", "where"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "discover.angle-read"
+        },
+        "angle": {
+          "type": "string"
+        },
+        "missing": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "angle"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "discover.angle-looked"
+        },
+        "angle": {
+          "type": "string"
+        },
+        "finding": {
+          "type": "number"
+        },
+        "result": {
+          "enum": ["supported", "unsupported", "unchecked"]
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "angle", "finding", "result"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "discover.angle-turn"
+        },
+        "angle": {
+          "type": "string"
+        },
+        "refutes": {
+          "const": true
+        },
+        "client": {
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "started": {
+          "type": "string"
+        },
+        "seconds": {
+          "type": "number"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "conversation": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "problem": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "at",
+        "run",
+        "repo",
+        "type",
+        "angle",
+        "client",
+        "model",
+        "started",
+        "seconds",
+        "tokens"
+      ],
       "additionalProperties": false
     },
     {

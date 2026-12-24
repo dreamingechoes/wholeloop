@@ -97,6 +97,21 @@ const TELL: Tell = {
   'discover.checked': null,
   'step.forecast': null,
   'discover.finished': () => ({ text: 'Brief finished', matters: true }),
+  'discover.angle': ({ angle, source, question, skipped }) => ({
+    text: skipped ? `Angle ${angle} left out` : `Angle ${angle}, from ${source}: ${question}`,
+    details: [skipped],
+  }),
+  'discover.angle-reading': null,
+  'discover.angle-asked': ({ reader, source, answered }) => ({
+    text: `${reader} ${answered ? `asked ${source}` : `got no answer from ${source}`}`,
+  }),
+  'discover.angle-found': null,
+  'discover.angle-read': null,
+  'discover.angle-looked': null,
+  'discover.angle-turn': ({ angle, refutes, client, model, seconds, tokens, problem }) => ({
+    text: `${refutes ? 'Second look at' : 'Reader of'} ${angle} ended (${choiceName({ client, model })}, ${seconds}s, ${tokens ?? 'unknown'} output tokens)`,
+    details: [problem],
+  }),
   'discover.verifying': null,
   'discover.result': null,
   'discover.verified': ({ check, problem }, before) => {

@@ -84,3 +84,107 @@ export const checkEnded = {
   /** Why some results are missing. */
   problem: optional(string),
 }
+
+/** What one reader brought from its source (#526). A result is there once another one went back to it. */
+export const foundFinding = object({
+  number: number,
+  finding: string,
+  where: string,
+  /** The answer would rest on it, so it is the first to be looked at again. */
+  matters: optional(literal(true)),
+  result: optional(sourceResult),
+  note: optional(string),
+})
+export const researchTurn = object({
+  /** The turn went back to the source with what another one had found. */
+  refutes: optional(literal(true)),
+  client: string,
+  model: nullable(string),
+  at: string,
+  seconds: number,
+  tokens: nullable(number),
+  conversation: optional(clientSession),
+  /** Why it left no answer. */
+  problem: optional(string),
+})
+/** One question of a research, for one source. */
+export const researchAngleFields = {
+  angle: string,
+  source: string,
+  question: string,
+  /** The file that asks it in every research. */
+  file: optional(string),
+  /** Why this research does without it. */
+  skipped: optional(string),
+  findings: array(foundFinding),
+  /** The reader ended by saying that this is all. Without it, half an answer would look whole. */
+  read: optional(literal(true)),
+  /** What the reader looked for and did not find. */
+  missing: optional(string),
+  turns: array(researchTurn),
+  /** The client at work now, so an interrupted research can stop it before it starts another. */
+  working: optional(
+    object({
+      refutes: optional(literal(true)),
+      client: string,
+      model: nullable(string),
+      at: string,
+      pid: number,
+      process: optional(string),
+    }),
+  ),
+}
+export const researchAngle = object(researchAngleFields)
+/** What the readers of one angle spent. */
+export const angleCost = object({
+  angle: string,
+  source: string,
+  client: string,
+  model: nullable(string),
+  turns: number,
+  seconds: number,
+  tokens: nullable(number),
+})
+/** A source that the research had to ask, and that the person did without. */
+export const doneWithout = object({ source: string, note: string })
+
+export const angleProposed = {
+  angle: string,
+  source: string,
+  question: string,
+  file: optional(string),
+  skipped: optional(string),
+}
+export const angleReading = {
+  angle: string,
+  refutes: optional(literal(true)),
+  client: string,
+  model: nullable(string),
+  pid: number,
+  process: optional(string),
+}
+export const angleFound = {
+  angle: string,
+  finding: string,
+  where: string,
+  matters: optional(literal(true)),
+}
+export const angleRead = { angle: string, missing: optional(string) }
+export const angleLooked = {
+  angle: string,
+  finding: number,
+  result: sourceResult,
+  note: optional(string),
+}
+export const angleTurnEnded = {
+  angle: string,
+  refutes: optional(literal(true)),
+  client: string,
+  model: nullable(string),
+  /** When it started. */
+  started: string,
+  seconds: number,
+  tokens: nullable(number),
+  conversation: optional(clientSession),
+  problem: optional(string),
+}

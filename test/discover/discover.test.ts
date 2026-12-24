@@ -155,7 +155,7 @@ describe('wl discover start', () => {
   it.each([
     [['discover', 'start', SLUG], 'Ask the question'],
     [['discover', 'start', 'Bad Slug', 'x'], 'slug'],
-    [['discover', 'look'], 'Choose start, ask, check or finish.'],
+    [['discover', 'look'], 'Choose start, angle, run, ask, check or finish.'],
   ])('refuses %j as a usage error', async (args, message) => {
     const { wl } = project()
     const result = await wl(...args)

@@ -24,9 +24,17 @@ import { policyDecision, policyPoint, reviewEvidence, trackerItem } from './poli
 import { errorReading, knownError, repairOrigin } from './product-errors.js'
 import { publishedItem } from './publication.js'
 import {
+  angleFound,
+  angleLooked,
+  angleProposed,
+  angleRead,
+  angleReading,
+  angleTurnEnded,
+  briefResults,
   checkEnded,
   checkResultFields,
   checkStarted,
+  doneWithout,
   researchPlace,
   researchSources,
 } from './research.js'
@@ -108,7 +116,18 @@ export const eventSchema = union(
     findings: optional(strings),
     sources: optional(researchSources),
     cost: optional(stepCost),
+    /** What the second look said about the findings, for a research from several angles (#526). */
+    looked: optional(object({ by: string, results: briefResults })),
+    without: optional(array(doneWithout)),
   }),
+  event('discover.angle', angleProposed),
+  event('discover.angle-reading', angleReading),
+  // Apart from discover.asked, which says what the session itself asked.
+  event('discover.angle-asked', { reader: string, source: string, answered: boolean }),
+  event('discover.angle-found', angleFound),
+  event('discover.angle-read', angleRead),
+  event('discover.angle-looked', angleLooked),
+  event('discover.angle-turn', angleTurnEnded),
   // What a step was expected to cost, kept so that nobody can judge it with a later one (#512).
   event('step.forecast', { forecast: keptForecast }),
   event('discover.verifying', checkStarted),

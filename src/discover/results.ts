@@ -82,6 +82,25 @@ export const ended = (
   findings: check.findings.map((entry) => open(entry, problem)),
 })
 
+/** The check that stands for the second look of a research from several angles (#526). */
+export const LOOKED = 'angles'
+/** What the readers of a research said about each finding, read as any other check of a brief. */
+export function lookedAt(
+  { by, results }: NonNullable<Recorded<'discover.finished'>['looked']>,
+  at: string,
+  answer: string,
+): BriefCheck {
+  const of = ({ result, note }: { result: SourceResult; note?: string }) => ({
+    ...(result === 'unchecked' ? {} : { result }),
+    ...(note ? { note } : {}),
+  })
+  return {
+    ...{ id: LOOKED, at, ended: at, client: by, model: null },
+    answer: { text: answer, ...of(results.answer) },
+    findings: results.findings.map(({ finding, ...entry }) => ({ finding, ...of(entry) })),
+  }
+}
+
 /** What people and later steps read: nothing recorded means unchecked, with the reason. */
 export function resultsOf({ answer, findings }: BriefCheck): Value<typeof briefResults> {
   const shown = ({ result, note }: { result?: SourceResult; note?: string }) => ({
@@ -108,11 +127,11 @@ export const tally = (results: readonly { result: SourceResult }[]) =>
 
 /** The results before the brief itself, with what does not hold first. */
 export function resultLines(
-  by: { client: string; model: string | null },
+  by: Pick<BriefCheck, 'id' | 'client' | 'model'>,
   { answer, findings }: BriefResults,
 ): string[] {
   return [
-    `Checked by ${choiceName(by)}. Findings: ${tally(findings)}. It is advice, and the brief can still be used.`,
+    `Checked by ${by.id === LOOKED ? by.client : choiceName(by)}. Findings: ${tally(findings)}. It is advice, and the brief can still be used.`,
     `Answer, ${answer.result}${answer.note && answer.result !== 'supported' ? `: ${answer.note}` : '.'}`,
     ...ORDER.flatMap((wanted) =>
       findings.flatMap(({ finding, result, note }, index) =>

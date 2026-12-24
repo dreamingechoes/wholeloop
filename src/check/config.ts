@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
 import { didYouMean } from '../cli/suggest.js'
 import { outputTokens } from '../cost/budget.js'
+import { MAX_RESEARCH_ANGLES } from '../discover/angles.js'
 import { checkpointDays } from '../plan/checkpoint-days.js'
 import { DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
 import {
@@ -167,12 +168,21 @@ function tokenSetting(config: Config | null, key: string, fallback: number): num
   return typeof value === 'number' ? value : (outputTokens(String(value ?? '')) ?? fallback)
 }
 
-/** The research budget this repository sets, or the default (#254). */
+/** The sources that a research here cannot do without: those of the team and those of the person. */
+export const requiredSources = (layers: readonly (Config | null)[]): string[] =>
+  [
+    ...new Set(
+      layers.flatMap((layer) => String(settingIn(layer, 'research-required') ?? '').split(',')),
+    ),
+  ].filter(Boolean)
+
 /** The named sources, or null for all of them. */
 export function researchSources(config: Config | null): string[] | null {
   const value = settingValues(config).find(({ key }) => key === 'research-sources')?.value
   return value ? String(value).split(',') : null
 }
+
+/** The research budget this repository sets, or the default (#254). */
 export const researchBudget = (config: Config | null) =>
   tokenSetting(config, 'research-budget', 30000)
 
@@ -217,11 +227,25 @@ const modelSetting = (use: string) => ({
       ? { value }
       : { problem: 'Name a model or omit --model to use the client default.' },
 })
+const sourceNames =
+  (setting: string, such: string) =>
+  (value: string): Parsed => {
+    const names = value.split(',').map((name) => name.trim())
+    return names.every((name) => /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(name))
+      ? { value: [...new Set(names)].join(',') }
+      : { problem: `${setting} needs names separated by commas, such as ${such}.` }
+  }
 type AngleField = 'client' | 'model' | 'minimum'
-/** A choice for one angle of a review, such as review.security.model (#521). */
-export function angleSetting(key: string): { angle: string; field: AngleField } | null {
-  const match = /^review\.([^.]*)\.(client|model|minimum)$/.exec(key)
-  return match ? { angle: match[1] ?? '', field: match[2] as AngleField } : null
+/** A choice for one angle, such as review.security.model (#521) or research.usage.client (#526). */
+export function angleSetting(
+  key: string,
+): { kind: 'review' | 'research'; angle: string; field: AngleField } | null {
+  const [, kind, angle = '', field] =
+    /^(review|research)\.([^.]*)\.(client|model|minimum)$/.exec(key) ?? []
+  // A brief has no score, so nothing there can have a minimum.
+  return kind && !(kind === 'research' && field === 'minimum')
+    ? { kind: kind as 'review' | 'research', angle, field: field as AngleField }
+    : null
 }
 /** The settings of single angles in one file, which have no place in the fixed list. */
 export const angleSettings = (config: Config | null | undefined) =>
@@ -253,6 +277,11 @@ export const RUN_SETTINGS: readonly string[] = [
   'review-rounds',
   'review-refute-client',
   'review-refute-model',
+  'research-angles',
+  'research-parallel',
+  'research-required',
+  'research-client',
+  'research-model',
   'verify-research',
   'workspace',
   'spec-template',
@@ -309,15 +338,7 @@ export const SETTINGS = {
   'research-sources': {
     default: '',
     help: 'the sources that a research uses, separated by commas, such as repository,decisions',
-    parse: (value: string): Parsed => {
-      const names = value.split(',').map((name) => name.trim())
-      return names.every((name) => /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(name))
-        ? { value: [...new Set(names)].join(',') }
-        : {
-            problem:
-              'research-sources needs names separated by commas, such as repository,decisions.',
-          }
-    },
+    parse: sourceNames('research-sources', 'repository,decisions'),
   },
   'plan-budget': {
     // The target the trials set for a plan, questions included (#266).
@@ -447,6 +468,29 @@ export const SETTINGS = {
         ? { value }
         : { problem: 'verify-research must be on or off.' },
   },
+  'research-angles': {
+    default: 'off',
+    help: 'on or off: whether a research asks each source with a reader of its own, at the same time',
+    parse: (value: string): Parsed =>
+      value === 'on' || value === 'off'
+        ? { value }
+        : { problem: 'research-angles must be on or off.' },
+  },
+  'research-parallel': {
+    default: MAX_RESEARCH_ANGLES,
+    help: `how many readers of a research work at the same time, 1 to ${MAX_RESEARCH_ANGLES}`,
+    parse: (value: string): Parsed =>
+      /^[1-9]$/.test(value) && Number(value) <= MAX_RESEARCH_ANGLES
+        ? { value: Number(value) }
+        : { problem: `research-parallel must be a whole number from 1 to ${MAX_RESEARCH_ANGLES}.` },
+  },
+  'research-required': {
+    default: '',
+    help: 'the sources without which a brief is not finished, separated by commas, such as usage,decisions',
+    parse: sourceNames('research-required', 'usage,decisions'),
+  },
+  'research-client': clientSetting('the readers of a research'),
+  'research-model': modelSetting('the readers of a research'),
   worktrees: {
     default: 'on',
     help: `one of ${WORKTREES.join(', ')}`,
@@ -588,6 +632,11 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'verify',
       'research-budget',
       'research-sources',
+      'research-angles',
+      'research-parallel',
+      'research-required',
+      'research-client',
+      'research-model',
       'plan-budget',
       'prd-budget',
       'verify-research',

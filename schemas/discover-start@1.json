@@ -126,6 +126,50 @@
         "required": ["name"],
         "additionalProperties": false
       }
+    },
+    "required": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "angles": {
+      "type": "object",
+      "properties": {
+        "max": {
+          "type": "number"
+        },
+        "standing": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "angle": {
+                "type": "string"
+              },
+              "about": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "question": {
+                "type": "string"
+              },
+              "when": {
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              }
+            },
+            "required": ["angle", "about", "source", "question", "file"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["max", "standing"],
+      "additionalProperties": false
     }
   },
   "required": ["schema", "run", "slug", "brief", "sections", "budget", "guidance"],

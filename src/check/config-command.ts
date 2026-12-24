@@ -3,6 +3,7 @@
 // has a default, and only what differs from it is stored.
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { ANGLE_NAME } from '../angles/files.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
@@ -188,7 +189,9 @@ function show(
   const headless = stepSources(choices)
   const mode = reviewMode(config, user)
   const review = reviewSourceOf(choices, mode === 'on')
-  const ownAngles = [...angleSettings(config), ...angleSettings(user)].length > 0
+  const ownAngles = [...angleSettings(config), ...angleSettings(user)].some(
+    ({ key }) => angleSetting(key)?.kind === 'review',
+  )
   const plan =
     mode === 'angles' || all || ownAngles ? anglePlan(root, storeRoot(io.env), io.env) : null
   const angles = plan && angleSources(plan)
@@ -231,7 +234,8 @@ function show(
                     (keys as readonly string[]).includes(key) ||
                     // A client module of the person has no moment of its own.
                     (keys.includes('workspace') && clientKey(key) !== null) ||
-                    (keys.includes('run-review') && angleSetting(key) !== null),
+                    (keys.includes('run-review') && angleSetting(key)?.kind === 'review') ||
+                    (keys.includes('research-angles') && angleSetting(key)?.kind === 'research'),
                 )
                 .map((setting) => line(setting, width)),
             ]),
@@ -447,7 +451,11 @@ async function set(args: string[], io: Io): Promise<number> {
         : `run it as ${SET}, where ${SETTING_KEYS.map((name) => `${name} is ${SETTINGS[name].help}`).join('; ')}`,
     )
   const named = key === 'review-angles' ? String(result.config[key]).split(',') : []
-  const single = angleSetting(key)?.angle
+  const setting = angleSetting(key)
+  // The angles of a research are named with each question, so any name can be right.
+  if (setting?.kind === 'research' && !ANGLE_NAME.test(setting.angle))
+    throw usageError('Name the angle in lowercase words joined by hyphens.', SET)
+  const single = setting?.kind === 'review' ? setting.angle : undefined
   if (named.length || single) {
     const files = angleFiles(root, io.env)
     for (const angle of single ? [single] : named) {

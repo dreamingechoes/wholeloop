@@ -42,6 +42,27 @@ export function chosenPlaces(all: readonly Place[], config: Config | null, given
   return all.filter(({ name }) => names.includes(name))
 }
 
+/** The sources that a research cannot do without, also when the question names others. */
+export function withRequired(
+  all: readonly Place[],
+  chosen: readonly Place[],
+  required: readonly string[],
+): Place[] {
+  const unknown = required.find((name) => !all.some((place) => place.name === name))
+  if (unknown)
+    throw new CliError(
+      `Unknown source ${unknown} in research-required. ${
+        didYouMean(
+          unknown,
+          all.map(({ name }) => name),
+        ) ?? `The sources are ${all.map(({ name }) => name).join(', ')}.`
+      }`,
+      EXIT.usage,
+      'correct it with wl config set research-required <names>, or bind it with wl config bind research.<name>.',
+    )
+  return all.filter((place) => chosen.includes(place) || required.includes(place.name))
+}
+
 /** Nothing about sources is shown or recorded where nobody named one. */
 export const plain = (all: readonly Place[], chosen: readonly Place[]) =>
   all.length === OWN_PLACES.length && chosen.length === all.length
@@ -103,8 +124,13 @@ export function usedPlaces(findings: readonly string[], known: Known): string[] 
     .filter((name) => cited.has(name) || known.asked.get(name) === 'answered')
 }
 
-/** The names bound here or for this question. A check cannot read any of them. */
-export const namedPlaces = (root: string, store: string, run: RunState): string[] =>
-  [...placesOf(resolveBindings(root, store)), ...(run.research?.sources ?? [])]
-    .filter(({ channel }) => channel)
-    .map(({ name }) => name)
+/** The places bound here or for this question, by name. The question decides when both have one. */
+export const boundPlaces = (root: string, store: string, run: RunState): Map<string, Place> =>
+  new Map(
+    [...placesOf(resolveBindings(root, store)), ...(run.research?.sources ?? [])]
+      .filter(({ channel }) => channel)
+      .map((place) => [place.name, place]),
+  )
+
+/** Begins the reason of a finding whose place a check cannot ask, so it stays unchecked. */
+export const APART = 'Only the research can ask '

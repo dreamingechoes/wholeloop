@@ -7,10 +7,18 @@ import type { maintenanceRun } from '../contracts/maintenance.js'
 import type { policyRecord, reviewEvidence, trackerItem } from '../contracts/policy.js'
 import type { knownError, repairOrigin } from '../contracts/product-errors.js'
 import type { publication } from '../contracts/publication.js'
-import type { checkCost, researchPlace } from '../contracts/research.js'
+import type { checkCost, doneWithout, researchPlace } from '../contracts/research.js'
 import type { hostComment, hostFeedback, modelReview, prObservation } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
-import { type BriefCheck, carried, ended, started, withResult } from '../discover/results.js'
+import { type ResearchAngle, withAngle } from '../discover/angles.js'
+import {
+  type BriefCheck,
+  carried,
+  ended,
+  lookedAt,
+  started,
+  withResult,
+} from '../discover/results.js'
 import type { FlagRemoval } from '../learn/follow-up.js'
 import type { Checkpoints, ImpactRow } from '../learn/impact.js'
 import type { Difficulty } from '../plan/difficulty.js'
@@ -106,6 +114,10 @@ export interface RunState {
     /** What a second model said about the brief as it is now (#456). */
     check?: BriefCheck
     checkCosts?: Value<typeof checkCost>[]
+    /** The question of each source, and what its reader brought (#526). */
+    angles?: ResearchAngle[]
+    /** What the person decided to do without. */
+    without?: Value<typeof doneWithout>[]
   }
   /** A plan's budget and what it last measured as spent (#266). */
   /**
@@ -520,6 +532,17 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           if (cost) Object.assign(cost, { seconds: event.seconds, tokens: event.tokens })
         }
         break
+      case 'discover.angle':
+      case 'discover.angle-reading':
+      case 'discover.angle-found':
+      case 'discover.angle-read':
+      case 'discover.angle-looked':
+      case 'discover.angle-turn':
+        if (state.research) {
+          const angles = withAngle(state.research.angles, event)
+          if (angles) state.research.angles = angles
+        }
+        break
       case 'discover.checked':
       case 'discover.finished':
         if (state.research)
@@ -527,8 +550,11 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         if (event.type === 'discover.finished') {
           state.phase = 'briefed'
           const { answer, findings } = event
-          if (state.research?.check && answer !== undefined && findings)
+          if (state.research && event.looked)
+            state.research.check = lookedAt(event.looked, event.at, answer ?? '')
+          else if (state.research?.check && answer !== undefined && findings)
             state.research.check = carried(state.research.check, { answer, findings })
+          if (state.research && event.without) state.research.without = event.without
         }
         break
       case 'plan.checked':

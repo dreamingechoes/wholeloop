@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/discover-read@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/discover-read@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "angle": {
+      "type": "string"
+    },
+    "missing": {
+      "type": "string"
+    }
+  },
+  "required": ["schema", "run", "slug", "angle"],
+  "additionalProperties": false
+}

@@ -117,16 +117,7 @@ export function resolveAngles({
   /** What a whole review would run with, which decides for an angle without a choice of its own. */
   review: Resolved
 }): { angles: { angle: string; choice: Resolved }[]; refuter: Resolved } {
-  const command: Source[] = [{ client: text(given.client), model: text(given.model), from: '--%s' }]
-  const own = (angle: string): Source[] =>
-    [
-      { settings: repository, from: REPOSITORY },
-      { settings: user, from: PERSONAL },
-    ].map(({ settings, from }) => ({
-      client: text(settings?.[`review.${angle}.client`]),
-      model: text(settings?.[`review.${angle}.model`]),
-      from: `review.${angle}.%s in ${from}`,
-    }))
+  const command = commandLevel(given)
   const pick = (levels: Source[][]): Resolved => {
     const chosen = choose([
       ...levels,
@@ -139,13 +130,65 @@ export function resolveAngles({
     }
   }
   return {
-    angles: angles.map(({ name, client, model, file }) => ({
-      angle: name,
-      choice: pick([command, own(name), [{ client, model, from: `%s in ${file}` }]]),
+    angles: angles.map((angle) => ({
+      angle: angle.name,
+      choice: pick([command, ...ownLevels('review', angle, repository, user)]),
     })),
     refuter: pick([command, level('review-refute', repository, user)]),
   }
 }
+
+const commandLevel = (given: Given): Source[] => [
+  { client: text(given.client), model: text(given.model), from: '--%s' },
+]
+
+interface OwnChoice {
+  name: string
+  client?: string
+  model?: string
+  file?: string
+}
+/** What was chosen for one angle: its settings, and then what its file names. */
+const ownLevels = (
+  kind: 'review' | 'research',
+  { name, client, model, file }: OwnChoice,
+  repository: Settings,
+  user: Settings,
+): Source[][] => [
+  [
+    { settings: repository, from: REPOSITORY },
+    { settings: user, from: PERSONAL },
+  ].map(({ settings, from }) => ({
+    client: text(settings?.[`${kind}.${name}.client`]),
+    model: text(settings?.[`${kind}.${name}.model`]),
+    from: `${kind}.${name}.%s in ${from}`,
+  })),
+  [{ client, model, from: `%s in ${file}` }],
+]
+
+/** What each reader of a research runs with (#526). Its second look runs with the same. */
+export const resolveReaders = ({
+  angles,
+  given = {},
+  repository,
+  user,
+  fallback,
+}: {
+  angles: readonly OwnChoice[]
+  given?: Given
+  repository: Settings
+  user: Settings
+  /** The client of the session, which already knows its own sources. */
+  fallback: { client: string; from: string }
+}): Resolved[] =>
+  angles.map((angle) =>
+    choose([
+      commandLevel(given),
+      ...ownLevels('research', angle, repository, user),
+      level('research', repository, user),
+      [fallback],
+    ]),
+  )
 
 /** How a build is reviewed, with the repository's word before the person's. */
 export type ReviewMode = 'off' | 'on' | 'angles'
