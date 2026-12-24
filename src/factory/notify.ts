@@ -84,8 +84,8 @@ export async function tellPerson(
   for (const run of runs) {
     const read = () => standing(run, readRun(store, run.id))
     let state = read()
-    // A person who already answered knows about the stop.
-    if (!state.stop || state.answer) continue
+    // A person who already answered knows about the stop, and one of the day needs nobody.
+    if (!state.stop || state.answer || state.stop.resumes) continue
     const isNew = !state.told
     if (isNew) {
       try {

@@ -30,7 +30,7 @@ import type { RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { appendWatchEvent, newRunId, readRun } from '../state/store.js'
 import { availableItem } from './claims.js'
-import { letThrough, openRuns, standing } from './escalation.js'
+import { dayResumes, letThrough, openRuns, standing } from './escalation.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
 import { tellPerson } from './notify.js'
 import { lookAtPulls } from './pulls.js'
@@ -293,6 +293,11 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
         // This queue has one controller, so an item it claimed and never began has none now.
         if (!run.headless && !state.stop && run.phase === 'planning') {
           interrupted.push({ key: run.id, run })
+          continue
+        }
+        // The day before left it half done, so it goes on before anything else.
+        if (state.stop?.resumes && !state.answer) {
+          if (dayResumes(run, now)) interrupted.push({ key: run.id, run })
           continue
         }
         if (state.answer) {

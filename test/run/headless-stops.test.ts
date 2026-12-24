@@ -1,8 +1,10 @@
 // Temporary repositories and a native fixture verify the controller through its ordinary commands.
-import { readFileSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { askedWords } from '../../src/run/reply.js'
 import { findRun } from '../../src/state/runs.js'
+import { appendEvent } from '../../src/state/store.js'
 import { fixture, idea } from './headless-fixture.js'
 
 it.each([
@@ -41,6 +43,35 @@ it.each([
     }
   },
 )
+
+it('says from when a run goes on that the time of the day cut, and wl run goes on with it', async () => {
+  const f = await fixture()
+  const turn = { step: 'plan' as const, seconds: 100, tokens: 1, recorded: [] }
+  for (const event of [
+    { type: 'plan.started', slug: 'other-work', workType: 'fix', idea: 'Other work' },
+    { type: 'headless.started', client: 'opencode', model: null },
+    { type: 'headless.turn', turn: { ...turn, at: new Date().toISOString() } },
+  ] as const)
+    appendEvent(f.store, 'other-work-fixture', f.root, event)
+  await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', `0.01,${102 / 3600}`])
+  const { result } = await f.invoke(idea, { WL_TEST_RUN_HANG: 'plan' })
+  const { slug, stop } = result
+  expect(stop).toMatchObject({
+    reason: 'timeout',
+    resumes: expect.stringMatching(/T00:00:00\.000Z$/),
+    message: expect.stringContaining('The limit of the run itself was not reached.'),
+    next: `It goes on from ${stop.resumes} by itself under a factory watch. Without one, run wl run ${slug} from then.`,
+  })
+  expect(await f.text(['status'])).toContain(
+    `waits for the allowance of a day, from ${stop.resumes}. Next: wl run ${slug}`,
+  )
+  // The next day starts without what this one used.
+  rmSync(join(f.store, 'runs', 'other-work-fixture'), { recursive: true })
+  const later = (await f.invoke(['run', slug])).result
+  expect(later.turns).toHaveLength(2)
+  // It gets as far as any idea does: a person approves its spec.
+  expect(later.stop).toMatchObject({ reason: 'person', step: 'plan' })
+})
 
 it('starts a new client session when a run resumes after a refusal', async () => {
   const f = await fixture()

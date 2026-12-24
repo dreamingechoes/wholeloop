@@ -10,7 +10,7 @@ import type { Value } from '../contracts/schema.js'
 import { levelOf, reviewPlanRound } from '../plan/review.js'
 import { checkedText } from '../plan/standing.js'
 import { decidesAlone } from '../policy/decision.js'
-import { ask, budgetProblem, type Policy, usageFor } from '../policy/policy.js'
+import { ask, type Policy, usageFor } from '../policy/policy.js'
 import { choiceLines, waitingLine } from '../review/angle-lines.js'
 import { editedAngles, openAngles, withPaths } from '../review/angles-command.js'
 import { type ReviewGate, startersOf } from '../review/gate.js'
@@ -33,6 +33,7 @@ import {
   requireClients,
   specAngles,
 } from './clients.js'
+import { limitProblem, resumeText } from './limit.js'
 import { committedChange, personLines, reviewStop } from './review.js'
 
 type Stop = Value<typeof headlessStop>
@@ -121,19 +122,20 @@ function allowance(
     step: 'plan' | 'build'
   },
 ) {
-  let limited: string | null = null
-  const usage = () => usageFor(policy, store, io.env, run)
-  const left = (now = usage()) => ({
+  let limited: ReturnType<typeof limitProblem> = null
+  const now = () => io.clock?.now() ?? Date.now()
+  const usage = () => usageFor(policy, store, io.env, run, now())
+  const left = (used = usage()) => ({
     tokens: Math.max(
       0,
       Math.min(
-        policy.tokens.run - (now.current.tokens ?? 0),
-        policy.tokens.day - (now.day.tokens ?? 0),
+        policy.tokens.run - (used.current.tokens ?? 0),
+        policy.tokens.day - (used.day.tokens ?? 0),
       ),
     ),
     seconds: Math.max(
       1,
-      Math.min(policy.seconds.run - now.current.seconds, policy.seconds.day - now.day.seconds),
+      Math.min(policy.seconds.run - used.current.seconds, policy.seconds.day - used.day.seconds),
     ),
   })
   const reserved = left()
@@ -150,13 +152,13 @@ function allowance(
     /** Why nothing more could start, when that is what ended the review. */
     limited: () => limited,
     mayStart() {
-      const now = usage()
-      limited = budgetProblem(policy, now, false)
-      if (limited) throw new CliError(limited, 3, 'wl policy show')
+      const used = usage()
+      limited = limitProblem(policy, used, now())
+      if (limited) throw new CliError(limited.problem, 3, 'wl policy show')
       return {
         limit: Math.min(
           patience(io.env, 'WHOLELOOP_REVIEW_MS', LIMIT_MS),
-          left(now).seconds * 1000,
+          left(used).seconds * 1000,
         ),
       }
     },
@@ -167,6 +169,20 @@ function allowance(
       }),
   }
 }
+
+/** A review that the end of the day cut goes on by itself, and keeps what was answered (#568). */
+const spentStop = (
+  slug: string,
+  { problem, resumes }: NonNullable<ReturnType<typeof limitProblem>>,
+  halt: (reason: 'limit', message: string, next: string) => Stop,
+): Stop => ({
+  ...halt(
+    'limit',
+    problem,
+    resumes ? resumeText(slug, resumes) : 'Review wl policy show and the run cost.',
+  ),
+  ...(resumes ? { resumes } : {}),
+})
 
 /** Which angles gave no answer, with what the first of them said about it. */
 function silence(angles: NonNullable<ReviewSession['angles']>) {
@@ -224,9 +240,7 @@ export async function reviewSpecFromAngles(
   } catch (error) {
     if (!(error instanceof CliError)) throw error
     const limited = turns?.limited()
-    return limited
-      ? halt('limit', limited, 'Review wl policy show and the run cost.')
-      : halt('refused', error.message, error.next)
+    return limited ? spentStop(slug, limited, halt) : halt('refused', error.message, error.next)
   } finally {
     release()
   }
@@ -346,9 +360,7 @@ export async function reviewFromAngles(
   } catch (error) {
     if (!(error instanceof CliError)) throw error
     const limited = turns?.limited()
-    return limited
-      ? halt('limit', limited, 'Review wl policy show and the run cost.')
-      : halt('refused', error.message, error.next)
+    return limited ? spentStop(slug, limited, halt) : halt('refused', error.message, error.next)
   } finally {
     release()
   }

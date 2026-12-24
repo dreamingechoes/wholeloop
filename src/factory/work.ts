@@ -144,6 +144,8 @@ export async function finishComment({ root, store, io, authorized }: Factory, sl
   const run = findRun(store, root, slug)
   // A proposal is not an item of the tracker, so there is nothing to comment on.
   if (!run?.tracker || run.trackerComment || run.maintenance) return
+  // It has one comment, and the end of a day is not where the work ended.
+  if (run.headless?.stop?.resumes && !run.factoryStop) return
   const { current, comment } = authorized()
   if (!current.comment || !comment) return
   const next = run.factoryStop?.next ?? run.headless?.stop?.next ?? 'Review the recorded run.'

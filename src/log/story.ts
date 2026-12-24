@@ -80,7 +80,9 @@ function stopped({ stop }: Of<'headless.stopped' | 'factory.stopped'>, before: B
   }[stop.reason]
   const question = asked ? askedLine(asked) : undefined
   return {
-    text: asked ? `Asked the person: ${quoted(asked)}` : `${why}: ${stop.message}`,
+    text: asked
+      ? `Asked the person: ${quoted(asked)}`
+      : `${stop.resumes ? 'Stopped at the end of the allowance of the day' : why}: ${stop.message}`,
     ...(question?.cut ? { short: `Asked the person: ${quoted(question.line)}` } : {}),
     details: [`Next: ${stop.next}`],
     matters: true,

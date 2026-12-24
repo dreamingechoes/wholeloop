@@ -152,6 +152,12 @@ export const letThrough = (run: RunState) =>
   (criteriaSettled(run, run.headless?.stop) ||
     Boolean(run.headless?.stop?.held && run.gate && !run.gate.stopped))
 
+/** The allowance of the day ended this run, and there is one again. */
+export const dayResumes = (run: RunState, now: number) => {
+  const { resumes } = (!run.factoryStop && run.headless?.stop) || {}
+  return resumes !== undefined && Date.parse(resumes) <= now
+}
+
 const waited = (since: string, until: number) =>
   Math.max(0, Math.round((until - Date.parse(since)) / 1000))
 

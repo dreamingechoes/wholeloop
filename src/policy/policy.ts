@@ -229,6 +229,12 @@ export function applyBudget(policy: Policy, store: string, env: NodeJS.ProcessEn
   return usage
 }
 
+/** Whether a refusal only says that nothing is left to spend. wl refuses its own commands with it. */
+export const budgetRefusal = (message: string) =>
+  /^The (?:run|day) reached its \d+(?: output token|s time) limit\.$|^The daily run limit is \d+\.$/.test(
+    message,
+  )
+
 export function budgetProblem(
   policy: Pick<Policy, 'runs' | 'tokens' | 'seconds'>,
   { current, day }: ReturnType<typeof usageFor>,

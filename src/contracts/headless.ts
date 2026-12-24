@@ -163,6 +163,8 @@ export const headlessStop = object({
   held: optional(literal(true)),
   /** The criteria that only the person can check. The run goes on once they said how each one is. */
   criteria: optional(array(object({ criterion: string, met: optional(boolean) }))),
+  /** Only the allowance of the day ended. The run goes on by itself from this moment (#568). */
+  resumes: optional(string),
   /** The draft becomes ready once the checks of its host pass, with nobody typing (#524). */
   waiting: optional(literal(true)),
 })
