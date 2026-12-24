@@ -8,7 +8,7 @@ import { didYouMean } from '../cli/suggest.js'
 import { outputTokens } from '../cost/budget.js'
 import { checkpointDays } from '../plan/checkpoint-days.js'
 import { DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
-import { ANGLE_NAMES, angleNamed, DEFAULT_ANGLES, MAX_ANGLES } from '../review/angles.js'
+import { ANGLE_NAMES, DEFAULT_ANGLES, MAX_ANGLES } from '../review/angles.js'
 import { git, mainRoot } from '../shared/git.js'
 import { webUrl } from '../shared/web-url.js'
 import { locationEnv, storeRoot } from '../state/location.js'
@@ -211,9 +211,6 @@ const modelSetting = (use: string) => ({
       ? { value }
       : { problem: 'Name a model or omit --model to use the client default.' },
 })
-const unknownAngle = (name: string) =>
-  `There is no angle named ${name || '""'}. ${didYouMean(name, ANGLE_NAMES) ?? `The angles are ${ANGLE_NAMES.join(', ')}.`}`
-
 /** A choice for one angle of a review, such as review.security.model (#521). */
 export function angleSetting(key: string): { angle: string; field: 'client' | 'model' } | null {
   const match = /^review\.([^.]*)\.(client|model)$/.exec(key)
@@ -389,11 +386,12 @@ export const SETTINGS = {
   'review-model': modelSetting('reviews and the check of briefs'),
   'review-angles': {
     default: DEFAULT_ANGLES,
-    help: `the questions of a review from several angles, separated by commas, from ${ANGLE_NAMES.join(', ')}`,
+    help: `the questions of a review from several angles, separated by commas, from ${ANGLE_NAMES.join(', ')} and your own (wl review angles)`,
     parse: (value: string): Parsed => {
       const names = [...new Set(value.split(',').map((name) => name.trim()))]
-      const unknown = names.find((name) => !angleNamed(name))
-      if (unknown !== undefined) return { problem: unknownAngle(unknown) }
+      // Which ones exist depends on the files of the repository, so the command that sets it looks.
+      if (names.some((name) => !name))
+        return { problem: 'review-angles needs a name between commas.' }
       return names.length <= MAX_ANGLES
         ? { value: names.join(',') }
         : { problem: `review-angles takes at most ${MAX_ANGLES} angles.` }
@@ -619,7 +617,6 @@ export function withSetting(
 ): { config: Config } | { problem: string; meant?: true } {
   const own = angleSetting(key)
   if (own) {
-    if (!angleNamed(own.angle)) return { problem: unknownAngle(own.angle), meant: true }
     const parsed = SETTINGS[`review-${own.field}`].parse(raw.trim())
     return 'problem' in parsed ? parsed : { config: { ...config, [key]: parsed.value } }
   }
@@ -840,14 +837,48 @@ function writeConfig(root: string, config: Config): void {
   writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`)
 }
 
-/** The questions of a review and how many of them work at once, with the repository's word first. */
-export function reviewSettings(config: Config | null, user: Config | null) {
-  const value = (key: 'review-angles' | 'review-parallel') =>
-    [config, user]
+/** What a change could loosen for its own review, so a review reads it from the base (#522). */
+export const reviewKeys = (config: Config | null): Config =>
+  Object.fromEntries(Object.entries(config ?? {}).filter(([key]) => /^review[-.]/.test(key)))
+
+/** The shared settings as a commit has them. One that cannot be read there chose nothing. */
+export function sharedConfigAt(root: string, commit: string): Config | null {
+  try {
+    const parsed: unknown = JSON.parse(git(root, ['show', `${commit}:${CONFIG_PATH}`]))
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Config)
+      : null
+  } catch {
+    return null
+  }
+}
+
+export interface ReviewLayers {
+  shared: Config | null
+  project: Config | null
+  user: Config | null
+}
+/**
+ * The questions of a review and how many of them work at once. A list that the repository shares is
+ * the least that anybody asks: a person adds to it and cannot leave one out.
+ */
+export function reviewSettings(
+  { shared, project, user }: ReviewLayers,
+  names?: readonly string[],
+): { angles: string[]; floor: string[]; parallel: number } {
+  const chosen = (layers: (Config | null)[], key: 'review-angles' | 'review-parallel') =>
+    layers
       .map((layer) => settingValues(layer).find((setting) => setting.key === key))
-      .find((setting) => setting?.source === 'file')?.value ?? SETTINGS[key].default
+      .find((setting) => setting?.source === 'file')?.value
+  const list = (value: string | number | undefined) =>
+    value ? String(value).split(',') : undefined
+  const floor = list(chosen([shared], 'review-angles')) ?? []
+  const own = names ?? list(chosen([project, user], 'review-angles'))
   return {
-    angles: String(value('review-angles')).split(','),
-    parallel: Number(value('review-parallel')),
+    angles: [...new Set([...floor, ...(own ?? (floor.length ? [] : DEFAULT_ANGLES.split(',')))])],
+    floor,
+    parallel: Number(
+      chosen([shared, project, user], 'review-parallel') ?? SETTINGS['review-parallel'].default,
+    ),
   }
 }

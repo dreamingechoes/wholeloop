@@ -4,10 +4,26 @@ import { createHash } from 'node:crypto'
 
 export interface Angle {
   name: string
+  /** One line for the person who chooses. */
+  about: string
   /** The whole question, in Markdown. */
   question: string
+  source: 'built-in' | 'repository' | 'user'
+  file?: string
+  /** The files that it looks at. The angle is left out of a change that touches none. */
+  when?: string[]
+  client?: string
+  model?: string
 }
 
+const ABOUT: Record<string, string> = {
+  correctness: 'Does what was asked, also for inputs that no test tries, and nothing else',
+  security: 'Lets nobody do or see something that they should not',
+  guidelines: 'Follows the written rules and the habits of the repository',
+  tests: 'Has tests that would fail if the behaviour were wrong',
+  performance: 'Does no more work than it needs',
+  simplicity: 'Repeats nothing that exists and leaves nothing unused',
+}
 const BUILT_IN: Record<string, string> = {
   correctness: `Does the change do what its description says, and nothing else?
 
@@ -52,8 +68,11 @@ export const DEFAULT_ANGLES = 'correctness,security,guidelines,tests'
 /** More questions than this cost more than another person reading the change. */
 export const MAX_ANGLES = 8
 
+/** One that comes with wl. */
 export const angleNamed = (name: string): Angle | null =>
-  Object.hasOwn(BUILT_IN, name) ? { name, question: BUILT_IN[name] ?? '' } : null
+  Object.hasOwn(BUILT_IN, name)
+    ? { name, about: ABOUT[name] ?? '', question: BUILT_IN[name] ?? '', source: 'built-in' }
+    : null
 
-export const questionHash = ({ question }: Angle) =>
+export const questionHash = ({ question }: Pick<Angle, 'question'>) =>
   createHash('sha256').update(question).digest('hex').slice(0, 16)

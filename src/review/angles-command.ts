@@ -5,13 +5,14 @@ import { join } from 'node:path'
 import { loadRun } from '../build/context.js'
 import { workingTree } from '../build/tree.js'
 import { requireRoot } from '../check/command.js'
+import { CONFIG_PATH, reviewKeys, sharedConfigAt } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { duration } from '../cost/command.js'
 import { changedRulePaths } from '../rules/matching.js'
-import { angleNeeds, anglePlan, requireClients } from '../run/clients.js'
+import { angleNeeds, anglePlan, requireAngles, requireClients } from '../run/clients.js'
 import { angleTurn } from '../run/guard.js'
 import { count } from '../shared/count.js'
 import { headCommit } from '../shared/git.js'
@@ -20,8 +21,8 @@ import { checkedTree } from '../state/project.js'
 import { type ReviewSession, readReviews } from '../state/reviews.js'
 import { findRun } from '../state/runs.js'
 import { readRunFile, takeRepositoryTask } from '../state/store.js'
+import { ANGLE_FOLDER } from './angle-files.js'
 import { allFindings, angleReport, choiceLines, nameOf, spentLine } from './angle-lines.js'
-import { ANGLE_NAMES, angleNamed, MAX_ANGLES } from './angles.js'
 import { reviewOutlook } from './forecast.js'
 import { intentOf } from './intent.js'
 import { pinTree } from './pinned.js'
@@ -72,6 +73,30 @@ export function buildUnderReview(io: Io, slug: string): Prepared {
   }
 }
 
+export type Changed = Prepared & { paths: string[] }
+/** The files that a change touches, which decide the angles that it needs. */
+export function withPaths(root: string, change: Prepared): Changed {
+  const paths = changedRulePaths(root, change.base, change.head)
+  if (!paths) throw new CliError('The change could not be read.', EXIT.refused, 'try again.')
+  if (!paths.length)
+    throw new CliError('There is no change to review.', EXIT.refused, 'review it once it has one.')
+  return { ...change, paths }
+}
+
+/** What a change does to the questions of the repository, or to the settings that choose them. */
+function editedAngles(
+  root: string,
+  { paths, base, head }: Pick<Changed, 'paths' | 'base' | 'head'>,
+): string[] {
+  const settings = [base, head].map((commit) =>
+    JSON.stringify(reviewKeys(sharedConfigAt(root, commit))),
+  )
+  return paths.filter(
+    (path) =>
+      path.startsWith(`${ANGLE_FOLDER}/`) || (path === CONFIG_PATH && settings[0] !== settings[1]),
+  )
+}
+
 function underReview(root: string, store: string, io: Io, name: string): Prepared {
   const run = findRun(store, root, name)
   if (run?.kind === 'change' && run.phase !== 'dropped' && run.base)
@@ -88,14 +113,11 @@ function underReview(root: string, store: string, io: Io, name: string): Prepare
  */
 export async function openAngles(
   { root, store, plan }: Pick<AngleRun, 'root' | 'store' | 'plan'>,
-  { text, ...change }: Prepared,
+  { text, ...change }: Changed,
   /** The run that asks for it, and the reviews that its build has answered since. */
   run?: { id: string; addressed: readonly string[] },
 ): Promise<ReviewSession> {
-  const paths = changedRulePaths(root, change.base, change.head)
-  if (!paths) throw new CliError('The change could not be read.', EXIT.refused, 'try again.')
-  if (!paths.length)
-    throw new CliError('There is no change to review.', EXIT.refused, 'review it once it has one.')
+  const { paths, ...compared } = change
   const same = readReviews(store, root)
     .filter(
       (record) =>
@@ -115,12 +137,15 @@ export async function openAngles(
     same?.angles?.length === angles.length &&
     angles.every(({ angle }, index) => same.angles?.[index]?.angle === angle)
   if (same?.finished && !addressed && asked && angles.every(answered)) return same
+  const edited = editedAngles(root, change)
   // A finished review may have been published, so another set of questions is another review.
   const known = same && !same.finished ? same : undefined
   const record: ReviewSession = {
-    ...prepareReview(root, { ...change, paths, answers: [], description: text }, known?.id),
+    ...prepareReview(root, { ...compared, paths, answers: [], description: text }, known?.id),
     ...(known ? { started: known.started, seconds: known.seconds ?? 0 } : {}),
     ...(run ? { run: run.id } : {}),
+    ...(plan.skipped.length ? { skipped: plan.skipped } : {}),
+    ...(edited.length ? { editsAngles: edited } : {}),
     // Its turns belong to the review that paid for them.
     angles: known ? angles : angles.map((angle) => ({ ...angle, turns: [] })),
   }
@@ -176,26 +201,20 @@ export async function runReview(args: string[], io: Io): Promise<number> {
   if (!name || positionals.length !== 1)
     throw usageError('Name one build, branch or pull request.', RUN)
   const names = values.angles?.split(',').map((angle) => angle.trim())
-  const unknown = names?.find((angle) => !angleNamed(angle))
-  if (unknown !== undefined || (names && new Set(names).size > MAX_ANGLES))
-    throw usageError(
-      unknown === undefined
-        ? `A review has at most ${MAX_ANGLES} angles.`
-        : `There is no angle named ${unknown || '""'}. The angles are ${ANGLE_NAMES.join(', ')}.`,
-      RUN,
-    )
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
   const given = {
     ...(values.client ? { client: values.client } : {}),
     ...(values.model ? { model: values.model } : {}),
   }
+  const change = withPaths(root, underReview(root, store, io, name))
   const plan = anglePlan(root, store, io.env, {
     given,
+    change,
     ...(names ? { names: [...new Set(names)] } : {}),
   })
-  requireClients(angleNeeds(plan), io.env, RUN)
-  const change = underReview(root, store, io, name)
+  requireAngles(plan)
+  if (plan.angles.length) requireClients(angleNeeds(plan), io.env, RUN)
   const release = takeRepositoryTask(store, root, `review of ${change.target}`)
   if (!release)
     throw new CliError(
@@ -215,13 +234,14 @@ export async function runReview(args: string[], io: Io): Promise<number> {
       for (const line of [
         `Reviewing ${name} from ${missing.length} ${missing.length === 1 ? 'angle' : 'angles'}, with up to ${missing.length * 2} turns, or ${missing.length * 4} if they have to be repeated.${kept ? ` ${kept} already answered.` : ''}`,
         ...choiceLines(asked, plan.refuter),
+        ...plan.skipped.map(({ angle, reason }) => `  ${angle}  not needed: ${reason}`),
         ...(kept ? [] : [reviewOutlook(readReviews(store, root), record)]),
       ])
         io.err(line)
     }
     return printReview(
       io,
-      missing.length ? await runAngles({ root, store, io, plan }, record.id) : record,
+      record.finished ? record : await runAngles({ root, store, io, plan }, record.id),
       name,
       values.json,
     )

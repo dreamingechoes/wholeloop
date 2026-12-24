@@ -21,6 +21,7 @@ import { APPLY, applyRecipe, DETECT, detectRecipeCommand } from '../integrations
 import { toolArguments } from '../integrations/tool-value.js'
 import { isMetricBinding } from '../metrics/bindings.js'
 import { branchName } from '../plan/naming.js'
+import { ANGLE_FOLDER, angleFiles, angleProblem } from '../review/angle-files.js'
 import { repositoryPreferences } from '../rules/inventory.js'
 import { APPROVAL_DEFAULT, USER_CONFIG } from '../rules/order.js'
 import { resolveChoices, reviewMode, verifyResearchOn } from '../run/choice.js'
@@ -187,10 +188,9 @@ function show(
   const mode = reviewMode(config, user)
   const review = reviewSourceOf(choices, mode === 'on')
   const ownAngles = [...angleSettings(config), ...angleSettings(user)].length > 0
-  const angles =
-    mode === 'angles' || all || ownAngles
-      ? angleSources(anglePlan(root, storeRoot(io.env), io.env))
-      : null
+  const plan =
+    mode === 'angles' || all || ownAngles ? anglePlan(root, storeRoot(io.env), io.env) : null
+  const angles = plan && angleSources(plan)
   const research = checkSourceOf(choices, verifyResearchOn(config, user))
   if (json) {
     // Consumers of config@1 still see the original metric fields and channel values.
@@ -246,6 +246,7 @@ function show(
       ...headless.map((source) => `Headless ${stepSourceName(source)}: ${stepSourceLine(source)}.`),
       ...(review ? [`Headless review: ${reviewSourceLine(review)}.`] : []),
       ...(angles ? angleSourceLines(angles) : []),
+      ...(plan?.problems ?? []),
       ...(research ? [`Check of a brief: ${checkSourceLine(research)}.`] : []),
       setup
         ? `Setup for a new worktree: ${setup.command}${setup.source === 'declared' ? '' : `, detected from ${setup.source}`}.`
@@ -444,6 +445,26 @@ async function set(args: string[], io: Io): Promise<number> {
         ? 'run it again with the right name. wl config show --all lists every setting.'
         : `run it as ${SET}, where ${SETTING_KEYS.map((name) => `${name} is ${SETTINGS[name].help}`).join('; ')}`,
     )
+  const named = key === 'review-angles' ? String(result.config[key]).split(',') : []
+  const single = angleSetting(key)?.angle
+  if (named.length || single) {
+    const files = angleFiles(root, io.env)
+    for (const angle of single ? [single] : named) {
+      const problem = angleProblem(files, angle)
+      if (problem)
+        throw new CliError(
+          problem,
+          EXIT.refused,
+          'run it again with one that wl review angles lists.',
+        )
+      if (!values.user && target === 'shared' && files.angles.get(angle)?.source === 'user')
+        throw new CliError(
+          `Only you have the angle ${angle}, so it would not work for anyone else.`,
+          EXIT.refused,
+          `share its file in ${ANGLE_FOLDER}/, or add --user to keep the setting for yourself.`,
+        )
+    }
+  }
   // A pattern can only be judged by git, on the names it produces, with and without an issue.
   if (key === 'branch')
     for (const issue of [42, null]) {

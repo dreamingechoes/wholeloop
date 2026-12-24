@@ -132,6 +132,10 @@ export const reviewSession = object({
   posted: optional(oneOf('attempted', 'sent')),
   /** Present in a review from several angles. */
   angles: optional(array(angleReview)),
+  /** Angles that were chosen and not asked, such as one for files that the change leaves alone. */
+  skipped: optional(array(object({ angle: string, reason: string }))),
+  /** What the change does to the questions of the repository. It was reviewed with those of its base. */
+  editsAngles: optional(strings),
   /** The time that the whole review took, over every command that worked on it. */
   seconds: optional(number),
   /** The run that asked for it by itself, whose own record has its turns. */
@@ -150,6 +154,23 @@ export const angleRow = object({
   minor: number,
   tokens: nullable(number),
   seconds: number,
+})
+/** One question that a review can ask, and what would answer it now. */
+export const angleEntry = object({
+  name: string,
+  about: string,
+  source: oneOf('built-in', 'repository', 'user'),
+  file: optional(string),
+  when: optional(strings),
+  chosen: boolean,
+  /** The repository asks it of everybody. */
+  required: optional(literal(true)),
+  client: string,
+  model: nullable(string),
+  clientFrom: string,
+  modelFrom: nullable(string),
+  /** Only when one angle was asked for by its name. */
+  question: optional(string),
 })
 /** What a review from several angles says, computed from its findings. */
 export const reviewResult = object({

@@ -1,0 +1,99 @@
+// wl review angles: every question that a review can ask, who wrote it and what would answer it.
+import { parse } from '../cli/args.js'
+import { CliError, EXIT, usageError } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
+import { printJson } from '../cli/output.js'
+import { choiceName } from '../run/choice.js'
+import { anglePlan } from '../run/clients.js'
+import { repoRoot } from '../shared/git.js'
+import { storeRoot } from '../state/location.js'
+import { angleFiles, angleProblem, angleText, brokenLine } from './angle-files.js'
+import { widest } from './angle-lines.js'
+import { ANGLE_NAMES, angleNamed } from './angles.js'
+
+export const ANGLES = 'wl review angles [<name> [--default]] [--json]'
+
+export function listAngles(args: string[], io: Io): number {
+  const { values, positionals } = parse(
+    args,
+    { default: { type: 'boolean' }, json: { type: 'boolean' } },
+    ANGLES,
+    true,
+  )
+  const [name] = positionals
+  if (positionals.length > 1 || (values.default && !name))
+    throw usageError(values.default ? 'Name one angle.' : 'Name one angle at most.', ANGLES)
+  const root = repoRoot(io.cwd)
+  const store = storeRoot(io.env)
+  const files = angleFiles(root, io.env)
+  if (name && values.default && !angleNamed(name))
+    throw new CliError(
+      `${name} does not come with wl.`,
+      EXIT.refused,
+      `use one of ${ANGLE_NAMES.join(', ')}.`,
+    )
+  const problem = name && !values.default ? angleProblem(files, name) : undefined
+  if (problem) throw new CliError(problem, EXIT.refused, 'wl review angles lists them.')
+  const all = name
+    ? [values.default ? angleNamed(name) : files.angles.get(name)].flatMap((one) => one ?? [])
+    : [...files.angles.values()]
+  // Asking for all of them says what each one would use, also those that nobody chose.
+  const chosen = anglePlan(root, store, io.env)
+  const every = anglePlan(root, store, io.env, { names: [...files.angles.keys()] })
+  const angles = all.map((angle) => {
+    const { client, model, clientFrom, modelFrom } =
+      every.angles.find((item) => item.angle.name === angle.name)?.choice ?? every.refuter
+    return {
+      ...{ name: angle.name, about: angle.about, source: angle.source },
+      ...(angle.file ? { file: angle.file } : {}),
+      ...(angle.when ? { when: angle.when } : {}),
+      chosen: chosen.angles.some((item) => item.angle.name === angle.name),
+      ...(chosen.floor.includes(angle.name) ? { required: true as const } : {}),
+      ...{ client, model, clientFrom, modelFrom },
+      ...(name ? { question: angle.question } : {}),
+    }
+  })
+  if (values.json) {
+    printJson(io, 'wholeloop/review-angles@1', {
+      angles,
+      // What is wrong with a choice is said too, and a broken file that nobody chose only here.
+      problems: [...new Set([...files.broken.map(brokenLine), ...chosen.problems])],
+    })
+    return EXIT.ok
+  }
+  if (name) {
+    io.out(all.map(angleText).join('\n'))
+    return EXIT.ok
+  }
+  const width = widest(angles.map(({ name }) => name))
+  const section = (title: string, own: typeof angles) =>
+    own.length
+      ? [
+          title,
+          ...own.flatMap((angle) => [
+            `  ${angle.name.padEnd(width)}  ${angle.about}`,
+            `  ${''.padEnd(width)}  ${[
+              angle.source === 'built-in' ? 'comes with wl' : angle.file,
+              ...(angle.when ? [`for ${angle.when.join(', ')}`] : []),
+              ...(angle.required ? ['asked by the repository'] : []),
+              choiceName(angle),
+            ].join('; ')}`,
+          ]),
+        ]
+      : []
+  io.out(
+    [
+      ...section(
+        'In every review',
+        angles.filter(({ chosen }) => chosen),
+      ),
+      ...section(
+        'Not chosen',
+        angles.filter(({ chosen }) => !chosen),
+      ),
+      ...[...new Set([...files.broken.map(brokenLine), ...chosen.problems])],
+      'Next: wl config set review-angles <name,name> chooses them. wl review angles <name> prints one to start from.',
+    ].join('\n'),
+  )
+  return EXIT.ok
+}

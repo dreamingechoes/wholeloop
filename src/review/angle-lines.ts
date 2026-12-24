@@ -7,7 +7,7 @@ import { type AngleFinding, type AngleReview, resultOf } from './score.js'
 export const nameOf = ({ target }: Pick<ReviewSession, 'target'>) =>
   target.replace(/^(?:run|branch):/, '')
 
-const widest = (names: readonly string[]) => Math.max(0, ...names.map((name) => name.length))
+export const widest = (names: readonly string[]) => Math.max(0, ...names.map((name) => name.length))
 const place = ({ file, line }: Pick<AngleFinding, 'file' | 'line'>) => `${file}:${line}`
 
 export const choiceLines = (
@@ -59,6 +59,14 @@ export function angleReport(record: ReviewSession, target?: string): string[] {
   ]
   return [
     ...scoreLines(angles, !target),
+    ...(record.skipped ?? []).map(({ angle, reason }) =>
+      target ? `  ${angle}  not needed: ${reason}` : `- ${angle}: not needed, ${reason}`,
+    ),
+    ...(record.editsAngles?.length
+      ? [
+          `The change edits how it is reviewed (${record.editsAngles.join(', ')}). It was reviewed with what its base has.`,
+        ]
+      : []),
     ...(target ? [] : ['']),
     ...findings.flatMap(({ number, level, angle, note, verdict, because, ...at }) => [
       `${number}. ${level}, ${angle}: ${place(at)}`,
@@ -67,7 +75,11 @@ export function angleReport(record: ReviewSession, target?: string): string[] {
       ...(verdict === 'unsure' ? ['   The second reviewer could not tell.'] : []),
     ]),
     ...(state === 'complete' && !findings.length
-      ? ['Nothing serious or important was found.']
+      ? [
+          angles.length
+            ? 'Nothing serious or important was found.'
+            : 'No angle was needed for this change.',
+        ]
       : []),
     ...(out.length
       ? [`Not counted: ${out.join(', ')}.${target ? ` wl review show ${target} lists them.` : ''}`]

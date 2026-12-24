@@ -308,6 +308,28 @@
             "additionalProperties": false
           }
         },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "angle": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": ["angle", "reason"],
+            "additionalProperties": false
+          }
+        },
+        "editsAngles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "seconds": {
           "type": "number"
         },

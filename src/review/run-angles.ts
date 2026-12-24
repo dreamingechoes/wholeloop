@@ -1,7 +1,7 @@
 // Runs the reviewers of a review from several angles (#521). wl starts them, so it works the same in
 // every client, and each angle can have its own. Everything is recorded as it ends: a client that
 // limits the time of a command loses nothing, because the same command goes on with what is missing.
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
@@ -20,6 +20,7 @@ import { patience } from '../shared/clock.js'
 import { HEADLESS } from '../shared/headless.js'
 import { stopGroup } from '../shared/processes.js'
 import type { ReviewSession } from '../state/reviews.js'
+import { ANGLE_FOLDER } from './angle-files.js'
 import { readerPrompt, refuterPrompt } from './angle-prompt.js'
 import { type Angle, questionHash } from './angles.js'
 import { closeCheckout, openCheckout } from './pinned.js'
@@ -31,6 +32,8 @@ export type AngleTurn = Value<typeof angleTurn>
 const LIMIT_MS = 10 * 60 * 1000
 /** A model that ends without an answer usually gives one the second time. A third costs more than it finds. */
 const TRIES = 2
+/** A reviewer that looks for rules finds these files, and would answer the question of another one. */
+const OTHERS = `The files in ${ANGLE_FOLDER} are the questions of the reviewers, and not rules of the repository. Leave the others to who has them.`
 const INTERRUPTED = 'The review was interrupted.'
 
 export interface AngleRun {
@@ -154,15 +157,18 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
         id,
         description: `${folder}/description.md`,
         diff: `${folder}/change.diff`,
-        rules: rulesLines(
-          rulesFor(
-            root,
-            withoutSessions(io.env),
-            'review',
-            readFileSync(join(record.folder, 'description.md'), 'utf8'),
-            record.paths,
+        rules: [
+          ...rulesLines(
+            rulesFor(
+              root,
+              withoutSessions(io.env),
+              'review',
+              readFileSync(join(record.folder, 'description.md'), 'utf8'),
+              record.paths,
+            ),
           ),
-        ),
+          ...(existsSync(join(dir, ANGLE_FOLDER)) ? [OTHERS] : []),
+        ],
       }
       const turn = async (name: string, refutes: boolean, again: boolean) => {
         if (leaving) throw interrupted()

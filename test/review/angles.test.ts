@@ -381,7 +381,7 @@ describe('the client of each angle', () => {
 })
 
 it.each([
-  [[...run, '--angles', 'speed'], 2, 'There is no angle named speed.'],
+  [[...run, '--angles', 'speed'], 3, 'There is no angle named speed.'],
   [['config', 'set', 'review-angles', 'securty'], 3, 'Did you mean security?'],
   [['config', 'set', 'review.speed.model', 'x'], 3, 'There is no angle named speed.'],
   [['config', 'set', 'review-parallel', '9'], 3, 'from 1 to 8'],

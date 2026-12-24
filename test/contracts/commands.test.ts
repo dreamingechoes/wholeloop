@@ -395,6 +395,7 @@ New styles.
     },
   },
   { name: name('cost-angles'), args: ['cost', '--by', 'angle'] },
+  { name: name('review-angles'), args: ['review', 'angles'] },
   {
     name: name('pr-status'),
     args: ['pr', SLUG, '--status'],

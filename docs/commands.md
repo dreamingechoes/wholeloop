@@ -155,6 +155,7 @@ Review a pull request or branch, and record what it finds
 ```text
 wl review run <slug|branch|pull request> [--angles <name,name>] [--client <id>] [--model <id>] [--json]
 wl review show <slug|branch|pull request|id> [--json]
+wl review angles [<name> [--default]] [--json]
 wl review start <target> [--json]
 wl review finding <id> --file <path> --line <n> --note "<finding>" [--json]
 wl review finish <id> [--post] [--json]
