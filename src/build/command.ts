@@ -73,6 +73,7 @@ import {
   git,
   headCommit,
   remoteBranchExists,
+  treeOf,
   uncommittedPaths,
   validBranchName,
 } from '../shared/git.js'
@@ -866,7 +867,7 @@ async function commit(args: string[], io: Io): Promise<number> {
   // A merge of the base is committed even when its tree is unchanged: the second parent is what
   // makes the pull request mergeable again (#247).
   const committedTree = leavesSettingsUncommitted(run) ? treeWithoutSettings(work, tree) : tree
-  if (!merging(work) && git(work, ['rev-parse', 'HEAD^{tree}']) === committedTree) {
+  if (!merging(work) && treeOf(work, headCommit(work)) === committedTree) {
     // HEAD already holds exactly the tree that passed. With the same subject, it is the commit
     // a previous call made before it could record it, so record it instead of committing twice.
     if (git(work, ['log', '-1', '--format=%s']) !== subject)
@@ -943,7 +944,7 @@ function recordCommit(
     type: 'build.committed',
     ...audit,
     commit: sha,
-    tree: git(root, ['rev-parse', `${sha}^{tree}`]),
+    tree: treeOf(root, sha),
     ...(why ? { why } : {}),
     ...(hooks.length ? { hooks } : {}),
     ...(run.hostFeedback?.comments.length

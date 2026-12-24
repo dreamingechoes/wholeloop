@@ -4,12 +4,18 @@ import { createHash } from 'node:crypto'
 import { existsSync, linkSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+// A script that names this Node starts without looking for it on the PATH. The first line of a script
+// has a short limit on Linux and takes no spaces, so a long or unusual path stays as it was.
+const ANY_NODE = /^#!\/usr\/bin\/env node\n/
+const THIS_NODE = /^[\w./-]{1,100}$/.test(process.execPath) ? `#!${process.execPath}\n` : '$&'
+
 /**
  * Adds or replaces one command. A linked script finds its fixture through the path it was called
  * by, never through its own.
  */
-export function writeExecutable(path: string, content: string): void {
+export function writeExecutable(path: string, text: string): void {
   const shared = process.env.WL_TEST_REPO_SEEDS
+  const content = text.replace(ANY_NODE, THIS_NODE)
   rmSync(path, { force: true })
   if (!shared) {
     writeFileSync(path, content, { mode: 0o755 })

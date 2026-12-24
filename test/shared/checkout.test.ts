@@ -10,6 +10,7 @@ import {
   knownDefaultBranch,
   knownMerge,
   knownOrigin,
+  knownTree,
 } from '../../src/shared/checkout.js'
 import {
   commitsBehind,
@@ -23,6 +24,8 @@ import {
   remoteUrl,
   repositoryRoots,
   revision,
+  treeOf,
+  validBranchName,
 } from '../../src/shared/git.js'
 import { run, tempDir, tempRepo } from '../helpers/temp.js'
 
@@ -346,6 +349,89 @@ it.each<[string, string, () => string]>([
   const cwd = prepare()
   expect(knownCommit(cwd, ref)).toBeUndefined()
   expect(revision(cwd, ref)).toBe(verified(cwd, ref))
+})
+
+it.each<[string, () => string]>([
+  ['the first commit', () => tempRepo()],
+  ['a commit in a linked worktree', linked],
+  [
+    'a commit with parents',
+    () => {
+      const repo = tempRepo()
+      writeFileSync(join(repo, 'notes.txt'), 'another tree\n')
+      git(repo, 'add', 'notes.txt')
+      commit(repo)
+      return repo
+    },
+  ],
+])('reads the tree of %s as Git does', (_name, prepare) => {
+  const cwd = prepare()
+  const head = git(cwd, 'rev-parse', 'HEAD')
+  const tree = git(cwd, 'rev-parse', 'HEAD^{tree}')
+  expect(knownTree(cwd, head)).toBe(tree)
+  expect(treeOf(cwd, head)).toBe(tree)
+  expect(revision(cwd, `${head}^{tree}`)).toBe(tree)
+})
+
+const replaced = (repo: string) => {
+  const head = git(repo, 'rev-parse', 'HEAD')
+  writeFileSync(join(repo, 'notes.txt'), 'another tree\n')
+  git(repo, 'add', 'notes.txt')
+  commit(repo)
+  git(repo, 'replace', head, 'HEAD')
+  git(repo, 'reset', '--quiet', '--hard', head)
+}
+it.each<[string, (repo: string) => unknown]>([
+  ['in a pack', (repo) => git(repo, 'gc', '--quiet')],
+  ['where a commit is replaced', replaced],
+  [
+    'where a commit is replaced and the record of it is packed',
+    (repo) => {
+      replaced(repo)
+      git(repo, 'pack-refs', '--all')
+      rmSync(join(repo, '.git/refs/replace'), { recursive: true, force: true })
+    },
+  ],
+])('leaves the tree of a commit %s to Git', (_name, change) => {
+  const repo = tempRepo()
+  const head = git(repo, 'rev-parse', 'HEAD')
+  change(repo)
+  expect(knownTree(repo, head)).toBeUndefined()
+  expect(treeOf(repo, head)).toBe(git(repo, 'rev-parse', `${head}^{tree}`))
+})
+
+it('leaves an object that is no commit, or is not here, to Git', () => {
+  const repo = tempRepo()
+  const tree = git(repo, 'rev-parse', 'HEAD^{tree}')
+  const missing = 'a'.repeat(40)
+  for (const id of [tree, missing, 'HEAD', tree.slice(0, 8)])
+    expect(knownTree(repo, id)).toBeUndefined()
+  expect(revision(repo, `${missing}^{tree}`)).toBeNull()
+  expect(() => treeOf(repo, missing)).toThrow()
+})
+
+it.each([
+  'fix',
+  'fix/31-trim-titles',
+  'a/b/c-1',
+  'fix/',
+  '-fix',
+  'fix//titles',
+  'fix.lock',
+  'fix/titles.lock',
+  'Fix_Titles',
+  'two words',
+  'fix..titles',
+  '@',
+  'HEAD',
+  '',
+])('judges the branch name "%s" as Git does', (name) => {
+  const repo = tempRepo()
+  const said = spawnSync('git', ['check-ref-format', '--branch', name], {
+    cwd: repo,
+    encoding: 'utf8',
+  })
+  expect(validBranchName(repo, name)).toBe(said.status === 0 ? said.stdout.trim() : null)
 })
 
 it.each([

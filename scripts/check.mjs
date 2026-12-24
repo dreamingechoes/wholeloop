@@ -5,9 +5,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileBudget } from './test-budget.mjs'
 
+// Called by path, because npx takes longer to find a tool than some of them take to start.
+const tool = (name) => join('node_modules', '.bin', name)
 const steps = [
-  ['lint', ['npx', 'biome', 'check', '.']],
-  ['typecheck', ['npx', 'tsc', '--noEmit']],
+  ['lint', [tool('biome'), 'check', '.']],
+  ['typecheck', [tool('tsc'), '--noEmit']],
 ]
 const GATE_LIMIT_MS = 60_000
 const started = Date.now()
@@ -30,8 +32,8 @@ const quietly = ([command, ...args]) =>
 /** The tests write to the terminal as they go. */
 function startTests(report) {
   const child = spawn(
-    'npx',
-    ['vitest', 'run', '--reporter', 'default', '--reporter', 'json', '--outputFile.json', report],
+    tool('vitest'),
+    ['run', '--reporter', 'default', '--reporter', 'json', '--outputFile.json', report],
     { stdio: 'inherit', env: { ...process.env, WL_TEST_CLI_BUILT: '1' } },
   )
   const ended = new Promise((resolve) => {

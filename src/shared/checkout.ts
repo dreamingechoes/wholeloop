@@ -3,6 +3,7 @@
 // unusual is left unanswered, and the caller asks Git itself.
 import { existsSync, lstatSync, readFileSync, realpathSync, type Stats } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
+import { inflateSync } from 'node:zlib'
 
 export interface Checkout {
   checkout: string
@@ -137,6 +138,26 @@ export const knownCommit = (cwd: string, ref: string): string | null | undefined
     const packed = stored(common, 'packed-refs') ?? ''
     const line = packed.split('\n').find((entry) => entry.endsWith(` ${name}`))
     return line === undefined ? null : commitIn(`${line.slice(0, -name.length - 1)}\n`)
+  })
+
+/**
+ * The tree of a commit, named by its full id. A recent commit has a file of its own, which starts
+ * with its tree. One in a pack is left to Git, and so is every commit where some are replaced.
+ */
+export const knownTree = (cwd: string, commit: string): string | undefined =>
+  ask(cwd, ({ common }) => {
+    const packed = stored(common, 'packed-refs') ?? ''
+    if (
+      !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(commit) ||
+      existsSync(join(common, 'refs', 'replace')) ||
+      packed.includes(' refs/replace/') ||
+      existsSync(join(common, 'info', 'grafts'))
+    )
+      return undefined
+    const file = join(common, 'objects', commit.slice(0, 2), commit.slice(2))
+    const text = inflateSync(readFileSync(file)).toString('latin1')
+    const tree = /^commit \d+\0tree ([0-9a-f]+)\n/.exec(text)?.[1]
+    return tree?.length === commit.length ? tree : undefined
   })
 
 /** The commit being merged into this checkout, or null when no merge is in progress. */

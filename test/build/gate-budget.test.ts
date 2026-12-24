@@ -1,7 +1,7 @@
 // Exercise the real gate with a fixture runner's recorded timings, without adding a 20s sleep.
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
-import { delimiter, dirname, join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { writeExecutable } from '../../measure/smoke/executable.js'
 import { tempDir } from '../helpers/temp.js'
@@ -20,8 +20,6 @@ it.each([
     const repo = tempDir()
     mkdirSync(join(repo, 'scripts'))
     mkdirSync(join(repo, 'test'))
-    const bin = join(repo, 'bin')
-    mkdirSync(bin)
     const names = [
       'run/slow.test.ts',
       'run/second.test.ts',
@@ -50,18 +48,19 @@ it.each([
       join(repo, 'clock.mjs'),
       `import { existsSync } from 'node:fs'\nDate.now = () => existsSync('finished') ? ${elapsed} : 0\n`,
     )
+    const tools = join(repo, 'node_modules', '.bin')
+    mkdirSync(tools, { recursive: true })
+    for (const tool of ['biome', 'tsc']) writeExecutable(join(tools, tool), '#!/bin/sh\n')
     writeExecutable(
-      join(bin, 'npx'),
+      join(tools, 'vitest'),
       `#!/usr/bin/env node
 const args = process.argv.slice(2)
-if (args[0] === 'vitest') {
-  const { writeFileSync } = require('node:fs')
-  writeFileSync(args[args.indexOf('--outputFile.json') + 1], ${JSON.stringify(JSON.stringify({ testResults }))})
-  writeFileSync('finished', '')
-}
+const { writeFileSync } = require('node:fs')
+writeFileSync(args[args.indexOf('--outputFile.json') + 1], ${JSON.stringify(JSON.stringify({ testResults }))})
+writeFileSync('finished', '')
 `,
     )
-    const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}` }
+    const env: NodeJS.ProcessEnv = { ...process.env }
     if (ci) env.CI = 'true'
     else delete env.CI
     const result = spawnSync(process.execPath, ['--import', './clock.mjs', 'scripts/check.mjs'], {

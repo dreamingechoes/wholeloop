@@ -6,7 +6,15 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { CliError, EXIT } from '../cli/errors.js'
-import { currentBranch, defaultBranch, fetchBranch, git, mergeHead } from '../shared/git.js'
+import {
+  currentBranch,
+  defaultBranch,
+  fetchBranch,
+  git,
+  headCommit,
+  mergeHead,
+  treeOf,
+} from '../shared/git.js'
 import type { RunState } from '../state/project.js'
 import { workingTree } from './tree.js'
 
@@ -35,7 +43,7 @@ export function mergeBase(root: string, work: string, run: RunState): Update {
       EXIT.refused,
       `resolve it with your editing tool, run wl check --for ${run.slug}, then wl build commit ${run.slug}.`,
     )
-  if (workingTree(work) !== git(work, ['rev-parse', 'HEAD^{tree}']))
+  if (workingTree(work) !== treeOf(work, headCommit(work)))
     throw new CliError(
       `${run.slug} has changes that are not committed.`,
       EXIT.refused,

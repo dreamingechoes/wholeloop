@@ -51,7 +51,10 @@ export function prepareFixture(
     WHOLELOOP_WORKSPACE: 'user',
     WHOLELOOP_PROJECTS: projects,
     WHOLELOOP_LAST_READ_MS: '0',
-    PATH: [bin, dirname(process.execPath), process.env.PATH].join(delimiter),
+    // The gate runs the same small check only once. A live smoke has no such folder.
+    PATH: [bin, process.env.WL_TEST_COMMANDS, dirname(process.execPath), process.env.PATH]
+      .filter(Boolean)
+      .join(delimiter),
     GIT_AUTHOR_NAME: 'Wholeloop Smoke',
     GIT_AUTHOR_EMAIL: 'smoke@example.invalid',
     GIT_COMMITTER_NAME: 'Wholeloop Smoke',

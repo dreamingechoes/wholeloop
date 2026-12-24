@@ -2,6 +2,7 @@
 import { withClientModules } from '../../adapters/registry.js'
 import { loadClientModules } from '../install/extensions.js'
 import { guardHeadless, recordHeadlessRefusal } from '../run/guard.js'
+import { forgetAncestors } from '../shared/ancestry.js'
 import { repoRoot } from '../shared/git.js'
 import { here } from '../state/here.js'
 import { withLocationEnv } from '../state/location.js'
@@ -55,6 +56,7 @@ export async function run(argv: string[], plain: Io): Promise<number> {
 }
 
 async function dispatch(argv: string[], io: Io, atHome = false): Promise<number> {
+  forgetAncestors()
   const [first = '', ...rest] = argv
   if (!atHome && ['', '--help', '-h', 'help'].includes(first)) {
     io.out(helpText())

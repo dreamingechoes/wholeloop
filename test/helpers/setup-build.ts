@@ -1,8 +1,9 @@
 // Builds dist/wl.mjs once before the suite, so tests that run the real binary never see a stale one.
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { writeExecutable } from '../../measure/smoke/executable.js'
 
 export default function setup(): () => void {
   // The gate already built this tree; direct Vitest runs still build their own CLI.
@@ -16,8 +17,16 @@ export default function setup(): () => void {
   const seeds = join(temporary, 'seeds')
   mkdirSync(seeds)
   process.env.WL_TEST_REPO_SEEDS = seeds
+  const commands = join(temporary, 'commands')
+  mkdirSync(commands)
+  process.env.WL_TEST_COMMANDS = commands
+  writeExecutable(
+    join(commands, 'node'),
+    readFileSync('test/fixtures/node-once.sh', 'utf8').replace('__NODE__', process.execPath),
+  )
   return () => {
     delete process.env.WL_TEST_REPO_SEEDS
+    delete process.env.WL_TEST_COMMANDS
     if (TMPDIR === undefined) delete process.env.TMPDIR
     else process.env.TMPDIR = TMPDIR
     rmSync(temporary, { recursive: true, force: true })
