@@ -1,7 +1,7 @@
 // Who gets the look of a terminal, and what is left of it in a real one (#488).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join, resolve } from 'node:path'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { writeExecutable } from '../../measure/smoke/executable.js'
 import { helpText, run } from '../../src/cli/run.js'
 import { appendEvent } from '../../src/state/store.js'
@@ -31,6 +31,8 @@ beforeAll(() => {
     TERM: 'xterm',
     NO_COLOR: '',
   }
+  // It stopped hours ago. Its age in seconds would change between two commands.
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - 2.5 * 60 * 60 * 1000 })
   appendEvent(store, 'login-page', repo, {
     type: 'plan.started',
     slug: 'login-page',
@@ -50,6 +52,7 @@ beforeAll(() => {
       next: 'wl run login-page',
     },
   })
+  vi.useRealTimers()
 })
 
 async function wl(args: string[], extra: NodeJS.ProcessEnv = {}, terminal = true, cwd = repo) {

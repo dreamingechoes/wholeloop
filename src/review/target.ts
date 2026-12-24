@@ -5,6 +5,7 @@ import { hostFor } from '../hosts/index.js'
 import { commitId, type HostPull, pullRequestRepo } from '../hosts/types.js'
 import { readIssue, trackerIssueNumber } from '../plan/issue.js'
 import { defaultBranch, fetchBranch, git } from '../shared/git.js'
+import { program } from '../shared/program.js'
 
 function refuse(message: string): never {
   throw new CliError(
@@ -148,7 +149,7 @@ export function pullIntent(root: string, env: NodeJS.ProcessEnv, pull: HostPull)
 
 // Diff text and line numbers must keep whitespace that the general git helper trims.
 function gitText(root: string, args: string[]) {
-  return execFileSync('git', args, {
+  return execFileSync(program('git'), args, {
     cwd: root,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],

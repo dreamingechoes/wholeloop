@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CONFIG_PATH } from '../check/config.js'
 import { git, headCommit, indexFile, mergeHead } from '../shared/git.js'
+import { program } from '../shared/program.js'
 
 export const workingTree = (root: string): string =>
   withIndex(root, readIndex(indexFile(root)), (run) => {
@@ -52,7 +53,7 @@ function withIndex<T>(
     const env = { ...process.env, GIT_INDEX_FILE: index }
     return use(
       (...args) =>
-        execFileSync('git', args, {
+        execFileSync(program('git'), args, {
           cwd: root,
           env,
           encoding: 'utf8',
@@ -103,7 +104,7 @@ export function treeWithoutSettings(root: string, tree: string) {
   try {
     const env = { ...process.env, GIT_INDEX_FILE: join(dir, 'index') }
     const run = (args: string[]) =>
-      execFileSync('git', args, {
+      execFileSync(program('git'), args, {
         cwd: root,
         env,
         encoding: 'utf8',
@@ -125,7 +126,7 @@ export function commitTree(root: string, tree: string, message: string): string 
   const parent = headCommit(root)
   const merged = mergeHead(root)
   const parents = ['-p', parent, ...(merged ? ['-p', merged] : [])]
-  const commit = execFileSync('git', ['commit-tree', tree, ...parents, '-F', '-'], {
+  const commit = execFileSync(program('git'), ['commit-tree', tree, ...parents, '-F', '-'], {
     cwd: root,
     input: message,
     encoding: 'utf8',

@@ -12,9 +12,10 @@ import {
   runProjectCommand,
 } from '../integrations/project-runner.js'
 import { untilCleaned } from '../shared/interrupt.js'
+import { program } from '../shared/program.js'
 
 export function changedTestFiles(root: string, base: string, tree: string): string[] {
-  return execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', base, tree], {
+  return execFileSync(program('git'), ['diff', '--name-only', '--no-renames', '-z', base, tree], {
     cwd: root,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -27,7 +28,7 @@ export function changedTestFiles(root: string, base: string, tree: string): stri
 export function filesNamingTest(root: string, tree: string, test: string): string[] {
   try {
     return execFileSync(
-      'git',
+      program('git'),
       ['grep', '--fixed-strings', '--files-with-matches', '-z', '-e', test, tree],
       {
         cwd: root,
@@ -45,7 +46,7 @@ export function filesNamingTest(root: string, tree: string, test: string): strin
 }
 
 export const fileAt = (root: string, tree: string, path: string) =>
-  execFileSync('git', ['show', `${tree}:${path}`], {
+  execFileSync(program('git'), ['show', `${tree}:${path}`], {
     cwd: root,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
@@ -91,7 +92,7 @@ export async function onBase<T>(
     const env = { ...independentEnv(options.env), PWD: checkout, INIT_CWD: checkout }
     const gitEnv = independentEnv(process.env)
     const worktree = (args: string[]) =>
-      execFileSync('git', ['-c', 'core.hooksPath=/dev/null', 'worktree', ...args], {
+      execFileSync(program('git'), ['-c', 'core.hooksPath=/dev/null', 'worktree', ...args], {
         cwd: root,
         env: gitEnv,
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -103,7 +104,7 @@ export async function onBase<T>(
       if (files.length) {
         // Literal pathspecs are needed even for files whose names contain glob characters.
         const patch = execFileSync(
-          'git',
+          program('git'),
           [
             '--literal-pathspecs',
             'diff',
@@ -122,7 +123,7 @@ export async function onBase<T>(
             stdio: ['ignore', 'pipe', 'pipe'],
           },
         )
-        execFileSync('git', ['apply', '--index', '--binary', '-'], {
+        execFileSync(program('git'), ['apply', '--index', '--binary', '-'], {
           cwd: checkout,
           env: gitEnv,
           input: patch,

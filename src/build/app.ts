@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
 import type { AppSettings } from '../check/config.js'
 import { endWithWl, interrupted } from '../shared/interrupt.js'
+import { program } from '../shared/program.js'
 
 export interface RunningApp {
   url: string
@@ -59,7 +60,7 @@ export async function startApp(
   if (interrupted()) return { reason: 'wl was interrupted', output: '' }
   // Before the start: a signal that arrives between the two would end wl and leave the app.
   const ended = endWithWl({ end: () => void stop(), kill: () => signalGroup('SIGKILL') })
-  const child = spawn('sh', ['-c', settings.start], {
+  const child = spawn(program('sh', options.env), ['-c', settings.start], {
     cwd: options.cwd,
     env: { ...options.env, PORT: String(port), HOST: '127.0.0.1', WHOLELOOP_APP_URL: url },
     detached: true,
