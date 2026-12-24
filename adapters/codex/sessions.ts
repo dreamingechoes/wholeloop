@@ -2,7 +2,7 @@
 // so cost can read them through SessionEntry without depending on the rollout format (#192).
 import { closeSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
-import type { SessionEntry, TokenUsage, ToolCall } from '../../src/install/adapter.js'
+import type { SessionEntry, TokenUsage, ToolCall, ToolsUsed } from '../../src/install/adapter.js'
 import { toolResult } from '../tool-result.js'
 
 type Fields = Record<string, unknown>
@@ -186,10 +186,10 @@ function read(session: Metadata): SessionEntry[] {
   }
 }
 
-export function readSession(home: string, id: string): SessionEntry[] | null {
+/** A session with its subagents, or null when its record is not there. */
+function family(home: string, id: string): Metadata[] | null {
   const rollouts = records(home)
-  const main = rollouts.find((session) => session.id === id)
-  if (!main) return null
+  if (!rollouts.some((session) => session.id === id)) return null
   const tree = new Set([id])
   for (let size = 0; size !== tree.size; ) {
     size = tree.size
@@ -202,9 +202,13 @@ export function readSession(home: string, id: string): SessionEntry[] | null {
       .reverse()
       .map((session) => [session.id, session]),
   )
-  const entries = [...found.values()]
-    .flatMap(read)
-    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  return [...found.values()]
+}
+
+export function readSession(home: string, id: string): SessionEntry[] | null {
+  const sessions = family(home, id)
+  if (!sessions) return null
+  const entries = sessions.flatMap(read).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
   return entries.some((entry) => entry.usage) ? entries : null
 }
 
@@ -234,6 +238,29 @@ export function readToolCalls(home: string, id: string, tool: string, since: num
     })
   }
   return [...calls.values()]
+}
+
+/** The tools that the session and its subagents called, with the web as one of them. */
+export function toolsUsed(home: string, id: string, since: number): ToolsUsed | null {
+  const sessions = family(home, id)
+  if (!sessions) return null
+  const calls: ToolsUsed['calls'] = []
+  for (const { file } of sessions)
+    for (const line of readFileSync(file, 'utf8').split('\n')) {
+      const entry = record(line)
+      if (entry?.type === 'response_item' && entry.payload.type === 'web_search_call') {
+        if (Date.parse(entry.at) > since) calls.push({ tool: 'web', failed: false })
+        continue
+      }
+      if (entry?.type !== 'event_msg' || entry.payload.type !== 'item_completed') continue
+      const item = object(entry.payload.item)
+      if (item?.type !== 'McpToolCall' || number(entry.payload.started_at_ms) <= since) continue
+      calls.push({
+        tool: `${item.server}.${item.tool}`,
+        failed: item.status !== 'completed' || object(item.result)?.isError === true,
+      })
+    }
+  return { calls, hidden: [] }
 }
 
 export function findSessions(home: string, root: string, from: Date, to: Date): string[] {

@@ -22,7 +22,13 @@ import {
 import { policyDecision, policyPoint, reviewEvidence, trackerItem } from './policy.js'
 import { errorReading, knownError, repairOrigin } from './product-errors.js'
 import { publishedItem } from './publication.js'
-import { checkEnded, checkResultFields, checkStarted } from './research.js'
+import {
+  checkEnded,
+  checkResultFields,
+  checkStarted,
+  researchPlace,
+  researchSources,
+} from './research.js'
 import { hostFeedback, prObservation, reviewFinding } from './review.js'
 import { releaseLaunch, rollout } from './rollout.js'
 import { preparation } from './rules.js'
@@ -77,7 +83,13 @@ function event<const T extends string, const F extends Shape>(type: T, fields: F
 }
 
 export const eventSchema = union(
-  event('discover.started', { slug: string, question: string, budget: number }),
+  event('discover.started', {
+    slug: string,
+    question: string,
+    budget: number,
+    sources: optional(array(researchPlace)),
+  }),
+  event('discover.asked', { source: string, answered: boolean }),
   event('discover.checked', { spent: nullable(number), budget: number }),
   event('discover.finished', {
     spent: nullable(number),
@@ -85,6 +97,7 @@ export const eventSchema = union(
     // The words that a later check judges, so a result is dropped when they change (#456).
     answer: optional(string),
     findings: optional(strings),
+    sources: optional(researchSources),
   }),
   event('discover.verifying', checkStarted),
   event('discover.result', checkResultFields),

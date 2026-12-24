@@ -71,7 +71,7 @@ const SET = `wl config set <${SETTING_KEYS.join('|')}> <value> [--user | --share
 const SET_CLIENT = 'wl config set client.<id> <path> [--json]'
 const SHOW = 'wl config show [--all] [--json]'
 const COPY = 'wl config copy-checks [--for <slug>] [--json]'
-const BIND = `wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--fields '<json>'] [--change "<template>"] [--user | --shared] [--json]`
+const BIND = `wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--fields '<json>'] [--change "<template>"] [--about "<what for>"] [--user | --shared] [--json]`
 const PERSONAL = 'wl config personal [--json]'
 
 function current(root: string, read = readConfig): Config | null {
@@ -226,8 +226,8 @@ function show(
         ? [
             'Bindings:',
             ...bindings.map(
-              ({ point, channel, source, change, value }) =>
-                `  ${point}: ${channel}${source ? ` · ${source}` : ''}${value ? ` · selects ${value}` : ''}${change ? ` · prepares ${change}` : ''}`,
+              ({ point, channel, source, change, value, about }) =>
+                `  ${point}: ${channel}${source ? ` · ${source}` : ''}${value ? ` · selects ${value}` : ''}${change ? ` · prepares ${change}` : ''}${about ? ` · for ${about}` : ''}`,
             ),
             ...(all ? unbound.map((point) => `  ${point}: unbound`) : []),
           ]
@@ -251,6 +251,7 @@ function bind(args: string[], io: Io): number {
       value: { type: 'string' },
       change: { type: 'string' },
       fields: { type: 'string' },
+      about: { type: 'string' },
     },
     BIND,
     true,
@@ -272,7 +273,7 @@ function bind(args: string[], io: Io): number {
             : { fields: (toolArguments(values.fields) ?? { '': '' }) as Record<string, string> }),
         }
       : undefined
-  const binding = bindingFor(point, channel, source, tool, values.change, value)
+  const binding = bindingFor(point, channel, source, tool, values.change, value, values.about)
   if (typeof binding === 'string') throw usageError(binding, BIND)
   if (values.user && values.shared) throw usageError('Choose --user or --shared.', BIND)
   if (values.user) {

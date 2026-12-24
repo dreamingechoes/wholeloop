@@ -37,7 +37,15 @@ import {
 } from './policy.js'
 import { errorReport, knownError, productError, repairOrigin } from './product-errors.js'
 import { publication, publicationDestination } from './publication.js'
-import { briefCheck, briefResults, checkCost, checkResultFields } from './research.js'
+import {
+  briefCheck,
+  briefResults,
+  checkCost,
+  checkResultFields,
+  placeFields,
+  researchPlace,
+  researchSources,
+} from './research.js'
 import { hostComment, hostFeedback, modelReview, prObservation, reviewSession } from './review.js'
 import { releaseLaunch, rollout } from './rollout.js'
 import { preparation, repositoryRule, ruleConflict, skillHandoff, unreadRule } from './rules.js'
@@ -436,6 +444,7 @@ export const outputSchemas = {
     standing: budgetStanding,
     /** What the last check said about what is still in the brief. */
     results: optional(briefResults),
+    sources: optional(researchSources),
     next: string,
   }),
   'wholeloop/discover-result@1': object({ ...run, ...checkResultFields }),
@@ -446,6 +455,18 @@ export const outputSchemas = {
     sections: array(oneOf('Question', 'Answer', 'Findings', 'Unknowns')),
     budget: number,
     guidance: nullable(string),
+    /** Present when a place is bound, or when the question leaves one out. */
+    sources: optional(array(object({ ...placeFields, unreachable: optional(string) }))),
+  }),
+  'wholeloop/discover-ask@1': object({
+    ...run,
+    source: string,
+    /** Null when the place did not answer. */
+    answer: nullable(string),
+    /** The answer was longer than what is kept of it. */
+    cut: optional(literal(true)),
+    problem: optional(string),
+    next: string,
   }),
   'wholeloop/discover-verify@1': object({
     ...run,
@@ -1024,6 +1045,7 @@ export const outputSchemas = {
             question: string,
             budget: number,
             spent: nullable(number),
+            sources: optional(array(researchPlace)),
             check: optional(briefCheck),
             checkCosts: optional(array(checkCost)),
           }),

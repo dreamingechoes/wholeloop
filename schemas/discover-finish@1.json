@@ -70,6 +70,28 @@
       "required": ["answer", "findings"],
       "additionalProperties": false
     },
+    "sources": {
+      "type": "object",
+      "properties": {
+        "used": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "outside": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unchecked": {
+          "type": "string"
+        }
+      },
+      "required": ["used", "outside"],
+      "additionalProperties": false
+    },
     "next": {
       "type": "string"
     }

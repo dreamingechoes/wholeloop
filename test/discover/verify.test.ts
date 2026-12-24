@@ -177,6 +177,28 @@ describe('wl discover verify', () => {
     expect(JSON.parse(log(f).split('\n')[1] ?? '').prompt).toContain('It could not be read:')
   })
 
+  it('leaves a finding from a bound place unchecked, whatever the model records', async () => {
+    const f = await briefed()
+    const bind = ['config', 'bind', 'research.decisions', 'person', 'Ask', '--about', 'Decisions']
+    expect((await f.invoke(bind)).code).toBe(0)
+    const decided = 'It was decided so. Source: decisions, "Titles", 2026-11-12'
+    write(f, brief([FINDINGS[0] ?? '', decided]))
+    expect((await f.invoke(['discover', 'finish', SLUG], SESSION)).code).toBe(0)
+    const { result: report } = await verify(f, [
+      result(1, 'supported'),
+      result(2, 'supported'),
+      result('answer', 'supported'),
+    ])
+    expect(report.results).toMatchObject({
+      answer: { result: 'supported' },
+      findings: [
+        { result: 'supported' },
+        { finding: decided, result: 'unchecked', note: 'Only the research can ask decisions.' },
+      ],
+    })
+    expect(turn(f).prompt).toContain('Leave out finding 2: its source cannot be read from here')
+  })
+
   it('refuses a brief that is not finished as it stands, or a client that is missing', async () => {
     const f = await briefed()
     write(f, brief(FINDINGS, 'Something else.'))

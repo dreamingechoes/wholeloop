@@ -42,8 +42,35 @@ export const ERROR_FIELDS = [
   'url',
 ] as const
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
-const NAMED_POINTS = ['metric', 'flag', 'comms', 'maintenance'] as const
+const NAMED_POINTS = ['metric', 'flag', 'comms', 'maintenance', 'research'] as const
 const POINT = new RegExp(`^(${NAMED_POINTS.join('|')})\\.(.+)$`)
+
+/** A place that a research can ask. The agent writes each query, so the binding holds no arguments. */
+function researchBinding(
+  point: string,
+  name: string,
+  given: string,
+  text: string,
+  about: string | undefined,
+  tool: ToolReading | undefined,
+  value: string | undefined,
+): Binding | string {
+  const channel = given === 'tool' ? 'client-tool' : given
+  const source = text.trim()
+  if (name === 'repository' || name === 'web')
+    return `Every research has ${name} already. Choose another name, or leave it out with research-sources.`
+  if (channel === 'none')
+    return source ? 'The none channel takes no source.' : { point, channel, source }
+  if (channel !== 'client-tool' && channel !== 'command' && channel !== 'person')
+    return 'Use a tool, a command or a person for a source of research, or none to leave it out.'
+  if (tool || value !== undefined)
+    return 'A source of research takes no --args or --value, because each query is written for its question.'
+  if (!source) return 'Give the command, tool or source for the channel.'
+  if (channel === 'client-tool' && !TOOL_NAME.test(source)) return 'Name the tool as server.tool.'
+  const purpose = about?.replace(/\s+/g, ' ').trim()
+  if (!purpose) return 'Say what this source is for with --about "<what it knows>".'
+  return { point, channel, source, about: purpose }
+}
 
 export function bindingFor(
   point: string,
@@ -52,6 +79,7 @@ export function bindingFor(
   tool?: ToolReading,
   change?: string,
   value?: string,
+  about?: string,
 ): Binding | string {
   const match = POINT.exec(point)
   if (!(FILE_POINTS as readonly string[]).includes(point) && !NAME.test(match?.[2] ?? '')) {
@@ -70,6 +98,10 @@ export function bindingFor(
     (match?.[1] !== 'flag' || !change.includes('{flag}') || !change.includes('{percent}'))
   )
     return 'A flag change template needs {flag} and {percent}.'
+  if (about !== undefined && match?.[1] !== 'research')
+    return '--about belongs to a source of research, such as research.decisions.'
+  if (match?.[1] === 'research')
+    return researchBinding(point, match[2] ?? '', channel, source, about, tool, value)
   const template = change === undefined ? {} : { change: change.trim() }
   if (channel === 'tool') channel = 'client-tool'
   if (tool && channel !== 'client-tool') return '--args and --value belong to the tool channel.'
@@ -164,6 +196,7 @@ export function bindingsIn(config: Config | null): Binding[] {
           ? entry.change
           : '',
       entry?.value === undefined ? undefined : typeof entry.value === 'string' ? entry.value : '',
+      typeof entry?.about === 'string' ? entry.about : undefined,
     )
     if (typeof binding === 'string') throw new Error(`${point}: ${binding}`)
     const recipe = entry?.recipe

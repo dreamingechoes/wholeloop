@@ -46,6 +46,9 @@
           },
           "change": {
             "type": "string"
+          },
+          "about": {
+            "type": "string"
           }
         },
         "required": ["channel"],

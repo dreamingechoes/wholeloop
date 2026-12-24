@@ -2617,6 +2617,28 @@
                   }
                 ]
               },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "channel": {
+                      "enum": ["tool", "command", "person"]
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "about": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["name"],
+                  "additionalProperties": false
+                }
+              },
               "check": {
                 "type": "object",
                 "properties": {

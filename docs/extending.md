@@ -293,6 +293,7 @@ to change an effective binding for yourself. `wl config show` lists the effectiv
 | `tasks.track` | Where [slices are created](#publish-slices-to-another-tracker) and followed |
 | `board.publish` | Where [the board of a launch](#create-a-board) is created |
 | `errors.read` | Where [the errors after a release](#read-new-errors) are read |
+| `research.<name>` | A tool, a command or a person that [a research can ask](#add-a-source-of-research), and what it is for |
 | `maintenance.<name>` | A command that prints [proposals of maintenance](#write-a-maintenance-routine) |
 | `notify.person` | A command that tells the person about a [parked run](#tell-the-person-about-a-parked-run) |
 
@@ -459,6 +460,11 @@ export interface ClientAdapter {
     since: number,
     context: AdapterContext,
   ): ToolCall[] | null
+  /**
+   * Every tool of a server that the session used, subagents included, and web for the client's own
+   * search and page reader (#511). Null means that its records cannot be read.
+   */
+  toolsUsed?(id: string, since: number, context: AdapterContext): ToolsUsed | null
   toolResultNote?: string
   /** Client-specific doctor findings, such as permission defaults the rule alone does not show. */
   doctorFindings?(context: AdapterContext): { name: string; ok: boolean; detail: string }[]
@@ -467,6 +473,13 @@ export interface ClientAdapter {
    * time first, for steps recorded before events named their session (#130).
    */
   findSessions?(root: string, from: Date, to: Date, context: AdapterContext): string[]
+}
+
+export interface ToolsUsed {
+  /** Named as server.tool. */
+  calls: { tool: string; failed: boolean }[]
+  /** Servers that the session could have called without a record of it. */
+  hidden: string[]
 }
 
 /** The client's own record binds the arguments and result to the same call (#310). */
@@ -578,6 +591,9 @@ export interface SessionEntry {
             "type": "string"
           },
           "change": {
+            "type": "string"
+          },
+          "about": {
             "type": "string"
           }
         },
@@ -915,6 +931,48 @@ is in its result, and `--fields` how the tool calls each field:
 ```text
 wl config bind errors.read tool tracker.search --args '{"since":"{since}","release":"{commit}"}' --value '$.issues' --fields '{"id":"key","title":"message","firstSeen":"first_seen"}'
 ```
+
+## Add a source of research
+
+A [research](loop.md#researching-a-question) reads the repository and the web. Bind any other place
+where answers are, once, with what it is for:
+
+```sh
+wl config bind research.decisions tool documents.search --about "Product decisions and meeting notes"
+wl config bind research.support person "Ask the support team" --about "What customers complain about"
+wl config bind research.usage command "node bin/usage.mjs" --about "Weekly use of each feature"
+```
+
+`--about` is what the agent reads to choose where to look, so say what the place knows. Add `--user`
+for a place that only you use. The agent writes each query, so the binding takes no arguments.
+
+- **A tool** is called by the client, with its own sign-in and permissions.
+- **A person** is asked by the agent, as one of its questions.
+- **A command** is run by `wl`, which puts the query in `WHOLELOOP_RESEARCH_QUERY`. The query never
+  becomes part of the command, so nothing in it can run.
+
+This command answers from a file that a report writes each week:
+
+```js
+#!/usr/bin/env node
+// Prints the features whose name matches the query, with how many people used them this week.
+import { readFileSync } from 'node:fs'
+
+const words = (process.env.WHOLELOOP_RESEARCH_QUERY ?? '').toLowerCase().split(/\W+/).filter(Boolean)
+const { week, features } = JSON.parse(readFileSync('reports/usage.json', 'utf8'))
+const found = features.filter(({ name }) => words.some((word) => name.toLowerCase().includes(word)))
+console.log(`Week of ${week}`)
+for (const { name, people } of found) console.log(`${name}: ${people} people`)
+if (!found.length) console.log('No feature has a name like that.')
+```
+
+Print only what helps to answer, because the research pays for every line that it reads. `wl` keeps the
+first 20,000 characters and records none of them. When the command fails, it only says how it ended,
+since the output can hold what the place answered. A failure never stops the research: it goes to
+Unknowns.
+
+`wl discover finish` compares the findings with the records of the client. A client module gives them
+with `toolsUsed`. Without it, the brief says that its sources were not checked.
 
 ## Project commands in another environment
 

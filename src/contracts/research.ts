@@ -23,6 +23,23 @@ export const briefResults = object({
   findings: array(object({ finding: string, ...standing })),
 })
 
+/** A place that a research can ask. The repository and the web have no channel. */
+export const placeFields = {
+  name: string,
+  channel: optional(oneOf('tool', 'command', 'person')),
+  source: optional(string),
+  about: optional(string),
+}
+export const researchPlace = object(placeFields)
+/** Where the findings of a finished brief come from, as the client's records say. */
+export const researchSources = object({
+  used: strings,
+  /** Tools that were used and that the question does not list. */
+  outside: strings,
+  /** Why the records could not say it for every place. */
+  unchecked: optional(string),
+})
+
 const recorded = { result: optional(sourceResult), note: optional(string) }
 /** The last check of a brief. An entry without a result was not checked, or changed since. */
 export const briefCheck = object({

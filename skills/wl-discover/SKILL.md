@@ -21,7 +21,7 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
 
    `wl discover start <slug> "<the question in one sentence>"`
 
-   `wl` prints the brief's path, its sections and the budget.
+   `wl` prints the brief's path, its sections, the budget and, when it has them, its `Sources:`.
    For a question about what the project serves in production, read the origin printed as `Site:`.
 
 2. Read `references/research-guide.md` next to this skill, and the guidance file `wl` printed.
@@ -32,7 +32,8 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
 
 4. Research in rounds. A round is one line of enquiry: a part of the code, an issue, a page,
    a count. Read what the person points to first, then the repository, then the web when the
-   client offers it. After each round, check the budget:
+   client offers it. With `Sources:`, use only those, as the guide says. After each round, check
+   the budget:
 
    `wl discover check <slug>`
 

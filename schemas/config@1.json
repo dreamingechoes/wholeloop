@@ -142,6 +142,9 @@
               },
               "recipe": {
                 "type": "string"
+              },
+              "about": {
+                "type": "string"
               }
             },
             "required": ["point", "channel", "source"],

@@ -129,6 +129,15 @@ const cases: Case[] = [
   },
   { name: name('discover-check'), args: ['discover', 'check', brief] },
   {
+    name: name('config'),
+    args: ['config', 'bind', 'research.usage', 'command', 'echo 40', '--about', 'Weekly use'],
+  },
+  {
+    name: name('discover-start'),
+    args: ['discover', 'start', 'card-usage', 'Who uses cards?', '--sources', 'usage'],
+  },
+  { name: name('discover-ask'), args: ['discover', 'ask', 'card-usage', 'usage', 'cards'] },
+  {
     name: name('discover-finish'),
     args: ['discover', 'finish', brief],
     before({ repo }) {

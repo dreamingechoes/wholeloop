@@ -21,6 +21,7 @@ type Type = RunEvent['type']
 export const STEP: { [T in Type]: StepKind | 'around' | 'reading' | 'apart' } = {
   // Researching a question is a step of its own, before any frame or plan (#254).
   'discover.started': 'discover',
+  'discover.asked': 'around',
   'discover.checked': 'discover',
   'discover.finished': 'discover',
   // A check runs in a conversation of its own, and what it spent is reported apart (#456).

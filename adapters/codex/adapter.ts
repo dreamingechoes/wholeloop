@@ -6,7 +6,7 @@ import type { AdapterContext, ClientAdapter } from '../../src/install/adapter.js
 import { enabledServers, settingsText } from '../mcp-settings.js'
 import { access } from './access.js'
 import { headless } from './headless.js'
-import { findSessions, readSession, readToolCalls } from './sessions.js'
+import { findSessions, readSession, readToolCalls, toolsUsed } from './sessions.js'
 
 const configDir = ({ env, home }: AdapterContext) => env.CODEX_HOME || join(home, '.codex')
 const projectRoot = ({ root }: AdapterContext) => {
@@ -66,6 +66,7 @@ export const codex: ClientAdapter = {
   findSessions: (root, from, to, context) => findSessions(configDir(context), root, from, to),
   toolResultNote: 'Completed MCP calls with arguments and results are kept in the session rollout.',
   readToolCalls: (id, tool, since, context) => readToolCalls(configDir(context), id, tool, since),
+  toolsUsed: (id, since, context) => toolsUsed(configDir(context), id, since),
   mcpServers(context) {
     const files = [join(configDir(context), 'config.toml')]
     if (context.root) files.push(join(context.root, '.codex', 'config.toml'))

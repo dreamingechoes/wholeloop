@@ -6,7 +6,7 @@ import type { AdapterContext, ClientAdapter, Scope } from '../../src/install/ada
 import { enabledServers, jsonSettings } from '../mcp-settings.js'
 import { access } from './access.js'
 import { headless } from './headless.js'
-import { findSessions, readSession, readToolCalls } from './sessions.js'
+import { findSessions, readSession, readToolCalls, toolsUsed } from './sessions.js'
 
 const configDir = ({ env, home }: AdapterContext) => env.CLAUDE_CONFIG_DIR || join(home, '.claude')
 const projectDir = ({ root }: AdapterContext) => {
@@ -47,6 +47,7 @@ export const claude: ClientAdapter = {
   toolResultNote: 'MCP tool calls and results are kept in the session JSONL.',
   readToolCalls: (id, tool, since, context) =>
     readToolCalls(join(configDir(context), 'projects'), id, tool, since),
+  toolsUsed: (id, since, context) => toolsUsed(join(configDir(context), 'projects'), id, since),
   mcpServers(context) {
     const user = jsonSettings(
       join(context.env.CLAUDE_CONFIG_DIR ? configDir(context) : context.home, '.claude.json'),

@@ -41,9 +41,72 @@
         },
         "budget": {
           "type": "number"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "channel": {
+                "enum": ["tool", "command", "person"]
+              },
+              "source": {
+                "type": "string"
+              },
+              "about": {
+                "type": "string"
+              }
+            },
+            "required": ["name"],
+            "additionalProperties": false
+          }
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "slug", "question", "budget"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "discover.asked"
+        },
+        "source": {
+          "type": "string"
+        },
+        "answered": {
+          "type": "boolean"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "source", "answered"],
       "additionalProperties": false
     },
     {
@@ -146,6 +209,28 @@
           "items": {
             "type": "string"
           }
+        },
+        "sources": {
+          "type": "object",
+          "properties": {
+            "used": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "outside": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "unchecked": {
+              "type": "string"
+            }
+          },
+          "required": ["used", "outside"],
+          "additionalProperties": false
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "spent", "budget"],

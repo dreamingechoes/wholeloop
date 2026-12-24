@@ -161,6 +161,11 @@ function tokenSetting(config: Config | null, key: string, fallback: number): num
 }
 
 /** The research budget this repository sets, or the default (#254). */
+/** The named sources, or null for all of them. */
+export function researchSources(config: Config | null): string[] | null {
+  const value = settingValues(config).find(({ key }) => key === 'research-sources')?.value
+  return value ? String(value).split(',') : null
+}
 export const researchBudget = (config: Config | null) =>
   tokenSetting(config, 'research-budget', 30000)
 
@@ -273,6 +278,19 @@ export const SETTINGS = {
     default: 30000,
     help: 'the output tokens a researched brief may spend, such as 30000 or 30k',
     parse: tokensOf('research-budget', '30000 or 30k'),
+  },
+  'research-sources': {
+    default: '',
+    help: 'the sources that a research uses, separated by commas, such as repository,decisions',
+    parse: (value: string): Parsed => {
+      const names = value.split(',').map((name) => name.trim())
+      return names.every((name) => /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(name))
+        ? { value: [...new Set(names)].join(',') }
+        : {
+            problem:
+              'research-sources needs names separated by commas, such as repository,decisions.',
+          }
+    },
   },
   'plan-budget': {
     // The target the trials set for a plan, questions included (#266).
@@ -496,6 +514,7 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'branch',
       'verify',
       'research-budget',
+      'research-sources',
       'plan-budget',
       'prd-budget',
       'verify-research',

@@ -40,6 +40,7 @@ const kinds = (...events: object[]) =>
  * headless turn, a factory or a check of research spent has lines of its own.
  */
 const DURING_ROLLOUT: { [T in RunEvent['type']]: StepKind | null } = {
+  'discover.asked': 'rollout',
   'build.answered': 'rollout',
   'build.committed': 'rollout',
   'build.kept': 'rollout',

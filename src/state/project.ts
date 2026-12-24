@@ -7,7 +7,7 @@ import type { maintenanceRun } from '../contracts/maintenance.js'
 import type { policyRecord, reviewEvidence, trackerItem } from '../contracts/policy.js'
 import type { knownError, repairOrigin } from '../contracts/product-errors.js'
 import type { publication } from '../contracts/publication.js'
-import type { checkCost } from '../contracts/research.js'
+import type { checkCost, researchPlace } from '../contracts/research.js'
 import type { hostComment, hostFeedback, modelReview, prObservation } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
 import { type BriefCheck, carried, ended, started, withResult } from '../discover/results.js'
@@ -98,6 +98,8 @@ export interface RunState {
     question: string
     budget: number
     spent: number | null
+    /** The places this question can ask, when they are not just the usual two (#511). */
+    sources?: Value<typeof researchPlace>[]
     /** What a second model said about the brief as it is now (#456). */
     check?: BriefCheck
     checkCosts?: Value<typeof checkCost>[]
@@ -288,7 +290,14 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     kind: plan ? (plan.kind ?? 'change') : scope ? 'initiative' : question ? 'question' : 'problem',
     ...(scope ? { scopeOf: scope.initiative } : {}),
     ...(question
-      ? { research: { question: question.question, budget: question.budget, spent: null } }
+      ? {
+          research: {
+            question: question.question,
+            budget: question.budget,
+            spent: null,
+            ...(question.sources ? { sources: question.sources } : {}),
+          },
+        }
       : {}),
     ...(plan?.budget === undefined ? {} : { planBudget: { budget: plan.budget, spent: null } }),
     slices: null,
