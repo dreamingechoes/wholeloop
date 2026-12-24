@@ -47,6 +47,8 @@ export function planRoundOf(
   state: PlanReviews | undefined,
   angles: readonly AngleReview[],
   at: Pick<PlanRound, 'review' | 'hash' | 'commit' | 'skipped'>,
+  /** Nobody will answer, so a question is one more thing for the plan to correct. */
+  alone = false,
 ): PlanRound {
   const gate = state?.gate
   const {
@@ -71,7 +73,7 @@ export function planRoundOf(
       ...(gate ? { minimum } : {}),
     })),
     // A round that ends in a question waits for the person, who then changes what there is to review.
-    ...(gate && stopped && !asksOf(rest).length ? { stopped } : {}),
+    ...(gate && stopped && (alone || !asksOf(rest).length) ? { stopped } : {}),
   }
 }
 

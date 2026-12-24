@@ -36,7 +36,7 @@ import {
 } from './policy.js'
 
 const GRANT =
-  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--comment] [--maintain <routine>=<n>,...] [--json]'
+  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--questions person|model] [--comment] [--maintain <routine>=<n>,...] [--json]'
 const REVIEW = 'wl policy review <slug> [--finding "<open finding>"] [--json]'
 const OVERRIDE = 'wl policy override <slug> <point> --note "<why>" [--json]'
 const PRESETS = {
@@ -165,6 +165,11 @@ function show(
           : []),
         `Today: ${usage.runs}/${policy.runs} runs, ${usage.tokens ?? 'unknown'}/${policy.tokens.day} output tokens and ${usage.seconds}/${policy.seconds.day}s.`,
         ...reviewLines(policy, root, store, io.env),
+        ...(policy.questions
+          ? [
+              'Questions of a plan: the model takes the safest answer and says so in the pull request.',
+            ]
+          : []),
         ...(enough ? [enoughLine(enough)] : []),
         `Tracker comments: ${policy.comment ? 'one per item' : 'off'}.`,
         ...maintenance.map(useLine),
@@ -200,6 +205,15 @@ function reviewFrom(
       'set it with wl config set review-minimum 10 --user, then grant the policy again.',
     )
   return { by, minimum: gate.minimum, angles: gate.angles }
+}
+
+/** The person can say beforehand that nobody will answer. The choices then are in the draft (#559). */
+function questionsFrom(who: string | undefined, points: readonly string[]): Policy['questions'] {
+  if (who === undefined || who === 'person') return undefined
+  if (who !== 'model') throw usageError('Choose person or model for --questions.', GRANT)
+  if (!points.includes('spec'))
+    throw usageError('--questions model needs the point that approves a plan: spec.', GRANT)
+  return who
 }
 
 function reviewLines(
@@ -243,6 +257,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
       hours: text,
       expires: text,
       review: text,
+      questions: text,
       comment: bool,
       maintain: text,
       json: bool,
@@ -270,6 +285,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
   if (integration && (!validBranchName(root, integration) || integration === defaultBranch(root)))
     return ask('The integration branch must be a valid branch distinct from the default branch.')
   const review = reviewFrom(values.review, points, root, store, io)
+  const questions = questionsFrom(values.questions, points)
   const previous = storedPolicy(store, root)
   personDecides(root, io, Date.parse(previous?.changedAt ?? '') || 0)
   const baselines =
@@ -326,6 +342,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
     ...(queue ? { queue } : {}),
     ...(maintain?.length ? { maintain } : {}),
     ...(review ? { review } : {}),
+    ...(questions ? { questions } : {}),
   }
   writeRepositoryState(store, 'policy', root, policy)
   return show(io, root, store, values.json, enoughFor(readSamples(store).items, root, policy))

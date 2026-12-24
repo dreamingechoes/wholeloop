@@ -3,7 +3,7 @@
 import { markdownSection } from '../shared/markdown-headings.js'
 import type { RunEvent } from '../state/events.js'
 import type { RunState } from '../state/project.js'
-import { isEmpty } from './spec.js'
+import { isEmpty, type Spec } from './spec.js'
 
 const ITEM = /^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ x]\]\s*)?/i
 // What an issue form writes for a field that was left empty.
@@ -36,6 +36,16 @@ export function unansweredQuestions(
   }
   return trackerQuestions(item)
 }
+
+const ALONE = /^\s*[-*]\s+(?:\*\*)?Decided without the person:(?:\*\*)?\s*(.+)$/i
+
+/** How a plan writes what it chose with nobody to ask. The pull request lists these lines (#559). */
+export const DECIDED_ALONE = '- Decided without the person: <question> <choice>, because <reason>'
+
+export const decidedAlone = (spec: Pick<Spec, 'sections'>): string[] =>
+  [...spec.sections.values()].flatMap((body) =>
+    body.split('\n').flatMap((line) => ALONE.exec(line)?.[1]?.trim() ?? []),
+  )
 
 export function openQuestionLines(questions: readonly string[]): string[] {
   if (!questions.length) return []

@@ -38,6 +38,8 @@ export const policyGrant = object({
   comment: boolean,
   queue: optional(string),
   maintain: optional(array(maintenanceGrant)),
+  /** Who settles a question of a plan. Without it, only the person. */
+  questions: optional(literal('model')),
   /** Whose review counts. Without it, only the person's. The angles are those that they saw. */
   review: optional(
     object({

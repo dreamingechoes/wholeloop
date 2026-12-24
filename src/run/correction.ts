@@ -3,6 +3,7 @@
 // once, and only what is left needs a person.
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import type { ProjectCommands } from './project-commands.js'
+import { SETTLE } from './spec-review.js'
 
 /** Refused looks, checks, starts of the app and commits a turn may have before it is ended: by then the model is not learning the rule. */
 export const MAX_LOOKS = 5
@@ -161,6 +162,8 @@ export type Correction =
   | 'check'
   | 'app'
   | 'commit'
+  | 'question'
+  | 'build question'
   | 'checked commit'
   | 'read'
   | 'reviewed app'
@@ -174,6 +177,10 @@ export function correctionText(kind: Correction, spec: string, slug: string) {
     return `The client refused a project check: only plain wl commands run in this step. Run wl check --for ${slug} instead. It runs every check of the project and every criterion command, and records the result. ${alone}`
   if (kind === 'app')
     return `The client refused to start the app: only plain wl commands run in this step. Run wl check --for ${slug} instead. It starts the app for the criteria that need it, stops it afterwards and records the result. ${alone}`
+  if (kind === 'question')
+    return `Nobody will answer a question in this run, and no criterion can wait for the person. ${SETTLE} Then run wl plan check ${slug} and go on with the instructions. ${alone}`
+  if (kind === 'build question')
+    return `Nobody will answer a question in this run. Take the reading that keeps to the spec and changes the least, and go on until wl check --for ${slug} passes. Name the choice in the --why of the commit. ${alone}`
   if (kind === 'commit')
     return `The client refused a commit: wl makes it, with exactly what passed the checks. Run wl check --for ${slug} instead. When it passes, run wl build finish ${slug} and follow what it says. ${alone}`
   if (kind === 'checked commit')

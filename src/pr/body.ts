@@ -8,6 +8,7 @@ import { checksChangedLine } from '../build/check-changes.js'
 import { formatCriteria } from '../build/criteria.js'
 import { checkedByPerson, criterionLines, parseCriterion } from '../plan/criteria.js'
 import { type Spec, SUCCESS } from '../plan/spec.js'
+import { decidedAlone } from '../plan/tracker-questions.js'
 import { decisionLine } from '../policy/decision.js'
 import { launchLines, type ReleaseLaunch } from '../release/launch.js'
 import { gateMarkdown } from '../review/gate-lines.js'
@@ -206,6 +207,7 @@ export function pullRequestBody({
   trackerReference,
 }: PullRequest): string {
   const checks = run.lastCheck?.checks ?? []
+  const chosen = decidedAlone(spec)
   const differences = spec.sections.get(DIFFERENCES)?.trim()
   return [
     run.why ? unwrap(run.why) : (spec.sections.get('Goal') ?? ''),
@@ -217,6 +219,14 @@ export function pullRequestBody({
         : []),
     // Right after the issue link, so a reviewer who knows the issue sees first where it differs.
     ...(differences ? [`## ${DIFFERENCES}`, differences, ''] : []),
+    ...(chosen.length
+      ? [
+          '## Decided without the person',
+          'Nobody was there to answer these questions. Change a choice before merging if it is not the right one:',
+          ...chosen.map((line) => `- ${line}`),
+          '',
+        ]
+      : []),
     ...(files.length ? ['## Changes', ...files.map(describeFile), ''] : []),
     ...criteria(spec, run),
     ...(attention.length

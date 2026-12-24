@@ -9,6 +9,7 @@ import type { headlessStop, headlessTurn } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { levelOf, reviewPlanRound } from '../plan/review.js'
 import { checkedText } from '../plan/standing.js'
+import { decidesAlone } from '../policy/decision.js'
 import { ask, budgetProblem, type Policy, usageFor } from '../policy/policy.js'
 import { choiceLines } from '../review/angle-lines.js'
 import { editedAngles, openAngles, withPaths } from '../review/angles-command.js'
@@ -196,7 +197,7 @@ export async function reviewSpecFromAngles(
     if (plan.angles.length) requireClients(angleNeeds(plan, 'plan'), io.env, 'wl run <slug>')
     const { gate, used = 0 } = run.planReviews ?? {}
     const { record } = await reviewPlanRound(context, checked, {
-      ...{ io, plan, unattended: true },
+      ...{ io, plan, unattended: true, alone: decidesAlone(policy, context, io.env) },
       mayStart: () => turns?.mayStart(),
       ended: (angle, turn) => turns?.ended(angle, turn),
       starting(opened, missing) {

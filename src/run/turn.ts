@@ -15,6 +15,7 @@ import { parseSpec } from '../plan/spec.js'
 import { standingOf } from '../plan/standing.js'
 import { linkedSpec, specPath } from '../plan/workspace.js'
 import { angleReview } from '../policy/angle-review.js'
+import { decidesAlone } from '../policy/decision.js'
 import { approvalRestriction, ask, type Policy } from '../policy/policy.js'
 import { feedbackBrief } from '../pr/status.js'
 import { heldGate } from '../review/held.js'
@@ -47,7 +48,7 @@ import {
   reviewBrief,
   roundBrief,
 } from './review.js'
-import { answeredPrompt, specBrief, specPrompt } from './spec-review.js'
+import { answeredPrompt, SETTLE, specBrief, specPrompt } from './spec-review.js'
 import { turnEntries, usedTokens } from './turn-usage.js'
 import { projectWorkFiles } from './work-files.js'
 
@@ -92,6 +93,8 @@ export function planPrompt(
   /** What the review before the approval asks for, when there is one. */
   review: readonly string[] = [],
   passed = false,
+  /** The person granted that nobody has to answer (#559). */
+  alone = false,
 ) {
   const spec = linkedSpec('.', slug)
   return [
@@ -100,7 +103,7 @@ export function planPrompt(
     `The plan already exists. Write only ${spec}. Run wl plan check ${slug}.`,
     'Only wl commands run in this step, so do not try the command of a criterion. wl check runs it once the change is built.',
     tracker
-      ? `Read ${join(dirname(spec), 'issue.md')}. If it has open questions or says that something is not decided, write that under the spec's Open questions, ask the person and end the turn. Otherwise ask only what blocks the plan, and put the reading you chose under Assumptions. Keep its acceptance criteria verbatim and use the recorded type and slug${issue ? ` and issue number ${issue}` : ''}.`
+      ? `Read ${join(dirname(spec), 'issue.md')}. ${alone ? `If it has an Open questions section, write them under the spec's Open questions, ask the person and end the turn. Ask nothing else, because nobody will answer. ${SETTLE}` : "If it has open questions or says that something is not decided, write that under the spec's Open questions, ask the person and end the turn. Otherwise ask only what blocks the plan, and put the reading you chose under Assumptions."} Keep its acceptance criteria verbatim and use the recorded type and slug${issue ? ` and issue number ${issue}` : ''}.`
       : `Idea: ${idea}`,
     ...(template
       ? [
@@ -224,9 +227,15 @@ export async function takeTurn(
             template !== undefined,
             run.partOf ? plannedLevel(store, root, run, parseSpec('')) : null,
             specGate?.gate
-              ? specPrompt(run.slug, standing, feedback && relative(work, feedback))
+              ? specPrompt(
+                  run.slug,
+                  standing,
+                  feedback && relative(work, feedback),
+                  decidesAlone(policy, context, io.env),
+                )
               : [],
             standing === 'passed',
+            decidesAlone(policy, context, io.env),
           ),
         ].join('\n')
       : [

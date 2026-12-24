@@ -26,7 +26,7 @@ const BEFORE =
   'Nothing of the change exists yet. After "checked by", a criterion names what will prove it, and the build writes a test with that name. So a test, a file or a function that the document plans and that is not there today is not a problem. The Checks section has the commands of the whole project, and names no single test.'
 /** The reviewer cannot see the conversation, and would take each answer in it for an invention. */
 const DECIDED =
-  'The person can have answered questions in a conversation that you do not see. What the document gives as their decision is decided.'
+  'The person can have answered questions in a conversation that you do not see. What the document gives as their decision is decided. A line that begins with "Decided without the person:" settles its question, because nobody was there to ask: it is a problem only when the choice contradicts what was asked or the code.'
 
 export const planReaderPrompt = (
   files: PlanFiles,

@@ -191,7 +191,12 @@ console.log('asked: ' + query)
     file,
     servers,
     start: (...args: string[]) => wl('discover', 'start', SLUG, QUESTION, ...args),
-    record: (...calls: Call[]) => session?.record(calls),
+    record(...calls: Call[]) {
+      // Only what comes after the start of the question counts, and both can fit in one millisecond.
+      const started = Date.now()
+      while (Date.now() === started);
+      session?.record(calls)
+    },
     async finish(...findings: string[]) {
       writeFileSync(file, brief(findings))
       return wl('discover', 'finish', SLUG)

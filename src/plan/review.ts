@@ -175,12 +175,19 @@ export function recordPlanRound(
   { root, store, run }: PlanContext,
   record: ReviewSession,
   { text, hash }: { text: string; hash: string },
+  /** The plan settles the questions itself, so none of them is written for the person (#559). */
+  alone = false,
 ): { round: PlanRound; asked: string[] } {
-  const round = planRoundOf(run.planReviews, record.angles ?? [], {
-    ...{ review: record.id, hash, commit: record.head },
-    ...(record.skipped ? { skipped: record.skipped } : {}),
-  })
-  const questions = round.passed ? [] : asksOf(round)
+  const round = planRoundOf(
+    run.planReviews,
+    record.angles ?? [],
+    {
+      ...{ review: record.id, hash, commit: record.head },
+      ...(record.skipped ? { skipped: record.skipped } : {}),
+    },
+    alone,
+  )
+  const questions = round.passed || alone ? [] : asksOf(round)
   const written = withQuestions(text, questions)
   const path = planFile(root, run)
   // Somebody can have changed the text while it was read, and their words are not lost for ours.
@@ -195,6 +202,7 @@ export function recordPlanRound(
 export type PlanRunner = Pick<AngleRun, 'io' | 'plan'> &
   Partial<Pick<AngleRun, 'mayStart' | 'ended'>> & {
     unattended?: boolean
+    alone?: boolean
     starting?(record: ReviewSession, missing: string[]): void
   }
 
@@ -202,7 +210,7 @@ export type PlanRunner = Pick<AngleRun, 'io' | 'plan'> &
 export async function reviewPlanRound(
   context: PlanContext,
   checked: { text: string; hash: string },
-  { starting, unattended = false, ...given }: PlanRunner,
+  { starting, unattended = false, alone = false, ...given }: PlanRunner,
 ) {
   const { root, store } = context
   const opened = await openPlanRound(context, given.plan, checked, unattended)
@@ -214,7 +222,7 @@ export async function reviewPlanRound(
     )
   const record = await runAngles({ root, store, ...given }, opened.id)
   const done = (record.angles ?? []).every(answered)
-  return { record, ...(done ? recordPlanRound(context, record, checked) : {}) }
+  return { record, ...(done ? recordPlanRound(context, record, checked, alone) : {}) }
 }
 
 /** What to do after a review, for who is in front of it. */
