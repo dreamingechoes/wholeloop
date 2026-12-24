@@ -29,6 +29,21 @@ const onlyWl = (log: string) => {
 }
 const grant = (until: string) => ['policy', 'grant', '--until', until, '--hours', '0.1']
 
+it('keeps a plan that tried the expression of a criterion on a line of text', async () => {
+  const f = await fixture()
+  await f.invoke(grant('planned'))
+  const tried = `printf 'a  b' | sed -n 's/  */ /p'`
+  const { result } = await f.invoke(idea, looks(tried))
+  expect(result.stop, JSON.stringify(result.stop)).toMatchObject({ reason: 'person', step: 'plan' })
+  expect(result.turns).toMatchObject([
+    { step: 'plan', recorded: ['plan.checked'], looks: { count: 1 } },
+  ])
+  expect(result.turns[0]).not.toHaveProperty('refused')
+  // The client still refuses it, and the instructions say who runs the criteria.
+  onlyWl(f.log)
+  expect(turnsIn(f.log)[0]?.prompt).toContain('do not try the command of a criterion')
+})
+
 it('goes on to the end of its step in the same turn, for a plan and for a build', async () => {
   const f = await fixture()
   await f.invoke(grant('built'))
@@ -115,19 +130,22 @@ it('ends a turn at its fifth look, and explains the rule once', async () => {
   expect(readFileSync(f.log, 'utf8')).not.toContain(CONTINUED)
 })
 
-it('explains the rule once to a model that ends its turn at a look', async () => {
-  const f = await fixture()
-  await f.invoke(grant('planned'))
-  const { result } = await f.invoke(idea, { ...looks('ls -la'), WL_TEST_RUN_MODE: 'idle' })
-  expect(result.turns).toMatchObject([
-    { refused: true, denied: 'ls -la' },
-    { corrected: true, looks: { count: 1 } },
-  ])
-  expect(result.stop).toMatchObject({
-    reason: 'person',
-    message: 'The plan turn ended without the required recorded progress.',
-  })
-})
+it.each(['ls -la', `printf 'a  b' | tr -s ' '`])(
+  'explains the rule once to a model that ends its turn at %s',
+  async (look) => {
+    const f = await fixture()
+    await f.invoke(grant('planned'))
+    const { result } = await f.invoke(idea, { ...looks(look), WL_TEST_RUN_MODE: 'idle' })
+    expect(result.turns).toMatchObject([
+      { refused: true, denied: look },
+      { corrected: true, looks: { count: 1 } },
+    ])
+    expect(result.stop).toMatchObject({
+      reason: 'person',
+      message: 'The plan turn ended without the required recorded progress.',
+    })
+  },
+)
 
 it('follows the same rules in a client that names its refusals at the end', async () => {
   const f = await fixture()

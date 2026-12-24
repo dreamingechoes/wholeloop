@@ -1,4 +1,5 @@
 // The adapters share JSON-line framing, while each interprets its own native events.
+import { existsSync } from 'node:fs'
 import { basename, isAbsolute, normalize, relative, sep } from 'node:path'
 import type { HeadlessTraceContext } from '../src/install/adapter.js'
 
@@ -69,7 +70,16 @@ export function fileCommands(tool: string, input: unknown, context?: HeadlessTra
 
 /** Shell traces still name the command; their absolute path arguments use the same display. */
 export function refusedCommand(command: string, context?: HeadlessTraceContext): string {
-  return command.replace(/(?<![\w:/])\/[^\s"'`;&|<>]+/g, (path) => tracePath(path, context))
+  // A substitution has slashes of its own. Only what starts at a real folder is a path in there.
+  const expressions = [...command.matchAll(/(['"])[\d$,]*s([^\w\s\\'"]).*?\1/gs)].map(
+    ({ index, 0: text }) => ({ from: index, to: index + text.length }),
+  )
+  return command.replace(/(?<![\w:/])\/[^\s"'`;&|<>]+/g, (path, at: number) =>
+    expressions.some(({ from, to }) => at > from && at < to) &&
+    !existsSync(`/${path.split('/')[1]}`)
+      ? path
+      : tracePath(path, context),
+  )
 }
 
 export function* records(output: string) {
