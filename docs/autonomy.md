@@ -75,7 +75,7 @@ happens next depends on what was refused:
 
 | Refused | What the run does |
 | --- | --- |
-| A look at the repository: `ls`, `find`, `tree`, `pwd`, `cat`, `head`, `tail`, `wc`, `grep`, `rg`, `echo`, or `git` with `status`, `log`, `diff`, `show`, `ls-files`, `ls-tree`, `rev-parse`, `blame`, `grep` or `branch --show-current`, or `command -v`, `which` or `type` with a name. Alone, chained with each other or chained with `wl` | The turn goes on, and the model reads the files with its own tools |
+| A look at the repository: `ls`, `find`, `tree`, `pwd`, `cat`, `head`, `tail`, `wc`, `grep`, `rg`, `echo`, or `git` with `status`, `log`, `diff`, `show`, `ls-files`, `ls-tree`, `rev-parse`, `blame`, `grep` or `branch --show-current`, or `command -v`, `which` or `type` with a name. Also a filter that only prints: `printf`, `cut`, `tr`, `jq`, `sort`, `uniq`, and the plain forms of `sed` and `awk`. Alone, chained with each other or chained with `wl` | The turn goes on, and the model reads the files with its own tools |
 | A project check: the exact text of a check that `wl check` runs, or of a command that a criterion of the approved spec names. Alone, or chained with looks and with `wl`, as in `npm test 2>&1 \| tail -20` | The turn goes on, and the model runs `wl check` |
 | A start of the app: the exact text of the `app-start` setting, with values for environment variables before it or without them, as in `PORT=3117 npm start`. Alone, or chained as a check can be | The turn goes on. `wl check` starts the app for the criteria that need it |
 | A commit of its own: `git add` or `git commit`, also with a message of several lines. Alone, or chained with each other and with the ones above | The turn goes on. Only `wl` commits, with what passed the checks |

@@ -21,6 +21,14 @@ const LOOKS = [
   /^tree(?=\s|$)(?!.*\s-\w*o)/,
   /^rg(?=\s|$)(?!.*\s--(?:pre|hostname-bin)\b)/,
   /^(?:ls|pwd|cat|head|tail|wc|grep|echo)(?=\s|$)/,
+  // Models try the expression of a criterion on a line of text. These can only print what they get.
+  /^(?:printf|cut|tr|jq)(?=\s|$)/,
+  /^sort(?=\s|$)(?!.*\s["']?-(?:\w*o|-o|-co))/,
+  // A second name is the file that it writes.
+  /^uniq(?:\s+-\S+)*(?:\s+[^\s-]\S*)?$/,
+  // sed and awk have a language that can write and run, so only its plainest forms are here.
+  /^sed(?:\s+-[nErsz]+)*(?:\s+-e)?\s+(['"])(?:[\d$]+(?:,[\d$]+)?)?(?:[pdq]|s(.)(?:\\.|(?!\2).)*\2(?:\\.|(?!\2).)*\2[gpiI\d]*)\1(?:\s+[^\s-]\S*)*$/,
+  /^awk(?:\s+-F\s*(?:'[^']*'|"[^"]*"|\S+))?\s+'(?!.*(?:system|getline))[^'_]*'(?:\s+[^\s-]\S*)*$/,
   // They say where a program is, without running it.
   /^(?:command\s+-v|which|type)\s+\S/,
 ]
@@ -83,7 +91,8 @@ function callsIn(command: string): string[] | null {
   const plain = command
     .replace(QUOTED, (text) => {
       if (text === '\\\n') return ' '
-      if (text.startsWith("'")) return text.replace(/[;|&<>\n`$]/g, '_')
+      // awk names its fields with a dollar, which has to be told from what separates its commands.
+      if (text.startsWith("'")) return text.replace(/[;|&<>\n`]/g, '_').replace(/\$/g, 'S')
       return text.replace(/\\[\s\S]/g, '__').replace(/[;|&<>\n]/g, '_')
     })
     .replace(DISCARDED, '')

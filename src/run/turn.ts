@@ -98,6 +98,7 @@ export function planPrompt(
     adapter.invoke('wl-plan', slug),
     CHECKOUT,
     `The plan already exists. Write only ${spec}. Run wl plan check ${slug}.`,
+    'Only wl commands run in this step, so do not try the command of a criterion. wl check runs it once the change is built.',
     tracker
       ? `Read ${join(dirname(spec), 'issue.md')}. If it has open questions or says that something is not decided, write that under the spec's Open questions, ask the person and end the turn. Otherwise ask only what blocks the plan, and put the reading you chose under Assumptions. Keep its acceptance criteria verbatim and use the recorded type and slug${issue ? ` and issue number ${issue}` : ''}.`
       : `Idea: ${idea}`,

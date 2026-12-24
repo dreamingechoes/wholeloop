@@ -1,6 +1,8 @@
 // A refused look around costs one corrected turn. Anything else stops the run for the person.
+
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
+import { refusedCommand } from '../../adapters/headless.js'
 import { configureFactory, QUEUE } from '../../measure/smoke/factory.js'
 import { reportLines } from '../../src/run/command.js'
 import { correctable, harmless, strayRead } from '../../src/run/correction.js'
@@ -44,6 +46,15 @@ it.each([
   'wl check --for tidy-titles | tail -5',
   'ls -a . .wholeloop; git log --oneline | head -5; git ls-files | head -100; command -v wl',
   'which node npm; type wl 2>/dev/null',
+  // An expression of a criterion, tried on a line of text.
+  `printf '%s' '[{"id":"b","url":"https://example.com/one"}]' | sed -n 's/.*"id":"\\([^"]*\\)","url":"https:\\/\\/example\\.com\\/one".*/\\1/p'`,
+  `printf '%s' '{"id":"abc"}' | grep -o '"id":"[^"]*"' | cut -d '"' -f 4`,
+  `printf 'a,b\\n' | tr ',' '\\n' | sort -u | uniq -c`,
+  `echo '{"id":1}' | jq -r '.[] | select(.id > 0)'`,
+  "awk -F, '{print $2}' list.csv | head -3",
+  "awk 'NR==2 {print $1}'",
+  "sed -n '1,20p' titles.js",
+  "sed -E 's|https?://||g' links.txt",
 ])('lets a turn go on after %s', (command) => {
   expect(harmless(command)).toBe('look')
 })
@@ -74,6 +85,29 @@ it.each([
   'rg --pre ./run.sh title',
   'lsof',
   'sed -i s/a/b/ titles.js',
+  "sed -i '' 's/a/b/' titles.js",
+  "sed 's/a/b/' titles.js -i",
+  "sed -n 's/a/b/w out.txt' titles.js",
+  "sed 's/a/b/;w out.txt' titles.js",
+  "sed 's/a/npm test/e' titles.js",
+  "sed '1e npm test' titles.js",
+  'sed -f edit.sed titles.js',
+  `awk '{print > "out.txt"}' titles.js`,
+  `awk 'BEGIN {system("npm test")}'`,
+  `awk '{print | "npm test"}'`,
+  `awk '{"npm test" | getline line}'`,
+  'awk -f edit.awk titles.js',
+  'sort -o titles.js titles.js',
+  'sort -uo titles.js titles.js',
+  'sort --output=titles.js titles.js',
+  'sort "-o" titles.js titles.js',
+  'sort --comp=./run.sh titles.js',
+  'uniq titles.js out.txt',
+  'printf x > out.txt',
+  'printf x | tee out.txt',
+  'printf x | sh',
+  'printf x | xargs npm test',
+  'printf "$(npm test)"',
   'wl status; git status; npm test',
   'git diff > changes.patch',
   'git diff --output=changes.patch',
@@ -437,3 +471,14 @@ it('repeats a recorded answer when the watch resumes the run', async () => {
   expect(corrected?.prompt.startsWith(`${words}\n\n`)).toBe(true)
   expect(corrected?.config).toBe(refused?.config)
 }, 30_000)
+
+it.each([
+  // The end of an expression is not a path, and shortening it would change the expression.
+  [`printf 'a  b' | sed -n 's/  */ /p'`, `printf 'a  b' | sed -n 's/  */ /p'`],
+  [`sed "s|a| /b|" /project/titles.js`, `sed "s|a| /b|" titles.js`],
+  // A real folder is still shortened inside one, so that no record names it.
+  [`sed 's| /etc/hosts||' titles.js`, `sed 's| ../etc/hosts||' titles.js`],
+  [`cat /project/src/list.js`, 'cat src/list.js'],
+])('shows %s with the paths of the step', (command, shown) => {
+  expect(refusedCommand(command, { cwd: '/project', roots: [] })).toBe(shown)
+})
