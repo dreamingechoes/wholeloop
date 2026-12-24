@@ -118,5 +118,19 @@ When the checks pass, describe in a few lines:
 - anything you noticed but left alone because the spec did not ask for it.
 
 The `--why` paragraph at commit says why the change was made and what you rejected, not what the
-diff already shows. Pass it as plain paragraphs without line breaks: `wl` wraps the commit itself,
-and the pull request shows it as written.
+diff already shows. Pass it as plain paragraphs without line breaks: `wl` wraps the commit itself.
+
+## The summary for the reviewer
+
+The pull request begins with `summary.md`, next to the spec. Keep its headings, and write it for
+somebody who has not read the spec:
+
+- Begin with what was wrong or missing, and for whom, in one to three short sentences.
+- **What changes**: one bullet for each change that somebody notices.
+- **How to try it**: numbered steps by hand, from starting the project to what they should see. Use
+  only commands that the repository has. When nobody can try it by hand, say so and name the command
+  that proves it.
+- **Alternatives rejected**: one bullet for each, with why it lost. Remove it without any.
+
+Put names of code in backticks and the important words in bold. `wl` adds the files, the criteria,
+the checks and the review from its records, so do not repeat them.

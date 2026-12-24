@@ -13,6 +13,7 @@ export const WL_FILES = new Set([
   'template.md',
   'initiative.md',
   'change.diff',
+  'summary.md',
 ])
 
 /** At most this many earlier runs are listed, so the plan start stays short. */

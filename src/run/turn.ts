@@ -13,11 +13,12 @@ import { SKILLS, skillReadDirs, skillTraceRoots } from '../install/skills.js'
 import { type Difficulty, difficultyText } from '../plan/difficulty.js'
 import { parseSpec } from '../plan/spec.js'
 import { standingOf } from '../plan/standing.js'
-import { linkedSpec, specPath } from '../plan/workspace.js'
+import { linkedSpec, specPath, workFolder } from '../plan/workspace.js'
 import { angleReview } from '../policy/angle-review.js'
 import { decidesAlone } from '../policy/decision.js'
 import { approvalRestriction, ask, type Policy } from '../policy/policy.js'
 import { feedbackBrief } from '../pr/status.js'
+import { openSummary, SUMMARY, summaryPath, summaryPrompt } from '../pr/summary.js'
 import { heldGate } from '../review/held.js'
 import { standingNow } from '../review/round.js'
 import { runTurn } from '../shared/headless.js'
@@ -197,6 +198,7 @@ export async function takeTurn(
     }
     writeFileSync(path, brief)
   }
+  const summary = summaryPath(root, work, run.slug)
   const handover = earlier === undefined ? undefined : join(dirname(spec), EARLIER_BUILD)
   const covered =
     run.approvals === 'spec-and-result' &&
@@ -274,6 +276,7 @@ export async function takeTurn(
           ...(run.phase === 'building' && run.review?.findings.length
             ? [`Address the recorded review finding: ${run.review.findings.join('\n')}`]
             : []),
+          ...(gate && held !== 'passed' ? [] : [summaryPrompt(relative(work, summary))]),
           resultByPolicy
             ? `Use --by policy for result approval against the recorded review: wl build commit ${run.slug} --message "<subject>" --why "<why>" --by policy.`
             : // The review that the policy counts is still to come, and nobody has to be asked.
@@ -286,9 +289,11 @@ export async function takeTurn(
     : step === 'plan' && (!reply || reply.question)
       ? [spec]
       : step === 'build'
-        ? policy.paths.flatMap((path) =>
-            path === '.' ? [join(work, '**')] : [join(work, path), join(work, path, '**')],
-          )
+        ? policy.paths
+            .flatMap((path) =>
+              path === '.' ? [join(work, '**')] : [join(work, path), join(work, path, '**')],
+            )
+            .concat(policy.paths.includes('.') ? [] : [summary])
         : []
   const project = projectCommands(work, step === 'build' && !review ? spec : undefined)
   const env = withoutSessions(io.env)
@@ -318,6 +323,7 @@ export async function takeTurn(
       ? []
       : [
           spec,
+          ...(step === 'build' ? [summary] : []),
           ...(tracker ? [tracker] : []),
           ...(template ? [template] : []),
           ...(feedback ? [feedback] : []),
@@ -326,6 +332,7 @@ export async function takeTurn(
     readDirs: skillReadDirs(adapter, clientContext),
     cwd: work,
   })
+  if (step === 'build' && !review) openSummary(join(workFolder(root, run.slug), SUMMARY))
   const restore = projectWorkFiles(
     context,
     step === 'plan',

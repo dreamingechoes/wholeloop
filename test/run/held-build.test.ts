@@ -39,8 +39,11 @@ it('corrects what the review found, and commits only once it passed', async () =
   // Its review comes before the commit, so there is no other one after it.
   expect(result.review).toMatchObject({ reviews: 2, minimum: 10, passed: true, open: [] })
   const body = readFileSync(join(f.gh.bin, 'body.md'), 'utf8')
-  expect(body).toContain('| correctness | 10 | 10 | opencode fixture/reader | 5, 10 |')
-  expect(body).toContain('Refuted by the second reviewer')
+  expect(body).toContain('Passed in round 2, with a limit of 3 rounds.')
+  expect(body).toContain('| Angle | Needed | Round 1 | Round 2 |')
+  expect(body).toContain('| correctness | 10 | 5 | 10 |')
+  expect(body).toContain('- correctness: opencode fixture/reader')
+  expect(body).toContain('<summary>1 finding refuted by the second reviewer</summary>')
   expect(await f.text(['log', slug])).toContain('Review round 1 did not pass. correctness 5, tests')
 })
 

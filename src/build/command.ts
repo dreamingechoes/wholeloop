@@ -52,6 +52,7 @@ import {
   HEADLESS,
   type PolicyDecision,
 } from '../policy/policy.js'
+import { openSummary, readSummary, SUMMARY, summaryPath } from '../pr/summary.js'
 import { publishedReference } from '../publication/reference.js'
 import { prepareLaunch } from '../release/launch.js'
 import { roundsText, stopText } from '../review/gate.js'
@@ -88,7 +89,14 @@ import {
 import type { NewEvent } from '../state/events.js'
 import { checkedTree, type RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
-import { appendEvent, fullEvent, readRun, readRunFile, readUserConfig } from '../state/store.js'
+import {
+  appendEvent,
+  fullEvent,
+  readRun,
+  readRunFile,
+  readUserConfig,
+  writeRunFile,
+} from '../state/store.js'
 import { formatAttention } from './attention.js'
 import { keepsAttribution, withoutAttribution } from './attribution.js'
 import { checkBase, describeBaseline } from './baseline.js'
@@ -768,6 +776,9 @@ async function finish(args: string[], io: Io): Promise<number> {
   }
   const commitCommand = `wl build commit ${run.slug} --message "<subject>"`
   const reviewLine = `For an independent review first, the person can run ${review.command} in a new session; it reads ${workFile(root, run, 'change.diff', io)}.`
+  const summary = summaryPath(root, work, run.slug)
+  const unwritten = next !== null && 'problems' in readSummary(summary)
+  if (unwritten) openSummary(summary)
   const lines = [
     last
       ? `Last check (attempt ${last.attempt} of ${run.limit}): ${last.checks
@@ -789,6 +800,11 @@ async function finish(args: string[], io: Io): Promise<number> {
       : []),
     changes.stat || (committed ? 'The build commit changes nothing.' : 'No changes to commit.'),
     ...formatAttention(attention),
+    ...(unwritten
+      ? [
+          `Write ${workFile(root, run, SUMMARY, io)} for the reviewer before the commit. The ${hostFor(root, io.env, run.pr?.url).change} begins with it.`,
+        ]
+      : []),
     ...(launch
       ? [
           `Review the launch drafts in ${launch} before opening the ${hostFor(root, io.env, run.pr?.url).change}.`,
@@ -906,6 +922,7 @@ async function commit(args: string[], io: Io): Promise<number> {
       `wl check --for ${run.slug}`,
     )
   requireReviewed(context, tree, io.env)
+  const summary = summaryFor(context, io)
   const approval =
     io.env[HEADLESS] &&
     (run.approvals === 'spec-and-result' ||
@@ -948,7 +965,10 @@ async function commit(args: string[], io: Io): Promise<number> {
         EXIT.refused,
         'ask the person whether the build still needs a change.',
       )
-    return recordCommit(io, context, headCommit(work), why, values.json, true, rules, [], audit)
+    return recordCommit(io, context, headCommit(work), why, values.json, true, rules, [], {
+      ...audit,
+      summary,
+    })
   }
   const keeps = keepsAttribution(readConfig(work), readUserConfig(store))
   // What the commit keeps was not left out, so it is not reported either.
@@ -994,8 +1014,26 @@ async function commit(args: string[], io: Io): Promise<number> {
     false,
     rules,
     hooked.hooks,
-    audit,
+    { ...audit, summary },
     leftOut,
+  )
+}
+
+/**
+ * What the pull request begins with. A run waits for it, because nobody else will write it. A person
+ * can commit without one, and the pull request then shows the reason of the commit.
+ */
+function summaryFor({ root, work, run }: RunContext, io: Io): string | undefined {
+  const file = summaryPath(root, work, run.slug)
+  const read = readSummary(file)
+  if ('text' in read) return read.text
+  if (!io.env[HEADLESS]) return undefined
+  openSummary(file)
+  // Its own exit code keeps the turn going: the model can write it and commit again.
+  throw new CliError(
+    `The summary for the reviewer in ${workFile(root, run, SUMMARY, io)} is not ready: ${read.problems.join('; ')}.`,
+    EXIT.negative,
+    'write that file, change no other, and run the same commit again.',
   )
 }
 
@@ -1024,7 +1062,7 @@ function recordCommit(
   recovered: boolean,
   rules: RepositoryRule[],
   hooks: HookName[] = [],
-  audit: { policy?: PolicyDecision; heard?: 'yes' } = {},
+  { summary, ...audit }: { policy?: PolicyDecision; heard?: 'yes'; summary?: string } = {},
   leftOut: string[] = [],
 ): number {
   const { policy } = audit
@@ -1040,6 +1078,7 @@ function recordCommit(
       : {}),
   }
   const cost = buildCost(store, run, io.env, fullEvent(run.id, root, committed))
+  if (summary) writeRunFile(store, run.id, SUMMARY, summary)
   appendEvent(store, run.id, root, { ...committed, ...cost })
   if (json)
     printJson(io, 'wholeloop/build-commit@1', {

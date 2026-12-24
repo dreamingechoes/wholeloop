@@ -20,6 +20,7 @@ import type { RunContext } from '../build/context.js'
 import { WL_FILES } from '../plan/kept.js'
 import { linkedSpec, shownPath, specPath, WORK_DIR, workFolder } from '../plan/workspace.js'
 import { ask } from '../policy/policy.js'
+import { SUMMARY } from '../pr/summary.js'
 import { EARLIER_BUILD } from './earlier-build.js'
 
 function copy(source: string, destination: string) {
@@ -30,8 +31,9 @@ function copy(source: string, destination: string) {
 }
 
 /** Texts that belong to the plan or the turn, and are never the script of a check. */
+// The summary goes both ways like a script, because the build writes it in one turn or in several.
 const TEXTS = new Set([
-  ...WL_FILES,
+  ...[...WL_FILES].filter((name) => name !== SUMMARY),
   'feedback.md',
   'brief.md',
   'problem.md',

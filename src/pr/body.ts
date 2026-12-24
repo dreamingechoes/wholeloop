@@ -16,6 +16,7 @@ import { movedLine } from '../run/escalation.js'
 import { unwrap } from '../shared/text.js'
 import type { RehearsalResult } from '../state/events.js'
 import type { RunState } from '../state/project.js'
+import { parseSummary, TRY } from './summary.js'
 
 export interface PullRequest {
   spec: Spec
@@ -34,6 +35,8 @@ export interface PullRequest {
   followUps?: Commit[]
   beforeChange?: RehearsalResult[]
   launch?: ReleaseLaunch | null
+  /** What the build wrote for the reviewer (#562). Without it, the reason of the commit is shown. */
+  summary?: string | null
 }
 
 const STATUS: Record<string, string> = {
@@ -192,6 +195,34 @@ export function withoutTaskBoxes(text: string): string {
 /** The spec's own section, as the agent wrote it when the work changed the issue's terms (#53). */
 export const DIFFERENCES = 'Differences from the issue'
 
+/** Beside "What changes", the list of files needs a name that says what it is. */
+export const FILES = 'Changed files'
+
+function summaryLines(written: string): string[] {
+  const { lead, sections } = parseSummary(withoutTaskBoxes(written))
+  return [
+    lead,
+    '',
+    ...sections.flatMap(({ title, text }) =>
+      text
+        ? [
+            `## ${title}`,
+            // Nothing here was run, and the criteria below say what was.
+            ...(title === TRY ? ['Steps for the reviewer. `wl` did not run them.', ''] : []),
+            text,
+            '',
+          ]
+        : [],
+    ),
+  ]
+}
+
+/** In sight, because it tells the reviewer that nobody may have looked before them. */
+function decidedLine(decisions: NonNullable<RunState['policyDecisions']>): string[] {
+  const alone = decisions.filter(({ replaced }) => !replaced).map(({ point }) => point)
+  return alone.length ? [`Decided by a policy, and not by a person: ${alone.join(', ')}.`] : []
+}
+
 export function pullRequestBody({
   spec,
   specText,
@@ -205,18 +236,18 @@ export function pullRequestBody({
   beforeChange,
   launch,
   trackerReference,
+  summary,
 }: PullRequest): string {
   const checks = run.lastCheck?.checks ?? []
   const chosen = decidedAlone(spec)
   const differences = spec.sections.get(DIFFERENCES)?.trim()
+  const tracked = trackerReference ?? (run.tracker?.url ? `Refs ${run.tracker.url}` : undefined)
+  const closes = !run.tracker && run.issue ? `Closes #${run.issue}` : tracked
+  const reason = run.why ? unwrap(run.why) : (spec.sections.get('Goal') ?? '')
   return [
-    run.why ? unwrap(run.why) : (spec.sections.get('Goal') ?? ''),
-    '',
-    ...(!run.tracker && run.issue
-      ? [`Closes #${run.issue}`, '']
-      : !run.tracker && trackerReference
-        ? [trackerReference, '']
-        : []),
+    ...(summary
+      ? [...(closes ? [closes, ''] : []), ...summaryLines(summary)]
+      : [reason, '', ...(!run.tracker && closes ? [closes, ''] : [])]),
     // Right after the issue link, so a reviewer who knows the issue sees first where it differs.
     ...(differences ? [`## ${DIFFERENCES}`, differences, ''] : []),
     ...(chosen.length
@@ -227,7 +258,9 @@ export function pullRequestBody({
           '',
         ]
       : []),
-    ...(files.length ? ['## Changes', ...files.map(describeFile), ''] : []),
+    ...(files.length
+      ? [summary ? `## ${FILES}` : '## Changes', ...files.map(describeFile), '']
+      : []),
     ...criteria(spec, run),
     ...(attention.length
       ? [
@@ -309,10 +342,16 @@ export function pullRequestBody({
     ...(run.policyDecisions?.length
       ? [
           '## Policy decisions',
+          ...decidedLine(run.policyDecisions),
+          '',
+          '<details><summary>What each decision was based on</summary>',
+          '',
           ...run.policyDecisions.map(
             (record) =>
               `- ${decisionLine(record)}${record.replaced ? ` Replaced by the person: ${record.replaced}` : ''}`,
           ),
+          '',
+          '</details>',
         ]
       : [
           `**Approvals:** ${APPROVALS[run.approvals ?? 'spec-and-result'] ?? APPROVALS['spec-and-result']}`,
@@ -328,8 +367,6 @@ export function pullRequestBody({
     ...(run.maintenance
       ? [`Proposed by the maintenance routine ${run.maintenance.routine}.`, '']
       : []),
-    ...(run.tracker && (trackerReference || run.tracker.url)
-      ? [trackerReference ?? `Refs ${run.tracker.url}`, '']
-      : []),
+    ...(run.tracker && tracked && !summary ? [tracked, ''] : []),
   ].join('\n')
 }

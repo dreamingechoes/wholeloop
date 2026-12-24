@@ -56,7 +56,7 @@ or ask. Never work around `wl` with `git`, and never edit its store or its confi
    to step 4: any edit after a check needs a new check.
 
 6. When finish says to commit now or the person approves, read `wl rules --step commit --for <slug>`.
-   Follow its `Rules:` sources and write why the change was made and what you rejected:
+   Write the `summary.md` that finish named for the reviewer, as the guide describes. Follow the `Rules:` sources and write why the change was made and what you rejected:
 
    `wl build commit <slug> --message "<type>(<scope>): <description>" --why "<paragraph>"`
 

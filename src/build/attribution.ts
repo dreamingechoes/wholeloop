@@ -6,7 +6,8 @@ import { type Config, SETTINGS } from '../check/config.js'
 const CO_AUTHOR = /^\s*co-authored-by:\s*(\S.*?)\s*$/i
 // A reason wrapped by its author can have these words at the start of a line in the middle of a
 // sentence, so they only count as a signature in a paragraph of their own.
-const GENERATED = /^\s*(?:\p{Extended_Pictographic}[\p{M}\p{Cf}]*\s*)?Generated (?:with|by)\b/u
+export const GENERATED =
+  /^\s*(?:\p{Extended_Pictographic}[\p{M}\p{Cf}]*\s*)?Generated (?:with|by)\b/u
 
 export interface Reason {
   /** The reason without what only attributes the work. */

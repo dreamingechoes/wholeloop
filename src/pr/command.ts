@@ -58,6 +58,7 @@ import { templateFor, templateProblemLine } from '../templates/choice.js'
 import { observeBeforeChange } from './before-change.js'
 import { pullRequestBody } from './body.js'
 import { printPrStatus } from './status.js'
+import { SUMMARY } from './summary.js'
 import { fillTemplate, noteSection, preserveTemplateEdits, type SectionNote } from './template.js'
 
 const USAGE =
@@ -118,6 +119,7 @@ function buildBody(
       (run.partOf ? publishedReference(run, listRuns(store, { repo: root })) : undefined),
     beforeChange,
     launch,
+    summary: readRunFile(store, run.id, SUMMARY),
     files,
     others: otherCommits(root, build, head),
     attention: attentionBetween(root, { from, to: head, files }, specText),
