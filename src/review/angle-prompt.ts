@@ -104,8 +104,9 @@ export const refuterPrompt = (
     '# How to answer',
     LIMITS,
     'Give each finding one verdict:',
-    `- refuted: the code shows that it ${open.some(({ carried }) => carried) ? 'does not happen or no longer does' : 'does not happen'}, that the description asks for it, or that the change did not cause it. The note names the place that shows it.`,
-    '- confirmed: you followed it in the code and it happens.',
+    `- refuted: the code shows that it ${open.some(({ carried }) => carried) ? 'does not happen or no longer does' : 'does not happen'}, that the description asks for exactly that, or that the change did not cause it. The note names the place that shows it.`,
+    // Being asked for excuses the change, and not what it leaves false in another place.
+    '- confirmed: you followed it in the code and it happens. That includes a document, another caller or a test that the change leaves false or broken, even when the description asks for the change itself.',
     '- unsure: you cannot tell from the code. The finding then stays.',
     `wl review verdict ${id} <number> <refuted|confirmed|unsure> --note "<one sentence, ${NOTE}>"`,
     'Do not add findings of your own. End the turn once each finding has its verdict.',
