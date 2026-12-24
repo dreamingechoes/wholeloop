@@ -49,10 +49,10 @@ export const FOUND = {
 }
 export interface Told {
   findings?: Partial<typeof FOUND & { because: string }>[]
-  rounds?: Partial<typeof FOUND & { asks: string }>[][]
+  rounds?: Partial<typeof FOUND & { asks: string; because: string }>[][]
   verdicts?: Record<string, string[]>
-  /** The same verdict for every finding, one for each time that it is asked. */
-  verdictRounds?: string[][]
+  /** One for each time that it is asked: the same for every finding, or one by its number. */
+  verdictRounds?: (string[] | Record<string, string[]>)[]
   calls?: string[][]
   silent?: number
   hangs?: number

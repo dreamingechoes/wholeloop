@@ -1,5 +1,6 @@
 // What each reviewer of a plan is told (#527). It has one question, and it never writes the plan: a
 // reviewer that proposes the text would stop looking for what is wrong with it.
+import { causeText, smallLines, WHOLE } from '../review/angle-prompt.js'
 import { type AngleReview, unanswered } from '../review/score.js'
 
 export interface PlanFiles {
@@ -31,7 +32,17 @@ const DECIDED =
 export const planReaderPrompt = (
   files: PlanFiles,
   { name, question }: { name: string; question: string },
-  { again, correction }: { again: boolean; correction?: AngleReview['findings'] },
+  {
+    again,
+    correction,
+    small = [],
+    bounded = false,
+  }: {
+    again: boolean
+    correction?: AngleReview['findings']
+    small?: NonNullable<AngleReview['small']>
+    bounded?: boolean
+  },
 ) =>
   [
     `Review the plan of one change before anybody builds it, only for this: ${name}. You did not write it. Other reviewers look at everything else, so leave it to them.`,
@@ -44,7 +55,7 @@ export const planReaderPrompt = (
       ? [
           `This question was already answered for an earlier version of the document. ${files.since} has only what is different since then. Look for problems that it brings, and use the rest to understand it.`,
         ]
-      : []),
+      : [WHOLE]),
     ...files.rules,
     ...(again ? [AGAIN] : []),
     '',
@@ -59,6 +70,7 @@ export const planReaderPrompt = (
           '',
         ]
       : []),
+    ...smallLines(small, ({ line }) => `line ${line}`),
     '# How to answer',
     LIMITS,
     `Record each problem with its line in ${files.spec}, a level and one sentence that says what is wrong and what it causes. When the code shows it, the sentence names the file and the line:`,
@@ -66,6 +78,11 @@ export const planReaderPrompt = (
     '- serious: whoever builds exactly this makes something wrong, or cannot build it.',
     '- important: it should be corrected before anybody builds it.',
     '- minor: everything else.',
+    ...(bounded
+      ? [
+          `When the line is not in ${files.since}, add --because "<how the correction causes it>". Without it, it was already there and holds nothing back.`,
+        ]
+      : []),
     'When only the person can settle it, because what was asked does not say it and the code cannot, add --asks "<the question for them, in one sentence>". A mistake that the author can correct needs no question.',
     'Record only what you checked. Another reviewer will try to refute it. No findings is a good answer when the document is right.',
     `Then always finish, also with no findings: wl review finish ${files.id}`,
@@ -89,8 +106,8 @@ export function planRefuterPrompt(
     '',
     '# Findings',
     ...open.map(
-      ({ number, line, level, note, asks, carried }) =>
-        `${number}. Line ${line}, ${level}: ${note}${asks ? ` It asks the person: ${asks}` : ''}${carried ? ' It was found before the last correction, so its line may have moved.' : ''}`,
+      ({ number, line, level, note, asks, because, carried }) =>
+        `${number}. Line ${line}, ${level}: ${note}${asks ? ` It asks the person: ${asks}` : ''}${carried ? ' It was found before the last correction, so its line may have moved.' : ''}${because ? causeText(because, files.since) : ''}`,
     ),
     '',
     '# How to answer',

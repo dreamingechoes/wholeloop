@@ -1,17 +1,21 @@
 // The commit that a review from several angles reads, and a checkout of it that nobody else uses. The
 // person can go on working, and a change in that checkout can only come from a reviewer.
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { openWorktree } from '../build/worktree.js'
 import { checkoutPath, WORK_DIR, worktreePath } from '../plan/workspace.js'
 import { git } from '../shared/git.js'
 import { program } from '../shared/program.js'
 import type { ReviewSession } from '../state/reviews.js'
+import type { AngleReview } from './score.js'
 
 export const PREPARED = ['description.md', 'change.diff', 'commits.txt'] as const
-/** What is different since the last round, in the review of a build that had one. */
+/** What is different since the last round, in a review that had one. */
 export const SINCE = 'since.diff'
+/** An angle that waited has a file of its own, since more than one round changed what it reads. */
+export const sinceFile = ({ angle, waits }: Pick<AngleReview, 'angle' | 'waits'>) =>
+  waits ? `since-${angle}.diff` : SINCE
 /** What the review of a plan reads: what was asked, and the text itself (#527). */
 export const PLANNED = ['asked.md', 'spec.md'] as const
 
@@ -57,8 +61,8 @@ export function openCheckout(
   rmSync(work)
   const folder = join(work, basename(record.folder))
   mkdirSync(folder, { recursive: true })
-  for (const name of [...(record.plan ? PLANNED : PREPARED), SINCE])
-    if (name !== SINCE || existsSync(join(record.folder, name)))
-      copyFileSync(join(record.folder, name), join(folder, name))
+  const since = readdirSync(record.folder).filter((name) => /^since(-.+)?\.diff$/.test(name))
+  for (const name of [...(record.plan ? PLANNED : PREPARED), ...since])
+    copyFileSync(join(record.folder, name), join(folder, name))
   return { dir, folder: join(WORK_DIR, basename(record.folder)) }
 }

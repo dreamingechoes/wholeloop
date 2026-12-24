@@ -24,7 +24,8 @@ it('corrects what the review found, and commits only once it passed', async () =
     { round: 2, passed: true, findings: [], aside: [{ why: 'refuted', reason: 'It is gone.' }] },
   ])
   expect(rounds(f)[1]?.tree).toBe(stateOf(f, slug).committedTree)
-  expect(err).toContain(`${slug}, review from 2 angles, round 2 of 3.`)
+  expect(err).toContain(`${slug}, review from 1 angle, round 2 of 3.`)
+  expect(err).toContain('  tests  reads once the others are content')
   // The build goes on in the conversation it had, and is told what to correct.
   const [correction] = corrections(f)
   expect(correction).toMatchObject({ corrects: 1, resumed: true })

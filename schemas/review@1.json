@@ -170,6 +170,54 @@
               "look": {
                 "enum": ["changes", "answers", "kept"]
               },
+              "since": {
+                "type": "string"
+              },
+              "waits": {
+                "type": "object",
+                "properties": {
+                  "client": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": ["client", "model"],
+                "additionalProperties": false
+              },
+              "small": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "file": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "number"
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "level": {
+                      "enum": ["serious", "important", "minor"]
+                    },
+                    "late": {
+                      "const": true
+                    }
+                  },
+                  "required": ["file", "line", "note", "level"],
+                  "additionalProperties": false
+                }
+              },
               "read": {
                 "const": true
               },
@@ -197,6 +245,9 @@
                       "type": "string"
                     },
                     "apart": {
+                      "const": true
+                    },
+                    "late": {
                       "const": true
                     },
                     "verdict": {

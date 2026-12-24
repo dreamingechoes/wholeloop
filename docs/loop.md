@@ -787,7 +787,8 @@ Reviewing the plan of export-limits, round 1 of 2, minimum 10: 3 of 3 angles, wi
 ```
 
 - **The agent corrects what is right** and checks and reviews the text again, for at most `plan-rounds`. The first round reads
-  everything, and the next ones what changed since then.
+  everything, and the next ones what changed since then, with the [same rules as a build](#hold-a-build-back-until-its-review-is-good-enough)
+  for what comes late and for the angles that wait.
 - **A question is not a mistake.** When only you can decide something, `wl` writes the question under Open questions. The
   agent never answers it to raise the score. Your answer starts the review again, and the question takes no round.
 - **You still approve.** You see the spec with its scores. With a policy that covers the spec, one that passed is approved
@@ -1365,8 +1366,13 @@ Passed on the files that passed the checks.
 - **Each finding is corrected or answered.** The build changes the code, or says why it is right with
   `wl build answer <slug> <number> "<reason>"`. The second reviewer judges the answer, and never the build that wrote it.
 - **Every check runs again** after a correction, because it can break something else.
-- **The next round reads less.** An angle that found something reads its findings, the answers and what changed. One that
-  passed reads only what changed, and keeps its score when none of its files did.
+- **The first round reads everything.** Each reviewer is told that nobody reads the whole change again, and the build gets
+  all of it at once. Small findings come without a number, to be corrected with the rest.
+- **The next round looks at the correction.** An angle that found something reads its findings, the answers and what
+  changed. It counts what the correction brought, and anything serious. Something important in a part that it had already
+  read is recorded as found late and holds nothing back, unless it says how the correction causes it.
+- **A content angle waits.** One that reached its minimum with nothing to correct is not asked while another has something
+  open. Then it reads everything that changed since its own last reading, before the build passes.
 - **What comes later counts too.** A follow-up of the pull request needs its own review. Bringing the base in needs
   one only when it touches the files of the change.
 
@@ -1387,7 +1393,8 @@ it. The work stays where it is, and you choose:
 | Drop the work | `wl drop <slug> "<why>"` |
 
 Only you can accept. The pull request then shows what was open and your reason, and a later change needs its own review.
-It always shows the last scores, who reviewed, the rounds, and what was minor or refuted.
+It always shows the last scores, who reviewed, the rounds, what was refuted, and what is left: the small findings and the
+ones that came late, also about the plan. The late ones are for you to weigh, because no second reviewer checked them.
 
 An angle can have a minimum of its own, with `review.<angle>.minimum` or `minimum` in its file. When the repository and you
 both set one, the higher counts. A build keeps the minimum and the angles that it started with, so lowering them does not let

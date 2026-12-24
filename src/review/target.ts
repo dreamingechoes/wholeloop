@@ -155,6 +155,10 @@ export function lineInHunks(root: string, base: string, head: string, file: stri
     ...['--no-ext-diff', '--no-textconv', '--no-color', '--no-renames', '--unified=3'],
     ...[base, head, '--', file],
   ])
+  return inHunks(diff, line)
+}
+/** The same for the text of a diff of one file. */
+export function inHunks(diff: string, line: number) {
   const deleted = /^\+\+\+ \/dev\/null$/m.test(diff)
   return [...diff.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)].some((hunk) => {
     const [from, count] = deleted ? [hunk[1], hunk[2]] : [hunk[3], hunk[4]]

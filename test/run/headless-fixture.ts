@@ -64,8 +64,8 @@ import(require('node:url').pathToFileURL(${JSON.stringify(cli)}).href).catch(err
     return { code, result, err: io.stderr.join('\n') }
   }
   /** What a person reads, instead of the JSON. */
-  const text = async (args: string[]) => {
-    const io = memoryIo(root, environment())
+  const text = async (args: string[], extra: NodeJS.ProcessEnv = {}) => {
+    const io = memoryIo(root, environment(extra))
     await run(args, io)
     return io.stdout.join('\n')
   }

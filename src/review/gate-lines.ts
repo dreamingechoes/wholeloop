@@ -28,7 +28,7 @@ export function roundsTable(gate: ReviewGate): string[] {
       '',
       series.map(({ round }) => `round ${round}`),
     ),
-    ...last.scores.map(({ angle, minimum, kept }) =>
+    ...last.scores.map(({ angle, minimum, kept, waits }) =>
       row(
         angle,
         series.map(({ scores }) =>
@@ -36,10 +36,29 @@ export function roundsTable(gate: ReviewGate): string[] {
         ),
         [
           ...(minimum === gate.minimum ? [] : [`needs ${minimum}`]),
-          ...(kept ? ['not touched'] : []),
+          ...(waits ? ['waited'] : kept ? ['not touched'] : []),
         ].join(', '),
       ),
     ),
+  ]
+}
+
+type Aside = GateReview['aside'][number]
+const noteOf = (item: Aside) =>
+  `- ${place(item)}${item.angle ? ` (${item.angle})` : ''}: ${item.note}`
+
+/** What holds nothing back, for whoever corrects the rest and can take it along (#566). */
+export function asideLines(aside: readonly Aside[], only?: 'late'): string[] {
+  const small = only ? [] : aside.filter(({ why }) => why === 'minor')
+  const late = aside.filter((item) => item.late)
+  return [
+    ...(small.length ? ['Small, so they hold nothing back:', ...small.map(noteOf)] : []),
+    ...(late.length
+      ? [
+          'Found late, in a part that had been read. They hold nothing back, and nobody checked them:',
+          ...late.map(noteOf),
+        ]
+      : []),
   ]
 }
 
@@ -73,7 +92,7 @@ export function gateReport(slug: string, gate: ReviewGate, standing: Standing): 
   const minor = last?.aside.filter(({ why }) => why === 'minor').length ?? 0
   const refuted = last?.aside.filter(({ why }) => why === 'refuted').length ?? 0
   const aside = [
-    ...(minor ? [`${minor} minor`] : []),
+    ...(minor && standing === 'passed' ? [`${minor} minor`] : []),
     ...(refuted ? [`${refuted} refuted`] : []),
   ].join(', ')
   return [
@@ -82,6 +101,7 @@ export function gateReport(slug: string, gate: ReviewGate, standing: Standing): 
       : `The review of ${slug} needs ${gate.minimum} from every angle, set by ${FROM[gate.from]}.`,
     ...roundsTable(gate),
     ...openLines(last),
+    ...asideLines(last?.aside ?? [], standing === 'passed' ? 'late' : undefined),
     ...(aside ? [`Not counted: ${aside}. wl review show ${slug} lists them.`] : []),
     ...(standing === 'passed'
       ? [
@@ -95,13 +115,36 @@ export function gateReport(slug: string, gate: ReviewGate, standing: Standing): 
   ]
 }
 
+/** What came late stays for the person, who can weigh it when they read the change. */
+export function lateMarkdown(aside: readonly Aside[], of: string): string[] {
+  const late = aside.filter((item) => item.late)
+  if (!late.length) return []
+  return [
+    '',
+    `<details><summary>${late.length} ${late.length === 1 ? 'finding' : 'findings'} about ${of} that came late, for whoever reviews it</summary>`,
+    '',
+    'They are in a part that had already been read, so they held nothing back and no second reviewer checked them.',
+    '',
+    ...late.map(
+      (item) => `- \`${place(item)}\`${item.angle ? ` (${item.angle})` : ''}: ${item.note}`,
+    ),
+    '',
+    '</details>',
+  ]
+}
+
 /** The same for a pull request, where the reader has no record to look at. */
 export function gateMarkdown(gate: ReviewGate | undefined, tree: string | null): string[] {
   const last = gate?.reviews.at(-1)
   if (!gate || !last) return []
   const accepted = gate.accepted?.tree === tree ? gate.accepted : undefined
+  // A round of now has every small finding that is left. An earlier record says it over its rounds.
   const aside = gate.reviews
-    .flatMap((review) => review.aside)
+    .flatMap((review) =>
+      last.whole && review !== last
+        ? review.aside.filter(({ why }) => why === 'refuted')
+        : review.aside,
+    )
     .filter(
       (item, index, all) =>
         all.findIndex(
@@ -117,7 +160,12 @@ export function gateMarkdown(gate: ReviewGate | undefined, tree: string | null):
   const limit = Math.max(last.round, gate.rounds)
   const folded = (title: string, lines: string[]) =>
     lines.length ? ['', `<details><summary>${title}</summary>`, '', ...lines, '', '</details>'] : []
+  const inRound = (scores: GateReview['scores'], angle: string) => {
+    const own = scores.find((one) => one.angle === angle)
+    return `${shown(own?.score ?? null)}${own?.waits ? ' (waited)' : ''}`
+  }
   const minor = aside.filter(({ why }) => why === 'minor').map(said)
+  const late = aside.filter((item) => item.late)
   const refuted = aside
     .filter(({ why }) => why === 'refuted')
     .map((item) => `${said(item)}${item.reason ? ` Refuted: ${item.reason}` : ''}`)
@@ -132,7 +180,7 @@ export function gateMarkdown(gate: ReviewGate | undefined, tree: string | null):
           `| --- | --- | ${series.map(() => '---').join(' | ')} |`,
           ...last.scores.map(
             ({ angle, minimum }) =>
-              `| ${cell(angle)} | ${minimum} | ${series.map(({ scores }) => shown(scores.find((one) => one.angle === angle)?.score ?? null)).join(' | ')} |`,
+              `| ${cell(angle)} | ${minimum} | ${series.map(({ scores }) => inRound(scores, angle)).join(' | ')} |`,
           ),
         ]
       : ['No angle was needed for this change.']),
@@ -143,6 +191,7 @@ export function gateMarkdown(gate: ReviewGate | undefined, tree: string | null):
       `${findings(minor.length)} of little weight, left as they are`,
       minor.map((line) => `- ${line}`),
     ),
+    ...lateMarkdown(late, 'the change'),
     ...folded(
       `${findings(refuted.length)} refuted by the second reviewer`,
       refuted.map((line) => `- ${line}`),

@@ -427,9 +427,8 @@ if (step === 'angle') {
     const numbers = [...prompt.matchAll(/^(\d+)\. (?:\S+:|Line )\d+, /gm)].map((match) => match[1])
     for (const number of numbers) {
       // Each time it is asked, it can say something else of the same finding.
-      const [verdict, note] = plan.verdictRounds?.[
-        Math.min(earlier, plan.verdictRounds.length - 1)
-      ] ??
+      const now = plan.verdictRounds?.[Math.min(earlier, plan.verdictRounds.length - 1)]
+      const [verdict, note] = (Array.isArray(now) ? now : now?.[number]) ??
         plan.verdicts?.[number] ?? ['confirmed', 'It happens.']
       await wl('review', 'verdict', id, number, verdict, ...(note ? ['--note', note] : []))
     }

@@ -2,6 +2,7 @@
 
 import { widest } from '../review/angle-lines.js'
 import { lastSeries } from '../review/gate.js'
+import { asideLines } from '../review/gate-lines.js'
 import type { PlanReviews, PlanRound } from './review-gate.js'
 
 const shown = (score: number | null) => (score === null ? '–' : String(score))
@@ -27,15 +28,20 @@ export function reviewedLines({ gate, reviews }: PlanReviews): string[] {
   // Without a minimum each review stands by itself, although it also read the one before.
   const series = gate ? lastSeries(reviews) : [last]
   const width = widest(last.scores.map(({ angle }) => angle))
-  const aside = last.aside.length
+  // Whoever corrects the text can take the small ones along, so only then are they written out.
+  const correcting = Boolean(gate && !last.passed)
+  const aside = last.aside.filter(
+    ({ why, late }) => !late && !(correcting && why === 'minor'),
+  ).length
   return [
-    ...last.scores.map(({ angle, minimum }) => {
+    ...last.scores.map(({ angle, minimum, waits }) => {
       const scores = series.map(({ scores }) =>
         shown(scores.find((score) => score.angle === angle)?.score ?? null).padStart(2),
       )
       const note = [
         levels(last, angle),
         ...(gate && minimum !== undefined && minimum !== gate.minimum ? [`needs ${minimum}`] : []),
+        ...(waits ? ['waited'] : []),
       ]
         .filter(Boolean)
         .join('; ')
@@ -50,6 +56,7 @@ export function reviewedLines({ gate, reviews }: PlanReviews): string[] {
             ? 'Nothing serious or important was found.'
             : 'No angle was needed for this plan.',
         ]),
+    ...asideLines(last.aside, correcting ? undefined : 'late'),
     ...(aside
       ? [
           `Not counted: ${aside} that ${aside === 1 ? 'is' : 'are'} minor or refuted. wl review show ${last.review} lists ${aside === 1 ? 'it' : 'them'}.`,

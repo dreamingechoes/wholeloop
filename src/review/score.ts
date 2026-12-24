@@ -25,6 +25,10 @@ export const unanswered = ({ findings }: Pick<AngleReview, 'findings'>) =>
 export const answered = (angle: Pick<AngleReview, 'read' | 'findings'>) =>
   Boolean(angle.read) && !unanswered(angle).length
 
+/** The angles that were asked and did not answer. One that still waits for the others was not. */
+export const silentOf = (angles: readonly AngleReview[]) =>
+  angles.filter((angle) => !answered(angle) && !(angle.waits && !angle.turns.length))
+
 export const scoreOf = (angle: Pick<AngleReview, 'read' | 'findings'>): number | null =>
   answered(angle)
     ? Math.max(
@@ -35,6 +39,7 @@ export const scoreOf = (angle: Pick<AngleReview, 'read' | 'findings'>): number |
 
 export function resultOf(angles: readonly AngleReview[]): ReviewResult {
   const all = angles.flatMap(({ findings }) => findings)
+  const late = all.filter((finding) => finding.late).length
   const kept = angles
     .flatMap(({ angle, findings }) => standing(findings).map((finding) => ({ ...finding, angle })))
     .sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level))
@@ -45,7 +50,8 @@ export function resultOf(angles: readonly AngleReview[]): ReviewResult {
     leftOut: {
       minor: all.filter(({ level, apart }) => level === 'minor' && !apart).length,
       refuted: all.filter(({ verdict }) => verdict === 'refuted').length,
-      apart: all.filter(({ apart }) => apart).length,
+      apart: all.filter(({ apart, late }) => apart && !late).length,
+      ...(late ? { late } : {}),
     },
   }
 }

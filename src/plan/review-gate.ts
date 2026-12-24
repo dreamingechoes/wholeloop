@@ -68,8 +68,9 @@ export function planRoundOf(
     ...rest,
     ...at,
     ...(gate ? { passed } : {}),
-    scores: scores.map(({ angle, score, minimum, client, model }) => ({
+    scores: scores.map(({ angle, score, minimum, client, model, waits }) => ({
       ...{ angle, score, client, model },
+      ...(waits ? { waits } : {}),
       ...(gate ? { minimum } : {}),
     })),
     // A round that ends in a question waits for the person, who then changes what there is to review.

@@ -82,7 +82,8 @@ counts the scores and decides whether another round follows.
    is cut short, run it again: it goes on with what is missing.
 2. When findings are open, read the code of each one. Correct it, or, when the code is right, run
    `wl build answer <slug> <number> "<why the code is right>"`. A second reviewer judges the answer, so
-   give the place that proves it. Never weaken a test or hide the line to close a finding.
+   give the place that proves it. Never weaken a test or hide the line to close a finding. The ones without
+   a number hold nothing back: correct those that are right in the same change, while each stays small.
 3. After a change, run `wl check --for <slug>`. Then run the review again, also when you only answered.
 4. When it says that the person decides, show them the open findings and the choices it printed, and
    wait. Never choose for them.

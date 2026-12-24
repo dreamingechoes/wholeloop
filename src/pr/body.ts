@@ -11,7 +11,7 @@ import { type Spec, SUCCESS } from '../plan/spec.js'
 import { decidedAlone } from '../plan/tracker-questions.js'
 import { decisionLine } from '../policy/decision.js'
 import { launchLines, type ReleaseLaunch } from '../release/launch.js'
-import { gateMarkdown } from '../review/gate-lines.js'
+import { gateMarkdown, lateMarkdown } from '../review/gate-lines.js'
 import { movedLine } from '../run/escalation.js'
 import { unwrap } from '../shared/text.js'
 import type { RehearsalResult } from '../state/events.js'
@@ -285,6 +285,7 @@ export function pullRequestBody({
     attempts(run),
     '',
     ...gateMarkdown(run.gate, run.committedTree),
+    ...lateMarkdown(run.planReviews?.reviews.at(-1)?.aside ?? [], 'the plan'),
     ...(beforeChange?.length
       ? [
           '## Success',

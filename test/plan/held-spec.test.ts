@@ -1,62 +1,32 @@
 // A spec with a minimum goes round its review until it is good enough, before anybody approves it:
 // command by command, and in a run with nobody typing.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { approvalHash } from '../../src/plan/approval.js'
 import { initiativePath, specPath } from '../../src/plan/workspace.js'
 import { SPEC } from '../helpers/flow.js'
 import { WHOLE } from '../helpers/scopes.js'
-import { repeatFixture } from '../helpers/temp.js'
 import { asked, heard, told } from '../review/angles-fixture.js'
 import { fixture, idea } from '../run/headless-fixture.js'
-import { APPROVE, eventsOf, type Fixture, grant, only } from '../run/recovery-fixture.js'
+import { APPROVE, eventsOf, grant, only } from '../run/recovery-fixture.js'
+import {
+  approve,
+  corrections,
+  FOUND,
+  finds,
+  gated,
+  NO,
+  REVIEW,
+  rounds,
+  set,
+  slug,
+  started,
+  write,
+  YES,
+} from './held-fixture.js'
 
 const QUESTION = 'Should a tab count as a space?'
-const FOUND = {
-  ...{ level: 'serious', file: 'spec.md', line: 12 },
-  note: 'The goal says every space and the criterion only looks at two.',
-}
-const slug = 'collapse-title-spaces'
-const YES = ['confirmed', 'It says so.']
-const NO = ['refuted', 'The text says it now.']
-const folders = (f: Fixture) => [f.root, f.remote, f.store, dirname(f.log), f.gh.bin]
-const set = (f: Fixture, key: string, value: string) =>
-  f.invoke(['config', 'set', key, value, '--user'])
-const finds = (found: object, ...verdictRounds: string[][]) =>
-  told({ criteria: { rounds: [[found], []] }, 'criteria/refute': { verdictRounds } })
-
-/** A plan needs 10 from two angles before its approval. */
-const gated = repeatFixture(async () => {
-  const f = await fixture()
-  await set(f, 'plan-minimum', '10')
-  await set(f, 'plan-angles', 'criteria,scope')
-  await set(f, 'review-model', 'fixture/reader')
-  writeFileSync(f.log, '')
-  return f
-}, folders)
-
-const write = (f: Fixture, text = SPEC) => {
-  writeFileSync(specPath(f.root, slug), text.replace(/^slug: .*$/m, `slug: ${slug}`))
-  return f.invoke(['plan', 'check', slug])
-}
-const started = async (f: Fixture, text?: string) => {
-  const { code, result } = await f.invoke([
-    'plan',
-    'start',
-    slug,
-    'Collapse spaces',
-    '--type',
-    'fix',
-  ])
-  expect(code, JSON.stringify(result)).toBe(0)
-  return write(f, text)
-}
-const approve = (f: Fixture, ...more: string[]) => f.invoke(['plan', 'approve', slug, ...more])
-const REVIEW = ['plan', 'review', slug]
-const rounds = (f: Fixture) =>
-  eventsOf(f).flatMap((event) => (event.type === 'plan.reviewed' ? [event.result] : []))
-const corrections = (f: Fixture) => heard(f).filter(({ corrects }) => corrects)
 
 it('approves only the text that its review let through', async () => {
   const f = await gated()
@@ -97,7 +67,8 @@ it('approves only the text that its review let through', async () => {
   for (const name of ['criteria', 'scope']) {
     const [whole, changes] = heard(f).filter(({ angle }) => angle === name)
     expect(whole.prompt).not.toContain('since.diff')
-    expect(changes.prompt).toContain('since.diff has only what is different since then')
+    expect(whole.prompt).toContain('Nobody reads all of it for this question again')
+    expect(changes.prompt).toMatch(/since(-scope)?\.diff has only what is different since then/)
   }
 
   // One more line needs its review again, and the approved text is exactly the reviewed one.

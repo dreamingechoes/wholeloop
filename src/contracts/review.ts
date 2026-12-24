@@ -77,6 +77,8 @@ const foundByAngle = {
   because: optional(string),
   /** Its line is not part of the change and nobody said why it matters, so it does not count. */
   apart: optional(literal(true)),
+  /** It is apart because a part that this angle had already read has it, and it is not serious (#566). */
+  late: optional(literal(true)),
   verdict: optional(oneOf('confirmed', 'refuted', 'unsure')),
   reason: optional(string),
   /** What only the person can decide, in the review of a plan (#527). */
@@ -106,6 +108,19 @@ export const angleReview = object({
   refuter: object({ client: string, model: nullable(string) }),
   /** What a later round asks of this angle. Without it, it reads the whole change (#523). */
   look: optional(oneOf('changes', 'answers', 'kept')),
+  /** What it read last: a tree, or the hash of a text. What it finds outside the rest is late (#566). */
+  since: optional(string),
+  /** Its last reading left nothing to correct, so it reads once the others pass. Whose reading it was. */
+  waits: optional(object({ client: string, model: nullable(string) })),
+  /** What it found before that holds nothing back, which it says again when it is still there. */
+  small: optional(
+    array(
+      object({
+        ...{ file: string, line: number, note: string, level: findingLevel },
+        late: optional(literal(true)),
+      }),
+    ),
+  ),
   /** Set once the reader finished, also with no findings. */
   read: optional(literal(true)),
   findings: array(angleFinding),
@@ -190,7 +205,7 @@ export const reviewResult = object({
   scores: array(angleScore),
   findings: array(object({ ...foundByAngle, angle: string })),
   /** What was found and does not count. */
-  leftOut: object({ minor: number, refuted: number, apart: number }),
+  leftOut: object({ minor: number, refuted: number, apart: number, late: optional(number) }),
 })
 /**
  * What another model said about a headless build, and how the build answered. It is advice: only
@@ -243,13 +258,20 @@ const round = {
       model: nullable(string),
       /** Nothing that it looks at changed, so it was not asked again. */
       kept: optional(literal(true)),
+      /** Something changed, and it did not read it because another angle was not content (#566). */
+      waits: optional(literal(true)),
     }),
   ),
   findings: array(reviewFinding),
   /** What was found and holds nothing back. */
   aside: array(
-    object({ ...finding, why: oneOf('minor', 'refuted', 'apart'), reason: optional(string) }),
+    object({
+      ...{ ...finding, why: oneOf('minor', 'refuted', 'apart'), reason: optional(string) },
+      late: optional(literal(true)),
+    }),
   ),
+  /** What was minor or late in earlier rounds and is not here was solved since (#566). */
+  whole: optional(literal(true)),
   /** Why no other round follows by itself. */
   stopped: optional(oneOf('rounds', 'no progress')),
 }
@@ -270,11 +292,13 @@ export const planRound = object({
       minimum: optional(number),
       client: string,
       model: nullable(string),
+      waits: optional(literal(true)),
     }),
   ),
   skipped: optional(array(object({ angle: string, reason: string }))),
   findings: round.findings,
   aside: round.aside,
+  whole: round.whole,
   stopped: round.stopped,
   /** The text once wl added to it the questions for the person, which waits for their answer. */
   asked: optional(string),

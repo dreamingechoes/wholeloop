@@ -9,11 +9,19 @@ import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { duration } from '../cost/command.js'
-import { angleReport, choiceLines, spentLine } from '../review/angle-lines.js'
+import { angleReport, choiceLines, spentLine, waitingLine } from '../review/angle-lines.js'
 import { questionHash } from '../review/angles.js'
 import { reviewOutlook } from '../review/forecast.js'
-import { roundsText } from '../review/gate.js'
-import { PLANNED, SINCE } from '../review/pinned.js'
+import {
+  lastReading,
+  roundsText,
+  smallIn,
+  startersOf,
+  stayed,
+  turnOfWaiting,
+  waitsFor,
+} from '../review/gate.js'
+import { PLANNED, sinceFile } from '../review/pinned.js'
 import { keepReview } from '../review/records.js'
 import { sameQuestion } from '../review/round.js'
 import { type AngleRun, runAngles } from '../review/run-angles.js'
@@ -59,7 +67,9 @@ import { openWorkFolder } from './workspace.js'
 
 export const REVIEW_USAGE =
   'wl plan review <slug> [--rounds <n>] [--client <id>] [--model <id>] [--json]'
-/** The text of the last round, to show the next one what is different. */
+/** The text of each round, to show a later one what is different. */
+const reviewedFile = (review: string) => `reviewed-${review}.md`
+/** Plans from before #566 kept only the last one. */
 const REVIEWED = 'reviewed.md'
 
 /** What a review holds the text against. Nothing in it comes from who wrote the plan. */
@@ -128,22 +138,48 @@ export async function openPlanRound(
     )
     .at(-1)
   const refuter = { client: plan.refuter.client, model: plan.refuter.model }
-  const angles = plan.angles.map(({ angle, choice: { client, model } }): AngleReview => {
+  const gate = reviews?.gate
+  const readings = new Map(
+    plan.angles.map(({ angle: { name } }) => {
+      const own = lastReading(reviews?.reviews ?? [], name) ?? before
+      const text =
+        own &&
+        (readRunFile(store, run.id, reviewedFile(own.review)) ??
+          (own === before ? readRunFile(store, run.id, REVIEWED) : null))
+      return [name, own && text ? { hash: own.hash, text } : null] as const
+    }),
+  )
+  const questions = plan.angles.map(({ angle, choice: { client, model } }): AngleReview => {
     const findings = carriedInto(before, angle.name)
+    const score = before?.scores.find((score) => score.angle === angle.name)
+    const reading = readings.get(angle.name)
+    const small = gate ? smallIn(before, angle.name) : []
     const fresh: AngleReview = {
       ...{ angle: angle.name, question: questionHash(angle), client, model, refuter },
       ...{ findings, turns: [], score: null },
       ...(before ? { look: 'changes' as const } : {}),
+      // Without the earlier text nobody can say what is different, so it reads as before.
+      ...(gate && reading
+        ? {
+            since: reading.hash,
+            ...waitsFor(gate, angle.name, { look: 'changes', findings }, score),
+          }
+        : {}),
+      ...(small.length ? { small } : {}),
     }
     return known?.angles?.find((item) => sameQuestion(item, fresh)) ?? fresh
   })
+  const angles =
+    gate && turnOfWaiting(gate, questions) === 'stay' ? questions.map(stayed) : questions
   const id = known?.id ?? newRunId('review')
   const folder = openWorkFolder(root, id)
   const [asked, document] = PLANNED
   writeFileSync(join(folder, asked), askedText(context, readRun(store, run.id)))
   writeFileSync(join(folder, document), text)
-  const earlier = before && readRunFile(store, run.id, REVIEWED)
-  if (earlier) writeFileSync(join(folder, SINCE), textDiff(root, folder, earlier, text))
+  for (const own of angles) {
+    const earlier = readings.get(own.angle)?.text
+    if (earlier) textDiff(root, join(folder, sinceFile(own)), earlier, text)
+  }
   const record: ReviewSession = {
     ...{ id, target: `plan:${run.slug}`, url: null, head: commit, base: commit },
     ...{ started: known?.started ?? new Date().toISOString(), folder },
@@ -158,13 +194,12 @@ export async function openPlanRound(
 }
 
 /** Git writes the difference, so it reads like the one of a change. */
-function textDiff(root: string, folder: string, before: string, after: string): string {
-  const path = join(folder, SINCE)
+function textDiff(root: string, path: string, before: string, after: string): void {
   const blob = (text: string) => {
     writeFileSync(path, text)
     return git(root, ['hash-object', '-w', '--no-filters', '--', path])
   }
-  return `${git(root, ['diff', '--no-ext-diff', blob(before), blob(after)])}\n`
+  writeFileSync(path, `${git(root, ['diff', '--no-ext-diff', blob(before), blob(after)])}\n`)
 }
 
 /**
@@ -193,7 +228,7 @@ export function recordPlanRound(
   // Somebody can have changed the text while it was read, and their words are not lost for ours.
   const same = existsSync(path) && readFileSync(path, 'utf8') === text
   const asked = questions.length > 0 && same ? { asked: approvalHash(written) } : {}
-  writeRunFile(store, run.id, REVIEWED, text)
+  writeRunFile(store, run.id, reviewedFile(record.id), text)
   appendEvent(store, run.id, root, { type: 'plan.reviewed', result: { ...round, ...asked } })
   if (questions.length && same) writeFileSync(path, written)
   return { round: { ...round, ...asked }, asked: same ? questions : [] }
@@ -220,7 +255,8 @@ export async function reviewPlanRound(
       opened,
       missing.map(({ angle }) => angle),
     )
-  const record = await runAngles({ root, store, ...given }, opened.id)
+  const { gate } = context.run.planReviews ?? {}
+  const record = await runAngles({ root, store, gate, ...given }, opened.id)
   const done = (record.angles ?? []).every(answered)
   return { record, ...(done ? recordPlanRound(context, record, checked, alone) : {}) }
 }
@@ -381,14 +417,16 @@ export async function planReview(args: string[], io: Io): Promise<number> {
       ...{ io, plan },
       starting(opened, missing) {
         const gate = run.planReviews?.gate
+        const first = startersOf(opened.angles ?? [])
         for (const line of [
-          `Reviewing the plan of ${slug}${gate ? `, round ${(run.planReviews?.used ?? 0) + 1} of ${gate.rounds}, minimum ${gate.minimum}` : ''}: ${missing.length} of ${plan.angles.length} angles, with up to ${missing.length * 2} turns, or ${missing.length * 4} if they have to be repeated.`,
+          `Reviewing the plan of ${slug}${gate ? `, round ${(run.planReviews?.used ?? 0) + 1} of ${gate.rounds}, minimum ${gate.minimum}` : ''}: ${first.length} of ${plan.angles.length} angles, with up to ${missing.length * 2} turns, or ${missing.length * 4} if they have to be repeated.`,
           ...choiceLines(
             plan.angles
-              .filter(({ angle }) => missing.includes(angle.name))
+              .filter(({ angle }) => first.includes(angle.name))
               .map(({ angle, choice }) => ({ angle: angle.name, choice })),
             plan.refuter,
           ),
+          ...waitingLine(first.length < missing.length ? (opened.angles ?? []) : []),
           ...plan.skipped.map(({ angle, reason }) => `  ${angle}  not needed: ${reason}`),
           reviewOutlook(
             readReviews(store, root).filter(({ plan }) => plan),

@@ -2,12 +2,23 @@
 import { type Choice, choiceName } from '../run/choice.js'
 import { count } from '../shared/count.js'
 import type { ReviewSession } from '../state/reviews.js'
-import { type AngleFinding, type AngleReview, resultOf } from './score.js'
+import { type AngleFinding, type AngleReview, answered, resultOf } from './score.js'
 
 export const nameOf = ({ target }: Pick<ReviewSession, 'target'>) =>
   target.replace(/^(?:run|branch):/, '')
 
 export const widest = (names: readonly string[]) => Math.max(0, ...names.map((name) => name.length))
+/** The angles that read only once the others are content, which says why fewer of them start. */
+export const waitingLine = (angles: readonly AngleReview[]): string[] => {
+  const waiting = angles
+    .filter((angle) => angle.waits && !answered(angle))
+    .map(({ angle }) => angle)
+  return waiting.length
+    ? [
+        `  ${waiting.join(', ')}  read${waiting.length === 1 ? 's' : ''} once the others are content`,
+      ]
+    : []
+}
 const place = ({ file, line }: Pick<AngleFinding, 'file' | 'line'>) => `${file}:${line}`
 
 export const choiceLines = (
@@ -35,12 +46,11 @@ export function scoreLines(angles: readonly AngleReview[], markdown = false): st
       return found ? [`${found} ${level}`] : []
     })
     const problem = score === null ? problemOf(angle) : undefined
-    const said = [
-      angle.angle,
-      score === null ? `no answer${problem ? `. ${problem}` : ''}` : String(score),
-    ].join(': ')
+    const silent =
+      angle.waits && !angle.turns.length ? 'waits' : `no answer${problem ? `. ${problem}` : ''}`
+    const said = [angle.angle, score === null ? silent : String(score)].join(': ')
     if (markdown) return `- ${[said, ...levels].join(', ')}`
-    return `  ${angle.angle.padEnd(width)}  ${score === null ? `no answer${problem ? `. ${problem}` : ''}` : `${String(score).padStart(2)}${levels.length ? `   ${levels.join(', ')}` : ''}`}`
+    return `  ${angle.angle.padEnd(width)}  ${score === null ? silent : `${String(score).padStart(2)}${levels.length ? `   ${levels.join(', ')}` : ''}`}`
   })
 }
 
@@ -56,6 +66,7 @@ export function angleReport(record: ReviewSession, target?: string): string[] {
     ...(leftOut.minor ? [`${leftOut.minor} minor`] : []),
     ...(leftOut.refuted ? [`${leftOut.refuted} refuted`] : []),
     ...(leftOut.apart ? [`${leftOut.apart} outside the change`] : []),
+    ...(leftOut.late ? [`${leftOut.late} found late`] : []),
   ]
   return [
     ...scoreLines(angles, !target),
@@ -91,11 +102,17 @@ export function angleReport(record: ReviewSession, target?: string): string[] {
 export function allFindings(record: ReviewSession): string[] {
   return (record.angles ?? []).flatMap(({ angle, findings }) => [
     `${angle}: ${findings.length ? '' : 'no findings'}`.trimEnd(),
-    ...findings.flatMap(({ number, level, note, because, apart, verdict, reason, ...at }) => [
+    ...findings.flatMap(({ number, level, note, because, apart, late, verdict, reason, ...at }) => [
       `  ${number}. ${level}: ${place(at)}`,
       `     ${note}`,
       ...(because ? [`     The change causes it: ${because}`] : []),
-      ...(apart ? ['     Not counted: its line is not in the change, and nobody said why.'] : []),
+      ...(late
+        ? [
+            '     Not counted: this angle had already read that part, and the correction left it alone.',
+          ]
+        : apart
+          ? ['     Not counted: its line is not in the change, and nobody said why.']
+          : []),
       ...(verdict ? [`     ${verdict}${reason ? `: ${reason}` : ''}`] : []),
     ]),
   ])

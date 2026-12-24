@@ -11,8 +11,19 @@ import { type ReviewSession, readReviews } from '../state/reviews.js'
 import { appendEvent } from '../state/store.js'
 import { questionHash } from './angles.js'
 import type { Changed } from './angles-command.js'
-import { type GateReview, lookOf, type ReviewGate, roundOf, standingOf } from './gate.js'
-import { SINCE } from './pinned.js'
+import {
+  type GateReview,
+  lastReading,
+  lookOf,
+  type ReviewGate,
+  roundOf,
+  smallIn,
+  standingOf,
+  stayed,
+  turnOfWaiting,
+  waitsFor,
+} from './gate.js'
+import { sinceFile } from './pinned.js'
 import { prepareReview } from './prepare.js'
 import { keepReview } from './records.js'
 import type { AngleReview } from './score.js'
@@ -88,19 +99,39 @@ export async function openRound(
         !gate.reviews.some(({ review }) => review === record.id),
     )
     .at(-1)
-  const angles = plan.angles.map(({ angle, choice }): AngleReview => {
-    const { look, findings } = lookOf(angle, before, changed)
-    const kept = look === 'kept' && before?.scores.find((score) => score.angle === angle.name)
+  const now = { tree, base: change.base }
+  // An angle that waited has more than one correction to look at.
+  const readings = new Map(
+    plan.angles.map(({ angle: { name } }) => {
+      const own = lastReading(gate.reviews, name) ?? before
+      return [
+        name,
+        own && { own, changed: own === before ? changed : changedSince(root, own, now) },
+      ]
+    }),
+  )
+  const asked = plan.angles.map(({ angle, choice }): AngleReview => {
+    const reading = readings.get(angle.name)
+    const looked = lookOf(angle, before, reading?.changed ?? changed)
+    const { look, findings } = looked
+    const score = before?.scores.find((score) => score.angle === angle.name)
+    const kept = look === 'kept' && score
+    const small = look ? smallIn(before, angle.name) : []
     const fresh: AngleReview = {
       ...{ angle: angle.name, question: questionHash(angle) },
       ...{ client: (kept || choice).client, model: (kept || choice).model },
       ...{ refuter, findings, turns: [], score: null },
       ...(look ? { look } : {}),
+      ...(look === 'changes' && reading ? { since: reading.own.tree } : {}),
+      ...waitsFor(gate, angle.name, looked, score),
+      ...(small.length ? { small } : {}),
       // Its reader has nothing new to read, so at most the second reviewer works.
       ...(look === 'answers' || look === 'kept' ? { read: true as const } : {}),
     }
     return known?.angles?.find((item) => sameQuestion(item, fresh)) ?? fresh
   })
+  // What nobody corrected already keeps this round from passing.
+  const angles = turnOfWaiting(gate, asked) === 'stay' ? asked.map(stayed) : asked
   const record: ReviewSession = {
     ...prepareReview(root, { ...change, paths, answers: [], description: text }, known?.id),
     ...(known ? { started: known.started, seconds: known.seconds ?? 0 } : {}),
@@ -108,13 +139,13 @@ export async function openRound(
     ...(plan.skipped.length ? { skipped: plan.skipped } : {}),
     ...(edited.length ? { editsAngles: [...edited] } : {}),
   }
-  if (before)
-    writeFileSync(
-      join(record.folder, SINCE),
-      changed.length
-        ? `${git(root, ['diff', '--no-renames', '--no-ext-diff', before.tree, tree, '--', ...changed])}\n`
-        : '',
-    )
+  for (const own of angles) {
+    const reading = readings.get(own.angle)
+    if (!reading || own.look !== 'changes') continue
+    const paths = ['--', ...reading.changed]
+    const range = ['diff', '--no-renames', '--no-ext-diff', reading.own.tree, tree]
+    writeFileSync(join(record.folder, sinceFile(own)), `${git(root, [...range, ...paths])}\n`)
+  }
   await keepReview(store, root, record)
   return record
 }

@@ -24,7 +24,8 @@ import type { ReviewSession } from '../state/reviews.js'
 import { ANGLE_FOLDER } from './angle-files.js'
 import { readerPrompt, refuterPrompt } from './angle-prompt.js'
 import { type Angle, questionHash } from './angles.js'
-import { closeCheckout, openCheckout, PLANNED, PREPARED, SINCE } from './pinned.js'
+import { type Gate, stayed, turnOfWaiting } from './gate.js'
+import { closeCheckout, openCheckout, PLANNED, PREPARED, sinceFile } from './pinned.js'
 import { changeReview, findReview } from './records.js'
 import { type AngleReview, answered, countedFindings, scoreOf, unanswered } from './score.js'
 
@@ -42,6 +43,8 @@ export interface AngleRun {
   store: string
   io: Io
   plan: AnglePlan
+  /** What the angles have to reach. Those that wait read once the others did. */
+  gate?: Pick<Gate, 'minimum' | 'angles'> | undefined
   /** The answers of the build to what an angle found before. */
   earlier?(angle: string): readonly string[]
   /** Asked before each turn. It throws when nothing more should start, such as at a limit. */
@@ -160,7 +163,6 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
       const [text] = record.plan ? [PLANNED[1]] : PREPARED
       const files = {
         id,
-        since: `${folder}/${SINCE}`,
         rules: [
           ...rulesLines(
             rulesFor(
@@ -181,14 +183,18 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
       }
       const planned = { ...files, asked: `${folder}/asked.md`, spec: `${folder}/spec.md` }
       const promptOf = (own: AngleReview, angle: Angle, refutes: boolean, again: boolean) => {
-        const correction = own.look ? { correction: carriedOf(own) } : {}
+        const since = `${folder}/${sinceFile(own)}`
+        const { small, since: read } = own
+        const correction = own.look
+          ? { correction: carriedOf(own), bounded: read !== undefined, ...(small ? { small } : {}) }
+          : {}
         if (record.plan)
           return refutes
-            ? planRefuterPrompt(planned, own, { again })
-            : planReaderPrompt(planned, angle, { again, ...correction })
+            ? planRefuterPrompt({ ...planned, since }, own, { again })
+            : planReaderPrompt({ ...planned, since }, angle, { again, ...correction })
         return refutes
-          ? refuterPrompt(change, own, { again })
-          : readerPrompt(change, angle, {
+          ? refuterPrompt({ ...change, since }, own, { again })
+          : readerPrompt({ ...change, since }, angle, {
               again,
               earlier: run.earlier?.(own.angle),
               ...correction,
@@ -280,25 +286,36 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
           )
         return ok
       }
-      await atOnce(
-        left.map(({ angle }) => angle),
-        plan.parallel,
-        async (name) => {
-          for (let tries = 1; !ofAngle(current(), name).read; tries += 1) {
-            if (tries > TRIES) return
-            // What was said before an answer was finished may be half of it.
-            await save((record) => {
-              const own = ofAngle(record, name)
-              own.findings = carriedOf(own)
-            })
-            await turn(name, false, tries > 1)
-          }
-          for (let tries = 1; unanswered(ofAngle(current(), name)).length; tries += 1) {
-            if (tries > TRIES) return
-            await turn(name, true, tries > 1)
-          }
-        },
-      )
+      const read = (angles: readonly AngleReview[]) =>
+        atOnce(
+          angles.map(({ angle }) => angle),
+          plan.parallel,
+          async (name) => {
+            for (let tries = 1; !ofAngle(current(), name).read; tries += 1) {
+              if (tries > TRIES) return
+              // What was said before an answer was finished may be half of it.
+              await save((record) => {
+                const own = ofAngle(record, name)
+                own.findings = carriedOf(own)
+              })
+              await turn(name, false, tries > 1)
+            }
+            for (let tries = 1; unanswered(ofAngle(current(), name)).length; tries += 1) {
+              if (tries > TRIES) return
+              await turn(name, true, tries > 1)
+            }
+          },
+        )
+      await read(left.filter(({ waits }) => !waits))
+      const waiting = left.filter(({ waits }) => waits)
+      if (waiting.length) {
+        const next = run.gate ? turnOfWaiting(run.gate, current().angles ?? []) : 'read'
+        if (next === 'read') await read(waiting)
+        if (next === 'stay')
+          await save((record) => {
+            record.angles = record.angles?.map(stayed)
+          })
+      }
     } finally {
       for (const signal of ['SIGINT', 'SIGTERM'] as const) process.removeListener(signal, leave)
       closeCheckout(root, id)
