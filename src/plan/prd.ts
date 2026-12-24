@@ -253,6 +253,9 @@ export function slicePrd(spec: Spec, slice: Slice) {
   return {
     problem: sections.get('Problem') ?? '',
     goal: sections.get('Goal') ?? '',
+    ...(slice.why ? { why: slice.why } : {}),
+    ...(slice.leavesOut ? { leavesOut: slice.leavesOut } : {}),
+    ...(slice.risk ? { risk: slice.risk } : {}),
     ...(plan ? { scope: { slug: plan.scope.slug, delivers: plan.scope.delivers } } : {}),
     acceptance: (slice.covers?.acceptance ?? []).flatMap((number) =>
       criteria[number - 1] ? [{ number, text: criteria[number - 1] ?? '' }] : [],
@@ -266,6 +269,9 @@ export function slicePrdLines(prd: ReturnType<typeof slicePrd>) {
   return [
     `PRD Problem: ${prd.problem}`,
     `PRD Goal: ${prd.goal}`,
+    ...(prd.why ? [`Slice why: ${prd.why}`] : []),
+    ...(prd.leavesOut ? [`Slice leaves out: ${prd.leavesOut}`] : []),
+    ...(prd.risk ? [`Slice risk: ${prd.risk}`] : []),
     ...(prd.scope ? [`Scope ${prd.scope.slug}: ${prd.scope.delivers}`] : []),
     ...prd.acceptance.map(({ number, text }) => `Acceptance ${number}: ${text}`),
     ...prd.metrics.map(

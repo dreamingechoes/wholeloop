@@ -14,7 +14,31 @@ export const MAX_SLICES = 7
 const SLICE_LINE = /^-\s*\[[ xX]\]\s+(\S+)\s+\(([^)]*)\):\s*(.*)$/
 
 /** What a slice can say on the indented lines under it. */
-const DETAIL = /^\s+(?:Covers|Why (?:easy|normal|hard)):/i
+const DETAIL = /^\s*(Covers|Why(?: (?:easy|normal|hard))?|Leaves out|Risk):/i
+const NOTES = { why: 'Why', leavesOut: 'Leaves out', risk: 'Risk' } as const
+/** A long line that an editor wrapped. Only these are prose, so only these can go on. */
+const PROSE = /^\s*(?:Why|Leaves out|Risk):/i
+const WRAPPED = /^\s+[^\s\-*]/
+
+/** The lines that give an issue its context. Each one is optional, and none of them is a requirement. */
+function notesOf(under: readonly string[]) {
+  const found = Object.entries(NOTES).map(([key, label]) => ({
+    key,
+    label,
+    texts: under.flatMap(
+      (line) => new RegExp(`^\\s+${label}:\\s*(.*)$`, 'i').exec(line)?.[1]?.trim() ?? [],
+    ),
+  }))
+  return {
+    notes: Object.fromEntries(
+      found.flatMap(({ key, texts: [text] }) => (text ? [[key, text]] : [])),
+    ) as Partial<Record<keyof typeof NOTES, string>>,
+    // An empty line or a second one would be lost without a word.
+    wrong: found
+      .filter(({ texts }) => texts.length > 1 || texts[0] === '')
+      .map(({ label }) => label),
+  }
+}
 
 const isEmpty = (text: string | undefined) =>
   !text?.trim() || /^(none|n\/a|-)\.?$/i.test(text.trim())
@@ -63,8 +87,11 @@ export function parseSlices(section: string): { slices: Slice[]; problems: strin
     }
     const bad = slugProblem(slug) ?? (isWorkType(type) ? null : typeProblem(type))
     const under: string[] = []
-    for (let next = index + 1; DETAIL.test(lines[next] ?? ''); next++) {
-      under.push(lines[next] ?? '')
+    for (let next = index + 1; WRAPPED.test(lines[next] ?? ''); next++) {
+      const text = lines[next] ?? ''
+      if (DETAIL.test(text)) under.push(text)
+      else if (PROSE.test(under.at(-1) ?? '')) under.push(`${under.pop()} ${text.trim()}`)
+      else break
       read.add(next)
     }
     const covering = under.flatMap((text) => /^\s+Covers:\s*(.*)$/i.exec(text)?.[1] ?? [])
@@ -75,6 +102,11 @@ export function parseSlices(section: string): { slices: Slice[]; problems: strin
     if (covering.length > 1 || reasons.length > 1 || (reason && reason.level !== level))
       problems.push(
         `Slice ${number} needs at most one Covers line and one line with the reason for its own difficulty, such as (feat, hard) with Why hard: <reason>.`,
+      )
+    const { notes, wrong } = notesOf(under)
+    if (wrong.length)
+      problems.push(
+        `Slice ${number} needs one line with text for ${wrong.join(' and ')}, or none at all.`,
       )
     const covers = coverLine === undefined ? undefined : parseCoverage(coverLine)
     if (bad) problems.push(`Slice ${number}: ${bad}`)
@@ -92,14 +124,17 @@ export function parseSlices(section: string): { slices: Slice[]; problems: strin
         ...(measures ? { measures: true as const } : {}),
         ...(covers ? { covers } : {}),
         ...(level ? { difficulty: { level, ...(reason ? { why: reason.why } : {}) } } : {}),
+        ...notes,
       })
     }
   })
-  for (const [index, raw] of lines.entries())
-    if (!read.has(index) && /^\s*(?:Covers|Why (?:easy|normal|hard)):/i.test(raw))
+  for (const [index, raw] of lines.entries()) {
+    const label = read.has(index) ? undefined : DETAIL.exec(raw)?.[1]
+    if (label)
       problems.push(
-        `Indent each ${/^\s*Covers/i.test(raw) ? 'Covers' : 'Why'} line immediately under the slice it describes.`,
+        `Indent each ${label.replace(/ (?:easy|normal|hard)$/i, '')} line immediately under the slice it describes.`,
       )
+  }
   return { slices, problems }
 }
 

@@ -18,6 +18,7 @@ const BUILT_IN: Record<string, string> = {
 
 - Compare each thing that was asked with the criteria. Look for one that no criterion covers and that the document does not leave out on purpose.
 - Look for work that nobody asked for.
+- When it lists slices, each one becomes an issue that somebody takes with nothing else in front of them. Look for one that they would build wrong because its Why, Leaves out or Risk line is missing.
 - Look for a decision that changes what somebody sees or keeps, and that the document takes in silence or leaves to whoever builds it.
 - What the document leaves out with a reason, or gives as a decision of the person, is decided.`,
   facts: `Is what the document says about today true in the code, and does it know what else the change touches?

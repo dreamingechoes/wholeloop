@@ -327,6 +327,7 @@ export const RUN_SETTINGS: readonly string[] = [
   'spec-template',
   'prd-template',
   'pr-template',
+  'issue-template',
   'attribution',
   'terminal',
 ]
@@ -540,6 +541,7 @@ export const SETTINGS = {
   'spec-template': templateSetting('specs', 'built-in'),
   'prd-template': templateSetting('PRDs', 'built-in'),
   'pr-template': templateSetting('pull requests', 'detect'),
+  'issue-template': templateSetting('published issues', 'built-in'),
   attribution: {
     default: 'drop',
     help: 'drop or keep: whether commits name the co-authors that the reason of a build adds',
@@ -675,6 +677,7 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'plan-rounds',
       'spec-template',
       'prd-template',
+      'issue-template',
       'run-client',
       'run-model',
       'plan-client',

@@ -3038,6 +3038,15 @@
                       },
                       "required": ["level"],
                       "additionalProperties": false
+                    },
+                    "why": {
+                      "type": "string"
+                    },
+                    "leavesOut": {
+                      "type": "string"
+                    },
+                    "risk": {
+                      "type": "string"
                     }
                   },
                   "required": ["slug", "type", "delivers"],

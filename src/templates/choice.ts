@@ -23,6 +23,7 @@ export const TEMPLATE_SETTINGS = {
   spec: 'spec-template',
   prd: 'prd-template',
   'pull-request': 'pr-template',
+  issue: 'issue-template',
 } as const satisfies Record<Document, keyof typeof SETTINGS>
 const BUILT_IN = 'built-in'
 
@@ -95,8 +96,12 @@ const change = (document: Document) =>
 export const templateProblemLine = (document: Document, { file, problem }: TemplateChoice) =>
   `The ${document === 'prd' ? 'PRD' : document.replace('-', ' ')} template ${file} cannot be used: ${problem}.`
 
-/** The text a new plan follows, or null for the built-in shape. A broken choice stops the plan. */
-export function planTemplate(root: string, env: NodeJS.ProcessEnv, document: 'spec' | 'prd') {
+/** The text a new plan or its issues follow, or null for the built-in shape. A broken choice stops them. */
+export function planTemplate(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  document: 'spec' | 'prd' | 'issue',
+) {
   const choice = templateFor(root, env, document)
   if (choice.problem)
     throw new CliError(

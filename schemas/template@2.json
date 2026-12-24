@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "wholeloop/template@1",
+  "title": "wholeloop/template@2",
   "type": "object",
   "properties": {
     "schema": {
-      "const": "wholeloop/template@1"
+      "const": "wholeloop/template@2"
     },
     "document": {
-      "enum": ["spec", "prd", "pull-request"]
+      "enum": ["spec", "prd", "pull-request", "issue"]
     },
     "source": {
       "enum": ["shared", "repository", "project", "user", "built-in"]

@@ -77,9 +77,16 @@ parts the slice implements.
 ```markdown
 - [ ] shorten-form (feat): Keep the required fields in the signup form.
   Covers: acceptance 1; instruments signup-rate; adds flag new-checkout
+  Why: Half of the visitors leave at the form, which asks for a phone nobody uses.
+  Leaves out: The confirmation email; accounts that already exist.
+  Risk: The billing export reads the phone, so it has to accept an empty one.
 - [ ] explain-confirmation (feat, after shorten-form): Explain the confirmation step.
   Covers: acceptance 2
 ```
+
+Whoever takes a slice may see only its issue, so say there what they would otherwise ask. `Why` is what
+is wrong today for this part, `Leaves out` has what they could add by mistake, separated by semicolons,
+and `Risk` is what can break. Leave out a line that would only repeat what the slice delivers. Without `Why`, the issue shows the Problem of the PRD.
 
 Give a slice its difficulty after the type when it is not normal, with the reason under it:
 `(feat, hard, after shorten-form)` and an indented `Why hard: two services must agree`. The

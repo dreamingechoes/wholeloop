@@ -49,6 +49,25 @@ it('follows a revision, and leaves alone what the team edited', async () => {
   expect(issues[3]?.body).toContain('- #11')
 })
 
+it('gives the issues the shape of the team, and stops at a template that is not there', async () => {
+  const f = await fixture()
+  const file = join(f.repo, 'issue.md')
+  writeFileSync(file, '## Acceptance criteria\n\n## Definition of done\n- [ ] The guide says it.\n')
+  const set = await f.wl(['config', 'set', 'issue-template', 'issue.md'])
+  expect(set.code, set.err).toBe(0)
+  await f.published()
+  const { issues, milestones } = f.remote()
+  for (const { body } of issues)
+    expect(body).toMatch(/## Acceptance[\s\S]+## Definition of done\n- \[ \]/)
+  expect(milestones[0]?.body).not.toContain('Definition of done')
+  expect((await f.publish('--create')).out).toContain('Everything is already there.')
+  rmSync(file)
+  const stopped = await f.publish()
+  expect(stopped.code).toBe(3)
+  expect(stopped.err).toContain('The issue template issue.md cannot be used')
+  expect(stopped.err).toContain('issue-template')
+})
+
 it('updates the milestone after a revision, unless somebody edited it', async () => {
   const f = await fixture()
   await f.published()

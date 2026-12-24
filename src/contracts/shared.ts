@@ -93,6 +93,10 @@ export const slice = object({
   measures: optional(literal(true)),
   covers: optional(object({ acceptance: array(number), metrics: strings, flag: optional(string) })),
   difficulty: optional(object({ level: difficultyLevel, why: optional(string) })),
+  /** What whoever takes the slice has to know, for the issue that it becomes (#564). */
+  why: optional(string),
+  leavesOut: optional(string),
+  risk: optional(string),
 })
 export const worktreeSetup = object({ command: string, seconds: number })
 

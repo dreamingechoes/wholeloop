@@ -1,10 +1,13 @@
 // The text of a published plan comes from the PRD alone, and knows when somebody edited it.
 import { describe, expect, it } from 'vitest'
+import { criterionLines } from '../../src/plan/criteria.js'
 import { parseSlices } from '../../src/plan/initiative.js'
 import { scopePlans } from '../../src/plan/scopes.js'
 import { parseSpec } from '../../src/plan/spec.js'
+import { unansweredQuestions } from '../../src/plan/tracker-questions.js'
 import { isEdited, marked, ownPart, replaced } from '../../src/publication/marks.js'
 import { localPaths, milestoneText, sliceText } from '../../src/publication/text.js'
+import { markdownSection } from '../../src/shared/markdown-headings.js'
 import { PRD, SLICES } from '../helpers/scopes.js'
 
 const spec = parseSpec(PRD)
@@ -25,6 +28,12 @@ it('writes the milestone from the goal, the criteria and the measures', () => {
   expect(title).toBe('Follow the site by email')
   expect(text(refer)).toBe(`Readers follow the site by email.
 
+## Problem
+Readers ask for a way to follow the site without visiting it.
+
+## Who it is for
+Readers of the site.
+
 ## Acceptance criteria
 - A reader can subscribe from any post.
 - An address is confirmed before it receives anything.
@@ -33,7 +42,15 @@ it('writes the milestone from the goal, the criteria and the measures', () => {
 ## Measures
 - \`signup-rate\` (adoption): at least 2%. Window: one week
 - \`form-errors\` (guardrail): at most 5%. Window: one day
-- \`open-rate\` (adoption): at least 20%. Window: one week`)
+- \`open-rate\` (adoption): at least 20%. Window: one week
+
+## Risks
+${spec.sections.get('Risks')?.trim()}
+
+## Out of scope
+${spec.sections.get('Out of scope')?.trim()}`)
+  // It has no launch, and what does not apply is not a part.
+  expect(text(refer)).not.toContain('N/A')
 })
 
 describe('the text of an issue', () => {
@@ -42,18 +59,19 @@ describe('the text of an issue', () => {
     {
       name: 'signup-form',
       has: [
-        '## Acceptance criteria\n- [ ] A reader can subscribe from any post.\n\n## Measures',
+        '## Acceptance criteria\n- [ ] A reader can subscribe from any post.\n\n## Good to know',
         '- `signup-rate` (adoption): at least 2%. Window: one week',
         '- `form-errors` (guardrail)',
-        '## Flag\nThis slice adds `flag.email-signup`.',
-        '## Scope\n`email-signup`: Readers can subscribe from any post.',
+        '- **Flag:** this adds `flag.email-signup`.',
+        '- **Scope:** `email-signup`. Readers can subscribe from any post.',
+        '**, 1 of 3.',
       ],
       lacks: ['## Waits for', 'open-rate'],
     },
     {
       name: 'confirm-address',
       has: ['- [ ] An address is confirmed', '## Waits for\n- #11'],
-      lacks: ['## Measures', '## Flag'],
+      lacks: ['## Measures', '**Flag:**', '**Risk:**', '## Out of scope'],
     },
     {
       name: 'send-digest',
@@ -62,10 +80,10 @@ describe('the text of an issue', () => {
     },
   ])('$name', ({ name, has, lacks }) => {
     const text = issue(name).text(refer)
-    for (const part of [...has, 'Part of **Follow the site by email**.', lines(name)])
+    for (const part of [...has, '## Problem\nReaders ask for a way to', lines(name)])
       expect(text).toContain(part)
-    // The problem, the risks and what stays out are for the person who plans.
-    for (const part of [...lacks, 'without visiting it', 'typo', 'single author', 'undefined'])
+    // The risks and the limits of the whole plan are in the milestone.
+    for (const part of [...lacks, 'typo', 'single author', 'undefined'])
       expect(text).not.toContain(part)
   })
 
@@ -73,12 +91,16 @@ describe('the text of an issue', () => {
     const plain = parseSlices('- [ ] one-part (fix): Fix it.\n- [ ] two-part (docs): Tell it.')
     const text = (index: number) =>
       sliceText(spec, 'plain-plan', { slices: plain.slices }, index).text(() => null)
-    expect(text(1)).toBe(`Tell it.
+    expect(text(1)).toBe(`## Problem
+Readers ask for a way to follow the site without visiting it.
 
-Part of **Follow the site by email**.
+## What this delivers
+Tell it.
 
 ## Acceptance criteria
 - [ ] Tell it.
+
+Part of **Follow the site by email**, 2 of 2.
 
 Type: docs
 Initiative: plain-plan
@@ -92,6 +114,104 @@ Slice: two-part`)
     expect(long.title.length).toBeLessThanOrEqual(121)
     expect(long.title).toMatch(/ \w+…$/)
     expect(long.text(refer)).toContain(delivers)
+  })
+})
+
+describe('the context of a slice', () => {
+  const own = parseSlices(`- [ ] single-spaces (fix): Titles show one space.
+  Covers: acceptance 1
+  Why: Copied titles bring repeated spaces.
+  Leaves out: Capital letters; punctuation.
+  Risk: Code samples must keep their spaces.`)
+  const text = (template: string | null = null) =>
+    sliceText(spec, 'tidy-titles', { slices: own.slices }, 0, template).text(refer)
+
+  it('goes to its issue', () => {
+    expect(own.problems).toEqual([])
+    expect(text()).toBe(`## Problem
+Copied titles bring repeated spaces.
+
+## What this delivers
+Titles show one space.
+
+## Acceptance criteria
+- [ ] A reader can subscribe from any post.
+
+## Out of scope
+- Capital letters
+- punctuation.
+
+## Good to know
+- **Risk:** Code samples must keep their spaces.
+
+Part of **Follow the site by email**, 1 of 1.
+
+Type: fix
+Initiative: tidy-titles
+Slice: single-spaces`)
+  })
+
+  it('takes the shape of a team, and loses no part that the template does not name', () => {
+    const shaped = text(`<!-- For the team. -->
+Ask in the channel of titles.
+
+## Acceptance criteria
+<!-- wl fills this in. -->
+
+## Problem
+
+## Measures
+
+## Out of scope
+- The admin pages
+
+## Definition of done
+- [ ] The guide says it.
+
+## Design
+`)
+    expect(shaped).toMatch(
+      /^Ask in the channel of titles\.\n\n## Acceptance criteria\n- \[ \] A reader/,
+    )
+    expect([...shaped.matchAll(/^## (.+)$/gm)].map(([, title]) => title)).toEqual([
+      ...['Acceptance criteria', 'Problem', 'Out of scope', 'Definition of done', 'Design'],
+      ...['What this delivers', 'Good to know'],
+    ])
+    expect(shaped).toContain('- punctuation.\n\n- The admin pages')
+    expect(shaped).toContain('## Design\nNot in the plan.')
+    expect(shaped).not.toContain('<!--')
+    expect(shaped).toMatch(/1 of 1\.\n\nType: fix\nInitiative: tidy-titles\nSlice: single-spaces$/)
+  })
+
+  it('is read as a task by the factory and by a plan, as an earlier issue is', () => {
+    const before =
+      'It works.\n\n## Acceptance criteria\n- [ ] One.\n\nType: fix\nInitiative: x\nSlice: y-z'
+    for (const [body, criteria] of [
+      [text(), ['A reader can subscribe from any post.']],
+      [before, ['One.']],
+    ] as const) {
+      expect(criterionLines(markdownSection(body, 'Acceptance criteria') ?? '')).toEqual(criteria)
+      expect(body).toMatch(/^Type: fix$/m)
+      expect(unansweredQuestions({ id: '1', title: '', body, url: '' }, [])).toEqual([])
+    }
+  })
+
+  it('goes on in the next line when an editor wrapped it', () => {
+    const { slices, problems } = parseSlices(`- [ ] one-part (fix): Fix it.
+  Why: The list is hard
+    to scan.
+  Leaves out: More.
+- [ ] two-part (fix): Fix more.`)
+    expect(problems).toEqual([])
+    expect(slices).toMatchObject([{ why: 'The list is hard to scan.', leavesOut: 'More.' }, {}])
+  })
+
+  it.each([
+    ['  Why:', 'Slice 1 needs one line with text for Why, or none at all.'],
+    ['  Risk: One.\n  Risk: Two.', 'Slice 1 needs one line with text for Risk, or none at all.'],
+    ['Leaves out: More.', 'Indent each Leaves out line immediately under the slice it describes.'],
+  ])('says what is wrong with %j', (line, problem) => {
+    expect(parseSlices(`- [ ] one-part (fix): Fix it.\n${line}`).problems).toContain(problem)
   })
 })
 

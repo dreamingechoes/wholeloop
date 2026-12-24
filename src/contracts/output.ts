@@ -243,6 +243,9 @@ const planStart = {
 const slicePrd = object({
   problem: string,
   goal: string,
+  why: optional(string),
+  leavesOut: optional(string),
+  risk: optional(string),
   scope: optional(object({ slug: string, delivers: string })),
   acceptance: array(object({ number, text: string })),
   metrics: array(
@@ -1313,8 +1316,8 @@ export const outputSchemas = {
     repaired: strings,
     failed: strings,
   }),
-  'wholeloop/template@1': object({
-    document: oneOf('spec', 'prd', 'pull-request'),
+  'wholeloop/template@2': object({
+    document: oneOf('spec', 'prd', 'pull-request', 'issue'),
     source: oneOf('shared', 'repository', 'project', 'user', 'built-in'),
     file: optional(string),
     text: string,
