@@ -14,6 +14,18 @@ export function runTurn(
 ): Promise<{ output: string; code: number | null; error?: string }> {
   const directory = realpathSync(cwd)
   return new Promise((resolve) => {
+    let error: string | undefined
+    const stop = () => {
+      error = 'client interrupted'
+      try {
+        if (child.pid) process.kill(-child.pid, 'SIGKILL')
+      } catch {
+        // The process may already have exited.
+      }
+    }
+    // Before the start: a signal that arrives between the two would end wl and leave the client.
+    process.once('SIGINT', stop)
+    process.once('SIGTERM', stop)
     const child = spawn(client, args, {
       cwd: directory,
       // Some clients use the shell directory to select the workspace for a turn.
@@ -23,7 +35,6 @@ export function runTurn(
     })
     if (child.pid) started?.(child.pid)
     let output = ''
-    let error: string | undefined
     let tail = ''
     child.stdout.setEncoding('utf8').on('data', (data: string) => {
       output += data
@@ -40,20 +51,10 @@ export function runTurn(
     child.on('error', (failure: NodeJS.ErrnoException) => {
       error = failure.code ?? 'could not start the client'
     })
-    const stop = () => {
-      error = 'client interrupted'
-      try {
-        if (child.pid) process.kill(-child.pid, 'SIGKILL')
-      } catch {
-        // The process may already have exited.
-      }
-    }
     const timer = setTimeout(() => {
       stop()
       error = 'client timed out'
     }, timeout)
-    process.once('SIGINT', stop)
-    process.once('SIGTERM', stop)
     child.on('close', (code) => {
       process.removeListener('SIGINT', stop)
       process.removeListener('SIGTERM', stop)

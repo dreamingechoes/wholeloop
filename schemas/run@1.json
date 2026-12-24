@@ -467,6 +467,12 @@
         "step": {
           "enum": ["plan", "build", "pull request"]
         },
+        "comments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "review": {
           "const": true
         }

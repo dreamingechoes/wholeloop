@@ -40,7 +40,7 @@ The core loop works with GitHub (using `gh`) and GitLab (using `glab`). Sign in 
 the host's CLI and run `wl doctor --all` to see the selected host, its source and sign-in state.
 Wholeloop detects the host from `origin` and defaults to GitHub. Set `wl config set host gitlab`
 or `wl config set host github` to override detection, including on self-hosted instances.
-GitLab opens merge requests and reads pipeline status. Hosted review with CI and comments
+GitLab opens merge requests, and reads their pipeline and comments. A review of a teammate's request
 and factory integration currently require GitHub.
 
 ## Your first change

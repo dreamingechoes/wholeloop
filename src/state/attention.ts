@@ -1,9 +1,11 @@
 // What a piece of work needs from the person, read from its own record. wl status groups by it, so
 // what waits for them comes first however old it is.
 import { answerNext, duration, standing, stopText, takenByFactory } from '../factory/escalation.js'
+import { countedCi } from '../hosts/types.js'
+import { forCurrentHead } from '../pr/status.js'
 import { interruptionLine } from '../run/interruption.js'
 import { count } from '../shared/count.js'
-import type { RunEvent } from './events.js'
+import { type RunEvent, unattended } from './events.js'
 import { unownedLock } from './factory.js'
 import type { RunState } from './project.js'
 
@@ -31,7 +33,7 @@ type Shown = Omit<RunState, 'phase'> & { phase: string; replaced?: true; decisio
 const OVER = ['missing', 'done', 'dropped', 'closed', 'released', 'learned']
 const LINE = 120
 const STOPS = ['headless.stopped', 'factory.stopped'] as const
-const byHand = ({ type }: RunEvent) => !/^(?:headless|factory)\./.test(type)
+const byHand = ({ type }: RunEvent) => !unattended(type)
 
 /** One line of what can be a long message, and whether something was left out. */
 export function oneLine(text: string, limit = LINE): { line: string; cut: boolean } {
@@ -90,10 +92,11 @@ function standingOf(
   const state = headless || run.factoryStop ? standing(run as RunState, events) : null
   if (state?.running) {
     const turn = headless?.current
+    const followUp = run.hostFeedback ? `follow-up ${run.followUps ?? 1} of the pull request, ` : ''
     return {
       group: 'working',
       since: turn?.at ?? headless?.started ?? run.updatedAt,
-      text: turn ? `${turn.review ? 'review' : turn.step} turn in progress` : 'between two turns',
+      text: `${followUp}${turn ? `${turn.review ? 'review' : turn.step} turn in progress` : 'between two turns'}`,
     }
   }
   const stoppedAt = Math.max(
@@ -122,6 +125,9 @@ function standingOf(
   // A brief waits for the person to choose what follows it.
   if (run.phase === 'briefed' && !runs.some(({ from }) => from?.run === run.id))
     return { ...other, group: 'waiting' }
+  const seen = run.phase === 'in review' && forCurrentHead(run as RunState)
+  // Nobody can review what its own checks have not finished with.
+  if (seen && ['failed', 'pending'].includes(countedCi(seen.checks))) return other
   if (run.phase === 'in review' || (run.phase === 'committed' && headless?.stop && !run.pr))
     return { ...other, group: 'review' }
   return other

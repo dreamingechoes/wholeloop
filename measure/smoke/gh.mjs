@@ -25,19 +25,41 @@ const entries =
     : single
       ? [single]
       : []
+const named = command === 'api' ? /\/(?:pulls|issues)\/(\d+)\//.exec(args[1])?.[1] : args[2]
 const request =
-  entries.find((item) => [item.url, item.head, String(item.number)].includes(args[2])) ??
+  entries.find((item) => [item.url, item.head, String(item.number)].includes(named)) ??
   (!tasks ? single : null)
 
-const feedback =
+const shared =
   process.env.WL_SMOKE_FEEDBACK && existsSync(process.env.WL_SMOKE_FEEDBACK)
     ? JSON.parse(readFileSync(process.env.WL_SMOKE_FEEDBACK, 'utf8'))
     : null
+// One queue opens several pull requests, so an answer can be for the branch of one of them.
+const feedback = shared && { ...shared, ...shared.pulls?.[request?.head] }
+if (shared?.down) {
+  console.error('HTTP 502: Bad Gateway')
+  process.exit(1)
+}
 const git = (...values) => execFileSync('git', values, { encoding: 'utf8' }).trim()
 
 // A fixture required check actually evaluates the published file, independently of local checks.
 function fixtureChecks() {
   if (!feedback || !request) return []
+  // Only a pull request has this check, so neither the base nor the local checks can fail it.
+  if (feedback.changelog) {
+    const changed = git('diff', '--name-only', `${request.baseRefOid}...${request.headRefOid}`)
+    const passed = changed.split('\n').includes('CHANGELOG.md')
+    return [
+      {
+        name: 'changelog',
+        workflow: 'Fixture CI',
+        state: passed ? 'SUCCESS' : 'FAILURE',
+        bucket: passed ? 'pass' : 'fail',
+        required: !feedback.nothingRequired,
+        link: 'https://github.com/example/fixture/actions/runs/1/job/3',
+      },
+    ]
+  }
   if (!feedback.blankTitle)
     return feedback.head === request.headRefOid
       ? (feedback.checks ?? [])
@@ -60,7 +82,7 @@ function fixtureChecks() {
       workflow: 'Fixture CI',
       state: passed ? 'SUCCESS' : 'FAILURE',
       bucket: passed ? 'pass' : 'fail',
-      required: true,
+      required: !feedback.nothingRequired,
       link: 'https://github.com/example/fixture/actions/runs/1/job/2',
       description: passed
         ? 'Blank titles use Untitled.'
@@ -126,6 +148,17 @@ if (command === 'api') {
   }
   if (args[1].includes('/pulls/') && args[1].endsWith('/comments')) {
     console.log(JSON.stringify([feedback?.inline ?? []]))
+    process.exit(0)
+  }
+  const account = /\/collaborators\/([^/]+)\/permission$/.exec(args[1])?.[1]
+  if (account) {
+    const writes = (feedback?.writers ?? ['reviewer']).includes(account)
+    console.log(JSON.stringify({ permission: writes ? 'write' : 'read' }))
+    process.exit(0)
+  }
+  if (feedback?.failsOnBase && args[1].endsWith('/check-runs')) {
+    const failed = feedback.failsOnBase.map((name) => ({ name, conclusion: 'failure' }))
+    console.log(JSON.stringify([{ check_runs: failed }]))
     process.exit(0)
   }
   const preview = process.env.WL_SMOKE_PREVIEW

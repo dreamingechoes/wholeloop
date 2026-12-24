@@ -138,6 +138,8 @@ export const headlessStop = object({
   next: string,
   fingerprint: optional(string),
   step: optional(headlessStep),
+  /** The comments of the pull request that the person was told about. */
+  comments: optional(array(string)),
   /** The build was committed, and its review is what stopped. */
   review: optional(literal(true)),
 })

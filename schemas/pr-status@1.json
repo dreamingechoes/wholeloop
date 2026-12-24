@@ -55,6 +55,9 @@
               },
               "output": {
                 "type": "string"
+              },
+              "failsOnBase": {
+                "const": true
               }
             },
             "required": ["name", "workflow", "state", "bucket", "required"],
@@ -91,6 +94,9 @@
                 "type": "number"
               },
               "requested": {
+                "type": "boolean"
+              },
+              "writes": {
                 "type": "boolean"
               }
             },

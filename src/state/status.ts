@@ -29,6 +29,7 @@ import {
   waitingFor,
 } from '../plan/initiative.js'
 import { policySummary } from '../policy/policy.js'
+import { pullWords } from '../pr/status.js'
 import { rolloutLine } from '../rollout/state.js'
 import { withInterruption } from '../run/interruption.js'
 import { count } from '../shared/count.js'
@@ -286,7 +287,7 @@ function describeChange(
         ? `follow-up ${run.commit?.slice(0, 7)} ready for ${run.pr.url}: wl pr ${run.slug}${approvalsNote(run)}`
         : `commit ${run.commit?.slice(0, 7)}, ready for a ${request}: wl pr ${run.slug}${approvalsNote(run)}`
     case 'in review':
-      return `${run.pr?.url ?? `${request} open`}${approvalsNote(run)}${unrehearsedNote(run)}`
+      return `${run.pr?.url ?? `${request} open`}${pullNote(run)}${approvalsNote(run)}${unrehearsedNote(run)}`
     case 'released':
       return `merged as ${run.merge?.commit.slice(0, 7)} on ${run.merge?.at.slice(0, 10)}`
     case 'closed':
@@ -310,6 +311,11 @@ function describeChange(
     case 'on hold':
       return describeProblem(run, runs)
   }
+}
+
+const pullNote = (run: StatusRun) => {
+  const words = pullWords(run)
+  return words ? `; last read: ${words}` : ''
 }
 
 /** The points a policy decided, which wl log tells with their evidence. */

@@ -1558,6 +1558,9 @@
                     },
                     "output": {
                       "type": "string"
+                    },
+                    "failsOnBase": {
+                      "const": true
                     }
                   },
                   "required": ["name", "workflow", "state", "bucket", "required"],
@@ -1594,6 +1597,9 @@
                       "type": "number"
                     },
                     "requested": {
+                      "type": "boolean"
+                    },
+                    "writes": {
                       "type": "boolean"
                     }
                   },
@@ -1646,6 +1652,9 @@
                     },
                     "output": {
                       "type": "string"
+                    },
+                    "failsOnBase": {
+                      "const": true
                     }
                   },
                   "required": ["name", "workflow", "state", "bucket", "required"],
@@ -1683,6 +1692,49 @@
                     },
                     "requested": {
                       "type": "boolean"
+                    },
+                    "writes": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["id", "kind", "author", "body", "at"],
+                  "additionalProperties": false
+                }
+              },
+              "waiting": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": ["comment", "review", "inline"]
+                    },
+                    "author": {
+                      "type": "string"
+                    },
+                    "body": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "number"
+                    },
+                    "requested": {
+                      "type": "boolean"
+                    },
+                    "writes": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["id", "kind", "author", "body", "at"],
@@ -1692,6 +1744,55 @@
             },
             "required": ["head", "checks", "comments"],
             "additionalProperties": false
+          },
+          "followUps": {
+            "type": "number"
+          },
+          "waitingComments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": ["comment", "review", "inline"]
+                },
+                "author": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "number"
+                },
+                "requested": {
+                  "type": "boolean"
+                },
+                "writes": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["id", "kind", "author", "body", "at"],
+              "additionalProperties": false
+            }
+          },
+          "toldComments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "modelReviews": {
             "type": "array",
@@ -3243,6 +3344,12 @@
                   "step": {
                     "enum": ["plan", "build", "pull request"]
                   },
+                  "comments": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
                   "review": {
                     "const": true
                   }
@@ -3306,6 +3413,12 @@
               },
               "step": {
                 "enum": ["plan", "build", "pull request"]
+              },
+              "comments": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               },
               "review": {
                 "const": true

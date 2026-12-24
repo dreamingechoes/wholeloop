@@ -4,7 +4,15 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
-import { activePolicy, ask, budgetProblem, type Policy, usageFor } from '../policy/policy.js'
+import { resolveBindings } from '../integrations/bindings.js'
+import {
+  activeOn,
+  activePolicy,
+  ask,
+  budgetProblem,
+  type Policy,
+  usageFor,
+} from '../policy/policy.js'
 import {
   claimFactory,
   type FactoryState,
@@ -13,9 +21,12 @@ import {
   saveFactory,
 } from '../state/factory.js'
 import { storeRoot } from '../state/location.js'
+import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { availableItem } from './claims.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
+import { tellPerson } from './notify.js'
+import { lookAtPulls } from './pulls.js'
 import { grantedBindings, readQueue, type Task } from './queue.js'
 import { factoryReportFor, printFactory } from './report.js'
 import { WATCH, watchFactory } from './watch.js'
@@ -104,11 +115,14 @@ async function intake(
       for (const run of attached())
         if (running() && awaitsIntegration(run, grant)) await advance(factory, run.slug)
     }
+    // What is already open goes before anything new.
+    const pulls = lookAtPulls(factory, grant)
     const history = attached()
-    const remaining: Candidate[] = queue.flatMap((item) =>
-      availableItem(item, history, root, store, io.env, notes),
-    )
-    remaining.push(...(await proposalsFor(factory, grant, io.clock?.now() ?? Date.now())))
+    const remaining: (Candidate | RunState)[] = [
+      ...pulls.due,
+      ...queue.flatMap((item) => availableItem(item, history, root, store, io.env, notes)),
+      ...(await proposalsFor(factory, grant, io.clock?.now() ?? Date.now())),
+    ]
     while (remaining.length) {
       if (!running()) {
         stop('requested', 'Intake stopped at the person’s request.')
@@ -122,7 +136,10 @@ async function intake(
         break
       }
       const usage = usageFor(current, store, io.env)
-      const limit = budgetProblem(current, usage, true)
+      const today = new Date().toISOString().slice(0, 10)
+      // A run that already counts today does not take the place of another one.
+      const adds = (entry: Candidate | RunState) => !('slug' in entry && activeOn(entry, today))
+      const limit = budgetProblem(current, usage, remaining.slice(0, 1).some(adds))
       if (limit) {
         stop('limit', limit)
         break
@@ -130,20 +147,40 @@ async function intake(
       const lanes = current.until === 'integrated' ? 1 : parallel
       const tokens = current.tokens.day - (usage.day.tokens ?? 0)
       const seconds = current.seconds.day - usage.day.seconds
-      const selected = remaining.splice(
-        0,
-        Math.min(lanes, tokens, seconds, current.runs - usage.day.runs),
-      )
+      const selected: (Candidate | RunState)[] = []
+      let runs = current.runs - usage.day.runs
+      for (const entry of remaining) {
+        if (selected.length >= Math.min(lanes, tokens, seconds) || (adds(entry) && runs-- < 1))
+          break
+        selected.push(entry)
+      }
+      remaining.splice(0, selected.length)
       // Give each simultaneous run a share of the remaining budget before any native turn starts.
       const share = {
         tokens: Math.floor(tokens / selected.length),
         seconds: Math.floor(seconds / selected.length),
       }
       await Promise.all(
-        selected.map(async (candidate) => {
-          if (running()) await take(factory, candidate, current, share)
+        selected.map(async (entry) => {
+          if (!running()) return
+          if (!('slug' in entry)) return await take(factory, entry, current, share)
+          // It is measured from its first turn, so its share starts at what it has spent.
+          const { current: spent } = usageFor(current, store, io.env, entry)
+          await advance(factory, entry.slug, {
+            share: {
+              tokens: (spent.tokens ?? 0) + share.tokens,
+              seconds: spent.seconds + share.seconds,
+            },
+          })
         }),
       )
+    }
+    if (pulls.due.length || pulls.parked.length) {
+      const binding = resolveBindings(root, store).find(
+        ({ point, channel }) => point === 'notify.person' && channel === 'command',
+      )
+      const seen = [...pulls.parked, ...pulls.due]
+      await tellPerson(io, store, root, seen, binding, true, notes)
     }
     if (!running()) stop('requested', 'Intake stopped at the person’s request.')
     return EXIT.ok

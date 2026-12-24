@@ -33,6 +33,7 @@ import { availableItem } from './claims.js'
 import { openRuns, standing } from './escalation.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
 import { tellPerson } from './notify.js'
+import { lookAtPulls } from './pulls.js'
 import { grantedBindings, readQueue, type Task, taskBindings } from './queue.js'
 import { factoryReportFor, printFactory } from './report.js'
 import {
@@ -304,6 +305,9 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
         )
           jobs.push({ key: run.id, run })
       }
+      // What is already open goes before anything new.
+      for (const run of lookAtPulls(factory, current, busy).due)
+        if (!jobs.some(({ key }) => key === run.id)) jobs.push({ key: run.id, run })
       jobs.unshift(...interrupted)
       let queue: Task[] = []
       if (!waiting && binding) {

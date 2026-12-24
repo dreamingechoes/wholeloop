@@ -36,6 +36,18 @@ export function runCommand(command: string, options: CommandOptions): Promise<Co
     })
   const started = performance.now()
   return new Promise((resolve) => {
+    // Before the start: a signal that arrives between the two would end wl and leave the command.
+    const ended = endWithWl({
+      end() {
+        end()
+        // Without a reader, what left the group with the output still open cannot keep wl waiting.
+        setTimeout(letGo, killGraceMs).unref()
+      },
+      kill() {
+        signalGroup('SIGKILL')
+        letGo()
+      },
+    })
     const child = spawn('sh', ['-c', command], {
       cwd,
       env,
@@ -88,18 +100,6 @@ export function runCommand(command: string, options: CommandOptions): Promise<Co
     }, timeoutMs)
     options.signal?.addEventListener('abort', end, { once: true })
     if (options.signal?.aborted) end()
-
-    const ended = endWithWl({
-      end() {
-        end()
-        // Without a reader, what left the group with the output still open cannot keep wl waiting.
-        setTimeout(letGo, killGraceMs).unref()
-      },
-      kill() {
-        signalGroup('SIGKILL')
-        letGo()
-      },
-    })
 
     child.on('close', (code) => {
       clearTimeout(timer)

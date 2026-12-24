@@ -35,6 +35,9 @@ const update = (data) => {
   writeFileSync(file, JSON.stringify(data))
   console.log(JSON.stringify(data))
 }
+// What the host answers about the merge request: its pipeline, jobs, notes and members.
+const observed = process.env.GLAB_OBSERVED
+const answers = observed && existsSync(observed) ? JSON.parse(readFileSync(observed, 'utf8')) : {}
 const head = () => execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
 if (path === 'issues/42') {
   console.log(
@@ -63,8 +66,24 @@ if (path === 'issues/42') {
     draft: body.title.startsWith('Draft:'),
   })
 } else if (path === 'merge_requests/7') {
-  if (body) update({ ...mr, ...body, draft: (body.title ?? mr.title).startsWith('Draft:') })
-  else console.log(JSON.stringify(mr))
+  if (body)
+    update({ ...mr, sha: head(), ...body, draft: (body.title ?? mr.title).startsWith('Draft:') })
+  else
+    console.log(
+      JSON.stringify({ ...mr, ...(answers.pipeline ? { head_pipeline: answers.pipeline } : {}) }),
+    )
+} else if (path.startsWith('repository/commits/')) {
+  console.log(JSON.stringify({ parent_ids: answers.parents ?? [] }))
+} else if (/^pipelines\/\d+\/jobs/.test(path)) {
+  for (const job of answers.jobs ?? []) console.log(JSON.stringify(job))
+} else if (/^jobs\/\d+\/trace$/.test(path)) {
+  process.stdout.write(answers.trace ?? '')
+} else if (path.startsWith('merge_requests/7/notes?')) {
+  for (const note of answers.notes ?? []) console.log(JSON.stringify(note))
+} else if (path.startsWith('members/all?query=')) {
+  const name = decodeURIComponent(path.split('query=')[1].split('&')[0])
+  for (const member of answers.members ?? [])
+    if (member.username.includes(name)) console.log(JSON.stringify(member))
 } else if (path === 'merge_requests/7/notes' && body) {
   console.log(JSON.stringify({ id: 1, body: body.body }))
 } else if (path.startsWith('pipelines?sha=')) {
