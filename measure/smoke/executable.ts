@@ -1,5 +1,6 @@
 // macOS inspects every new executable the first time it runs, which costs more than most fixture
 // commands do. The test run keeps one copy of each script and links it into every fixture.
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, linkSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -26,11 +27,27 @@ export function writeExecutable(path: string, text: string): void {
   symlinkSync(file, path)
 }
 
+/**
+ * The test files share one process. On Linux, a command that starts in one of them while another one
+ * writes keeps the written file open for a moment, and a file open for writing refuses to run
+ * (ETXTBSY). Written by a process of its own, nobody else can hold it.
+ */
+function save(path: string, content: string): void {
+  // Another process costs several milliseconds, and macOS has no such rule.
+  if (process.platform !== 'linux') {
+    writeFileSync(path, content, { mode: 0o555 })
+    return
+  }
+  const script = 'cat > "$1" && chmod 555 "$1"'
+  const { status, error } = spawnSync('/bin/sh', ['-c', script, 'sh', path], { input: content })
+  if (status !== 0) throw error ?? new Error(`could not write ${path}`)
+}
+
 /** Read-only, so a case that writes through its link fails instead of changing other fixtures. */
 function publish(shared: string, file: string, content: string): void {
   const pending = mkdtempSync(join(shared, 'pending-'))
   try {
-    writeFileSync(join(pending, 'command'), content, { mode: 0o555 })
+    save(join(pending, 'command'), content)
     // A rename would replace a copy that another worker has already published and run.
     linkSync(join(pending, 'command'), file)
   } catch (error) {
