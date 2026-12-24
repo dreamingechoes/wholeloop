@@ -29,6 +29,9 @@
         },
         "heard": {
           "enum": ["yes", "unknown", "no session"]
+        },
+        "tree": {
+          "type": "string"
         }
       },
       "required": ["criterion", "note", "met", "evidence", "heard"],

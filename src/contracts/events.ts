@@ -178,6 +178,8 @@ export const eventSchema = union(
     writeAt: optional(number),
     written: optional(boolean),
     approvalHash: optional(string),
+    /** What the spec leaves to the person without the tracker item asking for it. */
+    personChecks: optional(array(string)),
   }),
   // Reviews of the text before its approval, and more rounds from the person (#527).
   event('plan.reviewed', { result: planRound }),

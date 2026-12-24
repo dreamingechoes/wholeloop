@@ -2,14 +2,15 @@
 import type { RunContext } from '../build/context.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
+import { criteriaStop, personCriteria } from '../confirm/standing.js'
 import type { Spec } from '../plan/spec.js'
-import { trackerCriteria } from '../plan/tracker-criteria.js'
+import { trackerCriteria, UNASKED_NEXT, unaskedChecks } from '../plan/tracker-criteria.js'
 import { unansweredQuestions } from '../plan/tracker-questions.js'
 import { scoresText } from '../review/gate.js'
 import { defaultBranch, git } from '../shared/git.js'
 import { personSpoke } from '../shared/heard.js'
 import { checkedTree } from '../state/project.js'
-import { readRun } from '../state/store.js'
+import { readRun, readRunFile } from '../state/store.js'
 import { angleReview } from './angle-review.js'
 import {
   activePolicy,
@@ -113,6 +114,13 @@ export function specEvidence(context: RunContext, spec: Spec, fingerprint: strin
     ask(
       `The spec does not preserve the tracker item’s written acceptance criteria${changed.length ? `: ${changed.map((line) => `“${line}”`).join(', ')}` : ''}.`,
     )
+  const added = unaskedChecks(item, spec, readRun(store, run.id))
+  if (added.length)
+    throw new CliError(
+      `The spec leaves a check to the person that nobody asked for: ${added.map((line) => `“${line}”`).join(', ')}.`,
+      EXIT.refused,
+      UNASKED_NEXT,
+    )
   const last = run.planReviews?.gate ? run.planReviews.reviews.at(-1) : undefined
   const scores = last?.passed
     ? ` Its r${scoresText(last.scores.map(({ score }) => score)).slice(1)}, minimum ${run.planReviews?.gate?.minimum}.`
@@ -160,10 +168,18 @@ export function reviewedTree(
   env: NodeJS.ProcessEnv,
 ): Evidence {
   const { run } = context
+  // What only the person can check counts once they said that it is met on these files.
+  const criteria = personCriteria(run, readRunFile(context.store, run.id, 'spec.md') ?? '')
+  const met = new Set(criteria.flatMap(({ text, met }) => (met ? [text] : [])))
+  const waiting = criteriaStop(run.slug, criteria)
+  if (run.lastCheck?.passed && checkedTree(run.lastCheck, tree) && waiting)
+    throw new CliError(waiting.message, EXIT.refused, waiting.next)
   if (
     !run.lastCheck?.passed ||
     !checkedTree(run.lastCheck, tree) ||
-    run.lastCheck.criteria?.some(({ status }) => status !== 'passed')
+    run.lastCheck.criteria?.some(
+      ({ status, text }) => status !== 'passed' && !(status === 'person' && met.has(text)),
+    )
   )
     ask('The current result needs passing checks and verified criteria.')
   const attempt = `Passing attempt ${run.lastCheck?.attempt}`

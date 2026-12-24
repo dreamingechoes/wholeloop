@@ -19,9 +19,10 @@ export const SPEC_DECISION = 'The checked spec needs the person’s approval.'
 export const RESULT_DECISION = 'The result needs a person’s review or approval.'
 
 /** A stop where the client asked something, as opposed to one asking to approve checked work. */
-export const isQuestion = (stop: Pick<Stop, 'reason' | 'step' | 'message' | 'held'>) =>
+export const isQuestion = (stop: Pick<Stop, 'reason' | 'step' | 'message' | 'held' | 'criteria'>) =>
   stop.reason === 'person' &&
   !stop.held &&
+  !stop.criteria &&
   (stop.step === 'plan' || stop.step === 'build') &&
   stop.message !== SPEC_DECISION &&
   stop.message !== RESULT_DECISION
@@ -31,7 +32,7 @@ export const isQuestion = (stop: Pick<Stop, 'reason' | 'step' | 'message' | 'hel
  * it was about to do, so the reason of the refusal is what the person needs.
  */
 export const askedWords = (
-  stop: Pick<Stop, 'reason' | 'step' | 'message' | 'held'>,
+  stop: Pick<Stop, 'reason' | 'step' | 'message' | 'held' | 'criteria'>,
   turn: { message?: string; refused?: boolean } | undefined,
 ) => (isQuestion(stop) && !(stop.step === 'build' && turn?.refused) ? turn?.message : undefined)
 

@@ -31,7 +31,12 @@ import { nextOf } from './review.js'
 import { planStanding } from './review-gate.js'
 import { scoreLine } from './review-lines.js'
 import { bodyHash, parseSpec, type Spec } from './spec.js'
-import { changedCriteriaLines, trackerCriteria } from './tracker-criteria.js'
+import {
+  changedCriteriaLines,
+  trackerCriteria,
+  unaskedCheckLines,
+  unaskedChecks,
+} from './tracker-criteria.js'
 import { openQuestionLines, unansweredQuestions } from './tracker-questions.js'
 import {
   approvalProblemMessage,
@@ -210,7 +215,12 @@ export function planCheck(args: string[], io: Io): number {
     run.kind === 'change' && run.tracker && !run.specHash
       ? unansweredQuestions(run.tracker, readRun(store, run.id))
       : []
+  const unasked =
+    run.kind === 'change' && run.tracker && !run.specHash && written && text !== null
+      ? unaskedChecks(run.tracker, parseSpec(text), readRun(store, run.id))
+      : []
   const itemFields = {
+    ...(unasked.length ? { personChecks: unasked } : {}),
     ...(changed.length ? { changedCriteria: changed } : {}),
     ...(questions.length ? { openQuestions: questions } : {}),
   }
@@ -228,6 +238,7 @@ export function planCheck(args: string[], io: Io): number {
   const itemLines = [
     ...changedCriteriaLines(changed),
     ...openQuestionLines(questions),
+    ...unaskedCheckLines(unasked),
     ...(reviewed ? scoreLine(run.planReviews, reviewed) : []),
   ]
   const rejectProblems = () => {
@@ -245,6 +256,7 @@ export function planCheck(args: string[], io: Io): number {
     writeAt: PLAN_WRITE_AT,
     written,
     ...request,
+    ...(unasked.length ? { personChecks: unasked } : {}),
   })
   // A revision opens another approval request without adding its spend to the original plan.
   if (run.phase !== 'planning') {

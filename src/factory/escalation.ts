@@ -1,5 +1,6 @@
 // A run that needs the person is parked once and told once. Its log says which stop is current,
 // whether the person has heard of it and whether their answer is still waiting to be used.
+import { criteriaSettled } from '../confirm/standing.js'
 import type { escalation, escalationKind } from '../contracts/factory.js'
 import type { headlessStop } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
@@ -142,9 +143,14 @@ export const openRuns = (store: string, root: string) =>
     (run) => takenByFactory(run) && !run.integrated && !FINISHED.includes(run.phase),
   )
 
-/** Its review had stopped it, and the person allowed more rounds or accepted what was open (#523). */
+/**
+ * The person let a stopped run go on: they allowed more rounds or accepted what was open (#523), or
+ * said how the criteria are that only they can check.
+ */
 export const letThrough = (run: RunState) =>
-  Boolean(run.headless?.stop?.held && run.gate && !run.gate.stopped && !run.factoryStop)
+  !run.factoryStop &&
+  (criteriaSettled(run, run.headless?.stop) ||
+    Boolean(run.headless?.stop?.held && run.gate && !run.gate.stopped))
 
 const waited = (since: string, until: number) =>
   Math.max(0, Math.round((until - Date.parse(since)) / 1000))

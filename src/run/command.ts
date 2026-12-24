@@ -10,6 +10,7 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import { criteriaStop, personCriteria } from '../confirm/standing.js'
 import type { headlessReport, headlessStop } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { outlookLine, tightLine } from '../cost/forecast.js'
@@ -48,6 +49,7 @@ import {
   appendEvent,
   newRunId,
   readRun,
+  readRunFile,
   repositoryLock,
   takeRepositoryTask,
 } from '../state/store.js'
@@ -142,6 +144,17 @@ function heldNow({ root, run, work }: RunContext) {
   if (!heldGate(run) || !run.lastCheck?.passed) return null
   const tree = workingTree(work)
   return checkedTree(run.lastCheck, tree) ? standingNow(root, run, tree) : null
+}
+
+/** The criteria of the checked files that the person has not said to be met. */
+function criteriaLeft({ run, store, work }: RunContext, step: HeadlessStep): Stop | null {
+  if (!run.lastCheck?.passed || !checkedTree(run.lastCheck, workingTree(work))) return null
+  const left = criteriaStop(
+    run.slug,
+    personCriteria(run, readRunFile(store, run.id, 'spec.md') ?? ''),
+    step === 'pull request',
+  )
+  return left ? { ...needsPerson(run.slug, step, left.message, left.next), ...left } : null
 }
 
 /** The steps of a run that will still need a model to reach the policy's endpoint. */
@@ -277,6 +290,10 @@ function nextStep(
         RESULT_DECISION,
         `Review with wl build finish ${run.slug}, then answer with wl run ${run.slug} --reply "<answer>".`,
       )
+    // The policy takes the result, and some of its criteria can be only for the person to see.
+    const decides = run.approvals === 'spec-and-result' && grant.points.includes('result')
+    const left = !reply && !rework && decides ? criteriaLeft(context, 'build') : null
+    if (left) return left
     return 'build'
   }
   if (!run.pr || (run.pr.head && run.pr.head !== run.commit)) return 'pull request'
@@ -303,6 +320,8 @@ function nextStep(
       ),
       ...(run.committedTree ? { fingerprint: run.committedTree } : {}),
     }
+  const left = criteriaLeft(context, 'pull request')
+  if (left) return left
   const waits = read ? null : hostWait(run, readRun(store, run.id), now)
   if (waits)
     return {
@@ -862,7 +881,7 @@ async function control(
       const halt = (outcome: Stop) => finish(review ? reviewStop(slug, outcome) : outcome)
       if (result.refusal?.type === 'headless.refused') {
         const decisionRefusal =
-          /(?:requires the person's approval at (?:spec|result)|policy does not cover (?:spec|result)|no verified reply for the current|(?:spec|tracker item) still has open questions|spec does not preserve the tracker item|spec did not start from a tracker item|checked tree needs a recorded review)/.test(
+          /(?:requires the person's approval at (?:spec|result)|policy does not cover (?:spec|result)|no verified reply for the current|(?:spec|tracker item) still has open questions|spec does not preserve the tracker item|spec did not start from a tracker item|checked tree needs a recorded review|to the person that nobody asked for|said that this is not met|and say if (?:it|each one) is met)/.test(
             result.refusal.message,
           )
         if (!review && decisionRefusal && (step === 'plan' || step === 'build')) {
