@@ -12,6 +12,8 @@ import type { ReviewSession } from '../state/reviews.js'
 export const PREPARED = ['description.md', 'change.diff', 'commits.txt'] as const
 /** What is different since the last round, in the review of a build that had one. */
 export const SINCE = 'since.diff'
+/** What the review of a plan reads: what was asked, and the text itself (#527). */
+export const PLANNED = ['asked.md', 'spec.md'] as const
 
 /**
  * A commit with exactly the checked tree, for a build that nobody committed yet. No branch points to
@@ -44,7 +46,10 @@ export function closeCheckout(root: string, id: string): void {
 }
 
 /** Opens the checkout with only the prepared files of this review next to the source. */
-export function openCheckout(root: string, record: Pick<ReviewSession, 'id' | 'head' | 'folder'>) {
+export function openCheckout(
+  root: string,
+  record: Pick<ReviewSession, 'id' | 'head' | 'folder' | 'plan'>,
+) {
   closeCheckout(root, record.id)
   const dir = openWorktree(root, record.id, null, record.head)
   // The link would lead to every other piece of work, and outside the folder that a client may read.
@@ -52,7 +57,7 @@ export function openCheckout(root: string, record: Pick<ReviewSession, 'id' | 'h
   rmSync(work)
   const folder = join(work, basename(record.folder))
   mkdirSync(folder, { recursive: true })
-  for (const name of [...PREPARED, SINCE])
+  for (const name of [...(record.plan ? PLANNED : PREPARED), SINCE])
     if (name !== SINCE || existsSync(join(record.folder, name)))
       copyFileSync(join(record.folder, name), join(folder, name))
   return { dir, folder: join(WORK_DIR, basename(record.folder)) }

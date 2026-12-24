@@ -19,6 +19,8 @@ import { tell } from '../log/story.js'
 import { startPlan } from '../plan/command.js'
 import { sliceRuns, waitingFor } from '../plan/initiative.js'
 import { isWorkType } from '../plan/naming.js'
+import { reviewedLines } from '../plan/review-lines.js'
+import { standingOf } from '../plan/standing.js'
 import { angleReview } from '../policy/angle-review.js'
 import { decisionLine } from '../policy/decision.js'
 import {
@@ -49,9 +51,10 @@ import {
   repositoryLock,
   takeRepositoryTask,
 } from '../state/store.js'
-import { reviewFromAngles, runPlan } from './angles.js'
+import { reviewFromAngles, reviewSpecFromAngles, runPlan, specPlan } from './angles.js'
 import { buildChoice, choiceName, choicesFor, type ModelStep } from './choice.js'
 import {
+  angleNeeds,
   buildGate,
   clientAdapter,
   currentChoices,
@@ -94,6 +97,7 @@ import {
   reviewStop,
   reviewSummaryOf,
 } from './review.js'
+import { specStop } from './spec-review.js'
 import { takeTurn } from './turn.js'
 import { turnLine } from './turn-line.js'
 import { openPlanWorktree, removePlanWorktree } from './workspace.js'
@@ -195,6 +199,17 @@ function nextStep(
   if (!rework && endpoints.indexOf(endpoint(run)) >= endpoints.indexOf(grant.until))
     return stop('endpoint', `Reached ${grant.until}.`, 'Review the recorded work.')
   if (!run.specHash) {
+    const standing = reply ? null : standingOf(context)
+    if (standing === 'review') return 'review'
+    if (standing === 'correct') return 'plan'
+    if (standing === 'question') {
+      const { message } = specStop(run, standing)
+      return needsPerson(run.slug, 'plan', message)
+    }
+    if (standing === 'stopped') {
+      const { message, next } = specStop(run, standing)
+      return { ...needsPerson(run.slug, 'plan', message, next), held: true }
+    }
     const checked = readRun(store, run.id)
       .slice()
       .reverse()
@@ -467,6 +482,7 @@ async function control(
       turns,
       ...(models.length ? { models } : {}),
       ...(forecasts.length ? { forecasts } : {}),
+      ...(run.planReviews?.reviews.length ? { planReviews: run.planReviews } : {}),
       ...(review ? { review } : {}),
       stop: outcome,
       decisions: run.policyDecisions ?? [],
@@ -519,7 +535,14 @@ async function control(
     }),
     plan,
   )
-  requireClients(needed, io.env, USAGE)
+  const reviewsSpec =
+    !run.specHash && run.planReviews?.gate ? specPlan(initial, io.env, options) : null
+  if (reviewsSpec) requireAngles(reviewsSpec, 'plan')
+  requireClients(
+    [...needed, ...(reviewsSpec ? angleNeeds(reviewsSpec, 'plan') : [])],
+    io.env,
+    USAGE,
+  )
   const unlock = recovered?.unlock ?? holdRun(store, root, run.id)
   const record = (event: Parameters<typeof appendEvent>[3]) =>
     appendEvent(store, run.id, root, event)
@@ -650,6 +673,12 @@ async function control(
           if (!(error instanceof CliError)) throw error
           return finish(stop('refused', error.message, error.next, 'pull request'))
         }
+        continue
+      }
+      if (next === 'review' && !context.run.specHash) {
+        // The plan goes on in its own conversation after it, which the reviewers do not share.
+        const outcome = await reviewSpecFromAngles({ context, policy: current, given: options }, io)
+        if (outcome) return finish(outcome)
         continue
       }
       // The published names of the steps know no review, so its records say it is part of the build.
@@ -970,7 +999,7 @@ async function control(
           reviewing && !gated,
         )
         // The checks passed, so the build ended where its review starts.
-        if (observed === 'review' && gated) continue
+        if (observed === 'review' && (gated || !after.run.specHash)) continue
         // A correction that broke a check is not finished. Its attempts say when to stop trying.
         const tried = after.run.history.length > context.run.history.length
         if (observed === 'build' && tried && after.run.gate?.used) continue
@@ -998,6 +1027,9 @@ export function reportLines(report: HeadlessReport) {
     ...report.turns.map((turn) => `- ${turnLine(turn)}`),
     ...(report.movedUp ? [movedLine(report.movedUp)] : []),
     ...(report.models && report.models.length > 1 ? [modelLine(report.models)] : []),
+    ...(report.planReviews
+      ? ['Review of the spec, a score for each round:', ...reviewedLines(report.planReviews)]
+      : []),
     ...(report.review ? reviewLines(report.review) : []),
     ...report.decisions.map((decision) => `- ${decisionLine(decision)}`),
     ...(report.pullRequest ? [report.pullRequest] : []),

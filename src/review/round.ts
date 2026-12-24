@@ -55,7 +55,7 @@ export function standingNow(root: string, run: RunState, tree: string) {
   return standingOf(gate, tree, same)
 }
 
-const sameQuestion = (a: AngleReview, b: AngleReview) => {
+export const sameQuestion = (a: AngleReview, b: AngleReview) => {
   const asked = ({ angle, question, client, model, look, findings }: AngleReview) =>
     JSON.stringify([
       ...[angle, question, client, model, look],

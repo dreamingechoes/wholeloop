@@ -117,6 +117,8 @@ const DURING_ROLLOUT: { [T in RunEvent['type']]: StepKind | null } = {
   'notes.retired': 'rollout',
   'plan.approved': 'plan',
   'plan.checked': 'plan',
+  'plan.reviewed': 'plan',
+  'plan.review-extended': 'plan',
   'plan.publication-shown': 'rollout',
   'plan.published': 'rollout',
   'plan.started': 'plan',

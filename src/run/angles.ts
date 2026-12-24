@@ -7,6 +7,8 @@ import { CliError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import type { headlessStop, headlessTurn } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
+import { levelOf, reviewPlanRound } from '../plan/review.js'
+import { checkedText } from '../plan/standing.js'
 import { ask, budgetProblem, type Policy, usageFor } from '../policy/policy.js'
 import { choiceLines } from '../review/angle-lines.js'
 import { editedAngles, openAngles, withPaths } from '../review/angles-command.js'
@@ -22,7 +24,14 @@ import { checkedTree } from '../state/project.js'
 import type { ReviewSession } from '../state/reviews.js'
 import { appendEvent, readRun, readRunFile, takeRepositoryTask } from '../state/store.js'
 import type { Choice, Given } from './choice.js'
-import { type AnglePlan, angleNeeds, anglePlan, requireAngles, requireClients } from './clients.js'
+import {
+  type AnglePlan,
+  angleNeeds,
+  anglePlan,
+  requireAngles,
+  requireClients,
+  specAngles,
+} from './clients.js'
 import { committedChange, personLines, reviewStop } from './review.js'
 
 type Stop = Value<typeof headlessStop>
@@ -35,11 +44,12 @@ export function turnOfAngle(
   turn: AngleTurn,
   /** What it counts for when its client keeps records and left none for this turn. */
   reserved: number,
+  step: 'plan' | 'build' = 'build',
 ): Value<typeof headlessTurn> {
   const { refutes, client, model, at, seconds, tokens, session, problem } = turn
   const unmeasured = tokens === null && Boolean(ADAPTERS[client]?.readSession)
   return {
-    step: 'build',
+    step,
     review,
     angle,
     ...(refutes ? { refutes } : {}),
@@ -93,6 +103,153 @@ function checkedChange({ root, store, run, work }: RunContext) {
   }
 }
 
+/** What the policy leaves for the turns of a review, which end one by one and are counted as they do. */
+function allowance(
+  { root, store, run }: RunContext,
+  policy: Policy,
+  io: Io,
+  {
+    review,
+    parallel,
+    missing,
+    step,
+  }: {
+    review: string
+    parallel: number
+    missing: number
+    step: 'plan' | 'build'
+  },
+) {
+  let limited: string | null = null
+  const usage = () => usageFor(policy, store, io.env, run)
+  const left = (now = usage()) => ({
+    tokens: Math.max(
+      0,
+      Math.min(
+        policy.tokens.run - (now.current.tokens ?? 0),
+        policy.tokens.day - (now.day.tokens ?? 0),
+      ),
+    ),
+    seconds: Math.max(
+      1,
+      Math.min(policy.seconds.run - now.current.seconds, policy.seconds.day - now.day.seconds),
+    ),
+  })
+  const reserved = left()
+  // Together they may use what is left, so one that nobody could measure counts for its part.
+  const part = Math.ceil(reserved.tokens / Math.min(parallel, missing))
+  appendEvent(store, run.id, root, {
+    type: 'headless.turn-started',
+    step,
+    review,
+    angles: missing,
+    reserved: { tokens: part, seconds: reserved.seconds },
+  })
+  return {
+    /** Why nothing more could start, when that is what ended the review. */
+    limited: () => limited,
+    mayStart() {
+      const now = usage()
+      limited = budgetProblem(policy, now, false)
+      if (limited) throw new CliError(limited, 3, 'wl policy show')
+      return {
+        limit: Math.min(
+          patience(io.env, 'WHOLELOOP_REVIEW_MS', LIMIT_MS),
+          left(now).seconds * 1000,
+        ),
+      }
+    },
+    ended: (angle: string, turn: AngleTurn) =>
+      appendEvent(store, run.id, root, {
+        type: 'headless.turn',
+        turn: turnOfAngle(review, angle, turn, part, step),
+      }),
+  }
+}
+
+/** Which angles gave no answer, with what the first of them said about it. */
+function silence(angles: NonNullable<ReviewSession['angles']>) {
+  const silent = angles.filter((angle) => !answered(angle))
+  const problem = silent.flatMap(({ turns }) => turns.at(-1)?.problem ?? [])[0]
+  return `No answer from ${silent.map(({ angle }) => angle).join(', ')}.${problem ? ` ${problem}` : ''}`
+}
+
+/** Reviews the spec of a run before its approval (#527). Returns why it has to stop, if it does. */
+export async function reviewSpecFromAngles(
+  { context, policy, given }: { context: RunContext; policy: Policy; given: Given },
+  io: Io,
+): Promise<Stop | null> {
+  const { root, store, run } = context
+  const { slug } = run
+  const halt = (reason: Stop['reason'], message: string, next?: string): Stop => ({
+    ...{ reason, step: 'plan' },
+    message: `The review of the spec did not finish, and nothing was approved. ${message}`,
+    next: next ?? `Run wl run ${slug} to go on with it.`,
+  })
+  const release = takeRepositoryTask(store, root, `review of plan:${slug}`)
+  if (!release) return halt('refused', 'Another review of this spec is running.')
+  let turns: ReturnType<typeof allowance> | undefined
+  try {
+    const checked = checkedText(context)
+    const plan = specPlan(context, io.env, given, levelOf(context, checked.text))
+    requireAngles(plan, 'plan')
+    if (plan.angles.length) requireClients(angleNeeds(plan, 'plan'), io.env, 'wl run <slug>')
+    const { gate, used = 0 } = run.planReviews ?? {}
+    const { record } = await reviewPlanRound(context, checked, {
+      ...{ io, plan, unattended: true },
+      mayStart: () => turns?.mayStart(),
+      ended: (angle, turn) => turns?.ended(angle, turn),
+      starting(opened, missing) {
+        turns = allowance(context, policy, io, {
+          ...{ review: opened.id, parallel: plan.parallel, missing: missing.length, step: 'plan' },
+        })
+        io.err(
+          `${slug}, review of the spec from ${missing.length} ${missing.length === 1 ? 'angle' : 'angles'}${gate ? `, round ${used + 1} of ${gate.rounds}` : ''}.`,
+        )
+        for (const line of [
+          ...choiceLines(
+            plan.angles.map(({ angle, choice }) => ({ angle: angle.name, choice })),
+            plan.refuter,
+          ),
+          ...plan.skipped.map(({ angle, reason }) => `  ${angle}  not needed: ${reason}`),
+        ])
+          io.err(line)
+      },
+    })
+    const angles = record.angles ?? []
+    return angles.every(answered) ? null : halt('client', silence(angles))
+  } catch (error) {
+    if (!(error instanceof CliError)) throw error
+    const limited = turns?.limited()
+    return limited
+      ? halt('limit', limited, 'Review wl policy show and the run cost.')
+      : halt('refused', error.message, error.next)
+  } finally {
+    release()
+  }
+}
+
+/** The questions of the review of a spec, which its plan started with. */
+export const specPlan = (
+  { root, store, run }: Pick<RunContext, 'root' | 'store' | 'run'>,
+  env: NodeJS.ProcessEnv,
+  given: Given,
+  level?: ReturnType<typeof levelOf>,
+): AnglePlan => {
+  const names = run.planReviews?.gate?.angles.map(({ angle }) => angle)
+  // An answer resumes a run without naming its client again, and it is not the one of the terminal.
+  const client = run.headless?.steps?.plan.client
+  return specAngles(root, store, env, {
+    given: {
+      ...(given.client ? { client: given.client } : {}),
+      ...(given.model ? { model: given.model } : {}),
+    },
+    ...(names ? { names } : {}),
+    ...(level ? { level } : {}),
+    ...(client ? { client } : {}),
+  })
+}
+
 export interface RunAngles {
   context: RunContext
   policy: Policy
@@ -118,7 +275,7 @@ export async function reviewFromAngles(
       : reviewStop(slug, { reason, message, next, step: 'build' })
   const release = takeRepositoryTask(store, root, `review of run:${slug}`)
   if (!release) return halt('refused', 'Another review of this build is running.')
-  let limited: string | null = null
+  let turns: ReturnType<typeof allowance> | undefined
   try {
     const reviewed = gate ? { change: checkedChange(context) } : committedChange(context)
     const { change: prepared, earlier } = { earlier: undefined, ...reviewed }
@@ -135,29 +292,8 @@ export async function reviewFromAngles(
     let review: ReviewSession = opened
     const missing = (opened.angles ?? []).filter((angle) => !answered(angle))
     if (missing.length) {
-      const usage = () => usageFor(policy, store, io.env, run)
-      const left = (now = usage()) => ({
-        tokens: Math.max(
-          0,
-          Math.min(
-            policy.tokens.run - (now.current.tokens ?? 0),
-            policy.tokens.day - (now.day.tokens ?? 0),
-          ),
-        ),
-        seconds: Math.max(
-          1,
-          Math.min(policy.seconds.run - now.current.seconds, policy.seconds.day - now.day.seconds),
-        ),
-      })
-      const reserved = left()
-      // Together they may use what is left, so one that nobody could measure counts for its part.
-      const part = Math.ceil(reserved.tokens / Math.min(plan.parallel, missing.length))
-      appendEvent(store, run.id, root, {
-        type: 'headless.turn-started',
-        step: 'build',
-        review: opened.id,
-        angles: missing.length,
-        reserved: { tokens: part, seconds: reserved.seconds },
+      turns = allowance(context, policy, io, {
+        ...{ review: opened.id, parallel: plan.parallel, missing: missing.length, step: 'build' },
       })
       io.err(
         `${slug}, review from ${missing.length} ${missing.length === 1 ? 'angle' : 'angles'}${gate ? `, round ${gate.used + 1} of ${gate.rounds}` : ''}.`,
@@ -175,22 +311,8 @@ export async function reviewFromAngles(
           io,
           plan,
           ...(earlier ? { earlier } : {}),
-          mayStart() {
-            const now = usage()
-            limited = budgetProblem(policy, now, false)
-            if (limited) throw new CliError(limited, 3, 'wl policy show')
-            return {
-              limit: Math.min(
-                patience(io.env, 'WHOLELOOP_REVIEW_MS', LIMIT_MS),
-                left(now).seconds * 1000,
-              ),
-            }
-          },
-          ended: (angle, turn) =>
-            appendEvent(store, run.id, root, {
-              type: 'headless.turn',
-              turn: turnOfAngle(opened.id, angle, turn, part),
-            }),
+          mayStart: turns.mayStart,
+          ended: turns.ended,
         },
         opened.id,
       )
@@ -199,14 +321,7 @@ export async function reviewFromAngles(
     else if (!opened.finished) review = await runAngles({ root, store, io, plan }, opened.id)
     const angles = review.angles ?? []
     const { state, scores } = resultOf(angles)
-    if (state === 'incomplete') {
-      const silent = angles.filter((angle) => !answered(angle))
-      const problem = silent.flatMap(({ turns }) => turns.at(-1)?.problem ?? [])[0]
-      return halt(
-        'client',
-        `No answer from ${silent.map(({ angle }) => angle).join(', ')}.${problem ? ` ${problem}` : ''}`,
-      )
-    }
+    if (state === 'incomplete') return halt('client', silence(angles))
     if (gate) {
       recordRound({ root, store, run, gate }, review)
       return null
@@ -222,6 +337,7 @@ export async function reviewFromAngles(
     return null
   } catch (error) {
     if (!(error instanceof CliError)) throw error
+    const limited = turns?.limited()
     return limited
       ? halt('limit', limited, 'Review wl policy show and the run cost.')
       : halt('refused', error.message, error.next)

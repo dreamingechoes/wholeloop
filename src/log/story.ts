@@ -147,6 +147,15 @@ const TELL: Tell = {
     matters: true,
   }),
   'plan.checked': null,
+  'plan.reviewed': ({ result: { round, passed, scores, findings, asked } }) => ({
+    text: `Reviewed the text, round ${round}${passed === undefined ? '' : passed ? ', and it passed' : asked ? ', and it needs the person' : ', and it did not pass'}${scores.length ? `. ${scoresText(scores)}` : ''}`,
+    details: findingLines(findings),
+    matters: true,
+  }),
+  'plan.review-extended': ({ rounds }) => ({
+    text: `The person allowed ${amount(rounds, 'round')} for the review of the text`,
+    matters: true,
+  }),
   'plan.approved': (event) => ({
     text: `${event.slices ? 'Initiative' : 'Spec'} approved${decidedBy(event)}${event.difficulty ? ` as ${event.difficulty.level}` : ''}${event.slices ? `, with ${amount(event.slices.length, 'slice')}` : ''}${event.scopes ? ` in ${amount(event.scopes.length, 'scope')}` : ''}`,
     details: [event.policy?.evidence],

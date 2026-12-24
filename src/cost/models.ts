@@ -20,7 +20,8 @@ export function modelCosts(
   const costs = new Map<string, ModelCost>()
   for (const { client, model = null, step, tokens, seconds, review } of turns) {
     if (!client) continue
-    const key = JSON.stringify([client, model, Boolean(review)])
+    // The review of a plan and the one of its build are apart, as their steps are.
+    const key = JSON.stringify([client, model, review ? step : null])
     const cost = costs.get(key) ?? {
       client,
       model,
@@ -60,6 +61,6 @@ export const modelLine = (
   `Models: ${costs
     .map(
       (cost) =>
-        `${choiceName(cost)} (${cost.check ? 'check of the brief' : cost.reader ? 'readers of a research' : cost.review ? 'review' : cost.steps.join(', ')}) ${cost.tokens === null ? 'unknown' : count(cost.tokens)} output tokens in ${cost.turns} ${cost.turns === 1 ? 'turn' : 'turns'}`,
+        `${choiceName(cost)} (${cost.check ? 'check of the brief' : cost.reader ? 'readers of a research' : cost.review ? (cost.steps.includes('plan') ? 'review of the plan' : 'review') : cost.steps.join(', ')}) ${cost.tokens === null ? 'unknown' : count(cost.tokens)} output tokens in ${cost.turns} ${cost.turns === 1 ? 'turn' : 'turns'}`,
     )
     .join('; ')}.`

@@ -111,6 +111,9 @@
               },
               "level": {
                 "enum": ["serious", "important", "minor"]
+              },
+              "asks": {
+                "type": "string"
               }
             },
             "required": ["file", "line", "note"],
@@ -200,6 +203,9 @@
                       "enum": ["confirmed", "refuted", "unsure"]
                     },
                     "reason": {
+                      "type": "string"
+                    },
+                    "asks": {
                       "type": "string"
                     },
                     "carried": {
@@ -351,6 +357,19 @@
         },
         "round": {
           "type": "number"
+        },
+        "plan": {
+          "type": "object",
+          "properties": {
+            "run": {
+              "type": "string"
+            },
+            "hash": {
+              "type": "string"
+            }
+          },
+          "required": ["run", "hash"],
+          "additionalProperties": false
         }
       },
       "required": [

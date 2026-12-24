@@ -11,6 +11,8 @@ import { run } from '../../src/cli/run.js'
 import { outputSchemas } from '../../src/contracts/output.js'
 import type { Schema } from '../../src/contracts/schema.js'
 import { matches } from '../../src/contracts/validate.js'
+import { approvalHash } from '../../src/plan/approval.js'
+import { specPath } from '../../src/plan/workspace.js'
 import { readReviews, saveReviews } from '../../src/state/reviews.js'
 import { findRun } from '../../src/state/runs.js'
 import { appendEvent, readRunFile, writeRunFile } from '../../src/state/store.js'
@@ -345,6 +347,46 @@ New styles.
       )
     },
   },
+  {
+    // The same text was already reviewed, so no client has to start.
+    name: name('plan-review'),
+    args: ['plan', 'review', SLUG],
+    before({ repo, env }) {
+      const store = env.WHOLELOOP_HOME ?? ''
+      const id = findRun(store, repo, SLUG)?.id
+      if (!id) throw new Error('Expected the plan.')
+      const hash = approvalHash(readFileSync(specPath(repo, SLUG), 'utf8'))
+      const choice = { client: 'opencode', model: null }
+      const at = '2026-12-01T10:00:00Z'
+      const found = {
+        ...{ file: 'spec.md', line: 9, note: 'Two criteria cannot both be true.' },
+        level: 'serious' as const,
+      }
+      saveReviews(store, repo, [
+        {
+          ...{ id: 'review-spec', target: `plan:${SLUG}`, url: null, head: 'a', base: 'a' },
+          ...{ started: at, finished: at, seconds: 30, folder: '', intent: 'What was asked.' },
+          ...{ paths: [], answers: [], findings: [], round: 1, plan: { run: id, hash } },
+          angles: [
+            {
+              ...{ angle: 'criteria', question: 'fixture', ...choice, refuter: choice },
+              ...{ read: true, score: 5 },
+              findings: [{ number: 1, ...found, verdict: 'confirmed', reason: 'It says so.' }],
+              turns: [{ ...choice, at, seconds: 30, tokens: 40 }],
+            },
+          ],
+        },
+      ])
+      appendEvent(store, id, repo, {
+        type: 'plan.reviewed',
+        result: {
+          ...{ review: 'review-spec', round: 1, hash, commit: 'a', aside: [] },
+          scores: [{ angle: 'criteria', score: 5, ...choice }],
+          findings: [{ ...found, angle: 'criteria' }],
+        },
+      })
+    },
+  },
   { name: name('plan-approve'), args: ['plan', 'approve', SLUG] },
   { name: name('prepare'), args: ['prepare', SLUG, 'comms.readers'] },
   { name: name('next'), args: ['next'] },
@@ -437,7 +479,7 @@ New styles.
     args: ['review', 'show', 'review-angles'],
     before({ repo, env }) {
       const store = env.WHOLELOOP_HOME ?? ''
-      const [record] = readReviews(store, repo)
+      const record = readReviews(store, repo).at(-1)
       if (!record) throw new Error('Expected the review that was started.')
       const at = '2026-12-01T10:00:00Z'
       const refuter = { client: 'opencode', model: null }

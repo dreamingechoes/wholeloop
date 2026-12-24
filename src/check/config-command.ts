@@ -3,7 +3,7 @@
 // has a default, and only what differs from it is stored.
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { ANGLE_NAME } from '../angles/files.js'
+import { ANGLE_NAME, angleFolder } from '../angles/files.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
@@ -22,7 +22,7 @@ import { APPLY, applyRecipe, DETECT, detectRecipeCommand } from '../integrations
 import { toolArguments } from '../integrations/tool-value.js'
 import { isMetricBinding } from '../metrics/bindings.js'
 import { branchName } from '../plan/naming.js'
-import { ANGLE_FOLDER, angleFiles, angleProblem } from '../review/angle-files.js'
+import { angleFiles, angleProblem } from '../review/angle-files.js'
 import { repositoryPreferences } from '../rules/inventory.js'
 import { APPROVAL_DEFAULT, USER_CONFIG } from '../rules/order.js'
 import { resolveChoices, reviewMode, verifyResearchOn } from '../run/choice.js'
@@ -235,7 +235,8 @@ function show(
                     // A client module of the person has no moment of its own.
                     (keys.includes('workspace') && clientKey(key) !== null) ||
                     (keys.includes('run-review') && angleSetting(key)?.kind === 'review') ||
-                    (keys.includes('research-angles') && angleSetting(key)?.kind === 'research'),
+                    (keys.includes('research-angles') && angleSetting(key)?.kind === 'research') ||
+                    (keys.includes('plan-angles') && angleSetting(key)?.kind === 'plan'),
                 )
                 .map((setting) => line(setting, width)),
             ]),
@@ -450,27 +451,29 @@ async function set(args: string[], io: Io): Promise<number> {
         ? 'run it again with the right name. wl config show --all lists every setting.'
         : `run it as ${SET}, where ${SETTING_KEYS.map((name) => `${name} is ${SETTINGS[name].help}`).join('; ')}`,
     )
-  const named = key === 'review-angles' ? String(result.config[key]).split(',') : []
+  const named =
+    key === 'review-angles' || key === 'plan-angles' ? String(result.config[key]).split(',') : []
   const setting = angleSetting(key)
   // The angles of a research are named with each question, so any name can be right.
   if (setting?.kind === 'research' && !ANGLE_NAME.test(setting.angle))
     throw usageError('Name the angle in lowercase words joined by hyphens.', SET)
-  const single = setting?.kind === 'review' ? setting.angle : undefined
+  const single = setting && setting.kind !== 'research' ? setting.angle : undefined
   if (named.length || single) {
-    const files = angleFiles(root, io.env)
+    const kind = key === 'plan-angles' || setting?.kind === 'plan' ? 'plan' : 'review'
+    const files = angleFiles(root, io.env, undefined, kind)
     for (const angle of single ? [single] : named) {
       const problem = angleProblem(files, angle)
       if (problem)
         throw new CliError(
           problem,
           EXIT.refused,
-          'run it again with one that wl review angles lists.',
+          `run it again with one that wl review angles${kind === 'plan' ? ' --plan' : ''} lists.`,
         )
       if (!values.user && target === 'shared' && files.angles.get(angle)?.source === 'user')
         throw new CliError(
           `Only you have the angle ${angle}, so it would not work for anyone else.`,
           EXIT.refused,
-          `share its file in ${ANGLE_FOLDER}/, or add --user to keep the setting for yourself.`,
+          `share its file in ${angleFolder(kind)}/, or add --user to keep the setting for yourself.`,
         )
     }
   }

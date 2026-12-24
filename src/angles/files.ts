@@ -1,5 +1,5 @@
-// The files where a team or a person writes a question of their own, for a review (#522) or for a
-// research (#526). Both read them the same way, so what somebody learned for one works in the other.
+// The files where a team or a person writes a question of their own, for a review (#522), a research
+// (#526) or a plan (#527). All are read the same way, so what somebody learned for one works in another.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import { didYouMean } from '../cli/suggest.js'
@@ -7,7 +7,7 @@ import { repositoryEntries, repositoryFile } from '../rules/files.js'
 import { git } from '../shared/git.js'
 import { anglesRoot } from '../state/location.js'
 
-export type Kind = 'review' | 'research'
+export type Kind = 'review' | 'research' | 'plan'
 export const angleFolder = (kind: Kind) => `.wholeloop/angles/${kind}`
 export const ANGLE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 /** A question travels as one argument of a program, and Linux limits how long one can be. */

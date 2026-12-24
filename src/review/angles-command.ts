@@ -1,7 +1,7 @@
 // wl review run and show: a review from several angles, for a build, a branch or a pull request. The
 // reviewers record their answers here too, and only for the question that wl started them with.
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { loadRun } from '../build/context.js'
 import { workingTree } from '../build/tree.js'
 import { requireRoot } from '../check/command.js'
@@ -11,6 +11,7 @@ import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { duration } from '../cost/command.js'
+import { PLAN_FILE } from '../plan/review-gate.js'
 import { changedRulePaths } from '../rules/matching.js'
 import { angleNeeds, anglePlan, requireAngles, requireClients } from '../run/clients.js'
 import { angleTurn } from '../run/guard.js'
@@ -340,6 +341,7 @@ export async function answerAngle(sub: string | undefined, args: string[], io: I
             file: { type: 'string' as const },
             line: { type: 'string' as const },
             because: { type: 'string' as const },
+            asks: { type: 'string' as const },
           }
         : {}),
       ...(sub === 'finish' ? {} : { note: { type: 'string' as const } }),
@@ -396,6 +398,34 @@ export async function answerAngle(sub: string | undefined, args: string[], io: I
   if (!values.file || !note || !Number.isSafeInteger(line) || line < 1)
     throw usageError('Give a file, a line and the finding.', FINDING)
   const file = values.file.replace(/^\.\//, '')
+  if (record.plan) {
+    const asks = values.asks?.replace(/\s+/g, ' ').trim()
+    const lines = readFileSync(join(record.folder, PLAN_FILE), 'utf8').trimEnd().split('\n').length
+    if (basename(file) !== PLAN_FILE || line > lines)
+      return again(
+        basename(file) === PLAN_FILE
+          ? `${PLAN_FILE} has ${lines} lines.`
+          : 'The place of a finding is a line of the document.',
+        `use --file ${PLAN_FILE} with one of its lines, and name the code in the note.`,
+      )
+    const saved = await save(({ findings }) => {
+      if (findings.some((item) => item.line === line && item.note === note)) return
+      findings.push({
+        ...{ number: findings.length + 1, file: PLAN_FILE, line, note, level },
+        ...(asks ? { asks } : {}),
+      })
+    })
+    const kept = saved.angles
+      ?.find(({ angle }) => angle === turn.angle)
+      ?.findings.find((item) => item.line === line && item.note === note)
+    io.out(`Recorded finding ${kept?.number}${asks ? ', with a question for the person' : ''}.`)
+    return EXIT.ok
+  }
+  if (values.asks)
+    return again(
+      'Only the review of a plan can ask the person.',
+      'record the finding without --asks.',
+    )
   if (!lineInChange(root, record.base, record.head, file, line))
     return again(
       `${file} has no line ${line} in the reviewed commit.`,

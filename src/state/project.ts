@@ -23,6 +23,7 @@ import type { FlagRemoval } from '../learn/follow-up.js'
 import type { Checkpoints, ImpactRow } from '../learn/impact.js'
 import type { Difficulty } from '../plan/difficulty.js'
 import type { WorkType } from '../plan/naming.js'
+import type { PlanReviews } from '../plan/review-gate.js'
 import type { ReleaseLaunch } from '../release/launch.js'
 import type { ReviewGate } from '../review/gate.js'
 import type { RolloutState } from '../rollout/state.js'
@@ -93,6 +94,8 @@ export interface RunState {
   modelReviews?: Value<typeof modelReview>[]
   /** What the review has to reach before a commit, and every round that looked at it (#523). */
   gate?: ReviewGate
+  /** The same for the text of the plan, before its approval (#527). */
+  planReviews?: PlanReviews
   integrated?: { branch: string; commit: string }
   ready?: true
   /** The released run this one iterates on or removes (#97); null for new work. */
@@ -321,6 +324,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           },
         }
       : {}),
+    ...(plan?.gate ? { planReviews: { gate: { ...plan.gate }, used: 0, reviews: [] } } : {}),
     ...(plan?.budget === undefined ? {} : { planBudget: { budget: plan.budget, spent: null } }),
     slices: null,
     partOf: plan?.partOf ?? null,
@@ -566,6 +570,24 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           ...(event.written === false ? { explored: event.spent } : {}),
         }
         break
+      case 'plan.reviewed': {
+        const reviews: PlanReviews = state.planReviews ?? { used: 0, reviews: [] }
+        state.planReviews = reviews
+        const { passed, stopped } = event.result
+        reviews.reviews.push(event.result)
+        delete reviews.stopped
+        if (stopped) reviews.stopped = stopped
+        // A question for the person takes no round: their answer changes what there is to review.
+        if (passed) reviews.used = 0
+        else if (!event.result.asked) reviews.used += 1
+        break
+      }
+      case 'plan.review-extended':
+        if (state.planReviews?.gate) {
+          state.planReviews.gate.rounds = event.rounds
+          delete state.planReviews.stopped
+        }
+        break
       case 'frame.decided':
         heardFrom(state, event.heard)
         state.frame = { decision: event.decision, note: event.note }
@@ -578,6 +600,13 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         if (isUncommittedBuild(state)) {
           if (state.specHash !== event.hash && state.lastCheck?.passed) state.lastCheck = null
         } else if (!event.successOnly) state.phase = 'approved'
+        if (state.planReviews) {
+          // What was approved ends its rounds, and a later revision has all of them again.
+          state.planReviews.used = 0
+          delete state.planReviews.stopped
+          if (event.accepted) state.planReviews.accepted = { ...event.accepted, at: event.at }
+          else delete state.planReviews.accepted
+        }
         state.specHash = event.hash
         state.workType = event.workType ?? state.workType
         state.issue = event.issue === undefined ? state.issue : event.issue

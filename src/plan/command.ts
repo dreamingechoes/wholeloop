@@ -51,6 +51,7 @@ import {
   rulesPayload,
 } from '../rules/inventory.js'
 import { choiceName } from '../run/choice.js'
+import { specGate } from '../run/clients.js'
 import { requireHeadlessReply } from '../run/guard.js'
 import { builderOf, otherClient, plannedLevel } from '../run/planned-model.js'
 import { syncPlanFile } from '../run/work-files.js'
@@ -105,6 +106,8 @@ import {
 } from './naming.js'
 import { hasPrd, PRD_DRAFT_HASH, prdDraft, slicePrd, slicePrdLines } from './prd.js'
 import { readPrdFields } from './prd-fields.js'
+import { planReview, REVIEW_USAGE, requirePassed } from './review.js'
+import { planStanding } from './review-gate.js'
 import { scopeChanges, sliceChanges } from './revise-initiative.js'
 import { recordScopes } from './scope-runs.js'
 import { bodyHash, bodyWithoutSuccess, parseSpec, withFrontMatter } from './spec.js'
@@ -276,6 +279,8 @@ export async function startPlan(
       ? null
       : currentLesson(withLessonFiles(root, io.env, lessons), values.lesson)
   const template = planTemplate(root, io.env, 'spec')
+  // Read before anything is created, because an angle that cannot be used has to be corrected first.
+  const gate = specGate(root, store, io.env)
   // Only the folder is reserved: the agent writes the spec in one go from the template in the
   // skill, because a client must read an existing file before replacing it, which costs a call.
   openWorkFolder(root, slug)
@@ -303,6 +308,7 @@ export async function startPlan(
     ...(slice ? { partOf: { run: slice.initiative.id, slug: slice.initiative.slug } } : {}),
     ...(fromRun ? { from: { run: fromRun.id, slug: fromRun.slug } } : {}),
     budget,
+    ...(gate ? { gate } : {}),
   })
   const templateFile = keepTemplate(store, run, dirname(file), template)
   // Keep the approved slice's selected measurement names so later readings know its scope.
@@ -1028,16 +1034,17 @@ function describeAfter(after: AfterRun, note: string | null): string {
   return `${verb}: ${after.slug}, sent back with ${after.decision}${note ? `: ${note}` : ''}`
 }
 
+const APPROVE_USAGE = 'wl plan approve <slug> [--by policy] [--accept "<why>"] [--json]'
+
 async function approve(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,
-    { json: { type: 'boolean' }, by: { type: 'string' } },
+    { json: { type: 'boolean' }, by: { type: 'string' }, accept: { type: 'string' } },
     USAGE,
     true,
   )
   const slug = positionals[0]
-  if (!slug || positionals.length > 1)
-    throw usageError('Name one spec.', 'wl plan approve <slug> [--by policy] [--json]')
+  if (!slug || positionals.length > 1) throw usageError('Name one spec.', APPROVE_USAGE)
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
   const run = findRun(store, root, slug)
@@ -1065,6 +1072,19 @@ async function approve(args: string[], io: Io): Promise<number> {
   requireActiveRun(run)
   requireOwnPlan(run)
   const delegated = actor(values.by)
+  const accept = values.accept?.trim()
+  if (values.accept !== undefined && (!accept || accept.includes('\n') || delegated))
+    throw usageError(
+      'Only the person accepts what a review left open, with their reason in one quoted line.',
+      APPROVE_USAGE,
+    )
+  if (accept && io.env[HEADLESS]) ask('Accept what a review left open from your own terminal.')
+  if (accept && (run.kind === 'initiative' || !run.planReviews?.gate))
+    throw new CliError(
+      `The review of ${slug} holds nothing back, so there is nothing to accept.`,
+      EXIT.refused,
+      `wl plan approve ${slug}`,
+    )
   if ((delegated || io.env[HEADLESS]) && run.kind === 'initiative')
     ask('A policy cannot approve an initiative’s PRD.')
   if (run.kind === 'initiative')
@@ -1135,13 +1155,25 @@ async function approve(args: string[], io: Io): Promise<number> {
   }
   if ((delegated || run.tracker) && (workType !== run.workType || issue !== run.issue))
     ask('The tracker item and type must stay as recorded.')
+  const standing = planStanding(run.planReviews, approvalHash(text))
+  if (!accept) requirePassed(run, approvalHash(text))
+  // A reason for what is not open would say in the record that something was.
+  const accepted =
+    accept && standing !== 'passed'
+      ? {
+          note: accept,
+          ...(standing === 'review'
+            ? {}
+            : { review: run.planReviews?.reviews.at(-1)?.review ?? '' }),
+        }
+      : null
   const scope = delegated ? loadRun(io, slug, USAGE) : null
   const policy = scope
     ? proof(authorize({ ...scope, run: { ...run, workType } }, io, 'spec'), 'spec', {
         evidence: specEvidence(scope, spec, approvalHash(text)),
       })
     : null
-  const by = policy ? undefined : io.env[HEADLESS] ? 'person' : approver(root, io.env)
+  const by = policy ? undefined : io.env[HEADLESS] || accepted ? 'person' : approver(root, io.env)
   // Before anything is written, so a refusal leaves the spec as it was (#275).
   const hearing = by === 'person' ? requireReply(history, root, io.env) : null
   const heard = hearing?.heard
@@ -1165,6 +1197,7 @@ async function approve(args: string[], io: Io): Promise<number> {
     ...(hearing?.reply ? { replyAt: hearing.reply.at } : {}),
     ...(heard ? { heard } : {}),
     ...(successOnly ? { successOnly } : {}),
+    ...(accepted ? { accepted } : {}),
     ...(first ? { spent, budget: budgetOf(root, run), ...splitFields(split) } : {}),
   })
   const spend = first ? measurePlan(io, store, root, run, approval(null)) : null
@@ -1234,14 +1267,15 @@ async function approve(args: string[], io: Io): Promise<number> {
 }
 
 export const planCommand: Command = {
-  summary: 'Start, check and approve the spec of an idea, or publish a PRD',
-  usage: [START_USAGE, CHECK_USAGE, 'wl plan approve <slug> [--by policy] [--json]', PUBLISH_USAGE],
+  summary: 'Start, check, review and approve a spec, or publish a PRD',
+  usage: [START_USAGE, CHECK_USAGE, REVIEW_USAGE, APPROVE_USAGE, PUBLISH_USAGE],
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub === 'start') return startPlan(rest, io)
     if (sub === 'check') return planCheck(rest, io)
+    if (sub === 'review') return planReview(rest, io)
     if (sub === 'approve') return approve(rest, io)
     if (sub === 'publish') return publishPlan(rest, io)
-    throw usageError('Choose start, check, approve or publish.', USAGE)
+    throw usageError('Choose start, check, review, approve or publish.', USAGE)
   },
 }

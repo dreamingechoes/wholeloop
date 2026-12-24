@@ -39,6 +39,9 @@ client to measure only that one.
 `npm run measure:research -- --client <client> --model <model> --confirm` researches one question with ten known facts
 in four sources, once in one conversation and once with a reader for each source, described in `research/README.md`.
 
+`npm run measure:specs -- --client <client> --model <model> --confirm` reviews eight specs that pass `wl plan check`, six of
+them with one known mistake, described in `specs/README.md`.
+
 `npm run smoke -- --client <client> --brief --review-model <model> --confirm` checks a finished brief
 with two false findings and an answer that does not follow from them, described in `brief/README.md`.
 It writes what the model caught, its false alarms and its tokens to `brief.md`.

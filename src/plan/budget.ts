@@ -27,6 +27,9 @@ import { type Approval, approvalHash, approvalLines, approvalOf } from './approv
 import type { Difficulty } from './difficulty.js'
 import { parseSlices } from './initiative.js'
 import { PRD_DRAFT_HASH } from './prd.js'
+import { nextOf } from './review.js'
+import { planStanding } from './review-gate.js'
+import { scoreLine } from './review-lines.js'
 import { bodyHash, parseSpec, type Spec } from './spec.js'
 import { changedCriteriaLines, trackerCriteria } from './tracker-criteria.js'
 import { openQuestionLines, unansweredQuestions } from './tracker-questions.js'
@@ -211,7 +214,22 @@ export function planCheck(args: string[], io: Io): number {
     ...(changed.length ? { changedCriteria: changed } : {}),
     ...(questions.length ? { openQuestions: questions } : {}),
   }
-  const itemLines = [...changedCriteriaLines(changed), ...openQuestionLines(questions)]
+  // The review of a text comes between its check and its approval (#527).
+  const reviewed = text !== null && request.approvalHash ? request.approvalHash : null
+  const standingNow = reviewed ? planStanding(run.planReviews, reviewed) : null
+  const held =
+    standingNow && standingNow !== 'passed'
+      ? io.env.WHOLELOOP_HEADLESS
+        ? ['end the turn here. wl reviews the spec before its approval.']
+        : nextOf(run, standingNow, run.planReviews)
+      : null
+  const heldNext =
+    held && [`Next: ${held[0]}`, ...held.slice(1).map((line) => `      ${line}`)].join('\n')
+  const itemLines = [
+    ...changedCriteriaLines(changed),
+    ...openQuestionLines(questions),
+    ...(reviewed ? scoreLine(run.planReviews, reviewed) : []),
+  ]
   const rejectProblems = () => {
     if (problems.length)
       throw new CliError(
@@ -232,7 +250,7 @@ export function planCheck(args: string[], io: Io): number {
   if (run.phase !== 'planning') {
     if (!approve)
       throw new CliError(`The ${file} is missing.`, EXIT.refused, `write it at ${path}.`)
-    const next = `Next: show the person the revised ${file} and ask for approval.`
+    const next = heldNext ?? `Next: show the person the revised ${file} and ask for approval.`
     appendEvent(store, run.id, root, pending(null))
     rejectProblems()
     if (values.json)
@@ -257,7 +275,7 @@ export function planCheck(args: string[], io: Io): number {
   // Once the file exists, the budget has done its work: what remains is writing (#283).
   const split = written ? splitSpend(result.spent, run.planBudget?.explored) : null
   if (split) {
-    const next = `Next: finish the ${file} and ask the person to approve it.`
+    const next = heldNext ?? `Next: finish the ${file} and ask the person to approve it.`
     if (values.json) {
       printJson(io, 'wholeloop/plan-check@1', {
         run: run.id,
@@ -284,12 +302,13 @@ export function planCheck(args: string[], io: Io): number {
     )
     return EXIT.ok
   }
-  const next = {
+  const usual = {
     under: `Next: keep planning, and write the ${file} as soon as the person's answers are in: writing it costs about as much as everything before. Run wl plan check ${slug} after the next step.`,
     near: `Next: write the ${file} now with what is known, and ask the person only what blocks it. Read nothing more unless a criterion needs it.`,
     over: `Next: stop exploring. Finish the ${file}, put what is left under assumptions or open questions for the person, then ask for approval.`,
     unknown: `Next: keep the plan short: read only what the ${file} needs, then write it.`,
   }[result.standing]
+  const next = heldNext ?? usual
   if (values.json) {
     printJson(io, 'wholeloop/plan-check@1', {
       run: run.id,

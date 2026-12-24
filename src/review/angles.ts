@@ -10,7 +10,10 @@ export interface Angle {
   question: string
   source: 'built-in' | 'repository' | 'user'
   file?: string
-  /** The files that it looks at. The angle is left out of a change that touches none. */
+  /**
+   * The files that it looks at, and it is left out of a change that touches none. For a plan, the
+   * difficulties that it is for.
+   */
   when?: string[]
   client?: string
   model?: string

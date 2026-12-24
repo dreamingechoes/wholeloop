@@ -41,6 +41,8 @@ export const STEP: { [T in Type]: StepKind | 'around' | 'reading' | 'apart' } = 
   'frame.decided': 'frame',
   'plan.started': 'plan',
   'plan.checked': 'plan',
+  'plan.reviewed': 'plan',
+  'plan.review-extended': 'plan',
   'plan.approved': 'plan',
   // Publishing belongs to the planning around it, which can be a revision.
   'plan.publication-shown': 'around',

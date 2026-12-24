@@ -301,7 +301,12 @@ export async function settleRun(slug: string, io: Io, grant: Policy): Promise<St
   )
   const opened =
     last?.angles &&
-    attempt.some((event) => event.type === 'headless.reviewed' && event.review === last.review)
+    attempt.some(
+      (event) =>
+        (event.type === 'headless.reviewed' && event.review === last.review) ||
+        ((event.type === 'build.reviewed' || event.type === 'plan.reviewed') &&
+          event.result.review === last.review),
+    )
       ? undefined
       : last
   // A recovery that was itself interrupted had already measured the turn.
@@ -328,7 +333,13 @@ export async function settleRun(slug: string, io: Io, grant: Policy): Promise<St
               record({
                 type: 'headless.turn',
                 turn: {
-                  ...turnOfAngle(review, angle, turn, reserved.tokens),
+                  ...turnOfAngle(
+                    review,
+                    angle,
+                    turn,
+                    reserved.tokens,
+                    opened.step === 'plan' ? 'plan' : 'build',
+                  ),
                   interrupted: true,
                 },
               }),

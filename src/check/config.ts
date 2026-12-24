@@ -4,11 +4,14 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
+import type { Kind } from '../angles/files.js'
 import { didYouMean } from '../cli/suggest.js'
 import { outputTokens } from '../cost/budget.js'
 import { MAX_RESEARCH_ANGLES } from '../discover/angles.js'
+import { DEFAULT_PLAN_ANGLES, DEFAULT_PLAN_ROUNDS, PLAN_ANGLE_NAMES } from '../plan/angles.js'
 import { checkpointDays } from '../plan/checkpoint-days.js'
 import { DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
+import type { Reviewed } from '../review/angle-files.js'
 import {
   ANGLE_NAMES,
   DEFAULT_ANGLES,
@@ -227,6 +230,39 @@ const modelSetting = (use: string) => ({
       ? { value }
       : { problem: 'Name a model or omit --model to use the client default.' },
 })
+const anglesSetting = (key: string, names: string, help: string) => ({
+  default: names,
+  help,
+  parse: (value: string): Parsed => {
+    const names = [...new Set(value.split(',').map((name) => name.trim()))]
+    // Which ones exist depends on the files of the repository, so the command that sets it looks.
+    if (names.some((name) => !name)) return { problem: `${key} needs a name between commas.` }
+    return names.length <= MAX_ANGLES
+      ? { value: names.join(',') }
+      : { problem: `${key} takes at most ${MAX_ANGLES} angles.` }
+  },
+})
+const minimumSetting = (key: string, before: string) => ({
+  default: 'none',
+  help: `the score that every angle has to reach before ${before}, 1 to ${MAX_MINIMUM}, or none`,
+  parse: (raw: string): Parsed => {
+    if (raw === 'none') return { value: raw }
+    const value = Number(raw)
+    return Number.isInteger(value) && value >= 1 && value <= MAX_MINIMUM
+      ? { value }
+      : { problem: `${key} must be a whole number from 1 to ${MAX_MINIMUM}, or none.` }
+  },
+})
+const roundsSetting = (key: string, rounds: number, what: string) => ({
+  default: rounds,
+  help: `how many times ${what} with a minimum is reviewed before it stops for the person`,
+  parse: (raw: string): Parsed => {
+    const value = Number(raw)
+    return Number.isInteger(value) && value >= 1
+      ? { value }
+      : { problem: `${key} must be a whole number, 1 or more.` }
+  },
+})
 const sourceNames =
   (setting: string, such: string) =>
   (value: string): Parsed => {
@@ -237,14 +273,12 @@ const sourceNames =
   }
 type AngleField = 'client' | 'model' | 'minimum'
 /** A choice for one angle, such as review.security.model (#521) or research.usage.client (#526). */
-export function angleSetting(
-  key: string,
-): { kind: 'review' | 'research'; angle: string; field: AngleField } | null {
+export function angleSetting(key: string): { kind: Kind; angle: string; field: AngleField } | null {
   const [, kind, angle = '', field] =
-    /^(review|research)\.([^.]*)\.(client|model|minimum)$/.exec(key) ?? []
+    /^(review|research|plan)\.([^.]*)\.(client|model|minimum)$/.exec(key) ?? []
   // A brief has no score, so nothing there can have a minimum.
   return kind && !(kind === 'research' && field === 'minimum')
-    ? { kind: kind as 'review' | 'research', angle, field: field as AngleField }
+    ? { kind: kind as Kind, angle, field: field as AngleField }
     : null
 }
 /** The settings of single angles in one file, which have no place in the fixed list. */
@@ -277,6 +311,9 @@ export const RUN_SETTINGS: readonly string[] = [
   'review-rounds',
   'review-refute-client',
   'review-refute-model',
+  'plan-angles',
+  'plan-minimum',
+  'plan-rounds',
   'research-angles',
   'research-parallel',
   'research-required',
@@ -416,19 +453,11 @@ export const SETTINGS = {
   },
   'review-client': clientSetting('reviews and the check of briefs'),
   'review-model': modelSetting('reviews and the check of briefs'),
-  'review-angles': {
-    default: DEFAULT_ANGLES,
-    help: `the questions of a review from several angles, separated by commas, from ${ANGLE_NAMES.join(', ')} and your own (wl review angles)`,
-    parse: (value: string): Parsed => {
-      const names = [...new Set(value.split(',').map((name) => name.trim()))]
-      // Which ones exist depends on the files of the repository, so the command that sets it looks.
-      if (names.some((name) => !name))
-        return { problem: 'review-angles needs a name between commas.' }
-      return names.length <= MAX_ANGLES
-        ? { value: names.join(',') }
-        : { problem: `review-angles takes at most ${MAX_ANGLES} angles.` }
-    },
-  },
+  'review-angles': anglesSetting(
+    'review-angles',
+    DEFAULT_ANGLES,
+    `the questions of a review from several angles, separated by commas, from ${ANGLE_NAMES.join(', ')} and your own (wl review angles)`,
+  ),
   'review-parallel': {
     default: 4,
     help: `how many angles of a review work at the same time, 1 to ${MAX_ANGLES}`,
@@ -437,27 +466,15 @@ export const SETTINGS = {
         ? { value: Number(value) }
         : { problem: `review-parallel must be a whole number from 1 to ${MAX_ANGLES}.` },
   },
-  'review-minimum': {
-    default: 'none',
-    help: `the score that every angle has to reach before a build is committed, 1 to ${MAX_MINIMUM}, or none`,
-    parse: (raw: string): Parsed => {
-      if (raw === 'none') return { value: raw }
-      const value = Number(raw)
-      return Number.isInteger(value) && value >= 1 && value <= MAX_MINIMUM
-        ? { value }
-        : { problem: `review-minimum must be a whole number from 1 to ${MAX_MINIMUM}, or none.` }
-    },
-  },
-  'review-rounds': {
-    default: DEFAULT_ROUNDS,
-    help: 'how many times a build with a minimum is reviewed before it stops for the person',
-    parse: (raw: string): Parsed => {
-      const value = Number(raw)
-      return Number.isInteger(value) && value >= 1
-        ? { value }
-        : { problem: 'review-rounds must be a whole number, 1 or more.' }
-    },
-  },
+  'review-minimum': minimumSetting('review-minimum', 'a build is committed'),
+  'review-rounds': roundsSetting('review-rounds', DEFAULT_ROUNDS, 'a build'),
+  'plan-angles': anglesSetting(
+    'plan-angles',
+    DEFAULT_PLAN_ANGLES,
+    `the questions of the review of a plan, separated by commas, from ${PLAN_ANGLE_NAMES.join(', ')} and your own (wl review angles --plan)`,
+  ),
+  'plan-minimum': minimumSetting('plan-minimum', 'the spec of a change is approved'),
+  'plan-rounds': roundsSetting('plan-rounds', DEFAULT_PLAN_ROUNDS, 'a spec'),
   'review-refute-client': clientSetting('the second look at the findings of a review'),
   'review-refute-model': modelSetting('the second look at the findings of a review'),
   'verify-research': {
@@ -640,6 +657,9 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'plan-budget',
       'prd-budget',
       'verify-research',
+      'plan-angles',
+      'plan-minimum',
+      'plan-rounds',
       'spec-template',
       'prd-template',
       'run-client',
@@ -954,17 +974,24 @@ export interface ReviewLayers {
 export function reviewSettings(
   { shared, project, user }: ReviewLayers,
   names?: readonly string[],
+  kind: Reviewed = 'review',
 ): { angles: string[]; floor: string[]; parallel: number } {
-  const chosen = (layers: (Config | null)[], key: 'review-angles' | 'review-parallel') =>
+  const setting = `${kind}-angles` as const
+  const chosen = (layers: (Config | null)[], key: typeof setting | 'review-parallel') =>
     layers
       .map((layer) => settingValues(layer).find((setting) => setting.key === key))
       .find((setting) => setting?.source === 'file')?.value
   const list = (value: string | number | undefined) =>
     value ? String(value).split(',') : undefined
-  const floor = list(chosen([shared], 'review-angles')) ?? []
-  const own = names ?? list(chosen([project, user], 'review-angles'))
+  const floor = list(chosen([shared], setting)) ?? []
+  const own = names ?? list(chosen([project, user], setting))
   return {
-    angles: [...new Set([...floor, ...(own ?? (floor.length ? [] : DEFAULT_ANGLES.split(',')))])],
+    angles: [
+      ...new Set([
+        ...floor,
+        ...(own ?? (floor.length ? [] : SETTINGS[setting].default.split(','))),
+      ]),
+    ],
     floor,
     parallel: Number(
       chosen([shared, project, user], 'review-parallel') ?? SETTINGS['review-parallel'].default,

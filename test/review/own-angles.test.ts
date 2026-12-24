@@ -2,7 +2,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { angleText, parseAngle, touches } from '../../src/review/angle-files.js'
+import { angleText, parseAngle, parsePlanAngle, touches } from '../../src/review/angle-files.js'
 import { ANGLE_NAMES, type Angle, angleNamed } from '../../src/review/angles.js'
 import { git } from '../../src/shared/git.js'
 import { asked, BRANCH, branch, type Fixture, FOUND, heard, told } from './angles-fixture.js'
@@ -55,11 +55,18 @@ describe('the file of an angle', () => {
     expect(parseAngle(text)).toEqual({ problem: expect.stringContaining(problem) })
   })
 
-  it('reads both examples of the guide', () => {
+  it('reads every example of the guide', () => {
     const guide = readFileSync('docs/extending.md', 'utf8')
-    const examples = [...guide.matchAll(/```markdown\n(---\nname: [\s\S]*?)```/g)].map(([, text]) =>
-      parseAngle(text ?? ''),
+    const texts = [...guide.matchAll(/```markdown\n(---\nname: [\s\S]*?)```/g)].map(
+      ([, text]) => text ?? '',
     )
+    expect(parsePlanAngle(texts.at(-1) ?? '')).toMatchObject({
+      ...{ name: 'privacy', when: ['normal', 'hard'] },
+    })
+    expect(parsePlanAngle((texts.at(-1) ?? '').replace('hard', 'src/**'))).toEqual({
+      problem: expect.stringContaining('src/**'),
+    })
+    const examples = texts.slice(0, -1).map((text) => parseAngle(text))
     expect(examples).toMatchObject([
       { name: 'design-system', when: ['src/ui/**', '**/*.css'] },
       { name: 'documentation', when: ['src/**', 'docs/**', 'README.md'] },

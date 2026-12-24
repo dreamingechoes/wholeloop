@@ -62,6 +62,7 @@ import {
   hostComment,
   hostFeedback,
   modelReview,
+  planReviews,
   prObservation,
   reviewResult,
   reviewSession,
@@ -1071,6 +1072,17 @@ export const outputSchemas = {
     standing: optional(oneOf('review', 'correct', 'stopped', 'passed')),
     next: optional(string),
   }),
+  /** Every angle of the review of a plan, and what follows (#527). */
+  'wholeloop/plan-review@1': object({
+    ...run,
+    review: reviewSession,
+    result: reviewResult,
+    reviews: planReviews,
+    standing: optional(oneOf('review', 'correct', 'question', 'stopped', 'passed')),
+    /** What wl added to the open questions of the text. */
+    asked: optional(strings),
+    next: string,
+  }),
   'wholeloop/review-accept@1': object({ ...run, accepted: acceptedReview }),
   'wholeloop/pr-status@1': object({
     ...run,
@@ -1118,6 +1130,7 @@ export const outputSchemas = {
         waitingComments: optional(array(hostComment)),
         toldComments: optional(array(string)),
         modelReviews: optional(array(modelReview)),
+        planReviews: optional(planReviews),
         gate: optional(gateState),
         integrated: optional(object({ branch: string, commit: string })),
         ready: optional(literal(true)),

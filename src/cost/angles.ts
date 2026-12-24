@@ -11,25 +11,27 @@ import { ENOUGH } from './forecast.js'
 
 export type AngleRow = Value<typeof angleRow>
 
-/** The turns of reviews that a person asked for. Those of a run are in its own record already. */
-export const reviewTurns = (records: readonly ReviewSession[]): Value<typeof headlessTurn>[] =>
-  records.flatMap(({ id, run, angles }) =>
-    run
-      ? []
-      : (angles ?? []).flatMap(({ angle, turns }) =>
-          turns.map(({ client, model, at, seconds, tokens }) => ({
-            step: 'build' as const,
-            review: id,
-            angle,
-            at,
-            seconds,
-            tokens,
-            recorded: [],
-            client,
-            model,
-          })),
-        ),
+type Turn = Value<typeof headlessTurn>
+const turnKey = ({ review, angle, at }: Pick<Turn, 'review' | 'angle' | 'at'>) =>
+  `${review} ${angle} ${at}`
+
+/**
+ * The turns of reviews that a person asked for. A headless run has its own in its record, and both
+ * can have taken part in one review, so each turn is looked for instead of its run.
+ */
+export function reviewTurns(records: readonly ReviewSession[], counted: readonly Turn[]): Turn[] {
+  const known = new Set(counted.filter(({ review }) => review).map(turnKey))
+  return records.flatMap(({ id, plan, angles }) =>
+    (angles ?? []).flatMap(({ angle, turns }) =>
+      turns
+        .map(({ client, model, at, seconds, tokens }) => ({
+          ...{ step: plan ? ('plan' as const) : ('build' as const), review: id, angle },
+          ...{ at, seconds, tokens, recorded: [], client, model },
+        }))
+        .filter((turn) => !known.has(turnKey(turn))),
+    ),
   )
+}
 
 export function angleRows(records: readonly ReviewSession[]): AngleRow[] {
   const rows = new Map<string, AngleRow>()

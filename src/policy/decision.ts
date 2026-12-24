@@ -5,6 +5,7 @@ import type { Io } from '../cli/io.js'
 import type { Spec } from '../plan/spec.js'
 import { trackerCriteria } from '../plan/tracker-criteria.js'
 import { unansweredQuestions } from '../plan/tracker-questions.js'
+import { scoresText } from '../review/gate.js'
 import { defaultBranch, git } from '../shared/git.js'
 import { personSpoke } from '../shared/heard.js'
 import { checkedTree } from '../state/project.js'
@@ -91,7 +92,11 @@ export function specEvidence(context: RunContext, spec: Spec, fingerprint: strin
     ask(
       `The spec does not preserve the tracker item’s written acceptance criteria${changed.length ? `: ${changed.map((line) => `“${line}”`).join(', ')}` : ''}.`,
     )
-  return `Checked spec ${fingerprint} for tracker item ${item.id}.`
+  const last = run.planReviews?.gate ? run.planReviews.reviews.at(-1) : undefined
+  const scores = last?.passed
+    ? ` Its r${scoresText(last.scores.map(({ score }) => score)).slice(1)}, minimum ${run.planReviews?.gate?.minimum}.`
+    : ''
+  return `Checked spec ${fingerprint} for tracker item ${item.id}.${scores}`
 }
 
 export function checkedDiff(context: RunContext, io: Io, policy: Policy, tree: string) {

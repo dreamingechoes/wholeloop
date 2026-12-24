@@ -68,12 +68,12 @@ When `wl` refuses, show its message and `Next:` line and follow it or ask. Never
 
    Write three to seven criteria, each ending with one of those checks. Leave Open questions empty: ask the person instead. No `<placeholder>` may remain outside code spans.
 
-5. Once `wl plan check` passes, ask for approval briefly: the path, its assumptions and open questions, any criterion
+5. When the `Next:` line of a check names `wl plan review`, run it and do what it prints before asking: correct the spec for each finding that is right, and never answer yourself a question that it leaves for the person.
+   Once `wl plan check` passes, ask for approval briefly: the path, its assumptions and open questions, any criterion
    to look at, and the decisions they did not take. Say the printed difficulty and model. Point to the spec for its Goal and criteria, without repeating them; apply what they ask and show what changed (skip with `Approvals: none`).
 
 6. When they approve, or at once with `Approvals: none`, run `wl plan approve <slug>`. If it lists
-   problems, fix them, run `wl plan check <slug>` again and get approval on the changed file.
-   In a headless turn stop at the plan. Otherwise follow `Next:` when it says `now` or `in this turn`, or with `Approvals: none`.
+   problems, fix them, run `wl plan check <slug>` again and get approval on the changed file. In a headless turn stop at the plan. Otherwise follow `Next:` when it says `now` or `in this turn`, or with `Approvals: none`.
    Otherwise tell the person the next step it printed.
 
 Edit only the spec or PRD inside the repository. Leave tests and builds to the build step.

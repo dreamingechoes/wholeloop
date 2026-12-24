@@ -1,6 +1,6 @@
-// Entry point for npm run measure, measure:tool and measure:research: bundles the module it is given
-// and runs it in this same process, so a stop signal reaches the code that owns the client's process
-// group. The bundle stays in memory, because a file would be left behind by an interrupted run.
+// Entry point for npm run measure and each measure:<name>: bundles the module it is given and runs it
+// in this same process, so a stop signal reaches the code that owns the client's process group. The
+// bundle stays in memory, because a file would be left behind by an interrupted run.
 import { build } from 'esbuild'
 
 const [entry = '', ...args] = process.argv.slice(2)

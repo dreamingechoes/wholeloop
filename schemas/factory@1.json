@@ -367,6 +367,9 @@
                     },
                     "level": {
                       "enum": ["serious", "important", "minor"]
+                    },
+                    "asks": {
+                      "type": "string"
                     }
                   },
                   "required": ["file", "line", "note"],
@@ -415,6 +418,9 @@
                     },
                     "level": {
                       "enum": ["serious", "important", "minor"]
+                    },
+                    "asks": {
+                      "type": "string"
                     },
                     "reason": {
                       "type": "string"

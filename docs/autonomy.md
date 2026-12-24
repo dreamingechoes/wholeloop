@@ -269,6 +269,23 @@ that, because words alone do not say which of them you mean. A finding that need
 ends there too, because the build can only answer it. When an angle gives no answer, no round is used, and
 `wl run <slug>` asks only that one. A model or a policy can never accept what is open or lower the minimum.
 
+### Review the spec before the build
+
+The build does exactly what its spec says, so a mistake there reaches the pull request. With
+[a minimum for the spec](loop.md#review-a-spec-before-you-approve-it), a run also corrects its plan before anybody
+approves it:
+
+```sh
+wl config set plan-minimum 10 --user
+```
+
+The plan ends its turn once `wl plan check` passes, `wl` starts the readers, and the plan corrects what they found in the
+conversation that it had. A policy that covers the spec then approves it, under the same conditions as without a review.
+
+A question that only you can answer stops the run at once, with the question in its notification. `wl answer` puts your
+words in the text, and the review reads it again before anything is approved. A spec that uses its `plan-rounds` is
+parked, and the factory goes on with the next item.
+
 ### Go to ready with nobody there
 
 A draft is where an unattended run usually ends, because `ready` and an integration branch need your review of those
