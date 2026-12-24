@@ -2,17 +2,17 @@
 // Pure: the command reads the files, this decides which entries belong to which step.
 import type { SessionEntry, TokenUsage } from '../install/adapter.js'
 import type { ClientSession, RunEvent } from '../state/events.js'
+import { kindsOf, STEP, type StepKind, spanOf } from './kinds.js'
 
-export type StepKind =
-  | 'discover'
-  | 'frame'
-  | 'plan'
-  | 'revision'
-  | 'build'
-  | 'follow-up'
-  | 'release'
-  | 'learn'
-  | 'drop'
+/** A stretch of a run that is measured as a whole. */
+export interface Span {
+  kind: StepKind
+  first: string
+  last: string
+  /** The client sessions its events were recorded in. */
+  sessions: ClientSession[]
+  events: RunEvent[]
+}
 
 export interface Step {
   kind: StepKind
@@ -22,90 +22,68 @@ export interface Step {
   /** The times of its first and last events. */
   first: string
   last: string
-  /** The client sessions its events were recorded in. */
-  sessions: ClientSession[]
+  /** Two steps can share one, such as a rollout and the reading for its checkpoint. */
+  span: Span
+  /** The next step goes on with the same span, from this moment. */
+  until?: string
   events: RunEvent[]
 }
 
-function kindOf(event: RunEvent, current: StepKind | undefined): StepKind {
-  switch (event.type) {
-    // Researching a question is a step of its own, before any frame or plan (#254).
-    case 'discover.started':
-    case 'discover.checked':
-    case 'discover.finished':
-      return 'discover'
-    // Framing a problem and deciding on it is a step of its own, before any plan (#242).
-    case 'frame.started':
-    case 'frame.decided':
-      return 'frame'
-    case 'plan.started':
-    case 'plan.checked':
-    case 'plan.approved':
-      return 'plan'
-    // Publishing belongs to the planning around it, which can be a revision.
-    case 'plan.publication-shown':
-    case 'plan.published':
-      return current ?? 'plan'
-    case 'build.reopened':
-      return 'follow-up'
-    case 'pr.merged':
-      return 'release'
-    case 'learn.checked':
-    case 'learn.checkpoint':
-    case 'learn.recorded':
-      return 'learn'
-    case 'run.dropped':
-      return 'drop'
-    default:
-      // Checks, notes, commits and pull request updates belong to the build they happen in.
-      return current === 'follow-up' ? 'follow-up' : 'build'
-  }
-}
-
-const CHECKING: ReadonlySet<RunEvent['type']> = new Set([
-  'discover.verifying',
-  'discover.result',
-  'discover.verified',
-])
-
 export function runSteps(events: readonly RunEvent[]): Step[] {
   const steps: Step[] = []
+  const kinds = kindsOf(events)
   let followUps = 0
   let approvals = 0
-  for (const event of events) {
-    if (event.type.startsWith('headless.') || event.type.startsWith('factory.')) continue
-    // A check runs in a conversation of its own, and what it spent is reported apart (#456).
-    if (CHECKING.has(event.type)) continue
+  for (const [index, event] of events.entries()) {
+    const own = kinds[index]
+    if (!own) continue
     let step = steps.at(-1)
     // A command already in flight can finish after the run was dropped (#177).
     if (step?.kind === 'drop') break
     const revision = event.type === 'plan.approved' && approvals > 0
     if (event.type === 'plan.approved') approvals += 1
-    const kind = revision ? 'revision' : kindOf(event, step?.kind)
-    if (!step || step.kind !== kind || revision || event.type === 'build.reopened') {
-      if (kind === 'follow-up') followUps += 1
-      const number = revision ? approvals - 1 : undefined
+    // Publishing a revision, or reading a metric for it, is part of that revision.
+    const kind =
+      revision || (own === 'plan' && step?.kind === 'revision' && STEP[event.type] !== 'plan')
+        ? 'revision'
+        : own
+    const span = revision ? 'revision' : spanOf(event, step?.span.kind)
+    const opens = !step || step.span.kind !== span || revision || event.type === 'build.reopened'
+    if (!step || opens || step.kind !== kind) {
+      if (event.type === 'build.reopened') followUps += 1
+      const number = kind === 'revision' ? approvals - 1 : undefined
       const name =
-        kind === 'follow-up' ? `follow-up ${followUps}` : revision ? `revision ${number}` : kind
+        kind === 'follow-up'
+          ? `follow-up ${followUps}`
+          : kind === 'revision'
+            ? `revision ${number}`
+            : kind
+      if (step && !opens) step.until = event.at
       step = {
         kind,
         name,
         ...(number === undefined ? {} : { number }),
         first: event.at,
         last: event.at,
-        sessions: [],
+        span:
+          step && !opens
+            ? step.span
+            : { kind: span, first: event.at, last: event.at, sessions: [], events: [] },
         events: [],
       }
       steps.push(step)
     }
     step.last = event.at
+    step.span.last = event.at
     step.events.push(event)
-    const session = event.session
+    step.span.events.push(event)
+    const { session } = event
+    const { sessions } = step.span
     if (
       session &&
-      !step.sessions.some((known) => known.client === session.client && known.id === session.id)
+      !sessions.some((known) => known.client === session.client && known.id === session.id)
     )
-      step.sessions.push(session)
+      sessions.push(session)
   }
   return steps
 }
@@ -125,6 +103,10 @@ export interface Window {
   from: number
   to: number
   sharedTurn?: true
+  /** The window of the whole span, for a step that is a part of it. */
+  whole?: Window
+  /** The next step goes on from here, so the time until then counts too. */
+  open?: true
 }
 
 const time = (entry: SessionEntry) => Date.parse(entry.at)
@@ -136,7 +118,7 @@ const time = (entry: SessionEntry) => Date.parse(entry.at)
  * recorded; otherwise the last message before the first event.
  */
 function naturalWindow(
-  step: Step,
+  step: Span,
   entries: readonly SessionEntry[],
   previousLast: number,
   others: readonly number[],
@@ -169,12 +151,12 @@ function naturalWindow(
 }
 
 /**
- * Each step's window. Two steps can share a turn, as a plan approved and built in one reply; the
+ * Each span's window. Two can share a turn, as a plan approved and built in one reply; the
  * earlier one then ends at its own last event and the later one starts there. `others` holds, for
- * each step, the times of other runs' events recorded in the same session, in order.
+ * each span, the times of other runs' events recorded in the same session, in order.
  */
-export function stepWindows(
-  steps: readonly Step[],
+function spanWindows(
+  steps: readonly Span[],
   entries: readonly (readonly SessionEntry[] | null)[],
   others: readonly (readonly number[])[] = [],
   sameSession: (previous: number, current: number) => boolean = () => true,
@@ -195,7 +177,7 @@ export function stepWindows(
     const before = windows[index - 1]
     const current = windows[index]
     if (!before || !current || !sameSession(index - 1, index) || current.from >= before.to) continue
-    const previous = steps[index - 1] as Step
+    const previous = steps[index - 1] as Span
     const last = Date.parse(previous.last)
     // The merge event ends release. A logged entry at that instant belongs to release too.
     const boundary = Math.max(last + (previous.kind === 'release' ? 1 : 0), current.from)
@@ -214,7 +196,56 @@ export function stepWindows(
   return windows
 }
 
+/**
+ * Each step's window. A span is measured as a whole, and its parts are then cut at the message that
+ * started the next one, or at the last event before it in a shared turn. `entries` and `others` have
+ * one item for each step, which is the same for every part of a span.
+ */
+export function stepWindows(
+  steps: readonly Step[],
+  entries: readonly (readonly SessionEntry[] | null)[],
+  others: readonly (readonly number[])[] = [],
+  sameSession: (previous: number, current: number) => boolean = () => true,
+): (Window | null)[] {
+  const starts = steps.flatMap(({ span }, index) =>
+    steps[index - 1]?.span === span ? [] : [index],
+  )
+  const spans = spanWindows(
+    starts.map((index) => (steps[index] as Step).span),
+    starts.map((index) => entries[index] ?? null),
+    starts.map((index) => others[index] ?? []),
+    (previous, current) => sameSession(starts[previous] ?? 0, starts[current] ?? 0),
+  )
+  let whole: Window | null = null
+  let from = 0
+  let shared = false
+  return steps.map((step, index) => {
+    const opens = starts.indexOf(index)
+    if (opens >= 0) {
+      whole = spans[opens] ?? null
+      from = whole?.from ?? 0
+      shared = whole?.sharedTurn ?? false
+    }
+    if (!whole || (opens >= 0 && !step.until)) return whole
+    const { to } = whole
+    const part: Window = { from, to, whole }
+    if (step.until) {
+      const [last, next] = [Date.parse(step.last), Date.parse(step.until)]
+      const message = (entries[index] ?? [])
+        .filter((entry) => entry.role === 'person' && time(entry) > last && time(entry) <= next)
+        .at(-1)
+      part.to = Math.min(to, Math.max(from, message ? time(message) : last))
+      part.open = true
+      if (shared || !message) part.sharedTurn = true
+      shared = !message
+      from = part.to
+    } else if (shared) part.sharedTurn = true
+    return part
+  })
+}
+
 export interface Measure {
+  /** Not rounded, because the parts of a span add up to it. */
   seconds: number
   activeSeconds: number
   messages: number
@@ -277,11 +308,15 @@ export function measure(
     addTokens(tokens, usage)
     if (subagent) addTokens(subagentTokens, usage)
   }
-  const lastAt = inside.length ? time(inside.at(-1) as SessionEntry) : window.from
+  const lastAt = window.open
+    ? window.to
+    : inside.length
+      ? time(inside.at(-1) as SessionEntry)
+      : window.from
   const skipped = [...excluded].sort((a, b) => a.from - b.from)
   return {
-    seconds: Math.round(elapsed(window.from, lastAt, skipped) / 1000),
-    activeSeconds: Math.round(workingTime(entries, window, skipped) / 1000),
+    seconds: elapsed(window.from, lastAt, skipped) / 1000,
+    activeSeconds: workingTime(entries, window, skipped) / 1000,
     messages: inside.filter((entry) => entry.role === 'person').length,
     toolCalls,
     tokens,
