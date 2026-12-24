@@ -4,6 +4,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { writeExecutable } from '../../measure/smoke/executable.js'
+import { appendEvent } from '../../src/state/store.js'
 import { alive, crashDuring } from '../helpers/crash.js'
 import { repeatFixture } from '../helpers/temp.js'
 import { asked, heard, told } from '../review/angles-fixture.js'
@@ -115,14 +116,26 @@ it('keeps the commit and stops when an angle has no answer, and then asks only t
   expect(stateOf(f, slug).buildCommits).toEqual([commit])
 })
 
-it('starts no other turn once the policy has nothing left', async () => {
+it.each([
+  ['the run', 0, undefined],
+  ['the day', 5000, expect.stringMatching(/T00:00:00\.000Z$/)],
+])('starts no other turn once %s has nothing left', async (_name, others, resumes) => {
   const { f, slug } = await reviewed()
   const spent = (await f.invoke(['policy', 'show'])).result.usage.tokens
   await f.invoke(['config', 'set', 'review-parallel', '1', '--user'])
-  const limit = String(spent + 2)
+  const turn = { step: 'plan' as const, seconds: 1, tokens: others, recorded: [] }
+  for (const event of [
+    { type: 'plan.started', slug: 'other-work', workType: 'fix', idea: 'Other work' },
+    { type: 'headless.started', client: 'opencode', model: null },
+    { type: 'headless.turn', turn: { ...turn, at: new Date().toISOString() } },
+  ] as const)
+    appendEvent(f.store, 'other-work-fixture', f.root, event)
+  const limit = others ? `${others},${spent + others + 2}` : String(spent + 2)
   await grant(f, 'draft', '--points', 'spec', '--attempts', '3', '--hours', '1', '--tokens', limit)
   const { result } = await f.invoke(['run', slug])
   expect(result.stop).toMatchObject({ reason: 'limit', review: true })
+  // What the day cut goes on by itself, and what the run spent waits for the person (#568).
+  expect(result.stop.resumes).toEqual(resumes)
   expect(asked(f)).toEqual(['correctness'])
 })
 

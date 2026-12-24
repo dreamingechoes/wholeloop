@@ -29,7 +29,7 @@ import {
   applyBudget,
   approvalRestriction,
   ask,
-  budgetProblem,
+  budgetRefusal,
   type Policy,
   policyForRun,
   policySummary,
@@ -72,7 +72,7 @@ import { earlierBuild } from './earlier-build.js'
 import { buildLevel, escalationOn, movedInThisBuild, movedLine, moveUp } from './escalation.js'
 import { type HeadlessStep, isOwnTerminal, ownTerminal, type RunStep } from './guard.js'
 import { answerInUse, openAttempt } from './interruption.js'
-import { limitDetails } from './limit.js'
+import { limitDetails, limitProblem, resumesAt, type SharedPolicy, withShare } from './limit.js'
 import { publish } from './publish.js'
 import { hostWait, pullRequestStop, waitingStop } from './pull-request.js'
 import { settleRun } from './recovery.js'
@@ -114,6 +114,23 @@ type Stop = Value<typeof headlessStop>
 
 function stop(reason: Stop['reason'], message: string, next: string, step?: HeadlessStep): Stop {
   return { reason, message, next, ...(step ? { step } : {}) }
+}
+
+/** Why a run may start nothing more, when its limits or those of the day say so. */
+function spentStop(
+  run: RunState,
+  policy: SharedPolicy,
+  usage: ReturnType<typeof usageFor>,
+  now: number,
+): Stop | null {
+  const limited = limitProblem(policy, usage, now)
+  if (!limited) return null
+  const { problem, resumes } = limited
+  const { message, next } =
+    resumes || /(?:output token|time) limit/.test(problem)
+      ? limitDetails(run, usage, problem, resumes)
+      : { message: problem, next: 'Review wl policy show and the run cost.' }
+  return { ...stop('limit', message, next), ...(resumes ? { resumes } : {}) }
 }
 
 function needsPerson(slug: string, step: HeadlessStep, message: string, next?: string) {
@@ -591,6 +608,8 @@ async function control(
       // The model that a build moved up from had another conversation.
       !(last.step === 'build' && run.headless?.movedUp && last.at < run.headless.movedUp.at) &&
       priorStop?.reason !== 'refused' &&
+      // A command that the limit refused in the turn reads like any other refusal to its session.
+      !(priorStop?.reason === 'limit' && last.refused) &&
       (!interrupted || inUse)
         ? last.session
         : undefined
@@ -636,7 +655,7 @@ async function control(
     let hostUntil: number | undefined
     for (;;) {
       let context = lookup()
-      let current: Policy
+      let current: SharedPolicy
       try {
         current = policyForRun(activePolicy(store, root), context.run)
       } catch (error) {
@@ -651,23 +670,10 @@ async function control(
             'Review the new policy and resume.',
           ),
         )
-      if (options.share)
-        current = {
-          ...current,
-          tokens: { ...current.tokens, run: Math.min(current.tokens.run, options.share.tokens) },
-          seconds: {
-            ...current.seconds,
-            run: Math.min(current.seconds.run, options.share.seconds),
-          },
-        }
-      const usage = usageFor(current, store, io.env, context.run)
-      const problem = budgetProblem(current, usage, false)
-      if (problem) {
-        const details = /(?:output token|time) limit/.test(problem)
-          ? limitDetails(context.run, usage, problem)
-          : { message: problem, next: 'Review wl policy show and the run cost.' }
-        return finish(stop('limit', details.message, details.next))
-      }
+      if (options.share) current = withShare(current, options.share)
+      const usage = usageFor(current, store, io.env, context.run, clock.now())
+      const spent = spentStop(context.run, current, usage, clock.now())
+      if (spent) return finish(spent)
       if (keepCommit(context)) context = lookup()
       const next = nextStep(
         context,
@@ -880,6 +886,13 @@ async function control(
       correction = undefined
       const halt = (outcome: Stop) => finish(review ? reviewStop(slug, outcome) : outcome)
       if (result.refusal?.type === 'headless.refused') {
+        // The turn met the limit before it ended, and the run stops for the same reason as after it.
+        if (budgetRefusal(result.refusal.message)) {
+          const { run } = lookup()
+          const used = usageFor(current, store, io.env, run, clock.now())
+          const spent = spentStop(run, current, used, clock.now())
+          if (spent) return halt(spent)
+        }
         const decisionRefusal =
           /(?:requires the person's approval at (?:spec|result)|policy does not cover (?:spec|result)|no verified reply for the current|(?:spec|tracker item) still has open questions|spec does not preserve the tracker item|spec did not start from a tracker item|checked tree needs a recorded review|to the person that nobody asked for|said that this is not met|and say if (?:it|each one) is met)/.test(
             result.refusal.message,
@@ -956,14 +969,23 @@ async function control(
         )
       if (result.timeout) {
         const timed = lookup().run
-        const remainingRun = current.seconds.run - usage.current.seconds
-        const scope = remainingRun <= current.seconds.day - usage.day.seconds ? 'run' : 'day'
+        const granted = (current.granted ?? current).seconds
+        const remainingRun = granted.run - usage.current.seconds
+        const scope = remainingRun <= granted.day - usage.day.seconds ? 'run' : 'day'
+        const spent = usageFor(current, store, io.env, timed, clock.now())
+        const resumes = remainingRun > seconds ? resumesAt(current, spent, clock.now()) : null
         const details = limitDetails(
           timed,
-          usageFor(current, store, io.env, timed),
-          `The ${scope} reached its ${current.seconds[scope]}s time limit: ${result.error}.`,
+          spent,
+          resumes
+            ? `The turn reached the end of the time that the day had for it: ${result.error}. The limit of the run itself was not reached.`
+            : `The ${scope} reached its ${granted[scope]}s time limit: ${result.error}.`,
+          resumes ?? undefined,
         )
-        return halt(stop('timeout', details.message, details.next, step))
+        return halt({
+          ...stop('timeout', details.message, details.next, step),
+          ...(resumes ? { resumes } : {}),
+        })
       }
       if (result.error && step === 'pull request')
         return finish(

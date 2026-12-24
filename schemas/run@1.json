@@ -856,6 +856,9 @@
             "additionalProperties": false
           }
         },
+        "resumes": {
+          "type": "string"
+        },
         "waiting": {
           "const": true
         }

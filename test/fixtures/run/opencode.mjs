@@ -553,7 +553,7 @@ if (mode === 'refusal') {
   writeFileSync(spec, readFileSync(spec, 'utf8').replace('## Checks\n', `${settled()}## Checks\n`))
   await wl('plan', 'check', slug)
   await wl('plan', 'approve', slug, '--by', 'policy')
-} else if (step === 'plan' && !resumed) {
+} else if (step === 'plan' && (!resumed || prompt.includes('The plan already exists.'))) {
   const spec =
     /Write only (.+?)\. Run wl plan check/.exec(prompt)?.[1] ??
     join(process.cwd(), '.wholeloop', 'work', slug, 'spec.md')

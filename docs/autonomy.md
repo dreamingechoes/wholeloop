@@ -492,6 +492,11 @@ A spent daily allowance does not end the watch. It waits for the next UTC day, w
 allowance is counted from zero, and `wl status` says when that is. The limits for each run stay
 the same.
 
+A run can be half done when the day ends, or when it used the part of the day that it was given while
+others worked. It stops there and says from when it goes on. The watch takes it up again by itself,
+before anything new, and tells nobody. Without a watch, `wl run <slug>` goes on with it from that
+moment. A run that reached its own limit is different: only you can raise it, so it waits for you.
+
 ### Get a draft to green
 
 A draft is not the end of an item. At each pass, `wl factory` and `wl factory --watch` read the open

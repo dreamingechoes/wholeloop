@@ -128,6 +128,12 @@ function standingOf(
           ? 'confirmed, goes on at the next pass of wl factory --watch'
           : `confirmed. Next: wl run ${run.slug}`,
       }
+    if (state.stop.resumes)
+      return {
+        ...other,
+        since,
+        text: `waits for the allowance of a day, from ${state.stop.resumes}. ${takenByFactory(run) ? 'It goes on at the next pass of wl factory --watch' : `Next: wl run ${run.slug}`}`,
+      }
     const asked = askedLine(stopText(run as RunState, stop))
     // wl answer takes only what the factory took.
     const next = takenByFactory(run) ? answerNext(run.slug, stop.next) : stop.next
