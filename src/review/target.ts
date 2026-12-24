@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import { CliError, EXIT } from '../cli/errors.js'
 import { hostFor } from '../hosts/index.js'
-import { commitId, type HostPull, pullRequestRepo } from '../hosts/types.js'
+import { commitId, type HostPull } from '../hosts/types.js'
 import { readIssue, trackerIssueNumber } from '../plan/issue.js'
 import { defaultBranch, fetchBranch, git } from '../shared/git.js'
 import { program } from '../shared/program.js'
@@ -28,33 +28,19 @@ function requireCommit(root: string, hash: string, fetch: string) {
     refuse(`Could not fetch the pinned commit ${hash}.`)
   return hash
 }
-function sameRepository(root: string, env: NodeJS.ProcessEnv, view: HostPull) {
-  const host = pullRequestRepo(view.url)
-  // Reuse the repository identity check used for closing issue references, including local mirrors.
-  return (
-    host &&
-    trackerIssueNumber(root, env, {
-      id: String(view.number),
-      url: `${new URL(view.url).origin}/${host.repo}/issues/${view.number}`,
-      title: '',
-      body: '',
-    }) === view.number
-  )
-}
 export function reviewTarget(root: string, env: NodeJS.ProcessEnv, target: string) {
   const isPull = /^\d+$/.test(target) || /^https?:\/\//i.test(target)
   if (target.startsWith('-')) refuse('Name a pull request or branch.')
+  const host = hostFor(root, env)
   let pull: HostPull | undefined
   try {
-    const host = hostFor(root, env)
-    if (host.hostedReview || isPull) pull = host.reviewPull(target)
+    pull = host.reviewPull(target)
   } catch (error) {
     if (isPull) throw error
   }
   if (pull) {
-    if (!sameRepository(root, env, pull))
-      refuse('The pull request belongs to a different repository.')
-    const head = requireCommit(root, pull.headRefOid, `refs/pull/${pull.number}/head`)
+    if (!host.ownsPull(pull)) refuse('The pull request belongs to a different repository.')
+    const head = requireCommit(root, pull.headRefOid, host.pullRef(pull.number))
     if (!commitId(pull.baseRefOid)) refuse('The code host did not report the base commit.')
     const base = requireCommit(
       root,
@@ -159,6 +145,23 @@ function gitText(root: string, args: string[]) {
 export function reviewDiff(root: string, base: string, head: string) {
   return gitText(root, ['diff', '--no-ext-diff', '--no-textconv', base, head])
 }
+/**
+ * Whether a line belongs to what changed: a changed line of the file as it is now, or one of the
+ * three around it that the diff shows. A line of a deleted file counts as well.
+ */
+export function lineInHunks(root: string, base: string, head: string, file: string, line: number) {
+  const diff = gitText(root, [
+    'diff',
+    ...['--no-ext-diff', '--no-textconv', '--no-color', '--no-renames', '--unified=3'],
+    ...[base, head, '--', file],
+  ])
+  const deleted = /^\+\+\+ \/dev\/null$/m.test(diff)
+  return [...diff.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)].some((hunk) => {
+    const [from, count] = deleted ? [hunk[1], hunk[2]] : [hunk[3], hunk[4]]
+    return line >= Number(from) && line < Number(from) + Number(count ?? 1)
+  })
+}
+/** Whether the file has the line, in the reviewed commit or in the one before it. */
 export function lineInChange(root: string, base: string, head: string, file: string, line: number) {
   return [head, base].some((commit) => {
     try {

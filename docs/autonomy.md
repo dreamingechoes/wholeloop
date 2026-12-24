@@ -226,6 +226,23 @@ A review costs at least one more turn per build, and up to three more when it fi
 follow-up and the second review. Those tokens and seconds count towards the policy. The reports and
 `wl cost` show the reviews apart from the build, also when both use the same model.
 
+### Review the build from several angles
+
+`angles` replaces the single reviewer with [one for each question](loop.md#review-from-several-angles), at the same
+time, and a second look at what they find:
+
+```sh
+wl config set run-review angles --user
+```
+
+The steps above stay the same: what survives the second look goes back to the build once, the angles that found it
+look again, and the draft opens with a score for each angle and what is still open. It is still advice, and it needs
+nobody at the keyboard. Every turn counts towards the policy, and none starts once the policy has nothing left. When an
+angle gives no answer, the run stops with its commit in place, and `wl run <slug>` asks only that one.
+
+With four angles, a build without findings costs four turns, and up to four more for the second look. For small changes
+`on` can be enough: [a measurement](loop.md#review-from-several-angles) found the same defects with both.
+
 ### Take work from a tracker
 
 Bind `tasks.queue` to a command that prints a JSON list or one JSON object per

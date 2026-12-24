@@ -1071,6 +1071,84 @@ new comments. Record each finding with `wl review finding <id> --file <path> --l
 "<finding>"`. `wl review finish <id>` finishes the local report. The person may publish it with
 `wl review finish <id> --post` from their terminal.
 
+### Review from several angles
+
+One reviewer with many questions gives most of its attention to the first problem it sees. `wl review run`
+asks each question to a reviewer of its own, all at the same time:
+
+```text
+$ wl review run sort-by-date
+Reviewing sort-by-date from 4 angles, with up to 8 turns, or 16 if they have to be repeated.
+  correctness  codex
+  security     claude example-large
+  guidelines   codex
+  tests        codex
+  second look  codex
+Usually: 2 to 4 minutes and 20k to 45k output tokens (9 reviews with these angles)
+
+  correctness  10
+  security     10
+  guidelines    8  1 important
+  tests         5  1 serious
+1. serious, tests: test/sort.test.js:14
+   The test compares the list with itself, so it cannot fail.
+2. important, guidelines: src/sort.js:3
+   Dates are parsed by hand, and CONTRIBUTING.md asks for parseDate.
+Not counted: 2 minor, 1 refuted. wl review show sort-by-date lists them.
+```
+
+It takes a slug, a branch, or the number or URL of a pull request. A build can be reviewed before its commit,
+once its files passed the checks.
+
+| Angle | What it asks |
+| --- | --- |
+| `correctness` | Does it do what the spec says, also for inputs that no test tries, and nothing else? |
+| `security` | Can data from outside reach something without being checked? Does it show or keep something it should not? |
+| `guidelines` | Does it follow the written rules of the repository, and the way it already solves the same problem? |
+| `tests` | Would each new or changed test fail if the behaviour were wrong? |
+| `performance` | Does it repeat work for each item, or do in a loop what could be done once? |
+| `simplicity` | Does it write again something that exists, or leave code that nobody uses? |
+
+The first four are the default. `review-angles` chooses others, and `--angles security,tests` does it for one
+review. `review-parallel` says how many work at the same time.
+
+- **Each reviewer reads and records, and nothing else.** It gets the spec or the description, the change, the
+  rules for those files and its question, in a checkout of its own. It cannot edit, run checks, commit or
+  publish. If a file of that checkout changes, the review does not count.
+- **Every finding has a place and a level.** `serious` is a wrong result, a broken contract, a security problem
+  or lost data. `important` should be corrected before the merge. `minor` is the rest. A line that the change
+  does not touch counts only when the reviewer says how the change makes it a problem.
+- **A second reviewer tries to refute** what is serious or important. A finding falls only with a reason, and
+  stays when nobody can tell.
+- **`wl` counts, not the model.** An angle starts at 10 and loses 5 for each serious finding and 2 for each
+  important one. The scores are not added up, so a good one cannot hide a bad one.
+- **An angle without an answer** is asked once more. After that it shows `no answer`, the review is incomplete
+  and the command ends with 1. Run it again to ask only for what is missing, also after an interruption.
+
+Each angle can have its own client and model, and so can the second look:
+
+```sh
+wl config set review.security.client claude --user
+wl config set review.security.model example-large --user
+wl config set review-refute-model example/other --user
+```
+
+`--client` and `--model` cover the whole review. Then come the settings of the angle, `review-client` and
+`review-model`, and `run-client` and `run-model`, those of the repository before yours. Each client sends the
+change to its own provider and spends from that account, so the list appears before anything starts. A client
+that is not installed stops the review there.
+
+`wl review show <target>` lists everything that was found, also what does not count and why. `wl cost --by angle`
+shows how many findings of each angle and model were confirmed or refuted, and what they cost. It cannot know what
+nobody found. Nothing is published: `wl review finish <id> --post` is still yours to run from your terminal.
+An [unattended run](autonomy.md#review-the-build-from-several-angles) can use the same review.
+
+More angles cost more. In a measurement with eight small builds and one model, a single reviewer and four angles found
+the same six seeded defects, and the angles used almost four times the output tokens. `/wl-review`, or `run-review on`
+in an unattended run, is enough for many small changes. Your own numbers are in `wl cost --by angle`.
+
+### Answers on the pull request
+
 For a wholeloop draft, `wl pr <slug> --status` records the code host's checks and comments since
 the last build, tied to the published head. `wl run <slug>` can start a follow-up on the same
 branch for a failed check or requested change. Only the required checks count, or all of them when
@@ -1178,6 +1256,11 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `limit` | `3` | Attempts per build, unless `wl build start --limit` says otherwise |
 | `research-sources` | unset | The sources a [research](#choose-where-a-research-looks) uses, such as `repository,decisions`. Unset uses all of them |
 | `research-budget` | `30000` | The output tokens a researched brief may spend, such as `30000` or `30k`. `wl discover check` measures it from the client's records; `wl doctor <client>` says whether they can be read |
+| `run-review` | `off` | Whether another model [reviews a headless build](autonomy.md#review-the-build-with-another-model) before its pull request: `on` is one reviewer, and `angles` one for each question. It can also be a personal setting, with `--user` |
+| `review-angles` | `correctness,security,guidelines,tests` | The questions of a [review from several angles](#review-from-several-angles), 8 at most. It can also be a personal setting, with `--user` |
+| `review-parallel` | `4` | How many angles work at the same time, from 1 to 8. It can also be a personal setting, with `--user` |
+| `review.<angle>.client`, `review.<angle>.model` | Unset | The client and the model of one angle, such as `review.security.model`. Unset uses `review-client` and `review-model`. They can also be personal settings, with `--user` |
+| `review-refute-client`, `review-refute-model` | Unset | The client and the model of the second look at the findings. They can also be personal settings, with `--user` |
 | `verify-research` | `off` | Whether `wl discover finish` asks for a [check of the brief](#check-a-brief-with-another-model) by `review-client` and `review-model`. It can also be a personal setting, with `--user` |
 | `plan-budget` | `10000` | The output tokens a plan may spend, questions included, such as `10000` or `10k`. `wl plan check` measures it as `wl discover check` measures research; `wl plan approve` prints what was spent |
 | `prd-budget` | `25000` | The output tokens an initiative may spend on its PRD, measured by `wl plan check` |

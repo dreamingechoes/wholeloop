@@ -5,6 +5,7 @@ import { ciWords } from '../pr/status.js'
 import { choiceName } from '../run/choice.js'
 import type { Of } from '../run/interruption.js'
 import { isQuestion } from '../run/reply.js'
+import { scoresText } from '../run/review.js'
 import { turnLine } from '../run/turn-line.js'
 import { quotedLine } from '../shared/text.js'
 import { askedLine } from '../state/attention.js'
@@ -41,7 +42,10 @@ const commitName = (commit: string) => commit.slice(0, 7)
 const amount = (value: number, one: string, many = `${one}s`) =>
   `${value} ${value === 1 ? one : many}`
 const findingLines = (findings: Of<'headless.reviewed'>['findings']) =>
-  findings.map(({ file, line, note }, index) => `${index + 1}. ${file}:${line} ${note}`)
+  findings.map(
+    ({ file, line, note, angle, level }, index) =>
+      `${index + 1}. ${file}:${line} ${note}${angle ? ` (${level}, ${angle})` : ''}`,
+  )
 
 /** Who decided, as the event says it. Earlier versions did not. */
 function decidedBy({
@@ -257,8 +261,8 @@ const TELL: Tell = {
     text: `Moved up from ${from} to ${to} after ${attempts} failed attempts. ${choiceName(after)} goes on with the build`,
     matters: true,
   }),
-  'headless.reviewed': ({ findings, commit }) => ({
-    text: `Another model reviewed ${commitName(commit)}: ${findings.length ? amount(findings.length, 'finding') : 'no findings'}`,
+  'headless.reviewed': ({ findings, commit, scores }) => ({
+    text: `${scores ? `Reviewed ${commitName(commit)} from ${amount(scores.length, 'angle')}` : `Another model reviewed ${commitName(commit)}`}: ${findings.length ? amount(findings.length, 'finding') : 'no findings'}${scores ? `. ${scoresText(scores)}` : ''}`,
     details: findingLines(findings),
     matters: true,
   }),

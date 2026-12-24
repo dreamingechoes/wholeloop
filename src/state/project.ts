@@ -369,6 +369,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
             step: event.step,
             at: event.at,
             ...(event.review ? { review: event.review } : {}),
+            ...(event.angles ? { angles: event.angles } : {}),
           }
         break
       case 'headless.interrupted':
@@ -382,7 +383,8 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
             ? {}
             : { client: event.turn.session.client, model: state.headless.model }),
         })
-        delete state.headless?.current
+        // The angles of a review work at the same time, so one that ended says nothing of the rest.
+        if (!event.turn.angle) delete state.headless?.current
         break
       case 'headless.moved-up':
         if (state.headless) {
@@ -420,9 +422,11 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
             commit: event.commit,
             tree: event.tree,
             findings: event.findings,
+            ...(event.scores ? { scores: event.scores } : {}),
             answers: [],
           },
         ]
+        delete state.headless?.current
         break
       case 'build.answered': {
         const review = state.modelReviews?.at(-1)

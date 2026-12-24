@@ -24,10 +24,11 @@ belong to the same client and go through `plan-model` and `build-model`, as a pe
 The report shows the tokens of each model. For a model on local hardware, OpenCode receives the
 address and the model list of the provider the person declared, and none of its other options.
 
-`npm run smoke -- --client <client> --seeded --review-model <model> --confirm` reviews three builds that
-pass their checks and hold one known defect each, described in `review/README.md`. It only runs the
-review of a headless run, and writes what the model found and its tokens to `seeded.md`. Compare
-those findings with the known defects by hand.
+`npm run smoke -- --client <client> --seeded --review-model <model> --confirm` reviews eight builds that
+pass their checks: six with one known defect each and two without any, described in `review/README.md`. It
+only runs the review of a headless run, and writes what the model found, its tokens and its time to
+`seeded.md`. Compare those findings with the known defects by hand. `--angles` runs the review from several
+angles over the same builds, and also lists what the second look left out.
 
 `npm run smoke -- --client <client> --brief --review-model <model> --confirm` checks a finished brief
 with two false findings and an answer that does not follow from them, described in `brief/README.md`.

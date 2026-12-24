@@ -23,8 +23,10 @@ import { isMetricBinding } from '../metrics/bindings.js'
 import { branchName } from '../plan/naming.js'
 import { repositoryPreferences } from '../rules/inventory.js'
 import { APPROVAL_DEFAULT, USER_CONFIG } from '../rules/order.js'
-import { resolveChoices, reviewOn, verifyResearchOn } from '../run/choice.js'
+import { resolveChoices, reviewMode, verifyResearchOn } from '../run/choice.js'
 import {
+  angleSourceLines,
+  angleSources,
   checkSourceLine,
   checkSourceOf,
   reviewSourceLine,
@@ -33,13 +35,15 @@ import {
   stepSourceName,
   stepSources,
 } from '../run/choice-lines.js'
-import { fallbackClient } from '../run/clients.js'
+import { anglePlan, fallbackClient } from '../run/clients.js'
 import { repoRoot, validBranchName } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { readUserConfig, writeUserConfig } from '../state/store.js'
 import { templateDocument, templateSetting } from '../templates/choice.js'
 import { requireCheckout, requireRoot } from './command.js'
 import {
+  angleSetting,
+  angleSettings,
   CONFIG_PATH,
   type Config,
   configFile,
@@ -69,6 +73,7 @@ import {
 const ADD_CHECK = 'wl config add-check <name> "<command>" [--replace] [--shared] [--json]'
 const SET = `wl config set <${SETTING_KEYS.join('|')}> <value> [--user | --shared] [--json]`
 const SET_CLIENT = 'wl config set client.<id> <path> [--json]'
+const SET_ANGLE = 'wl config set review.<angle>.<client|model> <value> [--user | --shared] [--json]'
 const SHOW = 'wl config show [--all] [--json]'
 const COPY = 'wl config copy-checks [--for <slug>] [--json]'
 const BIND = `wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--fields '<json>'] [--change "<template>"] [--about "<what for>"] [--user | --shared] [--json]`
@@ -134,7 +139,8 @@ function show(
           ? resolved?.approvals
           : RUN_SETTINGS.includes(setting.key) &&
               config?.[setting.key] === undefined &&
-              typeof user?.[setting.key] === 'string'
+              user &&
+              ['string', 'number'].includes(typeof user[setting.key])
             ? { file: USER_CONFIG, value: String(user[setting.key]) }
             : undefined
     return chosen && chosen.file !== CONFIG_PATH && chosen.file !== APPROVAL_DEFAULT
@@ -149,6 +155,22 @@ function show(
       sourceFile: USER_CONFIG,
     })),
   )
+  // Only the angles that somebody chose for have a setting. The rest follow the whole review.
+  const own = angleSettings(config)
+  settings.push(
+    ...own.map(({ key, value }) => {
+      const from = root ? configSource(root, key) : CONFIG_PATH
+      return {
+        key,
+        value,
+        source: 'file' as const,
+        ...(from === CONFIG_PATH ? {} : { sourceFile: from }),
+      }
+    }),
+    ...angleSettings(user)
+      .filter(({ key }) => !own.some((setting) => setting.key === key))
+      .map((setting) => ({ ...setting, source: 'file' as const, sourceFile: USER_CONFIG })),
+  )
   const checks = configuredChecks(config) ?? []
   const bindings = effectiveBindings(storeRoot(io.env), config)
   const unbound = FILE_POINTS.filter(
@@ -162,7 +184,13 @@ function show(
     fallback: fallbackClient(io.env),
   })
   const headless = stepSources(choices)
-  const review = reviewSourceOf(choices, reviewOn(config, user))
+  const mode = reviewMode(config, user)
+  const review = reviewSourceOf(choices, mode === 'on')
+  const ownAngles = [...angleSettings(config), ...angleSettings(user)].length > 0
+  const angles =
+    mode === 'angles' || all || ownAngles
+      ? angleSources(anglePlan(root, storeRoot(io.env), io.env))
+      : null
   const research = checkSourceOf(choices, verifyResearchOn(config, user))
   if (json) {
     // Consumers of config@1 still see the original metric fields and channel values.
@@ -178,6 +206,7 @@ function show(
       ...(unbound.length ? { unbound } : {}),
       headless,
       ...(review ? { headlessReview: review } : {}),
+      ...(angles ? { reviewAngles: angles.angles, reviewRefuter: angles.refuter } : {}),
       ...(research ? { researchCheck: research } : {}),
     })
     return EXIT.ok
@@ -200,7 +229,8 @@ function show(
                   ({ key }) =>
                     (keys as readonly string[]).includes(key) ||
                     // A client module of the person has no moment of its own.
-                    (keys.includes('workspace') && clientKey(key) !== null),
+                    (keys.includes('workspace') && clientKey(key) !== null) ||
+                    (keys.includes('run-review') && angleSetting(key) !== null),
                 )
                 .map((setting) => line(setting, width)),
             ]),
@@ -215,6 +245,7 @@ function show(
           ]),
       ...headless.map((source) => `Headless ${stepSourceName(source)}: ${stepSourceLine(source)}.`),
       ...(review ? [`Headless review: ${reviewSourceLine(review)}.`] : []),
+      ...(angles ? angleSourceLines(angles) : []),
       ...(research ? [`Check of a brief: ${checkSourceLine(research)}.`] : []),
       setup
         ? `Setup for a new worktree: ${setup.command}${setup.source === 'declared' ? '' : `, detected from ${setup.source}`}.`
@@ -375,7 +406,7 @@ async function set(args: string[], io: Io): Promise<number> {
   const root = requireCheckout(io.cwd)
   const repository = current(root)
   const preference = key === 'branch' || key === 'approvals'
-  if (values.user && !preference && !RUN_SETTINGS.includes(key))
+  if (values.user && !preference && !RUN_SETTINGS.includes(key) && !angleSetting(key))
     throw usageError(
       `--user is available for branch, approvals, ${RUN_SETTINGS.slice(0, -1).join(', ')} and ${RUN_SETTINGS.at(-1)}.`,
       SET,
@@ -475,7 +506,7 @@ async function copyChecks(args: string[], io: Io): Promise<number> {
 
 export const configCommand: Command = {
   summary: 'Declare the checks and set the preferences for this repository',
-  usage: [ADD_CHECK, SET, SET_CLIENT, SHOW, PERSONAL, COPY, BIND, APPLY, DETECT],
+  usage: [ADD_CHECK, SET, SET_ANGLE, SET_CLIENT, SHOW, PERSONAL, COPY, BIND, APPLY, DETECT],
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub === 'add-check') return addCheck(rest, io)
@@ -492,7 +523,9 @@ export const configCommand: Command = {
     }
     throw usageError(
       'Choose add-check, set, show, personal, copy-checks, bind, apply or detect.',
-      [ADD_CHECK, SET, SET_CLIENT, SHOW, PERSONAL, COPY, BIND, APPLY, DETECT].join(' | '),
+      [ADD_CHECK, SET, SET_ANGLE, SET_CLIENT, SHOW, PERSONAL, COPY, BIND, APPLY, DETECT].join(
+        ' | ',
+      ),
     )
   },
 }

@@ -10,7 +10,7 @@ import {
   optional,
   string,
 } from './schema.js'
-import { strings } from './shared.js'
+import { clientSession, strings } from './shared.js'
 
 export const hostComment = object({
   id: string,
@@ -52,7 +52,69 @@ export const hostFeedback = object({
   /** Comments of accounts that cannot write, which no follow-up addresses and the person reads. */
   waiting: optional(array(hostComment)),
 })
-export const reviewFinding = object({ file: string, line: number, note: string })
+export const findingLevel = oneOf('serious', 'important', 'minor')
+const finding = {
+  file: string,
+  line: number,
+  note: string,
+  /** The question that found it, in a review with several. */
+  angle: optional(string),
+  level: optional(findingLevel),
+}
+export const reviewFinding = object(finding)
+/** What wl counted for one angle. Null when it has no answer. */
+export const angleScore = object({ angle: string, score: nullable(number) })
+/** A finding of one angle, and what the second reviewer said about it (#519). */
+const foundByAngle = {
+  number: number,
+  file: string,
+  line: number,
+  note: string,
+  level: findingLevel,
+  /** Its line is not part of the change. This is how the change makes it a problem. */
+  because: optional(string),
+  /** Its line is not part of the change and nobody said why it matters, so it does not count. */
+  apart: optional(literal(true)),
+  verdict: optional(oneOf('confirmed', 'refuted', 'unsure')),
+  reason: optional(string),
+}
+export const angleFinding = object(foundByAngle)
+/** One turn of an angle: the reader, or the second reviewer that tries to refute what it found. */
+export const angleTurn = object({
+  refutes: optional(literal(true)),
+  client: string,
+  model: nullable(string),
+  at: string,
+  seconds: number,
+  tokens: nullable(number),
+  session: optional(clientSession),
+  /** Why the turn left nothing that counts. */
+  problem: optional(string),
+})
+export const angleReview = object({
+  angle: string,
+  /** Identifies the text of the question, so a changed question is asked again. */
+  question: string,
+  client: string,
+  model: nullable(string),
+  refuter: object({ client: string, model: nullable(string) }),
+  /** Set once the reader finished, also with no findings. */
+  read: optional(literal(true)),
+  findings: array(angleFinding),
+  turns: array(angleTurn),
+  /** The client at work now, so an interrupted review can stop it before it starts another. */
+  working: optional(
+    object({
+      refutes: optional(literal(true)),
+      at: string,
+      pid: number,
+      process: optional(string),
+      session: optional(string),
+    }),
+  ),
+  /** From 0 to 10. Null while the angle has no answer. */
+  score: nullable(number),
+})
 export const reviewSession = object({
   id: string,
   target: string,
@@ -68,6 +130,34 @@ export const reviewSession = object({
   answers: array(hostComment),
   findings: array(reviewFinding),
   posted: optional(oneOf('attempted', 'sent')),
+  /** Present in a review from several angles. */
+  angles: optional(array(angleReview)),
+  /** The time that the whole review took, over every command that worked on it. */
+  seconds: optional(number),
+  /** The run that asked for it by itself, whose own record has its turns. */
+  run: optional(string),
+})
+/** What one angle found with one model, over the reviews of a repository. */
+export const angleRow = object({
+  angle: string,
+  client: string,
+  model: nullable(string),
+  /** Those in which it answered. */
+  reviews: number,
+  confirmed: number,
+  refuted: number,
+  unsure: number,
+  minor: number,
+  tokens: nullable(number),
+  seconds: number,
+})
+/** What a review from several angles says, computed from its findings. */
+export const reviewResult = object({
+  state: oneOf('complete', 'incomplete'),
+  scores: array(angleScore),
+  findings: array(object({ ...foundByAngle, angle: string })),
+  /** What was found and does not count. */
+  leftOut: object({ minor: number, refuted: number, apart: number }),
 })
 /**
  * What another model said about a headless build, and how the build answered. It is advice: only
@@ -78,6 +168,8 @@ export const modelReview = object({
   commit: string,
   tree: string,
   findings: array(reviewFinding),
+  /** The score of each angle, when the review had several. */
+  scores: optional(array(angleScore)),
   /** The finding's number, counted from 1, and why the build did not change the code for it. */
   answers: array(object({ finding: number, reason: string })),
   /** The build is addressing the findings, or already did. */
@@ -87,5 +179,6 @@ export const modelReview = object({
 export const reviewSummary = object({
   reviews: number,
   open: array(reviewFinding),
-  answers: array(object({ file: string, line: number, note: string, reason: string })),
+  scores: optional(array(angleScore)),
+  answers: array(object({ ...finding, reason: string })),
 })

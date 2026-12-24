@@ -48,6 +48,14 @@ export const reviewSource = object({
   /** The model that builds would review its own work. */
   sameAsBuild: boolean,
 })
+/** What one angle of a review would run with, or what looks a second time at its findings. */
+export const angleSource = object({
+  angle: string,
+  client: string,
+  model: nullable(string),
+  clientFrom: string,
+  modelFrom: nullable(string),
+})
 /** What the check of a brief would run with, while the setting is on. */
 export const checkSource = object({
   client: string,
@@ -87,6 +95,10 @@ export const headlessTurn = object({
   step: headlessStep,
   /** The id of the review, when the turn read a build instead of making it. */
   review: optional(string),
+  /** The one question it answered, in a review from several angles. */
+  angle: optional(string),
+  /** It tried to refute what that angle found. */
+  refutes: optional(literal(true)),
   at: string,
   seconds: number,
   tokens: nullable(number),
@@ -160,7 +172,14 @@ export const headlessState = object({
   movedUp: optional(movedUp),
   stop: optional(headlessStop),
   /** The turn in progress. */
-  current: optional(object({ step: headlessStep, at: string, review: optional(string) })),
+  current: optional(
+    object({
+      step: headlessStep,
+      at: string,
+      review: optional(string),
+      angles: optional(number),
+    }),
+  ),
   /** Set when read, or once recovered: the controller is gone and the work waits to go on. */
   interrupted: optional(headlessInterruption),
   /** Set when read: a lock that does not say who holds it, for the person to look at. */

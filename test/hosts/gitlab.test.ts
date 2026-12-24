@@ -217,17 +217,20 @@ it('reads the pipeline and the notes of a merge request, and who can write', asy
   })
 })
 
-it('prints the GitLab draft cleanup and refuses a hosted review before contacting the host', async () => {
+it('reviews a hosted merge request, and prints the cleanup of its draft', async () => {
   const f = fixture()
   const build = await committedBuild({ host: f })
   expect(await run(['pr', SLUG], build.io())).toBe(0)
-  const count = f.calls().length
-  const review = build.io()
-  expect(await run(['review', 'start', url], review)).toBe(3)
-  expect(review.stderr.join('\n').split('\n')[0]).toBe(
-    'Reviewing a hosted merge request needs GitHub for now.',
+  const base_sha = git(build.repo, 'git', ['rev-parse', 'main'])
+  writeFileSync(
+    f.record,
+    JSON.stringify({ ...JSON.parse(readFileSync(f.record, 'utf8')), diff_refs: { base_sha } }),
   )
-  expect(f.calls()).toHaveLength(count)
+  const review = build.io()
+  expect(await run(['review', 'start', url], review), review.stderr.join('\n')).toBe(0)
+  expect(review.stdout.join('\n')).toContain(url)
+  const other = build.io()
+  expect(await run(['review', 'start', url.replace('/fixture/', '/other/')], other)).toBe(3)
   const dropped = build.io()
   expect(await run(['drop', SLUG, 'No longer needed.', '--json'], dropped)).toBe(0)
   expect(JSON.parse(dropped.stdout.join(''))).toMatchObject({

@@ -69,7 +69,6 @@ export interface CodeHost {
   id: HostId
   cli: string
   change: string
-  hostedReview: boolean
   integration: boolean
   requireAuth(): void
   signedIn(): boolean
@@ -97,7 +96,12 @@ export interface CodeHost {
   comment(url: string, body: { text: string } | { file: string }): void
   commitChecks(commit: string, url: string, deadline: number): Deployment
   preview(url: string, head: string, site: string, deadline: number): Preview
+  /** A change request by its number, its link or the branch that it comes from. */
   reviewPull(target: string): HostPull
+  /** Whether a change request belongs to the repository of this checkout. */
+  ownsPull(pull: HostPull): boolean
+  /** Where the host publishes the head of a change request, also one from a fork. */
+  pullRef(number: number): string
   reviewComments(pull: HostPull): HostComment[]
   observe(url: string): PrObservation
   /** Whether an account can write to the repository. Bots and unknown accounts cannot. */

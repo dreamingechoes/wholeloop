@@ -19,8 +19,10 @@ import { HEADLESS } from '../shared/headless.js'
 import type { ClientSession, RunEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
+import { type ReviewSession, readReviews } from '../state/reviews.js'
 import { listRuns } from '../state/runs.js'
 import { readRun } from '../state/store.js'
+import { angleRowLines, angleRows, reviewTurns } from './angles.js'
 import { difficultyLines, difficultyRows, ENOUGH, sessionBuilds } from './difficulty.js'
 import { modelCosts, modelLine } from './models.js'
 import { forecastLines, forecastResults } from './outlook.js'
@@ -40,7 +42,7 @@ import {
 } from './steps.js'
 
 const USAGE = 'wl cost [<slug>] [--json]'
-const BY_USAGE = 'wl cost --by difficulty [--json]'
+const BY_USAGE = 'wl cost --by <difficulty|angle> [--json]'
 
 /** Where a step's session came from: recorded on its events, found by time, or not at all. */
 type Source = 'recorded' | 'found' | 'none'
@@ -404,7 +406,12 @@ export function formatCost(
 
 const stepName = ({ step, number }: StepCost) => (number === undefined ? step : `${step} ${number}`)
 
-export function costReport(run: RunState, context: AdapterContext, all: Map<string, Step[]>) {
+export function costReport(
+  run: RunState,
+  context: AdapterContext,
+  all: Map<string, Step[]>,
+  reviews: readonly ReviewSession[] = [],
+) {
   const steps = all.get(run.id) ?? []
   const others = [...all].flatMap(([id, found]) =>
     id === run.id
@@ -417,7 +424,13 @@ export function costReport(run: RunState, context: AdapterContext, all: Map<stri
           })),
         ),
   )
-  const models = modelCosts(run.headless?.turns ?? [], run.research?.checkCosts)
+  const models = modelCosts(
+    [
+      ...(run.headless?.turns ?? []),
+      ...reviewTurns(reviews.filter(({ target }) => target === `run:${run.slug}`)),
+    ],
+    run.research?.checkCosts,
+  )
   // Reading a session can take longer than everything else, and the parts of a span share theirs.
   const spans = new Map(steps.map(({ span }) => [span, locate(span, run.repo, context)]))
   const { costs, between } = costSteps(
@@ -532,8 +545,14 @@ export const costCommand: Command = {
       USAGE,
       true,
     )
-    if (values.by !== undefined && (values.by !== 'difficulty' || positionals.length))
-      throw usageError('Builds are compared by difficulty, over every run.', BY_USAGE)
+    if (
+      values.by !== undefined &&
+      (!['difficulty', 'angle'].includes(values.by) || positionals.length)
+    )
+      throw usageError(
+        'Builds are compared by difficulty and reviews by angle, over every run.',
+        BY_USAGE,
+      )
     if (positionals.length > 1) throw usageError('Name at most one run.', USAGE)
     const root = requireRoot(io.cwd)
     const store = storeRoot(io.env)
@@ -541,6 +560,12 @@ export const costCommand: Command = {
       ? loadRun(io, positionals[0], USAGE, { allowDropped: true, allowProblem: true }).run
       : null
     const context: AdapterContext = { home: io.env.HOME || homedir(), env: io.env, root }
+    if (values.by === 'angle') {
+      const angles = angleRows(readReviews(store, root))
+      if (values.json) printJson(io, 'wholeloop/cost-angles@1', { angles, enough: ENOUGH })
+      else io.out(angleRowLines(angles, duration).join('\n'))
+      return EXIT.ok
+    }
     const runs = listRuns(store, { repo: root })
     if (values.by) {
       const recorded = runs.map((run) => ({ run, events: readRun(store, run.id) }))
@@ -552,8 +577,9 @@ export const costCommand: Command = {
       return EXIT.ok
     }
     const steps = new Map(runs.map((run) => [run.id, runSteps(readRun(store, run.id))]))
+    const reviews = readReviews(store, root)
     if (selected) {
-      const report = costReport(selected, context, steps)
+      const report = costReport(selected, context, steps, reviews)
       const forecasts = forecastResults(readRun(store, selected.id))
       if (values.json)
         printJson(io, 'wholeloop/cost@1', {
@@ -573,10 +599,10 @@ export const costCommand: Command = {
           ),
         )
     } else {
-      const reports = runs.map((run) => costReport(run, context, steps))
+      const reports = runs.map((run) => costReport(run, context, steps, reviews))
       const total = costTotal(reports.flatMap((report) => report.steps))
       const models = modelCosts(
-        runs.flatMap(({ headless }) => headless?.turns ?? []),
+        [...runs.flatMap(({ headless }) => headless?.turns ?? []), ...reviewTurns(reviews)],
         runs.flatMap(({ research }) => research?.checkCosts ?? []),
       )
       if (values.json)

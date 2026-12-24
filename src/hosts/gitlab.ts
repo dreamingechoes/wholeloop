@@ -115,14 +115,6 @@ function asView(mr: MergeRequest): ChangeView {
   }
 }
 
-function needsGitHub(feature: string): never {
-  throw new CliError(
-    `${feature} needs GitHub for now.`,
-    EXIT.refused,
-    'use the code host to handle this step personally.',
-  )
-}
-
 export function gitlab(
   root: string,
   env: NodeJS.ProcessEnv,
@@ -260,7 +252,6 @@ export function gitlab(
     id: 'gitlab',
     cli: 'glab',
     change: 'merge request',
-    hostedReview: false,
     integration: false,
     requireAuth() {
       try {
@@ -470,8 +461,33 @@ export function gitlab(
         return { state: 'unknown' }
       }
     },
-    reviewPull: () => needsGitHub('Reviewing a hosted merge request'),
-    reviewComments: () => needsGitHub('Reviewing a hosted merge request'),
+    reviewPull(target) {
+      try {
+        const wanted = /^\d+$|^https?:/i.test(target)
+          ? target
+          : list<MergeRequest>(
+              `merge_requests?${new URLSearchParams({ state: 'opened', scope: 'all', source_branch: target })}`,
+            ).find((mr) => mr.source_branch === target)?.web_url
+        const view = asView(read(wanted ?? ''))
+        if (!commitId(view.headRefOid)) throw new Error('incomplete merge request')
+        return view
+      } catch {
+        throw unreadable(`the pinned merge request ${target}`)
+      }
+    },
+    // Reading it already refused one of another project.
+    ownsPull: ({ url, number }) => numberOf(url) === number,
+    pullRef: (number) => `refs/merge-requests/${number}/head`,
+    reviewComments: ({ url }) => {
+      try {
+        const mr = read(url)
+        return list<Note>(`${mrPath(url)}/notes?sort=asc&order_by=created_at`)
+          .filter(({ system, body }) => !system && body.trim())
+          .map((note) => commentOf(note, mr))
+      } catch {
+        throw unreadable(`the comments on ${url}`)
+      }
+    },
     observe(url): PrObservation {
       let mr: MergeRequest
       let observed: HostCheck[]

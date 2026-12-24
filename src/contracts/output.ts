@@ -7,6 +7,7 @@ import { personCheck } from './confirm.js'
 import { answerReport, escalation, factoryReport, factoryState } from './factory.js'
 import { forecastResult, keptForecast, policyEnough } from './forecast.js'
 import {
+  angleSource,
   checkSource,
   difficultyRow,
   headlessReport,
@@ -47,7 +48,15 @@ import {
   researchPlace,
   researchSources,
 } from './research.js'
-import { hostComment, hostFeedback, modelReview, prObservation, reviewSession } from './review.js'
+import {
+  angleRow,
+  hostComment,
+  hostFeedback,
+  modelReview,
+  prObservation,
+  reviewResult,
+  reviewSession,
+} from './review.js'
 import { releaseLaunch, rollout } from './rollout.js'
 import { preparation, repositoryRule, ruleConflict, skillHandoff, unreadRule } from './rules.js'
 import {
@@ -399,6 +408,8 @@ export const outputSchemas = {
       unbound: optional(strings),
       headless: optional(array(stepSource)),
       headlessReview: optional(reviewSource),
+      reviewAngles: optional(array(angleSource)),
+      reviewRefuter: optional(checkSource),
       researchCheck: optional(checkSource),
     }),
     object({ file: string, checks: array(check) }),
@@ -432,6 +443,11 @@ export const outputSchemas = {
     enough: number,
     /** Builds made in a session, for which no model is recorded. */
     inSessions: number,
+  }),
+  'wholeloop/cost-angles@1': object({
+    angles: array(angleRow),
+    /** With fewer reviews than this, a row says too little about its model. */
+    enough: number,
   }),
   'wholeloop/discover-check@1': object({
     ...run,
@@ -499,6 +515,8 @@ export const outputSchemas = {
     recipeCatalog: optional(array(recipeSource)),
     headless: optional(array(stepSource)),
     headlessReview: optional(reviewSource),
+    reviewAngles: optional(array(angleSource)),
+    reviewRefuter: optional(checkSource),
     researchCheck: optional(checkSource),
     clientModules: optional(
       array(object({ id: string, source: string, loaded: boolean, findings: array(finding) })),
@@ -974,6 +992,11 @@ export const outputSchemas = {
   'wholeloop/review@1': object({
     review: reviewSession,
     rules: optional(array(repositoryRule)),
+    next: optional(string),
+  }),
+  'wholeloop/review-run@1': object({
+    review: reviewSession,
+    result: reviewResult,
     next: optional(string),
   }),
   'wholeloop/pr-status@1': object({

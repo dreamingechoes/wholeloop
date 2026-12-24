@@ -20,10 +20,13 @@ import { checkoutPath } from '../plan/workspace.js'
 import { checkedDiff, reviewedTree } from '../policy/decision.js'
 import { approvalRestriction, type Policy } from '../policy/policy.js'
 import { prCommand } from '../pr/command.js'
+import { findReview } from '../review/records.js'
+import { settleAngles } from '../review/run-angles.js'
 import { git, revision, uncommittedPaths } from '../shared/git.js'
 import { stopGroup } from '../shared/processes.js'
 import { checkedTree, type RunState } from '../state/project.js'
 import { appendEvent, closePartialEvent, readRun, takeRepositoryTask } from '../state/store.js'
+import { turnOfAngle } from './angles.js'
 import { buildChoice, type Choice } from './choice.js'
 import { buildLevel } from './escalation.js'
 import { answerInUse, DELIVERED, latest, type Of, openAttempt, REVIEWED } from './interruption.js'
@@ -282,11 +285,20 @@ export async function settleRun(slug: string, io: Io, grant: Policy): Promise<St
   if (start < 0 || attempt.at(-1)?.type === 'headless.interrupted') return null
   const record = (event: Parameters<typeof appendEvent>[3]) =>
     appendEvent(store, run.id, root, event)
-  const before = latest(attempt, 'headless.turn')
-  const opened = latest(
+  // The angles of a review end one by one, and only its result says that all of them did.
+  const before = latest(
+    attempt.filter((event) => event.type !== 'headless.turn' || !event.turn.angle),
+    'headless.turn',
+  )
+  const last = latest(
     before ? attempt.slice(attempt.indexOf(before)) : attempt,
     'headless.turn-started',
   )
+  const opened =
+    last?.angles &&
+    attempt.some((event) => event.type === 'headless.reviewed' && event.review === last.review)
+      ? undefined
+      : last
   // A recovery that was itself interrupted had already measured the turn.
   const measured = before?.turn.interrupted ? before.turn : undefined
   const step = opened?.step ?? measured?.step
@@ -298,7 +310,29 @@ export async function settleRun(slug: string, io: Io, grant: Policy): Promise<St
   let parked: Stop | null = null
   try {
     let client: Awaited<ReturnType<typeof stopGroup>> = 'gone'
-    if (opened) {
+    if (opened?.angles && opened.review) {
+      const { review, reserved } = opened
+      const kept = findReview(store, root, review)
+      if (kept)
+        await settleAngles(
+          {
+            root,
+            store,
+            io,
+            ended: (angle, turn) =>
+              record({
+                type: 'headless.turn',
+                turn: {
+                  ...turnOfAngle(review, angle, turn, reserved.tokens),
+                  interrupted: true,
+                },
+              }),
+          },
+          kept,
+        )
+      found.push('The review from several angles had no recorded end.')
+      done.push('Kept the answers it already had.')
+    } else if (opened) {
       const leader = latest(attempt.slice(attempt.indexOf(opened)), 'headless.client')
       client = leader ? await stopGroup({ pid: leader.pid, process: leader.process }) : false
       record({
@@ -340,9 +374,12 @@ export async function settleRun(slug: string, io: Io, grant: Policy): Promise<St
     if (
       step &&
       previous &&
-      !now
-        .slice(now.indexOf(previous))
-        .some(({ type }) => (review ? REVIEWED : DELIVERED[step]).includes(type))
+      !now.slice(now.indexOf(previous)).some(
+        (event) =>
+          (review ? REVIEWED : DELIVERED[step]).includes(event.type) ||
+          // Each angle that answered is one that nobody has to ask again.
+          (event.type === 'headless.turn' && event.turn.angle && !event.turn.message),
+      )
     )
       park(
         `The ${review ? 'review' : `${step} step`} was interrupted twice without progress, at ${previous.interruption.at} and ${at}.`,

@@ -2,11 +2,12 @@
 // could not finish because its client is missing.
 import { ADAPTERS, DEFAULT_ADAPTER } from '../../adapters/index.js'
 import { clientModules } from '../../adapters/registry.js'
-import { readConfig } from '../check/config.js'
+import { readConfig, reviewSettings } from '../check/config.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { detectSession } from '../cli/session.js'
 import type { ClientAdapter } from '../install/adapter.js'
 import { LEVELS, type Level } from '../plan/difficulty.js'
+import { type Angle, angleNamed } from '../review/angles.js'
 import { findOnPath } from '../shared/path-command.js'
 import { readUserConfig } from '../state/store.js'
 import {
@@ -15,8 +16,10 @@ import {
   levelAbove,
   type ModelStep,
   type OwnLevel,
+  type Resolved,
+  resolveAngles,
   resolveChoices,
-  reviewOn,
+  reviewMode,
   verifyResearchOn,
 } from './choice.js'
 
@@ -42,8 +45,59 @@ export function currentChoices(
   })
 }
 
-export const reviewsOn = (root: string | null, store: string) =>
-  reviewOn(root ? readConfig(root) : null, readUserConfig(store))
+export const reviewModeOf = (root: string | null, store: string) =>
+  reviewMode(root ? readConfig(root) : null, readUserConfig(store))
+export const reviewsOn = (root: string | null, store: string) => reviewModeOf(root, store) !== 'off'
+
+export interface AnglePlan {
+  angles: { angle: Angle; choice: Resolved }[]
+  refuter: Resolved
+  parallel: number
+}
+
+/** The questions of a review now, and what answers each one. */
+export function anglePlan(
+  root: string | null,
+  store: string,
+  env: NodeJS.ProcessEnv,
+  { given, names, review }: { given?: Given; names?: readonly string[]; review?: Choice } = {},
+): AnglePlan {
+  const repository = root ? readConfig(root) : null
+  const user = readUserConfig(store)
+  const settings = reviewSettings(repository, user)
+  const whole = currentChoices(root, store, env, given).review
+  const resolved = resolveAngles({
+    names: names ?? settings.angles,
+    given,
+    repository,
+    user,
+    review: review ? { ...whole, ...review } : whole,
+  })
+  return {
+    angles: resolved.angles.flatMap(({ angle, choice }) => {
+      const known = angleNamed(angle)
+      return known ? [{ angle: known, choice }] : []
+    }),
+    refuter: resolved.refuter,
+    parallel: settings.parallel,
+  }
+}
+
+/** What has to be there for a review from several angles, said before its first turn. */
+export const angleNeeds = <C extends Choice>({
+  angles,
+  refuter,
+}: {
+  angles: { angle: Angle; choice: C }[]
+  refuter: C
+}) => [
+  ...angles.map(({ angle: { name }, choice }) => ({
+    name: `${name} angle of the review`,
+    setting: `review.${name}`,
+    choice,
+  })),
+  { name: 'second look of the review', setting: 'review-refute', choice: refuter },
+]
 
 export const checksResearch = (root: string | null, store: string) =>
   verifyResearchOn(root ? readConfig(root) : null, readUserConfig(store))
@@ -94,9 +148,21 @@ export function neededChoices<C extends Choice>(
   })
 }
 
+/**
+ * The same for a run that reviews from several angles. The angles take the place of the one reviewer,
+ * who would not work at all.
+ */
+export const withAngles = <C extends Choice>(
+  needed: { name: string; setting: string; choice: C }[],
+  plan: { angles: { angle: Angle; choice: C }[]; refuter: C } | null,
+) =>
+  plan && needed.some(({ setting }) => setting === 'review')
+    ? [...needed.filter(({ setting }) => setting !== 'review'), ...angleNeeds(plan)]
+    : needed
+
 /** Whether a model exists is only known by its client, so this can only look for the client. */
 export function requireClients(
-  needed: ReturnType<typeof neededChoices>,
+  needed: readonly { name: string; setting: string; choice: Choice }[],
   env: NodeJS.ProcessEnv,
   usage: string,
 ) {
@@ -107,7 +173,7 @@ export function requireClients(
       throw new CliError(
         `The ${name} needs ${choice.client}, which is not on your PATH.`,
         EXIT.refused,
-        `install it, or choose another client with --client or wl config set ${setting}-client <id>.`,
+        `install it, or choose another client with --client or wl config set ${setting}${setting.startsWith('review.') ? '.' : '-'}client <id>.`,
       )
   }
 }

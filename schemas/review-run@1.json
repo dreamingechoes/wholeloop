@@ -1,0 +1,428 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/review-run@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/review-run@1"
+    },
+    "review": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "head": {
+          "type": "string"
+        },
+        "base": {
+          "type": "string"
+        },
+        "started": {
+          "type": "string"
+        },
+        "finished": {
+          "type": "string"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "intent": {
+          "type": "string"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "previous": {
+          "type": "string"
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": ["comment", "review", "inline"]
+              },
+              "author": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "line": {
+                "type": "number"
+              },
+              "requested": {
+                "type": "boolean"
+              },
+              "writes": {
+                "type": "boolean"
+              }
+            },
+            "required": ["id", "kind", "author", "body", "at"],
+            "additionalProperties": false
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "line": {
+                "type": "number"
+              },
+              "note": {
+                "type": "string"
+              },
+              "angle": {
+                "type": "string"
+              },
+              "level": {
+                "enum": ["serious", "important", "minor"]
+              }
+            },
+            "required": ["file", "line", "note"],
+            "additionalProperties": false
+          }
+        },
+        "posted": {
+          "enum": ["attempted", "sent"]
+        },
+        "angles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "angle": {
+                "type": "string"
+              },
+              "question": {
+                "type": "string"
+              },
+              "client": {
+                "type": "string"
+              },
+              "model": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "refuter": {
+                "type": "object",
+                "properties": {
+                  "client": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": ["client", "model"],
+                "additionalProperties": false
+              },
+              "read": {
+                "const": true
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "type": "number"
+                    },
+                    "file": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "number"
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "level": {
+                      "enum": ["serious", "important", "minor"]
+                    },
+                    "because": {
+                      "type": "string"
+                    },
+                    "apart": {
+                      "const": true
+                    },
+                    "verdict": {
+                      "enum": ["confirmed", "refuted", "unsure"]
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["number", "file", "line", "note", "level"],
+                  "additionalProperties": false
+                }
+              },
+              "turns": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "refutes": {
+                      "const": true
+                    },
+                    "client": {
+                      "type": "string"
+                    },
+                    "model": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "seconds": {
+                      "type": "number"
+                    },
+                    "tokens": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "session": {
+                      "type": "object",
+                      "properties": {
+                        "client": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["client", "id"],
+                      "additionalProperties": false
+                    },
+                    "problem": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["client", "model", "at", "seconds", "tokens"],
+                  "additionalProperties": false
+                }
+              },
+              "working": {
+                "type": "object",
+                "properties": {
+                  "refutes": {
+                    "const": true
+                  },
+                  "at": {
+                    "type": "string"
+                  },
+                  "pid": {
+                    "type": "number"
+                  },
+                  "process": {
+                    "type": "string"
+                  },
+                  "session": {
+                    "type": "string"
+                  }
+                },
+                "required": ["at", "pid"],
+                "additionalProperties": false
+              },
+              "score": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "angle",
+              "question",
+              "client",
+              "model",
+              "refuter",
+              "findings",
+              "turns",
+              "score"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "seconds": {
+          "type": "number"
+        },
+        "run": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "target",
+        "url",
+        "head",
+        "base",
+        "started",
+        "folder",
+        "intent",
+        "paths",
+        "answers",
+        "findings"
+      ],
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": ["complete", "incomplete"]
+        },
+        "scores": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "angle": {
+                "type": "string"
+              },
+              "score": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["angle", "score"],
+            "additionalProperties": false
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "type": "number"
+              },
+              "file": {
+                "type": "string"
+              },
+              "line": {
+                "type": "number"
+              },
+              "note": {
+                "type": "string"
+              },
+              "level": {
+                "enum": ["serious", "important", "minor"]
+              },
+              "because": {
+                "type": "string"
+              },
+              "apart": {
+                "const": true
+              },
+              "verdict": {
+                "enum": ["confirmed", "refuted", "unsure"]
+              },
+              "reason": {
+                "type": "string"
+              },
+              "angle": {
+                "type": "string"
+              }
+            },
+            "required": ["number", "file", "line", "note", "level", "angle"],
+            "additionalProperties": false
+          }
+        },
+        "leftOut": {
+          "type": "object",
+          "properties": {
+            "minor": {
+              "type": "number"
+            },
+            "refuted": {
+              "type": "number"
+            },
+            "apart": {
+              "type": "number"
+            }
+          },
+          "required": ["minor", "refuted", "apart"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["state", "scores", "findings", "leftOut"],
+      "additionalProperties": false
+    },
+    "next": {
+      "type": "string"
+    }
+  },
+  "required": ["schema", "review", "result"],
+  "additionalProperties": false
+}

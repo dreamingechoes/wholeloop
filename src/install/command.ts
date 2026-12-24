@@ -36,6 +36,7 @@ import { conflictLine } from '../rules/order.js'
 import { unreadGuidance, unreadLines } from '../rules/unread.js'
 import { choiceName } from '../run/choice.js'
 import {
+  angleSources,
   checkSourceLine,
   checkSourceOf,
   reviewSourceLine,
@@ -44,12 +45,13 @@ import {
   stepSourceName,
   stepSources,
 } from '../run/choice-lines.js'
-import { checksResearch, currentChoices, reviewsOn } from '../run/clients.js'
+import { anglePlan, checksResearch, currentChoices, reviewModeOf } from '../run/clients.js'
 import { blockers } from '../setup/look.js'
 import { repoRoot } from '../shared/git.js'
 import { findOnPath } from '../shared/path-command.js'
 import { leftoverLine, leftoverWorktrees } from '../state/leftover-worktrees.js'
 import { projectsRoot, storeRoot } from '../state/location.js'
+import { reviewsAtWork } from '../state/reviews.js'
 import { listRuns } from '../state/runs.js'
 import { type InvalidEvent, invalidEventLine } from '../state/store.js'
 import { probeWrite, writeRefusal } from '../state/writable.js'
@@ -358,11 +360,14 @@ export const doctorCommand: Command = {
     let headless: ReturnType<typeof stepSources> = []
     let review: ReturnType<typeof reviewSourceOf> = null
     let research: ReturnType<typeof checkSourceOf> = null
+    let angles: ReturnType<typeof angleSources> | null = null
     try {
       if (!selected) {
         const choices = currentChoices(ctx.root, store, io.env)
         headless = stepSources(choices)
-        review = reviewSourceOf(choices, reviewsOn(ctx.root, store))
+        const mode = reviewModeOf(ctx.root, store)
+        review = reviewSourceOf(choices, mode === 'on')
+        if (mode === 'angles') angles = angleSources(anglePlan(ctx.root, store, io.env))
         research = checkSourceOf(choices, checksResearch(ctx.root, store))
       }
     } catch {
@@ -377,6 +382,15 @@ export const doctorCommand: Command = {
       ...(review
         ? [{ source: review, name: 'headless review', line: reviewSourceLine(review) }]
         : []),
+      ...(angles
+        ? [
+            ...angles.angles.map((source) => ({ source, name: `review, ${source.angle}` })),
+            { source: angles.refuter, name: 'review, second look' },
+          ].map((shown) => ({
+            ...shown,
+            line: stepSourceLine({ step: 'build', ...shown.source }),
+          }))
+        : []),
       ...(research
         ? [{ source: research, name: 'check of a brief', line: checkSourceLine(research) }]
         : []),
@@ -385,7 +399,7 @@ export const doctorCommand: Command = {
     for (const { source, name, line } of shown) {
       const ready = Object.hasOwn(ADAPTERS, source.client) && findOnPath(source.client, io.env)
       // Nobody chose the default client, so the person may not know that another can take its place.
-      const hint = /-client in /.test(source.clientFrom) ? '' : ', and wl setup proposes another'
+      const hint = /[-.]client in /.test(source.clientFrom) ? '' : ', and wl setup proposes another'
       findings.push({
         name,
         ok: Boolean(ready),
@@ -419,7 +433,8 @@ export const doctorCommand: Command = {
     let leftovers: ReturnType<typeof leftoverWorktrees> = []
     try {
       const runs = listRuns(store, { repo: ctx.root ?? undefined, invalidEvents })
-      if (ctx.root && !selected) leftovers = leftoverWorktrees(ctx.root, runs, io.cwd)
+      if (ctx.root && !selected)
+        leftovers = leftoverWorktrees(ctx.root, runs, io.cwd, reviewsAtWork(store, ctx.root))
     } catch {
       // Without the store, a checkout in use could look unowned. The store finding is above.
     }
@@ -524,6 +539,7 @@ export const doctorCommand: Command = {
         recipeCatalog: catalog,
         ...(headless.length ? { headless } : {}),
         ...(review ? { headlessReview: review } : {}),
+        ...(angles ? { reviewAngles: angles.angles, reviewRefuter: angles.refuter } : {}),
         ...(research ? { researchCheck: research } : {}),
         ...(modules.length ? { clientModules: modules } : {}),
         ...(invalidEvents.length ? { invalidEvents } : {}),

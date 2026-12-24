@@ -44,13 +44,16 @@ import {
   repositoryLock,
   takeRepositoryTask,
 } from '../state/store.js'
+import { reviewFromAngles, runPlan } from './angles.js'
 import { buildChoice, choiceName, choicesFor, type ModelStep } from './choice.js'
 import {
   clientAdapter,
   currentChoices,
   neededChoices,
   requireClients,
+  reviewModeOf,
   reviewsOn,
+  withAngles,
 } from './clients.js'
 import type { Correction } from './correction.js'
 import { earlierBuild } from './earlier-build.js'
@@ -342,7 +345,8 @@ async function control(
   const { run } = initial
   if (run.kind !== 'change' || !grant.kinds.includes(run.workType))
     return ask(`The policy does not cover ${run.workType} ${run.kind} work.`)
-  const reviewing = reviewsOn(root, store)
+  const mode = reviewModeOf(root, store)
+  const reviewing = mode !== 'off'
   if (
     (endpoints.indexOf(endpoint(run)) < endpoints.indexOf(grant.until) ||
       needsRework(run, Boolean(given.person)) ||
@@ -441,13 +445,14 @@ async function control(
     )
   )
     return format(initial, priorStop)
-  const needed = neededChoices(
-    modelSteps(run, grant.until, reviewing, Boolean(options.person)),
-    steps,
-    {
+  const plan =
+    mode === 'angles' ? runPlan(root, store, io.env, options, run.headless?.steps?.review) : null
+  const needed = withAngles(
+    neededChoices(modelSteps(run, grant.until, reviewing, Boolean(options.person)), steps, {
       escalate: escalate && !run.headless?.movedUp,
       ...(run.specHash ? { level: buildLevel(run) } : {}),
-    },
+    }),
+    plan,
   )
   requireClients(needed, io.env, USAGE)
   const unlock = recovered?.unlock ?? holdRun(store, root, run.id)
@@ -628,6 +633,14 @@ async function control(
       const choice = next === 'pull request' ? undefined : choiceOf(next, context.run)
       const adapter =
         step === 'pull request' ? undefined : clientAdapter(choice?.client ?? client, USAGE)
+      if (next === 'review' && plan) {
+        const outcome = await reviewFromAngles({ context, policy: current, plan }, io)
+        session = undefined
+        correction = undefined
+        conversationStep = next
+        if (outcome) return finish(outcome)
+        continue
+      }
       let review: RunReview | undefined
       if (next === 'review' && adapter) {
         try {

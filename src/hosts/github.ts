@@ -511,7 +511,6 @@ export function github(root: string, env: NodeJS.ProcessEnv): CodeHost {
     id: 'github',
     cli: 'gh',
     change: 'pull request',
-    hostedReview: true,
     integration: true,
     requireAuth: () => requireGh(root, env),
     signedIn() {
@@ -671,6 +670,18 @@ export function github(root: string, env: NodeJS.ProcessEnv): CodeHost {
       return target ? readPreview(root, env, target, head, site, deadline) : { state: 'unknown' }
     },
     reviewPull: (target) => readHostPull(root, env, target),
+    ownsPull({ url, number }) {
+      const target = pullRequestRepo(url)
+      // The identity check of closing issue references also knows local mirrors.
+      return (
+        target !== null &&
+        this.issueNumber({
+          id: String(number),
+          url: `${new URL(url).origin}/${target.repo}/issues/${number}`,
+        }) === number
+      )
+    },
+    pullRef: (number) => `refs/pull/${number}/head`,
     reviewComments: (pull) => hostComments(root, env, pull),
     observe: (url) => observeHost(root, env, url),
     canWrite: (account, url) => canWrite(root, env, account, url),

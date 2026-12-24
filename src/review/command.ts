@@ -13,14 +13,15 @@ import { shownPath } from '../plan/workspace.js'
 import { ask, HEADLESS } from '../policy/policy.js'
 import { type RepositoryRule, rulesFor, rulesLines } from '../rules/inventory.js'
 import { changedRulePaths } from '../rules/matching.js'
-import { ownTerminal } from '../run/guard.js'
-import { git } from '../shared/git.js'
+import { angleTurn, ownTerminal } from '../run/guard.js'
 import { storeRoot } from '../state/location.js'
 import { type ReviewSession, readReviews, saveReviews } from '../state/reviews.js'
-import { listRuns } from '../state/runs.js'
-import { readRunFile, takeRepositoryTask } from '../state/store.js'
+import { angleReport } from './angle-lines.js'
+import { answerAngle, RUN, runReview, SHOW, showReview } from './angles-command.js'
+import { intentOf } from './intent.js'
 import { findingLines, prepareReview } from './prepare.js'
-import { lineInChange, pullIntent, reviewTarget } from './target.js'
+import { holdReviews } from './records.js'
+import { lineInChange, reviewTarget } from './target.js'
 
 const START = 'wl review start <target> [--json]'
 const FINDING = 'wl review finding <id> --file <path> --line <n> --note "<finding>" [--json]'
@@ -31,8 +32,9 @@ function report(record: ReviewSession) {
     `Review ${record.target} at ${record.head}.`,
     record.intent,
     ...(record.previous ? [`Changes since review ${record.previous} at ${record.base}.`] : []),
-    ...findingLines(record.findings),
-    `Findings: ${record.findings.length}`,
+    ...(record.angles
+      ? ['', ...angleReport(record)]
+      : [...findingLines(record.findings), `Findings: ${record.findings.length}`]),
   ].join('\n')
 }
 function emit(
@@ -73,18 +75,7 @@ function start(
   const base = previous?.head ?? resolved.base
   const paths = changedRulePaths(root, base, resolved.head)
   if (!paths) return ask('The recorded review comparison could not be read.')
-  const matching = listRuns(store, { repo: root }).find(
-    (run) => run.specHash && (resolved.url ? run.pr?.url === resolved.url : run.branch === target),
-  )
-  const spec = matching ? readRunFile(store, matching.id, 'spec.md') : null
-  const intent = spec
-    ? { intent: `Approved spec for ${matching?.slug} as intent.`, text: spec }
-    : resolved.pull
-      ? pullIntent(root, io.env, resolved.pull)
-      : {
-          intent: 'Branch commit descriptions as intent.',
-          text: git(root, ['log', '--format=%B', `${resolved.base}..${resolved.head}`]),
-        }
+  const intent = intentOf(root, store, io.env, target, resolved)
   const answers =
     previous && resolved.pull
       ? hostFor(root, io.env)
@@ -130,24 +121,20 @@ function start(
   return EXIT.ok
 }
 
-const WAIT_MS = 10_000
-
-/** Runs of a factory review at the same time, and share one file of records. */
-export async function holdReviews(store: string, root: string, wait: boolean) {
-  const until = Date.now() + (wait ? WAIT_MS : 0)
-  for (;;) {
-    const unlock = takeRepositoryTask(store, root, 'reviews')
-    if (unlock) return unlock
-    if (Date.now() >= until) return ask('Another review command is recording evidence. Try again.')
-    await new Promise((resolve) => setTimeout(resolve, 50))
-  }
-}
-
 export const reviewCommand: Command = {
   summary: 'Review a pull request or branch, and record what it finds',
-  usage: [START, FINDING, FINISH],
+  usage: [RUN, SHOW, START, FINDING, FINISH],
   async run(args, io) {
     const [sub, ...rest] = args
+    if (angleTurn(io.env)) return answerAngle(sub, rest, io)
+    if (sub === 'run') return runReview(rest, io)
+    if (sub === 'show') return showReview(rest, io)
+    if (sub === 'verdict')
+      throw new CliError(
+        'Only the second reviewer that wl starts gives a verdict.',
+        EXIT.refused,
+        `ask for a review from several angles with ${RUN}`,
+      )
     const root = requireRoot(io.cwd)
     const store = storeRoot(io.env)
     const unlock = await holdReviews(store, root, Boolean(io.env[HEADLESS]))
@@ -166,7 +153,7 @@ export const reviewCommand: Command = {
         return start(root, store, io, records, target, values.json)
       }
       if (sub !== 'finding' && sub !== 'finish')
-        throw usageError('Choose start, finding or finish.', START)
+        throw usageError('Choose run, show, start, finding or finish.', RUN)
       const { values, positionals } = parse(
         rest,
         {
@@ -194,6 +181,10 @@ export const reviewCommand: Command = {
           values.post
         )
           throw usageError('Give a changed file, positive line and finding.', FINDING)
+        if (record.angles)
+          return ask(
+            'Only the reviewers that wl starts add findings to a review from several angles.',
+          )
         if (record.finished)
           return again(
             'This review is finished. Start another review to record new findings.',
@@ -233,6 +224,8 @@ export const reviewCommand: Command = {
         if (hostFor(root, io.env).reviewPull(record.url).headRefOid !== record.head)
           return ask('The pull request head changed. Review the current head before posting.')
       }
+      if (record.angles && !record.finished)
+        return ask('This review is incomplete. Run it again to get the answers that are missing.')
       record.finished ??= new Date().toISOString()
       mkdirSync(record.folder, { recursive: true })
       const file = join(record.folder, 'review.md')

@@ -9,8 +9,9 @@ import {
   levelAbove,
   PERSONAL,
   REPOSITORY,
+  resolveAngles,
   resolveChoices,
-  reviewOn,
+  reviewMode,
 } from '../../src/run/choice.js'
 
 const fallback = { client: 'claude', from: 'the default client' }
@@ -214,12 +215,88 @@ describe('the review', () => {
   })
 
   it.each([
-    [{}, {}, false],
-    [{}, { 'run-review': 'on' }, true],
-    [{ 'run-review': 'off' }, { 'run-review': 'on' }, false],
-    [{ 'run-review': 'on' }, { 'run-review': 'off' }, true],
-  ])('with %j here and %j for the person is on: %s', (repository, user, on) => {
-    expect(reviewOn(repository, user)).toBe(on)
+    [{}, {}, 'off'],
+    [{}, { 'run-review': 'on' }, 'on'],
+    [{}, { 'run-review': 'angles' }, 'angles'],
+    [{ 'run-review': 'off' }, { 'run-review': 'on' }, 'off'],
+    [{ 'run-review': 'on' }, { 'run-review': 'angles' }, 'on'],
+  ])('with %j here and %j for the person it is %s', (repository, user, mode) => {
+    expect(reviewMode(repository, user)).toBe(mode)
+  })
+})
+
+describe('the angles of a review', () => {
+  const show = ({ repository, user }: Files, given?: Given) => {
+    const { angles, refuter } = resolveAngles({
+      names: ['security', 'tests'],
+      given,
+      repository,
+      user,
+      review: resolve({ repository, user }, given).review,
+    })
+    return [...angles.map(({ choice }) => choice), refuter].map(plain)
+  }
+  it.each<[string, Files, Given | undefined, string[]]>([
+    ['nothing chosen', {}, undefined, ['claude default', 'claude default', 'claude default']],
+    [
+      'the reviewer of the whole review',
+      { user: { 'run-model': 'one', 'review-client': 'codex', 'review-model': 'large' } },
+      undefined,
+      ['codex large', 'codex large', 'codex large'],
+    ],
+    [
+      'a model for one angle',
+      { user: { 'review-model': 'large', 'review.security.model': 'careful' } },
+      undefined,
+      ['claude careful', 'claude large', 'claude large'],
+    ],
+    [
+      'a client for one angle, without the model of another client',
+      { user: { 'review-model': 'large', 'review.security.client': 'codex' } },
+      undefined,
+      ['codex default', 'claude large', 'claude large'],
+    ],
+    [
+      'the repository over the person for the same angle',
+      {
+        repository: { 'review.tests.model': 'team' },
+        user: { 'review.tests.model': 'my', 'review.security.model': 'my' },
+      },
+      undefined,
+      ['claude my', 'claude team', 'claude default'],
+    ],
+    [
+      'a second look of its own',
+      { user: { 'review-refute-client': 'opencode', 'review-refute-model': 'other' } },
+      undefined,
+      ['claude default', 'claude default', 'opencode other'],
+    ],
+    [
+      'the command over everything',
+      {
+        repository: { 'review.security.client': 'codex', 'review-refute-model': 'other' },
+        user: { 'review-model': 'large' },
+      },
+      { client: 'opencode', model: 'given' },
+      ['opencode given', 'opencode given', 'opencode given'],
+    ],
+  ])('uses %s', (_name, files, given, expected) => {
+    expect(show(files, given)).toEqual(expected)
+  })
+
+  it('says where each choice comes from', () => {
+    const user = { 'review-client': 'codex', 'review.security.model': 'careful' }
+    const { angles, refuter } = resolveAngles({
+      names: ['security'],
+      repository: {},
+      user,
+      review: resolve({ user }).review,
+    })
+    expect(angles[0]?.choice).toMatchObject({
+      clientFrom: `review-client in ${PERSONAL}`,
+      modelFrom: `review.security.model in ${PERSONAL}`,
+    })
+    expect(refuter).toMatchObject({ clientFrom: `review-client in ${PERSONAL}`, modelFrom: null })
   })
 })
 

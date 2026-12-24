@@ -2,6 +2,7 @@
 import { reviewSession } from '../contracts/review.js'
 import { array, type Value } from '../contracts/schema.js'
 import { matches } from '../contracts/validate.js'
+import { processState } from '../shared/processes.js'
 import { readRepositoryState, writeRepositoryState } from './store.js'
 
 export type ReviewSession = Value<typeof reviewSession>
@@ -15,3 +16,11 @@ export function readReviews(store: string, root: string): ReviewSession[] {
 export function saveReviews(store: string, root: string, records: ReviewSession[]) {
   writeRepositoryState(store, 'reviews', root, records)
 }
+
+/** The reviews with a client at work now, whose checkouts are in use although no run names them. */
+export const reviewsAtWork = (store: string, root: string): string[] =>
+  readReviews(store, root)
+    .filter(({ angles }) =>
+      angles?.some(({ working }) => working && processState(working) === 'same'),
+    )
+    .map(({ id }) => id)

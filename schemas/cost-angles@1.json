@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/cost-angles@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/cost-angles@1"
+    },
+    "angles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "angle": {
+            "type": "string"
+          },
+          "client": {
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviews": {
+            "type": "number"
+          },
+          "confirmed": {
+            "type": "number"
+          },
+          "refuted": {
+            "type": "number"
+          },
+          "unsure": {
+            "type": "number"
+          },
+          "minor": {
+            "type": "number"
+          },
+          "tokens": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seconds": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "angle",
+          "client",
+          "model",
+          "reviews",
+          "confirmed",
+          "refuted",
+          "unsure",
+          "minor",
+          "tokens",
+          "seconds"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "enough": {
+      "type": "number"
+    }
+  },
+  "required": ["schema", "angles", "enough"],
+  "additionalProperties": false
+}
