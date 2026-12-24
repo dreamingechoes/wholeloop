@@ -4,6 +4,9 @@
 
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { askAgainst, recordCase, SAID_OPTIONS, saysCase, showCase } from '../against/ask.js'
+import { frameEvidence } from '../against/evidence.js'
+import { caseFirst, caseRead } from '../against/next.js'
 import { requireRoot } from '../check/command.js'
 import { chainOn, readConfig, siteOrigin } from '../check/config.js'
 import { parse } from '../cli/args.js'
@@ -27,6 +30,7 @@ import { PROBLEM_SECTIONS, parseProblem, problemProblems } from './problem.js'
 
 const START_USAGE = 'wl frame start <slug> [--from <brief>] "<problem>" [--json]'
 const DECIDE_USAGE = 'wl frame decide <slug> go|hold|drop --note "<why>" [--json]'
+const AGAINST_USAGE = 'wl frame decide <slug> --against go|hold|drop [--json]'
 const DECISIONS: readonly FrameDecision[] = ['go', 'hold', 'drop']
 
 function start(args: string[], io: Io): number {
@@ -91,26 +95,40 @@ function start(args: string[], io: Io): number {
       ...(site ? [`Site: ${site}`] : []),
       ...(guidance ? [`Guidance: ${guidance}`] : []),
       ...(brief ? briefLines(brief, 'frame') : []),
-      `Next: write the problem at that path as the framing guide says, ask the person to decide, then run wl frame decide ${slug} go|hold|drop --note "<why>"`,
+      `Next: write the problem at that path as the framing guide says, ${caseFirst(root, store, { slug }, DECISIONS)}ask the person to decide, then run wl frame decide ${slug} go|hold|drop --note "<why>"`,
     ].join('\n'),
   )
   return EXIT.ok
 }
 
-function decide(args: string[], io: Io): number {
+async function decide(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,
-    { note: { type: 'string' }, json: { type: 'boolean' } },
+    {
+      note: { type: 'string' },
+      against: { type: 'string' },
+      ...SAID_OPTIONS,
+      json: { type: 'boolean' },
+    },
     DECIDE_USAGE,
     true,
   )
-  const [slug, decision, ...rest] = positionals
+  const { against } = values
+  if (saysCase(values)) {
+    if (positionals.length > 1 || values.note !== undefined || against !== undefined)
+      throw usageError('Record a point of a case on its own.', AGAINST_USAGE)
+    return recordCase(positionals[0], values, io)
+  }
+  if (against !== undefined && (positionals.length > 1 || values.note !== undefined))
+    throw usageError('Ask for a case before the decision, and not with it.', AGAINST_USAGE)
+  const [slug, given, ...rest] = positionals
+  const decision = against ?? given
   if (!slug || rest.length) throw usageError('Name one problem and one decision.', DECIDE_USAGE)
   if (!DECISIONS.includes(decision as FrameDecision))
     throw usageError(`The decision must be one of ${DECISIONS.join(', ')}.`, DECIDE_USAGE)
   const note = values.note?.trim()
   // The reason is what a later reader needs most, above all for a hold or a drop.
-  if (!note) throw usageError('Say why with --note "<why>".', DECIDE_USAGE)
+  if (!note && against === undefined) throw usageError('Say why with --note "<why>".', DECIDE_USAGE)
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
   const run = findRun(store, root, slug)
@@ -142,13 +160,24 @@ function decide(args: string[], io: Io): number {
       `fix each item in the problem, show the person what changed, then run wl frame decide ${slug} ${decision} --note "<why>".`,
     )
   const chosen = decision as FrameDecision
+  if (against !== undefined) {
+    const context = { root, store, run, work: root }
+    return showCase(
+      slug,
+      await askAgainst(context, chosen, frameEvidence(text), io),
+      Boolean(values.json),
+      io,
+    )
+  }
+  if (!note) throw usageError('Say why with --note "<why>".', DECIDE_USAGE)
   const { heard, reply } = requireReply(readRun(store, run.id), root, io.env)
-  const replaces = run.frame ?? null
+  const replaces = run.frame ? { decision: run.frame.decision, note: run.frame.note } : null
   appendEvent(store, run.id, root, {
     type: 'frame.decided',
     decision: chosen,
     note,
     heard,
+    ...caseRead(run),
     ...(reply ? { replyAt: reply.at } : {}),
   })
   // The store keeps the frame the decision was taken on, as it keeps an approved spec.
@@ -192,7 +221,7 @@ function decide(args: string[], io: Io): number {
 
 export const frameCommand: Command = {
   summary: 'Frame a problem, and record whether to go ahead, hold or drop it',
-  usage: [START_USAGE, DECIDE_USAGE],
+  usage: [START_USAGE, DECIDE_USAGE, AGAINST_USAGE],
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub === 'start') return start(rest, io)

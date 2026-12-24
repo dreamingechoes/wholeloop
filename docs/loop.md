@@ -555,6 +555,32 @@ is its own run: `wl build`, `wl pr` and `wl learn` refuse it, and `wl cost` repo
 a step of its own. `/wl-frame` follows `skills/wl-frame/references/framing-guide.md`.
 
 
+### Hear the other side before deciding
+
+The conversation that gathered the evidence has usually chosen a side already. Before you decide, another reader can write
+the best case against one option, from the same evidence:
+
+```text
+$ wl learn launch-newsletter --against keep
+The case against keeping it:
+- signup-rate went up 20%, and its target was 30%. (observed)
+- The rise came in the first three days. The last ten are at the earlier level. (observed)
+Also missing:
+- unsubscriptions (guardrail) has no reading at D+7, from 2027-01-10 to 2027-01-17. Its target is at most 5.
+What would settle it: read unsubscriptions, or wait for D+30 on 2027-02-09.
+```
+
+- **It works for both decisions:** `wl frame decide <slug> --against go|hold|drop`, and
+  `wl learn <slug> --against keep|iterate|remove`.
+- **It argues with what is recorded.** The reader gets the frame, or the plan and what was read since the release, and never
+  the conversation. A point that does not name its evidence is left out, and the label after each one comes from the record.
+- **What nobody read counts too.** `wl` lists what the plan promised and is missing, also when the reader passes over it.
+- **It is advice.** It has no score and holds nothing back. When its reader fails, `wl` says so and you decide without it.
+  The log shows that you had read it.
+
+`wl config set decision-against on --user` makes the skills ask for it once before each of these decisions. `against-client`
+and `against-model` choose who writes it. Unset uses `review-client` and `review-model`.
+
 ## Dropping work
 
 When you decide to stop a piece of work before it merges, run `wl drop <slug> "<reason>"`. The
@@ -1458,6 +1484,8 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `plan-rounds` | `2` | How many times a spec with a minimum is reviewed before it stops for you. It can also be a personal setting, with `--user` |
 | `plan.<angle>.client`, `plan.<angle>.model`, `plan.<angle>.minimum` | Unset | What one angle of a spec uses and needs, such as `plan.facts.model`. The first two default to `review-client` and `review-model`. They can also be personal settings, with `--user` |
 | `review-refute-client`, `review-refute-model` | Unset | The client and the model of the second look at the findings. They can also be personal settings, with `--user` |
+| `decision-against` | `off` | Whether another reader writes [the case against a decision](#hear-the-other-side-before-deciding) before you take it, on a framed problem or a released change. It can also be a personal setting, with `--user` |
+| `against-client`, `against-model` | Unset | The client and the model of that case. Unset uses `review-client` and `review-model`. They can also be personal settings, with `--user` |
 | `verify-research` | `off` | Whether `wl discover finish` asks for a [check of the brief](#check-a-brief-with-another-model) by `review-client` and `review-model`. It can also be a personal setting, with `--user` |
 | `plan-budget` | `10000` | The output tokens a plan may spend, questions included, such as `10000` or `10k`. `wl plan check` measures it as `wl discover check` measures research; `wl plan approve` prints what was spent |
 | `prd-budget` | `25000` | The output tokens an initiative may spend on its PRD, measured by `wl plan check` |

@@ -102,6 +102,23 @@ export function resolveChoices({
   }
 }
 
+/** The first choice of these levels, or else a whole one that was resolved before. */
+function orElse(levels: Source[][], whole: Resolved): Resolved {
+  const chosen = choose([
+    ...levels,
+    [{ client: whole.client, model: whole.model ?? undefined, from: '%s' }],
+  ])
+  return {
+    ...chosen,
+    clientFrom: chosen.clientFrom === 'client' ? whole.clientFrom : chosen.clientFrom,
+    modelFrom: chosen.modelFrom === 'model' ? whole.modelFrom : chosen.modelFrom,
+  }
+}
+
+/** What writes the case against a decision (#528). Without its own settings, what reviews. */
+export const resolveAgainst = (repository: Settings, user: Settings, review: Resolved) =>
+  orElse([level('against', repository, user)], review)
+
 /** What each angle of a review runs with, and what looks a second time at its findings (#521). */
 export function resolveAngles({
   angles,
@@ -122,17 +139,7 @@ export function resolveAngles({
   kind?: 'review' | 'plan'
 }): { angles: { angle: string; choice: Resolved }[]; refuter: Resolved } {
   const command = commandLevel(given)
-  const pick = (levels: Source[][]): Resolved => {
-    const chosen = choose([
-      ...levels,
-      [{ client: review.client, model: review.model ?? undefined, from: '%s' }],
-    ])
-    return {
-      ...chosen,
-      clientFrom: chosen.clientFrom === 'client' ? review.clientFrom : chosen.clientFrom,
-      modelFrom: chosen.modelFrom === 'model' ? review.modelFrom : chosen.modelFrom,
-    }
-  }
+  const pick = (levels: Source[][]) => orElse(levels, review)
   return {
     angles: angles.map((angle) => ({
       angle: angle.name,

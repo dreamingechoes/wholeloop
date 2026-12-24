@@ -35,8 +35,8 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
    - **iterate**: it helped but not enough, or in the wrong way;
    - **remove**: it did not help, or made things worse.
 
-   Recommend one if the evidence points clearly, and say which evidence. Otherwise say that it
-   does not point clearly.
+   Recommend one if the evidence points clearly, and say which. Otherwise say that it does not.
+   When `wl` told you to ask for the case against it, run that first and show it unchanged.
 
 4. Record their decision:
 

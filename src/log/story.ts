@@ -1,5 +1,8 @@
 // What a recorded event says to a person who was not there. It repeats the record and adds nothing:
 // a field that an earlier version did not write is left out.
+import { isCase, type OpposingCase, type Option, withCase } from '../against/case.js'
+import { labelsOf } from '../against/lines.js'
+import { DOING } from '../against/prompt.js'
 import { tally } from '../discover/results.js'
 import { ciWords } from '../pr/status.js'
 import { choiceName } from '../run/choice.js'
@@ -133,8 +136,26 @@ const TELL: Tell = {
     }
   },
   'frame.started': ({ problem }) => ({ text: `Problem framed: ${problem}`, matters: true }),
-  'frame.decided': ({ decision, note, heard }) => ({
-    text: `Decided ${decision}${heard ? decidedBy({ heard }) : ''}: ${note}`,
+  'decision.case-started': null,
+  'decision.case-point': null,
+  'decision.case-settled': null,
+  'decision.case-ended': (event, before) => {
+    const own = [...before, event].reduce<OpposingCase[]>(
+      (cases, each) => (isCaseEvent(each) ? withCase(cases, each) : cases),
+      [],
+    )
+    const written = own.find(({ id }) => id === event.case)
+    if (!written) return null
+    const { option, points, problem } = written
+    return {
+      text: isCase(written)
+        ? `Read the case against ${DOING[option]}: ${points.length} ${points.length === 1 ? 'point' : 'points'}`
+        : `No case against ${DOING[option]}: ${problem ?? 'its reader recorded nothing.'}`,
+      details: points.map(({ point, evidence }) => `${point} (${labelsOf(written, evidence)})`),
+    }
+  },
+  'frame.decided': ({ decision, note, heard, against }) => ({
+    text: `Decided ${decision}${heard ? decidedBy({ heard }) : ''}${withCaseAgainst(against)}: ${note}`,
     matters: true,
   }),
   'plan.started': ({ tracker, idea, kind, requeuedFrom, maintenance }) => ({
@@ -396,11 +417,17 @@ const TELL: Tell = {
     text: `Success rehearsed: ${success.filter(({ status }) => status === 'passed').length} of ${success.length} passed`,
   }),
   'rehearse.refused': null,
-  'learn.recorded': ({ decision, note }) => ({
-    text: `Decided to ${decision}${note ? `: ${note}` : ''}`,
+  'learn.recorded': ({ decision, note, against }) => ({
+    text: `Decided to ${decision}${withCaseAgainst(against)}${note ? `: ${note}` : ''}`,
     matters: true,
   }),
 }
+
+const isCaseEvent = (event: RunEvent): event is Parameters<typeof withCase>[1] =>
+  event.type.startsWith('decision.case-')
+/** The person had the other side in front of them, which a later reader of the decision should know. */
+const withCaseAgainst = (option: Option | undefined) =>
+  option ? `, after the case against ${DOING[option]}` : ''
 
 /** The recorded events of one run as entries, in the order they were recorded. */
 export function tell(

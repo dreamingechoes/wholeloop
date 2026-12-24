@@ -386,6 +386,9 @@
           "reader": {
             "const": true
           },
+          "against": {
+            "const": true
+          },
           "turns": {
             "type": "number"
           },

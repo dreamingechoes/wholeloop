@@ -1091,9 +1091,255 @@
         },
         "heard": {
           "enum": ["yes", "unknown", "no session"]
+        },
+        "against": {
+          "enum": ["go", "hold", "drop", "keep", "iterate", "remove"]
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "decision", "note"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "decision.case-started"
+        },
+        "case": {
+          "type": "string"
+        },
+        "option": {
+          "enum": ["go", "hold", "drop", "keep", "iterate", "remove"]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              }
+            },
+            "required": ["text", "label"],
+            "additionalProperties": false
+          }
+        },
+        "client": {
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pid": {
+          "type": "number"
+        },
+        "process": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "at",
+        "run",
+        "repo",
+        "type",
+        "case",
+        "option",
+        "evidence",
+        "client",
+        "model",
+        "pid"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "decision.case-point"
+        },
+        "case": {
+          "type": "string"
+        },
+        "point": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "case", "point", "evidence"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "decision.case-settled"
+        },
+        "case": {
+          "type": "string"
+        },
+        "settles": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "case", "settles"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "decision.case-ended"
+        },
+        "case": {
+          "type": "string"
+        },
+        "seconds": {
+          "type": "number"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "conversation": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "problem": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "case", "seconds", "tokens"],
       "additionalProperties": false
     },
     {
@@ -5969,6 +6215,9 @@
           ],
           "additionalProperties": false
         },
+        "against": {
+          "enum": ["go", "hold", "drop", "keep", "iterate", "remove"]
+        },
         "decisionState": {
           "type": "string"
         },
@@ -7866,6 +8115,9 @@
         },
         "heard": {
           "enum": ["yes", "unknown", "no session"]
+        },
+        "against": {
+          "enum": ["go", "hold", "drop", "keep", "iterate", "remove"]
         },
         "impact": {
           "type": "array",

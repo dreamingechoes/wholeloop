@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/case-against@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/case-against@1"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "case": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "option": {
+          "enum": ["go", "hold", "drop", "keep", "iterate", "remove"]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              }
+            },
+            "required": ["text", "label"],
+            "additionalProperties": false
+          }
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "point": {
+                "type": "string"
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            },
+            "required": ["point", "evidence"],
+            "additionalProperties": false
+          }
+        },
+        "dropped": {
+          "type": "number"
+        },
+        "settles": {
+          "type": "string"
+        },
+        "client": {
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "at": {
+          "type": "string"
+        },
+        "seconds": {
+          "type": "number"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "problem": {
+          "type": "string"
+        },
+        "working": {
+          "type": "object",
+          "properties": {
+            "pid": {
+              "type": "number"
+            },
+            "process": {
+              "type": "string"
+            }
+          },
+          "required": ["pid"],
+          "additionalProperties": false
+        },
+        "decided": {
+          "const": true
+        }
+      },
+      "required": [
+        "id",
+        "option",
+        "evidence",
+        "points",
+        "dropped",
+        "client",
+        "model",
+        "at",
+        "seconds",
+        "tokens"
+      ],
+      "additionalProperties": false
+    },
+    "next": {
+      "type": "string"
+    }
+  },
+  "required": ["schema", "slug", "case", "next"],
+  "additionalProperties": false
+}

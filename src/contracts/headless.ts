@@ -74,6 +74,8 @@ export const modelCost = object({
   check: optional(literal(true)),
   /** These turns read the sources of a research, outside any headless run. */
   reader: optional(literal(true)),
+  /** These turns wrote the case against a decision (#528). */
+  against: optional(literal(true)),
   turns: number,
   tokens: nullable(number),
   seconds: number,

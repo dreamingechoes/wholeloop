@@ -1,6 +1,7 @@
 // Turns a run's events into its current state. Pure, so phases are easy to test and every reader
 // (terminal, skills, a future app) gets the same answer from the same log.
 
+import { afterDecision, type OpposingCase, type Option, withCase } from '../against/case.js'
 import type { recordedBoard } from '../contracts/board.js'
 import type { headlessState, headlessStop } from '../contracts/headless.js'
 import type { maintenanceRun } from '../contracts/maintenance.js'
@@ -134,7 +135,7 @@ export interface RunState {
     writing?: number | null
   }
   /** The person's latest decision on a framed problem (#242). */
-  frame?: { decision: FrameDecision; note: string }
+  frame?: { decision: FrameDecision; note: string; against?: Option }
   /** The latest decision was recorded where the client's records could not be read (#275). */
   unheard?: true
   /** Fingerprints of the evidence behind the latest rollout and learn decisions (#336). */
@@ -225,7 +226,9 @@ export interface RunState {
   merge: { commit: string; at: string; confirmed?: string[]; head?: string } | null
   deploymentPending?: true
   /** The person's decision after release, once wl learn recorded it (#90). */
-  learned: { decision: string; note: string | null } | null
+  learned: { decision: string; note: string | null; against?: Option } | null
+  /** The cases that another reader made against an option, the oldest first (#528). */
+  cases?: OpposingCase[]
   /** Latest measurement and comparable baseline, when a metric was read (#305). */
   confirmations?: PersonCheck[]
   checkpoints?: Checkpoints
@@ -274,6 +277,9 @@ function restartRounds(state: RunState) {
   state.gate.used = 0
   delete state.gate.stopped
 }
+
+/** Which option the person had read a case against when they decided. */
+const seenCase = ({ against }: { against?: Option }) => (against ? { against } : {})
 
 function closeFollowUp(state: RunState) {
   const review = state.modelReviews?.at(-1)
@@ -363,7 +369,9 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     if (
       !event.type.startsWith('headless.') &&
       !event.type.startsWith('factory.') &&
-      event.type !== 'discover.result'
+      event.type !== 'discover.result' &&
+      event.type !== 'decision.case-point' &&
+      event.type !== 'decision.case-settled'
     )
       state.lastSession = event.session ?? null
     if ('policy' in event && event.policy)
@@ -588,9 +596,16 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           delete state.planReviews.stopped
         }
         break
+      case 'decision.case-started':
+      case 'decision.case-point':
+      case 'decision.case-settled':
+      case 'decision.case-ended':
+        state.cases = withCase(state.cases, event)
+        break
       case 'frame.decided':
         heardFrom(state, event.heard)
-        state.frame = { decision: event.decision, note: event.note }
+        state.frame = { decision: event.decision, note: event.note, ...seenCase(event) }
+        if (state.cases) state.cases = afterDecision(state.cases)
         if (event.decision === 'drop') return { ...state, phase: 'dropped', dropReason: event.note }
         state.phase = event.decision === 'go' ? 'go' : 'on hold'
         break
@@ -864,6 +879,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         break
       case 'learn.checkpoint':
         delete state.deploymentPending
+        if (event.checkpoint.decision && state.cases) state.cases = afterDecision(state.cases)
         if (event.decisionState)
           state.decisionState = { ...state.decisionState, checkpoint: event.decisionState }
         state.checkpoints = {
@@ -884,7 +900,8 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           state.decisionState = { ...state.decisionState, learn: event.decisionState }
         if (event.impact) state.impact = event.impact
         heardFrom(state, event.heard)
-        state.learned = { decision: event.decision, note: event.note ?? null }
+        state.learned = { decision: event.decision, note: event.note ?? null, ...seenCase(event) }
+        if (state.cases) state.cases = afterDecision(state.cases)
         state.phase = 'learned'
         break
       case 'notes.retired':

@@ -32,6 +32,7 @@ import {
   type ModelStep,
   type OwnLevel,
   type Resolved,
+  resolveAgainst,
   resolveAngles,
   resolveChoices,
   resolveReaders,
@@ -357,6 +358,15 @@ export function researchWays(root: string, store: string) {
     required: requiredSources(layers),
   }
 }
+
+/** What writes the case against a decision, and whether it is asked for each time (#528). */
+export const againstChoice = (root: string, store: string, env: NodeJS.ProcessEnv) =>
+  resolveAgainst(readConfig(root), readUserConfig(store), currentChoices(root, store, env).review)
+
+export const asksAgainst = (root: string, store: string) =>
+  [readConfig(root), readUserConfig(store)]
+    .map((layer) => layer && settingIn(layer, 'decision-against'))
+    .find((value) => value !== undefined) === 'on'
 
 export const checksResearch = (root: string | null, store: string) =>
   verifyResearchOn(root ? readConfig(root) : null, readUserConfig(store))

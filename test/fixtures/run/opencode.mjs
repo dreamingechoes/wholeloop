@@ -349,6 +349,23 @@ if (step === 'research') {
   log({ ended: own, at: Date.now() })
   process.exit(0)
 }
+if (step === 'against') {
+  // The reader of a case has the facts of its prompt, and the two commands that it names.
+  const plan = JSON.parse(env.WL_TEST_CASE ?? '{}')
+  const log = (entry) => appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify(entry)}\n`)
+  const own = /^wl (frame decide|learn) ([\w-]+) --settles/m.exec(prompt)
+  log({ case: env.WHOLELOOP_HEADLESS_CHECK, prompt, pid: process.pid })
+  for (const args of plan.says ?? []) {
+    const { status, stderr, stdout } = await call(...own[1].split(' '), own[2], ...args)
+    log({ said: args.join(' '), status, answer: `${stderr}${stdout}`.trim() })
+  }
+  for (const args of plan.calls ?? []) {
+    const { status, stderr } = await call(...args)
+    log({ called: args.join(' '), status, answer: stderr })
+  }
+  if (plan.hangs) await new Promise((resolve) => setTimeout(resolve, 60_000))
+  process.exit(plan.fails ? 1 : 0)
+}
 if (step === 'angle') {
   // One reviewer with one question, which only its environment names.
   const id = env.WHOLELOOP_HEADLESS
