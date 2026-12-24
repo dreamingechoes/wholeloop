@@ -4,6 +4,7 @@ import { boardContent } from './board.js'
 import { checkpoint, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
 import { escalationKind, notificationState } from './factory.js'
+import { keptForecast, stepCost } from './forecast.js'
 import {
   headlessInterruption,
   headlessMove,
@@ -98,7 +99,10 @@ export const eventSchema = union(
     answer: optional(string),
     findings: optional(strings),
     sources: optional(researchSources),
+    cost: optional(stepCost),
   }),
+  // What a step was expected to cost, kept so that nobody can judge it with a later one (#512).
+  event('step.forecast', { forecast: keptForecast }),
   event('discover.verifying', checkStarted),
   event('discover.result', checkResultFields),
   event('discover.verified', checkEnded),
@@ -154,6 +158,7 @@ export const eventSchema = union(
     budget: optional(number),
     exploring: optional(nullable(number)),
     writing: optional(nullable(number)),
+    cost: optional(stepCost),
   }),
   // What the person was shown before publishing. The creation refuses anything else (#473).
   event('plan.publication-shown', { digest: string }),
@@ -229,6 +234,7 @@ export const eventSchema = union(
     why: optional(string),
     hooks: optional(strings),
     feedback: optional(strings),
+    cost: optional(stepCost),
   }),
   event('build.noted', { note: string }),
   // The build's reason for leaving the code as it is for a finding of the model's review, counted

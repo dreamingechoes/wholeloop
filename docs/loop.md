@@ -267,6 +267,31 @@ for the current session, or for the only client installed when you run them from
 `wl <command> --help` shows how each command is used.
 
 
+## What a step usually costs
+
+Before a step starts, `wl` says what steps like it have cost, from its own records:
+
+```text
+Usually: 2 to 6 minutes and 4k to 11k output tokens (14 builds of normal difficulty with opencode example/large)
+```
+
+It appears in `wl discover start`, in `wl plan approve` for the build that follows, and in `wl run`
+before its plan and its build. `wl policy grant` says how many items a day the grant is enough for.
+
+- **What is compared.** The same step with the same client and model, and for a build the same
+  [difficulty](autonomy.md#choose-the-model-by-how-difficult-the-task-is), in this repository. With
+  fewer than five, `wl` looks at all your repositories and says so. With fewer than five there too, it
+  gives no range.
+- **What the range is.** It holds most of the latest fifty steps. A single step that took much longer
+  than the rest does not move it.
+- **What counts.** A step that ended, with one model and with all its tokens and its time known. The
+  turns of `wl run` are always measured. A step of your own session is measured when it ends, if `wl`
+  can read the records of the client, so the steps from before this existed are not compared.
+- **How good it was.** `wl cost <slug>` shows the forecast that was made next to what the step cost.
+
+It is not a limit and asks no model. When the upper end is above what is left of the run or the day,
+`wl run` says it with the option to look at, and starts anyway.
+
 ## Where everything lives
 
 `wl` adds nothing to your checkout. It keeps three kinds of files:

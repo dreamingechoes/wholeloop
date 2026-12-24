@@ -1,4 +1,5 @@
 // A grant comes from the person and is stored separately from any branch it authorizes.
+
 import { loadRun } from '../build/context.js'
 import { workingTree } from '../build/tree.js'
 import { requireRoot } from '../check/command.js'
@@ -8,6 +9,8 @@ import { EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { POLICY_ENDPOINTS, POLICY_POINTS } from '../contracts/policy.js'
+import { enoughFor, enoughLine } from '../cost/forecast.js'
+import { readSamples } from '../cost/samples.js'
 import { taskBindings } from '../factory/queue.js'
 import { routineUse, useLine } from '../maintenance/grant.js'
 import { routineNamed } from '../maintenance/routines.js'
@@ -121,7 +124,13 @@ function person(root: string, io: Io, since = 0) {
   return ask('This authorization needs the person’s recorded answer or their own terminal.')
 }
 
-function show(io: Io, root: string, store: string, json?: boolean) {
+function show(
+  io: Io,
+  root: string,
+  store: string,
+  json?: boolean,
+  enough?: ReturnType<typeof enoughFor>,
+) {
   const summary = policySummary(store, root)
   const { active, policy, warning } = summary
   const usage = policy ? usageFor(policy, store, io.env).day : { runs: 0, tokens: 0, seconds: 0 }
@@ -135,6 +144,7 @@ function show(io: Io, root: string, store: string, json?: boolean) {
       usage,
       ...(reach ? { reach } : {}),
       ...(maintenance.length ? { maintenance } : {}),
+      ...(enough ? { enough } : {}),
     })
   else if (!policy) io.out('No policy for this repository. Grant one with wl policy grant.')
   else
@@ -154,6 +164,7 @@ function show(io: Io, root: string, store: string, json?: boolean) {
         `Kinds: ${policy.kinds.join(', ')}. Paths: ${policy.paths.join(', ')}. Forbidden: ${policy.forbid.join(', ') || 'none declared'}.`,
         `Per build: ${policy.attempts} attempts, ${policy.maxDiff} diff lines, ${policy.tokens.run} output tokens and ${policy.seconds.run}s.`,
         `Today: ${usage.runs}/${policy.runs} runs, ${usage.tokens ?? 'unknown'}/${policy.tokens.day} output tokens and ${usage.seconds}/${policy.seconds.day}s.`,
+        ...(enough ? [enoughLine(enough)] : []),
         `Tracker comments: ${policy.comment ? 'one per item' : 'off'}.`,
         ...maintenance.map(useLine),
         ...(warning ? [warning] : []),
@@ -262,7 +273,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
     ...(maintain?.length ? { maintain } : {}),
   }
   writeRepositoryState(store, 'policy', root, policy)
-  return show(io, root, store, values.json)
+  return show(io, root, store, values.json, enoughFor(readSamples(store).items, root, policy))
 }
 
 export const policyCommand: Command = {

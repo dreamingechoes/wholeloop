@@ -117,6 +117,29 @@ export function readRun(store: string, run: string, invalid?: InvalidEvent[]): R
   return events
 }
 
+/**
+ * The first event of a run and those of some types. A comparison over every run reads only what it
+ * needs, because checking every line of hundreds of runs would be the slowest part of a command.
+ */
+export function readRunTypes(
+  store: string,
+  run: string,
+  types: ReadonlySet<RunEvent['type']>,
+): RunEvent[] {
+  const text = readRunFile(store, run, 'events.jsonl')
+  return (text ?? '').split('\n').flatMap((line, index) => {
+    if (!line || (index && !types.has(TYPE.exec(line)?.[1] as RunEvent['type']))) return []
+    try {
+      const value: unknown = JSON.parse(line)
+      return matches(eventSchema, value) ? [value] : []
+    } catch {
+      return []
+    }
+  })
+}
+// Every nested object comes after the type of the event, and a quote inside a text is escaped.
+const TYPE = /"type":"([^"]+)"/
+
 function lockPath(store: string, root: string, task: string) {
   const key = createHash('sha256')
     .update(repositoryKey(store, root))

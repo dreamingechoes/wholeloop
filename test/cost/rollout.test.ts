@@ -41,6 +41,7 @@ const kinds = (...events: object[]) =>
  */
 const DURING_ROLLOUT: { [T in RunEvent['type']]: StepKind | null } = {
   'discover.asked': 'rollout',
+  'step.forecast': null,
   'build.answered': 'rollout',
   'build.committed': 'rollout',
   'build.kept': 'rollout',

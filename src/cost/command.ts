@@ -9,10 +9,13 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
-import { missingSessionAdapter } from '../cli/session.js'
+import { detectSession, missingSessionAdapter } from '../cli/session.js'
+import type { stepCost } from '../contracts/forecast.js'
+import type { Value } from '../contracts/schema.js'
 import type { AdapterContext, SessionEntry, TokenUsage } from '../install/adapter.js'
 import { type Move, movedLine } from '../run/escalation.js'
 import { count } from '../shared/count.js'
+import { HEADLESS } from '../shared/headless.js'
 import type { ClientSession, RunEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
@@ -20,6 +23,7 @@ import { listRuns } from '../state/runs.js'
 import { readRun } from '../state/store.js'
 import { difficultyLines, difficultyRows, ENOUGH, sessionBuilds } from './difficulty.js'
 import { modelCosts, modelLine } from './models.js'
+import { forecastLines, forecastResults } from './outlook.js'
 import { costRows } from './rows.js'
 import {
   addTokens,
@@ -106,6 +110,7 @@ export interface StepCost {
   messages: number | null
   toolCalls: number | null
   tokens: TokenUsage | null
+  models?: string[]
   subagents?: Subagents
   reason: string | null
 }
@@ -252,6 +257,7 @@ export function costSteps(
       messages: measured?.messages ?? null,
       toolCalls: measured?.toolCalls ?? null,
       tokens: measured?.tokens ?? null,
+      ...(measured?.models.length ? { models: measured.models } : {}),
       ...(measured?.subagents ? { subagents: measured.subagents } : {}),
       reason: found.reason,
     }
@@ -307,6 +313,7 @@ export function formatCost(
   dropped?: { reason: string },
   models?: ReturnType<typeof modelCosts>,
   movedUp?: Move,
+  forecasts: readonly string[] = [],
 ): string {
   const header = [
     'Step',
@@ -382,6 +389,7 @@ export function formatCost(
       : []),
     ...(models?.length ? [modelLine(models)] : []),
     ...(movedUp ? [movedLine(movedUp)] : []),
+    ...forecasts,
     ...(dropped ? [`Dropped: ${dropped.reason}`] : []),
     ...(between.turns || between.outputTokens
       ? [
@@ -440,14 +448,60 @@ export function spentSoFar(
   run: RunState,
   context: AdapterContext,
   pending: RunEvent,
-): { spent: number | null; reason: string | null } {
+): { spent: number | null; reason: string | null; cost?: Value<typeof stepCost> } {
   const runs = listRuns(store, { repo: run.repo })
   const steps = new Map(runs.map((other) => [other.id, runSteps(readRun(store, other.id))]))
   steps.set(run.id, runSteps([...readRun(store, run.id), pending]))
-  const step = costRows(costReport(run, context, steps).steps).at(-1)
+  const rows = costRows(costReport(run, context, steps).steps)
+  const step = rows.at(-1)
+  // A plan changed in the middle of a build leaves two parts, and one alone would look cheap.
+  const whole = rows.filter((row) => row.step === step?.step).length === 1
+  const cost = context.env[HEADLESS] || !whole ? null : wholeCost(step)
   return {
     spent: step?.tokens?.output ?? null,
     reason: step?.tokens ? null : (step?.reason ?? null),
+    ...(cost ? { cost } : {}),
+  }
+}
+
+/**
+ * A step to compare others with (#512), or null when a part of it is unknown or it had two models. An
+ * unattended turn is measured by its own record instead.
+ */
+function wholeCost(step: StepCost | undefined): Value<typeof stepCost> | null {
+  const [session] = step?.sessions ?? []
+  const [model, another] = step?.models ?? []
+  if (
+    !step?.tokens?.output ||
+    step.activeSeconds === null ||
+    step.reason ||
+    !session ||
+    !model ||
+    another
+  )
+    return null
+  return {
+    client: session.client,
+    model,
+    seconds: Math.max(1, Math.round(step.activeSeconds)),
+    tokens: step.tokens.output,
+  }
+}
+
+/** What a first build cost in the session that made it. Nothing here can stop its commit. */
+export function buildCost(
+  store: string,
+  run: RunState,
+  env: NodeJS.ProcessEnv,
+  pending: RunEvent,
+): { cost?: Value<typeof stepCost> } {
+  if (run.commit || env[HEADLESS] || !detectSession(env) || run.headless) return {}
+  try {
+    const context = { home: env.HOME || homedir(), env, root: run.repo }
+    const { cost } = spentSoFar(store, run, context, pending)
+    return cost ? { cost } : {}
+  } catch {
+    return {}
   }
 }
 
@@ -500,7 +554,12 @@ export const costCommand: Command = {
     const steps = new Map(runs.map((run) => [run.id, runSteps(readRun(store, run.id))]))
     if (selected) {
       const report = costReport(selected, context, steps)
-      if (values.json) printJson(io, 'wholeloop/cost@1', reportPayload(report))
+      const forecasts = forecastResults(readRun(store, selected.id))
+      if (values.json)
+        printJson(io, 'wholeloop/cost@1', {
+          ...reportPayload(report),
+          ...(forecasts.length ? { forecasts } : {}),
+        })
       else
         io.out(
           formatCost(
@@ -510,6 +569,7 @@ export const costCommand: Command = {
             report.dropped,
             report.models,
             report.movedUp,
+            forecastLines(forecasts, duration, count),
           ),
         )
     } else {

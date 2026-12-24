@@ -55,7 +55,7 @@ describe.each(Object.values(ADAPTERS))('skill prompts for $id', (adapter) => {
     await call('plan', 'start', slug, 'Export titles')
     writeFileSync(specPath(repo, slug), SPEC.replace(SLUG, slug))
     expect(await call('plan', 'approve', slug)).toBe(
-      `Approved by the person: ${slug}. Next: build it now with ${invoke('wl-build', slug)}.\n${UNHEARD_LINE}`,
+      `Approved by the person: ${slug}. Next: build it now with ${invoke('wl-build', slug)}.\nUsually: unknown, because the records of this client do not say its model\n${UNHEARD_LINE}`,
     )
     expect(await call('next')).toBe(
       `${slug} is approved and ready to build.\n  ${invoke('wl-build', slug)}\nFollow it now.`,

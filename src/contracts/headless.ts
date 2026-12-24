@@ -1,5 +1,6 @@
 // The same run record drives the headless report, status and factory summary.
 
+import { forecastResult } from './forecast.js'
 import { policyRecord } from './policy.js'
 import { reviewSummary } from './review.js'
 import {
@@ -177,6 +178,7 @@ export const headlessReport = object({
   movedUp: optional(movedUp),
   turns: array(headlessTurn),
   models: optional(array(modelCost)),
+  forecasts: optional(array(forecastResult)),
   review: optional(reviewSummary),
   stop: headlessStop,
   decisions: array(policyRecord),

@@ -20,10 +20,13 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import { detectSession } from '../cli/session.js'
 import { type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import type { maintenanceOrigin } from '../contracts/maintenance.js'
 import type { trackerItem } from '../contracts/policy.js'
 import type { Value } from '../contracts/schema.js'
+import { outlookLine } from '../cost/forecast.js'
+import { lookAhead, lookAheadHere } from '../cost/outlook.js'
 import { type BriefOrigin, briefLines, briefOrigin, finishedBrief } from '../discover/from-brief.js'
 import { type FramedProblem, framedLines, framedProblem, goProblem } from '../frame/plan-from.js'
 import { hostFor } from '../hosts/index.js'
@@ -49,7 +52,7 @@ import {
 } from '../rules/inventory.js'
 import { choiceName } from '../run/choice.js'
 import { requireHeadlessReply } from '../run/guard.js'
-import { otherClient, plannedLevel } from '../run/planned-model.js'
+import { builderOf, otherClient, plannedLevel } from '../run/planned-model.js'
 import { syncPlanFile } from '../run/work-files.js'
 import { blockers } from '../setup/look.js'
 import { count } from '../shared/count.js'
@@ -1168,10 +1171,26 @@ async function approve(args: string[], io: Io): Promise<number> {
   })
   const spend = first ? measurePlan(io, store, root, run, approval(null)) : null
   const split = spend ? splitSpend(spend.spent, run.planBudget?.explored) : null
-  appendEvent(store, run.id, root, approval(spend?.spent ?? null, split))
+  appendEvent(store, run.id, root, {
+    ...approval(spend?.spent ?? null, split),
+    ...(spend?.cost ? { cost: spend.cost } : {}),
+  } as NewEvent)
   const planned = spend ? plannedLine(spend.spent, spend.budget, split) : null
   writeRunFile(store, run.id, 'spec.md', approvedText)
   const duringBuild = isUncommittedBuild(run)
+  const build = { step: 'build' as const, level: difficulty?.level ?? ('normal' as const) }
+  // An unattended run says it when the build starts, and a build in progress has its own already.
+  const usually =
+    successOnly || duringBuild || run.commit || io.env[HEADLESS]
+      ? null
+      : other || !detectSession(io.env)
+        ? // Outside a client, only wl run can build it.
+          lookAhead(store, run, {
+            ...build,
+            ...(other ?? builderOf(root, store, io.env, run, build).choice),
+            repo: root,
+          })
+        : lookAheadHere(io.env, store, run, build)
   const gaps = unrehearsed(root, approvedText)
   if (values.json)
     printJson(io, 'wholeloop/plan-approve@1', {
@@ -1187,6 +1206,7 @@ async function approve(args: string[], io: Io): Promise<number> {
       ...(heard ? { heard } : {}),
       ...(spend ? { spent: spend.spent, budget: spend.budget, ...splitFields(split) } : {}),
       ...(gaps ? { notRehearsed: gaps } : {}),
+      ...(usually ? { usually: usually.forecast } : {}),
       ...(successOnly
         ? { successOnly, next: retry }
         : duringBuild
@@ -1202,6 +1222,7 @@ async function approve(args: string[], io: Io): Promise<number> {
       )
     else
       io.out(`${policy ? decisionLine(policy) : `${approvedLine(by ?? 'person', slug)}.`} ${next}`)
+    if (usually) io.out(outlookLine(usually))
     if (heard === 'unknown') io.out(UNHEARD_LINE)
     if (gaps?.length)
       io.out(

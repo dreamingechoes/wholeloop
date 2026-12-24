@@ -19,6 +19,7 @@ import { asRefusal, CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
+import { buildCost } from '../cost/command.js'
 import { hostFor } from '../hosts/index.js'
 import { noticeAccess } from '../install/access.js'
 import { followLessons } from '../learn/adopted.js'
@@ -77,9 +78,10 @@ import {
   uncommittedPaths,
   validBranchName,
 } from '../shared/git.js'
+import type { NewEvent } from '../state/events.js'
 import { checkedTree, type RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
-import { appendEvent, readRun, readRunFile, readUserConfig } from '../state/store.js'
+import { appendEvent, fullEvent, readRun, readRunFile, readUserConfig } from '../state/store.js'
 import { formatAttention } from './attention.js'
 import { keepsAttribution, withoutAttribution } from './attribution.js'
 import { checkBase, describeBaseline } from './baseline.js'
@@ -940,7 +942,7 @@ function recordCommit(
   leftOut: string[] = [],
 ): number {
   const { policy } = audit
-  appendEvent(store, run.id, root, {
+  const committed: NewEvent = {
     type: 'build.committed',
     ...audit,
     commit: sha,
@@ -950,7 +952,9 @@ function recordCommit(
     ...(run.hostFeedback?.comments.length
       ? { feedback: run.hostFeedback.comments.map(({ id }) => id) }
       : {}),
-  })
+  }
+  const cost = buildCost(store, run, io.env, fullEvent(run.id, root, committed))
+  appendEvent(store, run.id, root, { ...committed, ...cost })
   if (json)
     printJson(io, 'wholeloop/build-commit@1', {
       run: run.id,

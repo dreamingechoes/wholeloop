@@ -17,6 +17,8 @@ import type { researchSources } from '../contracts/research.js'
 import type { Value } from '../contracts/schema.js'
 import { standing } from '../cost/budget.js'
 import { spentSoFar } from '../cost/command.js'
+import { outlookLine } from '../cost/forecast.js'
+import { lookAheadHere } from '../cost/outlook.js'
 import { hostFor } from '../hosts/index.js'
 import { noticeAccess } from '../install/access.js'
 import type { AdapterContext } from '../install/adapter.js'
@@ -113,6 +115,7 @@ function start(args: string[], io: Io): number {
     ...(sources ? { sources } : {}),
   })
   const guidance = guidanceFile(root, io.env)
+  const usually = lookAheadHere(io.env, store, { id: run, repo: root }, { step: 'discover' })
   const shown = (sources ?? []).map((place) => {
     const problem = unreachable(place, io.env, root)
     return { ...place, ...(problem ? { unreachable: problem } : {}) }
@@ -126,6 +129,7 @@ function start(args: string[], io: Io): number {
       budget,
       guidance,
       ...(site ? { site } : {}),
+      usually: usually.forecast,
       ...(sources ? { sources: shown } : {}),
     })
     return EXIT.ok
@@ -135,6 +139,7 @@ function start(args: string[], io: Io): number {
       `Brief: ${shownPath(io.cwd, file)}`,
       `Sections: ${BRIEF_SECTIONS.join(', ')}`,
       `Budget: ${count(budget)} output tokens (research-budget)`,
+      outlookLine(usually),
       ...(site ? [`Site: ${site}`] : []),
       ...placeLines(shown, slug),
       ...(guidance ? [`Guidance: ${guidance}`] : []),
@@ -256,8 +261,16 @@ function measured(
     finished
       ? { type: 'discover.finished', spent, budget, ...finished }
       : { type: 'discover.checked', spent, budget }
-  const { spent, reason } = spentSoFar(store, run, context, fullEvent(run.id, root, pending(null)))
-  appendEvent(store, run.id, root, pending(spent))
+  const { cost, spent, reason } = spentSoFar(
+    store,
+    run,
+    context,
+    fullEvent(run.id, root, pending(null)),
+  )
+  appendEvent(store, run.id, root, {
+    ...pending(spent),
+    ...(finished && cost ? { cost } : {}),
+  } as NewEvent)
   return { spent, budget, reason, standing: standing(spent, budget) }
 }
 

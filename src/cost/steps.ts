@@ -251,6 +251,8 @@ export interface Measure {
   messages: number
   toolCalls: number
   tokens: TokenUsage
+  /** The models that answered in the conversation itself. A subagent can have another one. */
+  models: string[]
   subagents?: Subagents
 }
 
@@ -289,6 +291,7 @@ export function measure(
   })
   const responses = new Map<string, { usage: TokenUsage; subagent: boolean }>()
   const threads = new Set<string>()
+  const models = new Set<string>()
   let toolCalls = 0
   for (const entry of inside) {
     if (entry.role !== 'agent') continue
@@ -297,6 +300,7 @@ export function measure(
     const subagent = entry.subagent === true
     const thread = entry.subagentId ?? 'unknown'
     if (subagent) threads.add(thread)
+    else if (entry.model && entry.usage) models.add(entry.model)
     if (entry.usage) {
       const message = entry.message ?? entry.at
       responses.set(subagent ? `${thread}\0${message}` : message, { usage: entry.usage, subagent })
@@ -320,6 +324,7 @@ export function measure(
     messages: inside.filter((entry) => entry.role === 'person').length,
     toolCalls,
     tokens,
+    models: [...models],
     ...(threads.size ? { subagents: { threads, tokens: subagentTokens } } : {}),
   }
 }

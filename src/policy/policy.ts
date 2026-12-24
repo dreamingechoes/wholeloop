@@ -12,6 +12,7 @@ import { runSteps } from '../cost/steps.js'
 import { repositoryFile } from '../rules/files.js'
 import { repositoryPreferences, ruleDocuments } from '../rules/inventory.js'
 import { APPROVAL_DEFAULT, declarations, USER_CONFIG } from '../rules/order.js'
+import { HEADLESS } from '../shared/headless.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
@@ -21,7 +22,7 @@ export type Policy = Value<typeof policyGrant>
 export type Point = Value<typeof policyPoint>
 export type PolicyDecision = Value<typeof policyDecision>
 export const DAY = 86_400_000
-export const HEADLESS = 'WHOLELOOP_HEADLESS'
+export { HEADLESS }
 export const ask = (message: string): never => {
   throw new CliError(message, EXIT.refused, 'ask the person to decide, or to change the policy.')
 }

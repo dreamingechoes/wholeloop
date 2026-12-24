@@ -2,6 +2,9 @@
 import { spawn } from 'node:child_process'
 import { realpathSync } from 'node:fs'
 
+/** Set in the turns that wl starts itself, with the run they work on. */
+export const HEADLESS = 'WHOLELOOP_HEADLESS'
+
 export function runTurn(
   client: string,
   args: string[],
