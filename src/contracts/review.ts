@@ -77,6 +77,8 @@ const foundByAngle = {
   apart: optional(literal(true)),
   verdict: optional(oneOf('confirmed', 'refuted', 'unsure')),
   reason: optional(string),
+  /** Found in an earlier round. The answer is why the build left the code as it was. */
+  carried: optional(object({ answer: optional(string) })),
 }
 export const angleFinding = object(foundByAngle)
 /** One turn of an angle: the reader, or the second reviewer that tries to refute what it found. */
@@ -98,6 +100,8 @@ export const angleReview = object({
   client: string,
   model: nullable(string),
   refuter: object({ client: string, model: nullable(string) }),
+  /** What a later round asks of this angle. Without it, it reads the whole change (#523). */
+  look: optional(oneOf('changes', 'answers', 'kept')),
   /** Set once the reader finished, also with no findings. */
   read: optional(literal(true)),
   findings: array(angleFinding),
@@ -140,6 +144,8 @@ export const reviewSession = object({
   seconds: optional(number),
   /** The run that asked for it by itself, whose own record has its turns. */
   run: optional(string),
+  /** The round of a build with a minimum, counted since its last review that passed. */
+  round: optional(number),
 })
 /** What one angle found with one model, over the reviews of a repository. */
 export const angleRow = object({
@@ -202,4 +208,58 @@ export const reviewSummary = object({
   open: array(reviewFinding),
   scores: optional(array(angleScore)),
   answers: array(object({ ...finding, reason: string })),
+  /** Only of a build with a minimum. */
+  minimum: optional(number),
+  passed: optional(boolean),
+  accepted: optional(string),
+})
+/** What a build has to reach before its commit, as it was when the build started (#523). */
+export const reviewGate = object({
+  minimum: number,
+  from: oneOf('repository', 'user'),
+  rounds: number,
+  angles: array(object({ angle: string, minimum: number })),
+})
+/** One complete review of a build with a minimum. An incomplete one is not a round. */
+const round = {
+  review: string,
+  /** Counted since the last one that passed, or since a follow-up started. */
+  round: number,
+  tree: string,
+  base: string,
+  passed: boolean,
+  scores: array(
+    object({
+      angle: string,
+      score: nullable(number),
+      minimum: number,
+      client: string,
+      model: nullable(string),
+      /** Nothing that it looks at changed, so it was not asked again. */
+      kept: optional(literal(true)),
+    }),
+  ),
+  findings: array(reviewFinding),
+  /** What was found and holds nothing back. */
+  aside: array(
+    object({ ...finding, why: oneOf('minor', 'refuted', 'apart'), reason: optional(string) }),
+  ),
+  /** Why no other round follows by itself. */
+  stopped: optional(oneOf('rounds', 'no progress')),
+}
+export const gateRound = object(round)
+/** The person's decision to go on with what a review left open. */
+const accepted = { review: string, tree: string, note: string }
+export const acceptedReview = object(accepted)
+/** The minimum of a build with everything that happened at it. */
+export const gateState = object({
+  minimum: number,
+  from: oneOf('repository', 'user'),
+  rounds: number,
+  angles: array(object({ angle: string, minimum: number })),
+  used: number,
+  reviews: array(object({ ...round, answers: array(object({ finding: number, reason: string })) })),
+  stopped: optional(oneOf('rounds', 'no progress')),
+  accepted: optional(object({ ...accepted, at: string })),
+  base: optional(string),
 })

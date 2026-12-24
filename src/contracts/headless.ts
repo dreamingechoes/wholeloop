@@ -155,6 +155,8 @@ export const headlessStop = object({
   comments: optional(array(string)),
   /** The build was committed, and its review is what stopped. */
   review: optional(literal(true)),
+  /** The review did not let the build through, so only one of the choices in next goes on (#523). */
+  held: optional(literal(true)),
 })
 /** When a controller was last known to work on a run it never finished, and at which step. */
 export const headlessInterruption = object({

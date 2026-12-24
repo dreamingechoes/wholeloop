@@ -69,6 +69,7 @@ reopen a bounded follow-up under your approvals or policy, and stops for questio
 
 `wl review run <target>` reviews a change from several angles at the same time, each with its own question and, when you
 choose it, its own client and model. A second reviewer tries to refute what they find, and `wl` counts the score.
+With `review-minimum`, a build is [held back until every angle reaches it](docs/loop.md#hold-a-build-back-until-its-review-is-good-enough).
 
 The [getting started guide](docs/getting-started.md#your-first-change) walks through every step.
 Run `wl status` to see what needs you, `wl log` to see what happened since you last looked, or `wl next` for the next step.

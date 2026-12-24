@@ -10,6 +10,7 @@ import { checkedByPerson, criterionLines, parseCriterion } from '../plan/criteri
 import { type Spec, SUCCESS } from '../plan/spec.js'
 import { decisionLine } from '../policy/decision.js'
 import { launchLines, type ReleaseLaunch } from '../release/launch.js'
+import { gateMarkdown } from '../review/gate-lines.js'
 import { movedLine } from '../run/escalation.js'
 import { unwrap } from '../shared/text.js'
 import type { RehearsalResult } from '../state/events.js'
@@ -240,6 +241,7 @@ export function pullRequestBody({
     ...(run.lastCheck?.checksChanged ? [checksChangedLine(run.lastCheck.checksChanged), ''] : []),
     attempts(run),
     '',
+    ...gateMarkdown(run.gate, run.committedTree),
     ...(beforeChange?.length
       ? [
           '## Success',

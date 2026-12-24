@@ -243,6 +243,31 @@ angle gives no answer, the run stops with its commit in place, and `wl run <slug
 With four angles, a build without findings costs four turns, and up to four more for the second look. For small changes
 `on` can be enough: [a measurement](loop.md#review-from-several-angles) found the same defects with both.
 
+### Hold an unattended build back
+
+With [a minimum for the review](loop.md#hold-a-build-back-until-its-review-is-good-enough), a run corrects its own work
+until it is good enough, with nobody at the keyboard:
+
+```sh
+wl config set review-minimum 10 --user
+```
+
+1. The build ends its turn once the checks pass, and `wl` starts the reviewers. Nothing is committed yet.
+2. When an angle is below the minimum, the build goes on in the conversation that it had. It corrects each finding or
+   answers it, the checks run again, and so does the review.
+3. When every angle reaches the minimum, the run commits, opens the pull request and goes on to the endpoint of its
+   policy. With `spec-and-result`, it waits for your approval first.
+
+This review comes before the commit and takes the place of `run-review`, which does nothing in a build with a minimum. Each
+correction is an attempt of the policy, and every turn counts towards its tokens and time. `wl policy grant` says so when
+the attempts are fewer than the rounds.
+
+A build that does not get there is parked with its open findings. `notify.person` tells you once, and the factory goes on
+with the next item. It takes the build up again after you give it more rounds or accept what is open. `wl answer` cannot do
+that, because words alone do not say which of them you mean. A finding that
+needs a file outside the paths of your policy ends there too, because the build can only answer it. When an angle gives no answer, no round is used, and
+`wl run <slug>` asks only that one. A model or a policy can never accept what is open or lower the minimum.
+
 ### Take work from a tracker
 
 Bind `tasks.queue` to a command that prints a JSON list or one JSON object per

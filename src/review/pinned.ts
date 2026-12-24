@@ -10,6 +10,8 @@ import { program } from '../shared/program.js'
 import type { ReviewSession } from '../state/reviews.js'
 
 export const PREPARED = ['description.md', 'change.diff', 'commits.txt'] as const
+/** What is different since the last round, in the review of a build that had one. */
+export const SINCE = 'since.diff'
 
 /**
  * A commit with exactly the checked tree, for a build that nobody committed yet. No branch points to
@@ -50,6 +52,8 @@ export function openCheckout(root: string, record: Pick<ReviewSession, 'id' | 'h
   rmSync(work)
   const folder = join(work, basename(record.folder))
   mkdirSync(folder, { recursive: true })
-  for (const name of PREPARED) copyFileSync(join(record.folder, name), join(folder, name))
+  for (const name of [...PREPARED, SINCE])
+    if (name !== SINCE || existsSync(join(record.folder, name)))
+      copyFileSync(join(record.folder, name), join(folder, name))
   return { dir, folder: join(WORK_DIR, basename(record.folder)) }
 }

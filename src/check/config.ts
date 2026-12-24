@@ -8,7 +8,13 @@ import { didYouMean } from '../cli/suggest.js'
 import { outputTokens } from '../cost/budget.js'
 import { checkpointDays } from '../plan/checkpoint-days.js'
 import { DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
-import { ANGLE_NAMES, DEFAULT_ANGLES, MAX_ANGLES } from '../review/angles.js'
+import {
+  ANGLE_NAMES,
+  DEFAULT_ANGLES,
+  DEFAULT_ROUNDS,
+  MAX_ANGLES,
+  MAX_MINIMUM,
+} from '../review/angles.js'
 import { git, mainRoot } from '../shared/git.js'
 import { webUrl } from '../shared/web-url.js'
 import { locationEnv, storeRoot } from '../state/location.js'
@@ -211,15 +217,18 @@ const modelSetting = (use: string) => ({
       ? { value }
       : { problem: 'Name a model or omit --model to use the client default.' },
 })
+type AngleField = 'client' | 'model' | 'minimum'
 /** A choice for one angle of a review, such as review.security.model (#521). */
-export function angleSetting(key: string): { angle: string; field: 'client' | 'model' } | null {
-  const match = /^review\.([^.]*)\.(client|model)$/.exec(key)
-  return match ? { angle: match[1] ?? '', field: match[2] as 'client' | 'model' } : null
+export function angleSetting(key: string): { angle: string; field: AngleField } | null {
+  const match = /^review\.([^.]*)\.(client|model|minimum)$/.exec(key)
+  return match ? { angle: match[1] ?? '', field: match[2] as AngleField } : null
 }
 /** The settings of single angles in one file, which have no place in the fixed list. */
 export const angleSettings = (config: Config | null | undefined) =>
   Object.entries(config ?? {}).flatMap(([key, value]) =>
-    angleSetting(key) && typeof value === 'string' && value.trim() ? [{ key, value }] : [],
+    angleSetting(key) && ((typeof value === 'string' && value.trim()) || typeof value === 'number')
+      ? [{ key, value: String(value) }]
+      : [],
   )
 
 /** The settings a person can also keep for every repository, besides branch and approvals. */
@@ -240,6 +249,8 @@ export const RUN_SETTINGS: readonly string[] = [
   'review-model',
   'review-angles',
   'review-parallel',
+  'review-minimum',
+  'review-rounds',
   'review-refute-client',
   'review-refute-model',
   'verify-research',
@@ -404,6 +415,27 @@ export const SETTINGS = {
       /^[1-9]$/.test(value) && Number(value) <= MAX_ANGLES
         ? { value: Number(value) }
         : { problem: `review-parallel must be a whole number from 1 to ${MAX_ANGLES}.` },
+  },
+  'review-minimum': {
+    default: 'none',
+    help: `the score that every angle has to reach before a build is committed, 1 to ${MAX_MINIMUM}, or none`,
+    parse: (raw: string): Parsed => {
+      if (raw === 'none') return { value: raw }
+      const value = Number(raw)
+      return Number.isInteger(value) && value >= 1 && value <= MAX_MINIMUM
+        ? { value }
+        : { problem: `review-minimum must be a whole number from 1 to ${MAX_MINIMUM}, or none.` }
+    },
+  },
+  'review-rounds': {
+    default: DEFAULT_ROUNDS,
+    help: 'how many times a build with a minimum is reviewed before it stops for the person',
+    parse: (raw: string): Parsed => {
+      const value = Number(raw)
+      return Number.isInteger(value) && value >= 1
+        ? { value }
+        : { problem: 'review-rounds must be a whole number, 1 or more.' }
+    },
   },
   'review-refute-client': clientSetting('the second look at the findings of a review'),
   'review-refute-model': modelSetting('the second look at the findings of a review'),
@@ -599,6 +631,8 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'review-model',
       'review-angles',
       'review-parallel',
+      'review-minimum',
+      'review-rounds',
       'review-refute-client',
       'review-refute-model',
       'pr-template',
@@ -851,6 +885,12 @@ export function sharedConfigAt(root: string, commit: string): Config | null {
   } catch {
     return null
   }
+}
+
+/** The valid value of one setting in one file, or nothing when that file does not decide it. */
+export const settingIn = (config: Config | null, key: SettingKey) => {
+  const found = settingValues(config).find((setting) => setting.key === key)
+  return found?.source === 'file' ? found.value : undefined
 }
 
 export interface ReviewLayers {

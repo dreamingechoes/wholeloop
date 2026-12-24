@@ -74,7 +74,8 @@ import {
 const ADD_CHECK = 'wl config add-check <name> "<command>" [--replace] [--shared] [--json]'
 const SET = `wl config set <${SETTING_KEYS.join('|')}> <value> [--user | --shared] [--json]`
 const SET_CLIENT = 'wl config set client.<id> <path> [--json]'
-const SET_ANGLE = 'wl config set review.<angle>.<client|model> <value> [--user | --shared] [--json]'
+const SET_ANGLE =
+  'wl config set review.<angle>.<client|model|minimum> <value> [--user | --shared] [--json]'
 const SHOW = 'wl config show [--all] [--json]'
 const COPY = 'wl config copy-checks [--for <slug>] [--json]'
 const BIND = `wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--fields '<json>'] [--change "<template>"] [--about "<what for>"] [--user | --shared] [--json]`

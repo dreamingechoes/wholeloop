@@ -1,0 +1,132 @@
+// One round of the review that holds a build back (#523): what is different since the last one, what
+// each angle still has to look at, and the record that the commit reads.
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { CliError, EXIT } from '../cli/errors.js'
+import { changedRulePaths } from '../rules/matching.js'
+import type { AnglePlan } from '../run/clients.js'
+import { git, treeOf } from '../shared/git.js'
+import type { RunState } from '../state/project.js'
+import { type ReviewSession, readReviews } from '../state/reviews.js'
+import { appendEvent } from '../state/store.js'
+import { questionHash } from './angles.js'
+import type { Changed } from './angles-command.js'
+import { type GateReview, lookOf, type ReviewGate, roundOf, standingOf } from './gate.js'
+import { SINCE } from './pinned.js'
+import { prepareReview } from './prepare.js'
+import { keepReview } from './records.js'
+import type { AngleReview } from './score.js'
+
+/** Where the change of a build starts. What its base brought later is not part of it. */
+export const reviewBase = (run: RunState) => run.gate?.base ?? run.setupCommits.at(-1) ?? run.base
+
+/**
+ * The files of the change that are different since a round. A file that only the base changed is not
+ * one of them, so bringing it in does not ask for another review.
+ */
+export function changedSince(
+  root: string,
+  before: Pick<GateReview, 'tree' | 'base'>,
+  now: { tree: string; base: string },
+): string[] {
+  const paths = (from: string, to: string) => {
+    const found = changedRulePaths(root, from, to)
+    if (!found)
+      throw new CliError('The change could not be read.', EXIT.refused, 'review the build again.')
+    return found
+  }
+  const different = paths(before.tree, now.tree)
+  if (!different.length) return []
+  const own = new Set([...paths(before.base, before.tree), ...paths(now.base, now.tree)])
+  return different.filter((path) => own.has(path))
+}
+
+/** What a build whose checks passed on this tree needs from its review. Null without a minimum. */
+export function standingNow(root: string, run: RunState, tree: string) {
+  const { gate } = run
+  if (!gate) return null
+  const last = gate.reviews.at(-1)
+  const base = reviewBase(run)
+  const same = Boolean(
+    last?.passed &&
+      base &&
+      (last.tree === tree || !changedSince(root, last, { tree, base }).length),
+  )
+  return standingOf(gate, tree, same)
+}
+
+const sameQuestion = (a: AngleReview, b: AngleReview) => {
+  const asked = ({ angle, question, client, model, look, findings }: AngleReview) =>
+    JSON.stringify([
+      ...[angle, question, client, model, look],
+      findings
+        .filter(({ carried }) => carried)
+        .map(({ file, line, note, carried }) => [file, line, note, carried]),
+    ])
+  return asked(a) === asked(b)
+}
+
+/** The next round of a build, or the one that a command left without an end. */
+export async function openRound(
+  { root, store, run, gate }: { root: string; store: string; run: RunState; gate: ReviewGate },
+  plan: AnglePlan,
+  { text, paths, ...change }: Changed,
+  edited: readonly string[],
+): Promise<ReviewSession> {
+  const tree = treeOf(root, change.head)
+  const round = gate.used + 1
+  const before = gate.reviews.at(-1)
+  const changed = before ? changedSince(root, before, { tree, base: change.base }) : paths
+  const refuter = { client: plan.refuter.client, model: plan.refuter.model }
+  const known = readReviews(store, root)
+    .filter(
+      (record) =>
+        record.run === run.id &&
+        record.round === round &&
+        record.head === change.head &&
+        record.base === change.base &&
+        !gate.reviews.some(({ review }) => review === record.id),
+    )
+    .at(-1)
+  const angles = plan.angles.map(({ angle, choice }): AngleReview => {
+    const { look, findings } = lookOf(angle, before, changed)
+    const kept = look === 'kept' && before?.scores.find((score) => score.angle === angle.name)
+    const fresh: AngleReview = {
+      ...{ angle: angle.name, question: questionHash(angle) },
+      ...{ client: (kept || choice).client, model: (kept || choice).model },
+      ...{ refuter, findings, turns: [], score: null },
+      ...(look ? { look } : {}),
+      // Its reader has nothing new to read, so at most the second reviewer works.
+      ...(look === 'answers' || look === 'kept' ? { read: true as const } : {}),
+    }
+    return known?.angles?.find((item) => sameQuestion(item, fresh)) ?? fresh
+  })
+  const record: ReviewSession = {
+    ...prepareReview(root, { ...change, paths, answers: [], description: text }, known?.id),
+    ...(known ? { started: known.started, seconds: known.seconds ?? 0 } : {}),
+    ...{ run: run.id, round, angles },
+    ...(plan.skipped.length ? { skipped: plan.skipped } : {}),
+    ...(edited.length ? { editsAngles: [...edited] } : {}),
+  }
+  if (before)
+    writeFileSync(
+      join(record.folder, SINCE),
+      changed.length
+        ? `${git(root, ['diff', '--no-renames', '--no-ext-diff', before.tree, tree, '--', ...changed])}\n`
+        : '',
+    )
+  await keepReview(store, root, record)
+  return record
+}
+
+/** Records a complete round in its run, which is what the commit and the reports read. */
+export function recordRound(
+  { root, store, run, gate }: { root: string; store: string; run: RunState; gate: ReviewGate },
+  record: ReviewSession,
+) {
+  const result = roundOf(gate, record.angles ?? [], {
+    ...{ review: record.id, tree: treeOf(root, record.head), base: record.base },
+  })
+  appendEvent(store, run.id, root, { type: 'build.reviewed', result })
+  return result
+}

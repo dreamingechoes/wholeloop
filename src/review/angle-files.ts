@@ -6,10 +6,10 @@ import { didYouMean } from '../cli/suggest.js'
 import { repositoryEntries, repositoryFile } from '../rules/files.js'
 import { git } from '../shared/git.js'
 import { anglesRoot } from '../state/location.js'
-import { ANGLE_NAMES, type Angle, angleNamed } from './angles.js'
+import { ANGLE_NAMES, type Angle, angleNamed, MAX_MINIMUM } from './angles.js'
 
 export const ANGLE_FOLDER = '.wholeloop/angles/review'
-const FIELDS = ['name', 'about', 'when', 'client', 'model'] as const
+const FIELDS = ['name', 'about', 'when', 'client', 'model', 'minimum'] as const
 const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 /** A question travels as one argument of a program, and Linux limits how long one can be. */
 const MAX_CHARACTERS = 20_000
@@ -67,6 +67,9 @@ export function parseAngle(text: string): Omit<Angle, 'source' | 'file'> | { pro
     .filter(Boolean)
   if (values.has('when') && !when?.length) return { problem: 'its when names no files' }
   const [client, model] = [values.get('client'), values.get('model')]
+  const minimum = Number(values.get('minimum'))
+  if (values.has('minimum') && (!Number.isInteger(minimum) || minimum < 1 || minimum > MAX_MINIMUM))
+    return { problem: `its minimum is not a whole number from 1 to ${MAX_MINIMUM}` }
   return {
     name,
     about,
@@ -74,6 +77,7 @@ export function parseAngle(text: string): Omit<Angle, 'source' | 'file'> | { pro
     ...(when ? { when } : {}),
     ...(client ? { client } : {}),
     ...(model ? { model } : {}),
+    ...(values.has('minimum') ? { minimum } : {}),
   }
 }
 
@@ -173,7 +177,7 @@ export const touches = ({ when }: Angle, paths: readonly string[]) =>
   !when || paths.some((path) => when.some((pattern) => posix.matchesGlob(path, pattern)))
 
 /** An angle as a file has it, ready to save and edit. */
-export const angleText = ({ name, about, when, client, model, question }: Angle) =>
+export const angleText = ({ name, about, when, client, model, minimum, question }: Angle) =>
   [
     '---',
     `name: ${name}`,
@@ -181,6 +185,7 @@ export const angleText = ({ name, about, when, client, model, question }: Angle)
     ...(when ? [`when: ${when.join(', ')}`] : []),
     ...(client ? [`client: ${client}`] : []),
     ...(model ? [`model: ${model}`] : []),
+    ...(minimum ? [`minimum: ${minimum}`] : []),
     '---',
     question,
   ].join('\n')

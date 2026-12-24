@@ -188,6 +188,19 @@ const TELL: Tell = {
     text: `Kept ${commitName(commit)}, with a reason for every finding`,
     matters: true,
   }),
+  'build.reviewed': ({ result: { round, passed, scores, findings } }) => ({
+    text: `Review round ${round} ${passed ? 'passed' : 'did not pass'}${scores.length ? `. ${scoresText(scores)}` : ''}`,
+    details: findingLines(findings),
+    matters: true,
+  }),
+  'review.extended': ({ rounds }) => ({
+    text: `The person allowed ${amount(rounds, 'review round')}`,
+    matters: true,
+  }),
+  'review.accepted': ({ accepted: { note } }) => ({
+    text: `The person accepted what the review left open: ${note}`,
+    matters: true,
+  }),
   'notes.retired': null,
   'pr.observed': ({ observation }, before) => {
     const seen = last(before, 'pr.observed')?.observation

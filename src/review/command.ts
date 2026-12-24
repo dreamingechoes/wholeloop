@@ -19,6 +19,7 @@ import { type ReviewSession, readReviews, saveReviews } from '../state/reviews.j
 import { angleReport } from './angle-lines.js'
 import { answerAngle, RUN, runReview, SHOW, showReview } from './angles-command.js'
 import { ANGLES, listAngles } from './angles-list.js'
+import { ACCEPT, acceptReview } from './held.js'
 import { intentOf } from './intent.js'
 import { findingLines, prepareReview } from './prepare.js'
 import { holdReviews } from './records.js'
@@ -124,12 +125,13 @@ function start(
 
 export const reviewCommand: Command = {
   summary: 'Review a pull request or branch, and record what it finds',
-  usage: [RUN, SHOW, ANGLES, START, FINDING, FINISH],
+  usage: [RUN, SHOW, ANGLES, ACCEPT, START, FINDING, FINISH],
   async run(args, io) {
     const [sub, ...rest] = args
     if (angleTurn(io.env)) return answerAngle(sub, rest, io)
     if (sub === 'run') return runReview(rest, io)
     if (sub === 'show') return showReview(rest, io)
+    if (sub === 'accept') return acceptReview(rest, io)
     if (sub === 'angles') return listAngles(rest, io)
     if (sub === 'verdict')
       throw new CliError(

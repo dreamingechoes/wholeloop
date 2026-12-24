@@ -31,6 +31,31 @@
         }
       ]
     },
+    "review": {
+      "type": "object",
+      "properties": {
+        "standing": {
+          "enum": ["review", "correct", "stopped", "passed"]
+        },
+        "minimum": {
+          "type": "number"
+        },
+        "round": {
+          "type": "number"
+        },
+        "rounds": {
+          "type": "number"
+        },
+        "next": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["standing", "minimum", "round", "rounds", "next"],
+      "additionalProperties": false
+    },
     "changedSinceCheck": {
       "type": "boolean"
     },

@@ -6,6 +6,7 @@ import type { Spec } from '../plan/spec.js'
 import { trackerCriteria } from '../plan/tracker-criteria.js'
 import { unansweredQuestions } from '../plan/tracker-questions.js'
 import { defaultBranch, git } from '../shared/git.js'
+import { personSpoke } from '../shared/heard.js'
 import { checkedTree } from '../state/project.js'
 import { readRun } from '../state/store.js'
 import {
@@ -13,6 +14,7 @@ import {
   applyBudget,
   approvalRestriction,
   ask,
+  HEADLESS,
   type Point,
   type Policy,
   type PolicyDecision,
@@ -25,6 +27,13 @@ export function actor(value: string | undefined) {
   if (value !== undefined && value !== 'policy')
     ask('Use --by policy only for a delegated decision.')
   return value === 'policy'
+}
+
+/** A decision that no policy, headless turn or silent session can take. */
+export function personDecides(root: string, io: Io, since = 0) {
+  const heard = io.env[HEADLESS] ? 'no' : personSpoke([], root, io.env, undefined, since)
+  if (heard === 'yes' || heard === 'no session') return heard
+  return ask('This authorization needs the person’s recorded answer or their own terminal.')
 }
 
 export function authorize(context: RunContext, io: Io, point: Point | 'draft' | 'build') {

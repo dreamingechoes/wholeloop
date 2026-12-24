@@ -1768,6 +1768,38 @@
             "required": ["name", "command"],
             "additionalProperties": false
           }
+        },
+        "gate": {
+          "type": "object",
+          "properties": {
+            "minimum": {
+              "type": "number"
+            },
+            "from": {
+              "enum": ["repository", "user"]
+            },
+            "rounds": {
+              "type": "number"
+            },
+            "angles": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "angle": {
+                    "type": "string"
+                  },
+                  "minimum": {
+                    "type": "number"
+                  }
+                },
+                "required": ["angle", "minimum"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["minimum", "from", "rounds", "angles"],
+          "additionalProperties": false
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "branch", "base", "limit"],
@@ -2204,6 +2236,259 @@
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "commit"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "build.reviewed"
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "review": {
+              "type": "string"
+            },
+            "round": {
+              "type": "number"
+            },
+            "tree": {
+              "type": "string"
+            },
+            "base": {
+              "type": "string"
+            },
+            "passed": {
+              "type": "boolean"
+            },
+            "scores": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "angle": {
+                    "type": "string"
+                  },
+                  "score": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "minimum": {
+                    "type": "number"
+                  },
+                  "client": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "kept": {
+                    "const": true
+                  }
+                },
+                "required": ["angle", "score", "minimum", "client", "model"],
+                "additionalProperties": false
+              }
+            },
+            "findings": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string"
+                  },
+                  "line": {
+                    "type": "number"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "angle": {
+                    "type": "string"
+                  },
+                  "level": {
+                    "enum": ["serious", "important", "minor"]
+                  }
+                },
+                "required": ["file", "line", "note"],
+                "additionalProperties": false
+              }
+            },
+            "aside": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string"
+                  },
+                  "line": {
+                    "type": "number"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "angle": {
+                    "type": "string"
+                  },
+                  "level": {
+                    "enum": ["serious", "important", "minor"]
+                  },
+                  "why": {
+                    "enum": ["minor", "refuted", "apart"]
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": ["file", "line", "note", "why"],
+                "additionalProperties": false
+              }
+            },
+            "stopped": {
+              "enum": ["rounds", "no progress"]
+            }
+          },
+          "required": ["review", "round", "tree", "base", "passed", "scores", "findings", "aside"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "result"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "review.extended"
+        },
+        "rounds": {
+          "type": "number"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "rounds"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "review.accepted"
+        },
+        "accepted": {
+          "type": "object",
+          "properties": {
+            "review": {
+              "type": "string"
+            },
+            "tree": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": ["review", "tree", "note"],
+          "additionalProperties": false
+        },
+        "heard": {
+          "enum": ["yes", "unknown", "no session"]
+        },
+        "replyAt": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "accepted", "heard"],
       "additionalProperties": false
     },
     {
@@ -2755,6 +3040,9 @@
               }
             },
             "review": {
+              "const": true
+            },
+            "held": {
               "const": true
             }
           },
@@ -3925,6 +4213,9 @@
               }
             },
             "review": {
+              "const": true
+            },
+            "held": {
               "const": true
             }
           },

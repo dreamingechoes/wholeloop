@@ -124,7 +124,7 @@ wl plan publish <initiative> [--create] [--json]
 Start, finish or commit the build of an approved spec
 
 ```text
-wl build start <slug> [--limit <n>] [--recheck-base] [--update] [--settings commit|use|leave]
+wl build start <slug> [--limit <n>] [--review-rounds <n>] [--recheck-base] [--update] [--settings commit|use|leave]
 wl build finish <slug>
 wl build commit <slug> --message "<subject>" [--why "<paragraph>"] [--by policy]
 wl build note <slug> "<cause>"
@@ -156,6 +156,7 @@ Review a pull request or branch, and record what it finds
 wl review run <slug|branch|pull request> [--angles <name,name>] [--client <id>] [--model <id>] [--json]
 wl review show <slug|branch|pull request|id> [--json]
 wl review angles [<name> [--default]] [--json]
+wl review accept <slug> --note "<why>" [--json]
 wl review start <target> [--json]
 wl review finding <id> --file <path> --line <n> --note "<finding>" [--json]
 wl review finish <id> [--post] [--json]
@@ -296,8 +297,8 @@ Declare the checks and set the preferences for this repository
 
 ```text
 wl config add-check <name> "<command>" [--replace] [--shared] [--json]
-wl config set <approvals|branch|verify|limit|research-budget|research-sources|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|build-easy-client|build-easy-model|build-hard-client|build-hard-model|escalate|run-review|review-client|review-model|review-angles|review-parallel|review-refute-client|review-refute-model|verify-research|worktrees|workspace|spec-template|prd-template|pr-template|attribution|terminal|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user | --shared] [--json]
-wl config set review.<angle>.<client|model> <value> [--user | --shared] [--json]
+wl config set <approvals|branch|verify|limit|research-budget|research-sources|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|build-easy-client|build-easy-model|build-hard-client|build-hard-model|escalate|run-review|review-client|review-model|review-angles|review-parallel|review-minimum|review-rounds|review-refute-client|review-refute-model|verify-research|worktrees|workspace|spec-template|prd-template|pr-template|attribution|terminal|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user | --shared] [--json]
+wl config set review.<angle>.<client|model|minimum> <value> [--user | --shared] [--json]
 wl config set client.<id> <path> [--json]
 wl config show [--all] [--json]
 wl config personal [--json]

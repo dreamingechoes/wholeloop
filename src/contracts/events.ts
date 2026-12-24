@@ -30,7 +30,15 @@ import {
   researchPlace,
   researchSources,
 } from './research.js'
-import { angleScore, hostFeedback, prObservation, reviewFinding } from './review.js'
+import {
+  acceptedReview,
+  angleScore,
+  gateRound,
+  hostFeedback,
+  prObservation,
+  reviewFinding,
+  reviewGate,
+} from './review.js'
 import { releaseLaunch, rollout } from './rollout.js'
 import { preparation } from './rules.js'
 import type { Shape } from './schema.js'
@@ -204,6 +212,8 @@ export const eventSchema = union(
     setup: optional(worktreeSetup),
     // What had to pass when the build began. The person's own settings leave no diff (#463).
     checks: optional(array(object({ name: string, command: string }))),
+    // What its review has to reach before the commit. Lowering a setting does not change it (#523).
+    gate: optional(reviewGate),
   }),
   // A check can leave a different tree, for example when it rewrites tracked output (#284).
   event('check.recorded', {
@@ -241,6 +251,10 @@ export const eventSchema = union(
   // from 1. When every finding has one and nothing changed, the same commit stands.
   event('build.answered', { finding: number, reason: string }),
   event('build.kept', { commit: string }),
+  // A complete review of a build with a minimum. The commit reads what it says from here (#523).
+  event('build.reviewed', { result: gateRound }),
+  event('review.extended', { rounds: number }),
+  event('review.accepted', { accepted: acceptedReview, heard: heard, replyAt: optional(string) }),
   event('notes.retired', { reason: string }),
   event('pr.observed', { observation: prObservation }),
   event('pr.followUp', { feedback: hostFeedback }),

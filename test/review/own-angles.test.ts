@@ -216,7 +216,7 @@ describe('an angle that cannot be used', () => {
     const { code, result } = await f.invoke(run)
     expect(code).toBe(3)
     expect(result.message).toBe(
-      `The angle in ${SHARED}/tests.md cannot be used: it has an unknown field, aprove. The fields are name, about, when, client, model.`,
+      `The angle in ${SHARED}/tests.md cannot be used: it has an unknown field, aprove. The fields are name, about, when, client, model, minimum.`,
     )
     expect(asked(f)).toEqual([])
     const doctor = await f.text(['doctor', '--all'])

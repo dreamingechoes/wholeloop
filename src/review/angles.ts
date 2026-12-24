@@ -14,6 +14,8 @@ export interface Angle {
   when?: string[]
   client?: string
   model?: string
+  /** The score that a build needs from it, when builds have a minimum. */
+  minimum?: number
 }
 
 const ABOUT: Record<string, string> = {
@@ -67,6 +69,9 @@ export const ANGLE_NAMES = Object.keys(BUILT_IN)
 export const DEFAULT_ANGLES = 'correctness,security,guidelines,tests'
 /** More questions than this cost more than another person reading the change. */
 export const MAX_ANGLES = 8
+/** The best score there is, so nobody can ask for more. */
+export const MAX_MINIMUM = 10
+export const DEFAULT_ROUNDS = 3
 
 /** One that comes with wl. */
 export const angleNamed = (name: string): Angle | null =>

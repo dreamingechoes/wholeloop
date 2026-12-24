@@ -23,7 +23,7 @@ import type { ReviewSession } from '../state/reviews.js'
 import { ANGLE_FOLDER } from './angle-files.js'
 import { readerPrompt, refuterPrompt } from './angle-prompt.js'
 import { type Angle, questionHash } from './angles.js'
-import { closeCheckout, openCheckout } from './pinned.js'
+import { closeCheckout, openCheckout, SINCE } from './pinned.js'
 import { changeReview, findReview } from './records.js'
 import { type AngleReview, answered, countedFindings, scoreOf, unanswered } from './score.js'
 
@@ -54,6 +54,9 @@ const ofAngle = (record: ReviewSession, name: string): AngleReview => {
   if (!found) throw new Error(`The review ${record.id} has no angle ${name}.`)
   return found
 }
+
+/** What an earlier round found, which stays in its place while a reader starts again. */
+const carriedOf = ({ findings }: AngleReview) => findings.filter(({ carried }) => carried)
 
 /** What an angle starts with, or goes on with when its question and its reviewer are still the same. */
 export function anglesFor(plan: AnglePlan, earlier: readonly AngleReview[] = []): AngleReview[] {
@@ -157,6 +160,7 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
         id,
         description: `${folder}/description.md`,
         diff: `${folder}/change.diff`,
+        since: `${folder}/${SINCE}`,
         rules: [
           ...rulesLines(
             rulesFor(
@@ -191,7 +195,11 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
           model: choice.model,
           prompt: refutes
             ? refuterPrompt(files, own, { again })
-            : readerPrompt(files, angle, { again, earlier: run.earlier?.(name) }),
+            : readerPrompt(files, angle, {
+                again,
+                earlier: run.earlier?.(name),
+                ...(own.look ? { correction: carriedOf(own) } : {}),
+              }),
           work: dir,
           root,
           store,
@@ -241,8 +249,10 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
           // Nobody knows which of them changed it, or what the others read after that.
           if (changed)
             for (const angle of record.angles ?? []) {
-              delete angle.read
-              angle.findings = []
+              if (angle.look !== 'answers' && angle.look !== 'kept') delete angle.read
+              angle.findings = carriedOf(angle)
+              if (angle.look !== 'kept')
+                for (const finding of angle.findings) delete finding.verdict
               angle.score = null
             }
         })
@@ -264,7 +274,8 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
             if (tries > TRIES) return
             // What was said before an answer was finished may be half of it.
             await change((record) => {
-              ofAngle(record, name).findings = []
+              const own = ofAngle(record, name)
+              own.findings = carriedOf(own)
             })
             await turn(name, false, tries > 1)
           }

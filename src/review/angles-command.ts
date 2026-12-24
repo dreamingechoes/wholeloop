@@ -24,10 +24,12 @@ import { readRunFile, takeRepositoryTask } from '../state/store.js'
 import { ANGLE_FOLDER } from './angle-files.js'
 import { allFindings, angleReport, choiceLines, nameOf, spentLine } from './angle-lines.js'
 import { reviewOutlook } from './forecast.js'
+import { heldGate, reviewHeld } from './held.js'
 import { intentOf } from './intent.js'
 import { pinTree } from './pinned.js'
 import { prepareReview } from './prepare.js'
 import { changeReview, findReview, keepReview } from './records.js'
+import { reviewBase } from './round.js'
 import { type AngleRun, anglesFor, runAngles } from './run-angles.js'
 import { type AngleReview, answered, LEVELS, resultOf, standing } from './score.js'
 import { lineInChange, lineInHunks, reviewTarget } from './target.js'
@@ -48,7 +50,7 @@ export type Prepared = Pick<ReviewSession, 'target' | 'url' | 'head' | 'base' | 
 /** The change of a build: its commit, or the tree that passed the checks before there is one. */
 export function buildUnderReview(io: Io, slug: string): Prepared {
   const { root, store, run, work } = loadRun(io, slug, RUN)
-  const base = run.setupCommits.at(-1) ?? run.base
+  const base = reviewBase(run)
   const spec = readRunFile(store, run.id, 'spec.md')
   if (!base || !spec)
     throw new CliError(`${slug} has no build to review.`, EXIT.refused, `wl build start ${slug}`)
@@ -84,7 +86,7 @@ export function withPaths(root: string, change: Prepared): Changed {
 }
 
 /** What a change does to the questions of the repository, or to the settings that choose them. */
-function editedAngles(
+export function editedAngles(
   root: string,
   { paths, base, head }: Pick<Changed, 'paths' | 'base' | 'head'>,
 ): string[] {
@@ -207,7 +209,19 @@ export async function runReview(args: string[], io: Io): Promise<number> {
     ...(values.client ? { client: values.client } : {}),
     ...(values.model ? { model: values.model } : {}),
   }
-  const change = withPaths(root, underReview(root, store, io, name))
+  const prepared = underReview(root, store, io, name)
+  if (heldGate(findRun(store, root, name))) {
+    if (names)
+      throw new CliError(
+        `The review of ${name} asks the angles that its build started with.`,
+        EXIT.refused,
+        `wl review run ${name}`,
+      )
+    return reviewHeld(io, name, prepared, {
+      ...{ given, json: values.json, records: readReviews(store, root) },
+    })
+  }
+  const change = withPaths(root, prepared)
   const plan = anglePlan(root, store, io.env, {
     given,
     change,

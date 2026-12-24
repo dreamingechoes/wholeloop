@@ -51,6 +51,8 @@ export interface Told {
   findings?: Partial<typeof FOUND & { because: string }>[]
   rounds?: Partial<typeof FOUND>[][]
   verdicts?: Record<string, string[]>
+  /** The same verdict for every finding, one for each time that it is asked. */
+  verdictRounds?: string[][]
   calls?: string[][]
   silent?: number
   hangs?: number
