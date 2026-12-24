@@ -609,6 +609,9 @@
         },
         "held": {
           "const": true
+        },
+        "waiting": {
+          "const": true
         }
       },
       "required": ["reason", "message", "next"],
@@ -630,6 +633,19 @@
           },
           "evidence": {
             "type": "string"
+          },
+          "angles": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
           },
           "at": {
             "type": "string"

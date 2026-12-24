@@ -371,6 +371,19 @@
         },
         "evidence": {
           "type": "string"
+        },
+        "angles": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
         }
       },
       "required": ["id", "point", "heard", "evidence"],

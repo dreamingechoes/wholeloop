@@ -38,15 +38,26 @@ export const policyGrant = object({
   comment: boolean,
   queue: optional(string),
   maintain: optional(array(maintenanceGrant)),
+  /** Whose review counts. Without it, only the person's. The angles are those that they saw. */
+  review: optional(
+    object({
+      by: literal('angles'),
+      minimum: number,
+      angles: array(object({ angle: string, minimum: number })),
+    }),
+  ),
 })
-export const policyDecision = object({
+const decisionFields = {
   id: string,
   point: policyPoint,
   heard: literal('policy'),
   evidence: string,
-})
+  /** The scores that stood in for a review by the person. */
+  angles: optional(array(nullable(number))),
+}
+export const policyDecision = object(decisionFields)
 export const policyRecordFields = {
-  ...policyDecision.properties,
+  ...decisionFields,
   at: string,
   replaced: optional(string),
 }

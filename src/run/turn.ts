@@ -13,6 +13,7 @@ import { SKILLS, skillReadDirs, skillTraceRoots } from '../install/skills.js'
 import { type Difficulty, difficultyText } from '../plan/difficulty.js'
 import { parseSpec } from '../plan/spec.js'
 import { linkedSpec, specPath } from '../plan/workspace.js'
+import { angleReview } from '../policy/angle-review.js'
 import { approvalRestriction, ask, type Policy } from '../policy/policy.js'
 import { feedbackBrief } from '../pr/status.js'
 import { heldGate } from '../review/held.js'
@@ -187,8 +188,9 @@ export async function takeTurn(
     policy.points.includes('result') &&
     !approvalRestriction(root, io.env, 'result') &&
     !approvalRestriction(work, io.env, 'result') &&
-    run.review &&
-    !run.review.findings.length
+    (run.review
+      ? !run.review.findings.length
+      : held === 'passed' && tree && 'evidence' in angleReview(context, policy, tree, io.env))
   const instruction = review
     ? review.prompt
     : step === 'plan'
@@ -214,12 +216,17 @@ export async function takeTurn(
           CHECKOUT,
           `Read the approved spec at ${relative(work, spec)} in the current checkout.`,
           'Complete this build only. Stop after the checked commit or if the person is needed.',
+          // The client refuses any other edit and ends the turn, which a small one does not deserve.
+          ...(policy.paths.includes('.')
+            ? []
+            : [
+                `You can only edit ${policy.paths.join(', ')}. When the work seems to need another file, leave it as it is and name it in your last message.`,
+              ]),
           ...(gate
             ? heldPrompt(
                 run.slug,
                 held,
                 correcting && feedback ? relative(work, feedback) : undefined,
-                policy.paths,
               )
             : []),
           // The client allows only wl calls here; the skill's advice to run criteria by hand is for a person's session.

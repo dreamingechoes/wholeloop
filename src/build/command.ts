@@ -918,7 +918,10 @@ async function commit(args: string[], io: Io): Promise<number> {
   if (grant && leavesSettingsUncommitted(run))
     ask('A build using uncommitted settings needs the person to record the commit.')
   if (grant) checkedDiff(context, io, grant, tree)
-  const policy = grant && delegated ? proof(grant, 'result', reviewedTree(run, tree)) : undefined
+  const policy =
+    grant && delegated
+      ? proof(grant, 'result', reviewedTree(context, tree, grant, io.env))
+      : undefined
   const audit = { ...(policy ? { policy } : {}), ...(heard ? { heard } : {}) }
   // A merge of the base is committed even when its tree is unchanged: the second parent is what
   // makes the pull request mergeable again (#247).

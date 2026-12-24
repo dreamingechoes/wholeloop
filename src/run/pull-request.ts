@@ -124,6 +124,27 @@ export function pullRequestStop(
   return null
 }
 
+/** A host starts its checks a moment after a push. Until then, none does not mean that there is none. */
+const SETTLES_MS = 60_000
+
+/**
+ * What a draft that nobody read still waits for on its host, or null when nothing keeps it (#524). A
+ * person who reviewed it could see the checks themselves, so only a review by angles waits.
+ */
+export function hostWait(run: RunState, events: readonly RunEvent[], now: number): string | null {
+  const { pr, prObservation: seen } = run
+  if (!pr || pr.head !== run.commit || seen?.head !== run.commit)
+    return 'The draft waits for its host to show the last commit.'
+  const checks = countingChecks(seen.checks)
+  const open = checks.filter(({ bucket }) => !['pass', 'skipping'].includes(bucket))
+  if (open.length)
+    return `The draft waits for ${open.length === 1 ? 'a check' : `${open.length} checks`} of its host: ${open.map(({ name }) => name).join(', ')}.`
+  const pushed = events.filter(({ type }) => type === 'pr.opened' || type === 'pr.updated').at(-1)
+  return !checks.length && pushed && now - Date.parse(pushed.at) < SETTLES_MS
+    ? 'The draft waits for its host to start the checks.'
+    : null
+}
+
 /** Comments that only the person can answer, told once and after any work that does not need them. */
 export function waitingStop(run: RunState): Stop | null {
   const waiting = waitingComments(run)

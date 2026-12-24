@@ -156,6 +156,19 @@
                 "evidence": {
                   "type": "string"
                 },
+                "angles": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
                 "at": {
                   "type": "string"
                 },
@@ -195,6 +208,9 @@
                 "const": true
               },
               "held": {
+                "const": true
+              },
+              "waiting": {
                 "const": true
               }
             },

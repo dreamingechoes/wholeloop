@@ -132,7 +132,7 @@ export function integrateRun(io: Io, slug: string, expected: Policy) {
     status.checks.some((check) => check.required && !['pass', 'skipping'].includes(check.bucket))
   )
     return ask('The current required CI or review feedback needs attention before integration.')
-  const evidence = reviewedTree(run, run.committedTree)
+  const review = reviewedTree(context, run.committedTree, grant, io.env)
   checkedDiff(context, io, grant, run.committedTree)
   if (activePolicy(store, root).id !== grant.id)
     return ask('The policy changed before integration.')
@@ -145,7 +145,10 @@ export function integrateRun(io: Io, slug: string, expected: Policy) {
     type: 'policy.integrated',
     branch: base.branch,
     commit: head,
-    policy: proof(grant, 'integrate', `${evidence} Integrated ${head} into ${base.branch}.`),
+    policy: proof(grant, 'integrate', {
+      ...review,
+      evidence: `${review.evidence} Integrated ${head} into ${base.branch}.`,
+    }),
   })
 }
 

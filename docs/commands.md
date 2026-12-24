@@ -242,7 +242,7 @@ wl clean [--old-folders] [--json]
 Grant, inspect or revoke a repository policy
 
 ```text
-wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--comment] [--maintain <routine>=<n>,...] [--json]
+wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--comment] [--maintain <routine>=<n>,...] [--json]
 wl policy show|revoke [--json]
 wl policy extend [--expires <days>] [--json]
 wl policy report [--since <date>] [--json]

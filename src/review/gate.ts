@@ -162,3 +162,7 @@ export const stopText = ({ stopped, rounds, reviews }: ReviewGate) => {
     ? `The last round of its review closed no finding, and ${left}.`
     : `The review used its ${roundsText(rounds)}, and ${left}.`
 }
+
+/** The scores that a policy counted, always said as what they are and never as a person's review. */
+export const scoresText = (angles: readonly (number | null)[]) =>
+  `review by angles ${angles.map((score) => score ?? '–').join(', ') || 'with nothing to look at'}`

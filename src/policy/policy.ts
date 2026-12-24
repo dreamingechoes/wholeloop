@@ -341,7 +341,9 @@ export function policyReach(policy: Policy, root: string, env: NodeJS.ProcessEnv
       return {
         point,
         delegated: true,
-        detail: 'Requires passing checks and a clear wl policy review.',
+        detail: policy.review
+          ? 'Requires passing checks and a review by angles at its minimum, or your clear wl policy review.'
+          : 'Requires passing checks and a clear wl policy review.',
       }
     if (point === 'spec')
       return {
@@ -355,6 +357,8 @@ export function policyReach(policy: Policy, root: string, env: NodeJS.ProcessEnv
       detail: 'Requires reviewed ready work on the granted integration branch.',
     }
   })
+  // With the angles, nothing waits for the person at a point that the grant delegates.
+  const review = policy.review ? [] : ['your wl policy review']
   const dependencies = []
   if (!policy.points.includes('spec') || pointRestriction(approval, 'spec'))
     dependencies.push('your spec approval')
@@ -371,11 +375,9 @@ export function policyReach(policy: Policy, root: string, env: NodeJS.ProcessEnv
     policy.points.includes('result') &&
     !pointRestriction(approval, 'result')
   )
-    dependencies.push('your wl policy review')
+    dependencies.push(...review)
   if (endpoint >= 3)
-    dependencies.push(
-      policy.points.includes('ready') ? 'your wl policy review' : 'your ready decision',
-    )
+    dependencies.push(...(policy.points.includes('ready') ? review : ['your ready decision']))
   if (endpoint === 4 && !policy.points.includes('integrate'))
     dependencies.push('your integration decision')
   return {
