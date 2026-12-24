@@ -10,9 +10,8 @@ import type { NewEvent, RunEvent } from '../../src/state/events.js'
 import { appendEvent, newRunId, setEventSession } from '../../src/state/store.js'
 import { memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
+import { agent, at, lines, person, T0 } from './session-lines.js'
 
-const T0 = Date.parse('2026-12-08T10:00:00Z')
-const at = (seconds: number) => new Date(T0 + seconds * 1000).toISOString()
 const SESSION = 'feed0001-session'
 
 it('explains a recorded client without an adapter in cost and status', async () => {
@@ -44,30 +43,6 @@ it('explains a recorded client without an adapter in cost and status', async () 
   })
 })
 
-const usage = (output: number) => ({
-  input_tokens: 2,
-  output_tokens: output,
-  cache_creation_input_tokens: 1000,
-  cache_read_input_tokens: 20000,
-})
-const person = (seconds: number, content: unknown) => ({
-  type: 'user',
-  timestamp: at(seconds),
-  message: { role: 'user', content },
-})
-const agent = (seconds: number, id: string, output: number, tools = 0) => ({
-  type: 'assistant',
-  timestamp: at(seconds),
-  message: {
-    id,
-    role: 'assistant',
-    content: tools
-      ? Array.from({ length: tools }, (_, n) => ({ type: 'tool_use', id: `${id}-${n}` }))
-      : [{ type: 'text', text: 'Done.' }],
-    usage: usage(output),
-  },
-})
-
 /** A plan and a build in one session, a response split over two entries, and one subagent. */
 const MAIN = [
   person(0, '<command-message>wl-plan</command-message>\n<command-name>/wl-plan</command-name>'),
@@ -95,8 +70,6 @@ const EVENTS: [number, NewEvent][] = [
   [95, { type: 'build.committed', commit: 'c0ffee' }],
   [100, { type: 'pr.opened', url: 'https://example.com/pr/7', number: 7 }],
 ]
-
-const lines = (entries: unknown[]) => `${entries.map((e) => JSON.stringify(e)).join('\n')}\n`
 
 /** A clean-up turn after the build, then the release, as a person runs it. */
 const RELEASE_ENTRIES = [

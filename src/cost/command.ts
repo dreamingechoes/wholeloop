@@ -20,12 +20,14 @@ import { listRuns } from '../state/runs.js'
 import { readRun } from '../state/store.js'
 import { difficultyLines, difficultyRows, ENOUGH, sessionBuilds } from './difficulty.js'
 import { modelCosts, modelLine } from './models.js'
+import { costRows } from './rows.js'
 import {
   addTokens,
   type Measure,
   measure,
   noTokens,
   runSteps,
+  type Span,
   type Step,
   type Subagents,
   stepWindows,
@@ -50,13 +52,13 @@ interface Located {
  * The session entries for one step. Events name their session since #129; for older steps the
  * adapters look for the client's sessions in the same repository around the step's events.
  */
-function locate(step: Step, root: string, context: AdapterContext): Located {
-  if (step.sessions.length) {
+function locate(span: Span, root: string, context: AdapterContext): Located {
+  if (span.sessions.length) {
     const entries: SessionEntry[] = []
     const missing: string[] = []
-    for (const session of step.sessions) {
+    for (const session of span.sessions) {
       const reason = missingSessionAdapter(session)
-      if (reason) return { source: 'recorded', sessions: step.sessions, entries: null, reason }
+      if (reason) return { source: 'recorded', sessions: span.sessions, entries: null, reason }
       const read = ADAPTERS[session.client]?.readSession?.(session.id, context) ?? null
       if (read) entries.push(...read)
       else missing.push(session.id)
@@ -64,20 +66,20 @@ function locate(step: Step, root: string, context: AdapterContext): Located {
     if (entries.length)
       return {
         source: 'recorded',
-        sessions: step.sessions,
+        sessions: span.sessions,
         entries: entries.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
         reason: null,
       }
     return {
       source: 'recorded',
-      sessions: step.sessions,
+      sessions: span.sessions,
       entries: null,
       reason: `the session it was recorded in, ${missing.join(', ')}, has no readable file`,
     }
   }
   for (const adapter of Object.values(ADAPTERS)) {
     const [id] =
-      adapter.findSessions?.(root, new Date(step.first), new Date(step.last), context) ?? []
+      adapter.findSessions?.(root, new Date(span.first), new Date(span.last), context) ?? []
     const entries = id ? (adapter.readSession?.(id, context) ?? null) : null
     if (id && entries)
       return { source: 'found', sessions: [{ client: adapter.id, id }], entries, reason: null }
@@ -148,7 +150,7 @@ function otherSpans(entries: readonly SessionEntry[], events: readonly OtherEven
 /** Leave intervening turns to their owner. A shared turn splits at the events within it. */
 function excludedTurns(
   entries: readonly SessionEntry[],
-  step: Step,
+  step: Span,
   others: ReturnType<typeof otherSpans>,
   window: Window,
 ): Window[] {
@@ -181,6 +183,19 @@ function excludedTurns(
   })
 }
 
+/** Rounds the parts of a span so that together they are the span rounded once. */
+function wholeSeconds() {
+  let current: Span | undefined
+  let rest = 0
+  return (span: Span, exact: number) => {
+    if (span !== current) rest = 0
+    current = span
+    const whole = Math.round(exact + rest)
+    rest += exact - whole
+    return whole
+  }
+}
+
 export function costSteps(
   steps: readonly Step[],
   located: readonly Located[],
@@ -208,6 +223,8 @@ export function costSteps(
     between.turns += gap.messages
     between.outputTokens += gap.tokens.output
   })
+  const seconds = wholeSeconds()
+  const activeSeconds = wholeSeconds()
   const costs = steps.map((step, index) => {
     const found = located[index] as Located
     const window = windows[index]
@@ -216,7 +233,7 @@ export function costSteps(
         ? measure(
             found.entries,
             window,
-            excludedTurns(found.entries, step, occupied[index] ?? [], window),
+            excludedTurns(found.entries, step.span, occupied[index] ?? [], window.whole ?? window),
           )
         : null
     return {
@@ -226,9 +243,11 @@ export function costSteps(
       to: step.last,
       source: found.source,
       sessions: found.sessions,
-      seconds:
-        measured?.seconds ?? Math.round((Date.parse(step.last) - Date.parse(step.first)) / 1000),
-      activeSeconds: measured?.activeSeconds ?? null,
+      seconds: seconds(
+        step.span,
+        measured?.seconds ?? (Date.parse(step.until ?? step.last) - Date.parse(step.first)) / 1000,
+      ),
+      activeSeconds: measured && activeSeconds(step.span, measured.activeSeconds),
       ...(window?.sharedTurn ? { sharedTurn: true as const } : {}),
       messages: measured?.messages ?? null,
       toolCalls: measured?.toolCalls ?? null,
@@ -346,7 +365,7 @@ export function formatCost(
     ...costs.flatMap((cost) =>
       cost.reason
         ? [
-            `${stepName(cost)}: unknown, ${cost.reason}. Its time is from its first to its last event.`,
+            `${stepName(cost)}: ${cost.tokens ? 'partly ' : ''}unknown, ${cost.reason}. ${cost.tokens ? 'That part of its time' : 'Its time'} is from its first to its last event.`,
           ]
         : [],
     ),
@@ -391,9 +410,11 @@ export function costReport(run: RunState, context: AdapterContext, all: Map<stri
         ),
   )
   const models = modelCosts(run.headless?.turns ?? [], run.research?.checkCosts)
+  // Reading a session can take longer than everything else, and the parts of a span share theirs.
+  const spans = new Map(steps.map(({ span }) => [span, locate(span, run.repo, context)]))
   const { costs, between } = costSteps(
     steps,
-    steps.map((step) => locate(step, run.repo, context)),
+    steps.map(({ span }) => spans.get(span) as Located),
     others,
   )
   return {
@@ -423,7 +444,7 @@ export function spentSoFar(
   const runs = listRuns(store, { repo: run.repo })
   const steps = new Map(runs.map((other) => [other.id, runSteps(readRun(store, other.id))]))
   steps.set(run.id, runSteps([...readRun(store, run.id), pending]))
-  const step = costReport(run, context, steps).steps.at(-1)
+  const step = costRows(costReport(run, context, steps).steps).at(-1)
   return {
     spent: step?.tokens?.output ?? null,
     reason: step?.tokens ? null : (step?.reason ?? null),
@@ -440,7 +461,11 @@ function costPayload<T extends { subagents?: Subagents }>({ subagents, ...cost }
 }
 
 function reportPayload(report: ReturnType<typeof costReport>) {
-  return { ...report, steps: report.steps.map(costPayload), total: costPayload(report.total) }
+  return {
+    ...report,
+    steps: costRows(report.steps).map(costPayload),
+    total: costPayload(report.total),
+  }
 }
 
 export const costCommand: Command = {
@@ -480,7 +505,7 @@ export const costCommand: Command = {
         io.out(
           formatCost(
             report.slug,
-            report.steps,
+            costRows(report.steps),
             report.between,
             report.dropped,
             report.models,

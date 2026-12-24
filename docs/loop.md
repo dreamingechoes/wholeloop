@@ -248,12 +248,13 @@ for the current session, or for the only client installed when you run them from
    dropped run owns. Review a leftover without a recorded owner before removing it.
 
    `wl cost <slug>` shows what each step of a run cost: plan, each approved revision, build,
-   each follow-up, release, learn and drop, with the time, the person's messages,
+   each follow-up, release, rollout, learn and drop, with the time, the person's messages,
    the tool calls and the tokens, read from the client's own session files. Each event `wl`
    records names the client session it ran in; for runs recorded before that, the session is
    found by repository and time, and the report says so. A step whose session cannot be read
-   shows its time from the record and the rest as unknown, with the reason. The `Steps` row adds
-   up the steps. When subagents contribute, a line shows their thread count and share of the
+   shows its time from the record and the rest as unknown, with the reason. A rollout and its
+   checkpoints can alternate for days, and each has one row that adds up its parts. A reading of a
+   metric counts in the step that asked for it. The `Steps` row adds up the steps. When subagents contribute, a line shows their thread count and share of the
    totals, and JSON includes the breakdown per step and in the total. Another line counts
    the turns that fall between steps in no row, such as cleaning
    up branches after a release. Shared turns split at recorded events, and intervening turns
