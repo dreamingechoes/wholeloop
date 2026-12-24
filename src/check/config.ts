@@ -8,7 +8,13 @@ import type { Kind } from '../angles/files.js'
 import { didYouMean } from '../cli/suggest.js'
 import { outputTokens } from '../cost/budget.js'
 import { MAX_RESEARCH_ANGLES } from '../discover/angles.js'
-import { DEFAULT_PRIORITIES, parseOrder, QUEUE_ORDER } from '../factory/order.js'
+import {
+  DEFAULT_PRIORITIES,
+  INCOMPLETE,
+  type Incomplete,
+  parseOrder,
+  QUEUE_ORDER,
+} from '../factory/order.js'
 import { DEFAULT_PLAN_ANGLES, DEFAULT_PLAN_ROUNDS, PLAN_ANGLE_NAMES } from '../plan/angles.js'
 import { checkpointDays } from '../plan/checkpoint-days.js'
 import { DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
@@ -332,6 +338,7 @@ export const RUN_SETTINGS: readonly string[] = [
   'attribution',
   'queue-order',
   'queue-priorities',
+  'queue-incomplete',
   'terminal',
 ]
 
@@ -579,6 +586,14 @@ export const SETTINGS = {
           }
     },
   },
+  'queue-incomplete': {
+    default: 'ask' as Incomplete,
+    help: `what happens with a queued task without acceptance criteria: ${INCOMPLETE.join(', ')}; propose lets wl suggest them`,
+    parse: (value: string): Parsed =>
+      INCOMPLETE.some((known) => known === value)
+        ? { value }
+        : { problem: `queue-incomplete must be one of ${INCOMPLETE.join(', ')}.` },
+  },
   terminal: {
     default: 'rich',
     help: 'rich or plain: whether your own terminal shows colour, progress and lines of its width',
@@ -685,7 +700,7 @@ export const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[]
 
 /** The settings under the moment when each one matters, for wl config show --all (#487). */
 export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKey[] }[] = [
-  { title: 'Queue', keys: ['queue-order', 'queue-priorities'] },
+  { title: 'Queue', keys: ['queue-order', 'queue-priorities', 'queue-incomplete'] },
   {
     title: 'Plan',
     keys: [

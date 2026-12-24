@@ -20,8 +20,9 @@ import { tell } from '../log/story.js'
 import { startPlan } from '../plan/command.js'
 import { sliceRuns, waitingFor } from '../plan/initiative.js'
 import { isWorkType } from '../plan/naming.js'
+import { answerTo, proposalStop, refusedStop } from '../plan/proposal.js'
 import { reviewedLines } from '../plan/review-lines.js'
-import { standingOf } from '../plan/standing.js'
+import { proposedText, standingOf } from '../plan/standing.js'
 import { angleReview } from '../policy/angle-review.js'
 import { decidesAlone, decisionLine } from '../policy/decision.js'
 import {
@@ -35,6 +36,7 @@ import {
   policySummary,
   usageFor,
 } from '../policy/policy.js'
+import { proposalNow } from '../policy/proposal.js'
 import { prCommand } from '../pr/command.js'
 import { feedbackFor, forCurrentHead, readPrStatus, strangersNote } from '../pr/status.js'
 import { choicesFor as gateChoices, stopText } from '../review/gate.js'
@@ -101,7 +103,7 @@ import {
   reviewSummaryOf,
 } from './review.js'
 import { specStop } from './spec-review.js'
-import { takeTurn } from './turn.js'
+import { type Reply, takeTurn } from './turn.js'
 import { turnLine } from './turn-line.js'
 import { openPlanWorktree, removePlanWorktree } from './workspace.js'
 
@@ -233,6 +235,18 @@ function nextStep(
     const standing = reply ? null : standingOf(context)
     if (standing === 'review') return 'review'
     if (standing === 'correct') return 'plan'
+    const written = reply || !run.criteria || standing === 'stopped' ? null : proposedText(context)
+    const proposed = written && proposalNow(context, grant, written, env)
+    // What the review asks is in the text by now, next to the criteria that it is about.
+    if (
+      proposed &&
+      (proposed.problem ||
+        standing === 'question' ||
+        (proposed.questions.length && !decidesAlone(grant, context, env)))
+    ) {
+      const { message, next, proposal } = proposalStop(run, proposed)
+      return { ...needsPerson(run.slug, 'plan', message, next), proposal }
+    }
     if (standing === 'question') {
       const { message } = specStop(run, standing)
       return needsPerson(run.slug, 'plan', message)
@@ -626,7 +640,8 @@ async function control(
     let conversationStep: RunStep | undefined = last?.review ? 'review' : last?.step
     let correction: Correction | undefined
     let correctedStep: typeof conversationStep
-    let reply: { id: string; text: string; question: boolean } | undefined
+    let approving = false
+    let reply: Reply | undefined
     if (readyReply && run.committedTree) {
       record({
         type: 'policy.reviewed',
@@ -638,6 +653,7 @@ async function control(
       session = undefined
     }
     if (options.reply && session && !readyReply) {
+      const said = priorStop?.proposal && answerTo(options.reply, priorStop.proposal === 'question')
       const shown = events
         .slice()
         .reverse()
@@ -652,6 +668,7 @@ async function control(
         id: newRunId('reply'),
         text: options.reply,
         question: Boolean(priorStop && isQuestion(priorStop)),
+        ...(said && said !== 'refused' ? { proposal: said } : {}),
       }
       record({
         type: 'headless.replied',
@@ -660,6 +677,10 @@ async function control(
         conversation: session,
         ...(fingerprint ? { fingerprint } : {}),
       })
+      if (said === 'refused') {
+        const { message, next, proposal } = refusedStop(run)
+        return finish({ ...needsPerson(slug, 'plan', message, next), proposal })
+      }
     }
     const clock = io.clock ?? systemClock
     let hostUntil: number | undefined
@@ -913,7 +934,7 @@ async function control(
           if (spent) return halt(spent)
         }
         const decisionRefusal =
-          /(?:requires the person's approval at (?:spec|result)|policy does not cover (?:spec|result)|no verified reply for the current|(?:spec|tracker item) still has open questions|spec does not preserve the tracker item|spec did not start from a tracker item|checked tree needs a recorded review|to the person that nobody asked for|said that this is not met|and say if (?:it|each one) is met)/.test(
+          /(?:requires the person's approval at (?:spec|result)|policy does not cover (?:spec|result)|no verified reply for the current|(?:spec|tracker item) still has open questions|spec does not preserve the tracker item|spec did not start from a tracker item|checked tree needs a recorded review|to the person that nobody asked for|wl proposed the acceptance criteria|criteria that wl propose|This plan started with|said that this is not met|and say if (?:it|each one) is met)/.test(
             result.refusal.message,
           )
         // The plan left a question or a check to a person who will not come, and can still settle it.
@@ -1072,6 +1093,11 @@ async function control(
           options.person,
           reviewing && !gated,
         )
+        // Their words settled the criteria, and the policy still has to approve the spec.
+        if (observed === 'plan' && step === 'plan' && answered?.proposal && !approving) {
+          approving = true
+          continue
+        }
         // It cannot correct the review under this spec, and the plan can.
         if (observed === 'plan' && step === 'build') continue
         // The checks passed, so the build ended where its review starts.

@@ -129,6 +129,35 @@
             "questions": {
               "const": "model"
             },
+            "criteria": {
+              "type": "object",
+              "properties": {
+                "by": {
+                  "const": "proposed"
+                },
+                "minimum": {
+                  "type": "number"
+                },
+                "angles": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "angle": {
+                        "type": "string"
+                      },
+                      "minimum": {
+                        "type": "number"
+                      }
+                    },
+                    "required": ["angle", "minimum"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["by", "minimum", "angles"],
+              "additionalProperties": false
+            },
             "review": {
               "type": "object",
               "properties": {

@@ -6,6 +6,7 @@ import type { Value } from '../contracts/schema.js'
 import { writtenType } from '../maintenance/items.js'
 import { sliceRuns, waitingFor } from '../plan/initiative.js'
 import { isWorkType } from '../plan/naming.js'
+import { writtenCriteria } from '../plan/tracker-criteria.js'
 import type { Policy } from '../policy/policy.js'
 import { andList, oneLine } from '../shared/text.js'
 import type { RunState } from '../state/project.js'
@@ -15,6 +16,8 @@ import { claimOf, type HostReading, isFor, requestState } from './claims.js'
 import {
   circles,
   freedBy,
+  INCOMPLETE,
+  type Incomplete,
   type Place,
   parseOrder,
   priorityOf,
@@ -32,6 +35,8 @@ export interface Chosen {
   why: string
   /** The kind of work that the queue names, when the text of the item does not. */
   type?: string
+  /** It has no acceptance criteria, and its plan proposes them. */
+  proposes?: boolean
   earlier?: RunState
   /** The runs it waited for that only the code host knows as merged. */
   merged: string[]
@@ -49,9 +54,9 @@ interface Blocker {
   run?: RunState
 }
 
-export function queueRules(root: string, store: string): QueueRules {
+export function queueRules(root: string, store: string): QueueRules & { incomplete: Incomplete } {
   const layers = [readConfig(root), readUserConfig(store)]
-  const value = (key: 'queue-order' | 'queue-priorities') =>
+  const value = (key: 'queue-order' | 'queue-priorities' | 'queue-incomplete') =>
     String(
       layers.map((layer) => settingIn(layer, key)).find((found) => found !== undefined) ??
         SETTINGS[key].default,
@@ -59,6 +64,7 @@ export function queueRules(root: string, store: string): QueueRules {
   return {
     order: parseOrder(value('queue-order')) ?? ['source'],
     priorities: value('queue-priorities').split(','),
+    incomplete: INCOMPLETE.find((known) => known === value('queue-incomplete')) ?? 'ask',
   }
 }
 
@@ -76,6 +82,15 @@ function kindProblem({ body, type }: Queued, { kinds }: Policy): string | undefi
   if (!kind) return kinds.length === 1 ? undefined : `names no kind of work, and ${covered}`
   if (!isWorkType(kind)) return `of kind ${kind}, which is not a kind of work, and ${covered}`
   return kinds.includes(kind) ? undefined : `of kind ${kind}, and ${covered}`
+}
+
+function incompleteProblem(body: string, incomplete: Incomplete, earlier?: RunState) {
+  if (incomplete === 'skip') return 'has no acceptance criteria'
+  // Without this, a refused proposal would come back in the next pass, and cost the same again.
+  const refused = earlier?.phase === 'dropped' && earlier.criteria && !earlier.specHash
+  return incomplete === 'propose' && refused && earlier.tracker?.body === body
+    ? `has no acceptance criteria, and ${earlier.slug} was dropped with those that wl proposed`
+    : undefined
 }
 
 export function chooseItems({
@@ -177,6 +192,7 @@ export function chooseItems({
         notes.push(
           `Item ${id}: queue-priorities does not have its priority ${item.priority}, so it goes after the others.`,
         )
+    const lacking = !writtenCriteria(body).length
     const pending = blockers.get(id) ?? []
     const circle = round.get(id)
     const reason =
@@ -189,7 +205,8 @@ export function chooseItems({
             : `waits in a circle: ${circle.join(', ')}`
           : pending.length
             ? `waits for ${andList([...new Set(pending.map(({ words }) => words))])}`
-            : undefined)
+            : undefined) ??
+      (lacking ? incompleteProblem(body, rules.incomplete, earlier) : undefined)
     if (reason) {
       choice.left.push({ id, title, reason })
       continue
@@ -202,6 +219,7 @@ export function chooseItems({
         ...(done.length ? [`what it waited for is done: ${done.join(', ')}`] : []),
       ].join(', '),
       ...(type ? { type } : {}),
+      ...(lacking && rules.incomplete === 'propose' ? { proposes: true } : {}),
       ...(earlier ? { earlier } : {}),
       merged: runs
         .filter((run) => !run.merge && reading.said.get(run.id) === 'merged')

@@ -51,6 +51,7 @@ import {
   writeRunFile,
 } from '../state/store.js'
 import { approvalHash } from './approval.js'
+import { PROPOSED_NOTE } from './proposal.js'
 import {
   asksOf,
   carriedInto,
@@ -86,6 +87,7 @@ function askedText({ store, run }: PlanContext, events: readonly RunEvent[]): st
     `Idea: ${idea ?? 'not recorded'}`,
     `Type: ${run.workType}`,
     ...part('The item it starts from', readRunFile(store, run.id, 'issue.md')),
+    ...part('What the item leaves open', run.criteria && PROPOSED_NOTE),
     ...(from ?? []).flatMap(([name, id]) =>
       part(
         name === 'brief.md' ? 'The research it starts from' : 'The problem it solves',

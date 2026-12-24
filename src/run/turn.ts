@@ -11,12 +11,14 @@ import { measure } from '../cost/steps.js'
 import type { ClientAdapter } from '../install/adapter.js'
 import { SKILLS, skillReadDirs, skillTraceRoots } from '../install/skills.js'
 import { type Difficulty, difficultyText } from '../plan/difficulty.js'
+import { PROPOSE, proposalReply } from '../plan/proposal.js'
 import { parseSpec } from '../plan/spec.js'
-import { standingOf } from '../plan/standing.js'
+import { proposedText, standingOf } from '../plan/standing.js'
 import { linkedSpec, specPath, workFolder } from '../plan/workspace.js'
 import { angleReview } from '../policy/angle-review.js'
 import { decidesAlone } from '../policy/decision.js'
 import { approvalRestriction, ask, type Policy } from '../policy/policy.js'
+import { proposalNow } from '../policy/proposal.js'
 import { feedbackBrief } from '../pr/status.js'
 import { openSummary, SUMMARY, summaryPath, summaryPrompt } from '../pr/summary.js'
 import { heldGate } from '../review/held.js'
@@ -54,13 +56,21 @@ import { answeredPrompt, SETTLE, specBrief, specPrompt } from './spec-review.js'
 import { turnEntries, usedTokens } from './turn-usage.js'
 import { projectWorkFiles } from './work-files.js'
 
+/** An answer to a question may change the spec. An approval may not. */
+export interface Reply {
+  text: string
+  id: string
+  question: boolean
+  /** What it does with the criteria that the spec proposed (#546). */
+  proposal?: 'accepted' | 'changes'
+}
+
 interface TurnRequest {
   adapter: ClientAdapter
   /** The client's own default without one. */
   model?: string | null
   session?: ClientSession
-  /** An answer to a question may change the spec. An approval may not. */
-  reply?: { text: string; id: string; question: boolean }
+  reply?: Reply
   seconds: number
   /** What the turn may spend. It counts as spent when the turn cannot be measured. */
   reserved: { tokens: number; seconds: number }
@@ -97,6 +107,8 @@ export function planPrompt(
   passed = false,
   /** The person granted that nobody has to answer (#559). */
   alone = false,
+  /** The task has no criteria, and the plan proposes them (#546). */
+  proposes = false,
 ) {
   const spec = linkedSpec('.', slug)
   return [
@@ -105,7 +117,7 @@ export function planPrompt(
     `The plan already exists. Write only ${spec}. Run wl plan check ${slug}.`,
     'Only wl commands run in this step, so do not try the command of a criterion. wl check runs it once the change is built.',
     tracker
-      ? `Read ${join(dirname(spec), 'issue.md')}. ${alone ? `If it has an Open questions section, write them under the spec's Open questions, ask the person and end the turn. Ask nothing else, because nobody will answer. ${SETTLE}` : "If it has open questions or says that something is not decided, write that under the spec's Open questions, ask the person and end the turn. Otherwise ask only what blocks the plan, and put the reading you chose under Assumptions."} Keep its acceptance criteria verbatim and use the recorded type and slug${issue ? ` and issue number ${issue}` : ''}.`
+      ? `Read ${join(dirname(spec), 'issue.md')}. ${alone ? `If it has an Open questions section, write them under the spec's Open questions, ask the person and end the turn. Ask nothing else, because nobody will answer. ${SETTLE}` : "If it has open questions or says that something is not decided, write that under the spec's Open questions, ask the person and end the turn. Otherwise ask only what blocks the plan, and put the reading you chose under Assumptions."} ${proposes ? `${PROPOSE} Use` : 'Keep its acceptance criteria verbatim and use'} the recorded type and slug${issue ? ` and issue number ${issue}` : ''}.`
       : `Idea: ${idea}`,
     ...(template
       ? [
@@ -214,6 +226,12 @@ export async function takeTurn(
     (run.review
       ? !run.review.findings.length
       : held === 'passed' && tree && 'evidence' in angleReview(context, policy, tree, io.env))
+  const written = step === 'plan' && !review ? proposedText(context) : null
+  const proposed = run.criteria
+    ? written
+      ? proposalNow(context, policy, written, io.env)
+      : { problem: 'Nothing is proposed yet.' }
+    : null
   const instruction = review
     ? review.prompt
     : step === 'plan'
@@ -225,6 +243,7 @@ export async function takeTurn(
             Boolean(
               policy.points.includes('spec') &&
                 run.tracker &&
+                !proposed?.problem &&
                 !approvalRestriction(root, io.env, 'spec') &&
                 !approvalRestriction(work, io.env, 'spec'),
             ),
@@ -242,6 +261,7 @@ export async function takeTurn(
               : [],
             standing === 'passed',
             decidesAlone(policy, context, io.env),
+            Boolean(run.criteria),
           ),
           ...(sentBack && feedback ? [replanPrompt(relative(work, feedback))] : []),
         ].join('\n')
@@ -296,7 +316,7 @@ export async function takeTurn(
         ].join('\n')
   const writes = review
     ? []
-    : step === 'plan' && (!reply || reply.question)
+    : step === 'plan' && (!reply || (reply.question && reply.proposal !== 'accepted'))
       ? [spec]
       : step === 'build'
         ? policy.paths
@@ -315,7 +335,8 @@ export async function takeTurn(
   const invocation = adapter.headless.start({
     prompt: [
       reply?.text ?? instruction,
-      ...(reply?.question && specGate?.gate
+      ...(reply?.proposal ? [proposalReply(reply.proposal, run.slug, relative(work, spec))] : []),
+      ...(reply?.question && !reply.proposal && specGate?.gate
         ? [answeredPrompt(run.slug, relative(work, spec))]
         : []),
       ...(reply && correcting && feedback

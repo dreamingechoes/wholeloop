@@ -14,25 +14,25 @@ export type AngleGrant = NonNullable<Value<typeof policyGrant>['review']>
 type Asked = Pick<ReviewGate, 'minimum' | 'angles'>
 
 /** Whether something asks for less than the person saw: another angle can be added, none removed. */
-const lower = (granted: AngleGrant, now: Asked) =>
+export const lower = (granted: Omit<AngleGrant, 'by'>, now: Asked) =>
   now.minimum < granted.minimum ||
   granted.angles.some(({ angle, minimum }) => {
     const same = now.angles.find((other) => other.angle === angle)
     return !same || same.minimum < minimum
   })
 
-/** Why no review by angles counts for this repository now, or null when it does. */
+/** Why what was granted does not count with the settings of now, or null when it does. */
 export function grantProblem(
-  granted: AngleGrant,
-  root: string,
-  store: string,
-  env: NodeJS.ProcessEnv,
+  granted: Omit<AngleGrant, 'by'>,
+  asked: () => Asked | null,
+  /** What the person has to do without until there is a new grant. */
+  lost = 'a review by angles does not count',
 ): string | null {
   try {
-    const now = buildGate(root, store, env)
+    const now = asked()
     return now && !lower(granted, now)
       ? null
-      : 'The minimum or the angles are lower than when the policy was granted, so a review by angles does not count until there is a new grant.'
+      : `The minimum or the angles are lower than when the policy was granted, so ${lost} until there is a new grant.`
   } catch (error) {
     // An angle that cannot be read asks nothing, and its message says what to correct.
     if (error instanceof CliError) return error.message
@@ -52,7 +52,7 @@ export function angleReview(
   if (!gate) return { problem: 'This build started without a minimum for its review.' }
   if (lower(granted, gate))
     return { problem: 'This build started with a lower minimum, or fewer angles, than the policy.' }
-  const problem = grantProblem(granted, root, store, env)
+  const problem = grantProblem(granted, () => buildGate(root, store, env))
   if (problem) return { problem }
   const last = gate.reviews.at(-1)
   // What the person accepted below the minimum is their decision, and not a review that passed.

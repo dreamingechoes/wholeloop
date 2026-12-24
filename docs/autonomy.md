@@ -340,6 +340,52 @@ change it and approve it yourself.
 What the task has under Open questions still waits for you, because you wrote that it is yours to decide. Without
 `--questions model` every question waits, and no setting or preset turns it on.
 
+### Tasks without acceptance criteria
+
+A policy approves only criteria that you wrote. For a task without any, `queue-incomplete` says what happens:
+
+```sh
+wl config set queue-incomplete propose
+```
+
+| Value | What happens |
+| --- | --- |
+| `skip` | The task stays in the queue, and `wl factory next` names it |
+| `ask` | The run starts, and stops until you give the criteria. This is the default |
+| `propose` | `wl` reads the task and the code, and proposes the criteria |
+
+A proposal is a question for you, in `wl status` and in your notification:
+
+```text
+export-titles  Are these the criteria of “Titles have double spaces in the export”?
+    - A title with repeated spaces is exported with one
+    - The other columns do not change
+    Assumed: a tab counts as a space
+    Not clear: should it also change the titles already stored?
+    Next: wl answer export-titles "<your answer, and what to change>".
+```
+
+- A plain `yes` accepts the criteria as they are, and the spec with what it assumes. When the proposal has a question, your
+  words are the answer to it.
+- Anything else corrects them, and `wl` shows you the result before it builds.
+- `no` refuses them. Then say what to change, or write the criteria in the task and drop the run, so that the task is
+  taken again. A dropped task whose text did not change is not proposed twice.
+
+To go on without you, let the policy accept them:
+
+```sh
+wl config set plan-minimum 10 --user
+wl policy grant --until draft --points spec,result --criteria proposed
+```
+
+The grant needs a [minimum for the spec](#review-the-spec-before-the-build) and keeps the angles that you saw. Every angle
+has to reach it, and the review knows that the criteria are a proposal: one that the task does not ask for is a finding.
+A question still waits for you, unless you also granted `--questions model`.
+
+The front matter of the spec, the pull request, `wl status <slug>` and the report say that `wl` proposed the criteria, and
+whether you or a policy accepted them. With `--comment`, the single comment of the task has them too. `wl` never edits
+the text of a task, and never adds to the criteria of one that has its own.
+
 ### Go to ready with nobody there
 
 A draft is where an unattended run usually ends, because `ready` and an integration branch need your review of those

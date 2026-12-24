@@ -36,10 +36,11 @@ export const isQuestion = (stop: Pick<Stop, 'reason' | 'step' | 'message' | 'hel
  * it was about to do, so the reason of the refusal is what the person needs.
  */
 export const askedWords = (
-  stop: Pick<Stop, 'reason' | 'step' | 'message' | 'held' | 'criteria'>,
+  stop: Pick<Stop, 'reason' | 'step' | 'message' | 'held' | 'criteria' | 'proposal'>,
   turn: { message?: string; refused?: boolean } | undefined,
 ) =>
   isQuestion(stop) &&
+  !stop.proposal &&
   !stop.message.startsWith(SPEC_CHANGE) &&
   !(stop.step === 'build' && turn?.refused)
     ? turn?.message

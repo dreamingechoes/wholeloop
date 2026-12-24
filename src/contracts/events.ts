@@ -21,7 +21,13 @@ import {
   toolMetricDefinition,
   toolMetricReport,
 } from './metrics.js'
-import { policyDecision, policyPoint, reviewEvidence, trackerItem } from './policy.js'
+import {
+  agreedCriteria,
+  policyDecision,
+  policyPoint,
+  reviewEvidence,
+  trackerItem,
+} from './policy.js'
 import { errorReading, knownError, repairOrigin } from './product-errors.js'
 import { publishedItem } from './publication.js'
 import {
@@ -157,6 +163,8 @@ export const eventSchema = union(
     requeuedFrom: optional(runLink),
     /** Why it went before the rest of the queue (#545). */
     chosen: optional(string),
+    /** The task had no acceptance criteria, so its plan proposes them (#546). */
+    criteria: optional(literal('proposed')),
     sliceSlug: optional(string),
     integrationBase: optional(string),
     maintenance: optional(maintenanceOrigin),
@@ -183,6 +191,8 @@ export const eventSchema = union(
     approvalHash: optional(string),
     /** What the spec leaves to the person without the tracker item asking for it. */
     personChecks: optional(array(string)),
+    /** The criteria that the spec proposes for a task without any. */
+    proposed: optional(array(string)),
   }),
   // Reviews of the text before its approval, and more rounds from the person (#527).
   event('plan.reviewed', { result: planRound }),
@@ -191,6 +201,7 @@ export const eventSchema = union(
   event('plan.approved', {
     replyAt: optional(string),
     policy: optional(policyDecision),
+    criteria: optional(agreedCriteria),
     hash: string,
     workType: optional(workType),
     issue: optional(nullable(number)),

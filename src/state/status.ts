@@ -29,6 +29,7 @@ import {
   sliceRuns,
   waitingFor,
 } from '../plan/initiative.js'
+import { agreedLines } from '../plan/proposal.js'
 import { policySummary } from '../policy/policy.js'
 import { pullWords } from '../pr/status.js'
 import { scoresText } from '../review/gate.js'
@@ -553,6 +554,8 @@ export const statusCommand: Command = {
     }
     for (const { chosen, tracker } of named)
       if (chosen && tracker) io.out(`Item ${tracker.id} went before the rest for this: ${chosen}.`)
+    for (const { criteria } of named)
+      if (criteria) for (const line of agreedLines(criteria)) io.out(line)
     for (const { publication } of named)
       for (const line of publicationLines(publication)) io.out(line)
     for (const line of boardAddresses(named, runs, everything)) io.out(line)

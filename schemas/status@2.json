@@ -354,6 +354,35 @@
                 "questions": {
                   "const": "model"
                 },
+                "criteria": {
+                  "type": "object",
+                  "properties": {
+                    "by": {
+                      "const": "proposed"
+                    },
+                    "minimum": {
+                      "type": "number"
+                    },
+                    "angles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "angle": {
+                            "type": "string"
+                          },
+                          "minimum": {
+                            "type": "number"
+                          }
+                        },
+                        "required": ["angle", "minimum"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["by", "minimum", "angles"],
+                  "additionalProperties": false
+                },
                 "review": {
                   "type": "object",
                   "properties": {
@@ -1687,6 +1716,32 @@
           },
           "chosen": {
             "type": "string"
+          },
+          "criteria": {
+            "type": "object",
+            "properties": {
+              "accepted": {
+                "enum": ["person", "policy", "nobody"]
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "from": {
+                      "enum": ["task", "answer"]
+                    }
+                  },
+                  "required": ["text", "from"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [],
+            "additionalProperties": false
           },
           "requeuedFrom": {
             "type": "object",
@@ -4335,6 +4390,9 @@
                       "additionalProperties": false
                     }
                   },
+                  "proposal": {
+                    "enum": ["open", "question", "refused"]
+                  },
                   "resumes": {
                     "type": "string"
                   },
@@ -4432,6 +4490,9 @@
                   "required": ["criterion"],
                   "additionalProperties": false
                 }
+              },
+              "proposal": {
+                "enum": ["open", "question", "refused"]
               },
               "resumes": {
                 "type": "string"

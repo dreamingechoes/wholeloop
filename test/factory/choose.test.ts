@@ -212,6 +212,17 @@ it('keeps the slices of a published plan in its order, and in order of their mer
   expect(choose(queue)).toMatchObject({ free: ['2', '9'], started: [] })
 })
 
+it('skips a task without criteria only when it is told to', () => {
+  const box = item(3, { body: 'Type: fix\n\n- [ ] Titles are trimmed' })
+  const queue = [item(1), item(2, { body: 'Type: fix\n\n## Acceptance criteria\n' }), box]
+  expect(board().choose(queue)).toMatchObject({ free: ['1', '2', '3'], left: {} })
+  expect(board({ 'queue-incomplete': 'propose' }).choose(queue).free).toEqual(['1', '2', '3'])
+  expect(board({ 'queue-incomplete': 'skip' }).choose(queue)).toMatchObject({
+    free: ['3'],
+    left: { 1: 'has no acceptance criteria', 2: 'has no acceptance criteria' },
+  })
+})
+
 it('names a priority that nobody ordered, and only reads when it is asked to', () => {
   const { add, run, choose } = board({ 'queue-order': 'priority', 'queue-priorities': 'now,later' })
   run(1, 'CLOSED')

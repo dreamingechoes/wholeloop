@@ -199,6 +199,32 @@
           "chosen": {
             "type": "string"
           },
+          "criteria": {
+            "type": "object",
+            "properties": {
+              "accepted": {
+                "enum": ["person", "policy", "nobody"]
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "from": {
+                      "enum": ["task", "answer"]
+                    }
+                  },
+                  "required": ["text", "from"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
           "endpoint": {
             "type": "string"
           },
@@ -304,6 +330,9 @@
                   "required": ["criterion"],
                   "additionalProperties": false
                 }
+              },
+              "proposal": {
+                "enum": ["open", "question", "refused"]
               },
               "resumes": {
                 "type": "string"

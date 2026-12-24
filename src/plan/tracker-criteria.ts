@@ -13,9 +13,13 @@ const normalized = (line: string) =>
     .trim()
     .replace(/\s+/g, ' ')
 
+/** What the person wrote as criteria. A task without that heading can have them as a checklist. */
+export const writtenCriteria = (body: string) =>
+  criterionLines(markdownSection(body, 'Acceptance criteria') ?? body)
+
 /** The item's criteria as written, and the ones the spec does not keep. */
 export function trackerCriteria(item: NonNullable<RunState['tracker']>, spec: Spec) {
-  const written = criterionLines(markdownSection(item.body, 'Acceptance criteria') ?? item.body)
+  const written = writtenCriteria(item.body)
   const planned = criterionLines(spec.sections.get('Acceptance criteria') ?? '').map(normalized)
   return { written, changed: written.filter((line) => !planned.includes(normalized(line))) }
 }

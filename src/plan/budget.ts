@@ -28,10 +28,11 @@ import { type Approval, approvalHash, approvalLines, approvalOf } from './approv
 import type { Difficulty } from './difficulty.js'
 import { parseSlices } from './initiative.js'
 import { PRD_DRAFT_HASH } from './prd.js'
+import { proposedIn } from './proposal.js'
 import { nextOf } from './review.js'
 import { planStanding } from './review-gate.js'
 import { scoreLine } from './review-lines.js'
-import { bodyHash, parseSpec, type Spec } from './spec.js'
+import { bodyHash, parseSpec, type Spec, STILL_OPEN } from './spec.js'
 import {
   changedCriteriaLines,
   trackerCriteria,
@@ -190,7 +191,7 @@ export function planCheck(args: string[], io: Io): number {
     const kept = readRunFile(store, run.id, 'spec.md')
     return kept === null ? null : parseSpec(kept)
   }
-  const problems =
+  const found =
     written && text !== null
       ? run.kind === 'initiative'
         ? initiativeApprovalProblems(root, store, run, parseSpec(text)).problems
@@ -200,6 +201,11 @@ export function planCheck(args: string[], io: Io): number {
             ...(io.env.WHOLELOOP_HEADLESS ? undecided(run, parseSpec(text), approvedSpec()) : []),
           ]
       : []
+  // With nobody there, what is not clear in a proposal is asked by wl, next to its criteria (#546).
+  const asks = Boolean(
+    run.criteria && io.env.WHOLELOOP_HEADLESS && found.length === 1 && found[0] === STILL_OPEN,
+  )
+  const problems = asks ? [] : found
   const approve: Approval | null =
     written && text !== null
       ? {
@@ -214,7 +220,7 @@ export function planCheck(args: string[], io: Io): number {
         }
       : null
   const request =
-    approve && text !== null && !problems.length ? { approvalHash: approvalHash(text) } : {}
+    approve && text !== null && !found.length ? { approvalHash: approvalHash(text) } : {}
   // Said here because the approval, which refuses it, is too late to fix it in the same turn.
   const changed =
     run.kind === 'change' && run.tracker && written && text !== null
@@ -227,6 +233,10 @@ export function planCheck(args: string[], io: Io): number {
   const unasked =
     run.kind === 'change' && run.tracker && !run.specHash && written && text !== null
       ? unaskedChecks(run.tracker, parseSpec(text), readRun(store, run.id))
+      : []
+  const proposed =
+    run.criteria && written && text !== null && !problems.length
+      ? proposedIn(parseSpec(text)).criteria
       : []
   const itemFields = {
     ...(unasked.length ? { personChecks: unasked } : {}),
@@ -242,12 +252,18 @@ export function planCheck(args: string[], io: Io): number {
         ? ['end the turn here. wl reviews the spec before its approval.']
         : nextOf(run, standingNow, run.planReviews)
       : null
-  const heldNext =
-    held && [`Next: ${held[0]}`, ...held.slice(1).map((line) => `      ${line}`)].join('\n')
+  const heldNext = asks
+    ? 'Next: end the turn here. wl asks the person about the criteria and what is not clear.'
+    : held && [`Next: ${held[0]}`, ...held.slice(1).map((line) => `      ${line}`)].join('\n')
   const itemLines = [
     ...changedCriteriaLines(changed),
     ...openQuestionLines(questions),
     ...unaskedCheckLines(unasked),
+    ...(proposed.length
+      ? [
+          'The task has no acceptance criteria, so these are a proposal until somebody accepts them.',
+        ]
+      : []),
     ...(reviewed ? scoreLine(run.planReviews, reviewed) : []),
   ]
   const rejectProblems = () => {
@@ -266,6 +282,7 @@ export function planCheck(args: string[], io: Io): number {
     written,
     ...request,
     ...(unasked.length ? { personChecks: unasked } : {}),
+    ...(proposed.length ? { proposed } : {}),
   })
   // A revision opens another approval request without adding its spend to the original plan.
   if (run.phase !== 'planning') {

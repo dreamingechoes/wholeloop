@@ -856,6 +856,9 @@
             "additionalProperties": false
           }
         },
+        "proposal": {
+          "enum": ["open", "question", "refused"]
+        },
         "resumes": {
           "type": "string"
         },

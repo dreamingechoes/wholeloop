@@ -11,11 +11,12 @@ import { printJson } from '../cli/output.js'
 import { POLICY_ENDPOINTS, POLICY_POINTS } from '../contracts/policy.js'
 import { enoughFor, enoughLine } from '../cost/forecast.js'
 import { readSamples } from '../cost/samples.js'
+import { queueRules } from '../factory/choose.js'
 import { taskBindings } from '../factory/queue.js'
 import { routineUse, useLine } from '../maintenance/grant.js'
 import { routineNamed } from '../maintenance/routines.js'
 import { isWorkType } from '../plan/naming.js'
-import { buildGate, reviewRounds } from '../run/clients.js'
+import { buildGate, reviewRounds, specGate } from '../run/clients.js'
 import { defaultBranch, validBranchName } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { checkedTree } from '../state/project.js'
@@ -34,9 +35,10 @@ import {
   storedPolicy,
   usageFor,
 } from './policy.js'
+import { specGrantProblem } from './proposal.js'
 
 const GRANT =
-  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--questions person|model] [--comment] [--maintain <routine>=<n>,...] [--json]'
+  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--questions person|model] [--criteria person|proposed] [--comment] [--maintain <routine>=<n>,...] [--json]'
 const REVIEW = 'wl policy review <slug> [--finding "<open finding>"] [--json]'
 const OVERRIDE = 'wl policy override <slug> <point> --note "<why>" [--json]'
 const PRESETS = {
@@ -170,6 +172,7 @@ function show(
               'Questions of a plan: the model takes the safest answer and says so in the pull request.',
             ]
           : []),
+        ...criteriaLines(policy, root, store, io.env),
         ...(enough ? [enoughLine(enough)] : []),
         `Tracker comments: ${policy.comment ? 'one per item' : 'off'}.`,
         ...maintenance.map(useLine),
@@ -216,6 +219,46 @@ function questionsFrom(who: string | undefined, points: readonly string[]): Poli
   return who
 }
 
+/** A task without criteria can be built with nobody there. The grant keeps the minimum they saw. */
+function criteriaFrom(
+  who: string | undefined,
+  points: readonly string[],
+  root: string,
+  store: string,
+  io: Io,
+): Policy['criteria'] {
+  if (who === undefined || who === 'person') return undefined
+  if (who !== 'proposed') throw usageError('Choose person or proposed for --criteria.', GRANT)
+  if (!points.includes('spec'))
+    throw usageError('--criteria proposed needs the point that approves a plan: spec.', GRANT)
+  const gate = specGate(root, store, io.env)
+  if (!gate)
+    throw new CliError(
+      'Criteria that wl proposes can be accepted only after a review with a minimum, and plans have none here.',
+      EXIT.refused,
+      'set it with wl config set plan-minimum 10 --user, then grant the policy again.',
+    )
+  return { by: who, minimum: gate.minimum, angles: gate.angles }
+}
+
+function criteriaLines(
+  { criteria }: Policy,
+  root: string,
+  store: string,
+  env: NodeJS.ProcessEnv,
+): string[] {
+  if (!criteria) return []
+  const problem = specGrantProblem(criteria, root, store, env)
+  const least = Math.min(...criteria.angles.map(({ minimum }) => minimum))
+  return [
+    `Tasks without criteria: those that wl proposes are accepted once every angle of the review of the spec gives ${least} or more. A question still waits for you.`,
+    ...(queueRules(root, store).incomplete === 'propose'
+      ? []
+      : ['wl proposes none yet. Turn it on with wl config set queue-incomplete propose.']),
+    ...(problem ? [problem] : []),
+  ]
+}
+
 function reviewLines(
   { review, points, until, integration }: Policy,
   root: string,
@@ -225,7 +268,7 @@ function reviewLines(
   if (!review) return []
   const counted = points.filter((point) => REVIEWED.includes(point))
   const least = Math.min(...review.angles.map(({ minimum }) => minimum))
-  const problem = grantProblem(review, root, store, env)
+  const problem = grantProblem(review, () => buildGate(root, store, env))
   const end =
     until === 'integrated'
       ? `it is on ${integration}. Merging that branch is yours`
@@ -258,6 +301,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
       expires: text,
       review: text,
       questions: text,
+      criteria: text,
       comment: bool,
       maintain: text,
       json: bool,
@@ -286,6 +330,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
     return ask('The integration branch must be a valid branch distinct from the default branch.')
   const review = reviewFrom(values.review, points, root, store, io)
   const questions = questionsFrom(values.questions, points)
+  const criteria = criteriaFrom(values.criteria, points, root, store, io)
   const previous = storedPolicy(store, root)
   personDecides(root, io, Date.parse(previous?.changedAt ?? '') || 0)
   const baselines =
@@ -343,6 +388,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
     ...(maintain?.length ? { maintain } : {}),
     ...(review ? { review } : {}),
     ...(questions ? { questions } : {}),
+    ...(criteria ? { criteria } : {}),
   }
   writeRepositoryState(store, 'policy', root, policy)
   return show(io, root, store, values.json, enoughFor(readSamples(store).items, root, policy))
