@@ -52,6 +52,8 @@ export const codex: ClientAdapter = {
     '  See adapters/codex/README.md for the settings and their scope.',
   ],
   folderAccess: access((context) => [join(configDir(context), 'config.toml')]),
+  sandboxNote:
+    'Codex runs wl outside its sandbox with the rule that wl install codex adds, or when the person approves the command.',
   guidanceFiles: ['AGENTS.override.md'],
   guidanceOverrides: ['AGENTS.override.md'],
   session: (env) => env.CODEX_THREAD_ID || null,

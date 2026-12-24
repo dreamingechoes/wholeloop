@@ -30,6 +30,12 @@ export function detectSession(env: NodeJS.ProcessEnv): ClientSession | null {
   return found?.client && found.id ? { client: found.client, id: found.id } : null
 }
 
+/** How the client of this session lets wl write where its own sandbox does not reach (#507). */
+export function sandboxNote(env: NodeJS.ProcessEnv): string | undefined {
+  const id = detectSession(env)?.client
+  return id && Object.hasOwn(ADAPTERS, id) ? ADAPTERS[id]?.sandboxNote : undefined
+}
+
 export function missingSessionAdapter(session: ClientSession | null): string | null {
   return session && !Object.hasOwn(ADAPTERS, session.client)
     ? `the session was recorded by ${session.client}, which this wl has no adapter for`

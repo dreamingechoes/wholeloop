@@ -417,6 +417,8 @@ export interface ClientAdapter {
   /** Optional permission guidance shown once at installation, without editing settings (#207). */
   installNotes?: readonly string[]
   folderAccess?: FolderAccess
+  /** How the person lets wl run outside the client's sandbox, for when wl cannot write (#507). */
+  sandboxNote?: string
   /** Repository guidance files this client reads, besides the open AGENTS.md. */
   guidanceFiles: string[]
   /** Names that take precedence over the shared file in a recognised session. */

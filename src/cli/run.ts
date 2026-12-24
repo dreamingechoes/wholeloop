@@ -5,14 +5,15 @@ import { guardHeadless, recordHeadlessRefusal } from '../run/guard.js'
 import { forgetAncestors } from '../shared/ancestry.js'
 import { repoRoot } from '../shared/git.js'
 import { here } from '../state/here.js'
-import { withLocationEnv } from '../state/location.js'
+import { storeRoot, withLocationEnv } from '../state/location.js'
 import { setEventSession } from '../state/store.js'
+import { probeWrite, writeRefusal } from '../state/writable.js'
 import { VERSION } from '../version.js'
-import { COMMANDS, type Command, MOMENTS } from './commands.js'
+import { COMMANDS, type Command, MOMENTS, RECORDING } from './commands.js'
 import { CliError, EXIT, formatError } from './errors.js'
 import type { Io } from './io.js'
 import { printJson } from './output.js'
-import { detectSession } from './session.js'
+import { detectSession, sandboxNote } from './session.js'
 import { isRich, richIo } from './terminal.js'
 import { wrapForm } from './wrap.js'
 
@@ -55,6 +56,17 @@ export async function run(argv: string[], plain: Io): Promise<number> {
   }
 }
 
+function storeRefusal(error: unknown, io: Io): CliError {
+  return (
+    writeRefusal(error, io.env, sandboxNote(io.env)) ??
+    new CliError(
+      `Unexpected failure: ${error instanceof Error ? error.message : String(error)}`,
+      EXIT.unexpected,
+      'show the person this message.',
+    )
+  )
+}
+
 async function dispatch(argv: string[], io: Io, atHome = false): Promise<number> {
   forgetAncestors()
   const [first = '', ...rest] = argv
@@ -84,22 +96,22 @@ async function dispatch(argv: string[], io: Io, atHome = false): Promise<number>
     try {
       setEventSession(detectSession(io.env))
       guardHeadless(first, rest, io)
+      if (!atHome && RECORDING.has(first)) probeWrite(storeRoot(io.env))
       return await command.run(rest, io)
     } catch (error) {
-      if (error instanceof CliError) {
-        if (error.code === EXIT.refused) recordHeadlessRefusal(io, error)
-        // With --json a caller reads one object from stdout, so refusals come the same way.
-        if (rest.includes('--json'))
-          printJson(io, 'wholeloop/error@1', {
-            code: error.code,
-            message: error.message,
-            next: error.next,
-          })
-        else io.err(formatError(error))
-        return error.code
-      }
-      io.err(`Unexpected failure: ${error instanceof Error ? error.message : String(error)}`)
-      return EXIT.unexpected
+      // A refusal of its own is recorded in the store, which this one says cannot be written.
+      if (error instanceof CliError && error.code === EXIT.refused) recordHeadlessRefusal(io, error)
+      const failure = error instanceof CliError ? error : storeRefusal(error, io)
+      // With --json a caller reads one object from stdout, so refusals come the same way.
+      if (rest.includes('--json'))
+        printJson(io, 'wholeloop/error@1', {
+          code: failure.code,
+          message: failure.message,
+          next: failure.next,
+        })
+      // A fault of wl has no next step that is worth a line of its own.
+      else io.err(failure.code === EXIT.unexpected ? failure.message : formatError(failure))
+      return failure.code
     }
   })
 }

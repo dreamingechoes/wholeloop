@@ -77,7 +77,9 @@ function fields(value: unknown, id: string): value is ClientAdapter {
         adapter[key as keyof ClientAdapter] === undefined ||
         strings(adapter[key as keyof ClientAdapter]),
     ) &&
-    (adapter.toolResultNote === undefined || nonempty(adapter.toolResultNote))
+    [adapter.toolResultNote, adapter.sandboxNote].every(
+      (note) => note === undefined || nonempty(note),
+    )
   )
 }
 

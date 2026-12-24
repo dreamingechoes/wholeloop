@@ -31,6 +31,8 @@ export const claude: ClientAdapter = {
   rule: 'Bash(wl:*)',
   ruleSnippet: '{ "permissions": { "allow": ["Bash(wl:*)"] } }',
   folderAccess: access((context) => [join(configDir(context), 'settings.json')]),
+  sandboxNote:
+    'If the sandbox of Claude Code is on, the person can add "wl *" to sandbox.excludedCommands in its settings.',
   guidanceFiles: ['CLAUDE.md'],
   // Claude Code sets this for every command it runs; its session file is named after it.
   session: (env) => env.CLAUDE_CODE_SESSION_ID || null,
