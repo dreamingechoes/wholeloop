@@ -1,5 +1,5 @@
 // All factory tests share the same isolated native client and tracker fixture.
-import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { LOGIN, writeExecutable } from '../../measure/smoke/executable.js'
 import { prepareFixture } from '../../measure/smoke/fixture.js'
@@ -63,4 +63,12 @@ export function fixture() {
       return { code, output: io.stdout.join('\n') }
     },
   }
+}
+
+/** Only what the fixture needs, so a client installed on this machine is not found. */
+export function isolatePath(f: { env: NodeJS.ProcessEnv }) {
+  const bin = tempDir()
+  symlinkSync(process.execPath, join(bin, 'node'))
+  const own = (f.env.PATH ?? '').split(delimiter).slice(0, 2)
+  f.env.PATH = [...own, bin, '/usr/bin', '/bin'].join(delimiter)
 }

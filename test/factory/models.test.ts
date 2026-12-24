@@ -1,6 +1,6 @@
 // The factory plans and builds each item with the models chosen for the steps.
-import { readFileSync, symlinkSync, writeFileSync } from 'node:fs'
-import { delimiter, dirname, join } from 'node:path'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { writeExecutable } from '../../measure/smoke/executable.js'
 import { configureFactory, OPEN_QUESTION, QUEUE } from '../../measure/smoke/factory.js'
@@ -9,8 +9,7 @@ import { run } from '../../src/cli/run.js'
 import { listRuns } from '../../src/state/runs.js'
 import { appendEvent } from '../../src/state/store.js'
 import { memoryIo } from '../helpers/io.js'
-import { tempDir } from '../helpers/temp.js'
-import { fixture } from './fixture.js'
+import { fixture, isolatePath } from './fixture.js'
 
 type Fixture = ReturnType<typeof fixture>
 const started = (f: Fixture) =>
@@ -162,14 +161,6 @@ it('builds two slices of different levels at the same time, each with its own cl
   ).toEqual(['build: claude large', 'build: opencode small'])
   expect(readFileSync(f.log, 'utf8')).toContain('The difficulty is hard, as title-cleanup says')
 }, 20_000)
-
-/** Only what the fixture needs, so a client installed on this machine is not found. */
-function isolatePath(f: Fixture) {
-  const bin = tempDir()
-  symlinkSync(process.execPath, join(bin, 'node'))
-  const own = (f.env.PATH ?? '').split(delimiter).slice(0, 2)
-  f.env.PATH = [...own, bin, '/usr/bin', '/bin'].join(delimiter)
-}
 
 it('needs the default client only for an item to take', async () => {
   const f = fixture()

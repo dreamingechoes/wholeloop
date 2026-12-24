@@ -1,6 +1,7 @@
 // Which client and model each step of a headless run uses, and where that choice came from. A model
 // belongs to the client it was chosen for, so changing the client never carries over a model that
 // the new one does not know.
+import type { Kind } from '../angles/files.js'
 import type { modelStep, stepChoice } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { LEVELS, type Level } from '../plan/difficulty.js'
@@ -108,6 +109,7 @@ export function resolveAngles({
   repository,
   user,
   review,
+  kind = 'review',
 }: {
   /** With the client and the model that the file of an angle names, which come after its settings. */
   angles: readonly { name: string; client?: string; model?: string; file?: string }[]
@@ -116,6 +118,8 @@ export function resolveAngles({
   user: Settings
   /** What a whole review would run with, which decides for an angle without a choice of its own. */
   review: Resolved
+  /** The angles of a plan have settings of their own names (#527). */
+  kind?: 'review' | 'plan'
 }): { angles: { angle: string; choice: Resolved }[]; refuter: Resolved } {
   const command = commandLevel(given)
   const pick = (levels: Source[][]): Resolved => {
@@ -132,7 +136,7 @@ export function resolveAngles({
   return {
     angles: angles.map((angle) => ({
       angle: angle.name,
-      choice: pick([command, ...ownLevels('review', angle, repository, user)]),
+      choice: pick([command, ...ownLevels(kind, angle, repository, user)]),
     })),
     refuter: pick([command, level('review-refute', repository, user)]),
   }
@@ -150,7 +154,7 @@ interface OwnChoice {
 }
 /** What was chosen for one angle: its settings, and then what its file names. */
 const ownLevels = (
-  kind: 'review' | 'research',
+  kind: Kind,
   { name, client, model, file }: OwnChoice,
   repository: Settings,
   user: Settings,

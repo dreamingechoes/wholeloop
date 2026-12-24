@@ -1,22 +1,22 @@
-// wl review angles: every question that a review can ask, who wrote it and what would answer it.
+// wl review angles: every question that a review can ask, who wrote it and what would answer it. With
+// --plan, those of the review of a plan before its approval (#527).
 import { parse } from '../cli/args.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { choiceName } from '../run/choice.js'
-import { anglePlan } from '../run/clients.js'
+import { anglePlan, specAngles } from '../run/clients.js'
 import { repoRoot } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
-import { angleFiles, angleProblem, angleText, brokenLine } from './angle-files.js'
+import { angleFiles, angleProblem, angleText, brokenLine, builtIn } from './angle-files.js'
 import { widest } from './angle-lines.js'
-import { ANGLE_NAMES, angleNamed } from './angles.js'
 
-export const ANGLES = 'wl review angles [<name> [--default]] [--json]'
+export const ANGLES = 'wl review angles [<name> [--default]] [--plan] [--json]'
 
 export function listAngles(args: string[], io: Io): number {
   const { values, positionals } = parse(
     args,
-    { default: { type: 'boolean' }, json: { type: 'boolean' } },
+    { default: { type: 'boolean' }, plan: { type: 'boolean' }, json: { type: 'boolean' } },
     ANGLES,
     true,
   )
@@ -25,21 +25,28 @@ export function listAngles(args: string[], io: Io): number {
     throw usageError(values.default ? 'Name one angle.' : 'Name one angle at most.', ANGLES)
   const root = repoRoot(io.cwd)
   const store = storeRoot(io.env)
-  const files = angleFiles(root, io.env)
-  if (name && values.default && !angleNamed(name))
+  const kind = values.plan ? 'plan' : 'review'
+  const own = builtIn(kind)
+  const list = `wl review angles${values.plan ? ' --plan' : ''}`
+  const files = angleFiles(root, io.env, undefined, kind)
+  if (name && values.default && !own.named(name))
     throw new CliError(
       `${name} does not come with wl.`,
       EXIT.refused,
-      `use one of ${ANGLE_NAMES.join(', ')}.`,
+      `use one of ${own.names.join(', ')}.`,
     )
   const problem = name && !values.default ? angleProblem(files, name) : undefined
-  if (problem) throw new CliError(problem, EXIT.refused, 'wl review angles lists them.')
+  if (problem) throw new CliError(problem, EXIT.refused, `${list} lists them.`)
   const all = name
-    ? [values.default ? angleNamed(name) : files.angles.get(name)].flatMap((one) => one ?? [])
+    ? [values.default ? own.named(name) : files.angles.get(name)].flatMap((one) => one ?? [])
     : [...files.angles.values()]
   // Asking for all of them says what each one would use, also those that nobody chose.
-  const chosen = anglePlan(root, store, io.env)
-  const every = anglePlan(root, store, io.env, { names: [...files.angles.keys()] })
+  const planOf = (names?: string[]) =>
+    values.plan && root
+      ? specAngles(root, store, io.env, { names })
+      : anglePlan(root, store, io.env, { names })
+  const chosen = planOf()
+  const every = planOf([...files.angles.keys()])
   const angles = all.map((angle) => {
     const { client, model, clientFrom, modelFrom } =
       every.angles.find((item) => item.angle.name === angle.name)?.choice ?? every.refuter
@@ -66,11 +73,11 @@ export function listAngles(args: string[], io: Io): number {
     return EXIT.ok
   }
   const width = widest(angles.map(({ name }) => name))
-  const section = (title: string, own: typeof angles) =>
-    own.length
+  const section = (title: string, shown: typeof angles) =>
+    shown.length
       ? [
           title,
-          ...own.flatMap((angle) => [
+          ...shown.flatMap((angle) => [
             `  ${angle.name.padEnd(width)}  ${angle.about}`,
             `  ${''.padEnd(width)}  ${[
               angle.source === 'built-in' ? 'comes with wl' : angle.file,
@@ -84,7 +91,7 @@ export function listAngles(args: string[], io: Io): number {
   io.out(
     [
       ...section(
-        'In every review',
+        values.plan ? 'In every review of a plan' : 'In every review',
         angles.filter(({ chosen }) => chosen),
       ),
       ...section(
@@ -92,7 +99,7 @@ export function listAngles(args: string[], io: Io): number {
         angles.filter(({ chosen }) => !chosen),
       ),
       ...[...new Set([...files.broken.map(brokenLine), ...chosen.problems])],
-      'Next: wl config set review-angles <name,name> chooses them. wl review angles <name> prints one to start from.',
+      `Next: wl config set ${kind}-angles <name,name> chooses them. ${list} <name> prints one to start from.`,
     ].join('\n'),
   )
   return EXIT.ok

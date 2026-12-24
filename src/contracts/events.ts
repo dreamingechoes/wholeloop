@@ -43,6 +43,8 @@ import {
   angleScore,
   gateRound,
   hostFeedback,
+  planAccepted,
+  planRound,
   prObservation,
   reviewFinding,
   reviewGate,
@@ -159,6 +161,8 @@ export const eventSchema = union(
     partOf: optional(runLink),
     from: optional(runLink),
     budget: optional(number),
+    // What its review has to reach before the approval. Lowering a setting does not change it (#527).
+    gate: optional(reviewGate),
   }),
   // The check before the spec exists separates exploring from writing (#283).
   event('plan.checked', {
@@ -168,6 +172,9 @@ export const eventSchema = union(
     written: optional(boolean),
     approvalHash: optional(string),
   }),
+  // Reviews of the text before its approval, and more rounds from the person (#527).
+  event('plan.reviewed', { result: planRound }),
+  event('plan.review-extended', { rounds: number }),
   // A revision confined to Success preserves the in-review build and its proof (#235).
   event('plan.approved', {
     replyAt: optional(string),
@@ -186,6 +193,7 @@ export const eventSchema = union(
     exploring: optional(nullable(number)),
     writing: optional(nullable(number)),
     cost: optional(stepCost),
+    accepted: optional(planAccepted),
   }),
   // What the person was shown before publishing. The creation refuses anything else (#473).
   event('plan.publication-shown', { digest: string }),

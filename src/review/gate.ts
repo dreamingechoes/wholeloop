@@ -106,8 +106,9 @@ export function roundOf(
         : 'no progress'
   return {
     ...{ ...at, round, passed, scores },
-    findings: resultOf(angles).findings.map(({ file, line, note, angle, level }) => ({
+    findings: resultOf(angles).findings.map(({ file, line, note, angle, level, asks }) => ({
       ...{ file, line, note, angle, level },
+      ...(asks ? { asks } : {}),
     })),
     aside: angles.flatMap(({ angle, findings }) =>
       findings
@@ -141,7 +142,7 @@ export function standingOf(
 }
 
 /** The rounds that led to the last one, which is what somebody wants to see next to it. */
-export function lastSeries(reviews: readonly GateReview[]): GateReview[] {
+export function lastSeries<R extends { round: number }>(reviews: readonly R[]): R[] {
   const from = reviews.map(({ round }) => round).lastIndexOf(1)
   return reviews.slice(Math.max(0, from))
 }
@@ -155,7 +156,13 @@ export const choicesFor = (slug: string, rounds: number) => [
   `wl drop ${slug} "<why>"  drops the work`,
 ]
 
-export const stopText = ({ stopped, rounds, reviews }: ReviewGate) => {
+export const stopText = ({
+  stopped,
+  rounds,
+  reviews,
+}: Pick<ReviewGate, 'stopped' | 'rounds'> & {
+  reviews: readonly { findings: readonly unknown[] }[]
+}) => {
   const open = reviews.at(-1)?.findings.length ?? 0
   const left = `${open} ${open === 1 ? 'finding is' : 'findings are'} still open`
   return stopped === 'no progress'

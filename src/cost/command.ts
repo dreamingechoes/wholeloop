@@ -428,10 +428,18 @@ export function costReport(
           })),
         ),
   )
+  const turns = run.headless?.turns ?? []
   const models = modelCosts(
     [
-      ...(run.headless?.turns ?? []),
-      ...reviewTurns(reviews.filter(({ target }) => target === `run:${run.slug}`)),
+      ...turns,
+      ...reviewTurns(
+        reviews.filter(
+          ({ target, plan, run: owner }) =>
+            plan?.run === run.id ||
+            (target === `run:${run.slug}` && (owner === undefined || owner === run.id)),
+        ),
+        turns,
+      ),
     ],
     run.research?.checkCosts,
     readerTurns(run.research?.angles),
@@ -609,8 +617,9 @@ export const costCommand: Command = {
     } else {
       const reports = runs.map((run) => costReport(run, context, steps, reviews))
       const total = costTotal(reports.flatMap((report) => report.steps))
+      const turns = runs.flatMap(({ headless }) => headless?.turns ?? [])
       const models = modelCosts(
-        [...runs.flatMap(({ headless }) => headless?.turns ?? []), ...reviewTurns(reviews)],
+        [...turns, ...reviewTurns(reviews, turns)],
         runs.flatMap(({ research }) => research?.checkCosts ?? []),
         runs.flatMap(({ research }) => readerTurns(research?.angles)),
       )

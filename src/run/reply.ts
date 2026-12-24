@@ -61,7 +61,8 @@ export function replyProblem(
   const last = askingTurn(run.headless)
   const session = last?.session
   const changed = workSinceStop(events)
-  if (stop?.held) return `Words do not let this build through. ${stop.next}`
+  if (stop?.held)
+    return `Words do not let this ${stop.step === 'plan' ? 'spec' : 'build'} through. ${stop.next}`
   if (readyDecision(stop))
     return changed ||
       text.trim().toLowerCase() !== 'approve' ||

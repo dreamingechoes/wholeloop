@@ -88,6 +88,10 @@ it('commits only the files that a review let through', async () => {
   expect(third.code, third.err).toBe(0)
   expect(await commit(f, slug)).toMatchObject({ code: 0 })
   expect(stateOf(f, slug).committedTree).toBe(stateOf(f, slug).gate?.reviews.at(-1)?.tree)
+  const { models } = (await f.invoke(['cost', slug])).result
+  expect(models.find(({ review }: { review?: true }) => review)).toMatchObject({
+    turns: asked(f).length,
+  })
 })
 
 it('stops with three choices, and lets only a person accept what is open', async () => {

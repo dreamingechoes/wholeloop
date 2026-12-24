@@ -10,6 +10,7 @@ import {
   requiredSources,
   reviewKeys,
   reviewSettings,
+  SETTINGS,
   settingIn,
   sharedConfigAt,
   withProjectConfig,
@@ -19,8 +20,8 @@ import { detectSession } from '../cli/session.js'
 import { MAX_RESEARCH_ANGLES } from '../discover/angles.js'
 import type { ClientAdapter } from '../install/adapter.js'
 import { LEVELS, type Level } from '../plan/difficulty.js'
-import { angleFiles, angleProblem, touches } from '../review/angle-files.js'
-import { type Angle, DEFAULT_ROUNDS, MAX_ANGLES, MAX_MINIMUM } from '../review/angles.js'
+import { angleFiles, angleProblem, type Reviewed, touches } from '../review/angle-files.js'
+import { type Angle, MAX_ANGLES, MAX_MINIMUM } from '../review/angles.js'
 import { type Asks, type Gate, gateOf } from '../review/gate.js'
 import { findOnPath } from '../shared/path-command.js'
 import { readUserConfig } from '../state/store.js'
@@ -76,6 +77,41 @@ export interface AnglePlan {
   problems: string[]
 }
 
+type Settings = Config | null
+/** What answers each question, and the second look, once the questions are known. */
+function answering(
+  kind: Reviewed,
+  angles: readonly Angle[],
+  env: NodeJS.ProcessEnv,
+  { given, repository, user }: { given?: Given; repository: Settings; user: Settings },
+  { review, client }: { review?: Choice; client?: string } = {},
+): Pick<AnglePlan, 'angles' | 'refuter'> {
+  const whole = resolveChoices({
+    ...{
+      given,
+      repository,
+      user,
+      fallback: client ? { client, from: 'the run' } : fallbackClient(env),
+    },
+  }).review
+  const resolved = resolveAngles({
+    ...{ kind, angles, given, repository, user },
+    review: review ? { ...whole, ...review } : whole,
+  })
+  return {
+    angles: angles.flatMap((angle, index) => {
+      const choice = resolved.angles[index]?.choice
+      return choice ? [{ angle, choice }] : []
+    }),
+    refuter: resolved.refuter,
+  }
+}
+
+const tooMany = (chosen: number) =>
+  chosen > MAX_ANGLES
+    ? [`A review has at most ${MAX_ANGLES} angles, and ${chosen} are chosen here.`]
+    : []
+
 interface PlanOptions {
   given?: Given
   /** The angles of this one review, in place of those that the person chose. */
@@ -124,38 +160,84 @@ export function anglePlan(
     else if (problem) problems.push(problem)
     return []
   })
-  if (settings.angles.length > MAX_ANGLES)
-    problems.push(
-      `A review has at most ${MAX_ANGLES} angles, and ${settings.angles.length} are chosen here.`,
-    )
-  const whole = resolveChoices({ given, repository, user, fallback: fallbackClient(env) }).review
-  const resolved = resolveAngles({
-    ...{ angles, given, repository, user },
-    review: review ? { ...whole, ...review } : whole,
-  })
   return {
-    angles: angles.flatMap((angle, index) => {
-      const choice = resolved.angles[index]?.choice
-      return choice ? [{ angle, choice }] : []
-    }),
-    refuter: resolved.refuter,
+    ...answering('review', angles, env, { given, repository, user }, { review }),
     parallel: settings.parallel,
     floor: settings.floor,
     skipped,
-    problems,
+    problems: [...problems, ...tooMany(settings.angles.length)],
   }
 }
 
-const minimumIn = (config: Config | null) => {
-  const value = settingIn(config, 'review-minimum')
+/** The questions of the review of a plan (#527). A question can be only for some difficulties. */
+export function specAngles(
+  root: string,
+  store: string,
+  env: NodeJS.ProcessEnv,
+  {
+    given,
+    names,
+    level,
+    client,
+  }: {
+    given?: Given
+    names?: readonly string[]
+    level?: Level
+    /** The client of the run, for a setting that names none. */
+    client?: string
+  } = {},
+): AnglePlan {
+  const user = readUserConfig(store)
+  const settings = reviewSettings(
+    { shared: readSharedConfig(root), project: readProjectConfig(root), user },
+    names,
+    'plan',
+  )
+  const files = angleFiles(root, env, undefined, 'plan')
+  const chosen = settings.angles.map((name) => ({
+    angle: files.angles.get(name),
+    problem: angleProblem(files, name),
+  }))
+  const usable = chosen.flatMap(({ angle, problem }) => (angle && !problem ? [angle] : []))
+  const wanted = ({ when }: Angle) => !level || !when || when.includes(level)
+  return {
+    ...answering(
+      'plan',
+      usable.filter(wanted),
+      env,
+      { given, repository: readConfig(root), user },
+      { client },
+    ),
+    parallel: settings.parallel,
+    floor: settings.floor,
+    skipped: usable
+      .filter((angle) => !wanted(angle))
+      .map(({ name, when }) => ({
+        angle: name,
+        reason: `the difficulty is ${level}, and it is for ${when?.join(', ')}`,
+      })),
+    problems: [
+      ...chosen.flatMap(({ problem }) => problem ?? []),
+      ...tooMany(settings.angles.length),
+    ],
+  }
+}
+
+const minimumIn = (config: Config | null, kind: Reviewed = 'review') => {
+  const value = settingIn(config, `${kind}-minimum`)
   return typeof value === 'number' ? value : undefined
 }
 
 /** The minimum that one side asks for, with the ones of its own angles. */
-const asks = (from: Asks['from'], config: Config | null, angles: readonly Angle[]): Asks => {
-  const minimum = minimumIn(config)
+const asks = (
+  from: Asks['from'],
+  config: Config | null,
+  angles: readonly Angle[],
+  kind: Reviewed = 'review',
+): Asks => {
+  const minimum = minimumIn(config, kind)
   const own = (angle: Angle) => {
-    const set = Number(config?.[`review.${angle.name}.minimum`])
+    const set = Number(config?.[`${kind}.${angle.name}.minimum`])
     if (Number.isInteger(set) && set >= 1 && set <= MAX_MINIMUM) return set
     return (angle.source === 'repository') === (from === 'repository') ? angle.minimum : undefined
   }
@@ -176,10 +258,12 @@ const gateLayers = (root: string, store: string) => ({
   person: { ...readUserConfig(store), ...readProjectConfig(root) },
 })
 type GateLayers = ReturnType<typeof gateLayers>
-const held = ({ shared, person }: GateLayers) =>
-  [shared, person].some((config) => minimumIn(config) !== undefined)
-const roundsIn = ({ shared, person }: GateLayers) =>
-  Number(settingIn(shared, 'review-rounds') ?? settingIn(person, 'review-rounds') ?? DEFAULT_ROUNDS)
+const held = ({ shared, person }: GateLayers, kind: Reviewed = 'review') =>
+  [shared, person].some((config) => minimumIn(config, kind) !== undefined)
+const roundsIn = ({ shared, person }: GateLayers, kind: Reviewed = 'review') => {
+  const key = `${kind}-rounds` as const
+  return Number(settingIn(shared, key) ?? settingIn(person, key) ?? SETTINGS[key].default)
+}
 
 /** How often a build that starts now can be reviewed, or null when it needs no minimum. */
 export const reviewRounds = (root: string, store: string): number | null => {
@@ -201,27 +285,47 @@ export function buildGate(root: string, store: string, env: NodeJS.ProcessEnv): 
   )
 }
 
+/** What the spec of a plan that starts now has to reach before its approval, or null (#527). */
+export function specGate(root: string, store: string, env: NodeJS.ProcessEnv): Gate | null {
+  const layers = gateLayers(root, store)
+  if (!held(layers, 'plan')) return null
+  const plan = specAngles(root, store, env)
+  requireAngles(plan, 'plan')
+  const angles = plan.angles.map(({ angle }) => angle)
+  return gateOf(
+    [
+      asks('repository', layers.shared, angles, 'plan'),
+      asks('user', layers.person, angles, 'plan'),
+    ],
+    angles.map(({ name }) => name),
+    roundsIn(layers, 'plan'),
+  )
+}
+
 /** Refuses a review that would leave out a question without anybody asking for it. */
-export function requireAngles({ problems }: AnglePlan) {
+export function requireAngles({ problems }: AnglePlan, kind: Reviewed = 'review') {
   if (problems.length)
     throw new CliError(
       problems.join('\n'),
       EXIT.refused,
-      'correct it, or choose the angles with wl config set review-angles <name,name>. wl review angles lists them.',
+      `correct it, or choose the angles with wl config set ${kind}-angles <name,name>. wl review angles${kind === 'plan' ? ' --plan' : ''} lists them.`,
     )
 }
 
 /** What has to be there for a review from several angles, said before its first turn. */
-export const angleNeeds = <C extends Choice>({
-  angles,
-  refuter,
-}: {
-  angles: { angle: Angle; choice: C }[]
-  refuter: C
-}) => [
+export const angleNeeds = <C extends Choice>(
+  {
+    angles,
+    refuter,
+  }: {
+    angles: { angle: Angle; choice: C }[]
+    refuter: C
+  },
+  kind: Reviewed = 'review',
+) => [
   ...angles.map(({ angle: { name }, choice }) => ({
     name: `${name} angle of the review`,
-    setting: `review.${name}`,
+    setting: `${kind}.${name}`,
     choice,
   })),
   { name: 'second look of the review', setting: 'review-refute', choice: refuter },
@@ -328,7 +432,7 @@ export function requireClients(
       throw new CliError(
         `The ${name} needs ${choice.client}, which is not on your PATH.`,
         EXIT.refused,
-        `install it, or choose another client with --client or wl config set ${setting}${/^(?:review|research)\./.test(setting) ? '.' : '-'}client <id>.`,
+        `install it, or choose another client with --client or wl config set ${setting}${/^(?:review|research|plan)\./.test(setting) ? '.' : '-'}client <id>.`,
       )
   }
 }

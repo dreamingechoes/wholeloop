@@ -2,7 +2,7 @@
 
 import { forecastResult } from './forecast.js'
 import { policyRecord } from './policy.js'
-import { reviewSummary } from './review.js'
+import { planReviews, reviewSummary } from './review.js'
 import {
   array,
   boolean,
@@ -205,6 +205,8 @@ export const headlessReport = object({
   models: optional(array(modelCost)),
   forecasts: optional(array(forecastResult)),
   review: optional(reviewSummary),
+  /** The rounds of its spec, when they come before the approval (#527). */
+  planReviews: optional(planReviews),
   stop: headlessStop,
   decisions: array(policyRecord),
   pullRequest: nullable(string),

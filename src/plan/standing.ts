@@ -1,0 +1,59 @@
+// What the written text of a plan needs from its review now (#527). Apart from the command, because
+// the guard of a headless step reads it too.
+import { existsSync, readFileSync } from 'node:fs'
+import { CliError, EXIT } from '../cli/errors.js'
+import type { RunState } from '../state/project.js'
+import { readRun } from '../state/store.js'
+import { approvalHash } from './approval.js'
+import { type PlanStanding, planStanding } from './review-gate.js'
+import { initiativePath, specPath } from './workspace.js'
+
+export interface PlanContext {
+  root: string
+  store: string
+  run: RunState
+}
+
+export const planFile = (root: string, { kind, slug }: Pick<RunState, 'kind' | 'slug'>) =>
+  kind === 'initiative' ? initiativePath(root, slug) : specPath(root, slug)
+
+function writtenText({ root, store, run }: PlanContext) {
+  const path = planFile(root, run)
+  const text = existsSync(path) ? readFileSync(path, 'utf8') : null
+  const last = readRun(store, run.id)
+    .filter((event) => event.type === 'plan.checked')
+    .at(-1)
+  const checked = last?.type === 'plan.checked' ? last.approvalHash : undefined
+  return text === null ? null : { text, hash: approvalHash(text), checked }
+}
+
+/** The text that wl plan check let through last, or why there is none. */
+export function checkedText(context: PlanContext): { text: string; hash: string } {
+  const { slug } = context.run
+  const written = writtenText(context)
+  if (!written?.checked)
+    throw new CliError(
+      `There is no written plan of ${slug} to review.`,
+      EXIT.refused,
+      `write it, then run wl plan check ${slug}.`,
+    )
+  const { text, hash, checked } = written
+  if (checked !== hash)
+    throw new CliError(
+      `The plan of ${slug} has not passed its check as it is now.`,
+      EXIT.refused,
+      `run wl plan check ${slug}, then review it.`,
+    )
+  return { text, hash }
+}
+
+/** The same for a plan that nobody approved yet. Null without a minimum, or before its check. */
+export function standingOf(context: PlanContext): PlanStanding | null {
+  const { run } = context
+  if (!run.planReviews?.gate || run.specHash) return null
+  const written = writtenText(context)
+  if (!written) return null
+  const standing = planStanding(run.planReviews, written.hash)
+  // wl wrote the questions after the check, so that text has none of its own.
+  return standing === 'question' || written.hash === written.checked ? standing : null
+}

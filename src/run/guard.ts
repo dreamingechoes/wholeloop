@@ -6,6 +6,7 @@ import type { Io } from '../cli/io.js'
 import { detectSession, resolveSession } from '../cli/session.js'
 import type { headlessStep } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
+import { standingOf } from '../plan/standing.js'
 import { checkoutPath, linkedSpec, specPath } from '../plan/workspace.js'
 import {
   activePolicy,
@@ -185,11 +186,20 @@ export function guardHeadless(command: string, args: string[], io: Io) {
   if (command === 'learn' && args.includes('--board')) return personCreatesBoard()
   if (command === 'plan' && sub === 'start' && args.some((arg) => /^--error(?:=|$)/.test(arg)))
     return personStartsFix()
-  const plan =
-    step === 'plan' &&
-    command === 'plan' &&
-    target === run.slug &&
-    (sub === 'check' || sub === 'approve')
+  const planning = step === 'plan' && command === 'plan' && target === run.slug
+  // The review comes after the turn, so asking for it is early and not wrong. A refusal would stop
+  // the run, and this one only ends the turn.
+  if (planning && run.planReviews?.gate && (sub === 'review' || sub === 'approve')) {
+    if (run.planningWorktree && checkout === checkoutPath(root, run.planningWorktree))
+      syncPlanFile(linkedSpec(checkout, run.slug), specPath(root, run.slug))
+    if (sub === 'review' || standingOf({ root, store, run }) !== 'passed')
+      throw new CliError(
+        'wl reviews this spec by itself after the turn, and only then can it be approved.',
+        EXIT.negative,
+        `run wl plan check ${run.slug} if the text changed since the last one, then end the turn.`,
+      )
+  }
+  const plan = planning && (sub === 'check' || sub === 'approve')
   const build =
     step === 'build' &&
     target === run.slug &&

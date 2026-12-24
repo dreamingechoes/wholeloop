@@ -359,8 +359,10 @@ if (step === 'angle') {
     .filter((line) => line.startsWith('{"angle"'))
     .map((line) => JSON.parse(line).angle)
     .filter((angle) => angle === own).length
-  const files = ['description.md', 'change.diff'].map((name) =>
-    readFileSync(join('.wholeloop', 'work', id, name), 'utf8'),
+  // The review of a plan has the text and what was asked for, instead of a change.
+  const planned = existsSync(join('.wholeloop', 'work', id, 'asked.md'))
+  const files = (planned ? ['asked.md', 'spec.md'] : ['description.md', 'change.diff']).map(
+    (name) => readFileSync(join('.wholeloop', 'work', id, name), 'utf8'),
   )
   const log = (entry) => appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify(entry)}\n`)
   log({ angle: own, at: Date.now(), pid: process.pid, cwd: process.cwd(), prompt, files })
@@ -376,7 +378,7 @@ if (step === 'angle') {
   }
   if (earlier < (plan.silent ?? 0)) process.exit(0)
   if (own.endsWith('/refute')) {
-    const numbers = [...prompt.matchAll(/^(\d+)\. \S+:\d+, /gm)].map((match) => match[1])
+    const numbers = [...prompt.matchAll(/^(\d+)\. (?:\S+:|Line )\d+, /gm)].map((match) => match[1])
     for (const number of numbers) {
       // Each time it is asked, it can say something else of the same finding.
       const [verdict, note] = plan.verdictRounds?.[
@@ -388,10 +390,13 @@ if (step === 'angle') {
   } else {
     // Another round can find something else, such as after a correction.
     const rounds = plan.rounds ?? [plan.findings ?? []]
-    for (const { level, file, line, note, because } of rounds[Math.min(earlier, rounds.length - 1)])
+    for (const { level, file, line, note, because, asks } of rounds[
+      Math.min(earlier, rounds.length - 1)
+    ])
       await wl(
         ...['review', 'finding', id, '--level', level, '--file', file, '--line', String(line)],
         ...['--note', note, ...(because ? ['--because', because] : [])],
+        ...(asks ? ['--asks', asks] : []),
       )
     await wl('review', 'finish', id)
   }
@@ -460,6 +465,31 @@ if (mode === 'refusal') {
   if (denied.status !== 3) throw new Error('Expected the out-of-step call to be refused.')
   const retry = spawnSync('wl', ['plan', 'check', slug], { env, encoding: 'utf8' })
   if (retry.status !== 3) throw new Error('The caller retried after refusal.')
+} else if (step === 'plan' && prompt.includes('The review let this text through')) {
+  if (prompt.includes('--by policy')) await wl('plan', 'approve', slug, '--by', 'policy')
+} else if (
+  step === 'plan' &&
+  (prompt.includes('Reviewers read the spec') || prompt.includes('these words answer what is'))
+) {
+  // A plan with a minimum: the review comes between its check and its approval.
+  const spec = join('.wholeloop', 'work', slug, 'spec.md')
+  const answers = !prompt.includes('Reviewers read the spec')
+  const round = readFileSync(env.WL_TEST_RUN_LOG, 'utf8').split('{"corrects"').length
+  const brief = answers ? '' : readFileSync(join(spec, '..', 'feedback.md'), 'utf8')
+  const text = readFileSync(spec, 'utf8')
+  appendFileSync(
+    env.WL_TEST_RUN_LOG,
+    `${JSON.stringify({ corrects: round, brief, resumed, prompt, text })}\n`,
+  )
+  if (!env.WL_TEST_SPEC_STUCK) {
+    const more = answers ? words.split('\n')[0] : `Corrected in round ${round}.`
+    const [body] = answers ? text.split('## Open questions') : [text]
+    writeFileSync(
+      spec,
+      `${body.replace('## Goal\n', `## Goal\n${more}\n`)}${answers ? '## Open questions\n' : ''}`,
+    )
+    await wl('plan', 'check', slug)
+  }
 } else if (step === 'plan' && !resumed) {
   const spec =
     /Write only (.+?)\. Run wl plan check/.exec(prompt)?.[1] ??
@@ -486,6 +516,18 @@ if (mode === 'refusal') {
   writeFileSync(spec, text + added.join(''))
   await hang('plan')
   await wl('plan', 'check', slug)
+  if (prompt.includes('The review of wl comes next')) {
+    appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify({ plans: slug, prompt })}\n`)
+    if (env.WL_TEST_HASTY)
+      for (const early of [
+        ['plan', 'approve', slug, '--by', 'policy'],
+        ['plan', 'review', slug],
+      ]) {
+        const { status, stderr } = await call(...early)
+        appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify({ early: status, said: stderr })}\n`)
+      }
+    process.exit(0)
+  }
   // A model can take the decision itself instead of asking.
   const hasty = mode === 'hasty'
   if (asks(run.tracker?.body) && !hasty)

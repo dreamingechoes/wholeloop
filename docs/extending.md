@@ -840,6 +840,21 @@ wl review angles
 - **An angle is only a question.** It cannot give its reviewer another permission, change the levels or approve
   anything.
 
+The [review of a spec](loop.md#review-a-spec-before-you-approve-it) has its own angles, in `.wholeloop/angles/plan/`. They
+have the same fields, except that `when` names difficulties, and `wl review angles --plan` lists them:
+
+```markdown
+---
+name: privacy
+about: Says what happens with the data of a person
+when: normal, hard
+---
+Does the spec say what happens with each piece of personal data that it touches?
+
+- It is serious when it keeps, shows or sends data of a person and does not say for how long or to whom.
+- When the document does not say it and the code does not either, it is a question for the person.
+```
+
 `wl doctor` names a file that cannot be used and why. A review does not start while one of its angles is broken.
 
 ## Tell the person about a parked run

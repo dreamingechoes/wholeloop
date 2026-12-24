@@ -10,6 +10,7 @@ import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import type { angleTurn } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
+import { planReaderPrompt, planRefuterPrompt } from '../plan/review-prompt.js'
 import { rulesFor, rulesLines } from '../rules/inventory.js'
 import { choiceName } from '../run/choice.js'
 import { type AnglePlan, clientAdapter } from '../run/clients.js'
@@ -23,7 +24,7 @@ import type { ReviewSession } from '../state/reviews.js'
 import { ANGLE_FOLDER } from './angle-files.js'
 import { readerPrompt, refuterPrompt } from './angle-prompt.js'
 import { type Angle, questionHash } from './angles.js'
-import { closeCheckout, openCheckout, SINCE } from './pinned.js'
+import { closeCheckout, openCheckout, PLANNED, PREPARED, SINCE } from './pinned.js'
 import { changeReview, findReview } from './records.js'
 import { type AngleReview, answered, countedFindings, scoreOf, unanswered } from './score.js'
 
@@ -134,7 +135,7 @@ export async function settleAngles(
  */
 export async function runAngles(run: AngleRun, id: string): Promise<ReviewSession> {
   const { root, store, io, plan } = run
-  const change = (edit: (record: ReviewSession) => void) => changeReview(store, root, id, edit)
+  const save = (edit: (record: ReviewSession) => void) => changeReview(store, root, id, edit)
   const current = () => {
     const record = findReview(store, root, id)
     if (!record) throw new Error(`The review ${id} is no longer recorded.`)
@@ -156,23 +157,42 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
     const { dir, folder } = openCheckout(root, record)
     try {
       const before = treeSnapshot(dir)
+      const [text] = record.plan ? [PLANNED[1]] : PREPARED
       const files = {
         id,
-        description: `${folder}/description.md`,
-        diff: `${folder}/change.diff`,
         since: `${folder}/${SINCE}`,
         rules: [
           ...rulesLines(
             rulesFor(
               root,
               withoutSessions(io.env),
-              'review',
-              readFileSync(join(record.folder, 'description.md'), 'utf8'),
+              record.plan ? 'plan' : 'review',
+              readFileSync(join(record.folder, text), 'utf8'),
               record.paths,
             ),
           ),
           ...(existsSync(join(dir, ANGLE_FOLDER)) ? [OTHERS] : []),
         ],
+      }
+      const change = {
+        ...files,
+        description: `${folder}/description.md`,
+        diff: `${folder}/change.diff`,
+      }
+      const planned = { ...files, asked: `${folder}/asked.md`, spec: `${folder}/spec.md` }
+      const promptOf = (own: AngleReview, angle: Angle, refutes: boolean, again: boolean) => {
+        const correction = own.look ? { correction: carriedOf(own) } : {}
+        if (record.plan)
+          return refutes
+            ? planRefuterPrompt(planned, own, { again })
+            : planReaderPrompt(planned, angle, { again, ...correction })
+        return refutes
+          ? refuterPrompt(change, own, { again })
+          : readerPrompt(change, angle, {
+              again,
+              earlier: run.earlier?.(own.angle),
+              ...correction,
+            })
       }
       const turn = async (name: string, refutes: boolean, again: boolean) => {
         if (leaving) throw interrupted()
@@ -183,8 +203,8 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
         const mark = refutes ? { refutes: true as const } : {}
         // The start and the conversation are said while the turn runs, and nothing there can wait.
         let saving: Promise<unknown> = Promise.resolve()
-        const save = (edit: (own: AngleReview) => void) => {
-          saving = saving.then(() => change((record) => edit(ofAngle(record, name))))
+        const note = (edit: (own: AngleReview) => void) => {
+          saving = saving.then(() => save((record) => edit(ofAngle(record, name))))
           saving.catch(() => {})
         }
         const shown = io.live?.step(`${name}${refutes ? ', second look' : ''}`, () =>
@@ -193,13 +213,7 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
         const read = await readOnlyTurn({
           adapter: clientAdapter(choice.client, 'wl review run <target> [--client <id>]'),
           model: choice.model,
-          prompt: refutes
-            ? refuterPrompt(files, own, { again })
-            : readerPrompt(files, angle, {
-                again,
-                earlier: run.earlier?.(name),
-                ...(own.look ? { correction: carriedOf(own) } : {}),
-              }),
+          prompt: promptOf(own, angle, refutes, again),
           work: dir,
           root,
           store,
@@ -207,11 +221,11 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
           marks: { [HEADLESS]: id, [STEP]: ANGLE, [CHECK]: refutes ? `${name}/refute` : name },
           limit,
           started: (leader) =>
-            save((own) => {
+            note((own) => {
               own.working = { ...mark, at: new Date().toISOString(), ...leader }
             }),
           conversation: (session) =>
-            save((own) => {
+            note((own) => {
               if (own.working) own.working.session = session
             }),
         })
@@ -241,7 +255,7 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
                     : (read.problem ?? 'It ended without recording its answer.'),
               }),
         }
-        await change((record) => {
+        await save((record) => {
           const own = ofAngle(record, name)
           delete own.working
           own.turns.push(done)
@@ -273,7 +287,7 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
           for (let tries = 1; !ofAngle(current(), name).read; tries += 1) {
             if (tries > TRIES) return
             // What was said before an answer was finished may be half of it.
-            await change((record) => {
+            await save((record) => {
               const own = ofAngle(record, name)
               own.findings = carriedOf(own)
             })
@@ -289,12 +303,12 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
       for (const signal of ['SIGINT', 'SIGTERM'] as const) process.removeListener(signal, leave)
       closeCheckout(root, id)
       const seconds = Math.ceil((Date.now() - started) / 1000)
-      await change((record) => {
+      await save((record) => {
         record.seconds = (record.seconds ?? 0) + seconds
       })
     }
   }
-  return change((record) => {
+  return save((record) => {
     const angles = record.angles ?? []
     for (const angle of angles) angle.score = scoreOf(angle)
     record.findings = countedFindings(angles)

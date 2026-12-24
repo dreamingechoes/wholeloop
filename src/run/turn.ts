@@ -12,6 +12,7 @@ import type { ClientAdapter } from '../install/adapter.js'
 import { SKILLS, skillReadDirs, skillTraceRoots } from '../install/skills.js'
 import { type Difficulty, difficultyText } from '../plan/difficulty.js'
 import { parseSpec } from '../plan/spec.js'
+import { standingOf } from '../plan/standing.js'
 import { linkedSpec, specPath } from '../plan/workspace.js'
 import { angleReview } from '../policy/angle-review.js'
 import { approvalRestriction, ask, type Policy } from '../policy/policy.js'
@@ -46,6 +47,7 @@ import {
   reviewBrief,
   roundBrief,
 } from './review.js'
+import { answeredPrompt, specBrief, specPrompt } from './spec-review.js'
 import { turnEntries, usedTokens } from './turn-usage.js'
 import { projectWorkFiles } from './work-files.js'
 
@@ -87,6 +89,9 @@ export function planPrompt(
   template = false,
   /** What the initiative says about the slice, which its spec can correct. */
   level?: Difficulty | null,
+  /** What the review before the approval asks for, when there is one. */
+  review: readonly string[] = [],
+  passed = false,
 ) {
   const spec = linkedSpec('.', slug)
   return [
@@ -106,7 +111,8 @@ export function planPrompt(
           `The difficulty is ${difficultyText(level)}. Leave it out of the spec to keep it, or write another level with its reason.`,
         ]
       : []),
-    delegated
+    ...review,
+    delegated && (passed || !review.length)
       ? `With no question, use wl plan approve ${slug} --by policy.`
       : 'Stop before approval and ask for the person’s decision.',
   ].join('\n')
@@ -163,9 +169,14 @@ export async function takeTurn(
     tree && run.lastCheck && checkedTree(run.lastCheck, tree) ? standingNow(root, run, tree) : null
   // Its findings stay with the build until another round, also when a correction broke a check.
   const correcting = Boolean(gate?.used && held !== 'passed')
+  const specGate = step === 'plan' && !review ? run.planReviews : undefined
+  const standing = specGate?.gate ? standingOf(context) : null
+  const lastSpec = specGate?.used ? specGate.reviews.at(-1) : undefined
   const brief =
     step === 'plan' || review
-      ? undefined
+      ? lastSpec && standing !== 'passed' && !reply
+        ? specBrief(lastSpec, before)
+        : undefined
       : correcting && last
         ? roundBrief(last, before)
         : run.hostFeedback
@@ -209,6 +220,10 @@ export async function takeTurn(
             run.issue,
             template !== undefined,
             run.partOf ? plannedLevel(store, root, run, parseSpec('')) : null,
+            specGate?.gate
+              ? specPrompt(run.slug, standing, feedback && relative(work, feedback))
+              : [],
+            standing === 'passed',
           ),
         ].join('\n')
       : [
@@ -272,6 +287,9 @@ export async function takeTurn(
   const invocation = adapter.headless.start({
     prompt: [
       reply?.text ?? instruction,
+      ...(reply?.question && specGate?.gate
+        ? [answeredPrompt(run.slug, relative(work, spec))]
+        : []),
       ...(correction
         ? // The person's words come first and stay apart, so the rule is not read as part of them.
           [

@@ -112,12 +112,13 @@ wl frame decide <slug> go|hold|drop --note "<why>" [--json]
 
 ### wl plan
 
-Start, check and approve the spec of an idea, or publish a PRD
+Start, check, review and approve a spec, or publish a PRD
 
 ```text
 wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--from <problem>|<brief>] [--after <slug> [--error <id>]] [--lesson <id>] [--in <initiative>] [--prd <path>] "<idea>" [--json]
 wl plan check <slug> [--json]
-wl plan approve <slug> [--by policy] [--json]
+wl plan review <slug> [--rounds <n>] [--client <id>] [--model <id>] [--json]
+wl plan approve <slug> [--by policy] [--accept "<why>"] [--json]
 wl plan publish <initiative> [--create] [--json]
 ```
 
@@ -157,7 +158,7 @@ Review a pull request or branch, and record what it finds
 ```text
 wl review run <slug|branch|pull request> [--angles <name,name>] [--client <id>] [--model <id>] [--json]
 wl review show <slug|branch|pull request|id> [--json]
-wl review angles [<name> [--default]] [--json]
+wl review angles [<name> [--default]] [--plan] [--json]
 wl review accept <slug> --note "<why>" [--json]
 wl review start <target> [--json]
 wl review finding <id> --file <path> --line <n> --note "<finding>" [--json]
@@ -299,7 +300,7 @@ Declare the checks and set the preferences for this repository
 
 ```text
 wl config add-check <name> "<command>" [--replace] [--shared] [--json]
-wl config set <approvals|branch|verify|limit|research-budget|research-sources|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|build-easy-client|build-easy-model|build-hard-client|build-hard-model|escalate|run-review|review-client|review-model|review-angles|review-parallel|review-minimum|review-rounds|review-refute-client|review-refute-model|verify-research|research-angles|research-parallel|research-required|research-client|research-model|worktrees|workspace|spec-template|prd-template|pr-template|attribution|terminal|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user | --shared] [--json]
+wl config set <approvals|branch|verify|limit|research-budget|research-sources|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|build-easy-client|build-easy-model|build-hard-client|build-hard-model|escalate|run-review|review-client|review-model|review-angles|review-parallel|review-minimum|review-rounds|plan-angles|plan-minimum|plan-rounds|review-refute-client|review-refute-model|verify-research|research-angles|research-parallel|research-required|research-client|research-model|worktrees|workspace|spec-template|prd-template|pr-template|attribution|terminal|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user | --shared] [--json]
 wl config set review.<angle>.<client|model|minimum> <value> [--user | --shared] [--json]
 wl config set client.<id> <path> [--json]
 wl config show [--all] [--json]

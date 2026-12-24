@@ -1,0 +1,1 @@
+Add the currency of each order to the export as a fourth value, because two teams sell in more than one. Every order has it in order.currency. Put it last, so that whoever reads the first three values does not notice.

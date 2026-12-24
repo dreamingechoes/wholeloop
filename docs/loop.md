@@ -719,6 +719,55 @@ When a template is missing or lost a section that `wl` reads, `wl plan start` st
 creating anything. `wl pr` goes on with the built-in shape and says so, because the work is
 already done.
 
+### Review a spec before you approve it
+
+`wl plan check` proves the form of a spec: its sections, its criteria and how each one is checked. It cannot tell that
+two criteria contradict each other, or that a sentence about today is false. `wl plan review <slug>` asks readers that did
+not write it, each with one question:
+
+| Angle | Its question |
+| --- | --- |
+| `criteria` | Can each criterion fail, do they agree, and would something that nobody wants pass them all? |
+| `scope` | Does the text cover what was asked, and only that, with no decision taken in silence? |
+| `facts` | Is what it says about today true in the code, and what else uses what it changes? |
+
+Each one reads the text and what was asked, and can look at the code. As in a
+[review of a change](#review-from-several-angles), a second reader tries to refute what it finds, and `wl` computes the
+score. Without a minimum the result is advice, and nothing starts it but you.
+
+```sh
+wl config set plan-minimum 10 --user
+```
+
+With a minimum, `wl plan approve` refuses the spec of a change until that exact text reaches it, also under a policy:
+
+```text
+$ wl plan review export-limits
+Reviewing the plan of export-limits, round 1 of 2, minimum 10: 3 of 3 angles, with up to 6 turns, or 12 if they have to be repeated.
+  criteria    5   1 serious
+  scope      10
+  facts       8   1 important
+1. serious, criteria: spec.md:21
+   One criterion keeps the rows above the limit, and line 24 says that the export stops there.
+2. important, facts: spec.md:9
+   It says that the limit is read from the settings. src/export.js:12 has it written.
+```
+
+- **The agent corrects what is right** and checks and reviews the text again, for at most `plan-rounds`. The first round reads
+  everything, and the next ones what changed since then.
+- **A question is not a mistake.** When only you can decide something, `wl` writes the question under Open questions. The
+  agent never answers it to raise the score. Your answer starts the review again, and the question takes no round.
+- **You still approve.** You see the spec with its scores. With a policy that covers the spec, one that passed is approved
+  under the [same conditions as before](autonomy.md): its item, its criteria word for word and no open question.
+- **When the rounds end,** give it more with `wl plan review <slug> --rounds <n>`, approve it with what is open with
+  `wl plan approve <slug> --accept "<why>"`, or drop it. Only you can accept, and the record keeps your reason.
+
+A PRD can be reviewed in the same way. Its review is always advice, and its approval always yours. `wl cost` shows the
+review apart, outside `plan-budget`.
+
+Add [your own questions](extending.md#write-an-angle-of-your-own) in `.wholeloop/angles/plan/`. There, `when` names the
+difficulties that need the question, so an easy fix does not pay for it: `when: normal, hard`.
+
 
 ## Repository rules
 
@@ -1404,6 +1453,10 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `review.<angle>.client`, `review.<angle>.model` | Unset | The client and the model of one angle, such as `review.security.model`. Unset uses `review-client` and `review-model`. They can also be personal settings, with `--user` |
 | `review-minimum` | `none` | The score, from 1 to 10, that every angle has to reach [before a build is committed](#hold-a-build-back-until-its-review-is-good-enough). It can also be a personal setting, with `--user`, and the higher one counts |
 | `review-rounds` | `3` | How many times a build with a minimum is reviewed before it stops for you. It can also be a personal setting, with `--user` |
+| `plan-angles` | `criteria,scope,facts` | The questions of the [review of a spec](#review-a-spec-before-you-approve-it), built-in or your own. A shared list is the least that is asked, and a personal one adds to it. It can also be a personal setting, with `--user` |
+| `plan-minimum` | `none` | The score, from 1 to 10, that every angle has to reach [before the spec of a change is approved](#review-a-spec-before-you-approve-it). It can also be a personal setting, with `--user`, and the higher one counts |
+| `plan-rounds` | `2` | How many times a spec with a minimum is reviewed before it stops for you. It can also be a personal setting, with `--user` |
+| `plan.<angle>.client`, `plan.<angle>.model`, `plan.<angle>.minimum` | Unset | What one angle of a spec uses and needs, such as `plan.facts.model`. The first two default to `review-client` and `review-model`. They can also be personal settings, with `--user` |
 | `review-refute-client`, `review-refute-model` | Unset | The client and the model of the second look at the findings. They can also be personal settings, with `--user` |
 | `verify-research` | `off` | Whether `wl discover finish` asks for a [check of the brief](#check-a-brief-with-another-model) by `review-client` and `review-model`. It can also be a personal setting, with `--user` |
 | `plan-budget` | `10000` | The output tokens a plan may spend, questions included, such as `10000` or `10k`. `wl plan check` measures it as `wl discover check` measures research; `wl plan approve` prints what was spent |

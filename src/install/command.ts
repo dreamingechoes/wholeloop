@@ -1,7 +1,3 @@
-// wl install | uninstall <client> and wl doctor (#12, #16). Installation is two terminal steps:
-// npm install -g wholeloop, then wl install <client>. The one thing written in a client's settings
-// is the access to the person's own folder; a rule that lets commands run is only printed (#463).
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import { clientModules } from '../../adapters/registry.js'
@@ -47,7 +43,13 @@ import {
   stepSourceName,
   stepSources,
 } from '../run/choice-lines.js'
-import { anglePlan, checksResearch, currentChoices, reviewModeOf } from '../run/clients.js'
+import {
+  anglePlan,
+  checksResearch,
+  currentChoices,
+  reviewModeOf,
+  specAngles,
+} from '../run/clients.js'
 import { withoutSessions } from '../run/guard.js'
 import { reachTool } from '../run/turn-tool.js'
 import { blockers } from '../setup/look.js'
@@ -535,9 +537,11 @@ export const doctorCommand: Command = {
       } catch {
         // A broken config is reported by wl check; doctor still shows the rest.
       }
-      for (const { file, problem } of angleFiles(checkout, io.env).broken)
+      for (const { file, problem, kind } of (['review', 'plan'] as const).flatMap((kind) =>
+        angleFiles(checkout, io.env, undefined, kind).broken.map((one) => ({ ...one, kind })),
+      ))
         findings.push({
-          name: `review angle ${file}`,
+          name: `${kind} angle ${file}`,
           ok: false,
           detail: `cannot be used: ${problem}`,
         })
@@ -546,6 +550,9 @@ export const doctorCommand: Command = {
         for (const problem of anglePlan(checkout, store, io.env).problems)
           if (!problem.startsWith('The angle in '))
             findings.push({ name: 'review-angles', ok: false, detail: problem })
+        for (const problem of specAngles(checkout, store, io.env).problems)
+          if (!problem.startsWith('The angle in '))
+            findings.push({ name: 'plan-angles', ok: false, detail: problem })
       } catch {
         // Settings that cannot be read have their own error.
       }

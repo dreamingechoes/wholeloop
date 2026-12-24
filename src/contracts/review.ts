@@ -60,6 +60,8 @@ const finding = {
   /** The question that found it, in a review with several. */
   angle: optional(string),
   level: optional(findingLevel),
+  /** In the review of a plan, what only the person can decide (#527). */
+  asks: optional(string),
 }
 export const reviewFinding = object(finding)
 /** What wl counted for one angle. Null when it has no answer. */
@@ -77,6 +79,8 @@ const foundByAngle = {
   apart: optional(literal(true)),
   verdict: optional(oneOf('confirmed', 'refuted', 'unsure')),
   reason: optional(string),
+  /** What only the person can decide, in the review of a plan (#527). */
+  asks: optional(string),
   /** Found in an earlier round. The answer is why the build left the code as it was. */
   carried: optional(object({ answer: optional(string) })),
 }
@@ -146,6 +150,8 @@ export const reviewSession = object({
   run: optional(string),
   /** The round of a build with a minimum, counted since its last review that passed. */
   round: optional(number),
+  /** Present in the review of a plan: whose it is, and the exact text that was read (#527). */
+  plan: optional(object({ run: string, hash: string })),
 })
 /** What one angle found with one model, over the reviews of a repository. */
 export const angleRow = object({
@@ -248,6 +254,33 @@ const round = {
   stopped: optional(oneOf('rounds', 'no progress')),
 }
 export const gateRound = object(round)
+/** A complete review of one exact text of a plan, before its approval (#527). */
+export const planRound = object({
+  review: string,
+  round: number,
+  /** The text that was read, and the commit whose code it was compared with. */
+  hash: string,
+  commit: string,
+  /** Only with a minimum. */
+  passed: optional(boolean),
+  scores: array(
+    object({
+      angle: string,
+      score: nullable(number),
+      minimum: optional(number),
+      client: string,
+      model: nullable(string),
+    }),
+  ),
+  skipped: optional(array(object({ angle: string, reason: string }))),
+  findings: round.findings,
+  aside: round.aside,
+  stopped: round.stopped,
+  /** The text once wl added to it the questions for the person, which waits for their answer. */
+  asked: optional(string),
+})
+/** What the person went on with, although the plan had not reached its minimum. */
+export const planAccepted = object({ note: string, review: optional(string) })
 /** The person's decision to go on with what a review left open. */
 const accepted = { review: string, tree: string, note: string }
 export const acceptedReview = object(accepted)
@@ -262,4 +295,12 @@ export const gateState = object({
   stopped: optional(oneOf('rounds', 'no progress')),
   accepted: optional(object({ ...accepted, at: string })),
   base: optional(string),
+})
+/** Every review of a plan. Without a gate nobody asked for a minimum, and it is advice (#527). */
+export const planReviews = object({
+  gate: optional(reviewGate),
+  used: number,
+  reviews: array(planRound),
+  stopped: round.stopped,
+  accepted: optional(object({ note: string, review: optional(string), at: string })),
 })

@@ -1,0 +1,1 @@
+Build the file of an export in parts, so that a long one never has to be a single text in memory.

@@ -1869,6 +1869,9 @@
                       },
                       "level": {
                         "enum": ["serious", "important", "minor"]
+                      },
+                      "asks": {
+                        "type": "string"
                       }
                     },
                     "required": ["file", "line", "note"],
@@ -1921,6 +1924,215 @@
               "required": ["id", "commit", "tree", "findings", "answers"],
               "additionalProperties": false
             }
+          },
+          "planReviews": {
+            "type": "object",
+            "properties": {
+              "gate": {
+                "type": "object",
+                "properties": {
+                  "minimum": {
+                    "type": "number"
+                  },
+                  "from": {
+                    "enum": ["repository", "user"]
+                  },
+                  "rounds": {
+                    "type": "number"
+                  },
+                  "angles": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "angle": {
+                          "type": "string"
+                        },
+                        "minimum": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["angle", "minimum"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["minimum", "from", "rounds", "angles"],
+                "additionalProperties": false
+              },
+              "used": {
+                "type": "number"
+              },
+              "reviews": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "review": {
+                      "type": "string"
+                    },
+                    "round": {
+                      "type": "number"
+                    },
+                    "hash": {
+                      "type": "string"
+                    },
+                    "commit": {
+                      "type": "string"
+                    },
+                    "passed": {
+                      "type": "boolean"
+                    },
+                    "scores": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "angle": {
+                            "type": "string"
+                          },
+                          "score": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "minimum": {
+                            "type": "number"
+                          },
+                          "client": {
+                            "type": "string"
+                          },
+                          "model": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": ["angle", "score", "client", "model"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "skipped": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "angle": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["angle", "reason"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "findings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "file": {
+                            "type": "string"
+                          },
+                          "line": {
+                            "type": "number"
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "angle": {
+                            "type": "string"
+                          },
+                          "level": {
+                            "enum": ["serious", "important", "minor"]
+                          },
+                          "asks": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["file", "line", "note"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "aside": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "file": {
+                            "type": "string"
+                          },
+                          "line": {
+                            "type": "number"
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "angle": {
+                            "type": "string"
+                          },
+                          "level": {
+                            "enum": ["serious", "important", "minor"]
+                          },
+                          "asks": {
+                            "type": "string"
+                          },
+                          "why": {
+                            "enum": ["minor", "refuted", "apart"]
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["file", "line", "note", "why"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "stopped": {
+                      "enum": ["rounds", "no progress"]
+                    },
+                    "asked": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["review", "round", "hash", "commit", "scores", "findings", "aside"],
+                  "additionalProperties": false
+                }
+              },
+              "stopped": {
+                "enum": ["rounds", "no progress"]
+              },
+              "accepted": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "type": "string"
+                  },
+                  "review": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "string"
+                  }
+                },
+                "required": ["note", "at"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["used", "reviews"],
+            "additionalProperties": false
           },
           "gate": {
             "type": "object",
@@ -2034,6 +2246,9 @@
                           },
                           "level": {
                             "enum": ["serious", "important", "minor"]
+                          },
+                          "asks": {
+                            "type": "string"
                           }
                         },
                         "required": ["file", "line", "note"],
@@ -2059,6 +2274,9 @@
                           },
                           "level": {
                             "enum": ["serious", "important", "minor"]
+                          },
+                          "asks": {
+                            "type": "string"
                           },
                           "why": {
                             "enum": ["minor", "refuted", "apart"]

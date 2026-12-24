@@ -31,7 +31,7 @@ describe('the closest name', () => {
 
 it('knows which commands take a form, and which take something else there', () => {
   const forms = (name: string) => formsOf(COMMANDS[name]?.usage ?? [])
-  expect(forms('plan')).toEqual(['start', 'check', 'approve', 'publish'])
+  expect(forms('plan')).toEqual(['start', 'check', 'review', 'approve', 'publish'])
   expect(forms('policy')).toEqual(expect.arrayContaining(['grant', 'show', 'revoke', 'extend']))
   for (const name of ['status', 'run', 'rollout', 'learn', 'clean', 'pr'])
     expect(forms(name), name).toEqual([])
@@ -74,7 +74,7 @@ describe('a name that wl does not know', () => {
         [['build', 'finishh', 'x'], 'Did you mean finish?'],
         [['frame', 'satrt', 'x'], 'Did you mean start?'],
         [['policy', 'revokw'], 'Did you mean revoke?'],
-        [['plan', 'archive'], 'Choose start, check, approve or publish.'],
+        [['plan', 'archive'], 'Choose start, check, review, approve or publish.'],
       ],
     ],
     [
