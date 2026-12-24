@@ -1,7 +1,7 @@
 // Retain the number, its evidence and its comparison. Format the same table wherever it follows.
 import type { checkpoint, checkpoints, impactRow } from '../contracts/checkpoints.js'
 import type { Value } from '../contracts/schema.js'
-import { amountText } from '../metrics/value.js'
+import { amountText, uncompared } from '../metrics/value.js'
 import { type Measurement, table } from '../plan/prd-fields.js'
 import type { MetricReport } from '../state/events.js'
 
@@ -59,6 +59,10 @@ export function checkpointLines(checkpoint: Checkpoint): string[] {
   return [
     `D+${checkpoint.day} · due ${checkpoint.due.slice(0, 10)}`,
     impactTable(checkpoint.impact),
+    ...checkpoint.impact.flatMap((row) => {
+      const reason = uncompared(row)
+      return reason ? [`${row.metric}: ${reason}`] : []
+    }),
     ...(checkpoint.decision
       ? [`Recorded: ${checkpoint.decision}.${checkpoint.note ? ` Reason: ${checkpoint.note}` : ''}`]
       : []),

@@ -2,6 +2,7 @@
 // for approval by pointing to it instead of writing the spec out again in its reply (#294).
 import { createHash } from 'node:crypto'
 import { CliError, EXIT } from '../cli/errors.js'
+import { parseTarget, TARGET_FORMS } from '../metrics/value.js'
 import { type PlannedDifficulty, plannedLine } from '../run/planned-model.js'
 import type { RunEvent } from '../state/events.js'
 import { criterionLines } from './criteria.js'
@@ -19,6 +20,8 @@ export interface Approval {
   assumptions: string[]
   questions: string[]
   baselines?: string[]
+  /** The targets that no reading could be compared with. A person can still judge them. */
+  targets?: string[]
   /** Each scope with what will say whether it worked, and its flag. */
   scopes?: string[]
   /** The level of the change, or of each slice that has one, with the model that builds it. */
@@ -62,7 +65,8 @@ export function approvalOf(text: string, file: string): Approval {
     .filter(([name]) => name !== 'Goal' && name !== 'Open questions')
     .flatMap(([, body]) => items(body))
     .filter((line) => /\bassum(?:e|es|ed|ing|ption|ptions)\b/i.test(line))
-  const baselines = readPrdFields(spec.sections).metrics.map((row) => {
+  const { metrics } = readPrdFields(spec.sections)
+  const baselines = metrics.map((row) => {
     const value = baselineValue(row.baseline)
     return (
       baselineProblem(row) ??
@@ -71,6 +75,13 @@ export function approvalOf(text: string, file: string): Approval {
         : `${row.metric}: no written comparison value (${row.baseline})`)
     )
   })
+  const targets = metrics.flatMap(({ metric, target }) =>
+    parseTarget(target)
+      ? []
+      : [
+          `${metric}: wl cannot read "${target}", so only a person can judge it. It reads ${TARGET_FORMS}.`,
+        ],
+  )
   const scopes = scopePlans(spec).map(
     ({ scope: { slug, delivers, metrics, flag } }) =>
       `${slug}: ${delivers} Measured by ${metrics.join(', ') || 'nothing of its own'}; ${flag ?? 'no flag'}.`,
@@ -79,6 +90,7 @@ export function approvalOf(text: string, file: string): Approval {
     file,
     ...(scopes.length ? { scopes } : {}),
     ...(baselines.length ? { baselines } : {}),
+    ...(targets.length ? { targets } : {}),
     goal: (spec.sections.get('Goal') ?? '').replace(/\s+/g, ' ').trim(),
     criteria: spec.sections.has('Acceptance')
       ? acceptanceItems(spec.sections.get('Acceptance') ?? '')
@@ -100,6 +112,7 @@ export function approvalLines(approval: Approval): string[] {
     ...list('Criteria', approval.criteria, (index) => `${index + 1}.`),
     ...list('Scopes', approval.scopes ?? [], () => '-'),
     ...list('Baselines', approval.baselines ?? [], () => '-'),
+    ...list('Targets', approval.targets ?? [], () => '-'),
     ...list('Assumptions', approval.assumptions, () => '-'),
     ...list('Open questions', approval.questions, () => '-'),
   ]

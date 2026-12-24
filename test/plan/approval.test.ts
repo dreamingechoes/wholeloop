@@ -83,3 +83,17 @@ it.each([
 `
   expect(approvalLines(approvalOf(text, 'initiative.md')).join('\n')).toContain(line)
 })
+
+it('names the targets that no reading could be compared with', () => {
+  const plan = (target: string) => `# Visits
+## Measurement plan
+| Metric | Kind | Baseline | Target | Source | Window | Closing rule |
+| --- | --- | --- | --- | --- | --- | --- |
+| visits | adoption | 5 (declared 2026-12-01 · dashboard) | ${target} | person | week | Friday |
+`
+  const lines = (target: string) => approvalLines(approvalOf(plan(target), 'initiative.md'))
+  expect(lines('much higher').join('\n')).toContain(
+    'Targets:\n- visits: wl cannot read "much higher", so only a person can judge it. It reads at least 30%',
+  )
+  expect(lines('at least +20% relative at full exposure')).not.toContain('Targets:')
+})

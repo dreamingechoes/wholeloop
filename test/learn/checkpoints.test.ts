@@ -32,7 +32,14 @@ const pr = 'https://github.com/example/fixture/pull/7'
 const learn = ['learn', SLUG, '--no-wait']
 
 async function prepareFixture(
-  options: { days?: string; flag?: boolean; person?: boolean; age?: number } = {},
+  options: {
+    days?: string
+    flag?: boolean
+    person?: boolean
+    age?: number
+    /** The baseline and the target of signups. */
+    signups?: string
+  } = {},
 ) {
   const mergedAt = new Date(Date.now() - (options.age ?? 10) * DAY_MS).toISOString()
   const temporary = tempDir()
@@ -43,7 +50,10 @@ async function prepareFixture(
     printf '8%%\\n'
   else printf '1%%\\n'; fi`
   const signups = `if [ -z "${'$'}{WHOLELOOP_CHECKPOINT_FROM:-}" ]; then printf '2\\n'; fi`
-  const spec = `${plan}\n${options.days ? `Checkpoints: ${options.days}\n` : ''}${options.flag ? rollout : ''}`
+  const measured = options.signups
+    ? plan.replace('unverified — before launch | at least 1', options.signups)
+    : plan
+  const spec = `${measured}\n${options.days ? `Checkpoints: ${options.days}\n` : ''}${options.flag ? rollout : ''}`
   const f = await committedBuild({
     spec,
     bindings: {
@@ -156,6 +166,25 @@ it('records the pinned window and orders failed guardrails ahead of metrics with
     text: expect.stringContaining('D+30 is due'),
   })
   expect((await f.invoke(learn)).out).toContain('Checkpoint D+30 is due')
+})
+
+it('compares a target that says when it applies, and says when a reading has no unit', async () => {
+  const f = await fixture({
+    days: 'D+1, D+2',
+    person: true,
+    signups:
+      'measured 2026-12-01 · dashboard: 1.61 visits per reader | at least +20% relative at full exposure',
+  })
+  const read = (value: string) => f.invoke([...learn, '--metric', 'signups', '--value', value])
+  const reason =
+    '2.1 has no unit, and the baseline is in visits per reader. Record it as "2.1 visits per reader".'
+  expect((await read('2.1')).out).toContain(`unverified\n  ${reason}`)
+  // The checkpoint keeps the reading, so it has to say it too.
+  expect((await f.invoke(learn)).out).toContain(`signups: ${reason}`)
+  expect((await read('2.1 visits per reader')).out).toContain('+30.43%')
+  const met = await f.invoke(learn)
+  expect(met.out).toMatch(/\| signups .*\| 30\.43% \|.*\| yes \|/)
+  expect(met.out).not.toContain('has no unit')
 })
 
 it.each(['iterate', 'remove'] as const)(

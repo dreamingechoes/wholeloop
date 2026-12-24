@@ -18,13 +18,20 @@ export function metricValue(line: string): MetricValue | null {
   return Number.isFinite(value) ? { value, ...(unit ? { unit } : {}) } : null
 }
 
+// "at least +20% relative at full exposure" also says when to read it. The rollout and its checkpoints
+// decide that, and taken as part of the unit it would leave the target without a result for ever.
+const MOMENT =
+  /[\s,;(]+(?:at|by|on|from|after|within|during)\s+(?:[\w%+ ]*\bexposure|(?:the )?D\+\d+)\b.*$/i
+const amountOnly = (text: string) => text.trim().replace(MOMENT, '')
+
 export function parseTarget(text: string): Target | null {
   const relative = baselineLimit(text)
   if (relative) return relative
-  const match = /^(at most|at least|down|up)\s+(.+)$/i.exec(text.trim())
+  const match = /^(at most|at least|down|up)\s+(.+)$/i.exec(amountOnly(text))
   if (!match?.[1] || !match[2]) return null
   const amount = metricValue(match[2])
-  if (!amount) return null
+  // A comparison in words that are not known, and not a unit that a reading could have.
+  if (!amount || /^%.*\b(?:relative|baseline)\b/i.test(amount.unit ?? '')) return null
   const direction = match[1].toLowerCase() as Target['direction']
   if ((direction === 'down' || direction === 'up') && (amount.unit !== '%' || amount.value < 0))
     return null
@@ -78,6 +85,34 @@ export function meetsTarget(current: MaybeValue, baseline: MaybeValue | null, ta
 export const isRelative = (text: string) =>
   /^(?:up|down)\s/i.test(text.trim()) || baselineLimit(text) !== null
 
+export const TARGET_FORMS =
+  'at least 30%, at most 5%, up 20%, down 20%, at least +20% relative or at most baseline +5%'
+
+const inUnit = (unit: string | undefined) => (unit ? `is in ${unit}` : 'has no unit')
+
+/** Why a reading that has a number was not compared with its target, and what would change that. */
+export function uncompared({
+  value,
+  unit,
+  baseline,
+  target,
+  met,
+}: MaybeValue & { baseline: MaybeValue | null; target: string; met: boolean | null }) {
+  if (!target || value === null || met !== null) return null
+  const parsed = parseTarget(target)
+  if (!parsed) return `wl cannot read the target "${target}". It reads ${TARGET_FORMS}.`
+  const relative = isRelative(target)
+  const other = relative ? baseline : parsed
+  if (!other || other.value === null || other.unit === unit) return null
+  // The number is not converted, and a missing unit is not filled in: 30 for 30% would look right.
+  const wanted = !other.unit
+    ? `Record the number without a unit.`
+    : unit
+      ? `Record it in ${other.unit}.`
+      : `Record it as "${amountText({ value, unit: other.unit })}".`
+  return `${value} ${inUnit(unit)}, and the ${relative ? 'baseline' : 'target'} ${inUnit(other.unit)}. ${wanted}`
+}
+
 /** Where the line of a target goes. A relative target has no place until its baseline has a number. */
 export function targetLine(
   text: string,
@@ -100,11 +135,12 @@ export function targetLine(
 
 // A cap relative to baseline is different from a target that requires growth.
 export function baselineLimit(text: string): Target | null {
-  const over = /^(?:over|above) baseline\s*\(?\+(\d+(?:\.\d+)?)%\)?$/i.exec(text.trim())
+  const amounts = amountOnly(text)
+  const over = /^(?:over|above) baseline\s*\(?\+(\d+(?:\.\d+)?)%\)?$/i.exec(amounts)
   if (over?.[1]) return { direction: 'over', value: Number(over[1]), unit: '%' }
   const match =
     /^(at most|at least) (?:baseline\s*(?:\(([+-]\d+(?:\.\d+)?)%\)|([+-]\d+(?:\.\d+)?)%)|([+-]\d+(?:\.\d+)?)% (?:over baseline|relative))$/i.exec(
-      text.trim(),
+      amounts,
     )
   const amount = match?.[2] ?? match?.[3] ?? match?.[4]
   if (!match?.[1] || !amount) return null

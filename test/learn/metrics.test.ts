@@ -5,7 +5,13 @@ import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
-import { meetsTarget, metricValue, parseTarget } from '../../src/metrics/value.js'
+import {
+  meetsTarget,
+  metricValue,
+  parseTarget,
+  targetLine,
+  uncompared,
+} from '../../src/metrics/value.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
 import { readRun } from '../../src/state/store.js'
@@ -64,6 +70,66 @@ it.each([
   expect(meetsTarget({ value }, baseline === null ? null : { value: baseline }, target)).toBe(
     expected,
   )
+})
+
+// What a target says about when to read it is for the rollout and the checkpoints.
+it.each([
+  ['at least +20% relative at full exposure', 'at least +20% relative'],
+  ['at least +20% relative (at 100% exposure)', 'at least +20% relative'],
+  ['at most baseline +5% at every exposure', 'at most baseline +5%'],
+  ['over baseline +5% at 50% exposure', 'over baseline +5%'],
+  ['up 20%, by D+30', 'up 20%'],
+  ['at least 30% at D+30', 'at least 30%'],
+  ['at most 5 at the D+7 checkpoint', 'at most 5'],
+] as const)('compares %s as %s', (written, plain) => {
+  expect(parseTarget(written)).toEqual(parseTarget(plain))
+  for (const value of [4, 5, 5.2, 6, 30, 40]) {
+    const [now, before] = [
+      { value, unit: '%' },
+      { value: 5, unit: '%' },
+    ]
+    expect(meetsTarget(now, before, written)).toBe(meetsTarget(now, before, plain))
+    expect(targetLine(written, before)).toEqual(targetLine(plain, before))
+  }
+})
+
+it('keeps a unit of several words, and does not take a comparison for one', () => {
+  expect(parseTarget('at most 5 visits by card')).toMatchObject({ unit: 'visits by card' })
+  expect(parseTarget('at least 30% of readers')).toMatchObject({ unit: '% of readers' })
+  expect(parseTarget('at least 20% relative to last month')).toBeNull()
+})
+
+it.each([
+  [
+    1.68,
+    undefined,
+    'visits per reader',
+    'at least +20% relative',
+    '1.68 has no unit, and the baseline is in visits per reader. Record it as "1.68 visits per reader".',
+  ],
+  [
+    30,
+    undefined,
+    '%',
+    'at least 40%',
+    '30 has no unit, and the target is in %. Record it as "30%".',
+  ],
+  [3, 'ms', 's', 'up 20%', '3 is in ms, and the baseline is in s. Record it in s.'],
+  [
+    3,
+    'ms',
+    undefined,
+    'up 20%',
+    '3 is in ms, and the baseline has no unit. Record the number without a unit.',
+  ],
+  [3, '%', '%', 'much higher', 'wl cannot read the target "much higher". It reads at least 30%'],
+] as const)('says why %s %s was not compared with %s', (value, unit, before, target, reason) => {
+  const reading = { value, unit, baseline: { value: 5, unit: before }, target, met: null }
+  expect(meetsTarget(reading, reading.baseline, target)).toBeNull()
+  expect(uncompared(reading)).toContain(reason)
+  // Without a number, or with a result, there is nothing to explain.
+  expect(uncompared({ ...reading, value: null })).toBeNull()
+  expect(uncompared({ ...reading, met: true })).toBeNull()
 })
 
 it('distinguishes numbers, including zero, from text without a reading', () => {
