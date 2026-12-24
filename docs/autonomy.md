@@ -39,6 +39,8 @@ build, `wl policy review <slug>` records the person's review on the checked tree
 `--finding "<open finding>"` to keep a finding open. `wl build commit --by policy` and
 `wl pr --ready --by policy` require passing checks and a clear review of that exact tree. That review is yours, unless
 you grant the policy with [`--review angles`](#go-to-ready-with-nobody-there).
+In a turn that `wl` started, a decision that you did not answer and that the policy covers is the policy's, also when
+the model leaves `--by policy` out. It is never recorded as yours.
 Status, the pull request and `wl policy report` identify the policy and its evidence. To replace
 its recorded decision, use `wl policy override <slug> <point> --note "<why>"`.
 

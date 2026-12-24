@@ -1,8 +1,8 @@
 // Temporary repositories and a native fixture verify the controller through its ordinary commands.
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
+import { askedWords } from '../../src/run/reply.js'
 import { findRun } from '../../src/state/runs.js'
-
 import { fixture, idea } from './headless-fixture.js'
 
 it.each([
@@ -57,4 +57,16 @@ it('starts a new client session when a run resumes after a refusal', async () =>
   expect(turns.length).toBeGreaterThan(1)
   // The resumed session remembered the refusal and tried the same read through the shell.
   expect(turns[1].argv).not.toContain('--session')
+})
+
+it.each([
+  ['a question of the build', 'build', false, 'Which spaces?'],
+  ['a question that kept a plan open', 'plan', true, 'Which spaces?'],
+  // After a refusal, a build says what it was about to do, and nobody has to answer that.
+  ['a build that wl refused', 'build', true, undefined],
+] as const)('takes the words of the model for %s', (_, step, refused, words) => {
+  const stop = { reason: 'person', step, message: 'The reason of wl.' } as const
+  expect(askedWords(stop, { message: 'Which spaces?', ...(refused ? { refused } : {}) })).toBe(
+    words,
+  )
 })

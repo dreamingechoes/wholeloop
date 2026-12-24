@@ -3,7 +3,7 @@
 import type { escalation, escalationKind } from '../contracts/factory.js'
 import type { headlessStop } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
-import { isQuestion } from '../run/reply.js'
+import { askedWords, isQuestion } from '../run/reply.js'
 import { type RunEvent, unattended } from '../state/events.js'
 import type { FactoryState } from '../state/factory.js'
 import type { RunState } from '../state/project.js'
@@ -126,7 +126,7 @@ export function escalationKindOf(stop: Stop): Kind {
 
 /** The words of the client, when it ended its turn with a question, say more than the stop. */
 export function stopText(run: RunState, stop: Stop): string {
-  return (isQuestion(stop) && run.headless?.turns.at(-1)?.message) || stop.message
+  return askedWords(stop, run.headless?.turns.at(-1)) || stop.message
 }
 
 export const answerNext = (slug: string, next: string) =>

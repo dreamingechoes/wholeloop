@@ -194,11 +194,13 @@ export async function takeTurn(
     writeFileSync(path, brief)
   }
   const handover = earlier === undefined ? undefined : join(dirname(spec), EARLIER_BUILD)
-  const resultByPolicy =
+  const covered =
     run.approvals === 'spec-and-result' &&
     policy.points.includes('result') &&
     !approvalRestriction(root, io.env, 'result') &&
-    !approvalRestriction(work, io.env, 'result') &&
+    !approvalRestriction(work, io.env, 'result')
+  const resultByPolicy =
+    covered &&
     (run.review
       ? !run.review.findings.length
       : held === 'passed' && tree && 'evidence' in angleReview(context, policy, tree, io.env))
@@ -263,8 +265,9 @@ export async function takeTurn(
             ? [`Address the recorded review finding: ${run.review.findings.join('\n')}`]
             : []),
           resultByPolicy
-            ? 'Use --by policy for result approval against the recorded review.'
-            : run.approvals === 'spec-and-result'
+            ? `Use --by policy for result approval against the recorded review: wl build commit ${run.slug} --message "<subject>" --why "<why>" --by policy.`
+            : // The review that the policy counts is still to come, and nobody has to be asked.
+              run.approvals === 'spec-and-result' && !(covered && gate && policy.review)
               ? 'Stop once the checks pass and ask for the person’s result approval.'
               : '',
         ].join('\n')

@@ -46,7 +46,11 @@ let commands = 0
  * process: a second Node for each command took longer than the command. The smoke cases do not name
  * it, so they keep a client that starts wl as a program, and so do the refusals below.
  */
-async function call(...args) {
+async function call(...given) {
+  // Some models do not say whose decision it is.
+  const args = env.WL_TEST_RUN_FORGETS_BY
+    ? given.filter((arg, index) => arg !== '--by' && given[index - 1] !== '--by')
+    : given
   if (!env.WL_TEST_CLI) return spawnSync('wl', args, { env, encoding: 'utf8' })
   const { argv: own, stdout, stderr } = process
   const write = [stdout.write, stderr.write]
