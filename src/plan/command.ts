@@ -38,7 +38,14 @@ import { type ImpactRow, impactTable } from '../learn/impact.js'
 import { withLessonFiles } from '../learn/lesson-file.js'
 import { type Lesson, startLines } from '../learn/lessons.js'
 import { rehearsalGaps } from '../learn/success.js'
-import { actor, authorize, decisionLine, proof, specEvidence } from '../policy/decision.js'
+import {
+  actor,
+  authorize,
+  decisionLine,
+  policyDecides,
+  proof,
+  specEvidence,
+} from '../policy/decision.js'
 import { ask, HEADLESS } from '../policy/policy.js'
 import { repairFrom, repairLines } from '../product-errors/repair.js'
 import { PUBLISH_USAGE, publishPlan } from '../publication/command.js'
@@ -52,7 +59,7 @@ import {
 } from '../rules/inventory.js'
 import { choiceName } from '../run/choice.js'
 import { specGate } from '../run/clients.js'
-import { requireHeadlessReply } from '../run/guard.js'
+import { REPLY, requireHeadlessReply } from '../run/guard.js'
 import { builderOf, otherClient, plannedLevel } from '../run/planned-model.js'
 import { syncPlanFile } from '../run/work-files.js'
 import { blockers } from '../setup/look.js'
@@ -1071,7 +1078,11 @@ async function approve(args: string[], io: Io): Promise<number> {
     )
   requireActiveRun(run)
   requireOwnPlan(run)
-  const delegated = actor(values.by)
+  const delegated = run.tracker
+    ? policyDecides(values.by, { root, store, work: root }, io.env, 'spec', () =>
+        Boolean(io.env[REPLY]),
+      )
+    : actor(values.by)
   const accept = values.accept?.trim()
   if (values.accept !== undefined && (!accept || accept.includes('\n') || delegated))
     throw usageError(

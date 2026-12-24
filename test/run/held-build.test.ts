@@ -116,7 +116,9 @@ it('approves its own result when the person granted a review by angles', async (
   await minimum(f)
   const points = ['--points', 'spec,result', '--attempts', '3', '--hours', '1']
   await grant(f, 'draft', ...points, '--review', 'angles')
-  const { result } = await f.invoke(['run', slug], finds(true))
+  // It leaves the option out, and nobody else could take the decision.
+  const env = { ...finds(true), WL_TEST_RUN_FORGETS_BY: '1' }
+  const { result } = await f.invoke(['run', slug], env)
   expect(result.endpoint, JSON.stringify(result.stop)).toBe('draft')
   expect(result.decisions).toMatchObject([{ point: 'result', angles: [10, 10] }])
   expect(rounds(f).map(({ passed }) => passed)).toEqual([false, true])
@@ -124,4 +126,28 @@ it('approves its own result when the person granted a review by angles', async (
   expect(body).toMatch(
     /result decided by policy \S+\. Review by angles 10, 10, minimum 10\. No person/,
   )
+})
+
+it('waits for the person when the policy does not cover the result', async () => {
+  const f = await fixture('spec-and-result')
+  await grant(f, 'planned')
+  const { slug } = (await f.invoke(idea)).result
+  await f.invoke(['run', slug, '--reply', APPROVE])
+  await minimum(f)
+  // The policy does not cover the result, so an answer of the person is still needed.
+  await grant(f, 'draft', '--points', 'spec', '--attempts', '3', '--hours', '1')
+  const { result } = await f.invoke(['run', slug], finds(true))
+  const reason = 'The result needs a person’s review or approval.'
+  expect(result.stop, JSON.stringify(result)).toMatchObject({ reason: 'person', message: reason })
+  expect(stateOf(f, slug).commit).toBeFalsy()
+  const log = await f.text(['log', slug])
+  expect(log).toContain(`Waited for the person: ${reason}`)
+  expect(log).not.toContain('Asked the person')
+  // Its answer is the approval of these files, as before.
+  const answered = await f.invoke(
+    ['run', slug, '--reply', 'I approve the checked result.'],
+    finds(true),
+  )
+  expect(answered.result.endpoint, JSON.stringify(answered.result.stop)).toBe('draft')
+  expect(answered.result.decisions).toEqual([])
 })

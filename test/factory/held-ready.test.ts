@@ -42,6 +42,8 @@ const READY = ['--until', 'ready', '--points', 'spec,result,ready']
 
 it.concurrent('makes one item ready after the checks of its host, and parks the one that did not pass', async () => {
   const f = await granted([first, second] as never, ...READY)
+  // A model can leave the option out. The decision is still the policy's, and never the person's.
+  f.env.WL_TEST_RUN_FORGETS_BY = '1'
   // The second review is of the second item, and what it finds stays.
   Object.assign(
     f.env,
@@ -76,6 +78,7 @@ it.concurrent('makes one item ready after the checks of its host, and parks the 
   const item = f.runFor(done)
   expect(item.ready).toBeTruthy()
   expect(item.review).toBeUndefined()
+  expect(item.policyDecisions?.map(({ point }) => point)).toEqual(['spec', 'ready'])
   expect(item.policyDecisions?.at(-1)).toMatchObject({ point: 'ready', angles: [10, 10] })
   const id = item.policyDecisions?.at(-1)?.id
   expect(await f.scripted('status')).toContain(

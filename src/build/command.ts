@@ -40,6 +40,7 @@ import {
   authorize,
   checkedDiff,
   decisionLine,
+  policyDecides,
   proof,
   reviewedTree,
 } from '../policy/decision.js'
@@ -67,7 +68,7 @@ import {
 } from '../rules/inventory.js'
 import { changedRulePaths } from '../rules/matching.js'
 import { buildGate } from '../run/clients.js'
-import { requireHeadlessReply } from '../run/guard.js'
+import { answeredHeadless, requireHeadlessReply } from '../run/guard.js'
 import { keepCommit, openFollowUp } from '../run/review.js'
 import {
   baseCommit,
@@ -904,15 +905,16 @@ async function commit(args: string[], io: Io): Promise<number> {
       `wl check --for ${run.slug}`,
     )
   requireReviewed(context, tree, io.env)
-  const delegated = actor(values.by)
-  const heard =
+  const approval =
     io.env[HEADLESS] &&
     (run.approvals === 'spec-and-result' ||
       approvalRestriction(context.root, io.env, 'result') ||
-      approvalRestriction(work, io.env, 'result')) &&
-    !delegated
-      ? requireHeadlessReply(readRun(store, run.id), context.root, io.env, tree, 'build')
-      : undefined
+      approvalRestriction(work, io.env, 'result'))
+  const asked = [readRun(store, run.id), context.root, io.env, tree, 'build'] as const
+  const delegated = approval
+    ? policyDecides(values.by, context, io.env, 'result', () => answeredHeadless(...asked))
+    : actor(values.by)
+  const heard = approval && !delegated ? requireHeadlessReply(...asked) : undefined
   const grant =
     delegated || io.env[HEADLESS] ? authorize(context, io, delegated ? 'result' : 'build') : null
   if (grant && leavesSettingsUncommitted(run))

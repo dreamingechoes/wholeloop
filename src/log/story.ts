@@ -7,7 +7,7 @@ import { tally } from '../discover/results.js'
 import { ciWords } from '../pr/status.js'
 import { choiceName } from '../run/choice.js'
 import type { Of } from '../run/interruption.js'
-import { isQuestion } from '../run/reply.js'
+import { askedWords } from '../run/reply.js'
 import { scoresText } from '../run/review.js'
 import { turnLine } from '../run/turn-line.js'
 import { quotedLine } from '../shared/text.js'
@@ -70,7 +70,7 @@ function stopped({ stop }: Of<'headless.stopped' | 'factory.stopped'>, before: B
   if (stop.reason === 'endpoint') return { text: `Stopped. ${stop.message}`, matters: true }
   const started = before.map(({ type }) => type).lastIndexOf('headless.started')
   const turn = last(before.slice(started + 1), 'headless.turn')?.turn
-  const asked = isQuestion(stop) && turn?.message
+  const asked = askedWords(stop, turn)
   const why = {
     person: 'Waited for the person',
     refused: 'Stopped by a refusal',

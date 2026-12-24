@@ -27,6 +27,7 @@ import {
   authorize,
   checkedDiff,
   decisionLine,
+  policyDecides,
   proof,
   reviewedTree,
 } from '../policy/decision.js'
@@ -272,7 +273,9 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
         EXIT.refused,
         `ask the person to finish the build with ${skillInvoker(io.env, root)('wl-build', run.slug).command}.`,
       )
-    const delegated = actor(values.by)
+    const delegated = values.ready
+      ? policyDecides(values.by, context, io.env, 'ready')
+      : actor(values.by)
     if (delegated && !values.ready) ask('The policy decision applies to --ready.')
     if (io.env[HEADLESS] && values.ready && !delegated)
       ask(`Marking a ${host.change} ready needs a policy decision.`)

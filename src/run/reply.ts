@@ -26,6 +26,15 @@ export const isQuestion = (stop: Pick<Stop, 'reason' | 'step' | 'message' | 'hel
   stop.message !== SPEC_DECISION &&
   stop.message !== RESULT_DECISION
 
+/**
+ * What the client asked in the turn before a stop. After wl refused a build, its last words are what
+ * it was about to do, so the reason of the refusal is what the person needs.
+ */
+export const askedWords = (
+  stop: Pick<Stop, 'reason' | 'step' | 'message' | 'held'>,
+  turn: { message?: string; refused?: boolean } | undefined,
+) => (isQuestion(stop) && !(stop.step === 'build' && turn?.refused) ? turn?.message : undefined)
+
 const sinceStop = (events: readonly RunEvent[]) =>
   events.slice(events.map(({ type }) => type).lastIndexOf('headless.stopped') + 1)
 

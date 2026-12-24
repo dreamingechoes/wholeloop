@@ -285,7 +285,8 @@ export function recordHeadlessRefusal(io: Io, error: CliError) {
     })
 }
 
-export function requireHeadlessReply(
+/** Whether the person answered this exact text or result, in the conversation that goes on now. */
+export function answeredHeadless(
   events: RunEvent[],
   root: string,
   env: NodeJS.ProcessEnv,
@@ -297,15 +298,20 @@ export function requireHeadlessReply(
     .reverse()
     .find((event) => event.type === 'headless.replied')
   const session = detectSession(env)
-  if (
-    recorded?.type !== 'headless.replied' ||
-    recorded.id !== env[REPLY] ||
-    env[STEP] !== step ||
-    recorded.fingerprint !== fingerprint ||
-    session?.client !== recorded.conversation.client ||
-    session?.id !== recorded.conversation.id ||
-    personSpoke(events, root, env, step === 'plan' ? 'plan.approved' : undefined) !== 'yes'
+  return (
+    recorded?.type === 'headless.replied' &&
+    recorded.id === env[REPLY] &&
+    env[STEP] === step &&
+    recorded.fingerprint === fingerprint &&
+    session?.client === recorded.conversation.client &&
+    session?.id === recorded.conversation.id &&
+    personSpoke(events, root, env, step === 'plan' ? 'plan.approved' : undefined) === 'yes'
   )
+}
+
+export function requireHeadlessReply(...asked: Parameters<typeof answeredHeadless>) {
+  const step = asked[4] ?? 'plan'
+  if (!answeredHeadless(...asked))
     throw new CliError(
       `This headless turn has no verified reply for the current ${step === 'plan' ? 'spec' : 'checked result'}.`,
       EXIT.refused,

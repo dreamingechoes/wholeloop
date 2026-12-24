@@ -31,6 +31,27 @@ export function actor(value: string | undefined) {
   return value === 'policy'
 }
 
+/**
+ * Whether the policy takes a decision. In a turn that wl started nobody else can, unless the person
+ * answered it, so a model that leaves --by out has not asked the person anything.
+ */
+export function policyDecides(
+  value: string | undefined,
+  { root, work, store }: Pick<RunContext, 'root' | 'work' | 'store'>,
+  env: NodeJS.ProcessEnv,
+  point: Point,
+  answered: () => boolean = () => false,
+) {
+  if (actor(value)) return true
+  return Boolean(
+    env[HEADLESS] &&
+      activePolicy(store, root).points.includes(point) &&
+      !approvalRestriction(root, env, point) &&
+      !approvalRestriction(work, env, point) &&
+      !answered(),
+  )
+}
+
 /** A decision that no policy, headless turn or silent session can take. */
 export function personDecides(root: string, io: Io, since = 0) {
   const heard = io.env[HEADLESS] ? 'no' : personSpoke([], root, io.env, undefined, since)
