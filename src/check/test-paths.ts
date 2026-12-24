@@ -1,6 +1,7 @@
 // A repository chooses test files by path, without requiring one particular test runner.
 import { execFileSync } from 'node:child_process'
 import { posix } from 'node:path'
+import { program } from '../shared/program.js'
 import { DEFAULT_TEST_PATHS } from './config.js'
 
 export const matchesTestPath = (path: string, patterns: readonly string[]) =>
@@ -8,7 +9,7 @@ export const matchesTestPath = (path: string, patterns: readonly string[]) =>
 
 export function detectTestPaths(root: string): string[] {
   const paths = execFileSync(
-    'git',
+    program('git'),
     ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],
     {
       cwd: root,

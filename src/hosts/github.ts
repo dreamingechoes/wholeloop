@@ -5,6 +5,7 @@ import { CliError, EXIT } from '../cli/errors.js'
 import { parseIssue } from '../plan/naming.js'
 import { repositoryEntries } from '../rules/files.js'
 import { remoteUrl } from '../shared/git.js'
+import { program } from '../shared/program.js'
 import { shellWord } from '../shared/shell.js'
 import { webUrl } from '../shared/web-url.js'
 import { githubPlan } from './github-plan.js'
@@ -28,7 +29,7 @@ import {
 } from './types.js'
 
 function gh(cwd: string, env: NodeJS.ProcessEnv, args: string[], timeout?: number): string {
-  return execFileSync('gh', args, {
+  return execFileSync(program('gh', env), args, {
     cwd,
     env,
     timeout,

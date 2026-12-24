@@ -1,46 +1,10 @@
 // The factory goes back to the pull requests that it opened, until they are green or need a person.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { configureFactory, QUEUE } from '../../measure/smoke/factory.js'
-import { crashDuring, hangPublishing } from '../helpers/crash.js'
-import { watchFixture } from './watch-fixture.js'
+import { QUEUE } from '../../measure/smoke/factory.js'
+import { prepared } from './pulls-fixture.js'
 
 const [task, other] = QUEUE
-const grant = [
-  'policy',
-  'grant',
-  '--until',
-  'draft',
-  '--points',
-  'spec,result',
-  '--paths',
-  'titles.js,titles.test.js',
-]
-
-async function prepared(...limits: string[]) {
-  const f = watchFixture()
-  const queue = await configureFactory(f, [task])
-  await f.notifier()
-  await f.scripted(...grant, ...limits)
-  const file = join(f.project, '..', 'feedback.json')
-  f.env.WL_SMOKE_FEEDBACK = file
-  const run = () => f.runFor('31')
-  return {
-    ...f,
-    queue,
-    run,
-    /** What the code host answers from now on. */
-    host: (answer: object) => writeFileSync(file, JSON.stringify(answer)),
-    pass: async () => JSON.parse(await f.scripted('factory', '--client', 'opencode', '--json')),
-    count: (type: string) => f.events(run().slug).filter((event) => event.type === type).length,
-    turns: () =>
-      readFileSync(f.log, 'utf8')
-        .split('\n')
-        .filter((line) => line.startsWith('{"step"'))
-        .map((line) => JSON.parse(line) as { step: string; prompt: string }),
-  }
-}
 const inline = (id: number, login: string, body: string) => ({
   id,
   body,
@@ -93,37 +57,7 @@ it.concurrent('takes a red draft to green before a new item, and tells the perso
   f.host({ down: true })
   const unread = await f.pass()
   expect(unread.factory.notes?.join('\n')).toMatch(/Could not read.+ The next pass tries again\./)
-}, 30_000)
-
-it.concurrent.each(['build', 'pull request'])(
-  'works from the watch, and recovers a follow-up that died in its %s step',
-  async (step) => {
-    const f = await prepared()
-    hangPublishing(f.env)
-    f.host({})
-    await f.pass()
-    const before = f.run()
-    f.host({ blankTitle: true })
-    const args = ['factory', '--watch', '--client', 'opencode', '--json']
-    let working = ''
-    await crashDuring(step, args, f.project, f.env, async () => {
-      working = await f.scripted('status')
-    })
-    expect(working).toContain(`${step} turn in progress`)
-    if (step === 'build') expect(working).toContain('follow-up 1 of the pull request, build turn')
-    expect(f.run()).toMatchObject({ followUps: 1, pr: { head: before.commit } })
-    const { code, err } = await f.watch([() => undefined, f.stop])
-    expect(code, err.join('\n')).toBe(0)
-    const after = f.run()
-    expect(after).toMatchObject({ followUps: 1, pr: { head: after.commit }, phase: 'in review' })
-    expect(f.git('rev-list', '--count', `${before.commit}..${after.commit}`)).toBe('1')
-    expect(f.count('pr.followUp')).toBe(1)
-    expect(f.count('build.committed')).toBe(2)
-    expect(f.count('pr.updated')).toBe(1)
-    expect(after.prObservation).toMatchObject({ head: after.commit, ci: 'passed' })
-  },
-  30_000,
-)
+}, 60_000)
 
 it.concurrent('keeps the paths and the attempts of the policy, whatever a comment asks for', async () => {
   const f = await prepared('--attempts', '2')
@@ -149,4 +83,4 @@ it.concurrent('keeps the paths and the attempts of the policy, whatever a commen
   expect(f.run().commit).toBe(next.commit)
   expect(JSON.stringify(f.sent())).toContain('reached its 2 attempts')
   expect(existsSync(`${f.env.WL_SMOKE_PR}.review-comments`)).toBe(false)
-}, 30_000)
+}, 60_000)

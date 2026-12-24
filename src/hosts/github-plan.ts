@@ -1,6 +1,7 @@
 // Milestones and issues through GitHub's API. gh has no command for milestones, and its command for
 // issues names a milestone by title, so both use the API with the person's own sign-in.
 import { execFileSync } from 'node:child_process'
+import { program } from '../shared/program.js'
 import { type HostItem, type HostText, hostItem, notFound, type PlanHost } from './plan-host.js'
 
 interface RawItem {
@@ -37,7 +38,7 @@ const item = (raw: RawItem): HostItem =>
 
 export function githubPlan(root: string, env: NodeJS.ProcessEnv): PlanHost {
   const gh = (args: string[], input?: object) =>
-    execFileSync('gh', args, {
+    execFileSync(program('gh', env), args, {
       cwd: root,
       // The plan belongs to this checkout's repository, whatever the shell was pointed at.
       env: { ...env, GH_REPO: undefined },

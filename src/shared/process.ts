@@ -2,6 +2,7 @@
 // children behind is stopped completely. Output is kept to a bounded tail.
 import { spawn } from 'node:child_process'
 import { endWithWl, interrupted } from './interrupt.js'
+import { program } from './program.js'
 
 export interface CommandResult {
   exitCode: number | null
@@ -48,7 +49,7 @@ export function runCommand(command: string, options: CommandOptions): Promise<Co
         letGo()
       },
     })
-    const child = spawn('sh', ['-c', command], {
+    const child = spawn(program('sh', env), ['-c', command], {
       cwd,
       env,
       detached: true,

@@ -1,6 +1,7 @@
 // Read ancestors on macOS and Linux without relying on process arguments or a full process list.
 import { execFileSync } from 'node:child_process'
 import { basename } from 'node:path'
+import { program } from './program.js'
 
 interface Ancestor {
   name: string
@@ -9,11 +10,15 @@ interface Ancestor {
 
 function processRow(pid: number, env: NodeJS.ProcessEnv): Ancestor | null {
   try {
-    const row = execFileSync('ps', ['-o', 'ppid=', '-o', 'comm=', '-p', String(pid)], {
-      env,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    })
+    const row = execFileSync(
+      program('ps', env),
+      ['-o', 'ppid=', '-o', 'comm=', '-p', String(pid)],
+      {
+        env,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      },
+    )
     const match = /^(\d+)\s+(.+)$/.exec(row.trim())
     return match?.[2] ? { name: basename(match[2]), parent: Number(match[1]) } : null
   } catch {

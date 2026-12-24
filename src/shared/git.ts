@@ -11,9 +11,10 @@ import {
   knownOrigin,
   knownTree,
 } from './checkout.js'
+import { program } from './program.js'
 
 export function git(cwd: string, args: string[]): string {
-  return execFileSync('git', args, {
+  return execFileSync(program('git'), args, {
     cwd,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -213,7 +214,7 @@ export function fetchBranch(
 ): { ok: true } | { ok: false; missing: boolean; detail: string } {
   if (!hasOrigin(root)) return { ok: false, missing: true, detail: 'there is no origin' }
   try {
-    execFileSync('git', ['fetch', '--quiet', 'origin', branch], {
+    execFileSync(program('git'), ['fetch', '--quiet', 'origin', branch], {
       cwd: root,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -251,7 +252,7 @@ export function commitsBehind(root: string, branch: string): number | null {
 export function remoteHasBranch(root: string, branch: string): boolean | null {
   if (!hasOrigin(root)) return null
   try {
-    execFileSync('git', ['ls-remote', '--exit-code', '--heads', 'origin', branch], {
+    execFileSync(program('git'), ['ls-remote', '--exit-code', '--heads', 'origin', branch], {
       cwd: root,
       stdio: 'ignore',
       env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
@@ -303,11 +304,15 @@ export function validBranchName(root: string, name: string): string | null {
 export function uncommittedPaths(root: string): string[] {
   // Not through git(): trimming would eat the leading space of " M <path>", a modified tracked
   // file, and shift its path by one character.
-  const entries = execFileSync('git', ['status', '--porcelain', '-z', '--untracked-files=all'], {
-    cwd: root,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  }).split('\0')
+  const entries = execFileSync(
+    program('git'),
+    ['status', '--porcelain', '-z', '--untracked-files=all'],
+    {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  ).split('\0')
   const paths: string[] = []
   for (let index = 0; index < entries.length; index++) {
     const entry = entries[index] ?? ''

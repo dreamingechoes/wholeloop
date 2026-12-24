@@ -2,6 +2,7 @@
 // system reuses it, and after a restart it may belong to anything.
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { program } from './program.js'
 
 export interface ProcessRecord {
   pid: number
@@ -26,7 +27,7 @@ export function processStart(pid: number): string | undefined {
       const fields = readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ').at(-1)?.split(' ')
       return fields?.[19] ? `${readFileSync(BOOT, 'utf8').trim()} ${fields[19]}` : undefined
     }
-    const started = execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], {
+    const started = execFileSync(program('ps'), ['-o', 'lstart=', '-p', String(pid)], {
       // The same instant must read the same after the machine changes its time zone.
       env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' },
       encoding: 'utf8',
