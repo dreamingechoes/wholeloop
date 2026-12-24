@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Milestones and issues of one disposable project, as gh or as glab, whichever name it is run by.
+// Milestones and issues of one disposable project, as gh or as glab, whichever its name starts with.
 // A file named fail holds before or after: the next creation fails without the item, or with it.
 import {
   appendFileSync,
@@ -12,7 +12,7 @@ import {
 import { basename, dirname, join } from 'node:path'
 
 const folder = dirname(process.argv[1])
-const github = basename(process.argv[1]) === 'gh'
+const github = basename(process.argv[1]).startsWith('gh')
 const web = github
   ? 'https://github.com/example/fixture'
   : 'https://gitlab.invalid/group/subgroup/fixture/-'

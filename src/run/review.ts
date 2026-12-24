@@ -14,7 +14,7 @@ import { holdReviews } from '../review/command.js'
 import { findingLines, prepareReview } from '../review/prepare.js'
 import { rulesFor, rulesLines } from '../rules/inventory.js'
 import { changedRulePaths } from '../rules/matching.js'
-import { git, headCommit } from '../shared/git.js'
+import { headCommit, treeOf } from '../shared/git.js'
 import type { RunEvent } from '../state/events.js'
 import type { RunState } from '../state/project.js'
 import { type ReviewSession, readReviews, saveReviews } from '../state/reviews.js'
@@ -229,7 +229,7 @@ export function recordReview({ root, store, run }: RunContext, review: RunReview
     type: 'headless.reviewed',
     review: id,
     commit: head,
-    tree: git(root, ['rev-parse', `${head}^{tree}`]),
+    tree: treeOf(root, head),
     findings,
   })
   return true

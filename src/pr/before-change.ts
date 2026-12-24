@@ -4,7 +4,7 @@ import { readConfig, siteOrigin } from '../check/config.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import { checkSuccess, hasSuccessCommandAtSite } from '../learn/success.js'
 import { bodyHash, parseSpec } from '../plan/spec.js'
-import { git } from '../shared/git.js'
+import { headCommit, treeOf } from '../shared/git.js'
 import { appendEvent, readRun, readRunFile } from '../state/store.js'
 
 export async function observeBeforeChange(
@@ -29,7 +29,7 @@ export async function observeBeforeChange(
   if (noWait) return undefined
 
   // Success scripts may live in the build. A clean checkout of some other tree proves nothing.
-  if ((run.worktree && root === work) || git(work, ['rev-parse', 'HEAD^{tree}']) !== tree)
+  if ((run.worktree && root === work) || treeOf(work, headCommit(work)) !== tree)
     throw new CliError(
       'The checked build is not present in the checkout for the Success checks.',
       EXIT.refused,

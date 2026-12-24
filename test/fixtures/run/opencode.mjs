@@ -187,11 +187,18 @@ if (after.length)
       const denials = after.map(({ tool, input }) => ({ tool_name: tool, tool_input: input }))
       const result = { type: 'result', session_id: session, permission_denials: denials }
       console.log(JSON.stringify(result))
-    } else
-      for (const { tool, input } of after) {
-        const part = { tool, state: { status: 'error', error: 'Permission denied', input } }
-        console.log(JSON.stringify({ type: 'tool_use', sessionID: session, part }))
-      }
+    }
+    // Calls sent together are refused together. In two writes, the controller could end the turn
+    // at the first line and never see the second.
+    else
+      console.log(
+        after
+          .map(({ tool, input }) => {
+            const part = { tool, state: { status: 'error', error: 'Permission denied', input } }
+            return JSON.stringify({ type: 'tool_use', sessionID: session, part })
+          })
+          .join('\n'),
+      )
   })
 // Refused looks around, after which the client goes on with its work.
 const looks = JSON.parse(env.WL_TEST_RUN_LOOKS ?? '[]')

@@ -9,6 +9,7 @@ import {
   knownDefaultBranch,
   knownMerge,
   knownOrigin,
+  knownTree,
 } from './checkout.js'
 
 export function git(cwd: string, args: string[]): string {
@@ -92,7 +93,8 @@ export function excludeFile(root: string): string {
 
 /** The object a revision names, or null when there is none. A full ref is the cheapest to ask. */
 export function revision(root: string, name: string): string | null {
-  const known = knownCommit(root, name)
+  const commit = /^([0-9a-f]+)\^\{tree\}$/.exec(name)?.[1]
+  const known = commit ? knownTree(root, commit) : knownCommit(root, name)
   if (known !== undefined) return known
   try {
     return git(root, ['rev-parse', '--verify', '--quiet', name])
@@ -104,6 +106,10 @@ export function revision(root: string, name: string): string | null {
 /** The commit checked out here. Git explains the failure when there is none. */
 export const headCommit = (root: string): string =>
   knownCommit(root, 'HEAD') ?? git(root, ['rev-parse', 'HEAD'])
+
+/** The tree of a commit that is here, such as the one just made. Git explains the failure. */
+export const treeOf = (root: string, commit: string): string =>
+  knownTree(root, commit) ?? git(root, ['rev-parse', `${commit}^{tree}`])
 
 /** The commit being merged into this checkout, or null when no merge is in progress. */
 export function mergeHead(root: string): string | null {
@@ -230,8 +236,10 @@ export function commitsBehind(root: string, branch: string): number | null {
   const local = `refs/heads/${branch}`
   const remote = `refs/remotes/origin/${branch}`
   // Both at one commit is the ordinary case, and needs no count.
-  const known = knownCommit(root, local)
-  if (known && known === knownCommit(root, remote)) return 0
+  const [here, there] = [knownCommit(root, local), knownCommit(root, remote)]
+  if (here && here === there) return 0
+  // Without one of them, Git has nothing to count.
+  if (here === null || there === null) return null
   try {
     return Number(git(root, ['rev-list', '--count', `${local}..${remote}`]))
   } catch {
@@ -282,6 +290,8 @@ export const branchExists = (root: string, branch: string): boolean =>
 
 /** The name git would use for a new branch, or null when the name is not valid. */
 export function validBranchName(root: string, name: string): string | null {
+  // Words joined by hyphens and slashes, as the default pattern makes them, are always valid.
+  if (/^[a-z0-9]+(?:[-/][a-z0-9]+)*$/.test(name)) return name
   try {
     return git(root, ['check-ref-format', '--branch', name])
   } catch {

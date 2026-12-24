@@ -12,8 +12,9 @@ const DIFF_LIMIT = 40_000
 
 export function earlierBuild({ store, run, work }: RunContext): string {
   const base = run.commit ?? run.setupCommits.at(-1) ?? run.base ?? 'HEAD'
-  const diff = git(work, ['diff', '--no-color', '--no-ext-diff', base, workingTree(work)])
-  const files = git(work, ['diff', '--stat', '--no-color', base, workingTree(work)])
+  const now = workingTree(work)
+  const diff = git(work, ['diff', '--no-color', '--no-ext-diff', base, now])
+  const files = git(work, ['diff', '--stat', '--no-color', base, now])
   const cut = diff.length > DIFF_LIMIT
   // A change can hold fences of its own, so the block uses one longer than any of them.
   const longest = Math.max(3, ...(diff.match(/`+/g) ?? []).map(({ length }) => length + 1))
