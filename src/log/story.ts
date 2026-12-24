@@ -4,6 +4,7 @@ import { isCase, type OpposingCase, type Option, withCase } from '../against/cas
 import { labelsOf } from '../against/lines.js'
 import { DOING } from '../against/prompt.js'
 import { tally } from '../discover/results.js'
+import { agreedLines } from '../plan/proposal.js'
 import { ciWords } from '../pr/status.js'
 import { choiceName } from '../run/choice.js'
 import type { Of } from '../run/interruption.js'
@@ -160,13 +161,17 @@ const TELL: Tell = {
     text: `Decided ${decision}${heard ? decidedBy({ heard }) : ''}${withCaseAgainst(against)}: ${note}`,
     matters: true,
   }),
-  'plan.started': ({ tracker, idea, kind, requeuedFrom, maintenance, chosen }) => ({
+  'plan.started': ({ tracker, idea, kind, requeuedFrom, maintenance, chosen, criteria }) => ({
     text: maintenance
       ? `Started from the maintenance routine ${maintenance.routine}${maintenance.policy ? ', under the policy' : ''}: ${quoted(tracker?.title ?? maintenance.item)}`
       : tracker
         ? `Taken from the queue${requeuedFrom ? ` again, after ${requeuedFrom.slug}` : ''}: ${quoted(tracker.title)}`
         : `${kind === 'initiative' ? 'Initiative' : 'Plan'} started${idea ? `: ${idea}` : ''}`,
-    details: [chosen && `Why now: ${chosen}`, tracker?.url || undefined],
+    details: [
+      chosen && `Why now: ${chosen}`,
+      criteria && 'It has no acceptance criteria, so its plan proposes them.',
+      tracker?.url || undefined,
+    ],
     matters: true,
   }),
   'plan.checked': null,
@@ -181,7 +186,7 @@ const TELL: Tell = {
   }),
   'plan.approved': (event) => ({
     text: `${event.slices ? 'Initiative' : 'Spec'} approved${decidedBy(event)}${event.difficulty ? ` as ${event.difficulty.level}` : ''}${event.slices ? `, with ${amount(event.slices.length, 'slice')}` : ''}${event.scopes ? ` in ${amount(event.scopes.length, 'scope')}` : ''}`,
-    details: [event.policy?.evidence],
+    details: [event.policy?.evidence, ...(event.criteria ? agreedLines(event.criteria) : [])],
     matters: true,
   }),
   'plan.publication-shown': null,

@@ -1408,6 +1408,9 @@
         "chosen": {
           "type": "string"
         },
+        "criteria": {
+          "const": "proposed"
+        },
         "sliceSlug": {
           "type": "string"
         },
@@ -1650,6 +1653,12 @@
           "type": "string"
         },
         "personChecks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "proposed": {
           "type": "array",
           "items": {
             "type": "string"
@@ -1950,6 +1959,32 @@
             }
           },
           "required": ["id", "point", "heard", "evidence"],
+          "additionalProperties": false
+        },
+        "criteria": {
+          "type": "object",
+          "properties": {
+            "accepted": {
+              "enum": ["person", "policy", "nobody"]
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  },
+                  "from": {
+                    "enum": ["task", "answer"]
+                  }
+                },
+                "required": ["text", "from"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [],
           "additionalProperties": false
         },
         "hash": {
@@ -4195,6 +4230,9 @@
                 "additionalProperties": false
               }
             },
+            "proposal": {
+              "enum": ["open", "question", "refused"]
+            },
             "resumes": {
               "type": "string"
             },
@@ -5411,6 +5449,9 @@
                 "required": ["criterion"],
                 "additionalProperties": false
               }
+            },
+            "proposal": {
+              "enum": ["open", "question", "refused"]
             },
             "resumes": {
               "type": "string"

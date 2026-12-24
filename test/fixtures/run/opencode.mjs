@@ -540,6 +540,19 @@ if (mode === 'refusal') {
   await wl('plan', 'check', slug)
   if (!prompt.includes('Do not approve in this turn'))
     await wl('plan', 'approve', slug, '--by', 'policy')
+} else if (step === 'plan' && prompt.includes('they accepted the spec as it is')) {
+  await wl('plan', 'approve', slug)
+} else if (step === 'plan' && prompt.includes('are about the acceptance criteria that')) {
+  // The person's words are in the spec, and what they answer is no longer open.
+  const spec = join('.wholeloop', 'work', slug, 'spec.md')
+  const [, wanted] = /^Write: (.+)$/m.exec(words) ?? []
+  const text = readFileSync(spec, 'utf8').replace('## Goal\n', `## Goal\n${words}\n`)
+  const [body] = text.split('## Open questions')
+  writeFileSync(
+    spec,
+    `${wanted ? body.replace(/^- \[ \] .+$/m, `- [ ] ${wanted}`) : body}## Open questions\n`,
+  )
+  await wl('plan', 'check', slug)
 } else if (step === 'plan' && prompt.includes('The review let this text through')) {
   if (prompt.includes('--by policy')) await wl('plan', 'approve', slug, '--by', 'policy')
 } else if (
@@ -762,7 +775,9 @@ if (mode === 'refusal') {
   const fallback =
     slug === 'collapse-repeated-spaces-in-titles' ? 'collapses repeated spaces' : 'collapses spaces'
   const criterion =
-    /checked by test "([^"]+)"/.exec(run.tracker?.body ?? approvedSpec)?.[1] ?? fallback
+    [run.tracker?.body ?? '', approvedSpec]
+      .map((text) => /checked by test "([^"]+)"/.exec(text)?.[1])
+      .find(Boolean) ?? fallback
   writeFileSync(
     'titles.test.js',
     "const { test } = require('node:test')\n" +

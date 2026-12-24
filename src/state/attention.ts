@@ -134,9 +134,16 @@ function standingOf(
         since,
         text: `waits for the allowance of a day, from ${state.stop.resumes}. ${takenByFactory(run) ? 'It goes on at the next pass of wl factory --watch' : `Next: wl run ${run.slug}`}`,
       }
-    const asked = askedLine(stopText(run as RunState, stop))
     // wl answer takes only what the factory took.
     const next = takenByFactory(run) ? answerNext(run.slug, stop.next) : stop.next
+    // The criteria are what the person decides, so none of them is cut.
+    if (stop.proposal)
+      return {
+        group: 'waiting',
+        since,
+        text: [...stop.message.split('\n'), `Next: ${next}`].join('\n    '),
+      }
+    const asked = askedLine(stopText(run as RunState, stop))
     const why =
       stop.reason === 'person' || stop.reason === 'refused' || stop.reason === 'endpoint'
         ? ''

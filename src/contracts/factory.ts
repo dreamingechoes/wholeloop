@@ -8,7 +8,7 @@ import {
   refusedReads,
 } from './headless.js'
 import { maintenanceRun } from './maintenance.js'
-import { policyRecord, trackerItem } from './policy.js'
+import { agreedCriteria, policyRecord, trackerItem } from './policy.js'
 import { reviewSummary } from './review.js'
 import {
   array,
@@ -103,6 +103,8 @@ export const factoryReport = object({
       requeuedFrom: optional(runLink),
       /** Why it went before the rest of the queue. */
       chosen: optional(string),
+      /** What wl proposed for a task without criteria. */
+      criteria: optional(agreedCriteria),
       endpoint: string,
       pullRequest: nullable(string),
       /** What the code host last said of it, and the follow-up it is on. */

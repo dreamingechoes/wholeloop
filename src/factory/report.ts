@@ -4,6 +4,7 @@ import { printJson } from '../cli/output.js'
 import type { factoryReport } from '../contracts/factory.js'
 import type { Value } from '../contracts/schema.js'
 import { modelCosts, modelLine } from '../cost/models.js'
+import { agreedLines } from '../plan/proposal.js'
 import { decisionLine } from '../policy/decision.js'
 import { policySummary, projectCosts } from '../policy/policy.js'
 import { pullWords } from '../pr/status.js'
@@ -73,6 +74,7 @@ export function factoryReportFor(
           slug: run.slug,
           ...(run.requeuedFrom ? { requeuedFrom: run.requeuedFrom } : {}),
           ...(run.chosen ? { chosen: run.chosen } : {}),
+          ...(run.criteria ? { criteria: run.criteria } : {}),
           endpoint: endpoint(run),
           pullRequest: run.pr?.url ?? null,
           ...(pull ? { pullStatus: pull } : {}),
@@ -129,6 +131,7 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
         ...(item.reads ? [`  ${readsLine(item.reads)}`] : []),
         ...(item.review ? reviewLines(item.review).map((line) => `  ${line}`) : []),
         ...(item.chosen ? [`  Why now: ${item.chosen}`] : []),
+        ...(item.criteria ? agreedLines(item.criteria).map((line) => `  ${line}`) : []),
         ...(item.requeuedFrom ? [`  Requeued from: ${item.requeuedFrom.slug}`] : []),
         ...(item.interrupted
           ? [`  Interrupted: ${interruptionLine(item.interrupted, item.slug)}.`]
@@ -141,7 +144,11 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
             `  ${decisionLine(record)}${record.replaced ? ` Replaced by the person: ${record.replaced}` : ''}`,
         ),
         ...(item.stop && item.stop.reason !== 'endpoint'
-          ? [`  ${item.stop.message} Next: ${item.stop.next}`]
+          ? item.stop.proposal
+            ? [...item.stop.message.split('\n'), `Next: ${item.stop.next}`].map(
+                (line) => `  ${line}`,
+              )
+            : [`  ${item.stop.message} Next: ${item.stop.next}`]
           : []),
         ...(item.comment ? [`  Tracker comment: ${item.comment}.`] : []),
       ]),

@@ -13,6 +13,7 @@ import { writtenType } from '../maintenance/items.js'
 import { startProposal, trackerId } from '../maintenance/start.js'
 import { startPlan } from '../plan/command.js'
 import { isWorkType, slugProblem, taskSlug } from '../plan/naming.js'
+import { agreedLines } from '../plan/proposal.js'
 import { specPath } from '../plan/workspace.js'
 import { ask, type Policy } from '../policy/policy.js'
 import {
@@ -147,6 +148,8 @@ export async function finishComment({ root, store, io, authorized }: Factory, sl
   if (!run?.tracker || run.trackerComment || run.maintenance) return
   // It has one comment, and the end of a day is not where the work ended.
   if (run.headless?.stop?.resumes && !run.factoryStop) return
+  // What was agreed goes in that comment, so it waits until something is.
+  if (run.criteria && !run.specHash) return
   const { current, comment } = authorized()
   if (!current.comment || !comment) return
   const next = run.factoryStop?.next ?? run.headless?.stop?.next ?? 'Review the recorded run.'
@@ -161,6 +164,7 @@ export async function finishComment({ root, store, io, authorized }: Factory, sl
       `${run.slug}: ${endpoint(run)}.`,
       ...(run.pr ? [`Pull request: ${run.pr.url}`] : []),
       `Next: ${next}`,
+      ...(run.criteria ? ['', ...agreedLines(run.criteria)] : []),
     ].join('\n'),
   )
   appendEvent(store, run.id, root, {
@@ -218,7 +222,7 @@ export async function advance(
 
 export async function take(
   factory: Factory,
-  { item, earlier, routine, why, type, merged }: Candidate,
+  { item, earlier, routine, why, type, merged, proposes }: Candidate,
   current: Policy,
   share: Share,
   started?: (slug: string) => void,
@@ -252,6 +256,7 @@ export async function take(
       {
         tracker: item,
         ...(why ? { chosen: why } : {}),
+        ...(proposes ? { proposes } : {}),
         ...(merged?.length ? { merged } : {}),
         integrationBase: current.integration ?? undefined,
         ...(earlier ? { requeuedFrom: { run: earlier.id, slug: earlier.slug } } : {}),

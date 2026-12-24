@@ -23,8 +23,14 @@ function writtenText({ root, store, run }: PlanContext) {
   const last = readRun(store, run.id)
     .filter((event) => event.type === 'plan.checked')
     .at(-1)
-  const checked = last?.type === 'plan.checked' ? last.approvalHash : undefined
-  return text === null ? null : { text, hash: approvalHash(text), checked }
+  const { approvalHash: checked, proposed } = last?.type === 'plan.checked' ? last : {}
+  return text === null ? null : { text, hash: approvalHash(text), checked, proposed }
+}
+
+/** What a plan proposes now, with the questions that it or its review has for the person (#546). */
+export function proposedText(context: PlanContext): { text: string; hash: string } | null {
+  const written = writtenText(context)
+  return written?.proposed ? { text: written.text, hash: written.hash } : null
 }
 
 /** The text that wl plan check let through last, or why there is none. */

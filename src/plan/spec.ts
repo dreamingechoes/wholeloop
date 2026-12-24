@@ -117,6 +117,7 @@ export function placeholderLine(text: string): string | undefined {
 export const placeholderProblem = (name: string, line: string) =>
   `${name} still contains a <placeholder>: ${JSON.stringify(line.trim())}. Text meant literally goes in backticks.`
 const MAX_CRITERIA = 7
+export const STILL_OPEN = 'Open questions must be resolved and emptied before approval.'
 export const isEmpty = (text: string | undefined) =>
   !text?.trim() || /^(none|n\/a|-)\.?$/i.test(text.trim())
 
@@ -212,7 +213,7 @@ export function approvalProblems(spec: Spec, hasChecks = true): string[] {
     !isEmpty(spec.sections.get('Open questions')) &&
     !isPlaceholder(spec.sections.get('Open questions') ?? '')
   )
-    problems.push('Open questions must be resolved and emptied before approval.')
+    problems.push(STILL_OPEN)
   return problems
 }
 

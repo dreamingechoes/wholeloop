@@ -5,7 +5,12 @@ import { afterDecision, type OpposingCase, type Option, withCase } from '../agai
 import type { recordedBoard } from '../contracts/board.js'
 import type { headlessState, headlessStop } from '../contracts/headless.js'
 import type { maintenanceRun } from '../contracts/maintenance.js'
-import type { policyRecord, reviewEvidence, trackerItem } from '../contracts/policy.js'
+import type {
+  agreedCriteria,
+  policyRecord,
+  reviewEvidence,
+  trackerItem,
+} from '../contracts/policy.js'
 import type { knownError, repairOrigin } from '../contracts/product-errors.js'
 import type { publication } from '../contracts/publication.js'
 import type { checkCost, doneWithout, researchPlace } from '../contracts/research.js'
@@ -82,6 +87,8 @@ export interface RunState {
   requeuedFrom?: { run: string; slug: string }
   /** Why it went before the rest of the queue (#545). */
   chosen?: string
+  /** Set when the task had no criteria and its plan proposes them (#546). */
+  criteria?: Value<typeof agreedCriteria>
   sliceSlug?: string
   headless?: Value<typeof headlessState>
   factoryStop?: Value<typeof headlessStop>
@@ -333,6 +340,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     ...(plan?.tracker ? { tracker: plan.tracker } : {}),
     ...(plan?.requeuedFrom ? { requeuedFrom: plan.requeuedFrom } : {}),
     ...(plan?.chosen ? { chosen: plan.chosen } : {}),
+    ...(plan?.criteria ? { criteria: {} } : {}),
     ...(plan?.sliceSlug ? { sliceSlug: plan.sliceSlug } : {}),
     ...(plan?.integrationBase ? { integrationBase: plan.integrationBase } : {}),
     ...(plan?.maintenance ? { maintenance: { ...plan.maintenance, at: plan.at } } : {}),
@@ -656,6 +664,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           if (event.accepted) state.planReviews.accepted = { ...event.accepted, at: event.at }
           else delete state.planReviews.accepted
         }
+        if (event.criteria) state.criteria = event.criteria
         state.specHash = event.hash
         state.workType = event.workType ?? state.workType
         state.issue = event.issue === undefined ? state.issue : event.issue

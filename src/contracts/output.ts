@@ -29,6 +29,7 @@ import {
 } from './maintenance.js'
 import { metricBinding, metricReport, toolMetricReport } from './metrics.js'
 import {
+  agreedCriteria,
   policyDecision,
   policyRecord,
   policyRecordFields,
@@ -1144,6 +1145,7 @@ export const outputSchemas = {
         cases: optional(array(opposingCase)),
         tracker: optional(trackerItem),
         chosen: optional(string),
+        criteria: optional(agreedCriteria),
         requeuedFrom: optional(runLink),
         sliceSlug: optional(string),
         policyDecisions: optional(array(policyRecord)),

@@ -17,6 +17,9 @@ export interface Queued extends Task {
 
 export const QUEUE_ORDER = ['source', 'priority', 'position', 'oldest'] as const
 export type Order = (typeof QUEUE_ORDER)[number]
+/** What happens with a task that has no acceptance criteria (#546). */
+export const INCOMPLETE = ['skip', 'ask', 'propose'] as const
+export type Incomplete = (typeof INCOMPLETE)[number]
 export const DEFAULT_PRIORITIES = 'urgent,high,normal,low'
 
 export interface QueueRules {

@@ -40,6 +40,14 @@ export const policyGrant = object({
   maintain: optional(array(maintenanceGrant)),
   /** Who settles a question of a plan. Without it, only the person. */
   questions: optional(literal('model')),
+  /** The policy accepts criteria that wl proposed, once the review of the spec reaches this (#546). */
+  criteria: optional(
+    object({
+      by: literal('proposed'),
+      minimum: number,
+      angles: array(object({ angle: string, minimum: number })),
+    }),
+  ),
   /** Whose review counts. Without it, only the person's. The angles are those that they saw. */
   review: optional(
     object({
@@ -48,6 +56,12 @@ export const policyGrant = object({
       angles: array(object({ angle: string, minimum: number })),
     }),
   ),
+})
+/** The criteria that wl proposed for a task without any, and who accepted them (#546). */
+export const agreedCriteria = object({
+  accepted: optional(oneOf('person', 'policy', 'nobody')),
+  /** From the task and the code, or from what the person answered to an earlier proposal. */
+  lines: optional(array(object({ text: string, from: oneOf('task', 'answer') }))),
 })
 const decisionFields = {
   id: string,

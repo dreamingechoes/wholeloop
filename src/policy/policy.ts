@@ -355,7 +355,7 @@ export function policyReach(policy: Policy, root: string, env: NodeJS.ProcessEnv
       return {
         point,
         delegated: true,
-        detail: 'Requires a checked spec preserving the tracker item’s criteria.',
+        detail: `Requires a checked spec preserving the tracker item’s criteria${policy.criteria ? ', or those that wl proposed once their review reaches its minimum' : ''}.`,
       }
     return {
       point,

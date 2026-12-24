@@ -7,6 +7,7 @@ import type { Commit, FileChange } from '../build/changes.js'
 import { checksChangedLine } from '../build/check-changes.js'
 import { formatCriteria } from '../build/criteria.js'
 import { checkedByPerson, criterionLines, parseCriterion } from '../plan/criteria.js'
+import { agreedLine, plain } from '../plan/proposal.js'
 import { type Spec, SUCCESS } from '../plan/spec.js'
 import { decidedAlone } from '../plan/tracker-questions.js'
 import { decisionLine } from '../policy/decision.js'
@@ -67,7 +68,26 @@ export function forReviewer(line: string): boolean {
   return criterion ? checkedByPerson(criterion) : true
 }
 
+/** Said before the results, because a reviewer has to know whose criteria these are (#546). */
 function criteria(spec: Spec, run: RunState): string[] {
+  const [heading = '', ...rest] = criteriaResults(spec, run)
+  return run.criteria ? [heading, ...originLines(run.criteria), '', ...rest] : [heading, ...rest]
+}
+
+function originLines(agreed: NonNullable<RunState['criteria']>) {
+  const answered = (agreed.lines ?? []).filter(({ from }) => from === 'answer')
+  return [
+    agreedLine(agreed),
+    ...(answered.length
+      ? [
+          'These come from an answer of the person:',
+          ...answered.map(({ text }) => `- ${plain(text)}`),
+        ]
+      : []),
+  ]
+}
+
+function criteriaResults(spec: Spec, run: RunState): string[] {
   const results = run.lastCheck?.criteria
   if (results?.length) {
     // Recorded results (#38): what wl verified is ticked with its evidence, and only what it could

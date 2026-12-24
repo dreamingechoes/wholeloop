@@ -3,6 +3,7 @@ import type { RunContext } from '../build/context.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { criteriaStop, personCriteria } from '../confirm/standing.js'
+import { unaccepted } from '../plan/proposal.js'
 import type { Spec } from '../plan/spec.js'
 import { trackerCriteria, UNASKED_NEXT, unaskedChecks } from '../plan/tracker-criteria.js'
 import { decidedAlone, unansweredQuestions } from '../plan/tracker-questions.js'
@@ -24,6 +25,7 @@ import {
   policyForRun,
   restrictions,
 } from './policy.js'
+import { proposalProblem } from './proposal.js'
 
 const MINIMUM: Record<Point, number> = { spec: 0, result: 1, ready: 3, integrate: 4 }
 export function actor(value: string | undefined) {
@@ -101,7 +103,12 @@ export const proof = (policy: Policy, point: Point, given: Evidence): PolicyDeci
   ...given,
 })
 
-export function specEvidence(context: RunContext, spec: Spec, fingerprint: string) {
+export function specEvidence(
+  context: RunContext,
+  spec: Spec,
+  fingerprint: string,
+  env: NodeJS.ProcessEnv,
+) {
   const { run, store } = context
   const item = run.tracker
   if (!item) return ask('The spec did not start from a tracker item authorized by the person.')
@@ -122,13 +129,16 @@ export function specEvidence(context: RunContext, spec: Spec, fingerprint: strin
     .find((event) => event.type === 'plan.checked' && event.approvalHash)
   if (shown?.type !== 'plan.checked' || shown.approvalHash !== fingerprint)
     ask('The current spec was not shown by wl plan check.')
+  const policy = activePolicy(store, context.root)
   // Require the tracker's written criteria in the spec. The grant cannot infer equivalent intent.
   const { written, changed } = trackerCriteria(item, spec)
-  if (!written.length || changed.length)
+  const proposed = run.criteria && proposalProblem(context, policy, spec, fingerprint, env)
+  if (proposed) ask(proposed)
+  if ((!written.length && !run.criteria) || changed.length)
     ask(
       `The spec does not preserve the tracker item’s written acceptance criteria${changed.length ? `: ${changed.map((line) => `“${line}”`).join(', ')}` : ''}.`,
     )
-  const chosen = activePolicy(store, context.root).questions ? [] : decidedAlone(spec)
+  const chosen = policy.questions ? [] : decidedAlone(spec)
   if (chosen.length)
     throw new CliError(
       `The spec still has open questions, and settles them without the person: ${chosen.map((line) => `“${line}”`).join(', ')}.`,
@@ -146,7 +156,11 @@ export function specEvidence(context: RunContext, spec: Spec, fingerprint: strin
   const scores = last?.passed
     ? ` Its r${scoresText(last.scores.map(({ score }) => score)).slice(1)}, minimum ${run.planReviews?.gate?.minimum}.`
     : ''
-  return `Checked spec ${fingerprint} for tracker item ${item.id}.${scores}`
+  // The person's own yes needs no other proof, and the record of the spec has it.
+  const by = unaccepted(readRun(store, run.id), spec).length
+    ? ' wl proposed its criteria, and no person read them.'
+    : ''
+  return `Checked spec ${fingerprint} for tracker item ${item.id}.${scores}${by}`
 }
 
 export function checkedDiff(context: RunContext, io: Io, policy: Policy, tree: string) {

@@ -113,6 +113,7 @@ import {
 } from './naming.js'
 import { hasPrd, PRD_DRAFT_HASH, prdDraft, slicePrd, slicePrdLines } from './prd.js'
 import { readPrdFields } from './prd-fields.js'
+import { agreedField, agreedOn } from './proposal.js'
 import { planReview, REVIEW_USAGE, requirePassed } from './review.js'
 import { planStanding } from './review-gate.js'
 import { scopeChanges, sliceChanges } from './revise-initiative.js'
@@ -160,6 +161,8 @@ export async function startPlan(
     chosen?: string
     /** Runs that the code host says are merged, before anybody recorded the release. */
     merged?: readonly string[]
+    /** The task has no criteria, and the plan proposes them. */
+    proposes?: boolean
     sliceSlug?: string
     maintenance?: Value<typeof maintenanceOrigin>
   } = {},
@@ -311,6 +314,7 @@ export async function startPlan(
     ...(source.tracker ? { tracker: source.tracker } : {}),
     ...(source.requeuedFrom ? { requeuedFrom: source.requeuedFrom } : {}),
     ...(source.chosen ? { chosen: source.chosen } : {}),
+    ...(source.proposes ? { criteria: 'proposed' as const } : {}),
     ...(source.sliceSlug ? { sliceSlug: source.sliceSlug } : {}),
     ...(source.integrationBase ? { integrationBase: source.integrationBase } : {}),
     ...(source.maintenance ? { maintenance: source.maintenance } : {}),
@@ -1191,16 +1195,22 @@ async function approve(args: string[], io: Io): Promise<number> {
   const scope = delegated ? loadRun(io, slug, USAGE) : null
   const policy = scope
     ? proof(authorize({ ...scope, run: { ...run, workType } }, io, 'spec'), 'spec', {
-        evidence: specEvidence(scope, spec, approvalHash(text)),
+        evidence: specEvidence(scope, spec, approvalHash(text), io.env),
       })
     : null
   const by = policy ? undefined : io.env[HEADLESS] || accepted ? 'person' : approver(root, io.env)
   // Before anything is written, so a refusal leaves the spec as it was (#275).
   const hearing = by === 'person' ? requireReply(history, root, io.env) : null
   const heard = hearing?.heard
+  const criteria = agreedOn(
+    history,
+    spec,
+    policy ? 'policy' : by === 'person' ? 'person' : 'nobody',
+  )
   const approvedText = withFrontMatter(text, {
     status: 'approved',
     approved: new Date().toISOString().slice(0, 10),
+    ...(criteria ? { criteria: agreedField(criteria) } : {}),
   })
   writeFileSync(file, approvedText)
   if (io.env[HEADLESS] && run.planningWorktree)
@@ -1215,6 +1225,7 @@ async function approve(args: string[], io: Io): Promise<number> {
     ...(difficulty ? { difficulty } : {}),
     ...(by ? { by } : {}),
     ...(policy ? { policy } : {}),
+    ...(criteria ? { criteria } : {}),
     ...(hearing?.reply ? { replyAt: hearing.reply.at } : {}),
     ...(heard ? { heard } : {}),
     ...(successOnly ? { successOnly } : {}),
