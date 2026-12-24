@@ -61,6 +61,7 @@ function fields(value: unknown, id: string): value is ClientAdapter {
       'canReadStore',
       'mcpServers',
       'readToolCalls',
+      'toolsUsed',
       'doctorFindings',
       'findSessions',
     ].every(

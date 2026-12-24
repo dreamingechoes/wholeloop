@@ -26,6 +26,7 @@ import type { RunState } from '../state/project.js'
 import { projectRun } from '../state/project.js'
 import { appendEvent, newRunId, readRun, readRunFile, takeRepositoryTask } from '../state/store.js'
 import { type BriefParts, briefParts } from './brief.js'
+import { namedPlaces, placeOf } from './places.js'
 import { type BriefCheck, uncheckedIn } from './results.js'
 import { citedIssues, sourceOf } from './sources.js'
 
@@ -61,7 +62,16 @@ export function issueTexts(
   })
 }
 
-export function checkPrompt(slug: string, brief: BriefParts, issues: readonly string[]): string {
+const listed = (numbers: readonly number[]) =>
+  numbers.length < 2 ? numbers.join() : `${numbers.slice(0, -1).join(', ')} and ${numbers.at(-1)}`
+
+export function checkPrompt(
+  slug: string,
+  brief: BriefParts,
+  issues: readonly string[],
+  /** Numbers of the findings from a place that only the research can ask. */
+  apart: readonly number[] = [],
+): string {
   const record = `wl discover result ${slug}`
   return [
     'Check the findings of a research brief against their sources. You did not write it.',
@@ -71,6 +81,11 @@ export function checkPrompt(slug: string, brief: BriefParts, issues: readonly st
     '- supported: the source says what the finding says, with the same numbers and the same scope.',
     '- unsupported: the source says something else, or nothing about it. The note says what it does say.',
     '- unchecked: you cannot read the source, such as a web page, the output of a command or what a person said. The note says why.',
+    ...(apart.length
+      ? [
+          `Leave out finding${apart.length === 1 ? '' : 's'} ${listed(apart)}: ${apart.length === 1 ? 'its source' : 'their sources'} cannot be read from here, and that is recorded already.`,
+        ]
+      : []),
     'Judge each finding only by its own source. When the source is a search or a count of files, repeat it with your file tools.',
     'Record each result as soon as you have it, with one plain command. A note is one short sentence in double quotes, without backticks or $:',
     `${record} <number> supported`,
@@ -198,7 +213,17 @@ export async function verifyBrief(
   try {
     // The research may have read files that only exist in the checkout it ran in.
     const work = requireCheckout(io.cwd)
-    const prompt = checkPrompt(run.slug, brief, issueTexts(root, io.env, brief.findings))
+    const names = namedPlaces(root, store, run)
+    const apart = brief.findings.flatMap((finding, index) => {
+      const place = placeOf(finding, names)
+      return place ? [{ number: index + 1, place }] : []
+    })
+    const prompt = checkPrompt(
+      run.slug,
+      brief,
+      issueTexts(root, io.env, brief.findings),
+      apart.map(({ number }) => number),
+    )
     const id = newRunId('check')
     const env = withoutSessions(io.env)
     const context: AdapterContext = { home: env.HOME || homedir(), env, root, cwd: work }
@@ -221,6 +246,14 @@ export async function verifyBrief(
       answer: brief.answer,
       findings: brief.findings,
     })
+    for (const { number, place } of apart)
+      appendEvent(store, run.id, root, {
+        type: 'discover.result',
+        check: id,
+        finding: number,
+        result: 'unchecked',
+        note: `Only the research can ask ${place}.`,
+      })
     const result = await runTurn(
       adapter.id,
       invocation.args,
@@ -237,9 +270,9 @@ export async function verifyBrief(
       entries && usedTokens(entries)
         ? entries.reduce((sum, { usage }) => sum + (usage?.output ?? 0), 0)
         : null
-    const recorded = events.filter(
-      (event) => event.type === 'discover.result' && event.check === id,
-    ).length
+    const recorded =
+      events.filter((event) => event.type === 'discover.result' && event.check === id).length -
+      apart.length
     const open = uncheckedIn(projectRun(events)?.research?.check)
     const same = sameModel(events, adapter, context, entries)
     const problem = open ? problemOf(result, observed, limit) : undefined

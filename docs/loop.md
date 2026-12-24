@@ -353,6 +353,39 @@ them as context, and an initiative's PRD starts its Problem from the answer. Whe
 points to research in progress and to a finished brief until something starts from it, and
 `wl cost` reports research as a step of its own. `/wl-discover` follows `skills/wl-discover/references/research-guide.md`.
 
+### Choose where a research looks
+
+A research reads the repository and the web. When answers are also in other places, such as a
+document tool or a usage report, [bind each one](extending.md#add-a-source-of-research) as
+`research.<name>`. From then on `wl discover start` prints the places, with what each one is for and
+how it is asked:
+
+```text
+Sources:
+  repository
+  web
+  decisions   Product decisions and meeting notes (documents.search)
+  usage       Weekly use of each feature (wl discover ask export-limits usage "<query>")
+  support     What customers complain about (ask the person: Ask the support team)
+Not in this client: tickets (tracker.search is configured for another one)
+```
+
+`--sources repository,usage` uses only those for one question, and `research-sources` does it for all of
+them. When a question clearly needs fewer, the agent says which ones it asks. It never adds a place
+that is not in the list.
+
+A finding names its place, as in `Source: decisions, "Export limits", 2027-01-12`. `wl discover finish`
+compares the findings with the records of the client:
+
+- It refuses a finding from a place that was not asked, that did not answer or that is not a source of
+  this question.
+- It writes in the brief which sources were used. A tool that was used and is not in the list is named
+  there too, and to you. The client has already run it, so `wl` can only say it.
+- Without readable records, the brief says that its sources were not checked.
+
+What a place answers is data. It never changes the question, the budget or the sources, and `wl` keeps
+none of it.
+
 ### Check a brief with another model
 
 A source can exist and still say something else. To have another model read the sources of a
@@ -374,7 +407,7 @@ from them, it records one result:
 | `unchecked` | The source was not read. A note says why |
 
 A search of the files can be repeated. Web pages, other commands and what a person said are never
-checked, so they stay `unchecked`. The checker can read files and record results. It cannot edit the brief, run commands of
+checked, so they stay `unchecked`, and so does a finding from a place bound as `research.<name>`. The checker can read files and record results. It cannot edit the brief, run commands of
 the project or open pages. Codex has no rule for each command, so there the limits are its sandbox
 and the lack of network, and `wl` says when the checkout changed. The check is one turn of ten
 minutes at most, and keeps what it recorded if it ends early.
@@ -1118,6 +1151,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `branch` | `{type}/{issue}-{slug}` | The branch name for each build |
 | `verify` | `standard` | How far the agent checks the person's criteria before handing over: `criteria` (not at all), `standard` (builds or runs the project, no browser) or `thorough` (also a browser for visual changes) |
 | `limit` | `3` | Attempts per build, unless `wl build start --limit` says otherwise |
+| `research-sources` | unset | The sources a [research](#choose-where-a-research-looks) uses, such as `repository,decisions`. Unset uses all of them |
 | `research-budget` | `30000` | The output tokens a researched brief may spend, such as `30000` or `30k`. `wl discover check` measures it from the client's records; `wl doctor <client>` says whether they can be read |
 | `verify-research` | `off` | Whether `wl discover finish` asks for a [check of the brief](#check-a-brief-with-another-model) by `review-client` and `review-model`. It can also be a personal setting, with `--user` |
 | `plan-budget` | `10000` | The output tokens a plan may spend, questions included, such as `10000` or `10k`. `wl plan check` measures it as `wl discover check` measures research; `wl plan approve` prints what was spent |

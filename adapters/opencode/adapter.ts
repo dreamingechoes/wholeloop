@@ -7,7 +7,7 @@ import { enabledServers, settingsText } from '../mcp-settings.js'
 import { access } from './access.js'
 import { headless } from './headless.js'
 import { hasRule, otherShellEffect, parseSettings } from './rules.js'
-import { canReadStore, findSessions, readSession, readToolCalls } from './sessions.js'
+import { canReadStore, findSessions, readSession, readToolCalls, toolNames } from './sessions.js'
 
 const configDir = ({ env, home }: AdapterContext) =>
   env.OPENCODE_CONFIG_DIR || join(env.XDG_CONFIG_HOME || join(home, '.config'), 'opencode')
@@ -118,6 +118,26 @@ export const opencode: ClientAdapter = {
     if (candidates.length > 1) return null
     if (server && configured.get(server)?.codeMode) return null
     return readToolCalls(dbPath(context), id, name, since)
+  },
+  toolsUsed(id, since, context) {
+    const used = toolNames(dbPath(context), id, since)
+    if (!used) return null
+    const servers = [...mcpSettings(context)]
+    const calls = used.flatMap(({ name, failed }) => {
+      if (name === 'webfetch' || name === 'websearch') return [{ tool: 'web', failed }]
+      // The client joins both names with a line, and a server can have one in its own.
+      const [server] = servers
+        .map(([key]) => key)
+        .filter((key) => name.startsWith(`${key}_`))
+        .sort((a, b) => b.length - a.length)
+      return server ? [{ tool: `${server}.${name.slice(server.length + 1)}`, failed }] : []
+    })
+    // Code Mode records its program and not the calls inside it.
+    const programs = used.some(({ name }) => name === 'execute')
+    return {
+      calls,
+      hidden: programs ? servers.flatMap(([key, { codeMode }]) => (codeMode ? [key] : [])) : [],
+    }
   },
   hasRule,
 }

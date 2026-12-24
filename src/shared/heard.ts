@@ -16,6 +16,7 @@ import {
 /** Measurements a session takes on its own; they ask the person nothing. */
 const MEASURES: ReadonlySet<RunEvent['type']> = new Set([
   'plan.checked',
+  'discover.asked',
   'discover.checked',
   'integration.tool-requested',
   'metric.defined',

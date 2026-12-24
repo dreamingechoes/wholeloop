@@ -3,7 +3,7 @@
 // recognise is skipped rather than failing the report.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import type { SessionEntry, TokenUsage, ToolCall } from '../../src/install/adapter.js'
+import type { SessionEntry, TokenUsage, ToolCall, ToolsUsed } from '../../src/install/adapter.js'
 import { toolResult } from '../tool-result.js'
 
 /** Output wrapped by the client around what a command printed: not something the person wrote. */
@@ -99,13 +99,20 @@ function parseFile(file: string, subagent: boolean): SessionEntry[] {
   return entries
 }
 
-/** A session's file and its subagents' files, which sit in a folder named after the session. */
+/** They sit in a folder named after the session. */
+function subagentFiles(file: string): string[] {
+  const folder = join(file.slice(0, -'.jsonl'.length), 'subagents')
+  if (!existsSync(folder)) return []
+  return readdirSync(folder)
+    .filter((name) => name.endsWith('.jsonl'))
+    .sort()
+    .map((name) => join(folder, name))
+}
+
+/** A session's file and its subagents' files. */
 function readFiles(file: string): SessionEntry[] {
   const entries = parseFile(file, false)
-  const subagents = join(file.slice(0, -'.jsonl'.length), 'subagents')
-  if (existsSync(subagents))
-    for (const name of readdirSync(subagents).sort())
-      if (name.endsWith('.jsonl')) entries.push(...parseFile(join(subagents, name), true))
+  for (const subagent of subagentFiles(file)) entries.push(...parseFile(subagent, true))
   return entries.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
 }
 
@@ -167,6 +174,37 @@ export function readToolCalls(
     }
   }
   return [...results.values()]
+}
+
+const WEB = new Set(['WebSearch', 'WebFetch'])
+/** The tools that the session and its subagents called, with the web as one of them. */
+export function toolsUsed(projects: string, id: string, since: number): ToolsUsed | null {
+  const main = sessionFile(projects, id)
+  if (!main) return null
+  const names = new Map<string, string>()
+  const failed = new Set<string>()
+  for (const file of [main, ...subagentFiles(main)])
+    for (const text of readFileSync(file, 'utf8').split('\n')) {
+      let line: Line
+      try {
+        line = JSON.parse(text) as Line
+      } catch {
+        continue
+      }
+      const content = line?.message?.content
+      if (!(Date.parse(line?.timestamp ?? '') > since) || !Array.isArray(content)) continue
+      for (const block of content) {
+        if (block?.type === 'tool_result' && block.is_error === true) failed.add(block.tool_use_id)
+        if (block?.type !== 'tool_use' || typeof block.name !== 'string') continue
+        const server = /^mcp__(.+?)__(.+)$/.exec(block.name)
+        const tool = server ? `${server[1]}.${server[2]}` : WEB.has(block.name) ? 'web' : null
+        if (tool) names.set(block.id, tool)
+      }
+    }
+  return {
+    calls: [...names].map(([call, tool]) => ({ tool, failed: failed.has(call) })),
+    hidden: [],
+  }
 }
 
 /** The client names a repository's folder after its path, with every other character a dash. */

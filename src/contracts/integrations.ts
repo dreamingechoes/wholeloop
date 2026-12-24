@@ -21,6 +21,8 @@ export const integrationBinding = object({
   value: optional(string),
   change: optional(string),
   recipe: optional(string),
+  /** What a place of research.<name> is for. */
+  about: optional(string),
 })
 export const recipeProposal = object({
   recipe: string,
@@ -40,6 +42,7 @@ export const recipeSchema = object({
       tool: optional(toolReading),
       value: optional(string),
       change: optional(string),
+      about: optional(string),
     }),
     1,
   ),

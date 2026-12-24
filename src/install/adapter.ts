@@ -126,6 +126,11 @@ export interface ClientAdapter {
     since: number,
     context: AdapterContext,
   ): ToolCall[] | null
+  /**
+   * Every tool of a server that the session used, subagents included, and web for the client's own
+   * search and page reader (#511). Null means that its records cannot be read.
+   */
+  toolsUsed?(id: string, since: number, context: AdapterContext): ToolsUsed | null
   toolResultNote?: string
   /** Client-specific doctor findings, such as permission defaults the rule alone does not show. */
   doctorFindings?(context: AdapterContext): { name: string; ok: boolean; detail: string }[]
@@ -134,6 +139,13 @@ export interface ClientAdapter {
    * time first, for steps recorded before events named their session (#130).
    */
   findSessions?(root: string, from: Date, to: Date, context: AdapterContext): string[]
+}
+
+export interface ToolsUsed {
+  /** Named as server.tool. */
+  calls: { tool: string; failed: boolean }[]
+  /** Servers that the session could have called without a record of it. */
+  hidden: string[]
 }
 
 /** The client's own record binds the arguments and result to the same call (#310). */

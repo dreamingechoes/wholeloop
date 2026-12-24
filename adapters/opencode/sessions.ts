@@ -436,6 +436,60 @@ export function readToolCalls(dbPath: string, id: string, name: string, since: n
   }
 }
 
+/** Every completed tool call of the session and its subagents, by the client's own tool name. */
+export function toolNames(
+  dbPath: string,
+  id: string,
+  since: number,
+): { name: string; failed: boolean }[] | null {
+  const db = openDb(dbPath)
+  if (!db) return null
+  try {
+    const tables = tableNames(db)
+    const own = (table: string) => {
+      const metas = sessions(db, table)
+      if (!metas.some((meta) => meta.id === id)) return []
+      return [id, ...metas.flatMap((meta) => (meta.parentId === id ? [meta.id] : []))]
+    }
+    const found: { name: string; failed: boolean }[] = []
+    const add = (name: unknown, start: number, status: unknown) => {
+      if (
+        typeof name === 'string' &&
+        start > since &&
+        (status === 'completed' || status === 'error')
+      )
+        found.push({ name, failed: status === 'error' })
+    }
+    const recent =
+      tables.has('session_v2') && tables.has('session_message') ? own('session_v2') : []
+    for (const session of recent)
+      for (const { data } of db
+        .prepare('SELECT data FROM session_message WHERE session_id = ? AND type = ?')
+        .all(session, 'assistant') as Fields[]) {
+        const content = blob(data)?.content
+        for (const value of Array.isArray(content) ? content : []) {
+          const part = object(value)
+          if (part?.type === 'tool')
+            add(part.name, number(object(part.time)?.created), object(part.state)?.status)
+        }
+      }
+    const earlier = tables.has('session') && tables.has('part') ? own('session') : []
+    for (const session of earlier)
+      for (const { data } of db
+        .prepare('SELECT data FROM part WHERE session_id = ?')
+        .all(session) as Fields[]) {
+        const part = blob(data)
+        const state = object(part?.state)
+        if (part?.type === 'tool') add(part.tool, number(object(state?.time)?.start), state?.status)
+      }
+    return recent.length || earlier.length ? found : null
+  } catch {
+    return null
+  } finally {
+    db.close()
+  }
+}
+
 function within(root: string, directory: string): boolean {
   const path = relative(root, directory)
   return path === '' || (path !== '..' && !path.startsWith(`..${sep}`))
