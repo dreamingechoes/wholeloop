@@ -2,69 +2,44 @@
 // stop a client, so it measures what the research spent from the client's own records and says when to
 // write up and when to stop; the agent's word is not asked. Another model can then check it (#456).
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { existsSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { requireCheckout, requireRoot } from '../check/command.js'
-import { chainOn, readConfig, researchBudget, siteOrigin } from '../check/config.js'
+import { readConfig, researchBudget, siteOrigin } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
-import { skillInvoker } from '../cli/skill.js'
-import type { researchSources } from '../contracts/research.js'
-import type { Value } from '../contracts/schema.js'
-import { standing } from '../cost/budget.js'
-import { spentSoFar } from '../cost/command.js'
 import { outlookLine } from '../cost/forecast.js'
 import { lookAheadHere } from '../cost/outlook.js'
-import { hostFor } from '../hosts/index.js'
 import { noticeAccess } from '../install/access.js'
-import type { AdapterContext } from '../install/adapter.js'
 import { resolveBindings } from '../integrations/bindings.js'
 import { slugProblem } from '../plan/naming.js'
-import { withFrontMatter } from '../plan/spec.js'
 import { briefPath, openWorkFolder, shownPath } from '../plan/workspace.js'
 import { guidanceFile } from '../rules/inventory.js'
-import { checksResearch } from '../run/clients.js'
-import { openCheck } from '../run/guard.js'
+import { researchWays } from '../run/clients.js'
+import { openAngle, openCheck } from '../run/guard.js'
 import { count } from '../shared/count.js'
 import { remoteUrl } from '../shared/git.js'
-import type { NewEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
-import type { RunState } from '../state/project.js'
-import { findRun, listRuns, noRunNamed } from '../state/runs.js'
-import { spentLine } from '../state/status.js'
-import {
-  appendEvent,
-  fullEvent,
-  newRunId,
-  readRun,
-  registerRepo,
-  writeRunFile,
-} from '../state/store.js'
+import { appendEvent, newRunId, registerRepo } from '../state/store.js'
+import { standingAngles } from './angle-files.js'
+import { MAX_RESEARCH_ANGLES, picked } from './angles.js'
+import { ANGLE_USAGE, proposeAngle, RUN_USAGE, runAngles } from './angles-command.js'
 import { askCommand, commandOf } from './ask.js'
-import { readRecords, unreachable } from './asked.js'
-import { BRIEF_SECTIONS, briefParts, briefProblems, parseBrief } from './brief.js'
-import {
-  chosenPlaces,
-  namedPlaces,
-  type Place,
-  placeOf,
-  placeProblems,
-  placesOf,
-  plain,
-  usedPlaces,
-} from './places.js'
-import { type BriefResults, resultLines, resultsOf, uncheckedIn } from './results.js'
-import { sourceProblems } from './sources.js'
+import { unreachable } from './asked.js'
+import { BRIEF_SECTIONS } from './brief.js'
+import { decideNext, FINISH_USAGE, finish, measured } from './finish.js'
+import { APART, chosenPlaces, type Place, placesOf, plain, withRequired } from './places.js'
+import { questionPlaces, questionRun } from './question.js'
+import { endReading, recordFinding } from './reader-commands.js'
+import { resultLines, resultsOf } from './results.js'
 import { verifyBrief } from './verify.js'
 
 const START_USAGE = 'wl discover start <slug> "<question>" [--sources <names>] [--json]'
 const ASK_USAGE = 'wl discover ask <slug> <source> "<query>" [--json]'
 const CHECK_USAGE = 'wl discover check <slug> [--json]'
-const FINISH_USAGE = 'wl discover finish <slug> [--json]'
 const VERIFY_USAGE = 'wl discover verify <slug> [--json]'
 const RESULT_USAGE =
   'wl discover result <slug> <finding|answer> <supported|unsupported|unchecked> [--note "<what the source says>"] [--json]'
@@ -101,7 +76,8 @@ function start(args: string[], io: Io): number {
   const budget = researchBudget(config)
   const site = siteOrigin(config?.site)
   const all = placesOf(resolveBindings(root, store))
-  const chosen = chosenPlaces(all, config, values.sources)
+  const ways = researchWays(root, store)
+  const chosen = withRequired(all, chosenPlaces(all, config, values.sources), ways.required)
   const sources = plain(all, chosen) ? undefined : chosen
   openWorkFolder(root, slug)
   noticeAccess(io, root)
@@ -115,6 +91,7 @@ function start(args: string[], io: Io): number {
     ...(sources ? { sources } : {}),
   })
   const guidance = guidanceFile(root, io.env)
+  const standing = ways.on ? [...standingAngles(root, io.env).values()] : []
   const usually = lookAheadHere(io.env, store, { id: run, repo: root }, { step: 'discover' })
   const shown = (sources ?? []).map((place) => {
     const problem = unreachable(place, io.env, root)
@@ -131,6 +108,18 @@ function start(args: string[], io: Io): number {
       ...(site ? { site } : {}),
       usually: usually.forecast,
       ...(sources ? { sources: shown } : {}),
+      ...(ways.required.length ? { required: ways.required } : {}),
+      ...(ways.on
+        ? {
+            angles: {
+              max: MAX_RESEARCH_ANGLES,
+              standing: standing.map(({ name, about, source, question, when, file }) => ({
+                ...{ angle: name, about, source, question, file },
+                ...(when ? { when } : {}),
+              })),
+            },
+          }
+        : {}),
     })
     return EXIT.ok
   }
@@ -142,8 +131,24 @@ function start(args: string[], io: Io): number {
       outlookLine(usually),
       ...(site ? [`Site: ${site}`] : []),
       ...placeLines(shown, slug),
+      ...(ways.required.length
+        ? [
+            `Required: ${ways.required.join(', ')}. The brief is not finished until each one answers.`,
+          ]
+        : []),
       ...(guidance ? [`Guidance: ${guidance}`] : []),
-      `Next: research as the research guide says, run wl discover check ${slug} between rounds, write the brief at that path, then run wl discover finish ${slug}`,
+      ...(ways.on
+        ? [
+            `Angles: one reader for each source, at most ${MAX_RESEARCH_ANGLES} (research-angles)`,
+            ...standing.map(
+              ({ name, about, source, when }) =>
+                `  ${name}  ${source}, ${when ? `only ${when}` : 'in every research'}: ${about}`,
+            ),
+            `Next: as the angles guide says, propose one question for each source with wl discover angle ${slug} <name> --source <source> "<question>", show them to the person, and run wl discover run ${slug}. Then write the brief at that path and run wl discover finish ${slug}`,
+          ]
+        : [
+            `Next: research as the research guide says, run wl discover check ${slug} between rounds, write the brief at that path, then run wl discover finish ${slug}`,
+          ]),
     ].join('\n'),
   )
   return EXIT.ok
@@ -176,12 +181,6 @@ function placeLines(places: (Place & { unreachable?: string })[], slug: string):
   ]
 }
 
-/** The places of a question, also of one that started before they were recorded. */
-function questionPlaces(root: string, store: string, run: RunState) {
-  const all = placesOf(resolveBindings(root, store))
-  return { all, chosen: run.research?.sources ?? all }
-}
-
 async function ask(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(args, { json: { type: 'boolean' } }, ASK_USAGE, true)
   const [slug, name = '', ...words] = positionals
@@ -194,15 +193,30 @@ async function ask(args: string[], io: Io): Promise<number> {
       EXIT.refused,
       'research the question again under a new slug.',
     )
+  const angle = openAngle(io, run.slug)
+  const reader = angle?.reader ?? openCheck(io, run.slug)?.check.id
+  if (angle && angle.angle.source !== name)
+    throw new CliError(
+      `Your source is ${angle.angle.source}, and not ${name}.`,
+      EXIT.refused,
+      'answer from yours. Another reader asks the others.',
+    )
   const command = commandOf(questionPlaces(root, store, run).chosen, name, run.slug)
   const { answer, cut, problem } = await askCommand(command, query, requireCheckout(io.cwd), io.env)
-  appendEvent(store, run.id, root, {
-    type: 'discover.asked',
-    source: name,
-    answered: answer !== null,
-  })
-  const next =
-    answer === null
+  const answered = answer !== null
+  appendEvent(
+    store,
+    run.id,
+    root,
+    reader
+      ? { type: 'discover.angle-asked', reader, source: name, answered }
+      : { type: 'discover.asked', source: name, answered },
+  )
+  const next = reader
+    ? answered
+      ? 'Next: record what answers your question, with its place.'
+      : `Next: try once more with another query, or finish and say that ${name} did not answer.`
+    : answer === null
       ? `Next: put what ${name} could not say in Unknowns, with its name, and go on with the research.`
       : `Next: a finding from here says Source: ${name}, then what it was asked and when. Keep the finding, and not the whole answer.`
   if (values.json)
@@ -229,49 +243,6 @@ async function ask(args: string[], io: Io): Promise<number> {
       ].join('\n'),
     )
   return answer === null ? EXIT.negative : EXIT.ok
-}
-
-/** The question run named on the command line, refused when there is none here. */
-function questionRun(io: Io, slug: string | undefined, usage: string) {
-  if (!slug) throw usageError('Name the question by its slug.', usage)
-  const root = requireRoot(io.cwd)
-  const store = storeRoot(io.env)
-  const run = findRun(store, root, slug)
-  if (run?.kind !== 'question')
-    throw noRunNamed(slug, {
-      what: 'researched question *',
-      next: `wl discover start ${slug} "<question>"`,
-      among: listRuns(store, { repo: root }).filter((run) => run.kind === 'question'),
-    })
-  return { root, store, run }
-}
-
-/** Measures the spend as if `event` were recorded, then records it with what was measured. */
-function measured(
-  io: Io,
-  store: string,
-  root: string,
-  run: RunState,
-  /** The words of a finished brief, which a check judges. */
-  finished?: { answer: string; findings: string[]; sources?: Value<typeof researchSources> },
-) {
-  const budget = run.research?.budget ?? researchBudget(readConfig(root))
-  const context: AdapterContext = { home: io.env.HOME || homedir(), env: io.env, root }
-  const pending = (spent: number | null): NewEvent =>
-    finished
-      ? { type: 'discover.finished', spent, budget, ...finished }
-      : { type: 'discover.checked', spent, budget }
-  const { cost, spent, reason } = spentSoFar(
-    store,
-    run,
-    context,
-    fullEvent(run.id, root, pending(null)),
-  )
-  appendEvent(store, run.id, root, {
-    ...pending(spent),
-    ...(finished && cost ? { cost } : {}),
-  } as NewEvent)
-  return { spent, budget, reason, standing: standing(spent, budget) }
 }
 
 function check(args: string[], io: Io): number {
@@ -310,20 +281,6 @@ function check(args: string[], io: Io): number {
       : `Spent: ${count(result.spent)} of ${count(result.budget)} output tokens${result.standing === 'over' ? ', over budget' : ''}.`
   io.out([head, next].join('\n'))
   return EXIT.ok
-}
-
-/**
- * What follows a brief is the person's choice among three; only once they choose does the session
- * go on, and only with chain on (#292).
- */
-function decideNext(io: Io, root: string, slug: string, results?: BriefResults): string {
-  const invoke = skillInvoker(io.env, root)
-  const frame = invoke('wl-frame', `--from ${slug} <problem>`)
-  const plan = invoke('wl-plan', `--from ${slug} <idea>`)
-  const doubtful = [results?.answer, ...(results?.findings ?? [])].some(
-    (entry) => entry?.result === 'unsupported',
-  )
-  return `Next: show the person ${doubtful ? 'what is unsupported first, with what its source says, then ' : ''}the answer and the unknowns. They decide what follows: ${doubtful ? `correct the brief and finish it again with wl discover finish ${slug}, ` : ''}frame a problem from it with ${frame.command}, plan from it with ${plan.command}, or nothing, closing it with wl drop ${slug} "<why>".${chainOn(root) ? ' Once they choose, go on with that step in this turn.' : ''}`
 }
 
 async function verify(args: string[], io: Io): Promise<number> {
@@ -366,6 +323,46 @@ async function verify(args: string[], io: Io): Promise<number> {
   return done.recorded ? EXIT.ok : EXIT.negative
 }
 
+/** A result and its reason, which only a supported one can do without. */
+function resultGiven(given: string | undefined, extra: readonly string[], said?: string) {
+  const result = SOURCE_RESULTS.find((value) => value === given)
+  if (!result || extra.length)
+    throw usageError(`The result must be one of ${SOURCE_RESULTS.join(', ')}.`, RESULT_USAGE)
+  const note = said?.replace(/\s+/g, ' ').trim()
+  if (!note && result !== 'supported')
+    throw usageError(
+      `Say ${result === 'unsupported' ? 'what the source says' : 'why it could not be checked'} with --note.`,
+      RESULT_USAGE,
+    )
+  return { result, ...(note ? { note } : {}) }
+}
+
+/** What the second look at one source says about one finding of its reader. */
+function lookedAgain(
+  io: Io,
+  { root, store, run, angle }: NonNullable<ReturnType<typeof openAngle>>,
+  {
+    which,
+    given,
+    extra,
+    ...values
+  }: { which: string; given?: string; extra: string[]; note?: string; json?: boolean },
+): number {
+  const numbers = picked(angle).map(({ number }) => number)
+  const finding = Number(which)
+  if (!numbers.includes(finding))
+    throw usageError(`Name one of these findings: ${numbers.join(', ')}.`, RESULT_USAGE)
+  const fields = { finding, ...resultGiven(given, extra, values.note) }
+  appendEvent(store, run.id, root, { type: 'discover.angle-looked', angle: angle.angle, ...fields })
+  if (values.json)
+    printJson(io, 'wholeloop/discover-result@1', {
+      ...{ run: run.id, slug: run.slug, check: angle.angle, angle: angle.angle },
+      ...fields,
+    })
+  else io.out(`Recorded finding ${finding} as ${fields.result}.`)
+  return EXIT.ok
+}
+
 /** Only the model of an open check calls this, so a brief cannot be marked from a session. */
 function result(args: string[], io: Io): number {
   const { values, positionals } = parse(
@@ -375,6 +372,8 @@ function result(args: string[], io: Io): number {
     true,
   )
   const [slug, which = '', given, ...extra] = positionals
+  const looking = openAngle(io, slug)
+  if (looking?.refutes) return lookedAgain(io, looking, { which, given, extra, ...values })
   const found = openCheck(io, slug)
   if (!found)
     throw new CliError(
@@ -387,22 +386,14 @@ function result(args: string[], io: Io): number {
   const finding = which === 'answer' ? null : Number(which)
   if (finding !== null && !(Number.isSafeInteger(finding) && finding >= 1 && finding <= total))
     throw usageError(`Name a finding from 1 to ${total}, or answer.`, RESULT_USAGE)
-  const text = finding === null ? undefined : check.findings[finding - 1]?.finding
-  if (text && placeOf(text, namedPlaces(root, store, run)))
+  const known = finding === null ? undefined : check.findings[finding - 1]
+  if (known?.result === 'unchecked' && known.note?.startsWith(APART))
     throw new CliError(
       `Finding ${finding} comes from a place that this check cannot read, so it stays unchecked.`,
       EXIT.refused,
       'record the other findings.',
     )
-  const chosen = SOURCE_RESULTS.find((value) => value === given)
-  if (!chosen || extra.length)
-    throw usageError(`The result must be one of ${SOURCE_RESULTS.join(', ')}.`, RESULT_USAGE)
-  const note = values.note?.replace(/\s+/g, ' ').trim()
-  if (!note && chosen !== 'supported')
-    throw usageError(
-      `Say ${chosen === 'unsupported' ? 'what the source says' : 'why it could not be checked'} with --note.`,
-      RESULT_USAGE,
-    )
+  const { result: chosen, note } = resultGiven(given, extra, values.note)
   appendEvent(store, run.id, root, {
     type: 'discover.result',
     check: check.id,
@@ -423,129 +414,32 @@ function result(args: string[], io: Io): number {
   return EXIT.ok
 }
 
-const UNREADABLE = 'the client keeps no records of its tools that wl can read'
-
-function sourceLines(sources: Value<typeof researchSources> | undefined): string[] {
-  if (!sources) return []
-  return [
-    `Sources: ${sources.used.join(', ') || 'none was named'}${sources.unchecked ? `. Not checked, because ${sources.unchecked}` : ''}.`,
-    ...(sources.outside.length
-      ? [
-          `Also used, and not one of its sources: ${sources.outside.join(', ')}. Tell the person, because it can hold data that is not for this repository.`,
-        ]
-      : []),
-  ]
-}
-
-function finish(args: string[], io: Io): number {
-  const { values, positionals } = parse(args, { json: { type: 'boolean' } }, FINISH_USAGE, true)
-  if (positionals.length > 1) throw usageError('Name one question.', FINISH_USAGE)
-  const { root, store, run } = questionRun(io, positionals[0], FINISH_USAGE)
-  const file = briefPath(root, run.slug)
-  if (!existsSync(file))
-    throw new CliError(
-      `The brief at ${file} is not written yet.`,
-      EXIT.refused,
-      `write it there, then run wl discover finish ${run.slug}.`,
-    )
-  const written = readFileSync(file, 'utf8')
-  const { answer, findings } = briefParts(written)
-  const checkout = requireCheckout(io.cwd)
-  const places = questionPlaces(root, store, run)
-  const names = [...new Set([...places.all, ...places.chosen].map(({ name }) => name))]
-  const named = !plain(places.all, places.chosen)
-  const records = readRecords(places.chosen, readRun(store, run.id), io.env, root)
-  const site = siteOrigin(readConfig(root)?.site)
-  const known = {
-    root: checkout,
-    chosen: places.chosen,
-    names,
-    asked: records.asked,
-    // An issue and the released product are the project itself, and not a page somebody wrote.
-    own: (url: string) =>
-      Boolean(site && url.startsWith(site)) ||
-      hostFor(root, io.env).issueNumber({ id: '', url }) !== null,
-  }
-  const problems = [
-    ...briefProblems(parseBrief(written)),
-    // What a named place calls its own can look like a file.
-    ...findings.flatMap((finding) =>
-      placeOf(finding, names) ? [] : sourceProblems(checkout, finding),
-    ),
-    ...(named ? placeProblems(findings, known) : []),
-  ]
-  if (problems.length)
-    throw new CliError(
-      `The brief cannot be finished yet:\n${problems.map((problem) => `- ${problem}`).join('\n')}`,
-      EXIT.refused,
-      `fix each item in the brief, then run wl discover finish ${run.slug}.`,
-    )
-  const sources = named
-    ? {
-        used: usedPlaces(findings, known),
-        outside: records.outside,
-        ...(records.checked ? {} : { unchecked: UNREADABLE }),
-      }
-    : undefined
-  const text = sources
-    ? withFrontMatter(written, {
-        sources: sources.used.join(', '),
-        ...(sources.outside.length ? { 'also-used': sources.outside.join(', ') } : {}),
-        ...(sources.unchecked ? { 'sources-checked': 'no' } : {}),
-      })
-    : written
-  if (text !== written) writeFileSync(file, text)
-  const result = measured(io, store, root, run, {
-    answer,
-    findings,
-    ...(sources ? { sources } : {}),
-  })
-  // The store keeps the brief as it was finished, as it keeps an approved spec.
-  writeRunFile(store, run.id, 'brief.md', text)
-  const check = findRun(store, root, run.slug)?.research?.check
-  const results = check && resultsOf(check)
-  const next =
-    checksResearch(root, store) && uncheckedIn(check)
-      ? `Next: run wl discover verify ${run.slug}, so that another model reads each source. It can take up to ten minutes. Then do what its Next: line says.`
-      : decideNext(io, root, run.slug, results)
-  if (values.json) {
-    printJson(io, 'wholeloop/discover-finish@1', {
-      run: run.id,
-      slug: run.slug,
-      brief: file,
-      spent: result.spent,
-      budget: result.budget,
-      standing: result.standing,
-      ...(results ? { results } : {}),
-      ...(sources ? { sources } : {}),
-      next,
-    })
-    return EXIT.ok
-  }
-  io.out(
-    [
-      ...(check && results ? resultLines(check, results) : []),
-      `Brief finished: ${shownPath(io.cwd, file)} (${spentLine(result.spent, result.budget)})`,
-      ...sourceLines(sources),
-      next,
-    ].join('\n'),
-  )
-  return EXIT.ok
-}
-
 export const discoverCommand: Command = {
   summary: 'Research a question into a sourced brief, within a token budget',
-  usage: [START_USAGE, ASK_USAGE, CHECK_USAGE, FINISH_USAGE, VERIFY_USAGE, RESULT_USAGE],
+  usage: [
+    START_USAGE,
+    ANGLE_USAGE,
+    RUN_USAGE,
+    ASK_USAGE,
+    CHECK_USAGE,
+    FINISH_USAGE,
+    VERIFY_USAGE,
+    RESULT_USAGE,
+  ],
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub === 'start') return start(rest, io)
+    if (sub === 'angle') return proposeAngle(rest, io)
+    if (sub === 'run') return await runAngles(rest, io)
+    if (sub === 'finding') return recordFinding(rest, io)
+    if (sub === 'read') return endReading(rest, io)
     if (sub === 'ask') return await ask(rest, io)
     if (sub === 'check') return check(rest, io)
     if (sub === 'finish') return finish(rest, io)
     if (sub === 'verify') return verify(rest, io)
     if (sub === 'result') return result(rest, io)
     throw usageError(
-      'Choose start, ask, check or finish. A finished brief can then be checked with verify.',
+      'Choose start, angle, run, ask, check or finish. A finished brief can then be checked with verify.',
       `${START_USAGE} | ${ASK_USAGE} | ${CHECK_USAGE} | ${FINISH_USAGE} | ${VERIFY_USAGE}`,
     )
   },

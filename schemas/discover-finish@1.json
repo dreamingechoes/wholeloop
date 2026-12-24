@@ -92,6 +92,22 @@
       "required": ["used", "outside"],
       "additionalProperties": false
     },
+    "without": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": ["source", "note"],
+        "additionalProperties": false
+      }
+    },
     "next": {
       "type": "string"
     }

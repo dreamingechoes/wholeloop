@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/discover-finding@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/discover-finding@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "angle": {
+      "type": "string"
+    },
+    "finding": {
+      "type": "string"
+    },
+    "where": {
+      "type": "string"
+    },
+    "matters": {
+      "const": true
+    }
+  },
+  "required": ["schema", "run", "slug", "angle", "finding", "where"],
+  "additionalProperties": false
+}

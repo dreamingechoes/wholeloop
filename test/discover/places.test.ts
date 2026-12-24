@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { expect, it } from 'vitest'
 import { projectFolder } from '../../adapters/claude/sessions.js'
 import { run } from '../../src/cli/run.js'
+import { askedInTurn } from '../../src/discover/asked.js'
 import { placeOf } from '../../src/discover/places.js'
 import { repoRoot } from '../../src/shared/git.js'
 import { findRun } from '../../src/state/runs.js'
@@ -185,6 +186,8 @@ console.log('asked: ' + query)
   const file = join(repo, '.wholeloop', 'work', SLUG, 'brief.md')
   return {
     wl,
+    env,
+    root,
     file,
     servers,
     start: (...args: string[]) => wl('discover', 'start', SLUG, QUESTION, ...args),
@@ -379,3 +382,33 @@ it('runs the example of the extension guide', async () => {
   const { out } = await f.wl('discover', 'ask', SLUG, 'usage', 'who uses the export?')
   expect(out).toContain('> Week of 1 Dec\n> Export to CSV: 40 people\nNext:')
 })
+
+it.each(Object.keys(CLIENTS) as Client[])(
+  'knows from the records of %s whether a reader asked its one source',
+  async (client) => {
+    const f = await project(client)
+    const since = Date.now() - 1000
+    const asked = (name: string, channel?: 'tool' | 'command', source?: string) =>
+      askedInTurn(
+        { name, ...(channel ? { channel } : {}), ...(source ? { source } : {}) },
+        { client, session: 'talk', since },
+        [],
+        f.env,
+        f.root,
+      )
+    const decisions = () => asked('decisions', 'tool', 'documents.search')
+    // A turn without any record is not known to have asked, or not to.
+    expect(decisions()).toBe('unknown')
+    f.record()
+    expect(decisions()).toBe('never')
+    expect(asked('web')).toBe('never')
+    expect(asked('usage', 'command', 'node usage.mjs')).toBe('never')
+    f.record({ tool: 'documents.delete' })
+    expect(decisions()).toBe('never')
+    f.record({ tool: 'documents.search', failed: true })
+    expect(decisions()).toBe('failed')
+    f.record({ tool: 'documents.search' }, { tool: 'web' })
+    expect(decisions()).toBe('answered')
+    expect(asked('web')).toBe('answered')
+  },
+)

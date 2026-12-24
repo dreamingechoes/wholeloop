@@ -40,6 +40,7 @@
     "prepare": "node scripts/install-hooks.mjs",
     "measure": "node scripts/measure.mjs measure/run.ts",
     "measure:tool": "node scripts/measure.mjs measure/tool/run.ts",
+    "measure:research": "node scripts/measure.mjs measure/research/run.ts",
     "smoke": "node scripts/smoke.mjs",
     "schemas": "node scripts/schemas.mjs && biome format --write schemas"
   },

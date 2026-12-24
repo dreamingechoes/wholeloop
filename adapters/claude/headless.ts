@@ -57,7 +57,7 @@ export const headless: HeadlessClient = {
     })
     return state === 'ready' ? { state, use } : { state: state ?? 'failed' }
   },
-  start({ prompt, session, model, writes, skills = [], readDirs = [], cwd, tool }) {
+  start({ prompt, session, model, writes, skills = [], readDirs = [], cwd, tool, pages }) {
     return {
       args: [
         '-p',
@@ -79,10 +79,11 @@ export const headless: HeadlessClient = {
         ...(writes
           ? [
               '--tools',
-              'Read,Glob,Grep,Edit,Write,Skill,Bash',
+              pages ? 'WebSearch,WebFetch,Bash' : 'Read,Glob,Grep,Edit,Write,Skill,Bash',
               '--allowedTools',
               [
                 'Bash(wl:*)',
+                ...(pages ? ['WebSearch', 'WebFetch'] : []),
                 ...(tool ? [toolName(tool.server, tool.tool)] : []),
                 ...skills.map((name) => `Skill(${name})`),
                 ...readDirs.map((path) => rule('Read', `${path}/**`)),

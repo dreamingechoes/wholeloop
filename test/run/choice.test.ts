@@ -11,6 +11,7 @@ import {
   REPOSITORY,
   resolveAngles,
   resolveChoices,
+  resolveReaders,
   reviewMode,
 } from '../../src/run/choice.js'
 
@@ -432,5 +433,60 @@ describe('the level of a task', () => {
     [{}, { escalate: 'off' }, false],
   ])('moves up unless it is turned off %#', (repository, user, on) => {
     expect(escalates(repository, user)).toBe(on)
+  })
+})
+
+describe('the readers of a research', () => {
+  const FILE = { client: 'codex', model: 'file' }
+  it.each<[string, Files, Given | undefined, typeof FILE | undefined, string[]]>([
+    ['the client of the session', {}, undefined, undefined, ['claude default', 'claude default']],
+    [
+      'nothing from the settings of a run or a review',
+      { user: { 'run-client': 'opencode', 'review-model': 'large' } },
+      ...[undefined, undefined, ['claude default', 'claude default']],
+    ] as never,
+    [
+      'one for the whole research',
+      { user: { 'research-client': 'opencode', 'research-model': 'small' } },
+      undefined,
+      undefined,
+      ['opencode small', 'opencode small'],
+    ],
+    [
+      'the file of an angle over the whole research',
+      { user: { 'research-client': 'opencode', 'research-model': 'small' } },
+      undefined,
+      FILE,
+      ['codex file', 'opencode small'],
+    ],
+    [
+      'the setting of an angle over its file',
+      { user: { 'research.numbers.client': 'opencode', 'research.numbers.model': 'mine' } },
+      undefined,
+      FILE,
+      ['opencode mine', 'claude default'],
+    ],
+    [
+      'the repository over the person, for the same angle',
+      {
+        repository: { 'research.numbers.model': 'team' },
+        user: { 'research.numbers.model': 'mine', 'research.code.model': 'mine' },
+      },
+      undefined,
+      undefined,
+      ['claude team', 'claude mine'],
+    ],
+    [
+      'the command over everything',
+      { repository: { 'research.numbers.model': 'team' } },
+      { client: 'opencode', model: 'now' },
+      FILE,
+      ['opencode now', 'opencode now'],
+    ],
+  ])('%s', (_case, { repository, user }, given, file, expected) => {
+    const angles = [{ name: 'numbers', file: 'numbers.md', ...file }, { name: 'code' }]
+    expect(resolveReaders({ angles, given, repository, user, fallback }).map(plain)).toEqual(
+      expected,
+    )
   })
 })

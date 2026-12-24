@@ -72,7 +72,7 @@ a question with its way to an answer. "None known." is fine when true.
 
 `wl discover verify <slug>` has another model read each source, without this conversation. It
 records each finding, and whether the answer follows, as `supported`, `unsupported` or `unchecked`.
-Pages, people and commands other than a search stay `unchecked`. Show the person what is unsupported first. The
+Pages, people and tools that it cannot reach stay `unchecked`. Show the person what is unsupported first. The
 checker can be wrong too: read the source again, and say which of the two you think is right. If
 they ask you to correct the brief, change only that, finish it again, and check it again only when
 they or `wl` ask.

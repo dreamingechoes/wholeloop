@@ -72,6 +72,8 @@ export const modelCost = object({
   review: optional(literal(true)),
   /** These turns checked the findings of a brief, and belong to no step of a headless run. */
   check: optional(literal(true)),
+  /** These turns read the sources of a research, outside any headless run. */
+  reader: optional(literal(true)),
   turns: number,
   tokens: nullable(number),
   seconds: number,

@@ -25,6 +25,7 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
    For a question about what the project serves in production, read the origin printed as `Site:`.
 
 2. Read `references/research-guide.md` next to this skill, and the guidance file `wl` printed.
+   With `Angles:`, read `references/angles.md` too, and do what it says in place of step 4.
 
 3. Ask questions only to scope the question: at most three, in one message, and only when an
    answer would change where you look. Ask through a plain message, not a question tool. A
@@ -66,7 +67,7 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
 6. Record it: `wl discover finish <slug>`
 
 7. When its `Next:` line says so, run `wl discover verify <slug>` with ten minutes to finish.
-   Show what is unsupported first, with what its source says. Correct the brief only if they ask.
+   Show what is unsupported first, and what its source says. Correct it only if they ask.
 
 8. Show the person the answer, the unknowns and what the research spent, then the next steps
    `wl` printed. What follows is their decision: a frame, a plan, or nothing. Once they choose,
@@ -76,5 +77,4 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
 
 - Do not propose a solution, or start a frame or plan the person did not choose.
 - Do not invent a source, and do not cite one you did not read.
-- Do not keep researching after `wl discover check` says to stop.
 - Edit only the brief inside the repository. Leave branches and pull requests alone.

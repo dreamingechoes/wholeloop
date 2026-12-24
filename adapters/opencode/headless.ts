@@ -65,7 +65,18 @@ export const headless: HeadlessClient = {
       unlisted: true,
     }
   },
-  start({ prompt, session, model, writes, reads = [], readDirs = [], cwd, skills = [], tool }) {
+  start({
+    prompt,
+    session,
+    model,
+    writes,
+    reads = [],
+    readDirs = [],
+    cwd,
+    skills = [],
+    tool,
+    pages,
+  }) {
     const editable = writes?.map((path) =>
       cwd && !relative(cwd, path).startsWith('../') ? relative(cwd, path) : path,
     )
@@ -88,7 +99,10 @@ export const headless: HeadlessClient = {
                   // Internal paths are matched relative to the location. External paths keep
                   // their canonical name and also need approval for their directory boundary.
                   { action: '*', resource: '*', effect: 'deny' },
-                  ...['read', 'glob', 'grep', 'question'].map((action) => ({
+                  ...(pages
+                    ? ['websearch', 'webfetch', 'question']
+                    : ['read', 'glob', 'grep', 'question']
+                  ).map((action) => ({
                     action,
                     resource: '*',
                     effect: 'allow',

@@ -21,6 +21,11 @@ if (argv.includes('--version')) {
   console.log('opencode run fixture')
   process.exit(0)
 }
+if (argv[0] === 'serve' && process.env.WL_TEST_TOOL_CLIENT) {
+  // Another fixture answers which servers are connected. wl ends it once it knows.
+  await import(pathToFileURL(process.env.WL_TEST_TOOL_CLIENT).href)
+  await new Promise(() => {})
+}
 const prompt = claude ? argv[argv.indexOf('-p') + 1] : argv.at(-1)
 // A corrected turn repeats the person's answer first, then the rule that was missed.
 const words = prompt?.split('\n\nFrom wl, not the person: ')[0]
@@ -271,6 +276,77 @@ if (step === 'verify') {
   }
   if (env.WL_TEST_CHECK_EDITS) appendFileSync('titles.js', '// edited by the check\n')
   if (env.WL_TEST_CHECK_HANG) await new Promise((resolve) => setTimeout(resolve, 60_000))
+  process.exit(0)
+}
+/** Writes in the records of the client that it used these tools now. */
+function used(tools) {
+  if (!tools.length) return
+  if (claude) {
+    const folder = join(env.CLAUDE_CONFIG_DIR ?? join(env.HOME, '.claude'), 'projects', 'fixture')
+    const timestamp = new Date().toISOString()
+    for (const [index, { tool, failed }] of tools.entries()) {
+      const id = `tool-${process.pid}-${index}`
+      const name = tool === 'web' ? 'WebFetch' : `mcp__${tool.replace('.', '__')}`
+      for (const line of [
+        { type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input: {} }] } },
+        {
+          type: 'user',
+          message: { content: [{ type: 'tool_result', tool_use_id: id, is_error: !!failed }] },
+        },
+      ])
+        appendFileSync(
+          join(folder, `${session}.jsonl`),
+          `${JSON.stringify({ ...line, timestamp, cwd: process.cwd() })}\n`,
+        )
+    }
+    return
+  }
+  const content = tools.map(({ tool, failed }) => ({
+    type: 'tool',
+    name: tool === 'web' ? 'webfetch' : tool.replace('.', '_'),
+    time: { created: Date.now() },
+    state: { status: failed ? 'error' : 'completed' },
+  }))
+  const db = new DatabaseSync(env.OPENCODE_DB)
+  db.exec('PRAGMA busy_timeout = 3000')
+  db.prepare('INSERT INTO session_message VALUES (?, ?, ?, ?, ?, ?)').run(
+    ...[`${session}-tools`, session, 'assistant', 99, Date.now(), JSON.stringify({ content })],
+  )
+  db.close()
+}
+if (step === 'research') {
+  // One reader with one source, or the one who goes back to it. Only its environment names it.
+  const own = env.WHOLELOOP_HEADLESS_CHECK
+  const [, slug] = /wl discover (?:read|result) ([\w-]+)/.exec(prompt)
+  const plan = JSON.parse(env.WL_TEST_READERS ?? '{}')[own] ?? {}
+  const log = (entry) => appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify(entry)}\n`)
+  const earlier = readFileSync(env.WL_TEST_RUN_LOG, 'utf8').split(`{"reader":"${own}"`).length - 1
+  log({ reader: own, at: Date.now(), pid: process.pid, prompt })
+  if (plan.wait) await new Promise((resolve) => setTimeout(resolve, plan.wait))
+  if (plan.edits) appendFileSync('titles.js', '// edited by a reader\n')
+  used(plan.uses ?? [])
+  for (const args of plan.calls ?? []) {
+    const { status, stderr, stdout } = await call(...args.map((arg) => arg.replace('<slug>', slug)))
+    log({ called: args.join(' '), status, said: `${stderr}${stdout}`.trim() })
+  }
+  for (const { at, note, matters } of plan.findings ?? [])
+    await wl(
+      ...['discover', 'finding', slug, '--at', at, '--note', note],
+      ...(matters ? ['--matters'] : []),
+    )
+  if (earlier < (plan.hangs ?? 0)) {
+    log({ hung: process.pid })
+    await new Promise((resolve) => setTimeout(resolve, 60_000))
+  }
+  if (earlier < (plan.silent ?? 0)) process.exit(0)
+  if (own.endsWith('/refute')) {
+    const listed = prompt.slice(prompt.indexOf('# Findings'), prompt.indexOf('# How to answer'))
+    for (const [, number] of listed.matchAll(/^(\d+)\. /gm)) {
+      const [result, note] = plan.results?.[number] ?? ['supported']
+      await wl('discover', 'result', slug, number, result, ...(note ? ['--note', note] : []))
+    }
+  } else await wl('discover', 'read', slug, ...(plan.missing ? ['--missing', plan.missing] : []))
+  log({ ended: own, at: Date.now() })
   process.exit(0)
 }
 if (step === 'angle') {

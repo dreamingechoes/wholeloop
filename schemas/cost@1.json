@@ -448,6 +448,9 @@
               "check": {
                 "const": true
               },
+              "reader": {
+                "const": true
+              },
               "turns": {
                 "type": "number"
               },
@@ -466,6 +469,51 @@
               }
             },
             "required": ["client", "model", "steps", "turns", "tokens", "seconds"],
+            "additionalProperties": false
+          }
+        },
+        "angles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "angle": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "client": {
+                "type": "string"
+              },
+              "model": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "turns": {
+                "type": "number"
+              },
+              "seconds": {
+                "type": "number"
+              },
+              "tokens": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["angle", "source", "client", "model", "turns", "seconds", "tokens"],
             "additionalProperties": false
           }
         },
@@ -947,6 +995,9 @@
                     "check": {
                       "const": true
                     },
+                    "reader": {
+                      "const": true
+                    },
                     "turns": {
                       "type": "number"
                     },
@@ -965,6 +1016,51 @@
                     }
                   },
                   "required": ["client", "model", "steps", "turns", "tokens", "seconds"],
+                  "additionalProperties": false
+                }
+              },
+              "angles": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "angle": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "client": {
+                      "type": "string"
+                    },
+                    "model": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "turns": {
+                      "type": "number"
+                    },
+                    "seconds": {
+                      "type": "number"
+                    },
+                    "tokens": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["angle", "source", "client", "model", "turns", "seconds", "tokens"],
                   "additionalProperties": false
                 }
               },
@@ -1119,6 +1215,9 @@
                 "const": true
               },
               "check": {
+                "const": true
+              },
+              "reader": {
                 "const": true
               },
               "turns": {

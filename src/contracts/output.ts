@@ -40,11 +40,17 @@ import {
 import { errorReport, knownError, productError, repairOrigin } from './product-errors.js'
 import { publication, publicationDestination } from './publication.js'
 import {
+  angleCost,
+  angleFound,
+  angleRead,
   briefCheck,
   briefResults,
   checkCost,
   checkResultFields,
+  doneWithout,
   placeFields,
+  researchAngle,
+  researchAngleFields,
   researchPlace,
   researchSources,
 } from './research.js'
@@ -194,6 +200,8 @@ const costReport = object({
   movedUp: optional(movedUp),
   /** What each client and model spent in the headless turns. */
   models: optional(array(modelCost)),
+  /** What each source of a research cost, when each one had its own reader. */
+  angles: optional(array(angleCost)),
   dropped: optional(object({ reason: string })),
   between: object({ turns: number, outputTokens: number }),
 })
@@ -462,6 +470,30 @@ export const outputSchemas = {
     /** With fewer reviews than this, a row says too little about its model. */
     enough: number,
   }),
+  'wholeloop/discover-angles@1': object({
+    ...run,
+    angles: array(researchAngle),
+    /** Questions of the team or of the person that apply only sometimes, and nobody decided yet. */
+    undecided: array(object({ angle: string, about: string, when: string, source: string })),
+    next: string,
+  }),
+  'wholeloop/discover-run@1': object({
+    ...run,
+    angles: array(
+      object({
+        ...researchAngleFields,
+        outcome: oneOf('findings', 'nothing', 'failed', 'waiting'),
+        /** Why only the session of the person can ask its source. */
+        session: optional(string),
+      }),
+    ),
+    spent: nullable(number),
+    budget: number,
+    changedCheckout: optional(literal(true)),
+    next: string,
+  }),
+  'wholeloop/discover-finding@1': object({ ...run, ...angleFound }),
+  'wholeloop/discover-read@1': object({ ...run, ...angleRead }),
   'wholeloop/discover-check@1': object({
     ...run,
     next: string,
@@ -479,9 +511,15 @@ export const outputSchemas = {
     /** What the last check said about what is still in the brief. */
     results: optional(briefResults),
     sources: optional(researchSources),
+    without: optional(array(doneWithout)),
     next: string,
   }),
-  'wholeloop/discover-result@1': object({ ...run, ...checkResultFields }),
+  'wholeloop/discover-result@1': object({
+    ...run,
+    ...checkResultFields,
+    /** Present for the second look at one angle, where the check has its name. */
+    angle: optional(string),
+  }),
   'wholeloop/discover-start@1': object({
     ...run,
     site: optional(string),
@@ -493,6 +531,23 @@ export const outputSchemas = {
     usually: optional(nullable(keptForecast)),
     /** Present when a place is bound, or when the question leaves one out. */
     sources: optional(array(object({ ...placeFields, unreachable: optional(string) }))),
+    required: optional(strings),
+    /** Present when each source is asked by its own reader, with the questions of every research. */
+    angles: optional(
+      object({
+        max: number,
+        standing: array(
+          object({
+            angle: string,
+            about: string,
+            source: string,
+            question: string,
+            when: optional(string),
+            file: string,
+          }),
+        ),
+      }),
+    ),
   }),
   'wholeloop/discover-ask@1': object({
     ...run,
@@ -1101,6 +1156,8 @@ export const outputSchemas = {
             sources: optional(array(researchPlace)),
             check: optional(briefCheck),
             checkCosts: optional(array(checkCost)),
+            angles: optional(array(researchAngle)),
+            without: optional(array(doneWithout)),
           }),
         ),
         planBudget: optional(

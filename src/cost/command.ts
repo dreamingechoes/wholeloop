@@ -11,6 +11,7 @@ import { EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { detectSession, missingSessionAdapter } from '../cli/session.js'
 import type { stepCost } from '../contracts/forecast.js'
+import type { angleCost } from '../contracts/research.js'
 import type { Value } from '../contracts/schema.js'
 import type { AdapterContext, SessionEntry, TokenUsage } from '../install/adapter.js'
 import { type Move, movedLine } from '../run/escalation.js'
@@ -26,6 +27,7 @@ import { angleRowLines, angleRows, reviewTurns } from './angles.js'
 import { difficultyLines, difficultyRows, ENOUGH, sessionBuilds } from './difficulty.js'
 import { modelCosts, modelLine } from './models.js'
 import { forecastLines, forecastResults } from './outlook.js'
+import { angleCostLines, angleCosts, readerTurns } from './readers.js'
 import { costRows } from './rows.js'
 import {
   addTokens,
@@ -316,6 +318,7 @@ export function formatCost(
   models?: ReturnType<typeof modelCosts>,
   movedUp?: Move,
   forecasts: readonly string[] = [],
+  angles: readonly Value<typeof angleCost>[] = [],
 ): string {
   const header = [
     'Step',
@@ -389,6 +392,7 @@ export function formatCost(
           `Subagents: ${subagents.threads.size} ${subagents.threads.size === 1 ? 'thread' : 'threads'}, ${count(subagents.tokens.output)} output and ${count(subagents.tokens.input)} input tokens of the totals above.`,
         ]
       : []),
+    ...angleCostLines(angles, duration),
     ...(models?.length ? [modelLine(models)] : []),
     ...(movedUp ? [movedLine(movedUp)] : []),
     ...forecasts,
@@ -430,7 +434,9 @@ export function costReport(
       ...reviewTurns(reviews.filter(({ target }) => target === `run:${run.slug}`)),
     ],
     run.research?.checkCosts,
+    readerTurns(run.research?.angles),
   )
+  const angles = angleCosts(run.research?.angles)
   // Reading a session can take longer than everything else, and the parts of a span share theirs.
   const spans = new Map(steps.map(({ span }) => [span, locate(span, run.repo, context)]))
   const { costs, between } = costSteps(
@@ -444,6 +450,7 @@ export function costReport(
     steps: costs,
     total: costTotal(costs),
     ...(models.length ? { models } : {}),
+    ...(angles.length ? { angles } : {}),
     ...(run.headless?.movedUp ? { movedUp: run.headless.movedUp } : {}),
     between,
     ...(run.dropReason === undefined ? {} : { dropped: { reason: run.dropReason } }),
@@ -596,6 +603,7 @@ export const costCommand: Command = {
             report.models,
             report.movedUp,
             forecastLines(forecasts, duration, count),
+            report.angles,
           ),
         )
     } else {
@@ -604,6 +612,7 @@ export const costCommand: Command = {
       const models = modelCosts(
         [...runs.flatMap(({ headless }) => headless?.turns ?? []), ...reviewTurns(reviews)],
         runs.flatMap(({ research }) => research?.checkCosts ?? []),
+        runs.flatMap(({ research }) => readerTurns(research?.angles)),
       )
       if (values.json)
         printJson(io, 'wholeloop/cost@1', {

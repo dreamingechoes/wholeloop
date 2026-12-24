@@ -47,6 +47,8 @@ function decisionBoundary(event: RunEvent, reply?: Reply): boolean {
     MEASURES.has(event.type) ||
     (event.type === 'pr.body-updated' && event.section === undefined) ||
     event.type.startsWith('headless.') ||
+    // What readers do on their own. The angles themselves are shown to the person.
+    event.type.startsWith('discover.angle-') ||
     event.type.startsWith('factory.')
   )
     return false

@@ -36,6 +36,9 @@ server that works, fails, asks to sign in or is not there, and which of three re
 real ones, with a home of their own. A stand-in answers for the model, so it needs no account and spends nothing. Name a
 client to measure only that one.
 
+`npm run measure:research -- --client <client> --model <model> --confirm` researches one question with ten known facts
+in four sources, once in one conversation and once with a reader for each source, described in `research/README.md`.
+
 `npm run smoke -- --client <client> --brief --review-model <model> --confirm` checks a finished brief
 with two false findings and an answer that does not follow from them, described in `brief/README.md`.
 It writes what the model caught, its false alarms and its tokens to `brief.md`.

@@ -3,6 +3,7 @@
 import { homedir } from 'node:os'
 import { ADAPTERS } from '../../adapters/index.js'
 import { detectSession } from '../cli/session.js'
+import { STEP } from '../cost/kinds.js'
 import type { AdapterContext, ClientAdapter } from '../install/adapter.js'
 import type { RunEvent } from '../state/events.js'
 import type { Asked, Place } from './places.js'
@@ -31,6 +32,27 @@ export function unreachable(place: Place, env: NodeJS.ProcessEnv, root: string):
     : `${place.source} is not in its settings`
 }
 
+/** Whether one turn of wl asked its place, from the record that its own client keeps. */
+export function askedInTurn(
+  { name, channel, source = '' }: Place,
+  { client, session, since }: { client: string; session: string | undefined; since: number },
+  /** What the commands of the turn said, for a place that is one. */
+  answers: readonly boolean[],
+  env: NodeJS.ProcessEnv,
+  root: string,
+): Asked {
+  if (channel === 'command')
+    return answers.length ? (answers.includes(true) ? 'answered' : 'failed') : 'never'
+  // A file and its lines are checked where they are cited.
+  if (name === 'repository') return 'answered'
+  const used = session && ADAPTERS[client]?.toolsUsed?.(session, since, contextOf(env, root))
+  if (!used) return 'unknown'
+  const wanted = channel === 'tool' ? key(source) : 'web'
+  const own = used.calls.filter(({ tool }) => key(tool) === wanted)
+  if (own.length) return own.some(({ failed }) => !failed) ? 'answered' : 'failed'
+  return channel === 'tool' && used.hidden.map(key).includes(serverOf(source)) ? 'unknown' : 'never'
+}
+
 export interface Records {
   asked: Map<string, Asked>
   /** Tools that were used and that no source of the question names. */
@@ -49,7 +71,13 @@ export function readRecords(
   const context = contextOf(env, root)
   const current = detectSession(env)
   const sessions = new Map(
-    [...events.flatMap(({ session }) => (session ? [session] : [])), ...(current ? [current] : [])]
+    [
+      // A turn that wl started asks for itself, and not for the session.
+      ...events.flatMap(({ session, type }) =>
+        session && STEP[type] !== 'apart' ? [session] : [],
+      ),
+      ...(current ? [current] : []),
+    ]
       .filter(({ client }) => client)
       .map((session) => [`${session.client} ${session.id}`, session]),
   )

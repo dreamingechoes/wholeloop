@@ -49,6 +49,26 @@ interface Case {
 
 const name = <T extends string>(suffix: T) => `wholeloop/${suffix}@1` as const
 
+/** A client whose turn ends without recording anything. */
+function endingClient({ env }: Fixture) {
+  const bin = tempDir()
+  writeExecutable(join(bin, client), '#!/bin/sh\n')
+  env.PATH = `${bin}${delimiter}${env.PATH}`
+}
+/** From here on, each command is one of a reader that wl started. */
+function reading({ repo, env }: Fixture, angle: string, refutes = false) {
+  const store = env.WHOLELOOP_HOME ?? ''
+  const id = findRun(store, repo, 'card-usage')?.id ?? ''
+  const mark = refutes ? { refutes: true as const } : {}
+  appendEvent(store, id, repo, {
+    type: 'discover.angle-reading',
+    ...{ angle, ...mark, client, model: null, pid: 99_999_999 },
+  })
+  env.WHOLELOOP_HEADLESS = id
+  env.WHOLELOOP_HEADLESS_STEP = 'research'
+  env.WHOLELOOP_HEADLESS_CHECK = refutes ? `${angle}/refute` : angle
+}
+
 // This is one flow so all output shapes come from real recorded state. The status run has work in
 // several phases, and the same PR fixture provides a preview, a close and a later merge.
 const cases: Case[] = [
@@ -139,6 +159,39 @@ const cases: Case[] = [
   },
   { name: name('discover-ask'), args: ['discover', 'ask', 'card-usage', 'usage', 'cards'] },
   {
+    name: name('discover-angles'),
+    args: ['discover', 'angle', 'card-usage', 'numbers', '--source', 'usage', 'How many?'],
+  },
+  {
+    name: name('discover-run'),
+    args: ['discover', 'run', 'card-usage'],
+    // The client ends its turn without recording anything.
+    code: 1,
+    before: endingClient,
+  },
+  {
+    name: name('discover-finding'),
+    args: ['discover', 'finding', 'card-usage', '--at', '"Weekly"', '--note', '40 people do.'],
+    before(fixture) {
+      reading(fixture, 'numbers')
+    },
+  },
+  { name: name('discover-read'), args: ['discover', 'read', 'card-usage'] },
+  {
+    name: name('discover-result'),
+    args: ['discover', 'result', 'card-usage', '1', 'supported'],
+    before(fixture) {
+      reading(fixture, 'numbers', true)
+    },
+  },
+  {
+    name: name('discover-run'),
+    args: ['discover', 'run', 'card-usage'],
+    before({ env }) {
+      for (const variable of ['', '_STEP', '_CHECK']) delete env[`WHOLELOOP_HEADLESS${variable}`]
+    },
+  },
+  {
     name: name('discover-finish'),
     args: ['discover', 'finish', brief],
     before({ repo }) {
@@ -168,11 +221,7 @@ Whether it builds more at runtime.
     args: ['discover', 'verify', brief],
     // The client ends its turn without recording anything.
     code: 1,
-    before({ env }) {
-      const bin = tempDir()
-      writeExecutable(join(bin, client), '#!/bin/sh\n')
-      env.PATH = `${bin}${delimiter}${env.PATH}`
-    },
+    before: endingClient,
   },
   {
     name: name('discover-result'),

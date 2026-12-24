@@ -14,6 +14,8 @@ export function modelCosts(
   turns: readonly Turn[],
   /** Checks of briefs, which the person asks for outside any headless run. */
   checks: readonly Value<typeof checkCost>[] = [],
+  /** Readers of a research, which the session of the person starts. */
+  readers: readonly Value<typeof checkCost>[] = [],
 ): ModelCost[] {
   const costs = new Map<string, ModelCost>()
   for (const { client, model = null, step, tokens, seconds, review } of turns) {
@@ -34,19 +36,20 @@ export function modelCosts(
     cost.seconds += seconds
     costs.set(key, cost)
   }
-  for (const { client, model, tokens, seconds } of checks) {
-    const key = JSON.stringify([client, model, 'check'])
-    const cost = costs.get(key)
-    costs.set(key, {
-      client,
-      model,
-      steps: [],
-      check: true,
-      turns: (cost?.turns ?? 0) + 1,
-      tokens: cost?.tokens === null || tokens === null ? null : (cost?.tokens ?? 0) + tokens,
-      seconds: (cost?.seconds ?? 0) + seconds,
-    })
-  }
+  for (const [name, spent] of [['check', checks] as const, ['reader', readers] as const])
+    for (const { client, model, tokens, seconds } of spent) {
+      const key = JSON.stringify([client, model, name])
+      const cost = costs.get(key)
+      costs.set(key, {
+        client,
+        model,
+        steps: [],
+        [name]: true as const,
+        turns: (cost?.turns ?? 0) + 1,
+        tokens: cost?.tokens === null || tokens === null ? null : (cost?.tokens ?? 0) + tokens,
+        seconds: (cost?.seconds ?? 0) + seconds,
+      })
+    }
   return [...costs.values()]
 }
 
@@ -57,6 +60,6 @@ export const modelLine = (
   `Models: ${costs
     .map(
       (cost) =>
-        `${choiceName(cost)} (${cost.check ? 'check of the brief' : cost.review ? 'review' : cost.steps.join(', ')}) ${cost.tokens === null ? 'unknown' : count(cost.tokens)} output tokens in ${cost.turns} ${cost.turns === 1 ? 'turn' : 'turns'}`,
+        `${choiceName(cost)} (${cost.check ? 'check of the brief' : cost.reader ? 'readers of a research' : cost.review ? 'review' : cost.steps.join(', ')}) ${cost.tokens === null ? 'unknown' : count(cost.tokens)} output tokens in ${cost.turns} ${cost.turns === 1 ? 'turn' : 'turns'}`,
     )
     .join('; ')}.`

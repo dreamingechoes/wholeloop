@@ -7,6 +7,7 @@ import {
   readConfig,
   readProjectConfig,
   readSharedConfig,
+  requiredSources,
   reviewKeys,
   reviewSettings,
   settingIn,
@@ -15,6 +16,7 @@ import {
 } from '../check/config.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { detectSession } from '../cli/session.js'
+import { MAX_RESEARCH_ANGLES } from '../discover/angles.js'
 import type { ClientAdapter } from '../install/adapter.js'
 import { LEVELS, type Level } from '../plan/difficulty.js'
 import { angleFiles, angleProblem, touches } from '../review/angle-files.js'
@@ -31,6 +33,7 @@ import {
   type Resolved,
   resolveAngles,
   resolveChoices,
+  resolveReaders,
   reviewMode,
   verifyResearchOn,
 } from './choice.js'
@@ -224,6 +227,33 @@ export const angleNeeds = <C extends Choice>({
   { name: 'second look of the review', setting: 'review-refute', choice: refuter },
 ]
 
+/** What each question of a research runs with, before anybody starts (#526). */
+export const readerChoices = (
+  root: string,
+  store: string,
+  env: NodeJS.ProcessEnv,
+  angles: Parameters<typeof resolveReaders>[0]['angles'],
+  given?: Given,
+) =>
+  resolveReaders({
+    ...{ angles, given },
+    repository: readConfig(root),
+    user: readUserConfig(store),
+    fallback: fallbackClient(env),
+  })
+
+/** How a research asks its sources here: with readers or not, how many at once, and what it needs. */
+export function researchWays(root: string, store: string) {
+  const layers = [readSharedConfig(root), readProjectConfig(root), readUserConfig(store)]
+  const chosen = (key: 'research-angles' | 'research-parallel') =>
+    layers.map((layer) => settingIn(layer, key)).find((value) => value !== undefined)
+  return {
+    on: chosen('research-angles') === 'on',
+    parallel: Number(chosen('research-parallel') ?? MAX_RESEARCH_ANGLES),
+    required: requiredSources(layers),
+  }
+}
+
 export const checksResearch = (root: string | null, store: string) =>
   verifyResearchOn(root ? readConfig(root) : null, readUserConfig(store))
 
@@ -298,7 +328,7 @@ export function requireClients(
       throw new CliError(
         `The ${name} needs ${choice.client}, which is not on your PATH.`,
         EXIT.refused,
-        `install it, or choose another client with --client or wl config set ${setting}${setting.startsWith('review.') ? '.' : '-'}client <id>.`,
+        `install it, or choose another client with --client or wl config set ${setting}${/^(?:review|research)\./.test(setting) ? '.' : '-'}client <id>.`,
       )
   }
 }

@@ -30,6 +30,9 @@
     },
     "note": {
       "type": "string"
+    },
+    "angle": {
+      "type": "string"
     }
   },
   "required": ["schema", "run", "slug", "check", "finding", "result"],

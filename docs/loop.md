@@ -8,7 +8,7 @@ a team's tools, see [Extending](extending.md).
 
 | Phase | Skill | Commands and decisions |
 | --- | --- | --- |
-| Discover | `wl-discover` | `wl discover start`, `check`, `finish`, `verify`: research a [brief](philosophy.md#brief). |
+| Discover | `wl-discover` | `wl discover start`, `angle`, `run`, `check`, `finish`, `verify`: research a [brief](philosophy.md#brief). |
 | Frame | `wl-frame` | `wl frame start`, `decide`: decide go, hold or drop on a [problem](philosophy.md#problem). |
 | Define | `wl-plan` | `wl plan start`, `check`, `approve`: approve a [spec](philosophy.md#spec) or [PRD](philosophy.md#prd). |
 | Build | `wl-build` | `wl build start`, `wl check --for`, `wl build finish`, `commit`, `wl pr`: verify and approve the change. |
@@ -411,6 +411,81 @@ compares the findings with the records of the client:
 What a place answers is data. It never changes the question, the budget or the sources, and `wl` keeps
 none of it.
 
+### Ask each source with its own reader
+
+One conversation that visits four places reads the last one with the first three in mind. With
+`research-angles on`, each place has a reader of its own, and all of them work at the same time:
+
+```
+wl config set research-angles on --user
+```
+
+An angle is one question for one source. The agent proposes them, shows them to you and starts them:
+
+```text
+$ wl discover angle export-limits code --source repository "Where is the limit applied?"
+$ wl discover angle export-limits numbers --source usage "How many exports reach the limit each week?"
+$ wl discover run export-limits
+Investigating export-limits from 3 angles, with up to 4 turns.
+  code     Where is the limit applied?                  opencode with its default model
+  numbers  How many exports reach the limit each week?  opencode with local/small
+Your session asks support, for people: a person.
+  code     3 findings, 2 checked again
+  numbers  2 findings, 2 checked again, 1 did not hold
+```
+
+You can also use both commands for one question, without the setting. There are at most six angles.
+
+- **A reader has its own question, its source and the question that you asked.** It sees nothing of the
+  other angles. It can only read that source and record what it says. `wl` compares each answer with the
+  records of its client, and an answer from a source that the reader did not ask does not count.
+- **What matters is read twice.** Another reader goes back to the source with at most two findings of
+  each angle and tries to show that they are wrong. The results are those of
+  [`wl discover verify`](#check-a-brief-with-another-model).
+- **Your session asks what no reader can.** That is a person, and a tool that a turn of its client
+  cannot reach. The list says which ones, and why, before it starts.
+- **The brief has what came back.** `wl discover finish` refuses a finding that no reader returned and
+  the session did not get itself. It writes `Did not hold` beside one that the second look refuted, with
+  what the source says, and that text goes with it to a frame or a plan.
+- **No answer is an unknown.** Each angle without one is added to Unknowns with the reason: the source
+  does not say it, the reader failed, or it reached its limit of ten minutes.
+
+`research-budget` covers the session and every reader. When it is spent, no other turn starts. If a
+research is interrupted, the same command asks only what is missing. `wl cost` shows what each angle
+spent.
+
+**When it is worth it.** In a question with ten known facts, one conversation found nine and the readers
+found ten, with seven times the output tokens. Keep it for a question that crosses several places, or
+whose answer is expensive to get wrong.
+
+**Which model reads.** Set `research-client` and `research-model` for all of them, or
+`research.<angle>.client` and `research.<angle>.model` for one. Without them, the readers use the client
+of your session with its default model.
+
+**A source that has to answer.** `research-required` names the ones that a brief needs, such as
+`usage`. While one has no answer, `wl discover finish` refuses the brief. Only you can finish without it,
+and the brief says it at the top:
+
+```
+wl discover finish <slug> --without usage --note "<why>"
+```
+
+**A question of every research.** Write it once in `.wholeloop/angles/research/<name>.md`, or in
+`~/.wholeloop/angles/research/` for you alone:
+
+```markdown
+---
+name: privacy
+about: Personal data that the answer touches
+source: repository
+when: the question is about data of a person
+---
+Which personal data does this part store or send, and where?
+```
+
+Without `when`, it runs in every research. With it, the agent takes it up or says why it does not apply.
+The file can also have `client` and `model`.
+
 ### Check a brief with another model
 
 A source can exist and still say something else. To have another model read the sources of a
@@ -431,8 +506,9 @@ from them, it records one result:
 | `unsupported` | The source says something else, or nothing about it. A note says what it does say |
 | `unchecked` | The source was not read. A note says why |
 
-A search of the files can be repeated. Web pages, other commands and what a person said are never
-checked, so they stay `unchecked`, and so does a finding from a place bound as `research.<name>`. The checker can read files and record results. It cannot edit the brief, run commands of
+A search of the files can be repeated. The checker can also ask a place bound as `research.<name>` when
+it is a command, or a tool that a turn of its client can reach, one tool in each check. Web pages, other
+commands and what a person said are never checked, so they stay `unchecked`. The checker can read files and record results. It cannot edit the brief, run commands of
 the project or open pages. Codex has no rule for each command, so there the limits are its sandbox
 and the lack of network, and `wl` says when the checkout changed. The check is one turn of ten
 minutes at most, and keeps what it recorded if it ends early.
@@ -1317,6 +1393,11 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `limit` | `3` | Attempts per build, unless `wl build start --limit` says otherwise |
 | `research-sources` | unset | The sources a [research](#choose-where-a-research-looks) uses, such as `repository,decisions`. Unset uses all of them |
 | `research-budget` | `30000` | The output tokens a researched brief may spend, such as `30000` or `30k`. `wl discover check` measures it from the client's records; `wl doctor <client>` says whether they can be read |
+| `research-angles` | `off` | Whether a research asks [each source with its own reader](#ask-each-source-with-its-own-reader). It can also be a personal setting, with `--user` |
+| `research-parallel` | `6` | How many readers work at the same time, from 1 to 6. It can also be a personal setting, with `--user` |
+| `research-required` | unset | The sources [that a brief needs](#ask-each-source-with-its-own-reader), such as `usage,decisions`. A personal list adds to the shared one, with `--user` |
+| `research-client`, `research-model` | Unset | The client and the model of the readers. Unset uses the client of the session. They can also be personal settings, with `--user` |
+| `research.<angle>.client`, `research.<angle>.model` | Unset | The client and the model of one angle, such as `research.numbers.model`. They can also be personal settings, with `--user` |
 | `run-review` | `off` | Whether another model [reviews a headless build](autonomy.md#review-the-build-with-another-model) before its pull request: `on` is one reviewer, and `angles` one for each question. It can also be a personal setting, with `--user` |
 | `review-angles` | `correctness,security,guidelines,tests` | The questions of a [review from several angles](#review-from-several-angles), 8 at most, built-in or [your own](extending.md#write-an-angle-of-your-own). A shared list is the least that is asked, and a personal one adds to it. It can also be a personal setting, with `--user` |
 | `review-parallel` | `4` | How many angles work at the same time, from 1 to 8. It can also be a personal setting, with `--user` |
