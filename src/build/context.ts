@@ -8,7 +8,7 @@ import { bodyHash, parseSpec } from '../plan/spec.js'
 import { checkoutPath, specPath } from '../plan/workspace.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
-import { findRun } from '../state/runs.js'
+import { findRun, listRuns, noRunNamed } from '../state/runs.js'
 
 export interface RunContext {
   root: string
@@ -36,11 +36,11 @@ export function loadRun(
   const store = storeRoot(io.env)
   const run = findRun(store, root, slug)
   if (!run)
-    throw new CliError(
-      `No work named ${slug} here.`,
-      EXIT.refused,
-      `wl plan start ${slug} "<idea>"`,
-    )
+    throw noRunNamed(slug, {
+      what: 'work *',
+      next: `wl plan start ${slug} "<idea>"`,
+      among: listRuns(store, { repo: root }),
+    })
   // A framed problem is decided, then planned; it has nothing to build, release or learn (#242).
   if (run.kind === 'problem' && !allowProblem)
     throw new CliError(

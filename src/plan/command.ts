@@ -58,7 +58,7 @@ import { heardReply, requireReply, UNHEARD_LINE } from '../shared/heard.js'
 import type { AdoptedLesson, AfterRun, NewEvent, Slice } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import { isUncommittedBuild, type RunState } from '../state/project.js'
-import { findRun, latestBaseline, listRuns } from '../state/runs.js'
+import { findRun, latestBaseline, listRuns, noRunNamed } from '../state/runs.js'
 import {
   appendEvent,
   newRunId,
@@ -532,11 +532,11 @@ function sliceToStart(
 ): { initiative: RunState; slice: Slice; position: SliceOf } {
   const initiative = findRun(store, root, name)
   if (initiative?.kind !== 'initiative')
-    throw new CliError(
-      `No initiative named ${name} here.`,
-      EXIT.refused,
-      'check the name with wl status, or plan without --in.',
-    )
+    throw noRunNamed(name, {
+      what: 'initiative *',
+      next: 'check the name with wl status, or plan without --in.',
+      among: listRuns(store, { repo: root }).filter((run) => run.kind === 'initiative'),
+    })
   requireActiveRun(initiative)
   if (initiative.scopeOf)
     throw new CliError(
@@ -983,11 +983,11 @@ function currentLesson(lessons: readonly Lesson[], id: string): AdoptedLesson {
 function releasedRun(store: string, root: string, slug: string): RunState {
   const run = findRun(store, root, slug)
   if (run) return run
-  throw new CliError(
-    `No run named ${slug} here to continue.`,
-    EXIT.refused,
-    'check the slug with wl status, or plan without --after.',
-  )
+  throw noRunNamed(slug, {
+    what: 'run * to continue',
+    next: 'check the slug with wl status, or plan without --after.',
+    among: listRuns(store, { repo: root }).filter((run) => run.kind === 'change'),
+  })
 }
 
 const sentBack = ({ learned }: RunState) =>
@@ -1040,11 +1040,13 @@ async function approve(args: string[], io: Io): Promise<number> {
   const run = findRun(store, root, slug)
   const file = specPath(root, slug)
   if (!run)
-    throw new CliError(
-      `No plan named ${slug} here.`,
-      EXIT.refused,
-      `wl plan start ${slug} "<idea>"`,
-    )
+    throw noRunNamed(slug, {
+      what: 'plan *',
+      next: `wl plan start ${slug} "<idea>"`,
+      among: listRuns(store, { repo: root }).filter(
+        (run) => run.kind === 'change' || run.kind === 'initiative',
+      ),
+    })
   if (run.kind === 'problem')
     throw new CliError(
       `${slug} is a framed problem: it is decided, not approved.`,

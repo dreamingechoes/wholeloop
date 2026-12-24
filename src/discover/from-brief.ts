@@ -2,7 +2,7 @@
 // context, the findings with their sources kept, and the unknowns as open points.
 import { CliError, EXIT } from '../cli/errors.js'
 import type { RunState } from '../state/project.js'
-import { findRun } from '../state/runs.js'
+import { findRun, listRuns, noRunNamed } from '../state/runs.js'
 import { readRunFile } from '../state/store.js'
 import { type BriefParts, briefParts } from './brief.js'
 import { type BriefResults, resultsOf } from './results.js'
@@ -17,11 +17,11 @@ export interface BriefOrigin extends BriefParts {
 export function finishedBrief(store: string, root: string, name: string): RunState {
   const brief = findRun(store, root, name)
   if (brief?.kind !== 'question')
-    throw new CliError(
-      `No brief named ${name} here.`,
-      EXIT.refused,
-      'check the name with wl status, or start without --from.',
-    )
+    throw noRunNamed(name, {
+      what: 'brief *',
+      next: 'check the name with wl status, or start without --from.',
+      among: listRuns(store, { repo: root }).filter((run) => run.kind === 'question'),
+    })
   if (brief.phase === 'briefed') return brief
   if (brief.phase === 'dropped')
     throw new CliError(

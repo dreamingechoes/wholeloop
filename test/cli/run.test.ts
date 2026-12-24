@@ -28,7 +28,9 @@ describe('wl dispatch', () => {
   it('refuses an unknown command with a usage error', async () => {
     const io = memoryIo()
     expect(await run(['frobnicate'], io)).toBe(EXIT.usage)
-    expect(io.stderr).toEqual(['Unknown command "frobnicate". Run wl --help.'])
+    expect(io.stderr).toEqual([
+      'Unknown command "frobnicate".\nNext: run wl --help to see every command.',
+    ])
   })
 })
 
@@ -140,7 +142,9 @@ describe('the built binary', () => {
   it('exits with code 2 on an unknown command', () => {
     const result = binary('frobnicate')
     expect(result.status).toBe(2)
-    expect(result.stderr).toBe('Unknown command "frobnicate". Run wl --help.\n')
+    expect(result.stderr).toBe(
+      'Unknown command "frobnicate".\nNext: run wl --help to see every command.\n',
+    )
   })
 
   it('starts with a node shebang so it can be installed as a bin', () => {

@@ -408,7 +408,9 @@ async function set(args: string[], io: Io): Promise<number> {
     throw new CliError(
       result.problem,
       EXIT.refused,
-      `run it as ${SET}, where ${SETTING_KEYS.map((name) => `${name} is ${SETTINGS[name].help}`).join('; ')}`,
+      result.meant
+        ? 'run it again with the right name. wl config show --all lists every setting.'
+        : `run it as ${SET}, where ${SETTING_KEYS.map((name) => `${name} is ${SETTINGS[name].help}`).join('; ')}`,
     )
   // A pattern can only be judged by git, on the names it produces, with and without an issue.
   if (key === 'branch')

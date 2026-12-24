@@ -1,4 +1,6 @@
 // Queries over all runs in the store, used by commands that look a run up by repository and slug.
+import { CliError, EXIT } from '../cli/errors.js'
+import { didYouMean } from '../cli/suggest.js'
 import type { RunEvent } from './events.js'
 import { projectRun, type RunState } from './project.js'
 import { movedPath, readMoves } from './repositories.js'
@@ -39,6 +41,22 @@ export function listRuns(
 /** The most recent run for a slug in a repository, or null. */
 export function findRun(store: string, repo: string, slug: string): RunState | null {
   return listRuns(store, { repo }).find((run) => run.slug === slug) ?? null
+}
+
+/** Refuses a slug that has no such work here, with the one that the person can have meant. */
+export function noRunNamed(
+  slug: string,
+  { what, next, among }: { what: string; next: string; among: readonly { slug: string }[] },
+): CliError {
+  const meant = didYouMean(
+    slug,
+    among.map((run) => run.slug),
+  )
+  return new CliError(
+    [`No ${what.replace('*', `named ${slug} here`)}.`, meant].filter(Boolean).join(' '),
+    EXIT.refused,
+    meant ? 'run it again with the right name. wl status shows them all.' : next,
+  )
 }
 
 /**

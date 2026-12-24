@@ -21,7 +21,7 @@ import { remoteUrl } from '../shared/git.js'
 import { requireReply, UNHEARD_LINE } from '../shared/heard.js'
 import type { FrameDecision } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
-import { findRun } from '../state/runs.js'
+import { findRun, listRuns, noRunNamed } from '../state/runs.js'
 import { appendEvent, newRunId, readRun, registerRepo, writeRunFile } from '../state/store.js'
 import { PROBLEM_SECTIONS, parseProblem, problemProblems } from './problem.js'
 
@@ -115,11 +115,11 @@ function decide(args: string[], io: Io): number {
   const store = storeRoot(io.env)
   const run = findRun(store, root, slug)
   if (run?.kind !== 'problem')
-    throw new CliError(
-      `No framed problem named ${slug} here.`,
-      EXIT.refused,
-      `wl frame start ${slug} "<problem>"`,
-    )
+    throw noRunNamed(slug, {
+      what: 'framed problem *',
+      next: `wl frame start ${slug} "<problem>"`,
+      among: listRuns(store, { repo: root }).filter((run) => run.kind === 'problem'),
+    })
   if (run.phase === 'dropped')
     throw new CliError(
       `${slug} was dropped.`,

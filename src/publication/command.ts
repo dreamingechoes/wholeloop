@@ -15,7 +15,7 @@ import { HEADLESS, personPublishes } from '../policy/policy.js'
 import { requireReply, UNHEARD_LINE } from '../shared/heard.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
-import { findRun, listRuns } from '../state/runs.js'
+import { findRun, listRuns, noRunNamed } from '../state/runs.js'
 import { appendEvent, readRun, readRunFile, takeRepositoryTask } from '../state/store.js'
 import { fingerprint, isEdited, marked, ownPart, replaced } from './marks.js'
 import { type Existing, type Published, type Target, targetOf } from './target.js'
@@ -58,11 +58,14 @@ function initiativeNamed(store: string, root: string, slug: string): RunState {
       `${slug} is a scope of ${run.scopeOf.slug}.`,
       `publish the whole plan with wl plan publish ${run.scopeOf.slug}.`,
     )
-  if (run?.kind !== 'initiative')
-    throw refuse(
-      run ? `${slug} is not an initiative.` : `No initiative named ${slug} here.`,
-      'check the name with wl status. Only an initiative has slices to publish.',
-    )
+  const only = 'check the name with wl status. Only an initiative has slices to publish.'
+  if (!run)
+    throw noRunNamed(slug, {
+      what: 'initiative *',
+      next: only,
+      among: listRuns(store, { repo: root }).filter(({ kind }) => kind === 'initiative'),
+    })
+  if (run.kind !== 'initiative') throw refuse(`${slug} is not an initiative.`, only)
   requireActiveRun(run)
   return run
 }

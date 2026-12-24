@@ -2,7 +2,7 @@
 // and unknowns as context, and its success measure as the draft of the Success section.
 import { CliError, EXIT } from '../cli/errors.js'
 import type { RunState } from '../state/project.js'
-import { findRun } from '../state/runs.js'
+import { findRun, listRuns, noRunNamed } from '../state/runs.js'
 import { readRunFile } from '../state/store.js'
 import { evidenceItems, parseProblem } from './problem.js'
 
@@ -21,11 +21,13 @@ const oneLine = (text: string | undefined) => (text ?? '').replace(/\s+/g, ' ').
 export function goProblem(store: string, root: string, name: string): RunState {
   const problem = findRun(store, root, name)
   if (problem?.kind !== 'problem')
-    throw new CliError(
-      `No framed problem or brief named ${name} here.`,
-      EXIT.refused,
-      'check the name with wl status, or plan without --from.',
-    )
+    throw noRunNamed(name, {
+      what: 'framed problem or brief *',
+      next: 'check the name with wl status, or plan without --from.',
+      among: listRuns(store, { repo: root }).filter(
+        (run) => run.kind === 'problem' || run.kind === 'question',
+      ),
+    })
   if (problem.phase === 'go') return problem
   const decide = `wl frame decide ${name} go --note "<why>"`
   if (problem.phase === 'framing')

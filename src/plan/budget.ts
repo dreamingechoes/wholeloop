@@ -19,7 +19,7 @@ import { count } from '../shared/count.js'
 import type { NewEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
-import { findRun } from '../state/runs.js'
+import { findRun, listRuns, noRunNamed } from '../state/runs.js'
 import { appendEvent, fullEvent, readRun, readRunFile } from '../state/store.js'
 import { type Approval, approvalHash, approvalLines, approvalOf } from './approval.js'
 import type { Difficulty } from './difficulty.js'
@@ -148,11 +148,13 @@ export function planCheck(args: string[], io: Io): number {
   const store = storeRoot(io.env)
   const run = findRun(store, root, slug)
   if (!run || (run.kind !== 'change' && run.kind !== 'initiative'))
-    throw new CliError(
-      `No plan named ${slug} here.`,
-      EXIT.refused,
-      `wl plan start ${slug} "<idea>"`,
-    )
+    throw noRunNamed(slug, {
+      what: 'plan *',
+      next: `wl plan start ${slug} "<idea>"`,
+      among: listRuns(store, { repo: root }).filter(
+        (run) => run.kind === 'change' || run.kind === 'initiative',
+      ),
+    })
   requireActiveRun(run)
   requireOwnPlan(run)
   const file = run.kind === 'initiative' ? 'PRD' : 'spec'

@@ -1,6 +1,8 @@
 // Named points keep tool choices in the repository or user layer, outside the loop (#299).
+
 import type { Config } from '../check/config.js'
 import { readConfig } from '../check/config.js'
+import { didYouMean } from '../cli/suggest.js'
 import type { clientToolBinding, integrationBinding } from '../contracts/integrations.js'
 import type { Value } from '../contracts/schema.js'
 import { readUserConfig } from '../state/store.js'
@@ -40,6 +42,8 @@ export const ERROR_FIELDS = [
   'url',
 ] as const
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+const NAMED_POINTS = ['metric', 'flag', 'comms', 'maintenance'] as const
+const POINT = new RegExp(`^(${NAMED_POINTS.join('|')})\\.(.+)$`)
 
 export function bindingFor(
   point: string,
@@ -49,9 +53,18 @@ export function bindingFor(
   change?: string,
   value?: string,
 ): Binding | string {
-  const match = /^(metric|flag|comms|maintenance)\.(.+)$/.exec(point)
-  if (!(FILE_POINTS as readonly string[]).includes(point) && !NAME.test(match?.[2] ?? ''))
-    return 'Use an integration point such as metric.signup-rate, flag.checkout or prd.import.'
+  const match = POINT.exec(point)
+  if (!(FILE_POINTS as readonly string[]).includes(point) && !NAME.test(match?.[2] ?? '')) {
+    // A point with a name of its own, such as metric.signup-rate, is known by its first part.
+    const [family = '', ...name] = point.split('.')
+    const own = name.length ? NAMED_POINTS.map((known) => [known, ...name].join('.')) : []
+    const meant = NAMED_POINTS.some((known) => known === family)
+      ? null
+      : didYouMean(point, [...FILE_POINTS, ...own])
+    return meant
+      ? `Unknown integration point ${point}. ${meant}`
+      : 'Use an integration point such as metric.signup-rate, flag.checkout or prd.import.'
+  }
   if (
     change !== undefined &&
     (match?.[1] !== 'flag' || !change.includes('{flag}') || !change.includes('{percent}'))
