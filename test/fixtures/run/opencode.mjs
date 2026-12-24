@@ -464,6 +464,14 @@ if (step === 'review') {
   await call('review', 'finish', id)
   process.exit(0)
 }
+// A build that ends with a question, in its first turn or in every one.
+const builds = env.WL_TEST_BUILD_ASKS
+if (
+  step === 'build' &&
+  builds &&
+  (builds === 'always' || !prompt.includes('Nobody will answer a question in this run'))
+)
+  process.exit(0)
 if (mode === 'idle' || (mode === 'idle-once' && !corrected)) process.exit(0)
 // Wait part way through the named step, once, so a test can kill the controller there.
 const hang = async (at) => {
@@ -475,10 +483,12 @@ const hang = async (at) => {
 // The turn's own record already names its work. Asking wl status would start one more process in
 // every turn, only for the fixture.
 const records = join(env.WHOLELOOP_HOME, 'runs', env.WHOLELOOP_HEADLESS, 'events.jsonl')
+// The controller can be in the middle of a line, which the readers of wl skip too.
+const recorded = readFileSync(records, 'utf8')
 const run = Object.assign(
   {},
-  ...readFileSync(records, 'utf8')
-    .trim()
+  ...recorded
+    .slice(0, recorded.lastIndexOf('\n'))
     .split('\n')
     .map((line) => JSON.parse(line))
     .filter(({ type }) => type === 'plan.started' || type === 'build.started'),
@@ -545,7 +555,8 @@ if (mode === 'refusal') {
         .filter((heading) => !text.includes(heading))
         .map((heading) => `\n${heading}\nTitles are public already.\n`)
     : []
-  writeFileSync(spec, text + added.join(''))
+  const alone = env.WL_TEST_SETTLES ? settled() : ''
+  writeFileSync(spec, text.replace('## Checks\n', `${alone}## Checks\n`) + added.join(''))
   await hang('plan')
   await wl('plan', 'check', slug)
   if (prompt.includes('The review of wl comes next')) {
@@ -629,7 +640,8 @@ if (mode === 'refusal') {
     }
     process.exit(0)
   }
-  if (resumed) {
+  // A build that only asked goes on in its conversation, with nothing to approve yet.
+  if (resumed && !builds) {
     if (words !== 'I approve the checked result.')
       throw new Error('Expected the person’s exact result approval.')
     await wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces')
