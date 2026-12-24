@@ -37,6 +37,7 @@ import { repositoryFile } from '../rules/files.js'
 import { rulesFor, rulesLines, rulesPayload } from '../rules/inventory.js'
 import { changedRulePaths } from '../rules/matching.js'
 import { suggestedReviewers } from '../rules/ownership.js'
+import { hostWait } from '../run/pull-request.js'
 import {
   defaultBranch,
   git,
@@ -322,8 +323,14 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
     const grant =
       delegated || io.env[HEADLESS] ? authorize(context, io, delegated ? 'ready' : 'draft') : null
     if (grant) checkedDiff(context, io, grant, committedTree)
+    if (delegated && grant?.review && run.review?.tree !== committedTree) {
+      const waits = hostWait(run, readRun(store, run.id), Date.now())
+      if (waits) ask(waits)
+    }
     const policy =
-      grant && delegated ? proof(grant, 'ready', reviewedTree(run, committedTree)) : undefined
+      grant && delegated
+        ? proof(grant, 'ready', reviewedTree(context, committedTree, grant, io.env))
+        : undefined
     const assertGrant = () => {
       if (grant && activePolicy(store, root).id !== grant.id)
         ask('The policy changed before publication.')

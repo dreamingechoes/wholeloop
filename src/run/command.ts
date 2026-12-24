@@ -19,6 +19,7 @@ import { tell } from '../log/story.js'
 import { startPlan } from '../plan/command.js'
 import { sliceRuns, waitingFor } from '../plan/initiative.js'
 import { isWorkType } from '../plan/naming.js'
+import { angleReview } from '../policy/angle-review.js'
 import { decisionLine } from '../policy/decision.js'
 import {
   activePolicy,
@@ -36,6 +37,7 @@ import { feedbackFor, forCurrentHead, readPrStatus, strangersNote } from '../pr/
 import { choicesFor as gateChoices, stopText } from '../review/gate.js'
 import { heldGate } from '../review/held.js'
 import { standingNow } from '../review/round.js'
+import { patience, systemClock } from '../shared/clock.js'
 import { unownedLock } from '../state/factory.js'
 import { storeRoot } from '../state/location.js'
 import { checkedTree, projectRun, type RunState } from '../state/project.js'
@@ -67,7 +69,7 @@ import { type HeadlessStep, isOwnTerminal, ownTerminal, type RunStep } from './g
 import { answerInUse, openAttempt } from './interruption.js'
 import { limitDetails } from './limit.js'
 import { publish } from './publish.js'
-import { pullRequestStop, waitingStop } from './pull-request.js'
+import { hostWait, pullRequestStop, waitingStop } from './pull-request.js'
 import { settleRun } from './recovery.js'
 import {
   AnswerRefused,
@@ -97,6 +99,9 @@ import { turnLine } from './turn-line.js'
 import { openPlanWorktree, removePlanWorktree } from './workspace.js'
 
 const USAGE = 'wl run <slug> [--reply "<answer>"] [--client <id>] [--model <id>] [--json]'
+/** How often the host is asked about its checks, and for how long before the draft is left as it is. */
+const HOST_EVERY_MS = 15_000
+const HOST_MS = 30 * 60_000
 const IDEA = 'wl run --idea "<text>" --type <kind> [--client <id>] [--model <id>] [--json]'
 export type HeadlessReport = Value<typeof headlessReport>
 type Stop = Value<typeof headlessStop>
@@ -172,6 +177,7 @@ function nextStep(
   env: NodeJS.ProcessEnv,
   person = false,
   reviewing = false,
+  now = Date.now(),
 ): RunStep | Stop {
   const { run, store, work, root } = context
   const held = grant.until === 'planned' ? null : heldNow(context)
@@ -246,9 +252,9 @@ function nextStep(
       (!grant.points.includes('result') ||
         approvalRestriction(root, env, 'result') ||
         (work !== root && approvalRestriction(work, env, 'result')) ||
-        !run.review ||
-        run.review.findings.length ||
-        !checkedTree(run.lastCheck, run.review.tree))
+        (run.review && checkedTree(run.lastCheck, run.review.tree)
+          ? run.review.findings.length
+          : held !== 'passed' || 'problem' in angleReview(context, grant, workingTree(work), env)))
     )
       return needsPerson(
         run.slug,
@@ -266,20 +272,31 @@ function nextStep(
       'The integration branch has not received the reviewed pull request.',
       'Run wl factory to integrate reviewed work under an integration policy.',
     )
+  const read = run.review?.tree === run.committedTree
+  const angles =
+    read || !run.committedTree ? null : angleReview(context, grant, run.committedTree, env)
   if (
     !grant.points.includes('ready') ||
-    !run.review ||
-    run.review.findings.length ||
-    run.review.tree !== run.committedTree
+    (read ? run.review?.findings.length : !angles || 'problem' in angles)
   )
     return {
       ...needsPerson(
         run.slug,
         'pull request',
-        `Review the committed tree ${run.committedTree}. Marking the pull request ready needs a clear review and authorization.`,
+        `Review the committed tree ${run.committedTree}. Marking the pull request ready needs a clear review and authorization.${grant.review && angles && 'problem' in angles ? ` ${angles.problem}` : ''}`,
         `Review ${run.pr.url}, then run wl run ${run.slug} --reply "approve", or wl policy review ${run.slug} --finding "<finding>".`,
       ),
       ...(run.committedTree ? { fingerprint: run.committedTree } : {}),
+    }
+  const waits = read ? null : hostWait(run, readRun(store, run.id), now)
+  if (waits)
+    return {
+      ...stop(
+        'endpoint',
+        waits,
+        `A factory watch marks it ready once they pass. wl run ${run.slug} waits for them too.`,
+      ),
+      waiting: true,
     }
   return 'pull request'
 }
@@ -292,15 +309,24 @@ export function pullRequestNext(
   context: RunContext,
   grant: Policy,
   env: NodeJS.ProcessEnv,
-): 'follow-up' | Stop | null {
+  now = Date.now(),
+): 'follow-up' | 'ready' | Stop | null {
   const { run, store } = context
   if (endpoints.indexOf(grant.until) < endpoints.indexOf('draft')) return null
   const asked =
     pullRequestStop(run, readRun(store, run.id), grant, false) ??
     (feedbackFor(run, false) ? null : waitingStop(run))
-  if (asked || !feedbackFor(run, false)) return asked
-  const next = nextStep(context, grant, false, env)
-  return typeof next === 'string' ? 'follow-up' : next
+  if (asked) return asked
+  if (feedbackFor(run, false)) {
+    const next = nextStep(context, grant, false, env)
+    return typeof next === 'string' ? 'follow-up' : next
+  }
+  // Only a review by angles goes on by itself. A person who has to review was already told.
+  if (!grant.review || run.ready || endpoints.indexOf(grant.until) < endpoints.indexOf('ready'))
+    return null
+  const next = nextStep(context, grant, false, env, false, false, now)
+  if (next === 'pull request') return 'ready'
+  return typeof next === 'string' || next.reason === 'endpoint' ? null : next
 }
 
 /** Whether no turn of the plan or of the first build has started yet. */
@@ -313,6 +339,8 @@ interface Options {
   reply?: string
   share?: { tokens: number; seconds: number }
   person?: boolean
+  /** Stay until the checks of the host end. The factory looks again at its next pass instead. */
+  waits?: boolean
   /** The id of an answer wl answer recorded from the person's own terminal. */
   answer?: string
 }
@@ -562,6 +590,8 @@ async function control(
         ...(fingerprint ? { fingerprint } : {}),
       })
     }
+    const clock = io.clock ?? systemClock
+    let hostUntil: number | undefined
     for (;;) {
       let context = lookup()
       let current: Policy
@@ -604,8 +634,24 @@ async function control(
         io.env,
         options.person,
         reviewing && !gated,
+        clock.now(),
       )
-      if (typeof next !== 'string') return finish(next)
+      if (typeof next !== 'string') {
+        if (!next.waiting || !options.waits) return finish(next)
+        if (hostUntil === undefined) {
+          hostUntil = clock.now() + patience(io.env, 'WHOLELOOP_HOST_MS', HOST_MS)
+          io.err(`${slug}: ${next.message}`)
+        }
+        if (clock.now() >= hostUntil) return finish(next)
+        await clock.sleep(clock.now() + HOST_EVERY_MS, () => false)
+        try {
+          readPrStatus(context, io)
+        } catch (error) {
+          if (!(error instanceof CliError)) throw error
+          return finish(stop('refused', error.message, error.next, 'pull request'))
+        }
+        continue
+      }
       // The published names of the steps know no review, so its records say it is part of the build.
       const step: HeadlessStep = next === 'review' ? 'build' : next
       if (
@@ -1086,6 +1132,7 @@ export const runCommand: Command = {
     const report = await drive(slug, io, {
       ...values,
       person: Boolean(named && isOwnTerminal(io.env)),
+      waits: true,
     })
     if (values.json) printJson(io, 'wholeloop/run@1', report)
     else io.out(reportLines(report).join('\n'))

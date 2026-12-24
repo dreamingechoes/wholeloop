@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
+import { git } from '../../src/shared/git.js'
 import type { RunEvent } from '../../src/state/events.js'
 import { alive, crashDuring } from '../helpers/crash.js'
 import { repeatFixture } from '../helpers/temp.js'
@@ -122,13 +123,15 @@ it('stops for the person when a round closes nothing, and each choice goes on', 
   ])
 })
 
-it('is told to answer a finding that needs a file outside its policy', async () => {
+it('is told which files it can edit, first and in a correction', async () => {
   const { f, slug } = await held()
   await grant(f, 'draft', '--paths', 'titles.js,titles.test.js')
   await f.invoke(['run', slug], finds(true))
-  expect(corrections(f)[0].prompt).toContain(
-    'You can only edit titles.js, titles.test.js. When a finding needs another file',
-  )
+  const only = 'You can only edit titles.js, titles.test.js.'
+  expect(heard(f).find(({ builds }) => builds)?.prompt).toContain(only)
+  const [{ prompt }] = corrections(f)
+  expect(prompt).toContain(only)
+  expect(prompt).toContain('answer it with the name of the file')
 })
 
 it('stops at the last round, and commits once the person accepted what is open', async () => {
@@ -201,6 +204,30 @@ it('does not use a round when an angle has no answer', async () => {
   expect(result.endpoint, JSON.stringify(result.stop)).toBe('draft')
   expect(asked(f).sort()).toEqual(['correctness', 'tests', 'tests', 'tests'])
   expect(rounds(f)).toMatchObject([{ round: 1, passed: true }])
+})
+
+it('approves its own result when the person granted a review by angles', async () => {
+  const f = await fixture()
+  // Nobody wrote how often this repository stops, so the default asks for the result.
+  const path = join(f.root, '.wholeloop', 'config.json')
+  const { approvals: _approvals, ...config } = JSON.parse(readFileSync(path, 'utf8'))
+  writeFileSync(path, JSON.stringify(config))
+  git(f.root, ['commit', '-qam', 'chore: leave the approvals open'])
+  git(f.root, ['push', '-q', 'origin', 'HEAD'])
+  await grant(f, 'planned')
+  const { slug } = (await f.invoke(idea)).result
+  await f.invoke(['run', slug, '--reply', APPROVE])
+  await minimum(f)
+  const points = ['--points', 'spec,result', '--attempts', '3', '--hours', '1']
+  await grant(f, 'draft', ...points, '--review', 'angles')
+  const { result } = await f.invoke(['run', slug], finds(true))
+  expect(result.endpoint, JSON.stringify(result.stop)).toBe('draft')
+  expect(result.decisions).toMatchObject([{ point: 'result', angles: [10, 10] }])
+  expect(rounds(f).map(({ passed }) => passed)).toEqual([false, true])
+  const body = readFileSync(join(f.gh.bin, 'body.md'), 'utf8')
+  expect(body).toMatch(
+    /result decided by policy \S+\. Review by angles 10, 10, minimum 10\. No person/,
+  )
 })
 
 it('goes on from the round where its controller was killed', async () => {

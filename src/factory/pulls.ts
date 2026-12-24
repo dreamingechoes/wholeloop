@@ -46,8 +46,9 @@ export function lookAtPulls(
       const context = loadRun(io, seen.slug, usage)
       const { run } = context
       if (run.prObservation?.state !== 'OPEN') continue
-      const next = pullRequestNext(context, policyForRun(grant, run), io.env)
-      if (next === 'follow-up') {
+      const now = io.clock?.now() ?? Date.now()
+      const next = pullRequestNext(context, policyForRun(grant, run), io.env, now)
+      if (next === 'follow-up' || next === 'ready') {
         if (!tried(readRun(store, run.id))) found.due.push(run)
       } else if (next && next.message !== before.stop?.message) {
         appendEvent(store, run.id, root, { type: 'factory.stopped', stop: next })

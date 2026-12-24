@@ -30,6 +30,7 @@ import {
 } from '../plan/initiative.js'
 import { policySummary } from '../policy/policy.js'
 import { pullWords } from '../pr/status.js'
+import { scoresText } from '../review/gate.js'
 import { rolloutLine } from '../rollout/state.js'
 import { withInterruption } from '../run/interruption.js'
 import { count } from '../shared/count.js'
@@ -324,8 +325,8 @@ function policyNote(run: StatusRun): string[] {
   const decisions = run.policyDecisions ?? []
   if (!decisions.length) return []
   return decisions.map(
-    ({ point, replaced }) =>
-      `${point} decided by policy${replaced ? ' and replaced by the person' : ''}`,
+    ({ id, point, angles, replaced }) =>
+      `${point} decided by policy${angles ? ` ${id}, ${scoresText(angles)}` : ''}${replaced ? ' and replaced by the person' : ''}`,
   )
 }
 

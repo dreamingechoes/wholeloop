@@ -37,7 +37,8 @@ Context, or in a criterion of its own next to the original.
 A PRD, frame, release, rollout, learn decision and manual evidence stay with the person. For a
 build, `wl policy review <slug>` records the person's review on the checked tree. Use
 `--finding "<open finding>"` to keep a finding open. `wl build commit --by policy` and
-`wl pr --ready --by policy` require passing checks and a clear review of that exact tree.
+`wl pr --ready --by policy` require passing checks and a clear review of that exact tree. That review is yours, unless
+you grant the policy with [`--review angles`](#go-to-ready-with-nobody-there).
 Status, the pull request and `wl policy report` identify the policy and its evidence. To replace
 its recorded decision, use `wl policy override <slug> <point> --note "<why>"`.
 
@@ -94,7 +95,7 @@ counts towards the limits, and the report shows what was refused.
 
 The grant says how many items a day it is enough for, and each step says [what it usually costs](loop.md#what-a-step-usually-costs) before it starts.
 
-The grant and show reports name repository approval rules that narrow a grant, and the practical endpoint. Repository settings take precedence over personal settings. A ready endpoint requires a clear recorded review. If a checked draft has an open `wl policy review <slug> --finding "<finding>"`, resume with `wl run <slug>` to rework the same branch within the remaining policy attempts.
+The grant and show reports name repository approval rules that narrow a grant, and the practical endpoint. Repository settings take precedence over personal settings. A ready endpoint requires a clear recorded review, yours or [the one by angles that you granted](#go-to-ready-with-nobody-there). If a checked draft has an open `wl policy review <slug> --finding "<finding>"`, resume with `wl run <slug>` to rework the same branch within the remaining policy attempts.
 `wl pr <slug> --status` reads CI and the review comments of the published head. A run can rework
 a failed check or a placed review finding from the person’s terminal or under a policy covering
 the result point. The same attempt limit covers the original build and all follow-ups. Questions
@@ -215,7 +216,7 @@ commit or publish, and the commit does not change.
 The follow-up counts as an attempt. When the policy leaves none, the findings stay open and the draft
 opens with them listed.
 
-The review is advice. A clear one is never your approval: it does not authorize the result, `ready`
+This single review is advice. A clear one is never your approval: it does not authorize the result, `ready`
 or an integration, and it does not replace `wl policy review`. Its findings are not posted anywhere.
 
 When a review cannot finish, the run stops with its commit in place. `wl run <slug>` repeats only the
@@ -264,9 +265,57 @@ the attempts are fewer than the rounds.
 
 A build that does not get there is parked with its open findings. `notify.person` tells you once, and the factory goes on
 with the next item. It takes the build up again after you give it more rounds or accept what is open. `wl answer` cannot do
-that, because words alone do not say which of them you mean. A finding that
-needs a file outside the paths of your policy ends there too, because the build can only answer it. When an angle gives no answer, no round is used, and
+that, because words alone do not say which of them you mean. A finding that needs a file outside the paths of your policy
+ends there too, because the build can only answer it. When an angle gives no answer, no round is used, and
 `wl run <slug>` asks only that one. A model or a policy can never accept what is open or lower the minimum.
+
+### Go to ready with nobody there
+
+A draft is where an unattended run usually ends, because `ready` and an integration branch need your review of those
+exact files. You can grant a policy that counts the review by angles instead:
+
+```sh
+wl config set review-minimum 10 --user
+wl policy grant --until ready --points spec,result,ready --review angles --kinds fix --paths src,test
+```
+
+```text
+A review by angles counts for result and ready: 4 angles, minimum 10.
+Nobody reads a change before it is ready. Merging it is yours.
+```
+
+This is the whole path of an item with `wl factory --watch`:
+
+| Step | Who decides | What it needs |
+| --- | --- | --- |
+| Take the item from the queue | The policy | An item with the label of the queue, and allowance left |
+| Approve the spec | The policy, `spec` | The criteria of the item, word for word |
+| Build | `wl check` | Every check and criterion passed |
+| Review | The angles | [The minimum](#hold-an-unattended-build-back) on exactly those files |
+| Commit | The policy, `result` | The two above |
+| Open the draft | The policy | Paths and size inside the grant |
+| Mark it ready | The policy, `ready` | The checks of the host ended and passed, and nothing was asked |
+| Advance the integration branch, with `--until integrated` | The policy, `integrate` | A ready pull request on that branch |
+
+The watch looks at the checks of the host at each pass, so no run stays open for them. `wl run` waits for them itself, for
+up to 30 minutes. A host that has not reported any check a minute after the push counts as one without checks.
+
+**What does not count.** A review below the minimum, one that is not complete, or one of other files. If you accepted what a
+review left open, that is your decision and not a review that passed, so the change waits for `wl policy review`. A finding
+of yours on the same files always goes first.
+
+**What you granted is kept.** The policy keeps the angles and the minimum that you saw. If one of them is lowered later, in
+the repository or by you, the review stops counting until you grant the policy again, and `wl policy show` says so.
+Raising them needs nothing.
+
+**What stays with you.** Merging into the default branch, a PRD, a release, a step of a rollout, a message, the checks that
+only a person can do, and the decision after a release. Maintenance still ends at a draft. The repository can also ask for
+a person with its approval rules or forbid paths, and that narrows any grant.
+
+**What you can see.** The pull request, `wl status` and `wl policy report` name the policy and the scores, and say that no
+person read the change. `wl policy override <slug> ready --note "<why>"` replaces the decision with yours.
+
+Without `--review`, or with `--review person`, these points wait for your review.
 
 ### Take work from a tracker
 
@@ -394,7 +443,7 @@ pull requests that the factory opened, before they take anything new:
 | What the code host says | What the pass does |
 | --- | --- |
 | Some check is still running | Nothing. The next pass reads it again |
-| All green, and nothing was asked | Nothing. A comment can still come later |
+| All green, and nothing was asked | Nothing. A comment can still come later. With [`--review angles`](#go-to-ready-with-nobody-there) and the ready point, it marks the pull request ready |
 | A check failed, or a change was asked for in a line of a file | One follow-up on the same branch, which updates the pull request |
 | A check was cancelled, or failed without any output | Leaves it to you |
 | A check that failed also fails on the base commit | Leaves it to you, because the change did not break it |
@@ -502,7 +551,8 @@ binding nothing is sent.
 
 ### Integrate reviewed work
 
-With `--until integrated --integration <branch>`, reviewed ready work advances
+With `--until integrated --integration <branch>`, work that you reviewed, or that passed
+[a review by angles that you granted](#go-to-ready-with-nobody-there), advances
 the named branch in order. The factory uses fast-forwards so the resulting tree
 is the one that passed checks and review. If the branch diverges or a change
 needs an update, the factory leaves it for the person to reconcile and recheck.

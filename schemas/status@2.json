@@ -274,6 +274,35 @@
                     "required": ["routine", "limit", "command"],
                     "additionalProperties": false
                   }
+                },
+                "review": {
+                  "type": "object",
+                  "properties": {
+                    "by": {
+                      "const": "angles"
+                    },
+                    "minimum": {
+                      "type": "number"
+                    },
+                    "angles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "angle": {
+                            "type": "string"
+                          },
+                          "minimum": {
+                            "type": "number"
+                          }
+                        },
+                        "required": ["angle", "minimum"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["by", "minimum", "angles"],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -1487,6 +1516,19 @@
                 },
                 "evidence": {
                   "type": "string"
+                },
+                "angles": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
                 },
                 "at": {
                   "type": "string"
@@ -3624,6 +3666,9 @@
                   },
                   "held": {
                     "const": true
+                  },
+                  "waiting": {
+                    "const": true
                   }
                 },
                 "required": ["reason", "message", "next"],
@@ -3699,6 +3744,9 @@
                 "const": true
               },
               "held": {
+                "const": true
+              },
+              "waiting": {
                 "const": true
               }
             },

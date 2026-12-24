@@ -455,7 +455,8 @@ if (mode === 'refusal') {
   const approvedSpec = readFileSync(path, 'utf8')
   // A build with a minimum: the review comes between its checks and its commit.
   if (prompt.includes('go straight to the commit')) {
-    await wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces')
+    const by = prompt.includes('Use --by policy for result approval') ? ['--by', 'policy'] : []
+    await wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces', ...by)
     process.exit(0)
   }
   if (prompt.includes('Reviewers read these files')) {
@@ -570,6 +571,7 @@ if (mode === 'refusal') {
   await hang('build')
   await wl('check', '--for', slug)
   if (prompt.includes('The review of wl comes next')) {
+    appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify({ builds: slug, prompt })}\n`)
     if (!env.WL_TEST_HASTY) process.exit(0)
     const { status, stderr } = await call(
       'build',

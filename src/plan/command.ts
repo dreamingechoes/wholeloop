@@ -1137,11 +1137,9 @@ async function approve(args: string[], io: Io): Promise<number> {
     ask('The tracker item and type must stay as recorded.')
   const scope = delegated ? loadRun(io, slug, USAGE) : null
   const policy = scope
-    ? proof(
-        authorize({ ...scope, run: { ...run, workType } }, io, 'spec'),
-        'spec',
-        specEvidence(scope, spec, approvalHash(text)),
-      )
+    ? proof(authorize({ ...scope, run: { ...run, workType } }, io, 'spec'), 'spec', {
+        evidence: specEvidence(scope, spec, approvalHash(text)),
+      })
     : null
   const by = policy ? undefined : io.env[HEADLESS] ? 'person' : approver(root, io.env)
   // Before anything is written, so a refusal leaves the spec as it was (#275).

@@ -126,9 +126,10 @@ const park = (message: string, next: string): never => {
   throw new Unsettled(message, EXIT.refused, next)
 }
 
-const reviewed = (run: RunState, tree: string) => {
+const reviewed = (context: RunContext, tree: string, grant: Policy, env: NodeJS.ProcessEnv) => {
+  const { run } = context
   try {
-    reviewedTree(run, run.lastCheck?.after ?? run.lastCheck?.tree ?? tree)
+    reviewedTree(context, run.lastCheck?.after ?? run.lastCheck?.tree ?? tree, grant, env)
     return true
   } catch {
     return false
@@ -165,7 +166,11 @@ async function adoptCommit(context: RunContext, io: Io, grant: Policy): Promise<
     const events = readRun(store, run.id)
     const reply = answerInUse(events) && latest(events, 'headless.replied')
     approved = Boolean(reply?.fingerprint && checkedTree(last, reply.fingerprint))
-    delegated = !approved && !restricted && grant.points.includes('result') && reviewed(run, tree)
+    delegated =
+      !approved &&
+      !restricted &&
+      grant.points.includes('result') &&
+      reviewed(context, tree, grant, io.env)
     if (!approved && !delegated)
       return park(
         `${run.branch} has the unrecorded commit ${short}. It matches the checked tree, but nothing records its approval.`,

@@ -9,6 +9,7 @@ import { defaultBranch, git } from '../shared/git.js'
 import { personSpoke } from '../shared/heard.js'
 import { checkedTree } from '../state/project.js'
 import { readRun } from '../state/store.js'
+import { angleReview } from './angle-review.js'
 import {
   activePolicy,
   applyBudget,
@@ -55,11 +56,12 @@ export function authorize(context: RunContext, io: Io, point: Point | 'draft' | 
   return policy
 }
 
-export const proof = (policy: Policy, point: Point, evidence: string): PolicyDecision => ({
+type Evidence = Pick<PolicyDecision, 'evidence' | 'angles'>
+export const proof = (policy: Policy, point: Point, given: Evidence): PolicyDecision => ({
   id: policy.id,
   point,
   heard: 'policy',
-  evidence,
+  ...given,
 })
 
 export function specEvidence(context: RunContext, spec: Spec, fingerprint: string) {
@@ -124,16 +126,33 @@ export function checkedDiff(context: RunContext, io: Io, policy: Policy, tree: s
     ask(`The diff is ${lines} lines and the policy allows ${policy.maxDiff}.`)
 }
 
-export function reviewedTree(run: RunContext['run'], tree: string) {
+/** The evidence of a delegated decision: the checks, and the review that the grant counts. */
+export function reviewedTree(
+  context: Pick<RunContext, 'root' | 'store' | 'run'>,
+  tree: string,
+  policy: Policy,
+  env: NodeJS.ProcessEnv,
+): Evidence {
+  const { run } = context
   if (
     !run.lastCheck?.passed ||
     !checkedTree(run.lastCheck, tree) ||
     run.lastCheck.criteria?.some(({ status }) => status !== 'passed')
   )
     ask('The current result needs passing checks and verified criteria.')
-  if (run.review?.tree !== tree || run.review.findings.length)
-    ask('The checked tree needs a recorded review with no open finding.')
-  return `Passing attempt ${run.lastCheck?.attempt} and clear review for tree ${tree}.`
+  const attempt = `Passing attempt ${run.lastCheck?.attempt}`
+  if (run.review?.tree === tree) {
+    if (!run.review.findings.length)
+      return { evidence: `${attempt} and clear review for tree ${tree}.` }
+    // The person read these files, so what they found counts more than any score.
+    return ask('The checked tree needs a recorded review with no open finding.')
+  }
+  const angles = angleReview(context, policy, tree, env)
+  if ('evidence' in angles)
+    return { evidence: `${angles.evidence} ${attempt} for tree ${tree}.`, angles: angles.angles }
+  return ask(
+    `The checked tree needs a recorded review with no open finding.${policy.review ? ` ${angles.problem}` : ''}`,
+  )
 }
 
 export const decisionLine = ({ id, point, evidence }: PolicyDecision) =>

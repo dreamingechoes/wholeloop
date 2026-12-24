@@ -968,6 +968,19 @@
             },
             "evidence": {
               "type": "string"
+            },
+            "angles": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
             }
           },
           "required": ["id", "point", "heard", "evidence"],
@@ -2066,6 +2079,19 @@
             },
             "evidence": {
               "type": "string"
+            },
+            "angles": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
             }
           },
           "required": ["id", "point", "heard", "evidence"],
@@ -2877,6 +2903,19 @@
             },
             "evidence": {
               "type": "string"
+            },
+            "angles": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
             }
           },
           "required": ["id", "point", "heard", "evidence"],
@@ -2937,6 +2976,19 @@
             },
             "evidence": {
               "type": "string"
+            },
+            "angles": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
             }
           },
           "required": ["id", "point", "heard", "evidence"],
@@ -3043,6 +3095,9 @@
               "const": true
             },
             "held": {
+              "const": true
+            },
+            "waiting": {
               "const": true
             }
           },
@@ -4217,6 +4272,9 @@
             },
             "held": {
               "const": true
+            },
+            "waiting": {
+              "const": true
             }
           },
           "required": ["reason", "message", "next"],
@@ -4473,6 +4531,19 @@
             },
             "evidence": {
               "type": "string"
+            },
+            "angles": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
             }
           },
           "required": ["id", "point", "heard", "evidence"],
