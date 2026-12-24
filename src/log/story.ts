@@ -91,6 +91,7 @@ const TELL: Tell = {
     text: answered ? `Asked ${source}` : `${source} did not answer`,
   }),
   'discover.checked': null,
+  'step.forecast': null,
   'discover.finished': () => ({ text: 'Brief finished', matters: true }),
   'discover.verifying': null,
   'discover.result': null,

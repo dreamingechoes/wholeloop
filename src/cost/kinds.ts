@@ -112,6 +112,7 @@ export const STEP: { [T in Type]: StepKind | 'around' | 'reading' | 'apart' } = 
   'factory.watch-ended': 'apart',
   'factory.watch-started': 'apart',
   'factory.worktree': 'apart',
+  'step.forecast': 'apart',
 }
 
 /** The step a reading was taken for, when its period or the release before it says so. */

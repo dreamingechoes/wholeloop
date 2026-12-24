@@ -11,6 +11,8 @@ import { parse } from '../cli/args.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import type { stepCost } from '../contracts/forecast.js'
+import type { Value } from '../contracts/schema.js'
 import { PLAN_WRITE_AT, type Standing, standing } from '../cost/budget.js'
 import { spentSoFar } from '../cost/command.js'
 import type { AdapterContext } from '../install/adapter.js'
@@ -59,11 +61,23 @@ export function measurePlan(
   root: string,
   run: RunState,
   pending: NewEvent,
-): { spent: number | null; budget: number; reason: string | null; standing: Standing } {
+): {
+  spent: number | null
+  budget: number
+  reason: string | null
+  standing: Standing
+  cost?: Value<typeof stepCost>
+} {
   const budget = budgetOf(root, run)
   const context: AdapterContext = { home: io.env.HOME || homedir(), env: io.env, root }
-  const { spent, reason } = spentSoFar(store, run, context, fullEvent(run.id, root, pending))
-  return { spent, budget, reason, standing: standing(spent, budget, PLAN_WRITE_AT) }
+  const { cost, spent, reason } = spentSoFar(store, run, context, fullEvent(run.id, root, pending))
+  return {
+    ...(cost ? { cost } : {}),
+    spent,
+    budget,
+    reason,
+    standing: standing(spent, budget, PLAN_WRITE_AT),
+  }
 }
 
 /**

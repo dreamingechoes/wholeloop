@@ -17,6 +17,7 @@ import {
 const MEASURES: ReadonlySet<RunEvent['type']> = new Set([
   'plan.checked',
   'discover.asked',
+  'step.forecast',
   'discover.checked',
   'integration.tool-requested',
   'metric.defined',

@@ -33,6 +33,7 @@ export function costRows(costs: readonly StepCost[]): StepCost[] {
       continue
     }
     const known = new Set(row.sessions.map(({ client, id }) => `${client} ${id}`))
+    const models = [...new Set([...(row.models ?? []), ...(cost.models ?? [])])]
     const subagents = joined(row.subagents, cost.subagents, addedSubagents)
     rows[index] = {
       ...row,
@@ -52,6 +53,7 @@ export function costRows(costs: readonly StepCost[]): StepCost[] {
       messages: sum(row.messages, cost.messages),
       toolCalls: sum(row.toolCalls, cost.toolCalls),
       tokens: joined(row.tokens, cost.tokens, addedTokens),
+      ...(models.length ? { models } : {}),
       ...(subagents ? { subagents } : {}),
       reason: row.reason ?? cost.reason,
     }

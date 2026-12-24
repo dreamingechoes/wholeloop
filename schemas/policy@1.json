@@ -236,6 +236,29 @@
         "required": ["routine", "limit", "started", "waiting"],
         "additionalProperties": false
       }
+    },
+    "enough": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "like": {
+          "type": "number"
+        },
+        "scope": {
+          "enum": ["repository", "person"]
+        }
+      },
+      "required": ["items", "like", "scope"],
+      "additionalProperties": false
     }
   },
   "required": ["schema", "policy", "active", "usage"],

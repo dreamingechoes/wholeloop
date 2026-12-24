@@ -141,6 +141,12 @@
               "sharedTurn": {
                 "const": true
               },
+              "models": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "reason": {
                 "anyOf": [
                   {
@@ -262,6 +268,96 @@
           },
           "required": ["tokens", "seconds", "activeSeconds", "messages", "toolCalls"],
           "additionalProperties": false
+        },
+        "forecasts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "step": {
+                "enum": ["discover", "plan", "build"]
+              },
+              "client": {
+                "type": "string"
+              },
+              "model": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "level": {
+                "enum": ["easy", "normal", "hard"]
+              },
+              "seconds": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "number"
+                  },
+                  "to": {
+                    "type": "number"
+                  }
+                },
+                "required": ["from", "to"],
+                "additionalProperties": false
+              },
+              "tokens": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "number"
+                  },
+                  "to": {
+                    "type": "number"
+                  }
+                },
+                "required": ["from", "to"],
+                "additionalProperties": false
+              },
+              "steps": {
+                "type": "number"
+              },
+              "scope": {
+                "enum": ["repository", "person"]
+              },
+              "result": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "seconds": {
+                        "type": "number"
+                      },
+                      "tokens": {
+                        "type": "number"
+                      }
+                    },
+                    "required": ["seconds", "tokens"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "step",
+              "client",
+              "model",
+              "seconds",
+              "tokens",
+              "steps",
+              "scope",
+              "result"
+            ],
+            "additionalProperties": false
+          }
         },
         "movedUp": {
           "type": "object",
@@ -544,6 +640,12 @@
                     "sharedTurn": {
                       "const": true
                     },
+                    "models": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "reason": {
                       "anyOf": [
                         {
@@ -665,6 +767,96 @@
                 },
                 "required": ["tokens", "seconds", "activeSeconds", "messages", "toolCalls"],
                 "additionalProperties": false
+              },
+              "forecasts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "step": {
+                      "enum": ["discover", "plan", "build"]
+                    },
+                    "client": {
+                      "type": "string"
+                    },
+                    "model": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "level": {
+                      "enum": ["easy", "normal", "hard"]
+                    },
+                    "seconds": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "number"
+                        },
+                        "to": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["from", "to"],
+                      "additionalProperties": false
+                    },
+                    "tokens": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "number"
+                        },
+                        "to": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["from", "to"],
+                      "additionalProperties": false
+                    },
+                    "steps": {
+                      "type": "number"
+                    },
+                    "scope": {
+                      "enum": ["repository", "person"]
+                    },
+                    "result": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "seconds": {
+                              "type": "number"
+                            },
+                            "tokens": {
+                              "type": "number"
+                            }
+                          },
+                          "required": ["seconds", "tokens"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "step",
+                    "client",
+                    "model",
+                    "seconds",
+                    "tokens",
+                    "steps",
+                    "scope",
+                    "result"
+                  ],
+                  "additionalProperties": false
+                }
               },
               "movedUp": {
                 "type": "object",

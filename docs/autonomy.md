@@ -92,6 +92,8 @@ itself. If the refused turn was using your answer, the extra turn receives it ag
 step you answered has not changed. A turn that had finished its step is not repeated. Every turn
 counts towards the limits, and the report shows what was refused.
 
+The grant says how many items a day it is enough for, and each step says [what it usually costs](loop.md#what-a-step-usually-costs) before it starts.
+
 The grant and show reports name repository approval rules that narrow a grant, and the practical endpoint. Repository settings take precedence over personal settings. A ready endpoint requires a clear recorded review. If a checked draft has an open `wl policy review <slug> --finding "<finding>"`, resume with `wl run <slug>` to rework the same branch within the remaining policy attempts.
 `wl pr <slug> --status` reads CI and the review comments of the published head. A run can rework
 a failed check or a placed review finding from the person’s terminal or under a policy covering

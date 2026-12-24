@@ -308,6 +308,7 @@ describe('wl plan approve', () => {
     expect(await run(['plan', 'approve', slug], out)).toBe(0)
     expect(out.stdout).toEqual([
       `Approved by the person: ${slug}. Next: build it now with /wl-build ${slug}.`,
+      expect.stringMatching(/^Usually: /),
     ])
     const text = readFileSync(file, 'utf8')
     expect(text).toMatch(
@@ -390,7 +391,10 @@ describe('wl plan approve', () => {
     writeFileSync(file, ready(slug))
     const out = io()
     expect(await run(['plan', 'approve', slug], out)).toBe(0)
-    expect(out.stdout).toEqual([`Approved by the person: ${slug}. Next: /wl-build ${slug}`])
+    expect(out.stdout).toEqual([
+      `Approved by the person: ${slug}. Next: /wl-build ${slug}`,
+      expect.stringMatching(/^Usually: /),
+    ])
   })
 
   it('gives a different hash when the body changes, but not when only the front matter does', () => {

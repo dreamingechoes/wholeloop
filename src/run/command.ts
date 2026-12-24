@@ -12,7 +12,9 @@ import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import type { headlessReport, headlessStop } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
+import { outlookLine, tightLine } from '../cost/forecast.js'
 import { modelCosts, modelLine } from '../cost/models.js'
+import { forecastResults, lookAhead } from '../cost/outlook.js'
 import { tell } from '../log/story.js'
 import { startPlan } from '../plan/command.js'
 import { sliceRuns, waitingFor } from '../plan/initiative.js'
@@ -266,6 +268,10 @@ export function pullRequestNext(
   return typeof next === 'string' ? 'follow-up' : next
 }
 
+/** Whether no turn of the plan or of the first build has started yet. */
+const startsStep = (run: RunState, step: 'plan' | 'build') =>
+  !run.commit && !run.headless?.turns.some((turn) => turn.step === step && !turn.review)
+
 interface Options {
   client?: string
   model?: string
@@ -380,6 +386,7 @@ async function control(
     const warning = policySummary(store, root).warning
     const turns = run.headless?.turns ?? []
     const models = modelCosts(turns)
+    const forecasts = forecastResults(readRun(store, run.id))
     const review = reviewSummaryOf(run)
     return {
       run: run.id,
@@ -393,6 +400,7 @@ async function control(
       ...(run.headless?.movedUp ? { movedUp: run.headless.movedUp } : {}),
       turns,
       ...(models.length ? { models } : {}),
+      ...(forecasts.length ? { forecasts } : {}),
       ...(review ? { review } : {}),
       stop: outcome,
       decisions: run.policyDecisions ?? [],
@@ -630,6 +638,24 @@ async function control(
         }
         // The controller can have died after the model finished and before it was recorded here.
         if (recordReview(context, review)) continue
+      }
+      if (choice && (next === 'plan' || next === 'build') && startsStep(context.run, next)) {
+        const seen = lookAhead(store, run, {
+          step: next,
+          client: choice.client,
+          model: choice.model,
+          repo: root,
+          ...(next === 'build' ? { level: context.run.difficulty?.level ?? 'normal' } : {}),
+        })
+        io.err(`${slug}, ${next}. ${outlookLine(seen)}`)
+        const left = (what: 'tokens' | 'seconds') => ({
+          run: current[what].run - (usage.current[what] ?? 0),
+          day: current[what].day - (usage.day[what] ?? 0),
+        })
+        const tight =
+          seen.forecast &&
+          tightLine(seen.forecast, { tokens: left('tokens'), seconds: left('seconds') })
+        if (tight) io.err(tight)
       }
       const take = () =>
         step === 'pull request' || !adapter

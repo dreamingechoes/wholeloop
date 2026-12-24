@@ -5,6 +5,7 @@ import { board, boardDestination, boardStanding, recordedBoard } from './board.j
 import { checkpoints, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
 import { answerReport, escalation, factoryReport, factoryState } from './factory.js'
+import { forecastResult, keptForecast, policyEnough } from './forecast.js'
 import {
   checkSource,
   difficultyRow,
@@ -169,10 +170,14 @@ const costReport = object({
       source: oneOf('none', 'recorded', 'found'),
       sessions: array(clientSession),
       sharedTurn: optional(literal(true)),
+      /** The models that answered, without those of subagents. */
+      models: optional(strings),
       reason: nullable(string),
     }),
   ),
   total: costTotal,
+  /** What each step was expected to cost before it started, and what it cost. */
+  forecasts: optional(array(forecastResult)),
   /** The build went on with the model of a more difficult level. */
   movedUp: optional(movedUp),
   /** What each client and model spent in the headless turns. */
@@ -455,6 +460,8 @@ export const outputSchemas = {
     sections: array(oneOf('Question', 'Answer', 'Findings', 'Unknowns')),
     budget: number,
     guidance: nullable(string),
+    /** What a research usually costs. Null when there is not enough to compare. */
+    usually: optional(nullable(keptForecast)),
     /** Present when a place is bound, or when the question leaves one out. */
     sources: optional(array(object({ ...placeFields, unreachable: optional(string) }))),
   }),
@@ -707,6 +714,8 @@ export const outputSchemas = {
     difficulty: optional(taskDifficulty),
     /** The settings build this level with a client other than the one in use. */
     otherClient: optional(object({ client: string, model: nullable(string), command: string })),
+    /** What a build like this one usually costs. Null when there is not enough to compare. */
+    usually: optional(nullable(keptForecast)),
     slices: optional(array(slice)),
     scopes: optional(array(scope)),
     changes: optional(
@@ -949,6 +958,8 @@ export const outputSchemas = {
       }),
     ),
     maintenance: optional(array(maintenanceUse)),
+    /** After a grant: how many items a day it is enough for, like the last ones. */
+    enough: optional(policyEnough),
   }),
   'wholeloop/maintenance@1': object({ routines: array(routineReport) }),
   'wholeloop/maintenance-item@1': object({

@@ -231,9 +231,121 @@
           },
           "required": ["used", "outside"],
           "additionalProperties": false
+        },
+        "cost": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "seconds": {
+              "type": "number"
+            },
+            "tokens": {
+              "type": "number"
+            }
+          },
+          "required": ["client", "model", "seconds", "tokens"],
+          "additionalProperties": false
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "spent", "budget"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "step.forecast"
+        },
+        "forecast": {
+          "type": "object",
+          "properties": {
+            "step": {
+              "enum": ["discover", "plan", "build"]
+            },
+            "client": {
+              "type": "string"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "level": {
+              "enum": ["easy", "normal", "hard"]
+            },
+            "seconds": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "number"
+                },
+                "to": {
+                  "type": "number"
+                }
+              },
+              "required": ["from", "to"],
+              "additionalProperties": false
+            },
+            "tokens": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "number"
+                },
+                "to": {
+                  "type": "number"
+                }
+              },
+              "required": ["from", "to"],
+              "additionalProperties": false
+            },
+            "steps": {
+              "type": "number"
+            },
+            "scope": {
+              "enum": ["repository", "person"]
+            }
+          },
+          "required": ["step", "client", "model", "seconds", "tokens", "steps", "scope"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "forecast"],
       "additionalProperties": false
     },
     {
@@ -1031,6 +1143,25 @@
               "type": "null"
             }
           ]
+        },
+        "cost": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "seconds": {
+              "type": "number"
+            },
+            "tokens": {
+              "type": "number"
+            }
+          },
+          "required": ["client", "model", "seconds", "tokens"],
+          "additionalProperties": false
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "hash"],
@@ -1934,6 +2065,25 @@
           "items": {
             "type": "string"
           }
+        },
+        "cost": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "seconds": {
+              "type": "number"
+            },
+            "tokens": {
+              "type": "number"
+            }
+          },
+          "required": ["client", "model", "seconds", "tokens"],
+          "additionalProperties": false
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "commit"],
