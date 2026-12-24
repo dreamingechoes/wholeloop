@@ -2,7 +2,9 @@
 import { existsSync, realpathSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import type { HeadlessClient, HeadlessTrace } from '../../src/install/adapter.js'
+import { askProgram } from '../../src/shared/ask-program.js'
 import { fileCommands, message, object, records, refusedCommand, string } from '../headless.js'
+import { serverFile } from './servers.js'
 
 /**
  * One slash anchors a rule at the settings, so an absolute path takes two. The rest is a pattern:
@@ -21,8 +23,41 @@ function bothEnds(path: string, cwd: string | undefined): string[] {
   return [...new Set([path, join(realpathSync(cwd), inside)])]
 }
 
+/** The client writes every other character of a name as an underscore. */
+const toolName = (server: string, tool: string) =>
+  `mcp__${server.replace(/[^\w-]/g, '_')}__${tool.replace(/[^\w-]/g, '_')}`
+
+/** Nothing listens there. A question about the connections must not reach the person's account. */
+const NOWHERE = 'http://127.0.0.1:9'
+
 export const headless: HeadlessClient = {
-  start({ prompt, session, model, writes, skills = [], readDirs = [], cwd }) {
+  async reach(tool, context, limit) {
+    const found = serverFile(tool.server, context)
+    if (typeof found === 'string') return { state: found }
+    const use = { ...tool, server: found.name, others: [], file: found.file }
+    const { args } = headless.start({ prompt: 'Answer ready.', writes: [], tool: use })
+    const env: NodeJS.ProcessEnv = { ...context.env, ANTHROPIC_BASE_URL: NOWHERE }
+    // With one of these it would ignore the address above and ask another service.
+    for (const key of Object.keys(env)) if (/^CLAUDE_CODE_USE_/.test(key)) delete env[key]
+    const state = await askProgram('claude', {
+      args: [...args, '--no-session-persistence'],
+      cwd: context.cwd ?? context.root ?? context.home,
+      env,
+      limit,
+      read(output) {
+        const start = [...records(output)].find(({ subtype }) => subtype === 'init')
+        if (!start) return undefined
+        const servers = Array.isArray(start.mcp_servers) ? start.mcp_servers.map(object) : []
+        const status = servers.find((server) => server?.name === found.name)?.status
+        if (status === 'needs-auth') return 'sign-in' as const
+        if (status !== 'connected') return 'failed' as const
+        const tools = Array.isArray(start.tools) ? start.tools : []
+        return tools.includes(toolName(found.name, tool.tool)) ? 'ready' : 'no-tool'
+      },
+    })
+    return state === 'ready' ? { state, use } : { state: state ?? 'failed' }
+  },
+  start({ prompt, session, model, writes, skills = [], readDirs = [], cwd, tool }) {
     return {
       args: [
         '-p',
@@ -32,7 +67,9 @@ export const headless: HeadlessClient = {
         'stream-json',
         '--strict-mcp-config',
         '--mcp-config',
-        '{"mcpServers":{}}',
+        // The person's own file, by its path. Their settings stay out, because a rule there could
+        // allow another tool: without them, everything that is not named below is refused.
+        tool?.file ?? '{"mcpServers":{}}',
         '--setting-sources',
         writes ? '' : 'project,local',
         '--permission-prompts',
@@ -46,6 +83,7 @@ export const headless: HeadlessClient = {
               '--allowedTools',
               [
                 'Bash(wl:*)',
+                ...(tool ? [toolName(tool.server, tool.tool)] : []),
                 ...skills.map((name) => `Skill(${name})`),
                 ...readDirs.map((path) => rule('Read', `${path}/**`)),
                 // Edit covers every tool that changes a file; the client ignores Write(<path>).

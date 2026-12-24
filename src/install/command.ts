@@ -18,6 +18,7 @@ import { oldFolders } from '../clean/old-folders.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { resolveSession, sandboxNote } from '../cli/session.js'
 import { skillInvoker } from '../cli/skill.js'
@@ -47,6 +48,8 @@ import {
   stepSources,
 } from '../run/choice-lines.js'
 import { anglePlan, checksResearch, currentChoices, reviewModeOf } from '../run/clients.js'
+import { withoutSessions } from '../run/guard.js'
+import { reachTool } from '../run/turn-tool.js'
 import { blockers } from '../setup/look.js'
 import { repoRoot } from '../shared/git.js'
 import { findOnPath } from '../shared/path-command.js'
@@ -203,6 +206,38 @@ export const uninstallCommand: Command = {
     io.out(lines.join('\n'))
     return EXIT.ok
   },
+}
+
+/** Each bound tool, as a turn of wl would find it. Only when asked for one client: it starts servers. */
+async function toolFindings(
+  adapter: ClientAdapter,
+  context: AdapterContext,
+  io: Io,
+): Promise<Finding[]> {
+  let sources: string[]
+  try {
+    sources = resolveBindings(context.root ?? '', storeRoot(io.env)).flatMap(
+      ({ point, channel, source }) =>
+        point.startsWith('research.') && channel === 'client-tool' && source ? [source] : [],
+    )
+  } catch {
+    // Settings that cannot be read have their own error.
+    return []
+  }
+  return Promise.all(
+    [...new Set(sources)].map(async (source) => {
+      const reached = await reachTool(adapter, source, { ...context, env: withoutSessions(io.env) })
+      return 'use' in reached
+        ? {
+            name: `tool ${source}`,
+            ok: true,
+            detail: reached.unlisted
+              ? `a turn of wl can use its server, and no other tool. ${adapter.label} does not list its tools, so check the name`
+              : 'a turn of wl can use it, and no other tool',
+          }
+        : { name: `tool ${source}`, ok: false, detail: `${reached.problem}.` }
+    }),
+  )
 }
 
 export const doctorCommand: Command = {
@@ -430,6 +465,7 @@ export const doctorCommand: Command = {
     }
     const targeted = selected ? clientStatus(selected, ctx, session) : null
     if (targeted) findings.push(...targeted.findings)
+    if (selected && ctx.root) findings.push(...(await toolFindings(selected, ctx, io)))
     const invalidEvents: InvalidEvent[] = []
     let leftovers: ReturnType<typeof leftoverWorktrees> = []
     try {

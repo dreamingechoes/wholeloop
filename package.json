@@ -38,7 +38,8 @@
     "check:package": "node scripts/check-package.mjs",
     "docs": "npm run build --silent && node scripts/documentation.mjs",
     "prepare": "node scripts/install-hooks.mjs",
-    "measure": "node scripts/measure.mjs",
+    "measure": "node scripts/measure.mjs measure/run.ts",
+    "measure:tool": "node scripts/measure.mjs measure/tool/run.ts",
     "smoke": "node scripts/smoke.mjs",
     "schemas": "node scripts/schemas.mjs && biome format --write schemas"
   },
