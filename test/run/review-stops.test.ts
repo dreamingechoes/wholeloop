@@ -66,7 +66,9 @@ describe('a review that goes wrong', () => {
     [['plan', 'show', '<id>'], 'wl plan has no'],
     [['review', 'finsh', '<id>'], 'Did you mean finish?'],
     [['build', 'push', '<id>', '--force'], 'wl build has no'],
-  ])('goes on after a command that does not exist: %j', async (call, told) => {
+    [['config', 'show', '--all'], 'review-minimum'],
+    [['guides'], 'comes with wl'],
+  ])('goes on after a command that does not exist or only reads: %j', async (call, told) => {
     const { f, slug } = await committed()
     const { result } = await f.invoke(['run', slug], {
       WL_TEST_RUN_REVIEW_CALLS: JSON.stringify([call]),

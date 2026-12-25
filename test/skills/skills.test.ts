@@ -20,14 +20,37 @@ it('keeps client names out of the core', () => {
     expect(readFileSync(join('src', file), 'utf8'), file).not.toMatch(clientName)
 })
 
+const LINES: Record<string, number> = { short: 50, detailed: 300 }
 // Handed out by wl to the model of a step, so they have the same rules without a skill around them.
 const guides = readdirSync('guides').flatMap((name) =>
   readdirSync(join('guides', name)).map((file) => [name, file] as const),
 )
 it.each(guides)('keeps guides/%s/%s short and client-neutral', (name, file) => {
   const guide = readFileSync(join('guides', name, file), 'utf8')
-  expect(guide.trimEnd().split('\n').length).toBeLessThanOrEqual(name === 'detailed' ? 300 : 150)
+  expect(guide.trimEnd().split('\n').length).toBeLessThanOrEqual(LINES[name] ?? 150)
   expect(guide).not.toMatch(clientName)
+})
+
+// What every guide of wl asks for, however short it is (#584). The candidates keep it too, so that a
+// measurement compares how a guide says it and not whether it does.
+const BAR = {
+  'the repository goes first': [/repository (comes|goes) first/i, ['plan', 'build']],
+  'a test that fails without the change': [/fails? without the change/i, ['plan', 'build']],
+  'reuse before repeating': [/reuse before/i, ['build']],
+  'no test weakened': [/never weaken/i, ['build']],
+} as const
+const written = ['guides', 'measure/guides/candidates'].flatMap((folder) =>
+  readdirSync(folder).map((name) => join(folder, name)),
+)
+it.each(written)('keeps the common bar in %s', (folder) => {
+  for (const [point, [words, steps]] of Object.entries(BAR))
+    for (const step of steps) {
+      const own = readFileSync(join(folder, `${step}.md`), 'utf8')
+      const base = own.includes('extends: standard')
+        ? readFileSync(join('guides', 'standard', `${step}.md`), 'utf8')
+        : ''
+      expect(`${base}\n${own}`, `${step}: ${point}`).toMatch(words)
+    }
 })
 
 describe.each(names)('skill %s', (name) => {

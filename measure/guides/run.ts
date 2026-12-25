@@ -203,7 +203,7 @@ export function report(runs: readonly Run[], versions: readonly string[]): strin
     ...runs.map((run) =>
       row([
         `${run.task}, ${run.guide}, ${run.size}, ${run.attempt}`,
-        run.finished ? 'built' : (run.stop.replaceAll('|', '/').split('\n')[0] ?? ''),
+        run.finished ? 'built' : (run.stop.replaceAll('|', '/').split('\n')[0] ?? '').slice(0, 90),
         `${run.passed} of ${run.checks}${run.failed.length ? `. Failed: ${run.failed.join('; ')}` : ''}`,
         ...[number(run.finished ? run.serious : null), number(run.finished ? run.findings : null)],
         ...[number(run.input), number(run.output), `${run.seconds}s`],
