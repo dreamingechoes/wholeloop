@@ -9,8 +9,8 @@ const WHY = 'The spec has to say whether a tab counts.'
 async function stopped() {
   const { f, slug } = await held()
   await more(f)
-  const WL_TEST_HELD = JSON.stringify([{ spec: { 1: WHY } }, { code: '// a tab too' }])
-  const env = { ...finds(true), WL_TEST_HELD }
+  const WHOLELOOP_TEST_HELD = JSON.stringify([{ spec: { 1: WHY } }, { code: '// a tab too' }])
+  const env = { ...finds(true), WHOLELOOP_TEST_HELD }
   const { result } = await f.invoke(['run', slug], env)
   expect(result.stop, JSON.stringify(result.stop)).toMatchObject({
     reason: 'person',

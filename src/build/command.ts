@@ -318,7 +318,7 @@ async function start(args: string[], io: Io): Promise<number> {
     ? null
     : await checkBase(context, checks, io, values['recheck-base'] === true)
   if (declaresChecks && selected) verifyChosenSettings(root, selected)
-  const config = declaresChecks ? prepareConfigCommit(root, checks, run.slug) : null
+  const config = declaresChecks ? prepareConfigCommit(root, checks, run.slug, io.env) : null
 
   // Every refusal is above this line. A refused start leaves the branch and the run's events
   // exactly as they were, so the cause can be fixed and the command run again. Only a commit
@@ -495,7 +495,7 @@ async function startInWorktree(
     // A resumed build already checked its base when it started.
     const baseCheck = run.branch ? null : await checkBase(inside, checks, io, recheck)
     if (declaresChecks && selected) verifyChosenSettings(work, selected)
-    const config = declaresChecks ? prepareConfigCommit(work, checks, run.slug) : null
+    const config = declaresChecks ? prepareConfigCommit(work, checks, run.slug, io.env) : null
     const configCommit = config ? commitTree(work, config.tree, config.message) : null
     return { checks, configCommit, baseCheck, prepared }
   } catch (error) {
@@ -692,7 +692,7 @@ function newBranch(
  * The commit of a changed config, after the repository's commit hooks accepted it. Its message
  * names what changed against the config at HEAD (#247).
  */
-function prepareConfigCommit(root: string, checks: Check[], slug: string) {
+function prepareConfigCommit(root: string, checks: Check[], slug: string, env: NodeJS.ProcessEnv) {
   const tree = workingTree(root)
   let before: Record<string, unknown> | null = null
   try {
@@ -701,10 +701,16 @@ function prepareConfigCommit(root: string, checks: Check[], slug: string) {
     // Not committed yet, or not readable at HEAD: the commit declares the checks.
   }
   const message = settingsCommitMessage(before, readConfig(root) ?? {}, checks)
-  const hooked = runCommitHooks(root, tree, message, {
-    retry: `wl build start ${slug}`,
-    message: `ask the person to make the commit-msg hook accept this message, or to commit ${CONFIG_PATH} themselves.`,
-  })
+  const hooked = runCommitHooks(
+    root,
+    tree,
+    message,
+    {
+      retry: `wl build start ${slug}`,
+      message: `ask the person to make the commit-msg hook accept this message, or to commit ${CONFIG_PATH} themselves.`,
+    },
+    env,
+  )
   return { tree, message: hooked.message }
 }
 
@@ -1027,6 +1033,7 @@ async function commit(args: string[], io: Io): Promise<number> {
       retry: `wl check --for ${run.slug}`,
       message: `wl build commit ${run.slug} --message "<a subject the hook accepts>" --why "<paragraph>"`,
     },
+    io.env,
     committedTree,
   )
   if (grant && activePolicy(store, context.root).id !== grant.id)

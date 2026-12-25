@@ -1905,6 +1905,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `setup` | `detect` | The command that installs what the checks need in a new worktree. `detect` uses the lockfile's, `none` runs nothing |
 | `format` | `detect` | The command `wl check --for` runs before the checks, so a commit hook has nothing left to reformat: `detect` uses the package `format` script, `none` runs nothing. It lists the files it changed; `wl doctor --all` shows it |
 | `worktree-links` | `none` | Ignored files to link, never copy, into a new worktree, such as `.env`, separated by spaces. Only paths git ignores are linked |
+| `turn-env` | `none` | The names of the variables that [a turn without you and its checks](autonomy.md#choose-what-a-turn-receives-from-your-environment) also receive, separated by commas, as in `DATABASE_URL,STORYBOOK_*`. It can also be a personal setting, with `--user` |
 | `test-paths` | `**/test/**,**/tests/**,**/__tests__/**,**/*.test.*,**/*.spec.*` | Comma-separated repository-relative test file glob patterns for sensitivity trials |
 | `app-start` | Unset | The command that serves the app on `$PORT` for criteria checked by app command, such as `npm run dev`. `wl doctor --all` shows it |
 | `app-ready` | `/` | What answers once the app is ready: paths under its address, or loopback URLs of other services it starts, separated by spaces |

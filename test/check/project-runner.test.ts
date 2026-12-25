@@ -46,8 +46,8 @@ it('proposes Docker without applying it and runs the generated container command
 const fs = require('node:fs')
 const args = process.argv.slice(2)
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n')
-if (args[0] === 'info') console.log(process.env.WL_TEST_DOCKER_ROOTLESS ? '[name=rootless]' : '[name=seccomp]')
-if (args[0] === 'create') { if (process.env.WL_TEST_DOCKER_FAIL) { console.error('fixture image missing'); process.exit(1) } console.log('fixture-id') }
+if (args[0] === 'info') console.log(process.env.WHOLELOOP_TEST_DOCKER_ROOTLESS ? '[name=rootless]' : '[name=seccomp]')
+if (args[0] === 'create') { if (process.env.WHOLELOOP_TEST_DOCKER_FAIL) { console.error('fixture image missing'); process.exit(1) } console.log('fixture-id') }
 if (args[0] === 'start') process.exit(125)
 if (args[0] === 'inspect') console.log('exited:125:')
 `,
@@ -112,7 +112,7 @@ if (args[0] === 'inspect') console.log('exited:125:')
   // Without root, the user of the container already is the person.
   await runProjectCommand(
     'npm ci',
-    { ...options, env: { ...f.env, WL_TEST_DOCKER_ROOTLESS: '1' } },
+    { ...options, env: { ...f.env, WHOLELOOP_TEST_DOCKER_ROOTLESS: '1' } },
     runner,
     'setup',
   )
@@ -127,7 +127,7 @@ if (args[0] === 'inspect') console.log('exited:125:')
     expect.arrayContaining(['--network', 'bridge', '--env', 'FIXTURE_CREDENTIAL']),
   )
   expect(JSON.stringify(calls())).not.toContain('fixture-value')
-  f.env.WL_TEST_DOCKER_FAIL = '1'
+  f.env.WHOLELOOP_TEST_DOCKER_FAIL = '1'
   const refused = await f.invoke('check')
   expect(refused.code).toBe(3)
   expect(refused.result.message).toContain('Docker could not create the container.')
@@ -188,7 +188,7 @@ it('runs the documented remote wrapper against a disposable fixture host', async
     join(f.bin, 'ssh'),
     `#!/usr/bin/env node
 const { spawnSync } = require('node:child_process')
-if (process.argv[2] !== 'build-host' || process.env.WL_TEST_REMOTE_DOWN) process.exit(255)
+if (process.argv[2] !== 'build-host' || process.env.WHOLELOOP_TEST_REMOTE_DOWN) process.exit(255)
 const child = spawnSync('sh', ['-c', process.argv[3]], { cwd: ${JSON.stringify(host)}, env: { PATH: process.env.PATH, FIXTURE_HOST: 'remote' }, stdio: 'inherit' })
 process.exit(child.status ?? 255)
 `,
@@ -210,7 +210,7 @@ process.exit(child.status ?? 255)
     runner,
   )
   expect(result).toMatchObject({ exitCode: 255, output: `remote:${f.root}:a'b` })
-  f.env.WL_TEST_REMOTE_DOWN = '1'
+  f.env.WHOLELOOP_TEST_REMOTE_DOWN = '1'
   await expect(runProjectCommand('true', options, runner)).rejects.toThrow(
     'Cannot reach the build host or enter the worktree.',
   )

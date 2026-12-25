@@ -33,7 +33,7 @@ async function board(
   const f = watchFixture()
   isolatePath(f)
   const file = await configureFactory(f, queue)
-  f.env.WL_TEST_RUN_SPEC = SPEC(question)
+  f.env.WHOLELOOP_TEST_RUN_SPEC = SPEC(question)
   Object.assign(f.env, told(angles))
   await f.scripted('config', 'set', 'queue-incomplete', incomplete, '--user')
   if (minimum)

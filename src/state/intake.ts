@@ -16,8 +16,11 @@ const checkedBase = object({
   passed: boolean,
   at: string,
   checks: array(baselineCheck),
+  variables: optional(array(string)),
   /** The command that failed. */
   failing: optional(string),
+  /** The variables that it may miss, when it passes with all of them (#608). */
+  leftOut: optional(string),
   /** What that command misses, when it could not start. */
   couldNotRun: optional(string),
 })

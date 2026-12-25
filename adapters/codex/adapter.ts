@@ -60,6 +60,7 @@ export const codex: ClientAdapter = {
   environment: {
     sessionVariables: ['CODEX_THREAD_ID'],
     configVariables: ['CODEX_HOME'],
+    signInVariables: ['CODEX_*', 'OPENAI_*'],
   },
   processNames: ['codex'],
   readSession: (id, context) => readSession(configDir(context), id),

@@ -125,6 +125,47 @@ The reply resumes the native session and is checked against the spec or checked
 result it was asked about. Use `wl run <slug>` again after resolving a stop that
 does not need a reply. For a ready decision, review the named committed tree and reply `approve` from your terminal, or record the finding with `wl policy review`.
 
+### Choose what a turn receives from your environment
+
+A terminal often holds the tokens of its owner: a registry, a cloud account, a code host. A turn that runs without you
+does not receive them, and neither does the code that its checks run. They receive a list:
+
+| Who | What it receives |
+| --- | --- |
+| The turn of the client | What any program needs, the sign-in of that client, where each client keeps its records, and the names in `turn-env` |
+| The checks, the setup, the app, the commit hooks and the command of a goal | The same without the sign-in of the client |
+| `wl` itself, when it publishes, reads the queue and the signals, or tells you something | Everything, because no model works there |
+
+What any program needs is `PATH`, `HOME`, the user, the language, the time zone, the temporary folder, the folders where
+version managers and package managers keep their tools, the names for Git commits, and `WHOLELOOP_*`. A proxy is also in
+the list, unless its address has a password.
+
+If the checks need another one, name it. Only the name is kept, never its value:
+
+```sh
+wl config set turn-env DATABASE_URL,STORYBOOK_*
+wl policy grant --until draft
+```
+
+The grant shows the names that a turn will receive, and those that look like a credential and stay out:
+
+```text
+Variables of a turn and its checks: DATABASE_URL, HOME, LANG, PATH, SHELL, TMPDIR, USER.
+Only the client also receives OPENCODE_API_KEY.
+They look like credentials and stay out: REGISTRY_TOKEN. If the checks need one, run wl config set turn-env <name> and grant again.
+```
+
+- **The grant keeps the names,** so a change cannot add one for itself. After you change `turn-env`, grant again.
+- **A missing one is said as such.** When the base passes its checks with every variable and fails with the list, the
+  factory takes nothing new. It says which names the project mentions and stay out.
+- **`wl doctor` names** what is in `turn-env` and is not set.
+- **A key of the client in `turn-env` also reaches the checks.** Leave it out: `wl` already gives it to the client.
+- **Signing a commit with an agent** needs its socket. Add `SSH_AUTH_SOCK` if your commits are signed that way.
+- **A server of tools that your client starts** can also need a variable of its own. Add its name.
+- **A grant from before the list** still passes every variable, and `wl policy show` says so.
+
+This limits variables, not files. A turn still runs as your user, so it can read what you can read.
+
 ### Choose a model for each step
 
 A spec needs judgement and a wide view of the repository. A build follows an approved spec, and

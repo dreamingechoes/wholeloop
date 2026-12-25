@@ -18,7 +18,7 @@ it.each([
   ['Titles were hard to read.\n\n## What changes\n- One space.\n', '"## How to try it" is empty.'],
 ])('sends back a summary that is not ready, in the same turn (%#)', async (first, said) => {
   const f = await approved()
-  const { result } = await f.build({ WL_TEST_SUMMARY_FIRST: first })
+  const { result } = await f.build({ WHOLELOOP_TEST_SUMMARY_FIRST: first })
   expect(result.stop, JSON.stringify(result)).toMatchObject({ reason: 'endpoint' })
   expect(result.turns.filter(({ step }: { step: string }) => step === 'build')).toHaveLength(1)
   const back = lines(f.log).find(({ summary }) => summary !== undefined)

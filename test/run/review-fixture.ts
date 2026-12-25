@@ -8,7 +8,7 @@ import { APPROVE, grant } from './recovery-fixture.js'
 
 export const FINDING = { file: 'titles.js', line: 1, note: 'A tab is not a space here.' }
 export const reviews = (...rounds: (typeof FINDING)[][]) => ({
-  WL_TEST_RUN_REVIEW: JSON.stringify(rounds),
+  WHOLELOOP_TEST_RUN_REVIEW: JSON.stringify(rounds),
 })
 export type Fixture = Awaited<ReturnType<typeof fixture>>
 export const logged = (f: Fixture, start: string) =>

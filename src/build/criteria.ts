@@ -2,6 +2,7 @@
 // gate; each criterion then needs its own result, read from what really ran: a test in a check's
 // output, a command wl runs itself, a command against the running app, or the person. Nothing here
 // trusts the agent's report.
+
 import { type AppSettings, appSettings, readConfig } from '../check/config.js'
 import type { CheckReport } from '../check/run.js'
 import { findTest, testResults } from '../check/tests.js'
@@ -15,6 +16,7 @@ import { locateScripts } from '../plan/scripts.js'
 import { parseSpec } from '../plan/spec.js'
 import { withFailureOutput } from '../shared/evidence.js'
 import { runCommand } from '../shared/process.js'
+import { checkVariables } from '../shared/variables.js'
 import type { CriterionResult, CriterionStatus } from '../state/events.js'
 import { type AppStart, startApp } from './app.js'
 
@@ -38,7 +40,7 @@ export function appFor(options: VerifyOptions): AppSettings | null {
 }
 
 export const commandEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({
-  ...env,
+  ...checkVariables(env),
   CI: '1',
   NO_COLOR: '1',
   FORCE_COLOR: '0',

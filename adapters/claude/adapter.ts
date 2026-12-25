@@ -38,6 +38,13 @@ export const claude: ClientAdapter = {
   environment: {
     sessionVariables: ['CLAUDE_CODE_SESSION_ID'],
     configVariables: ['CLAUDE_CONFIG_DIR'],
+    // The last ones choose the account when the model runs in a cloud of the person. Not every name
+    // that starts with CLAUDE_CODE_: a session also keeps there what it uses to talk to itself.
+    signInVariables: [
+      ...['ANTHROPIC_*', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_CLIENT_*'],
+      ...['CLAUDE_CODE_USE_*', 'CLAUDE_CODE_SKIP_*_AUTH', 'AWS_BEARER_TOKEN_BEDROCK'],
+      ...['AWS_REGION', 'AWS_PROFILE', 'CLOUD_ML_REGION', 'GOOGLE_APPLICATION_CREDENTIALS'],
+    ],
   },
   processNames: ['claude'],
   readSession: (id, context) => readSession(join(configDir(context), 'projects'), id),

@@ -9,7 +9,7 @@ import { build, failure, source, spec } from './signals-fixture.js'
 it.concurrent('stops when nobody can reproduce it, and tries again once it says more', async () => {
   const f = await source([failure('E-1', { details: 'at title 12' })])
   await f.notifier()
-  f.env.WL_TEST_UNREPRODUCED = 'yes'
+  f.env.WHOLELOOP_TEST_UNREPRODUCED = 'yes'
   await f.scripted(...build, '--signals', 'app-errors=2', '--expires', '3')
   const seen: number[] = []
   const first = { slug: '' }
@@ -85,7 +85,7 @@ it.concurrent('lets no text change what a step may do or what the work is', asyn
 
 it.concurrent('sends back a plan without a test of the failure', async () => {
   const f = await source([failure('E-1')])
-  f.env.WL_TEST_SIGNAL_CHECK = 'checked by command `npm test`'
+  f.env.WHOLELOOP_TEST_SIGNAL_CHECK = 'checked by command `npm test`'
   await f.scripted(...spec, '--signals', 'app-errors=1')
   await f.factory()
   expect(f.runOf('E-1').specHash).toBeFalsy()

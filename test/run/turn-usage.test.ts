@@ -5,8 +5,8 @@ import { fixture, idea } from './headless-fixture.js'
 
 const grant = ['policy', 'grant', '--until', 'planned', '--tokens', '500,1200', '--hours', '0.1,1']
 const unmeasured = (usage: 'late' | 'never') => ({
-  WL_TEST_RUN_MODE: 'permission',
-  WL_TEST_RUN_USAGE: usage,
+  WHOLELOOP_TEST_RUN_MODE: 'permission',
+  WHOLELOOP_TEST_RUN_USAGE: usage,
   WHOLELOOP_LATE_USAGE_MS: usage === 'late' ? '2000' : '300',
 })
 
@@ -39,7 +39,7 @@ it('still stops when no turn of the client could be measured', async () => {
   const f = await fixture()
   await f.invoke(grant)
   // The client fails before it has a record store at all.
-  const { result } = await f.invoke(idea, { WL_TEST_RUN_MODE: 'client' })
+  const { result } = await f.invoke(idea, { WHOLELOOP_TEST_RUN_MODE: 'client' })
   expect(result.turns).toEqual([expect.objectContaining({ tokens: null })])
   const other = await f.invoke(['run', '--idea', 'Trim list names', '--type', 'fix'])
   expect(other).toMatchObject({

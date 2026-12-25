@@ -79,14 +79,14 @@ it.concurrent('gives one more turn to a plan that asked by itself', async () => 
 }, 30_000)
 
 it.concurrent('gives one more turn to a plan whose check for the person was refused', async () => {
-  const { run, types, plans } = await watched(first, { env: { WL_TEST_PERSON_CHECK: '1' } })
+  const { run, types, plans } = await watched(first, { env: { WHOLELOOP_TEST_PERSON_CHECK: '1' } })
   expect(run.pr, JSON.stringify(run.headless?.stop)).toBeTruthy()
   expect(types.filter((type) => type === 'headless.refused')).toHaveLength(1)
   expect(plans).toMatchObject([{ refused: true }, { corrected: true }])
 }, 30_000)
 
 it.concurrent('waits for the person when the second turn asks again', async () => {
-  const { f, run, plans } = await watched(ASKING, { env: { WL_TEST_STILL_ASKS: '1' } })
+  const { f, run, plans } = await watched(ASKING, { env: { WHOLELOOP_TEST_STILL_ASKS: '1' } })
   expect(run.headless?.stop).toMatchObject({ reason: 'person', step: 'plan' })
   expect(plans).toHaveLength(2)
   expect(f.sent()).toHaveLength(1)
@@ -101,7 +101,7 @@ it.concurrent('leaves to the person what the task says that is theirs', async ()
 it.concurrent('gives one more turn to a build that asked, and no other', async () => {
   const [once, always] = await Promise.all(
     ['once', 'always'].map((asks) =>
-      watched(first as object, { env: { WL_TEST_BUILD_ASKS: asks } }),
+      watched(first as object, { env: { WHOLELOOP_TEST_BUILD_ASKS: asks } }),
     ),
   )
   expect(once?.run.pr, JSON.stringify(once?.run.headless?.stop)).toBeTruthy()
@@ -113,7 +113,7 @@ it.concurrent('gives one more turn to a build that asked, and no other', async (
 it.concurrent('refuses a plan that settles a question without the grant', async () => {
   const { run, types } = await watched(first as object, {
     questions: 'person',
-    env: { WL_TEST_SETTLES: '1' },
+    env: { WHOLELOOP_TEST_SETTLES: '1' },
   })
   expect(run.specHash).toBeNull()
   expect(types).not.toContain('plan.approved')

@@ -1,11 +1,13 @@
 // Checks the base before a build, so a failure the change did not cause is found before any code
 // is written and never costs an attempt (#28).
+
 import { formatReport, runRepositoryChecks } from '../check/command.js'
 import type { Check } from '../check/config.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { type ProjectRunner, projectRunner } from '../integrations/project-runner.js'
 import { headCommit } from '../shared/git.js'
+import { checkNames } from '../shared/variables.js'
 import { readIntake } from '../state/intake.js'
 import type { RunState } from '../state/project.js'
 import { latestBaseline } from '../state/runs.js'
@@ -18,7 +20,17 @@ export const BASE_FAILS = 'The base already fails its checks'
 
 export type Baseline = NonNullable<RunState['baseline']>
 
-export const sameChecks = (baseline: Baseline, checks: Check[], runner: ProjectRunner) =>
+/** What passed with fewer variables also passes with these, and the other way round it may not (#608). */
+const enoughVariables = ({ variables }: Baseline, names: readonly string[] | undefined) =>
+  variables ? !names || variables.every((name) => names.includes(name)) : !names
+
+export const sameChecks = (
+  baseline: Baseline,
+  checks: Check[],
+  runner: ProjectRunner,
+  env: NodeJS.ProcessEnv,
+) =>
+  enoughVariables(baseline, checkNames(env)) &&
   baseline.checks.length === checks.length &&
   baseline.checks.every(
     (check, index) =>
@@ -32,8 +44,8 @@ export const sameChecks = (baseline: Baseline, checks: Check[], runner: ProjectR
 function checkedBefore(store: string, root: string, tree: string): Baseline | null {
   const { base } = readIntake(store, root)
   if (!base?.passed || base.tree !== tree) return null
-  const { commit, passed, at, checks } = base
-  return { at, commit, tree, passed, checks }
+  const { commit, passed, at, checks, variables } = base
+  return { at, commit, tree, passed, checks, ...(variables ? { variables } : {}) }
 }
 
 export function describeBaseline(baseline: Baseline, reused: boolean): string {
@@ -60,7 +72,7 @@ export async function checkBase(
   const known = recheck
     ? null
     : (latestBaseline(store, root, tree) ?? checkedBefore(store, root, tree))
-  if (known?.passed && sameChecks(known, checks, runner)) {
+  if (known?.passed && sameChecks(known, checks, runner, io.env)) {
     // Recorded in this run too, so its commit and pull request can say the base passed.
     const baseline = {
       ...known,
@@ -75,7 +87,9 @@ export async function checkBase(
   }
 
   const report = await runRepositoryChecks(work, {}, io, runner)
+  const variables = checkNames(io.env)
   const observed = {
+    ...(variables ? { variables } : {}),
     commit: headCommit(work),
     tree,
     passed: report.passed,
@@ -94,6 +108,9 @@ export async function checkBase(
       [
         `${BASE_FAILS}, before any change:`,
         formatReport(report),
+        ...(variables
+          ? ['The checks received only the variables of the grant: wl policy show names them.']
+          : []),
         'Options:',
         `- Fix the base first, in its own change, then run wl build start ${run.slug} again.`,
         '- If a check is known to be broken and unrelated, leave it out in .wholeloop/config.json and say so in the spec.',

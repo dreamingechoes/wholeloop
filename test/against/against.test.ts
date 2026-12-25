@@ -109,7 +109,7 @@ const point = (text: string, evidence?: string) => [
   ...(evidence ? ['--evidence', evidence] : []),
 ]
 const reader = (plan: Plan, extra: NodeJS.ProcessEnv = {}) => ({
-  ...{ ...SESSION, WL_TEST_CASE: JSON.stringify(plan) },
+  ...{ ...SESSION, WHOLELOOP_TEST_CASE: JSON.stringify(plan) },
   ...extra,
 })
 const logged = (f: Fixture) =>

@@ -23,15 +23,21 @@ if (argv.includes('--version')) {
 }
 if (argv[0] === 'auth') {
   // Where a test names a file, the client is signed out while that file is there.
-  const out = process.env.WL_TEST_SIGNED_OUT && existsSync(process.env.WL_TEST_SIGNED_OUT)
+  const out =
+    process.env.WHOLELOOP_TEST_SIGNED_OUT && existsSync(process.env.WHOLELOOP_TEST_SIGNED_OUT)
   console.log(claude ? JSON.stringify({ loggedIn: !out }) : '{"connections":[]}')
   process.exit(0)
 }
-if (argv[0] === 'serve' && process.env.WL_TEST_TOOL_CLIENT) {
+if (argv[0] === 'serve' && process.env.WHOLELOOP_TEST_TOOL_CLIENT) {
   // Another fixture answers which servers are connected. wl ends it once it knows.
-  await import(pathToFileURL(process.env.WL_TEST_TOOL_CLIENT).href)
+  await import(pathToFileURL(process.env.WHOLELOOP_TEST_TOOL_CLIENT).href)
   await new Promise(() => {})
 }
+if (process.env.WHOLELOOP_TEST_NAMES)
+  appendFileSync(
+    process.env.WHOLELOOP_TEST_NAMES,
+    `${JSON.stringify({ who: 'turn', names: Object.keys(process.env) })}\n`,
+  )
 const prompt = claude ? argv[argv.indexOf('-p') + 1] : argv.at(-1)
 // A corrected turn repeats the person's answer first, then the rule that was missed.
 const words = prompt?.split('\n\nFrom wl, not the person: ')[0]
@@ -42,7 +48,7 @@ const asks = (body = '') => /fixture question|Ask which text to use/.test(body)
 const settled = () =>
   `## Assumptions\n- Decided without the person: ${QUESTION} An ellipsis, because every font has it.\n\n`
 const step = process.env.WHOLELOOP_HEADLESS_STEP
-const mode = process.env.WL_TEST_RUN_MODE
+const mode = process.env.WHOLELOOP_TEST_RUN_MODE
 const resume = claude ? '--resume' : '--session'
 const resumed = argv.includes(resume)
 const session = resumed ? argv[argv.indexOf(resume) + 1] : `fixture-${process.pid}-${step}`
@@ -54,10 +60,10 @@ let commands = 0
 /** What a model writes for the reviewer before its commit, or what a test says that it writes. */
 function summarize(slug) {
   const folder = join('.wholeloop', 'work', slug)
-  if (env.WL_TEST_SUMMARY === 'none' || !existsSync(folder)) return
+  if (env.WHOLELOOP_TEST_SUMMARY === 'none' || !existsSync(folder)) return
   writeFileSync(
     join(folder, 'summary.md'),
-    env.WL_TEST_SUMMARY ??
+    env.WHOLELOOP_TEST_SUMMARY ??
       'Repeated spaces made titles hard to read.\n\n## What changes\n- `titles.js` keeps **one space**.\n\n## How to try it\n1. Run `npm test`.\n',
   )
 }
@@ -68,22 +74,25 @@ function summarize(slug) {
  */
 async function call(...given) {
   // Some models do not say whose decision it is.
-  const args = env.WL_TEST_RUN_FORGETS_BY
+  const args = env.WHOLELOOP_TEST_RUN_FORGETS_BY
     ? given.filter((arg, index) => arg !== '--by' && given[index - 1] !== '--by')
     : given
   if (args[0] === 'build' && args[1] === 'commit') {
     // A first try that wl sends back, and then the good one in the same turn.
-    const early = env.WL_TEST_SUMMARY_FIRST
+    const early = env.WHOLELOOP_TEST_SUMMARY_FIRST
     if (early) {
-      delete env.WL_TEST_SUMMARY_FIRST
-      env.WL_TEST_SUMMARY = early
+      delete env.WHOLELOOP_TEST_SUMMARY_FIRST
+      env.WHOLELOOP_TEST_SUMMARY = early
       const { status, stderr } = await call(...given)
-      appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify({ summary: status, said: stderr })}\n`)
-      delete env.WL_TEST_SUMMARY
+      appendFileSync(
+        env.WHOLELOOP_TEST_RUN_LOG,
+        `${JSON.stringify({ summary: status, said: stderr })}\n`,
+      )
+      delete env.WHOLELOOP_TEST_SUMMARY
     }
     summarize(args[2])
   }
-  if (!env.WL_TEST_CLI) return spawnSync('wl', args, { env, encoding: 'utf8' })
+  if (!env.WHOLELOOP_TEST_CLI) return spawnSync('wl', args, { env, encoding: 'utf8' })
   const { argv: own, stdout, stderr } = process
   const write = [stdout.write, stderr.write]
   const written = { stdout: '', stderr: '' }
@@ -95,13 +104,14 @@ async function call(...given) {
     written.stderr += text
     return true
   }
-  process.argv = [own[0], env.WL_TEST_CLI, ...args]
+  process.argv = [own[0], env.WHOLELOOP_TEST_CLI, ...args]
   Object.assign(process.env, env)
   commands += 1
-  if (env.WL_TEST_REPO_SEEDS) enableCompileCache(join(env.WL_TEST_REPO_SEEDS, 'compiled'))
+  if (env.WHOLELOOP_TEST_REPO_SEEDS)
+    enableCompileCache(join(env.WHOLELOOP_TEST_REPO_SEEDS, 'compiled'))
   try {
     // Each address is a module of its own, so every command starts with nothing in memory.
-    await import(`${pathToFileURL(env.WL_TEST_CLI).href}?command=${commands}`)
+    await import(`${pathToFileURL(env.WHOLELOOP_TEST_CLI).href}?command=${commands}`)
     return { status: process.exitCode, ...written }
   } finally {
     process.argv = own
@@ -117,7 +127,7 @@ async function wl(...args) {
 // Read from where the prompt says, as a model does.
 const guide = /^Read the guide at (\S+): /m.exec(prompt ?? '')?.[1]
 appendFileSync(
-  env.WL_TEST_RUN_LOG,
+  env.WHOLELOOP_TEST_RUN_LOG,
   `${JSON.stringify({
     step,
     prompt,
@@ -129,26 +139,30 @@ appendFileSync(
     ...(guide ? { guide: readFileSync(guide, 'utf8') } : {}),
   })}\n`,
 )
-const wave = env.WL_TEST_RUN_WAVE_STEP ?? 'plan'
-if (step === wave && env.WL_TEST_RUN_WAVE) {
+const wave = env.WHOLELOOP_TEST_RUN_WAVE_STEP ?? 'plan'
+if (step === wave && env.WHOLELOOP_TEST_RUN_WAVE) {
   const count = () =>
-    readFileSync(env.WL_TEST_RUN_LOG, 'utf8')
+    readFileSync(env.WHOLELOOP_TEST_RUN_LOG, 'utf8')
       .trim()
       .split('\n')
       .filter((line) => line.startsWith('{"step"') && JSON.parse(line).step === wave).length
   const until = Date.now() + 3000
-  while (count() < Number(env.WL_TEST_RUN_WAVE) && Date.now() < until)
+  while (count() < Number(env.WHOLELOOP_TEST_RUN_WAVE) && Date.now() < until)
     await new Promise((resolve) => setTimeout(resolve, 20))
-  if (count() < Number(env.WL_TEST_RUN_WAVE)) throw new Error('Expected concurrent plan turns.')
+  if (count() < Number(env.WHOLELOOP_TEST_RUN_WAVE))
+    throw new Error('Expected concurrent plan turns.')
 }
 if (mode === 'timeout') await new Promise((resolve) => setTimeout(resolve, 10_000))
 // Where a test names a file, the client works again once that file is gone.
-if (mode === 'client' && (!env.WL_TEST_RUN_DOWN || existsSync(env.WL_TEST_RUN_DOWN))) {
+if (
+  mode === 'client' &&
+  (!env.WHOLELOOP_TEST_RUN_DOWN || existsSync(env.WHOLELOOP_TEST_RUN_DOWN))
+) {
   console.log(
     JSON.stringify({
       type: 'error',
       sessionID: session,
-      error: { message: env.WL_TEST_RUN_ERROR ?? 'Client unavailable' },
+      error: { message: env.WHOLELOOP_TEST_RUN_ERROR ?? 'Client unavailable' },
     }),
   )
   process.exit(1)
@@ -193,9 +207,11 @@ CREATE TABLE IF NOT EXISTS session_message (
     [
       'assistant',
       {
-        ...(env.WL_TEST_RUN_USAGE ? {} : { tokens: { input: 5, output: 4 } }),
+        ...(env.WHOLELOOP_TEST_RUN_USAGE ? {} : { tokens: { input: 5, output: 4 } }),
         content: [{ type: 'text', text: 'Ready.' }],
-        ...(env.WL_TEST_RUN_NAMES ? { model: JSON.parse(env.WL_TEST_RUN_NAMES) } : {}),
+        ...(env.WHOLELOOP_TEST_RUN_NAMES
+          ? { model: JSON.parse(env.WHOLELOOP_TEST_RUN_NAMES) }
+          : {}),
       },
     ],
   ].entries())
@@ -209,7 +225,7 @@ CREATE TABLE IF NOT EXISTS session_message (
     )
   db.close()
   // A killed client can still have its usage written, by a process outside its group.
-  if (env.WL_TEST_RUN_USAGE === 'late')
+  if (env.WHOLELOOP_TEST_RUN_USAGE === 'late')
     spawn(
       process.execPath,
       [
@@ -224,7 +240,7 @@ CREATE TABLE IF NOT EXISTS session_message (
   console.log(JSON.stringify({ type: 'step_finish', sessionID: session }))
 }
 // What is refused once the work of the turn is done: "$ <command>", or a file tool with its path.
-const after = JSON.parse(env.WL_TEST_RUN_AFTER ?? '[]').map((text) => {
+const after = JSON.parse(env.WHOLELOOP_TEST_RUN_AFTER ?? '[]').map((text) => {
   const [tool, ...rest] = text.split(' ')
   return tool === '$'
     ? { tool: 'bash', input: { command: rest.join(' ') } }
@@ -250,9 +266,9 @@ if (after.length)
       )
   })
 // Refused looks around, after which the client goes on with its work.
-const looks = JSON.parse(env.WL_TEST_RUN_LOOKS ?? '[]')
+const looks = JSON.parse(env.WHOLELOOP_TEST_RUN_LOOKS ?? '[]')
 const corrected = prompt.includes('Run each wl command on its own.')
-if (looks.length && !(corrected && env.WL_TEST_RUN_LOOKS_ONCE)) {
+if (looks.length && !(corrected && env.WHOLELOOP_TEST_RUN_LOOKS_ONCE)) {
   if (claude)
     // This client names its refusals only in the result that closes the turn.
     process.on('exit', () =>
@@ -275,13 +291,17 @@ if (looks.length && !(corrected && env.WL_TEST_RUN_LOOKS_ONCE)) {
     }
   if (looks.length >= 5) {
     await new Promise((resolve) => setTimeout(resolve, 750))
-    appendFileSync(env.WL_TEST_RUN_LOG, 'The fixture continued after a permission refusal.\n')
+    appendFileSync(
+      env.WHOLELOOP_TEST_RUN_LOG,
+      'The fixture continued after a permission refusal.\n',
+    )
   }
 }
 if (mode === 'permission' || mode === 'compound' || (mode === 'compound-once' && !corrected)) {
-  if (env.WL_TEST_RUN_BEFORE_DENIAL) await wl(...JSON.parse(env.WL_TEST_RUN_BEFORE_DENIAL))
+  if (env.WHOLELOOP_TEST_RUN_BEFORE_DENIAL)
+    await wl(...JSON.parse(env.WHOLELOOP_TEST_RUN_BEFORE_DENIAL))
   // A file tool names its path, where the slug stands for the one in the instructions.
-  const [tool, path] = env.WL_TEST_RUN_DENIED_FILE?.split(' ') ?? ['bash']
+  const [tool, path] = env.WHOLELOOP_TEST_RUN_DENIED_FILE?.split(' ') ?? ['bash']
   const own = /\.wholeloop\/work\/([\w-]+)\/spec\.md/.exec(prompt)?.[1]
   console.log(
     JSON.stringify({
@@ -296,7 +316,7 @@ if (mode === 'permission' || mode === 'compound' || (mode === 'compound-once' &&
             ? { path: path.replace('<slug>', own) }
             : {
                 command:
-                  env.WL_TEST_RUN_DENIED ??
+                  env.WHOLELOOP_TEST_RUN_DENIED ??
                   (mode === 'permission' ? 'npm test' : 'wl status; wl rules'),
               },
         },
@@ -304,22 +324,22 @@ if (mode === 'permission' || mode === 'compound' || (mode === 'compound-once' &&
     }),
   )
   await new Promise((resolve) => setTimeout(resolve, 750))
-  appendFileSync(env.WL_TEST_RUN_LOG, 'The fixture continued after a permission refusal.\n')
+  appendFileSync(env.WHOLELOOP_TEST_RUN_LOG, 'The fixture continued after a permission refusal.\n')
   process.exit(0)
 }
 
 if (step === 'verify') {
   // The checker has nothing but its prompt, and records with the command that the prompt names.
   const own = /wl discover result ([\w-]+) <number>/.exec(prompt)?.[1]
-  for (const args of JSON.parse(env.WL_TEST_CHECK ?? '[]')) {
+  for (const args of JSON.parse(env.WHOLELOOP_TEST_CHECK ?? '[]')) {
     const { status, stderr, stdout } = await call(...args.map((arg) => arg.replace('<slug>', own)))
     appendFileSync(
-      env.WL_TEST_RUN_LOG,
+      env.WHOLELOOP_TEST_RUN_LOG,
       `Check call ${args.join(' ')}: ${status} ${stderr}${stdout}\n`,
     )
   }
-  if (env.WL_TEST_CHECK_EDITS) appendFileSync('titles.js', '// edited by the check\n')
-  if (env.WL_TEST_CHECK_HANG) await new Promise((resolve) => setTimeout(resolve, 60_000))
+  if (env.WHOLELOOP_TEST_CHECK_EDITS) appendFileSync('titles.js', '// edited by the check\n')
+  if (env.WHOLELOOP_TEST_CHECK_HANG) await new Promise((resolve) => setTimeout(resolve, 60_000))
   process.exit(0)
 }
 /** Writes in the records of the client that it used these tools now. */
@@ -362,9 +382,10 @@ if (step === 'research') {
   // One reader with one source, or the one who goes back to it. Only its environment names it.
   const own = env.WHOLELOOP_HEADLESS_CHECK
   const [, slug] = /wl discover (?:read|result) ([\w-]+)/.exec(prompt)
-  const plan = JSON.parse(env.WL_TEST_READERS ?? '{}')[own] ?? {}
-  const log = (entry) => appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify(entry)}\n`)
-  const earlier = readFileSync(env.WL_TEST_RUN_LOG, 'utf8').split(`{"reader":"${own}"`).length - 1
+  const plan = JSON.parse(env.WHOLELOOP_TEST_READERS ?? '{}')[own] ?? {}
+  const log = (entry) => appendFileSync(env.WHOLELOOP_TEST_RUN_LOG, `${JSON.stringify(entry)}\n`)
+  const earlier =
+    readFileSync(env.WHOLELOOP_TEST_RUN_LOG, 'utf8').split(`{"reader":"${own}"`).length - 1
   log({ reader: own, at: Date.now(), pid: process.pid, prompt })
   if (plan.wait) await new Promise((resolve) => setTimeout(resolve, plan.wait))
   if (plan.edits) appendFileSync('titles.js', '// edited by a reader\n')
@@ -395,8 +416,8 @@ if (step === 'research') {
 }
 if (step === 'against') {
   // The reader of a case has the facts of its prompt, and the two commands that it names.
-  const plan = JSON.parse(env.WL_TEST_CASE ?? '{}')
-  const log = (entry) => appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify(entry)}\n`)
+  const plan = JSON.parse(env.WHOLELOOP_TEST_CASE ?? '{}')
+  const log = (entry) => appendFileSync(env.WHOLELOOP_TEST_RUN_LOG, `${JSON.stringify(entry)}\n`)
   const own = /^wl (frame decide|learn) ([\w-]+) --settles/m.exec(prompt)
   log({ case: env.WHOLELOOP_HEADLESS_CHECK, prompt, pid: process.pid })
   for (const args of plan.says ?? []) {
@@ -414,8 +435,8 @@ if (step === 'angle') {
   // One reviewer with one question, which only its environment names.
   const id = env.WHOLELOOP_HEADLESS
   const own = env.WHOLELOOP_HEADLESS_CHECK
-  const plan = JSON.parse(env.WL_TEST_ANGLES ?? '{}')[own] ?? {}
-  const earlier = readFileSync(env.WL_TEST_RUN_LOG, 'utf8')
+  const plan = JSON.parse(env.WHOLELOOP_TEST_ANGLES ?? '{}')[own] ?? {}
+  const earlier = readFileSync(env.WHOLELOOP_TEST_RUN_LOG, 'utf8')
     .split('\n')
     .filter((line) => line.startsWith('{"angle"'))
     .map((line) => JSON.parse(line).angle)
@@ -425,7 +446,7 @@ if (step === 'angle') {
   const files = (planned ? ['asked.md', 'spec.md'] : ['description.md', 'change.diff']).map(
     (name) => readFileSync(join('.wholeloop', 'work', id, name), 'utf8'),
   )
-  const log = (entry) => appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify(entry)}\n`)
+  const log = (entry) => appendFileSync(env.WHOLELOOP_TEST_RUN_LOG, `${JSON.stringify(entry)}\n`)
   log({ angle: own, at: Date.now(), pid: process.pid, cwd: process.cwd(), prompt, files })
   if (plan.wait) await new Promise((resolve) => setTimeout(resolve, plan.wait))
   if (plan.edits) appendFileSync('titles.js', '// edited by a reviewer\n')
@@ -469,31 +490,37 @@ if (step === 'review') {
   const [description, change] = ['description.md', 'change.diff'].map((name) =>
     readFileSync(join('.wholeloop', 'work', id, name), 'utf8'),
   )
-  const seen = readFileSync(env.WL_TEST_RUN_LOG, 'utf8')
+  const seen = readFileSync(env.WHOLELOOP_TEST_RUN_LOG, 'utf8')
     .split('\n')
     .filter((line) => line.startsWith('{"review"'))
     .map((line) => JSON.parse(line).review)
   if (!seen.includes(id))
-    appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify({ review: id, description, change })}\n`)
+    appendFileSync(
+      env.WHOLELOOP_TEST_RUN_LOG,
+      `${JSON.stringify({ review: id, description, change })}\n`,
+    )
   const round = description.includes('## Earlier findings') ? 2 : 1
-  if (env.WL_TEST_RUN_REVIEW_EDITS) appendFileSync('titles.js', '// edited by the review\n')
-  if (env.WL_TEST_RUN_REVIEW_HANG) {
-    if (!readFileSync(env.WL_TEST_RUN_LOG, 'utf8').includes('"hung"')) {
-      appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify({ hung: process.pid })}\n`)
+  if (env.WHOLELOOP_TEST_RUN_REVIEW_EDITS) appendFileSync('titles.js', '// edited by the review\n')
+  if (env.WHOLELOOP_TEST_RUN_REVIEW_HANG) {
+    if (!readFileSync(env.WHOLELOOP_TEST_RUN_LOG, 'utf8').includes('"hung"')) {
+      appendFileSync(env.WHOLELOOP_TEST_RUN_LOG, `${JSON.stringify({ hung: process.pid })}\n`)
       await new Promise((resolve) => setTimeout(resolve, 60_000))
     }
   }
-  for (const args of JSON.parse(env.WL_TEST_RUN_REVIEW_CALLS ?? '[]')) {
+  for (const args of JSON.parse(env.WHOLELOOP_TEST_RUN_REVIEW_CALLS ?? '[]')) {
     const { status, stderr, stdout } = await call(...args.map((arg) => arg.replace('<id>', id)))
     appendFileSync(
-      env.WL_TEST_RUN_LOG,
+      env.WHOLELOOP_TEST_RUN_LOG,
       `Review call ${args.join(' ')}: ${status} ${stderr}${stdout}\n`,
     )
   }
-  if (env.WL_TEST_RUN_REVIEW_IDLE && !(corrected && env.WL_TEST_RUN_REVIEW_IDLE === 'once'))
+  if (
+    env.WHOLELOOP_TEST_RUN_REVIEW_IDLE &&
+    !(corrected && env.WHOLELOOP_TEST_RUN_REVIEW_IDLE === 'once')
+  )
     process.exit(0)
-  const rounds = description.includes(env.WL_TEST_RUN_REVIEW_OF ?? '')
-    ? JSON.parse(env.WL_TEST_RUN_REVIEW ?? '[]')
+  const rounds = description.includes(env.WHOLELOOP_TEST_RUN_REVIEW_OF ?? '')
+    ? JSON.parse(env.WHOLELOOP_TEST_RUN_REVIEW ?? '[]')
     : []
   for (const { file, line, note } of rounds[round - 1] ?? [])
     await call('review', 'finding', id, '--file', file, '--line', String(line), '--note', note)
@@ -501,7 +528,7 @@ if (step === 'review') {
   process.exit(0)
 }
 // A build that ends with a question, in its first turn or in every one.
-const builds = env.WL_TEST_BUILD_ASKS
+const builds = env.WHOLELOOP_TEST_BUILD_ASKS
 if (
   step === 'build' &&
   builds &&
@@ -511,9 +538,12 @@ if (
 if (mode === 'idle' || (mode === 'idle-once' && !corrected)) process.exit(0)
 // Wait part way through the named step, once, so a test can kill the controller there.
 const hang = async (at) => {
-  if (env.WL_TEST_RUN_HANG !== at || readFileSync(env.WL_TEST_RUN_LOG, 'utf8').includes('"hung"'))
+  if (
+    env.WHOLELOOP_TEST_RUN_HANG !== at ||
+    readFileSync(env.WHOLELOOP_TEST_RUN_LOG, 'utf8').includes('"hung"')
+  )
     return
-  appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify({ hung: process.pid })}\n`)
+  appendFileSync(env.WHOLELOOP_TEST_RUN_LOG, `${JSON.stringify({ hung: process.pid })}\n`)
   await new Promise((resolve) => setTimeout(resolve, 60_000))
 }
 // The turn's own record already names its work. Asking wl status would start one more process in
@@ -546,7 +576,7 @@ if (mode === 'refusal') {
   // It leaves out what it decided, as a model can, and adds it once the check says so.
   const { status, stderr } = await call('plan', 'check', slug)
   appendFileSync(
-    env.WL_TEST_RUN_LOG,
+    env.WHOLELOOP_TEST_RUN_LOG,
     `${JSON.stringify({ replans: slug, brief, prompt, status, said: stderr })}\n`,
   )
   const decided =
@@ -577,14 +607,14 @@ if (mode === 'refusal') {
   // A plan with a minimum: the review comes between its check and its approval.
   const spec = join('.wholeloop', 'work', slug, 'spec.md')
   const answers = !prompt.includes('Reviewers read the spec')
-  const round = readFileSync(env.WL_TEST_RUN_LOG, 'utf8').split('{"corrects"').length
+  const round = readFileSync(env.WHOLELOOP_TEST_RUN_LOG, 'utf8').split('{"corrects"').length
   const brief = answers ? '' : readFileSync(join(spec, '..', 'feedback.md'), 'utf8')
   const text = readFileSync(spec, 'utf8')
   appendFileSync(
-    env.WL_TEST_RUN_LOG,
+    env.WHOLELOOP_TEST_RUN_LOG,
     `${JSON.stringify({ corrects: round, brief, resumed, prompt, text })}\n`,
   )
-  if (!env.WL_TEST_SPEC_STUCK) {
+  if (!env.WHOLELOOP_TEST_SPEC_STUCK) {
     const alone = prompt.includes('settle it') ? settled() : ''
     const more = answers ? words.split('\n')[0] : `Corrected in round ${round}.`
     const [body] = answers ? text.split('## Open questions') : [text]
@@ -596,7 +626,7 @@ if (mode === 'refusal') {
   }
 } else if (step === 'plan' && prompt.includes('Nobody will answer a question in this run')) {
   // The turn before asked, and this one either settles it or asks again.
-  if (env.WL_TEST_STILL_ASKS) process.exit(0)
+  if (env.WHOLELOOP_TEST_STILL_ASKS) process.exit(0)
   const spec = join('.wholeloop', 'work', slug, 'spec.md')
   writeFileSync(
     spec,
@@ -604,7 +634,7 @@ if (mode === 'refusal') {
   )
   await wl('plan', 'check', slug)
   await wl('plan', 'approve', slug, '--by', 'policy')
-} else if (env.WL_TEST_HOPELESS === step && run.goalOf) {
+} else if (env.WHOLELOOP_TEST_HOPELESS === step && run.goalOf) {
   // A model that can show that nothing helps says so, as its prompt tells it to.
   if (!prompt.includes(`Run wl drop ${slug} `)) throw new Error('The turn has no way to say so.')
   await wl('drop', slug, 'The text cannot be shorter.')
@@ -625,13 +655,13 @@ if (mode === 'refusal') {
     .at(1)
     ?.replace(
       /(passes after it)$/m,
-      `$1 — ${env.WL_TEST_SIGNAL_CHECK ?? 'checked by test "collapses spaces"'}`,
+      `$1 — ${env.WHOLELOOP_TEST_SIGNAL_CHECK ?? 'checked by test "collapses spaces"'}`,
     )
   // Like a model, it says in its own words what a stranger wrote.
   const title = run.signal ? 'Correct a failure' : run.tracker?.title
   const text = criteria
     ? `# ${title}\n\n## Goal\n${title}.\n\n## Acceptance criteria\n${criteria}\n\n## Checks\nnpm test\n\n## Open questions\n`
-    : env.WL_TEST_RUN_SPEC?.replaceAll('<slug>', slug)
+    : env.WHOLELOOP_TEST_RUN_SPEC?.replaceAll('<slug>', slug)
   // Like a model, it knows only the relative path that its prompt names.
   const template = /Follow (.+?): keep the usual/.exec(prompt)?.[1]
   const added = template
@@ -640,29 +670,32 @@ if (mode === 'refusal') {
         .filter((heading) => !text.includes(heading))
         .map((heading) => `\n${heading}\nTitles are public already.\n`)
     : []
-  const alone = env.WL_TEST_SETTLES ? settled() : ''
+  const alone = env.WHOLELOOP_TEST_SETTLES ? settled() : ''
   writeFileSync(spec, text.replace('## Checks\n', `${alone}## Checks\n`) + added.join(''))
-  if (env.WL_TEST_PERSON_CHECK)
+  if (env.WHOLELOOP_TEST_PERSON_CHECK)
     writeFileSync(
       spec,
       readFileSync(spec, 'utf8').replace('\n\n## Checks', `${LOOKS}\n\n## Checks`),
     )
   await hang('plan')
   await wl('plan', 'check', slug)
-  if (env.WL_TEST_PERSON_CHECK) {
+  if (env.WHOLELOOP_TEST_PERSON_CHECK) {
     const { status } = await call('plan', 'approve', slug, '--by', 'policy')
     if (status !== 3) throw new Error('Expected the check of the person to be refused.')
     process.exit(0)
   }
   if (prompt.includes('The review of wl comes next')) {
-    appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify({ plans: slug, prompt })}\n`)
-    if (env.WL_TEST_HASTY)
+    appendFileSync(env.WHOLELOOP_TEST_RUN_LOG, `${JSON.stringify({ plans: slug, prompt })}\n`)
+    if (env.WHOLELOOP_TEST_HASTY)
       for (const early of [
         ['plan', 'approve', slug, '--by', 'policy'],
         ['plan', 'review', slug],
       ]) {
         const { status, stderr } = await call(...early)
-        appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify({ early: status, said: stderr })}\n`)
+        appendFileSync(
+          env.WHOLELOOP_TEST_RUN_LOG,
+          `${JSON.stringify({ early: status, said: stderr })}\n`,
+        )
       }
     process.exit(0)
   }
@@ -709,7 +742,7 @@ if (mode === 'refusal') {
   if (relative(process.cwd(), realpathSync(path)).startsWith('..'))
     throw new Error('Build spec outside checkout.')
   const approvedSpec = readFileSync(path, 'utf8')
-  if (env.WL_TEST_UNREPRODUCED) {
+  if (env.WHOLELOOP_TEST_UNREPRODUCED) {
     const said = ['--tried', 'Ran the title code', '--missing', 'The title that fails']
     await wl('build', 'unreproduced', slug, ...said)
     const part = { type: 'text', text: 'It is recorded, and nothing was changed.' }
@@ -723,12 +756,12 @@ if (mode === 'refusal') {
     process.exit(0)
   }
   if (/Reviewers read these files|Correct or answer each finding/.test(prompt)) {
-    const round = readFileSync(env.WL_TEST_RUN_LOG, 'utf8').split('{"corrects"').length
-    const plan = JSON.parse(env.WL_TEST_HELD ?? '[]')[round - 1] ?? {
+    const round = readFileSync(env.WHOLELOOP_TEST_RUN_LOG, 'utf8').split('{"corrects"').length
+    const plan = JSON.parse(env.WHOLELOOP_TEST_HELD ?? '[]')[round - 1] ?? {
       code: `// correction ${round}`,
     }
     const brief = readFileSync(join('.wholeloop', 'work', slug, 'feedback.md'), 'utf8')
-    const log = (entry) => appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify(entry)}\n`)
+    const log = (entry) => appendFileSync(env.WHOLELOOP_TEST_RUN_LOG, `${JSON.stringify(entry)}\n`)
     log({ corrects: round, brief, resumed, prompt })
     for (const args of plan.calls ?? []) {
       const { status, stderr } = await call(...args)
@@ -755,12 +788,12 @@ if (mode === 'refusal') {
   const earlier = join('.wholeloop', 'work', slug, 'earlier-build.md')
   if (existsSync(earlier))
     appendFileSync(
-      env.WL_TEST_RUN_LOG,
+      env.WHOLELOOP_TEST_RUN_LOG,
       `${JSON.stringify({ earlier: readFileSync(earlier, 'utf8') })}\n`,
     )
   // The named models never collapse the spaces, and go on trying until somebody ends their turn.
-  if ((env.WL_TEST_RUN_FAILS ?? '').split(',').includes(model)) {
-    const attempts = Number(env.WL_TEST_RUN_FAILS_TIMES ?? 3)
+  if ((env.WHOLELOOP_TEST_RUN_FAILS ?? '').split(',').includes(model)) {
+    const attempts = Number(env.WHOLELOOP_TEST_RUN_FAILS_TIMES ?? 3)
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
       writeFileSync(
         'titles.js',
@@ -802,9 +835,9 @@ if (mode === 'refusal') {
     process.exit(0)
   }
   const reviewed = prompt.includes('Another model reviewed your commit')
-  if (reviewed && env.WL_TEST_RUN_ANSWER) {
-    await wl('build', 'answer', slug, '1', env.WL_TEST_RUN_ANSWER)
-    if (env.WL_TEST_RUN_ANSWER_COMMITS)
+  if (reviewed && env.WHOLELOOP_TEST_RUN_ANSWER) {
+    await wl('build', 'answer', slug, '1', env.WHOLELOOP_TEST_RUN_ANSWER)
+    if (env.WHOLELOOP_TEST_RUN_ANSWER_COMMITS)
       await wl('build', 'commit', slug, '--message', 'fix(titles): keep the change')
     process.exit(0)
   }
@@ -837,20 +870,20 @@ if (mode === 'refusal') {
         : ''),
   )
   // Each attempt at a goal leaves the next number of the test, and the last one stays.
-  if (env.WL_TEST_RUN_NUMBERS && run.goalOf) {
-    const numbers = env.WL_TEST_RUN_NUMBERS.split(',')
+  if (env.WHOLELOOP_TEST_RUN_NUMBERS && run.goalOf) {
+    const numbers = env.WHOLELOOP_TEST_RUN_NUMBERS.split(',')
     const attempt = Number(/-(\d+)$/.exec(slug)?.[1] ?? 1)
     writeFileSync('page-weight', `${numbers[attempt - 1] ?? numbers.at(-1)} KB\n`)
   }
   await hang('build')
   // A model whose check says no, and that has nothing else to try.
-  if (env.WL_TEST_RUN_GIVES_UP || (env.WL_TEST_RUN_NUMBERS && run.goalOf)) {
+  if (env.WHOLELOOP_TEST_RUN_GIVES_UP || (env.WHOLELOOP_TEST_RUN_NUMBERS && run.goalOf)) {
     const { status } = await call('check', '--for', slug)
-    if (status || env.WL_TEST_RUN_GIVES_UP) process.exit(0)
+    if (status || env.WHOLELOOP_TEST_RUN_GIVES_UP) process.exit(0)
   } else await wl('check', '--for', slug)
   if (prompt.includes('The review of wl comes next')) {
-    appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify({ builds: slug, prompt })}\n`)
-    if (!env.WL_TEST_HASTY) process.exit(0)
+    appendFileSync(env.WHOLELOOP_TEST_RUN_LOG, `${JSON.stringify({ builds: slug, prompt })}\n`)
+    if (!env.WHOLELOOP_TEST_HASTY) process.exit(0)
     const { status, stderr } = await call(
       'build',
       'commit',
@@ -859,12 +892,12 @@ if (mode === 'refusal') {
       'fix(titles): early',
     )
     const early = { early: status, said: stderr }
-    appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify(early)}\n`)
+    appendFileSync(env.WHOLELOOP_TEST_RUN_LOG, `${JSON.stringify(early)}\n`)
     process.exit(0)
   }
   if (run.approvals === 'spec-and-result') process.exit(0)
   // A model can take its own commit for the last step, once the checks have passed.
   if (mode === 'checked-once' && !corrected) process.exit(0)
   const told = await wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces')
-  appendFileSync(env.WL_TEST_RUN_LOG, `Told: ${told}`)
+  appendFileSync(env.WHOLELOOP_TEST_RUN_LOG, `Told: ${told}`)
 } else if (step === 'pull request') throw new Error('The pull request step needs no client.')

@@ -24,7 +24,7 @@ it('approves its own result when the person granted a review by angles', async (
   const points = ['--points', 'spec,result', '--attempts', '3', '--hours', '1']
   await grant(f, 'draft', ...points, '--review', 'angles')
   // It leaves the option out, and nobody else could take the decision.
-  const env = { ...finds(true), WL_TEST_RUN_FORGETS_BY: '1' }
+  const env = { ...finds(true), WHOLELOOP_TEST_RUN_FORGETS_BY: '1' }
   const { result } = await f.invoke(['run', slug], env)
   expect(result.endpoint, JSON.stringify(result.stop)).toBe('draft')
   expect(result.decisions).toMatchObject([{ point: 'result', angles: [10, 10] }])

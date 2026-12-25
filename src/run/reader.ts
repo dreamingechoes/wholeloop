@@ -6,7 +6,7 @@ import type { AdapterContext, ClientAdapter, TurnTool } from '../install/adapter
 import { runTurn } from '../shared/headless.js'
 import { type ProcessRecord, processStart } from '../shared/processes.js'
 import type { ClientSession } from '../state/events.js'
-import { withoutSessions } from './guard.js'
+import { turnVariables, withoutSessions } from './guard.js'
 import { clientProblem, type ProjectProblem } from './project-problem.js'
 import { turnEntries, usedTokens } from './turn-usage.js'
 
@@ -64,7 +64,7 @@ export async function readOnlyTurn(turn: ReaderTurn): Promise<Read> {
     adapter.id,
     invocation.args,
     work,
-    { ...env, ...invocation.env, ...turn.marks },
+    { ...turnVariables(turn.env, adapter), ...invocation.env, ...turn.marks },
     limit,
     (line) => {
       const { session } = told ? {} : adapter.headless.trace(line, seen)

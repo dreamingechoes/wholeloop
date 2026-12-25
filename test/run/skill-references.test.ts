@@ -55,8 +55,8 @@ it.each(Object.values(BUNDLED_ADAPTERS))(
       guides.push(file)
     }
     const log = join(bin, 'reads.json')
-    io.env.WL_TEST_GUIDES = JSON.stringify(guides)
-    io.env.WL_TEST_READS = log
+    io.env.WHOLELOOP_TEST_GUIDES = JSON.stringify(guides)
+    io.env.WHOLELOOP_TEST_READS = log
     expect(await run(['plan', 'start', slug, 'Read the guide'], io), io.stderr.join('\n')).toBe(0)
     expect(await run(['policy', 'grant', '--until', 'planned'], io), io.stderr.join('\n')).toBe(0)
     const plan = loadRun(io, slug, 'plan')
@@ -68,7 +68,7 @@ it.each(Object.values(BUNDLED_ADAPTERS))(
       ...{ step: 'plan', name: 'ours', source: 'repository', text, hash: 'fixture', reader },
     }
     const given = join(realpathSync(work), '.wholeloop', 'work', slug, 'guide.md')
-    io.env.WL_TEST_GUIDES = JSON.stringify([...guides, given])
+    io.env.WHOLELOOP_TEST_GUIDES = JSON.stringify([...guides, given])
     const result = await takeTurn(
       {
         adapter,

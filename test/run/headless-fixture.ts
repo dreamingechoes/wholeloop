@@ -39,8 +39,8 @@ function prepareFixture(approvals = 'spec') {
     wl,
     `#!/usr/bin/env node
 process.argv[1] = ${JSON.stringify(cli)}
-if (process.env.WL_TEST_REPO_SEEDS)
-  require('node:module').enableCompileCache(process.env.WL_TEST_REPO_SEEDS + '/compiled')
+if (process.env.WHOLELOOP_TEST_REPO_SEEDS)
+  require('node:module').enableCompileCache(process.env.WHOLELOOP_TEST_REPO_SEEDS + '/compiled')
 import(require('node:url').pathToFileURL(${JSON.stringify(cli)}).href).catch(error => { console.error(error); process.exitCode = 4 })
 `,
   )
@@ -51,9 +51,9 @@ import(require('node:url').pathToFileURL(${JSON.stringify(cli)}).href).catch(err
       WHOLELOOP_HOME: store,
       PATH: [dir, gh.bin, env.PATH].join(delimiter),
       OPENCODE_DB: join(dir, 'records.db'),
-      WL_TEST_RUN_LOG: log,
-      WL_TEST_CLI: cli,
-      WL_TEST_RUN_SPEC: SPEC,
+      WHOLELOOP_TEST_RUN_LOG: log,
+      WHOLELOOP_TEST_CLI: cli,
+      WHOLELOOP_TEST_RUN_SPEC: SPEC,
       ...extra,
     }
   }

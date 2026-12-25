@@ -314,8 +314,8 @@ it('explains a read of the main checkout once in each step, and the step goes on
   await configureFactory(f, [firstTask])
   await f.scripted(...built)
   Object.assign(f.env, {
-    WL_TEST_RUN_MODE: 'compound-once',
-    WL_TEST_RUN_DENIED_FILE: `read ${f.project}/.wholeloop/work/<slug>/spec.md`,
+    WHOLELOOP_TEST_RUN_MODE: 'compound-once',
+    WHOLELOOP_TEST_RUN_DENIED_FILE: `read ${f.project}/.wholeloop/work/<slug>/spec.md`,
   })
   const { report } = await f.watch([f.stop])
   expect(report.items).toEqual([expect.objectContaining({ id: '31', endpoint: 'built' })])
@@ -351,8 +351,8 @@ it.each([
     const f = await fixture()
     await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.01'])
     const { result } = await f.invoke(idea, {
-      WL_TEST_RUN_MODE: mode,
-      WL_TEST_RUN_DENIED_FILE: file.replace('<root>', f.root),
+      WHOLELOOP_TEST_RUN_MODE: mode,
+      WHOLELOOP_TEST_RUN_DENIED_FILE: file.replace('<root>', f.root),
     })
     expect(result.stop).toMatchObject({
       reason: 'refused',
@@ -367,8 +367,8 @@ it('gives a refused inspection one corrected turn with the same permissions', as
   await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.01'])
   const denied = 'git status; git log'
   const { result } = await f.invoke(idea, {
-    WL_TEST_RUN_MODE: 'compound-once',
-    WL_TEST_RUN_DENIED: denied,
+    WHOLELOOP_TEST_RUN_MODE: 'compound-once',
+    WHOLELOOP_TEST_RUN_DENIED: denied,
   })
   // The corrected turn checks its spec and stops where any plan does: at the person's approval.
   expect(result, JSON.stringify(result)).toMatchObject({
@@ -401,7 +401,10 @@ it.each([
 ])('stops a %s turn refused on %s after %i turn(s)', async (mode, denied, turns, message) => {
   const f = await fixture()
   await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.01'])
-  const { result } = await f.invoke(idea, { WL_TEST_RUN_MODE: mode, WL_TEST_RUN_DENIED: denied })
+  const { result } = await f.invoke(idea, {
+    WHOLELOOP_TEST_RUN_MODE: mode,
+    WHOLELOOP_TEST_RUN_DENIED: denied,
+  })
   expect(result.stop).toMatchObject({
     reason: 'refused',
     message: expect.stringContaining(message),
@@ -409,7 +412,10 @@ it.each([
   expect(turnsIn(f.log)).toHaveLength(turns)
 })
 
-const REFUSED = { WL_TEST_RUN_MODE: 'compound-once', WL_TEST_RUN_DENIED: 'git status' }
+const REFUSED = {
+  WHOLELOOP_TEST_RUN_MODE: 'compound-once',
+  WHOLELOOP_TEST_RUN_DENIED: 'git status',
+}
 
 it('repeats a typed answer in the session that asked', async () => {
   const f = await fixture('spec')
@@ -440,8 +446,8 @@ it('does not repeat an answer once the refused turn has moved its step', async (
   const { slug } = (await f.invoke(idea)).result
   const { result } = await f.invoke(['run', slug, '--reply', 'I approve the spec as written.'], {
     ...REFUSED,
-    WL_TEST_RUN_DENIED: 'wl status; wl rules',
-    WL_TEST_RUN_BEFORE_DENIAL: JSON.stringify(['plan', 'check', slug]),
+    WHOLELOOP_TEST_RUN_DENIED: 'wl status; wl rules',
+    WHOLELOOP_TEST_RUN_BEFORE_DENIAL: JSON.stringify(['plan', 'check', slug]),
   })
   expect(result.stop, JSON.stringify(result)).toMatchObject({
     reason: 'refused',

@@ -31,6 +31,8 @@ export const baseline = object({
   tree: string,
   passed: boolean,
   checks: array(baselineCheck),
+  /** The names of `turn-env` that the checks received, when they did not receive every variable (#608). */
+  variables: optional(array(string)),
 })
 export const criterionStatus = oneOf('passed', 'failed', 'not run', 'unverified', 'person')
 export const sensitivityResult = object({

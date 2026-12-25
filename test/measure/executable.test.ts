@@ -27,7 +27,7 @@ it('shares one read-only script between fixtures that each see their own folder'
 })
 
 it('writes an ordinary file outside the test run', () => {
-  vi.stubEnv('WL_TEST_REPO_SEEDS', '')
+  vi.stubEnv('WHOLELOOP_TEST_REPO_SEEDS', '')
   const command = join(tempDir(), 'where')
   writeExecutable(command, FOLDER)
   expect(realpathSync(command)).toBe(command)

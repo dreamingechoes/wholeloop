@@ -18,10 +18,10 @@ it('takes a seeded build through its rounds, and reports each one and what was l
     { minimum: '10', build: 'fixture/builder', compiledCli: join(process.cwd(), 'dist', 'wl.mjs') },
     ({ env, cli }) => {
       env.PATH = `${bin}${delimiter}${env.PATH}`
-      env.WL_TEST_RUN_LOG = join(bin, 'turns')
-      env.WL_TEST_CLI = cli
+      env.WHOLELOOP_TEST_RUN_LOG = join(bin, 'turns')
+      env.WHOLELOOP_TEST_CLI = cli
       env.OPENCODE_DB = join(bin, 'records.db')
-      env.WL_TEST_ANGLES = JSON.stringify({
+      env.WHOLELOOP_TEST_ANGLES = JSON.stringify({
         correctness: { rounds: [[found], []] },
         'correctness/refute': {
           verdictRounds: [

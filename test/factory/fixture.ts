@@ -10,7 +10,7 @@ import { publishSeed, tempDir } from '../helpers/temp.js'
 /** Preparing a project installs the skills and commits. One case of each run does it for the rest. */
 function preparedProject() {
   const work = tempDir()
-  const shared = process.env.WL_TEST_REPO_SEEDS
+  const shared = process.env.WHOLELOOP_TEST_REPO_SEEDS
   const seed = shared && join(shared, 'factory-project')
   const prepare = (prepared?: { folder: string; from: string }) =>
     prepareFixture(
@@ -44,8 +44,8 @@ export function fixture() {
   const project = preparedProject()
   const log = join(bin, 'turns')
   project.env.PATH = `${bin}${delimiter}${project.env.PATH}`
-  project.env.WL_TEST_RUN_LOG = log
-  project.env.WL_TEST_CLI = project.cli
+  project.env.WHOLELOOP_TEST_RUN_LOG = log
+  project.env.WHOLELOOP_TEST_CLI = project.cli
   // The actual native turn still runs the compiled CLI. Dispatch the controller in-process
   // so its repeated setup and resume calls avoid extra Node startup in the gate.
   return {

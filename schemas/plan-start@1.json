@@ -589,6 +589,12 @@
                     "required": ["name", "command", "passed"],
                     "additionalProperties": false
                   }
+                },
+                "variables": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 }
               },
               "required": ["at", "commit", "tree", "passed", "checks"],

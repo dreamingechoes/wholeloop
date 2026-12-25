@@ -18,7 +18,7 @@ it.each([
     f.git('commit', '--quiet', '-am', 'chore: one try')
     f.git('push', '--quiet', 'origin', 'main')
     await f.grant('--until', 'draft', '--goals', `${GOAL}=5`)
-    if (hopeless) f.env.WL_TEST_HOPELESS = hopeless
+    if (hopeless) f.env.WHOLELOOP_TEST_HOPELESS = hopeless
     await f.watch([() => {}, () => {}, () => {}, f.stop], { args: ['--interval', '5'] })
     expect(f.attempts().map(({ phase, pr }) => [phase, pr])).toEqual([
       ['dropped', null],

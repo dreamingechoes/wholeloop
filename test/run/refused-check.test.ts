@@ -70,7 +70,7 @@ it('takes a factory item on after a refused check and a refused start of the app
 
 it('names wl check once to a build that ends at a refused check, and then stops', async () => {
   const f = await approved()
-  const { result } = await f.build({ ...refused(CHECK), WL_TEST_RUN_MODE: 'idle' })
+  const { result } = await f.build({ ...refused(CHECK), WHOLELOOP_TEST_RUN_MODE: 'idle' })
   expect(result.turns.slice(-2)).toMatchObject([
     { step: 'build', refused: true, denied: CHECK },
     { step: 'build', corrected: true, looks: { count: 1, checks: 1 } },
@@ -90,8 +90,8 @@ it('reaches the commit in the corrected turn', async () => {
   const f = await approved()
   const { result } = await f.build({
     ...refused(CHECK),
-    WL_TEST_RUN_LOOKS_ONCE: '1',
-    WL_TEST_RUN_MODE: 'idle-once',
+    WHOLELOOP_TEST_RUN_LOOKS_ONCE: '1',
+    WHOLELOOP_TEST_RUN_MODE: 'idle-once',
   })
   expect(result.stop).toMatchObject({ reason: 'endpoint' })
   expect(result.turns.at(-1)).toMatchObject({

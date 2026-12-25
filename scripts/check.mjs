@@ -34,7 +34,7 @@ function startTests(report) {
   const child = spawn(
     tool('vitest'),
     ['run', '--reporter', 'default', '--reporter', 'json', '--outputFile.json', report],
-    { stdio: 'inherit', env: { ...process.env, WL_TEST_CLI_BUILT: '1' } },
+    { stdio: 'inherit', env: { ...process.env, WHOLELOOP_TEST_CLI_BUILT: '1' } },
   )
   const ended = new Promise((resolve) => {
     child.on('error', () => resolve(1))

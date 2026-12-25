@@ -64,7 +64,7 @@ export const ALL = [
   result(3, 'unchecked', 'It is a web page.'),
   result('answer', 'supported'),
 ]
-export const records = (calls: string[][]) => ({ WL_TEST_CHECK: JSON.stringify(calls) })
+export const records = (calls: string[][]) => ({ WHOLELOOP_TEST_CHECK: JSON.stringify(calls) })
 export const verify = (f: Fixture, calls: string[][], extra: NodeJS.ProcessEnv = {}) =>
   f.invoke(['discover', 'verify', SLUG], { ...SESSION, ...records(calls), ...extra })
 

@@ -44,11 +44,11 @@ process.exit(child.status ?? 1)
   expect(
     (await f.invoke(['policy', 'grant', '--until', 'draft', '--preset', 'overnight'])).code,
   ).toBe(0)
-  const planned = await f.invoke(idea, { WL_TEST_RUN_SPEC: spec })
+  const planned = await f.invoke(idea, { WHOLELOOP_TEST_RUN_SPEC: spec })
   expect(planned.result.stop).toMatchObject({ reason: 'person' })
   const finished = await f.invoke(
     ['run', planned.result.slug, '--reply', 'I approve the spec as written.'],
-    { WL_TEST_RUN_SPEC: spec },
+    { WHOLELOOP_TEST_RUN_SPEC: spec },
   )
   expect(finished.code, JSON.stringify(finished.result)).toBe(0)
   expect(finished.result.endpoint).toBe('draft')

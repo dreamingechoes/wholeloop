@@ -41,6 +41,7 @@ import {
   usageFor,
 } from '../policy/policy.js'
 import { proposalNow } from '../policy/proposal.js'
+import { underGrant } from '../policy/variables.js'
 import { prCommand } from '../pr/command.js'
 import { feedbackFor, forCurrentHead, readPrStatus, strangersNote } from '../pr/status.js'
 import { choicesFor as gateChoices, stopText } from '../review/gate.js'
@@ -505,13 +506,14 @@ export async function drive(slug: string, io: Io, given: Options): Promise<Headl
 
 async function control(
   slug: string,
-  io: Io,
+  own: Io,
   given: Options,
   recovered?: { unlock: () => void; parked: Stop | null },
 ): Promise<HeadlessReport> {
-  let initial = loadRun(io, slug, USAGE)
+  let initial = loadRun(own, slug, USAGE)
   const { root, store } = initial
   const grant = policyForRun(activePolicy(store, root), initial.run)
+  const io = underGrant(own, grant)
   let inspectionError: CliError | undefined
   if (
     initial.run.pr &&

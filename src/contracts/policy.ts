@@ -47,6 +47,11 @@ export const policyGrant = object({
   signals: optional(array(signalGrant)),
   /** The goals that the factory may work for, as they were agreed at the grant (#606). */
   goals: optional(array(goalGrant)),
+  /**
+   * The names of `turn-env` at the grant, which its turns and their checks receive besides the usual
+   * ones (#608). Without it, they receive every variable.
+   */
+  variables: optional(strings),
   /** Who settles a question of a plan. Without it, only the person. */
   questions: optional(literal('model')),
   /** The policy accepts criteria that wl proposed, once the review of the spec reaches this (#546). */
@@ -86,6 +91,14 @@ export const policyRecordFields = {
   at: string,
   replaced: optional(string),
 }
+/** Names only. A value of a variable is never printed or recorded. */
+export const policyVariables = object({
+  all: boolean,
+  received: strings,
+  signIn: strings,
+  credentials: strings,
+  missing: strings,
+})
 export const policyRecord = object(policyRecordFields)
 export const policyUsage = object({ runs: number, tokens: nullable(number), seconds: number })
 export const policySummaryFields = {

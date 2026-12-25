@@ -8,7 +8,9 @@ import { fixture, idea } from './headless-fixture.js'
 import { approved, turnsIn } from './refused-fixture.js'
 import { committed, stateOf } from './review-fixture.js'
 
-const refusedAfter = (...refused: string[]) => ({ WL_TEST_RUN_AFTER: JSON.stringify(refused) })
+const refusedAfter = (...refused: string[]) => ({
+  WHOLELOOP_TEST_RUN_AFTER: JSON.stringify(refused),
+})
 const JOURNAL = '/elsewhere/client/journal.md'
 
 describe('a read refused after the commit', () => {

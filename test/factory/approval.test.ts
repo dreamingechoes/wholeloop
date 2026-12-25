@@ -21,14 +21,14 @@ it.concurrent('answers the repository approval stop from the terminal', async ()
     'spec: not delegated, .wholeloop/config.json sets approvals to spec. To delegate it, run wl config set approvals none, or remove the point.',
   )
   expect(grant).toContain('Practical endpoint: planned after your spec approval.')
-  f.env.WL_TEST_RUN_MODE = 'force-policy'
+  f.env.WHOLELOOP_TEST_RUN_MODE = 'force-policy'
   const intake = JSON.parse((await f.command(['factory', '--client', 'opencode', '--json'])).output)
   const name = intake.items[0].slug
   expect(intake.items[0].stop).toMatchObject({
     reason: 'person',
     next: `wl run ${name} --reply "<answer>"`,
   })
-  delete f.env.WL_TEST_RUN_MODE
+  delete f.env.WHOLELOOP_TEST_RUN_MODE
   const approved = await f.command([
     'run',
     name,

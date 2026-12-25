@@ -9,7 +9,7 @@ import { CODE, FIRST, LATE, NEXT, NO, readers, SMALL, started, YES } from './hel
 it('leaves a content angle waiting, and holds nothing back for what comes late', async () => {
   const { f, slug } = await started()
   const { result } = await f.invoke(['run', slug], {
-    WL_TEST_HELD: CODE,
+    WHOLELOOP_TEST_HELD: CODE,
     ...told({
       correctness: { rounds: [[FOUND], [NEXT], [LATE]] },
       'correctness/refute': { verdictRounds: [YES, FIRST, NO] },
@@ -45,7 +45,7 @@ it('still holds a build back for what the correction causes, and for a serious p
   const { f, slug } = await started()
   const because = 'The last line changed what the name means.'
   const { result } = await f.invoke(['run', slug], {
-    WL_TEST_HELD: CODE,
+    WHOLELOOP_TEST_HELD: CODE,
     ...told({
       correctness: {
         rounds: [

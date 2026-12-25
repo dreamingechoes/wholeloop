@@ -26,7 +26,7 @@ it.each([
       '--hours',
       mode === 'timeout' ? String(2 / 3600) : '0.01',
     ])
-    const result = await f.invoke(idea, { WL_TEST_RUN_MODE: mode })
+    const result = await f.invoke(idea, { WHOLELOOP_TEST_RUN_MODE: mode })
     expect(result, JSON.stringify(result.result)).toMatchObject({
       code: 3,
       result: {
@@ -57,7 +57,7 @@ it('stops a build whose check cannot run, without an attempt and with what is mi
   ])
   execFileSync('git', ['commit', '--quiet', '-am', 'chore: change the check'], { cwd: f.root })
   await f.invoke(['policy', 'grant', '--points', 'spec', '--until', 'built', '--hours', '0.02'])
-  const mode = { WL_TEST_RUN_FAILS: 'fixture/local', WL_TEST_RUN_FAILS_TIMES: '1' }
+  const mode = { WHOLELOOP_TEST_RUN_FAILS: 'fixture/local', WHOLELOOP_TEST_RUN_FAILS_TIMES: '1' }
   const { result: asked } = await f.invoke(idea, mode)
   expect(await f.text(['plan', 'approve', asked.slug])).toContain('Approved')
   const built = await f.invoke(['run', asked.slug], mode)
@@ -86,7 +86,7 @@ it('says from when a run goes on that the time of the day cut, and wl run goes o
   ] as const)
     appendEvent(f.store, 'other-work-fixture', f.root, event)
   await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', `0.01,${102 / 3600}`])
-  const { result } = await f.invoke(idea, { WL_TEST_RUN_HANG: 'plan' })
+  const { result } = await f.invoke(idea, { WHOLELOOP_TEST_RUN_HANG: 'plan' })
   const { slug, stop } = result
   expect(stop).toMatchObject({
     reason: 'timeout',
@@ -108,7 +108,7 @@ it('says from when a run goes on that the time of the day cut, and wl run goes o
 it('starts a new client session when a run resumes after a refusal', async () => {
   const f = await fixture()
   await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.01'])
-  const stopped = await f.invoke(idea, { WL_TEST_RUN_MODE: 'refusal' })
+  const stopped = await f.invoke(idea, { WHOLELOOP_TEST_RUN_MODE: 'refusal' })
   expect(stopped.result.stop).toMatchObject({ reason: 'refused' })
   const resumed = await f.invoke(['run', stopped.result.slug])
   expect(resumed.result.turns).toHaveLength(2)

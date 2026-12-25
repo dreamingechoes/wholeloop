@@ -52,7 +52,7 @@ export function prepareFixture(
     WHOLELOOP_PROJECTS: projects,
     WHOLELOOP_LAST_READ_MS: '0',
     // The gate runs the same small check only once. A live smoke has no such folder.
-    PATH: [bin, process.env.WL_TEST_COMMANDS, dirname(process.execPath), process.env.PATH]
+    PATH: [bin, process.env.WHOLELOOP_TEST_COMMANDS, dirname(process.execPath), process.env.PATH]
       .filter(Boolean)
       .join(delimiter),
     GIT_AUTHOR_NAME: 'Wholeloop Smoke',
@@ -136,8 +136,8 @@ if (log) {
 }
 process.argv[1] = ${JSON.stringify(cli)}
 // The gate starts one build of this command hundreds of times.
-if (${Boolean(compiledCli)} && process.env.WL_TEST_REPO_SEEDS)
-  require('node:module').enableCompileCache(join(process.env.WL_TEST_REPO_SEEDS, 'compiled'))
+if (${Boolean(compiledCli)} && process.env.WHOLELOOP_TEST_REPO_SEEDS)
+  require('node:module').enableCompileCache(join(process.env.WHOLELOOP_TEST_REPO_SEEDS, 'compiled'))
 import(require('node:url').pathToFileURL(process.argv[1]).href).catch((error) => {
   process.stderr.write(String(error) + '\\n')
   process.exitCode = 4

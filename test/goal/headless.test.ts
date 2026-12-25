@@ -60,8 +60,8 @@ async function attempt(
     '1',
   )
   const { result } = await invoke(['run', SLUG], {
-    WL_TEST_RUN_SPEC: spec,
-    ...(fails ? { WL_TEST_RUN_GIVES_UP: '1' } : {}),
+    WHOLELOOP_TEST_RUN_SPEC: spec,
+    ...(fails ? { WHOLELOOP_TEST_RUN_GIVES_UP: '1' } : {}),
   })
   const turns = readFileSync(log, 'utf8')
   return { result, turns, recorded: findRun(store, root, SLUG) }

@@ -5053,6 +5053,12 @@
             "required": ["name", "command", "passed"],
             "additionalProperties": false
           }
+        },
+        "variables": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "commit", "tree", "passed", "checks"],

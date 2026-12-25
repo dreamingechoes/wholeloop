@@ -16,7 +16,7 @@ import { briefPath } from '../plan/workspace.js'
 import { HEADLESS } from '../policy/policy.js'
 import type { Choice } from '../run/choice.js'
 import { clientAdapter, currentChoices } from '../run/clients.js'
-import { CHECK, STEP, VERIFY, withoutSessions } from '../run/guard.js'
+import { CHECK, STEP, turnVariables, VERIFY, withoutSessions } from '../run/guard.js'
 import { reachTool } from '../run/turn-tool.js'
 import { turnEntries, usedTokens } from '../run/turn-usage.js'
 import { patience } from '../shared/clock.js'
@@ -304,7 +304,13 @@ export async function verifyBrief(
       adapter.id,
       invocation.args,
       work,
-      { ...env, ...invocation.env, [HEADLESS]: run.id, [STEP]: VERIFY, [CHECK]: id },
+      {
+        ...turnVariables(io.env, adapter),
+        ...invocation.env,
+        [HEADLESS]: run.id,
+        [STEP]: VERIFY,
+        [CHECK]: id,
+      },
       limit,
     )
     const to = Date.now()

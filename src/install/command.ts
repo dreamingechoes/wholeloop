@@ -29,6 +29,7 @@ import {
   recipeSourceLine,
 } from '../integrations/recipes.js'
 import { restrictionLines } from '../policy/policy.js'
+import { absent, turnEnv } from '../policy/variables.js'
 import { angleFiles } from '../review/angle-files.js'
 import { repositoryConflicts, repositoryPreferences, repositoryRules } from '../rules/inventory.js'
 import { conflictLine } from '../rules/order.js'
@@ -396,6 +397,14 @@ export const doctorCommand: Command = {
       detail: refused?.message ?? store,
       ...(refused ? { next: refused.next } : {}),
     })
+    const missing = selected ? [] : absent(turnEnv(ctx.root, store), io.env)
+    if (missing.length)
+      findings.push({
+        name: 'turn-env',
+        ok: false,
+        detail: `${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} not set here, so a turn without you would not receive ${missing.length === 1 ? 'it' : 'them'}`,
+        next: 'set it in your shell, or change the list with wl config set turn-env <names>',
+      })
     let headless: ReturnType<typeof stepSources> = []
     let review: ReturnType<typeof reviewSourceOf> = null
     let research: ReturnType<typeof checkSourceOf> = null

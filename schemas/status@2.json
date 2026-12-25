@@ -497,6 +497,12 @@
                     "additionalProperties": false
                   }
                 },
+                "variables": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "questions": {
                   "const": "model"
                 },
@@ -871,6 +877,12 @@
                       },
                       "required": ["name", "command", "passed"],
                       "additionalProperties": false
+                    }
+                  },
+                  "variables": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
                     }
                   }
                 },

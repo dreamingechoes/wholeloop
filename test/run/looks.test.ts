@@ -11,7 +11,7 @@ import { watchFixture } from '../factory/watch-fixture.js'
 import { fixture, idea } from './headless-fixture.js'
 
 const CONTINUED = 'The fixture continued after a permission refusal.'
-const looks = (...commands: string[]) => ({ WL_TEST_RUN_LOOKS: JSON.stringify(commands) })
+const looks = (...commands: string[]) => ({ WHOLELOOP_TEST_RUN_LOOKS: JSON.stringify(commands) })
 const turnsIn = (log: string) =>
   readFileSync(log, 'utf8')
     .split('\n')
@@ -102,8 +102,8 @@ it('stops at once when a look is followed by anything else', async () => {
   await f.invoke(grant('planned'))
   const { result } = await f.invoke(idea, {
     ...looks('ls -la'),
-    WL_TEST_RUN_MODE: 'permission',
-    WL_TEST_RUN_DENIED: 'git push',
+    WHOLELOOP_TEST_RUN_MODE: 'permission',
+    WHOLELOOP_TEST_RUN_DENIED: 'git push',
   })
   expect(result.stop).toMatchObject({ reason: 'refused', message: 'The client refused git push.' })
   expect(turnsIn(f.log)).toHaveLength(1)
@@ -115,7 +115,7 @@ const five = looks('ls', 'pwd', 'git status', 'cat titles.js', 'find .')
 it('ends a turn at its fifth look, and explains the rule once', async () => {
   const f = await fixture()
   await f.invoke(grant('planned'))
-  const once = await f.invoke(idea, { ...five, WL_TEST_RUN_LOOKS_ONCE: '1' })
+  const once = await f.invoke(idea, { ...five, WHOLELOOP_TEST_RUN_LOOKS_ONCE: '1' })
   expect(once.result.turns).toMatchObject([
     { refused: true, denied: 'ls', looks: { count: 5, first: 'ls' }, recorded: [] },
     { corrected: true, recorded: ['plan.checked'] },
@@ -135,7 +135,7 @@ it.each(['ls -la', `printf 'a  b' | tr -s ' '`])(
   async (look) => {
     const f = await fixture()
     await f.invoke(grant('planned'))
-    const { result } = await f.invoke(idea, { ...looks(look), WL_TEST_RUN_MODE: 'idle' })
+    const { result } = await f.invoke(idea, { ...looks(look), WHOLELOOP_TEST_RUN_MODE: 'idle' })
     expect(result.turns).toMatchObject([
       { refused: true, denied: look },
       { corrected: true, looks: { count: 1 } },

@@ -15,7 +15,7 @@ const THIS_NODE = /^[\w./-]{1,100}$/.test(process.execPath) ? `#!${process.execP
  * by, never through its own.
  */
 export function writeExecutable(path: string, text: string): void {
-  const shared = process.env.WL_TEST_REPO_SEEDS
+  const shared = process.env.WHOLELOOP_TEST_REPO_SEEDS
   const content = text.replace(ANY_NODE, THIS_NODE)
   rmSync(path, { force: true })
   if (!shared) {

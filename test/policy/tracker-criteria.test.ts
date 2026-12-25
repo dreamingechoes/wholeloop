@@ -116,7 +116,7 @@ it.each([
     await f.watch([f.stop])
     const { slug: name } = f.runFor('32')
     await f.scripted('answer', name, 'Use Untitled.')
-    f.env.WL_TEST_RUN_MODE = mode
+    f.env.WHOLELOOP_TEST_RUN_MODE = mode
     const { report } = await f.watch([f.stop])
     expect(report.items).toEqual([expect.objectContaining({ id: '32', ...item })])
     // One turn asked and one used the answer.

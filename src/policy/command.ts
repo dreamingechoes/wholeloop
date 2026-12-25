@@ -14,6 +14,7 @@ import { readSamples } from '../cost/samples.js'
 import { queueRules } from '../factory/choose.js'
 import { cardNames, moveBinding, moveProblem } from '../factory/move.js'
 import { taskBindings } from '../factory/queue.js'
+import { factoryClients } from '../factory/work.js'
 import { goalUseLine, goalUseOf, grantGoal } from '../goal/grant.js'
 import { routineUse, useLine } from '../maintenance/grant.js'
 import { routineNamed } from '../maintenance/routines.js'
@@ -41,6 +42,7 @@ import {
   usageFor,
 } from './policy.js'
 import { specGrantProblem } from './proposal.js'
+import { turnEnv, variableLines, variablesOf } from './variables.js'
 
 const GRANT =
   'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--signals <source>=<n>,...] [--goals <goal>=<n>,...] [--json]'
@@ -147,6 +149,9 @@ function show(
   const goals = (policy?.goals ?? []).map((entry) =>
     goalUseOf({ root, store }, entry, io.clock?.now() ?? Date.now()),
   )
+  const variables = policy
+    ? variablesOf(policy, io.env, factoryClients({ root, store, io, options: {} }, policy.until))
+    : undefined
   const maintenance = (policy?.maintain ?? []).map((entry) =>
     routineUse({ root, store }, entry, io.clock?.now() ?? Date.now()),
   )
@@ -158,6 +163,7 @@ function show(
       ...(maintenance.length ? { maintenance } : {}),
       ...(signals.length ? { signals } : {}),
       ...(goals.length ? { goals } : {}),
+      ...(variables ? { variables } : {}),
       ...(enough ? { enough } : {}),
     })
   else if (!policy) io.out('No policy for this repository. Grant one with wl policy grant.')
@@ -190,6 +196,7 @@ function show(
             ]
           : []),
         ...criteriaLines(policy, root, store, io.env),
+        ...(variables ? variableLines(variables) : []),
         ...(enough ? [enoughLine(enough)] : []),
         `Tracker comments: ${policy.comment ? 'one per item' : 'off'}.`,
         ...moveLines(policy, root, store),
@@ -463,6 +470,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
     maxDiff: number(values['max-diff'] ?? String(preset.maxDiff), 'max-diff'),
     runs,
     comment: values.comment === true,
+    variables: turnEnv(root, store),
     ...(queue ? { queue } : {}),
     ...(move ? { move } : {}),
     ...(maintain?.length ? { maintain } : {}),

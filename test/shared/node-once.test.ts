@@ -33,7 +33,7 @@ function project() {
     const { status, stdout, stderr } = spawnSync(node, args, {
       cwd: root,
       encoding: 'utf8',
-      env: { ...process.env, NODE_OPTIONS: '', WL_TEST_REPO_SEEDS: seen, ...env },
+      env: { ...process.env, NODE_OPTIONS: '', WHOLELOOP_TEST_REPO_SEEDS: seen, ...env },
     })
     return { status, stdout, stderr }
   }

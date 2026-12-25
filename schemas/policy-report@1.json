@@ -170,6 +170,12 @@
                 "additionalProperties": false
               }
             },
+            "variables": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
             "questions": {
               "const": "model"
             },

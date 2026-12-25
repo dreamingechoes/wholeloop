@@ -16,12 +16,12 @@ it('corrects the spec, goes on with the same build and tells the reviewer of the
     ...['plan.approved', 'build.started', 'build.reviewed', 'build.answered', 'build.replanned'],
     ...['plan.approved', 'build.reviewed', 'build.committed'],
   ])
-  const [turn] = heard({ log: f.env.WL_TEST_RUN_LOG ?? '' }).filter(({ replans }) => replans)
+  const [turn] = heard({ log: f.env.WHOLELOOP_TEST_RUN_LOG ?? '' }).filter(({ replans }) => replans)
   expect(turn.brief).toContain(`titles.js:1 ${FOUND.note} Why: ${WHY}`)
   // The plan has to say what it chose, or its check does not pass.
   expect(turn).toMatchObject({ status: 1, said: expect.stringContaining('what was decided') })
   // The build reads what is still open, and that the spec is another one.
-  const [, corrects] = heard({ log: f.env.WL_TEST_RUN_LOG ?? '' }).filter(
+  const [, corrects] = heard({ log: f.env.WHOLELOOP_TEST_RUN_LOG ?? '' }).filter(
     ({ corrects }) => corrects,
   )
   expect(corrects.brief).toContain(FOUND.note)

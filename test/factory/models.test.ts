@@ -74,8 +74,8 @@ it('reviews each build with a third model, and shows it in the report', async ()
   })
   const note = 'A tab is not a space here.'
   const finding = { file: 'titles.js', line: 1, note }
-  f.env.WL_TEST_RUN_REVIEW = JSON.stringify([[finding], [finding]])
-  f.env.WL_TEST_RUN_REVIEW_OF = QUEUE[0].title
+  f.env.WHOLELOOP_TEST_RUN_REVIEW = JSON.stringify([[finding], [finding]])
+  f.env.WHOLELOOP_TEST_RUN_REVIEW_OF = QUEUE[0].title
   const { items, total } = await factory(f)
   expect(items.map(({ endpoint }: { endpoint: string }) => endpoint)).toEqual(['draft', 'draft'])
   const reviewOf = (id: string) => items.find((item: { id: string }) => item.id === id).review
@@ -137,7 +137,7 @@ it('builds two slices of different levels at the same time, each with its own cl
     'build-hard-model': 'large',
   })
   // Each build waits until the other has started, and fails when it has not.
-  Object.assign(f.env, { WL_TEST_RUN_WAVE: '2', WL_TEST_RUN_WAVE_STEP: 'build' })
+  Object.assign(f.env, { WHOLELOOP_TEST_RUN_WAVE: '2', WHOLELOOP_TEST_RUN_WAVE_STEP: 'build' })
   // What the person's terminal would show for each step, read when it ends.
   const seen: string[] = []
   const live: Live = {

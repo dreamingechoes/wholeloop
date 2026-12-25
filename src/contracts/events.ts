@@ -343,6 +343,7 @@ export const eventSchema = union(
     tree: string,
     passed: boolean,
     checks: array(baselineCheck),
+    variables: optional(array(string)),
   }),
   // A reworded commit keeps its tree, which is what identifies the checked build (#31).
   event('build.committed', {

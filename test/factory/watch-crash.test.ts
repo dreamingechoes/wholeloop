@@ -89,9 +89,9 @@ it.concurrent('has the smoke kill its watch while the client builds', async () =
   const f = watchFixture()
   await configureFactory(f, [task])
   await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'built')
-  f.env.WL_TEST_RUN_HANG = 'build'
+  f.env.WHOLELOOP_TEST_RUN_HANG = 'build'
   const [line] = await killWatch(f, ['--client', 'opencode'], 5)
-  delete f.env.WL_TEST_RUN_HANG
+  delete f.env.WHOLELOOP_TEST_RUN_HANG
   const { slug } = f.runFor('31')
   expect(line).toMatch(new RegExp(`^Killed the watch .+ during the build turn of ${slug}\\.$`))
   const next = await f.watch([f.stop])

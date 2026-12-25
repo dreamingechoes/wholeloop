@@ -16,7 +16,7 @@ it('builds a task with the model of its level, and says so in the report', async
   // The script that a criterion runs is only in the person's folder, and the build has to find it.
   const script = '.wholeloop/work/<slug>/rules.mjs'
   const spec = {
-    WL_TEST_RUN_SPEC: written('hard', 'the reason').replace(
+    WHOLELOOP_TEST_RUN_SPEC: written('hard', 'the reason').replace(
       '## Acceptance criteria\n',
       `## Acceptance criteria\n- [ ] The rules hold — checked by command "node ${script}"\n`,
     ),
@@ -38,7 +38,7 @@ it('builds as before without settings for the levels, whatever the spec says', a
   const f = await fixture()
   await set(f, { 'build-model': 'medium' })
   await grant(f, 'built')
-  const fails = { WL_TEST_RUN_SPEC: written('hard'), WL_TEST_RUN_FAILS: 'medium' }
+  const fails = { WHOLELOOP_TEST_RUN_SPEC: written('hard'), WHOLELOOP_TEST_RUN_FAILS: 'medium' }
   const { slug } = (await f.invoke(idea, fails)).result
   const { result } = await f.invoke(['run', slug, '--reply', APPROVE], fails)
   expect(names(f).slice(-1)).toEqual(['build: opencode medium'])
@@ -49,13 +49,13 @@ it('builds as before without settings for the levels, whatever the spec says', a
 
 it.each<[string, Record<string, string>, NodeJS.ProcessEnv, string]>([
   ['the setting is off', { escalate: 'off' }, {}, 'limit'],
-  ['it failed once and asked', {}, { WL_TEST_RUN_FAILS_TIMES: '1' }, 'person'],
-  ['its client fails', {}, { WL_TEST_RUN_MODE: 'client' }, 'client'],
-  ['a command is refused', {}, { WL_TEST_RUN_MODE: 'permission' }, 'refused'],
+  ['it failed once and asked', {}, { WHOLELOOP_TEST_RUN_FAILS_TIMES: '1' }, 'person'],
+  ['its client fails', {}, { WHOLELOOP_TEST_RUN_MODE: 'client' }, 'client'],
+  ['a command is refused', {}, { WHOLELOOP_TEST_RUN_MODE: 'permission' }, 'refused'],
 ])('stays with its model when %s', async (_name, settings, env, reason) => {
   const { f, slug } = await planned()
   await set(f, settings)
-  const { result } = await f.invoke(['run', slug], { WL_TEST_RUN_FAILS: 'small', ...env })
+  const { result } = await f.invoke(['run', slug], { WHOLELOOP_TEST_RUN_FAILS: 'small', ...env })
   expect(result.stop, JSON.stringify(result)).toMatchObject({ reason })
   expect(new Set(names(f).slice(2))).toEqual(new Set(['build: opencode small']))
   expect(result).not.toHaveProperty('movedUp')
@@ -63,7 +63,9 @@ it.each<[string, Record<string, string>, NodeJS.ProcessEnv, string]>([
 
 it('gives the command line the last word on every level', async () => {
   const { f, slug } = await planned()
-  const { result } = await f.invoke(['run', slug, '--model', 'mine'], { WL_TEST_RUN_FAILS: 'mine' })
+  const { result } = await f.invoke(['run', slug, '--model', 'mine'], {
+    WHOLELOOP_TEST_RUN_FAILS: 'mine',
+  })
   expect(names(f).slice(2)).toEqual(['build: opencode mine'])
   expect(result.stop).toMatchObject({ reason: 'limit' })
 })
