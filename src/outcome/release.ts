@@ -6,6 +6,7 @@ import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
 import { hostFor } from '../hosts/index.js'
+import { readMerge } from '../hosts/merge.js'
 import { CHECKPOINT_NOTES, checkpointNotes } from '../learn/impact.js'
 import { deploymentLine, readDeployment } from '../release/deployment.js'
 import { ROLLOUT_NOTES, rolloutNotes } from '../rollout/notes.js'
@@ -71,7 +72,12 @@ export function releaseOutside(
     if (!known.pr)
       throw new CliError(`${known.slug} is not proposed yet.`, EXIT.refused, `wl pr ${known.slug}`)
     const { url, number } = known.pr
-    if (hostFor(root, io.env, url).merge(known.pr).state === 'CLOSED') {
+    const view = readMerge(
+      hostFor(root, io.env, url),
+      known.pr,
+      `wl release ${known.slug}, once the cause is fixed.`,
+    )
+    if (view.state === 'CLOSED') {
       if (known.phase !== 'closed')
         appendEvent(store, known.id, root, { type: 'pr.closed', url, number })
       if (json)

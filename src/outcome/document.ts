@@ -98,7 +98,10 @@ export function readOutcome(context: RunContext, env: NodeJS.ProcessEnv): RunSta
       EXIT.refused,
       `write it with the person, then run ${command}.`,
     )
-  const { heard, reply } = requireReply(readRun(store, run.id), root, env)
+  const { heard, reply } = requireReply(readRun(store, run.id), root, env, {
+    kept: `they have not agreed to what ${OUTCOME_FILE} says and nothing is measured from it`,
+    ask: 'their agreement to its Success checks',
+  })
   writeRunFile(store, run.id, OUTCOME_FILE, text)
   appendEvent(store, run.id, root, {
     type: 'outcome.written',

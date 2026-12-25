@@ -3,6 +3,7 @@
 import { CliError, EXIT } from '../cli/errors.js'
 import type { OutsideChange } from '../contracts/outcome.js'
 import { hostFor } from '../hosts/index.js'
+import { readMerge } from '../hosts/merge.js'
 import { defaultBranch, fetchBranch, git, revision } from '../shared/git.js'
 import { webUrl } from '../shared/web-url.js'
 
@@ -25,7 +26,7 @@ function mergedPull(root: string, env: NodeJS.ProcessEnv, target: string): Merge
       `${pull.url} belongs to another repository.`,
       'run wl in the repository of the change.',
     )
-  const view = host.merge(pull)
+  const view = readMerge(host, pull, 'run this again once the cause is fixed.')
   if (view.state !== 'MERGED')
     throw refuse(
       view.state === 'CLOSED'

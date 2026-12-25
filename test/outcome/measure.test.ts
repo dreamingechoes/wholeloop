@@ -1,5 +1,6 @@
 // From outcome.md, the readings, steps and decisions are the ones of a change built with wl (#591).
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { learnEvidence } from '../../src/against/evidence.js'
 import { daysAgo, METRICS, outcome, PURPOSE, project, ROLLOUT, SLUG } from './fixture.js'
@@ -50,6 +51,23 @@ describe('outcome.md', () => {
     expect(taken()).toHaveLength(2)
     expect(f.kept('outcome.md')).toContain('Orders load')
   })
+})
+
+it('waits for the person to agree, and says that it is not a decision yet', async () => {
+  const f = await measured({}, PERSON, '')
+  const home = join(f.temp, 'client')
+  mkdirSync(join(home, 'projects', 'example'), { recursive: true })
+  writeFileSync(
+    join(home, 'projects', 'example', 'measure.jsonl'),
+    '{"type":"user","timestamp":"2020-01-01T00:00:00Z","message":{"content":"Measure it."}}\n',
+  )
+  Object.assign(f.env, { CLAUDE_CONFIG_DIR: home, CLAUDE_CODE_SESSION_ID: 'measure' })
+  const waiting = await f.wl('learn', SLUG, '--no-wait')
+  expect(waiting.code).toBe(3)
+  expect(waiting.err).toContain('they have not agreed to what outcome.md says')
+  expect(waiting.err).toContain('ask the person for their agreement to its Success checks')
+  expect(waiting.err).not.toContain('decision')
+  expect(f.state()?.outside?.hash).toBeUndefined()
 })
 
 describe('its Success checks', () => {

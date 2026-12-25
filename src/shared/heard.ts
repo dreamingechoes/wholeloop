@@ -168,13 +168,19 @@ export function requireHeard(
 }
 
 /** Read the reply and its hearing result together, so its recorded identity cannot race the check. */
-export function requireReply(events: readonly RunEvent[], root: string, env: NodeJS.ProcessEnv) {
+export function requireReply(
+  events: readonly RunEvent[],
+  root: string,
+  env: NodeJS.ProcessEnv,
+  /** What waits for the person, when it is not a decision. */
+  wanted = { kept: 'their decision cannot be recorded', ask: 'the decision' },
+) {
   const { heard, reply, changed } = hearing(events, root, env)
   if (heard === 'no')
     throw new CliError(
-      `${changed ? `The state changed: ${changed}. ` : ''}The person has not answered since they were asked, so their decision cannot be recorded. A cancelled question, or the session's own reading of an earlier message, is not their answer.`,
+      `${changed ? `The state changed: ${changed}. ` : ''}The person has not answered since they were asked, so ${wanted.kept}. A cancelled question, or the session's own reading of an earlier message, is not their answer.`,
       EXIT.refused,
-      'ask the person for the decision in your reply, and wait for their answer before running this again.',
+      `ask the person for ${wanted.ask} in your reply, and wait for their answer before running this again.`,
     )
   return { heard, reply }
 }

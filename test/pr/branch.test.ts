@@ -1,7 +1,8 @@
 // A branch that somebody wrote gets its pull request, which says what was checked and what was not (#592).
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { writeExecutable } from '../../measure/smoke/executable.js'
 import { workFolder } from '../../src/plan/workspace.js'
 import { branchBlock, branchBody, withBlock } from '../../src/pr/block.js'
 import { listRuns } from '../../src/state/runs.js'
@@ -278,6 +279,26 @@ describe('after the merge', () => {
     await f.ok('learn', 'start', 'any-other-name', '--change', '7', PURPOSE)
     expect(f.state(SLUG)).toMatchObject({ phase: 'released', outside: { purpose: PURPOSE } })
     expect(f.state('any-other-name')).toBeNull()
+  })
+
+  it('says what the host answered when it cannot read the merge', async () => {
+    const f = branch()
+    await opened(f)
+    const bin = join(f.temp, 'failing')
+    mkdirSync(bin)
+    writeExecutable(
+      join(bin, 'gh'),
+      '#!/bin/bash\nif [[ $1:$2 == pr:view ]]; then echo "HTTP 403: not allowed" >&2; exit 1; fi\n',
+    )
+    f.env.PATH = `${bin}${delimiter}${f.env.PATH}`
+    const released = await f.wl('release', SLUG)
+    expect(released.code).toBe(3)
+    expect(released.err).toContain(`gh could not read ${PULL}: HTTP 403: not allowed`)
+    expect(released.err).toContain(`Next: wl release ${SLUG}, once the cause is fixed.`)
+    const measured = await f.wl('learn', 'start', SLUG, PURPOSE)
+    expect(measured.code).toBe(3)
+    expect(measured.err).toContain('Could not read the pinned pull request')
+    expect(f.state(SLUG)?.phase).toBe('in review')
   })
 
   it('stops waiting for one that was closed, or that the person drops', async () => {
