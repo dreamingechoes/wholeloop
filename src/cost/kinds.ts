@@ -44,6 +44,12 @@ export const STEP: { [T in Type]: StepKind | 'around' | 'reading' | 'apart' } = 
   // Framing a problem and deciding on it is a step of its own, before any plan (#242).
   'frame.started': 'frame',
   'frame.decided': 'frame',
+  // A goal has a log of its own, with no step of a change in it (#604).
+  'goal.started': 'apart',
+  'goal.checked': 'apart',
+  'goal.agreed': 'apart',
+  'goal.read': 'apart',
+  'goal.ended': 'apart',
   'plan.started': 'plan',
   'plan.checked': 'plan',
   'plan.reviewed': 'plan',

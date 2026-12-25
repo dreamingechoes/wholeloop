@@ -155,10 +155,11 @@ const readsPeriods = ({ binding }: MetricDefinition) =>
     ? binding.tool.args.includes('{window-start}')
     : binding.source.includes('WHOLELOOP_CHECKPOINT_FROM')
 
-async function observe(
+/** Reads one number through its channel, and leaves to the caller what it is recorded for. */
+export async function observe(
   definition: MetricDefinition,
   options: ReadingOptions,
-  scope: MetricScope,
+  scope: Pick<MetricScope, 'root' | 'store'> & { run: { id: string } },
   history: RunEvent[],
   key: string,
   previousRead?: string,

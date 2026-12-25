@@ -18,9 +18,9 @@ export function isMetricBinding(binding: Binding): binding is LegacyMetricBindin
   )
 }
 
-export function metricBindings(root: string, store: string): MetricBinding[] {
-  return resolveBindings(root, store).filter(
-    (binding): binding is MetricBinding =>
-      isMetricBinding(binding) || (binding.point.startsWith('metric.') && isToolBinding(binding)),
-  )
-}
+/** Whether wl can read a number through it, whatever its channel. */
+export const readableMetric = (binding: Binding): binding is MetricBinding =>
+  isMetricBinding(binding) || (binding.point.startsWith('metric.') && isToolBinding(binding))
+
+export const metricBindings = (root: string, store: string): MetricBinding[] =>
+  resolveBindings(root, store).filter(readableMetric)

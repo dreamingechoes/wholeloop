@@ -9,6 +9,7 @@ import { EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { detectSession } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
+import { standingText, summaryOf } from '../goal/standing.js'
 import { hostFor } from '../hosts/index.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
 import { decisionDue, successIn } from '../learn/decision-due.js'
@@ -23,6 +24,7 @@ import {
 import { conflictingRuns } from '../pr/conflicts.js'
 import { rolloutLine } from '../rollout/state.js'
 import type { ClientSession } from './events.js'
+import type { GoalState } from './goals.js'
 import { storeRoot } from './location.js'
 import type { RunState } from './project.js'
 import { listRuns } from './runs.js'
@@ -219,6 +221,33 @@ function unfinished(run: RunState, invoke: SkillInvoker, change: string): NextAc
 
 const oldest = (a: RunState, b: RunState) => a.updatedAt.localeCompare(b.updatedAt)
 
+/** A goal that the person has not agreed, or one that is still far. One that is over needs nothing. */
+function goalActions(
+  goals: readonly GoalState[],
+  state: 'proposed' | 'open',
+  invoke: SkillInvoker,
+): NextAction[] {
+  return goals.flatMap((goal): NextAction[] => {
+    const summary = summaryOf(goal)
+    if (summary.state !== state) return []
+    return [
+      {
+        // The published kinds are closed, and what moves a goal is a plan.
+        kind: 'plan',
+        slug: goal.slug,
+        text:
+          state === 'open'
+            ? `Goal ${goal.slug}: ${standingText(summary)}`
+            : `The goal ${goal.slug} is not agreed yet: finish its measure and limits, and ask the person to agree it.`,
+        ...invoke('wl-goal', goal.slug),
+        ready: false,
+      },
+    ]
+  })
+}
+
+const SLICES = 'slices ready'
+
 /** Every action that a repository offers, under what it waits for, the first level first. */
 function actionLevels(
   runs: readonly RunState[],
@@ -227,6 +256,7 @@ function actionLevels(
   invoke: SkillInvoker,
   conflicting: (run: RunState) => boolean,
   change: string,
+  goals: readonly GoalState[] = [],
 ): { label: string; actions: NextAction[] }[] {
   const forRun = (run: RunState, current: ClientSession | null, action: NextAction) =>
     forSession(run, current, action, change)
@@ -249,10 +279,13 @@ function actionLevels(
   return [
     {
       label: 'in progress',
-      actions: sorted.flatMap((run) => {
-        const action = unfinished(run, invoke, change)
-        return action ? [forRun(run, current, action)] : []
-      }),
+      actions: [
+        ...sorted.flatMap((run) => {
+          const action = unfinished(run, invoke, change)
+          return action ? [forRun(run, current, action)] : []
+        }),
+        ...goalActions(goals, 'proposed', invoke),
+      ],
     },
     {
       label: 'in review',
@@ -393,7 +426,7 @@ function actionLevels(
         ),
     },
     {
-      label: 'slices ready',
+      label: SLICES,
       actions: sorted.flatMap((run) => {
         // The initiative lists the slices of all its scopes, in the order of the PRD.
         if (
@@ -422,6 +455,7 @@ function actionLevels(
         })
       }),
     },
+    { label: 'goals open', actions: goalActions(goals, 'open', invoke) },
   ]
 }
 
@@ -456,9 +490,10 @@ export function nextAction(
   invoke: SkillInvoker = defaultSkillInvoker,
   conflicting: (run: RunState) => boolean = () => false,
   change = 'pull request',
+  goals: readonly GoalState[] = [],
 ): Next {
-  const levels = actionLevels(runs, hasSuccess, current, invoke, conflicting, change)
-  const ready = levels.at(-1)?.actions ?? []
+  const levels = actionLevels(runs, hasSuccess, current, invoke, conflicting, change, goals)
+  const ready = levels.find(({ label }) => label === SLICES)?.actions ?? []
   const elsewhere = levels.flatMap((level) => level.actions.filter((action) => action.otherSession))
   for (const level of levels) {
     const [action, ...rest] = level.actions.filter((candidate) => !candidate.otherSession)
@@ -540,7 +575,8 @@ export function nextForRepository(
   env: NodeJS.ProcessEnv,
   askPrs = false,
 ): Next {
-  const runs = addCheckpointProgress(store, listRuns(store, { repo: root }))
+  const goals: GoalState[] = []
+  const runs = addCheckpointProgress(store, listRuns(store, { repo: root, goals }))
   const conflicting = askPrs ? conflictingRuns(root, env, runs) : new Set<string>()
   return nextAction(
     runs,
@@ -549,6 +585,7 @@ export function nextForRepository(
     skillInvoker(env, root),
     (run) => conflicting.has(run.id),
     hostFor(root, env).change,
+    goals,
   )
 }
 

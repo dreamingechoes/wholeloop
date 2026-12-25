@@ -6,6 +6,7 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
+import { finishGoal, namedGoal } from '../goal/end.js'
 import { sliceRuns } from '../plan/initiative.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
@@ -91,6 +92,19 @@ export const doneCommand: Command = {
     if (positionals.length !== 1) throw usageError('Name one piece of work.', USAGE)
     const note = values.note?.replace(/\s+/g, ' ').trim()
     if (values.note !== undefined && !note) throw usageError('Say why after --note.', USAGE)
+    const named = namedGoal(io, positionals[0])
+    if (named) {
+      const { id, slug } = named.goal
+      const { result, already, note: said } = finishGoal(named, note)
+      const next = `Next: nothing.${already === 'dropped' ? '' : ` wl goal check ${slug} is the first step to open it again.`}`
+      if (values.json)
+        printJson(io, 'wholeloop/done@1', {
+          ...{ run: id, slug, result, next },
+          ...(said ? { note: said } : {}),
+        })
+      else io.out(`${already ? 'Already ended' : 'Done'}: ${slug} ends with ${result}.\n${next}`)
+      return EXIT.ok
+    }
     const { root, store, run } = loadRun(io, positionals[0], USAGE, {
       allowProblem: true,
       allowQuestion: true,

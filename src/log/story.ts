@@ -6,6 +6,7 @@ import { labelsOf } from '../against/lines.js'
 import { DOING } from '../against/prompt.js'
 import { tally } from '../discover/results.js'
 import { cardLine } from '../factory/move.js'
+import { amountText } from '../metrics/value.js'
 import { agreedLines } from '../plan/proposal.js'
 import { ciWords } from '../pr/status.js'
 import { choiceName } from '../run/choice.js'
@@ -51,6 +52,11 @@ const findingLines = (findings: Of<'headless.reviewed'>['findings']) =>
   findings.map(
     ({ file, line, note, angle, level }, index) =>
       `${index + 1}. ${file}:${line} ${note}${angle ? ` (${level}, ${angle})` : ''}`,
+  )
+
+const readingLines = ({ measure, guardrails }: Of<'goal.read'>['reading']) =>
+  [measure, ...guardrails].map(
+    (number) => `${number.metric}: ${number.state === 'value' ? amountText(number) : number.state}`,
   )
 
 /** Who decided, as the event says it. Earlier versions did not. */
@@ -144,6 +150,23 @@ const TELL: Tell = {
     }
   },
   'frame.started': ({ problem }) => ({ text: `Problem framed: ${problem}`, matters: true }),
+  'goal.started': ({ goal }) => ({ text: `Goal started: ${goal}`, matters: true }),
+  'goal.checked': ({ reading, ready }) => ({
+    text: `Goal measured before its agreement${ready ? '' : ', and it cannot be agreed yet'}`,
+    details: readingLines(reading),
+  }),
+  'goal.agreed': ({ terms, heard }) => ({
+    text: `Goal agreed${decidedBy({ heard })}: ${terms.measure.metric} ${terms.measure.target}, in at most ${amount(terms.attempts, 'attempt')} until ${terms.until}`,
+    matters: true,
+  }),
+  'goal.read': ({ reading }) => ({
+    text: `Goal measured${reading.commit ? ` at ${commitName(reading.commit)}` : ''}`,
+    details: readingLines(reading),
+  }),
+  'goal.ended': ({ reason, number, note }) => ({
+    text: `Goal ${reason === 'met' || reason === 'dropped' ? reason : `ended, ${reason}`}, at ${amountText(number)}${note ? `: ${note}` : ''}`,
+    matters: true,
+  }),
   'decision.case-started': null,
   'decision.case-point': null,
   'decision.case-settled': null,

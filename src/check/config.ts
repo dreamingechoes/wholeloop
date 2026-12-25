@@ -467,6 +467,11 @@ export const SETTINGS = {
     help: 'the output tokens a PRD may spend, such as 25000 or 25k',
     parse: tokensOf('prd-budget', '25000 or 25k'),
   },
+  'goal-readings': {
+    default: 3,
+    help: 'how many times a goal reads its number in the same commit, 1 or more; the middle one counts',
+    parse: wholeNumber('goal-readings', 1),
+  },
   chain: {
     default: 'on',
     help: `one of ${CHAIN.join(', ')}`,
@@ -959,6 +964,7 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'plan-model',
     ],
   },
+  { title: 'Goals', keys: ['goal-readings'] },
   {
     title: 'Build',
     keys: [

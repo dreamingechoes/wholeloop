@@ -4,6 +4,7 @@
 
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
+import { basename } from 'node:path'
 import { boardNotes } from '../board/standing.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
@@ -17,6 +18,7 @@ import { resultsOf } from '../discover/results.js'
 import { mergeLines } from '../factory/choose.js'
 import { duration, escalationsOf, openRuns, watchLines } from '../factory/escalation.js'
 import { policyNotices } from '../factory/tell.js'
+import { type GoalSummary, standingText, summaryOf } from '../goal/standing.js'
 import { hostFor } from '../hosts/index.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
 import { decisionDue, successIn } from '../learn/decision-due.js'
@@ -44,6 +46,7 @@ import { signalsStanding } from '../signals/sources.js'
 import { type Attention, attentionNotes, attentionOf, GROUPS, type Group } from './attention.js'
 import type { RunEvent } from './events.js'
 import { factoryStanding } from './factory.js'
+import type { GoalState } from './goals.js'
 import { leftoverWorktrees, statusLeftoverLine } from './leftover-worktrees.js'
 import { storeRoot } from './location.js'
 import type { Phase, RunState } from './project.js'
@@ -487,6 +490,12 @@ function boardAddresses(named: StatusRun[], shown: StatusRun[], all: StatusRun[]
   )
 }
 
+const goalLines = (goals: (GoalSummary & { repo: string })[], all: boolean): string[] =>
+  goals.map(
+    (goal) =>
+      `Goal ${goal.slug}${all ? ` in ${basename(goal.repo)}` : ''}: ${standingText(goal)}${goal.state === 'proposed' ? ' It waits for your agreement.' : ''}`,
+  )
+
 export const statusCommand: Command = {
   summary: 'Show where each piece of work is',
   usage: [USAGE, ONE_USAGE],
@@ -503,10 +512,12 @@ export const statusCommand: Command = {
     const all = values.all === true || root === null
     const invalidEvents: InvalidEvent[] = []
     const events = new Map<string, RunEvent[]>()
+    const recordedGoals: GoalState[] = []
     const recorded = listRuns(store, {
       repo: all ? undefined : (root ?? ''),
       invalidEvents,
       events,
+      goals: recordedGoals,
     })
     const everything = statusRuns(
       addCheckpointProgress(store, recorded),
@@ -514,11 +525,15 @@ export const statusCommand: Command = {
       successIn(store),
     ).map((run) => withInterruption(store, run))
     const named = everything.filter((run) => run.slug === slug && !run.replaced)
-    if (slug && !named.length)
+    // One that is over is in wl goal, as learned work is in wl log.
+    const goals = recordedGoals
+      .map((goal) => ({ ...summaryOf(goal, [], now), repo: goal.repo }))
+      .filter((goal) => (slug ? goal.slug === slug : goal.state !== 'ended'))
+    if (slug && !named.length && !goals.length)
       throw noRunNamed(slug, {
         what: 'work *',
         next: 'check the name with wl status.',
-        among: everything,
+        among: [...everything, ...recordedGoals],
       })
     // An initiative is told with its scopes and its slices.
     const runs = slug
@@ -553,6 +568,7 @@ export const statusCommand: Command = {
         ...(maintenance ? { maintenance } : {}),
         ...(signals ? { signals } : {}),
         ...(parked.length ? { parked } : {}),
+        ...(goals.length ? { goals: goals.map(({ repo: _repo, ...goal }) => goal) } : {}),
         scope: all ? 'all' : 'repository',
         runs: runs.map((run) => {
           const { group, since, spent } = attentionOf(run, events.get(run.id) ?? [])
@@ -567,7 +583,7 @@ export const statusCommand: Command = {
     }
     for (const invalid of invalidEvents) io.err(invalidEventLine(invalid))
     const invoke = skillInvoker(io.env, root)
-    if (!runs.length) {
+    if (!runs.length && !goals.length) {
       const plan = invoke('wl-plan', '<idea>').command
       io.out(
         all
@@ -594,6 +610,7 @@ export const statusCommand: Command = {
         }),
       )
     }
+    for (const line of goalLines(goals, all)) io.out(line)
     for (const { chosen, tracker } of named)
       if (chosen && tracker) io.out(`Item ${tracker.id} went before the rest for this: ${chosen}.`)
     for (const { criteria } of named)

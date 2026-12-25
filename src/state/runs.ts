@@ -2,6 +2,7 @@
 import { CliError, EXIT } from '../cli/errors.js'
 import { didYouMean } from '../cli/suggest.js'
 import type { RunEvent } from './events.js'
+import { findGoal, type GoalState, readGoalState } from './goals.js'
 import { projectRun, type RunState } from './project.js'
 import { movedPath, readMoves } from './repositories.js'
 import { type InvalidEvent, listRunIds, readRun } from './store.js'
@@ -26,6 +27,8 @@ export function listRuns(
     events?: Map<string, RunEvent[]>
     /** With it, a record that cannot be read is named there and the others go on. */
     unreadable?: { run: string; problem: string }[]
+    /** Filled with the goals of the same repositories, which are not runs (#604). */
+    goals?: GoalState[]
   } = {},
 ): RunState[] {
   const runs: RunState[] = []
@@ -42,6 +45,14 @@ export function listRuns(
       filter.unreadable.push({ run: id, problem })
       continue
     }
+    if (events[0]?.type === 'goal.started') {
+      const goal = filter.goals && readGoalState(store, events, moves)
+      if (goal && (!filter.repo || goal.repo === filter.repo)) {
+        filter.goals?.push(goal)
+        filter.events?.set(id, events)
+      }
+      continue
+    }
     if (!state) filter.unreadable?.push({ run: id, problem: 'Its first event cannot be read.' })
     if (!state || (filter.repo && state.repo !== filter.repo)) continue
     runs.push(state)
@@ -53,6 +64,16 @@ export function listRuns(
 /** The most recent run for a slug in a repository, or null. */
 export function findRun(store: string, repo: string, slug: string): RunState | null {
   return listRuns(store, { repo }).find((run) => run.slug === slug) ?? null
+}
+
+/** Refuses a goal where a command needs work, before it says that there is no such name. */
+export function refuseGoal(store: string, repo: string, slug: string): void {
+  if (findGoal(store, repo, slug))
+    throw new CliError(
+      `${slug} is a goal, not a change.`,
+      EXIT.refused,
+      `wl goal ${slug} shows where it is.`,
+    )
 }
 
 /** Refuses a slug that has no such work here, with the one that the person can have meant. */

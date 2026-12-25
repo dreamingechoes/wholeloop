@@ -5,7 +5,8 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { CliError, EXIT } from '../cli/errors.js'
 import { writtenFile } from '../plan/document.js'
 import { parseSpec } from '../plan/spec.js'
-import { briefPath, initiativePath, problemPath, workFolder } from '../plan/workspace.js'
+import { briefPath, goalPath, initiativePath, problemPath, workFolder } from '../plan/workspace.js'
+import type { GoalState } from '../state/goals.js'
 import { realPath } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { readRunFile } from '../state/store.js'
@@ -23,11 +24,22 @@ export function documentOf(store: string, root: string, run: RunState): string {
         : run.kind === 'initiative'
           ? ['initiative.md', initiativePath(root, slug)]
           : [own, join(workFolder(root, slug), own)]
+  return readDocument(store, { id, slug: run.slug, name, path })
+}
+
+/** A goal as the person agreed it, or as it is written so far. */
+export const goalDocument = (store: string, root: string, { id, slug }: GoalState): string =>
+  readDocument(store, { id, slug, name: 'goal.md', path: goalPath(root, slug) })
+
+function readDocument(
+  store: string,
+  { id, slug, name, path }: { id: string; slug: string; name: string; path: string },
+): string {
   const text =
     readRunFile(store, id, name) ?? (existsSync(path) ? readFileSync(path, 'utf8') : null)
   if (!text?.trim())
     throw new CliError(
-      `${run.slug} has no ${name} yet.`,
+      `${slug} has no ${name} yet.`,
       EXIT.refused,
       `write it at ${path}, as its step says.`,
     )

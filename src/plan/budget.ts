@@ -16,6 +16,8 @@ import type { Value } from '../contracts/schema.js'
 import { PLAN_WRITE_AT, type Standing, standing } from '../cost/budget.js'
 import { spentSoFar } from '../cost/command.js'
 import type { AdapterContext } from '../install/adapter.js'
+import { unconnectedMetrics } from '../integrations/connected.js'
+import { plannedMetrics } from '../metrics/plan.js'
 import { builderOf, plannedLevel } from '../run/planned-model.js'
 import { undecided } from '../run/replan.js'
 import { count } from '../shared/count.js'
@@ -206,6 +208,14 @@ export function planCheck(args: string[], io: Io): number {
     run.criteria && io.env.WHOLELOOP_HEADLESS && found.length === 1 && found[0] === STILL_OPEN,
   )
   const problems = asks ? [] : found
+  const unconnected =
+    written && text !== null && !problems.length
+      ? unconnectedMetrics(
+          plannedMetrics({ root, store, run }, parseSpec(text)).definitions,
+          io.env,
+          root,
+        )
+      : []
   const approve: Approval | null =
     written && text !== null
       ? {
@@ -215,6 +225,7 @@ export function planCheck(args: string[], io: Io): number {
               ? relative(io.cwd, linkedSpec(io.cwd, slug))
               : shownPath(io.cwd, path),
           ),
+          ...(unconnected.length ? { unconnected } : {}),
           // An invalid level is one of the problems, which are said instead of this.
           ...(problems.length ? {} : plannedDifficulty(root, store, run, parseSpec(text), io.env)),
         }

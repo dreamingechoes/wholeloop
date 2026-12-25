@@ -87,6 +87,9 @@ export const briefPath = (root: string, slug: string) => join(workFolder(root, s
 export const problemPath = (root: string, slug: string) =>
   join(workFolder(root, slug), 'problem.md')
 
+/** What a goal asks for, in the folder of its own slug (#604). */
+export const goalPath = (root: string, slug: string) => join(workFolder(root, slug), 'goal.md')
+
 /**
  * Where the checkout of a build lives, as the run records it: relative to the repository when it
  * is inside, absolute otherwise. It goes with the work folder, because the build needs both.

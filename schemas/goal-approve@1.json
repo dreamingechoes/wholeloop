@@ -1,0 +1,286 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/goal-approve@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/goal-approve@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "hash": {
+      "type": "string"
+    },
+    "terms": {
+      "type": "object",
+      "properties": {
+        "goal": {
+          "type": "string"
+        },
+        "measure": {
+          "type": "object",
+          "properties": {
+            "metric": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "window": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "closingRule": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "plannedBaseline": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "binding": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "point": {
+                      "type": "string"
+                    },
+                    "channel": {
+                      "enum": ["command", "person"]
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["point", "channel", "source"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "point": {
+                      "type": "string"
+                    },
+                    "channel": {
+                      "enum": ["client-tool"]
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "tool": {
+                      "type": "object",
+                      "properties": {
+                        "args": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "properties": {},
+                          "required": [],
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "minProperties": 0
+                        }
+                      },
+                      "required": ["args", "value"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["point", "channel", "source", "tool"],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": ["metric", "target", "window", "closingRule", "plannedBaseline", "binding"],
+          "additionalProperties": false
+        },
+        "guardrails": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "metric": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              },
+              "window": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "closingRule": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "plannedBaseline": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "binding": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "point": {
+                        "type": "string"
+                      },
+                      "channel": {
+                        "enum": ["command", "person"]
+                      },
+                      "source": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["point", "channel", "source"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "point": {
+                        "type": "string"
+                      },
+                      "channel": {
+                        "enum": ["client-tool"]
+                      },
+                      "source": {
+                        "type": "string"
+                      },
+                      "tool": {
+                        "type": "object",
+                        "properties": {
+                          "args": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          },
+                          "fields": {
+                            "type": "object",
+                            "properties": {},
+                            "required": [],
+                            "additionalProperties": {
+                              "type": "string"
+                            },
+                            "minProperties": 0
+                          }
+                        },
+                        "required": ["args", "value"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": ["point", "channel", "source", "tool"],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": ["metric", "target", "window", "closingRule", "plannedBaseline", "binding"],
+            "additionalProperties": false
+          }
+        },
+        "read": {
+          "enum": ["on each commit", "after each release"]
+        },
+        "gain": {
+          "type": "number"
+        },
+        "gainUnit": {
+          "type": "string"
+        },
+        "attempts": {
+          "type": "number"
+        },
+        "until": {
+          "type": "string"
+        }
+      },
+      "required": ["goal", "measure", "guardrails", "read", "gain", "attempts", "until"],
+      "additionalProperties": false
+    },
+    "number": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": ["value"],
+      "additionalProperties": false
+    },
+    "heard": {
+      "enum": ["yes", "unknown", "no session"]
+    },
+    "already": {
+      "const": true
+    },
+    "next": {
+      "type": "string"
+    }
+  },
+  "required": ["schema", "run", "slug", "hash", "terms", "number", "heard", "next"],
+  "additionalProperties": false
+}

@@ -22,6 +22,8 @@ export interface Approval {
   baselines?: string[]
   /** The targets that no reading could be compared with. A person can still judge them. */
   targets?: string[]
+  /** The metrics whose tool this client does not have, so nobody could read them after the release. */
+  unconnected?: string[]
   /** Each scope with what will say whether it worked, and its flag. */
   scopes?: string[]
   /** The level of the change, or of each slice that has one, with the model that builds it. */
@@ -113,6 +115,7 @@ export function approvalLines(approval: Approval): string[] {
     ...list('Scopes', approval.scopes ?? [], () => '-'),
     ...list('Baselines', approval.baselines ?? [], () => '-'),
     ...list('Targets', approval.targets ?? [], () => '-'),
+    ...list('Not connected', approval.unconnected ?? [], () => '-'),
     ...list('Assumptions', approval.assumptions, () => '-'),
     ...list('Open questions', approval.questions, () => '-'),
   ]

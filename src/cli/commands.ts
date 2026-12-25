@@ -12,6 +12,7 @@ import { dropCommand } from '../drop/command.js'
 import { answerCommand } from '../factory/answer.js'
 import { factoryCommand } from '../factory/command.js'
 import { frameCommand } from '../frame/command.js'
+import { goalCommand } from '../goal/command.js'
 import { guidesCommand } from '../guides/command.js'
 import { doctorCommand, installCommand, uninstallCommand } from '../install/command.js'
 import { prepareCommand } from '../integrations/repository-skill.js'
@@ -65,6 +66,7 @@ export const MOMENTS: readonly { title: string; commands: readonly string[] }[] 
       'drop',
     ],
   },
+  { title: 'Reach a result with several changes', commands: ['goal'] },
   { title: 'Release and learn', commands: ['release', 'rollout', 'learn', 'lessons', 'clean'] },
   {
     title: 'Let it work alone',
@@ -88,6 +90,7 @@ export const RECORDING: ReadonlySet<string> = new Set([
     'drop',
     'factory',
     'frame',
+    'goal',
     'learn',
   ],
   ...['maintain', 'plan', 'policy', 'pr', 'prepare', 'release', 'review', 'rollout', 'run'],
@@ -108,6 +111,7 @@ export const COMMANDS: Record<string, Command> = {
   drop: dropCommand,
   factory: factoryCommand,
   frame: frameCommand,
+  goal: goalCommand,
   guides: guidesCommand,
   install: installCommand,
   learn: learnCommand,

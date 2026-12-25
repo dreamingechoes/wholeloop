@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/goals@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/goals@1"
+    },
+    "goals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "state": {
+            "enum": ["proposed", "open", "ended"]
+          },
+          "metric": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "read": {
+            "enum": ["on each commit", "after each release"]
+          },
+          "number": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "unit": {
+                "type": "string"
+              }
+            },
+            "required": ["value"],
+            "additionalProperties": false
+          },
+          "from": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "unit": {
+                "type": "string"
+              }
+            },
+            "required": ["value"],
+            "additionalProperties": false
+          },
+          "attempts": {
+            "type": "object",
+            "properties": {
+              "used": {
+                "type": "number"
+              },
+              "limit": {
+                "type": "number"
+              }
+            },
+            "required": ["used", "limit"],
+            "additionalProperties": false
+          },
+          "until": {
+            "type": "string"
+          },
+          "ended": {
+            "enum": ["met", "no more attempts", "past its date", "no progress", "done", "dropped"]
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": ["run", "slug", "goal", "state"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["schema", "goals"],
+  "additionalProperties": false
+}

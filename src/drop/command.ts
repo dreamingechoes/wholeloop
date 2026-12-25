@@ -6,6 +6,7 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
+import { dropGoal, namedGoal } from '../goal/end.js'
 import { hostFor } from '../hosts/index.js'
 import { initiativeComplete, scopeRuns, sliceRuns } from '../plan/initiative.js'
 import { branchExists, currentBranch, defaultBranch, remoteHasBranch } from '../shared/git.js'
@@ -113,6 +114,16 @@ export const dropCommand: Command = {
     const why = reason.trim()
     if (!slug || !why || positionals.length !== 2)
       throw usageError('Name one run and give a quoted reason.', USAGE)
+    const named = namedGoal(io, slug)
+    if (named) {
+      const { result, reason } = dropGoal(named, why)
+      if (values.json)
+        printJson(io, 'wholeloop/drop@1', {
+          ...{ run: named.goal.id, slug, reason, cleanup: { uncommitted: [] } },
+        })
+      else io.out(`Dropped ${slug}, with ${result}. Reason: ${reason}`)
+      return EXIT.ok
+    }
     const { root, store, run } = loadRun(io, slug, USAGE, {
       allowDropped: true,
       allowQuestion: true,
