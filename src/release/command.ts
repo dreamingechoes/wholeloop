@@ -12,6 +12,7 @@ import { CliError, EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { hostFor } from '../hosts/index.js'
+import { readMerge } from '../hosts/merge.js'
 import { preparationLines, repositoryHandoffs } from '../integrations/repository-skill.js'
 import { namesChange, releaseOutside } from '../outcome/release.js'
 import { criterionLines, parseSuccessCriterion } from '../plan/criteria.js'
@@ -44,17 +45,6 @@ import {
 import { confirmations } from './review.js'
 
 const USAGE = 'wl release <slug or pull request> [--json]'
-
-interface PullRequestView {
-  state: string
-  title: string
-  url: string
-  mergedAt: string | null
-  mergeCommit: { oid: string } | null
-  headRefOid?: string
-  // Absent from older gh output or a fake; the reviewer's boxes are then unknown (#98).
-  body?: string | null
-}
 
 /**
  * The change this run continues (#97), named by the title its own release notes carry, so the
@@ -138,18 +128,7 @@ export const releaseCommand: Command = {
         EXIT.refused,
         `wl pr ${run.slug}`,
       )
-    host.requireAuth()
-    let view: PullRequestView
-    try {
-      view = host.merge(run.pr)
-    } catch (error) {
-      const detail = String((error as { stderr?: unknown }).stderr ?? '').trim()
-      throw new CliError(
-        `${host.cli} could not read ${run.pr.url}${detail ? `: ${detail}` : '.'}`,
-        EXIT.refused,
-        `wl release ${run.slug}, once the cause is fixed.`,
-      )
-    }
+    const view = readMerge(host, run.pr, `wl release ${run.slug}, once the cause is fixed.`)
     // Closing a pull request is the person's decision; recording it keeps wl next and wl status
     // from waiting for a merge that will not come (#149).
     if (view.state === 'CLOSED' && !view.mergedAt) {
