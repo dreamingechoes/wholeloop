@@ -37,6 +37,15 @@ it('does not try again what is the same', async () => {
   expect(trials(f)).toBe(1)
 })
 
+it.each(['run.agent', 'run.project'])('tries again when %s has another command', async (point) => {
+  const f = await walled()
+  await grant(f, 'planned', '--isolated')
+  await f.invoke(['config', 'bind', point, 'command', `exec ${PLACE}`, '--user'])
+  const { result } = await f.invoke(idea)
+  expect(trials(f)).toBe(2)
+  expect(result.stop).toMatchObject({ reason: 'person', step: 'plan' })
+})
+
 it('starts nothing once the binding is gone', async () => {
   const f = await walled()
   await grant(f, 'planned', '--isolated')
