@@ -299,6 +299,8 @@ const REPOSITORY_STATES = [
   'factory',
   'maintenance',
   'watch',
+  'service',
+  'hold',
   'runner',
   'reviews',
   'log',

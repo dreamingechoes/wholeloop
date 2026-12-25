@@ -90,7 +90,15 @@ export interface HeadlessClient {
    */
   reach?(tool: NamedTool, context: AdapterContext, limit: number): Promise<ToolState>
   trace(output: string, context?: HeadlessTraceContext): HeadlessTrace
+  /**
+   * How the client says whether it has an account to work with, without a turn of a model. Optional:
+   * a client without it is taken to be ready, and its first turn says otherwise.
+   */
+  signIn?: { args: string[]; read(output: string): SignIn }
 }
+
+/** What a client says of its own account. */
+export type SignIn = 'signed in' | 'signed out' | 'unknown'
 
 /**
  * How a client is allowed to edit the folder that holds the person's specs and build checkouts

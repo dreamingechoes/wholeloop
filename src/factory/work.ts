@@ -64,6 +64,22 @@ type Clients = Pick<Factory, 'root' | 'store' | 'io' | 'options' | 'usage'>
 const angles = ({ root, store, io, options }: Omit<Clients, 'usage'>) =>
   reviewModeOf(root, store) === 'angles' ? anglePlan(root, store, io.env, { given: options }) : null
 
+/** The clients that new work can come to use, each one once. */
+export const factoryClients = (
+  { root, store, io, options }: Omit<Clients, 'usage'>,
+  until: Policy['until'],
+): string[] => {
+  const needed = withAngles(
+    neededChoices(
+      modelSteps(null, until, reviewsOn(root, store)),
+      currentChoices(root, store, io.env, options),
+      { escalate: escalationOn(root, store) },
+    ),
+    angles({ root, store, io, options }),
+  )
+  return [...new Set(needed.flatMap(({ choice }) => choice.client ?? []))]
+}
+
 /** New work starts only when every client it will need is there. */
 function requireNewClients({ root, store, io, options, usage }: Clients, grant: Policy) {
   const choices = currentChoices(root, store, io.env, options)

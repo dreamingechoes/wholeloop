@@ -48,25 +48,36 @@ function escalate(io: Io, store: string, root: string, run: RunState, state: Sta
   })
 }
 
-async function send(io: Io, store: string, root: string, binding: Binding, told: Told) {
-  const record = (state: Extract<RunEvent, { type: 'factory.notified' }>['state']) =>
-    appendEvent(store, told.run, root, { type: 'factory.notified', state })
-  // A send that was interrupted may have arrived. Reserve it first, so it is never repeated.
-  record('attempted')
+/** Run the command that the person bound, with one message in its environment. */
+export async function sendAbout(
+  io: Io,
+  root: string,
+  binding: Binding,
+  about: { slug: string; kind: string; text: string; next: string; url?: string },
+): Promise<boolean> {
   const { exitCode } = await runCommand(binding.source, {
     cwd: root,
     timeoutMs: SEND_TIMEOUT_MS,
     killGraceMs: 1000,
     env: {
       ...io.env,
-      WHOLELOOP_NOTIFY_SLUG: told.slug,
-      WHOLELOOP_NOTIFY_KIND: told.kind,
-      WHOLELOOP_NOTIFY_TEXT: told.message,
-      WHOLELOOP_NOTIFY_NEXT: told.next,
-      WHOLELOOP_NOTIFY_URL: told.url,
+      WHOLELOOP_NOTIFY_SLUG: about.slug,
+      WHOLELOOP_NOTIFY_KIND: about.kind,
+      WHOLELOOP_NOTIFY_TEXT: withoutSecrets(about.text, io.env),
+      WHOLELOOP_NOTIFY_NEXT: about.next,
+      WHOLELOOP_NOTIFY_URL: about.url,
     },
   })
-  record(exitCode === 0 ? 'sent' : 'failed')
+  return exitCode === 0
+}
+
+async function send(io: Io, store: string, root: string, binding: Binding, told: Told) {
+  const record = (state: Extract<RunEvent, { type: 'factory.notified' }>['state']) =>
+    appendEvent(store, told.run, root, { type: 'factory.notified', state })
+  // A send that was interrupted may have arrived. Reserve it first, so it is never repeated.
+  record('attempted')
+  const { slug, kind, message: text, next, url } = told
+  record((await sendAbout(io, root, binding, { slug, kind, text, next, url })) ? 'sent' : 'failed')
 }
 
 /** Escalate every stop the person has not heard of. Failed sends are retried once per pass. */

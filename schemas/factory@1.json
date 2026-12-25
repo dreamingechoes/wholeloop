@@ -160,6 +160,46 @@
         }
       ]
     },
+    "service": {
+      "type": "object",
+      "properties": {
+        "pid": {
+          "type": "number"
+        },
+        "process": {
+          "type": "string"
+        },
+        "started": {
+          "type": "string"
+        },
+        "state": {
+          "enum": ["watching", "waiting", "stopped", "pausing", "gave up", "ended"]
+        },
+        "since": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "until": {
+          "type": "string"
+        },
+        "failures": {
+          "type": "number"
+        },
+        "failure": {
+          "type": "string"
+        },
+        "told": {
+          "enum": ["sent", "failed", "nobody"]
+        },
+        "stale": {
+          "const": true
+        }
+      },
+      "required": ["pid", "started", "state", "since", "failures"],
+      "additionalProperties": false
+    },
     "items": {
       "type": "array",
       "items": {

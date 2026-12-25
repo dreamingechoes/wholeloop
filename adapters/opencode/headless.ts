@@ -37,6 +37,11 @@ async function connections(url: string, password: string, until: number) {
 }
 
 export const headless: HeadlessClient = {
+  signIn: {
+    args: ['auth', 'list', '--format', 'json'],
+    // An empty list says nothing: a model of this machine needs no account.
+    read: (output) => (/"connections":\s*\[\s*\{/.test(output) ? 'signed in' : 'unknown'),
+  },
   async reach(tool, context, limit) {
     const until = Date.now() + limit * 0.8
     const states = await askProgram('opencode', {

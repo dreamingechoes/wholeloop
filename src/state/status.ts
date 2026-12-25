@@ -46,6 +46,7 @@ import { storeRoot } from './location.js'
 import type { Phase, RunState } from './project.js'
 import { reviewsAtWork } from './reviews.js'
 import { listRuns, noRunNamed } from './runs.js'
+import { serviceLines, serviceStanding } from './service.js'
 import { type InvalidEvent, invalidEventLine } from './store.js'
 
 const USAGE = 'wl status [--all] [--json]'
@@ -499,6 +500,7 @@ export const statusCommand: Command = {
     )
     const policy = root ? policySummary(store, root) : null
     const factory = root ? factoryStanding(store, root) : null
+    const service = root ? serviceStanding(store, root) : null
     const maintenance = root && !slug ? maintenanceStanding({ root, store }) : undefined
     const parked = root
       ? escalationsOf(store, openRuns(store, root), now).filter(({ ended }) => !ended)
@@ -507,6 +509,7 @@ export const statusCommand: Command = {
       printJson(io, 'wholeloop/status@2', {
         ...(policy?.policy ? { policy } : {}),
         ...(factory ? { factory } : {}),
+        ...(service ? { factoryService: service } : {}),
         ...(maintenance ? { maintenance } : {}),
         ...(parked.length ? { parked } : {}),
         scope: all ? 'all' : 'repository',
@@ -564,6 +567,7 @@ export const statusCommand: Command = {
     if (policy?.warning) io.out(policy.warning)
     if (factory) io.out(`Factory ${factory.phase}.${factory.message ? ` ${factory.message}` : ''}`)
     for (const line of watchLines(factory, false)) io.out(line)
+    for (const line of serviceLines(service, factory?.phase === 'stopping')) io.out(line)
     const { left = [], merges = [] } = factory?.watch ?? factory ?? {}
     for (const line of mergeLines(merges)) io.out(line)
     if (left.length)
