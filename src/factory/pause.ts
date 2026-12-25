@@ -138,7 +138,9 @@ export function openIntake(factory: Factory) {
       const next = iso(Date.parse(checked.at) + LOOK_AGAIN_MS)
       return {
         kind: 'base',
-        message: `${checked.failing} fails on ${name}.`,
+        message: checked.couldNotRun
+          ? `${checked.failing} cannot run on ${name}: ${checked.couldNotRun}.`
+          : `${checked.failing} fails on ${name}.`,
         next: `It goes on when ${name} changes, and looks again at ${next}.`,
         until: next,
       }
@@ -165,6 +167,7 @@ export function openIntake(factory: Factory) {
           ...(runner.source ? { bindingSource: runner.source } : {}),
         })),
         ...(trial.passed ? {} : { failing: failing?.command ?? 'The setup' }),
+        ...(failing?.couldNotRun ? { couldNotRun: failing.couldNotRun } : {}),
       }
       saveIntake(store, root, { base: checked })
       return checked.passed ? undefined : failed(checked)

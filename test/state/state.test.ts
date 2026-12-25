@@ -211,6 +211,47 @@ describe('wl status', () => {
     ])
   })
 
+  it('keeps one short line however many checks the person made, and tells them by name', async () => {
+    const { alpha, store, env } = setup()
+    const seen = (from: number, to: number) => {
+      for (let index = from; index < to; index++)
+        appendEvent(
+          store,
+          'csv-export-000000',
+          alpha,
+          {
+            type: 'criterion.confirmed',
+            confirmation: {
+              criterion: `Column ${index} is right`,
+              note: 'Seen.',
+              met: index !== 1,
+              evidence: 'checked by the person',
+              heard: 'yes',
+            },
+          },
+          at(12),
+        )
+    }
+    const status = async (...args: string[]) => {
+      const io = { ...memoryIo(alpha, env), clock: { ...systemClock, now: () => at(20).getTime() } }
+      expect(await runCli(['status', ...args], io)).toBe(0)
+      return io.stdout.join('\n')
+    }
+    seen(0, 1)
+    const one = (await status()).split('\n')[0] ?? ''
+    seen(1, 40)
+    const all = await status()
+    const forty = all.split('\n')[0] ?? ''
+    expect(one).toContain('1 checked by the person')
+    expect(forty).toContain('40 checked by the person, 1 not met')
+    expect(forty.length - one.length).toBeLessThan(20)
+    expect(all).not.toContain('Column')
+    const named = await status('csv-export')
+    expect(named).toContain('Checked by the person: Column 1 is right (not met). Seen.')
+    expect(named.match(/Checked by the person/g)).toHaveLength(40)
+    expect(JSON.parse(await status('--json')).runs[0].confirmations).toHaveLength(40)
+  })
+
   it('groups every repository with --all and marks a missing one', async () => {
     const { alpha, beta, env } = setup()
     const io = memoryIo(alpha, env)

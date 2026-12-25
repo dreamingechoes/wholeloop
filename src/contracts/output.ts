@@ -297,6 +297,7 @@ const checkReport = {
       timedOut: boolean,
       summary: strings,
       location: optional(string),
+      couldNotRun: optional(string),
     }),
   ),
 }
@@ -1297,6 +1298,7 @@ export const outputSchemas = {
         maintenance: optional(maintenanceRun),
         signal: optional(signalRun),
         unreproduced: optional(unreproduced),
+        unable: optional(array(object({ name: string, reason: string }))),
         trackerComment: optional(oneOf('attempted', 'sent', 'unconfirmed')),
         card: optional(cardMove),
         updatedAt: string,

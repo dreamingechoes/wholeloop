@@ -281,6 +281,8 @@ export const eventSchema = union(
     sensitivityProblem: optional(string),
     checksChanged: optional(array(string)),
   }),
+  // A tool was missing, so nothing was learnt about the change and no attempt counts (#593).
+  event('check.unable', { checks: array(object({ name: string, reason: string })) }),
   // The original timestamp survives when a check for the same tree is reused.
   event('check.baseline', {
     checkedAt: optional(string),

@@ -28,6 +28,30 @@ describe('wl check --for', () => {
     expect(await run(['check', '--for', SLUG], io())).toBe(1)
   })
 
+  it('spends no attempt on a check that could not run, and says what is missing', async () => {
+    const { io, state } = await approvedBuild()
+    await run(['build', 'start', SLUG], io())
+    // The person's own checks changed after the base passed.
+    await run(['config', 'add-check', 'lint', 'absent-linter .'], io())
+    const out = io()
+    expect(await run(['check', '--for', SLUG], out)).toBe(1)
+    expect(out.stdout.join('\n')).toMatch(
+      /\? lint {2}could not run: absent-linter was not found\nFAIL \(1 of 2 checks could not run\)\nNo attempt was used\.\nNext: if this change/,
+    )
+    expect(state()).toMatchObject({
+      attempts: 0,
+      lastCheck: null,
+      unable: [{ name: 'lint', reason: 'absent-linter was not found' }],
+    })
+    const status = io()
+    await run(['status'], status)
+    expect(status.stdout.join('')).toContain('lint could not run: absent-linter was not found')
+    await run(['config', 'add-check', 'lint', 'node -e ""', '--replace'], io())
+    await run(['check', '--for', SLUG, '--json'], io())
+    expect(state()?.attempts).toBe(1)
+    expect(state()?.unable).toBeUndefined()
+  })
+
   it('refuses before a build starts and away from the build branch', async () => {
     const { repo, io } = await approvedBuild()
     expect(await run(['check', '--for', SLUG], io())).toBe(3)

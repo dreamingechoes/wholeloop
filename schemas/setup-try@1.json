@@ -43,6 +43,9 @@
               "items": {
                 "type": "string"
               }
+            },
+            "couldNotRun": {
+              "type": "string"
             }
           },
           "required": ["command", "seconds", "passed"],
@@ -78,6 +81,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "couldNotRun": {
+            "type": "string"
           }
         },
         "required": ["name", "command", "seconds", "passed"],

@@ -86,7 +86,8 @@ it('needs a separate confirmation for the person part and retains its note', asy
   expect(widened.code, widened.err).toBe(0)
   expect(widened.out).toContain('Checked by the person: The layout fits.')
   expect(widened.out).toContain('(observed)')
-  expect((await f.invoke(['status'])).out).toContain('The layout fits.')
+  expect((await f.invoke(['status'])).out).toContain('1 checked by the person')
+  expect((await f.invoke(['status', SLUG])).out).toContain('The layout fits.')
 })
 
 it('carries a manual Success confirmation to release and learn', async () => {

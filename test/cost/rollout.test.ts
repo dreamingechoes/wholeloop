@@ -72,6 +72,7 @@ const DURING_ROLLOUT: { [T in RunEvent['type']]: StepKind | null } = {
   'build.updating': 'rollout',
   'check.baseline': 'rollout',
   'check.recorded': 'rollout',
+  'check.unable': 'rollout',
   'criterion.confirmed': 'rollout',
   'discover.checked': 'discover',
   'discover.finished': 'discover',

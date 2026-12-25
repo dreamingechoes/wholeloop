@@ -71,6 +71,7 @@ export const STEP: { [T in Type]: StepKind | 'around' | 'reading' | 'apart' } = 
   'build.updating': 'around',
   'check.baseline': 'around',
   'check.recorded': 'around',
+  'check.unable': 'around',
   'criterion.confirmed': 'around',
   'review.accepted': 'around',
   'review.extended': 'around',

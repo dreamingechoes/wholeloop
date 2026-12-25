@@ -6,3 +6,11 @@ export const personCheckLines = (checks: readonly PersonCheck[] = []) =>
     ({ criterion, note, met }) =>
       `Checked by the person: ${criterion} (${met ? 'met' : 'not met'}). ${note}`,
   )
+
+/** How many there are, for a line that has to stay short however long the work is (#593). */
+export function personCheckCount(checks: readonly PersonCheck[] = []): string {
+  const missed = checks.filter(({ met }) => !met).length
+  return checks.length
+    ? `${checks.length} checked by the person${missed ? `, ${missed} not met` : ''}`
+    : ''
+}

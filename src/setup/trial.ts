@@ -7,6 +7,7 @@ import { prepareWorktreeLinks } from '../build/worktree.js'
 import { checkTimeoutMs } from '../check/command.js'
 import { readConfig, setupCommand } from '../check/config.js'
 import { detectChecks } from '../check/detect.js'
+import { couldNotRun } from '../check/missing.js'
 import { type CheckOutcome, checkPassed, runChecks } from '../check/run.js'
 import { relevantLines } from '../check/summary.js'
 import { CliError, EXIT } from '../cli/errors.js'
@@ -84,12 +85,14 @@ export async function trySetup(
           ({ exitCode, timedOut }) => exitCode === 0 && !timedOut,
         )
         const passed = result.exitCode === 0 && !result.timedOut
+        const unable = result.timedOut ? null : couldNotRun(result.exitCode, result.output)
         trial.setup = {
           command: setup.command,
           ...where,
           seconds: seconds(result.durationMs),
           passed,
           ...(passed ? {} : { output: relevantLines(result.output) }),
+          ...(unable ? { couldNotRun: unable } : {}),
         }
         if (!passed) return { ...trial, missing: missing(result.output) }
       }
@@ -103,6 +106,7 @@ export async function trySetup(
           seconds: seconds(durationMs),
           passed,
           ...(passed ? {} : { output: summary }),
+          ...(outcome.couldNotRun ? { couldNotRun: outcome.couldNotRun } : {}),
         }
       }
       progress(`Checks: ${detection.checks.map(({ name }) => name).join(', ')}`)

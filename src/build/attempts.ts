@@ -8,6 +8,7 @@ import {
   formatReport,
   reportJson,
   runRepositoryChecks,
+  unableChecks,
   warnMissingChecks,
 } from '../check/command.js'
 import { appSettings, readConfig } from '../check/config.js'
@@ -206,6 +207,25 @@ export async function checkForBuild(
   const snapshot = treeSnapshot(work)
   const tree = snapshot.tree()
   const report = await runRepositoryChecks(work, flags, io, project)
+  const unable = unableChecks(report)
+  if (unable.length) {
+    // An attempt is a try at making the change right, and this says nothing about the change (#593).
+    appendEvent(store, run.id, root, {
+      type: 'check.unable',
+      checks: unable.map(({ name, couldNotRun }) => ({ name, reason: couldNotRun })),
+    })
+    if (flags.json) printJson(io, 'wholeloop/check@2', reportJson(report))
+    else
+      io.out(
+        [
+          ...formatLine(formatted),
+          formatReport(report),
+          'No attempt was used.',
+          'Next: if this change removed or added what is missing, correct it and check again. Otherwise stop, and ask the person to install it or to correct the command.',
+        ].join('\n'),
+      )
+    return EXIT.negative
+  }
   // The approved spec as wl recorded it, never the copy in the work folder the agent can edit.
   const spec = readRunFile(store, run.id, 'spec.md') ?? ''
   const options = {
