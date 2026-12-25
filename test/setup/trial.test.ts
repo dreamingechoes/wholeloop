@@ -89,6 +89,49 @@ it.each([
   })
 })
 
+it('advises about the commit that it tried, wherever the person is', async () => {
+  const f = machine()
+  const repo = project(settings({ checks: check('grep -q ready status.txt') }))
+  const git = (...args: string[]) => sh(repo, 'git', args)
+  const tried = async () => {
+    const before = left(repo)
+    const { code, out } = await f.call(repo, ['--try', '--json'])
+    expect(left(repo)).toEqual(before)
+    return { code, next: JSON.parse(out).next as string }
+  }
+  const commit = (text: string) => {
+    writeFileSync(join(repo, 'status.txt'), text)
+    git('add', 'status.txt')
+    git('commit', '--quiet', '-m', 'test: set the status')
+  }
+  commit('pending\n')
+  git('push', '--quiet', 'origin', 'main')
+  expect((await tried()).next).toMatch(/^run the check in your checkout\. .*Git ignores$/)
+
+  writeFileSync(join(repo, 'status.txt'), 'ready\n')
+  const unsaved = (await tried()).next
+  expect(unsaved).toContain('changes without a commit, which were not tried')
+  expect(unsaved).not.toContain('Git ignores')
+
+  git('switch', '--quiet', '-c', 'set-status')
+  commit('ready\n')
+  const { code, next } = await tried()
+  expect(code).toBe(1)
+  expect(next).toContain('your checkout is on set-status')
+  expect(next).toContain('Run it with main checked out')
+  expect(next).not.toContain('Git ignores')
+
+  git('switch', '--quiet', '--detach')
+  expect((await tried()).next).toContain('your checkout is at another commit')
+
+  // The correction is merged in origin, and the main of this checkout does not have it yet.
+  git('push', '--quiet', 'origin', 'set-status:main')
+  expect((await tried()).next).toMatch(/^main is 1 commit behind origin\/main here.*git pull/)
+  git('switch', '--quiet', 'main')
+  git('merge', '--quiet', '--ff-only', 'origin/main')
+  expect(await tried()).toEqual({ code: 0, next: '/wl-plan <idea>' })
+})
+
 it('removes its worktree when it is interrupted, and ends what it started', async () => {
   const f = machine()
   const marker = join(tempDir(), 'started')

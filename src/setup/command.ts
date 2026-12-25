@@ -12,6 +12,7 @@ import { skillInvoker } from '../cli/skill.js'
 import type { SetupReport } from '../contracts/setup.js'
 import { installedLines } from '../install/client.js'
 import { isOwnTerminal } from '../run/guard.js'
+import { checkAdvice } from './advice.js'
 import { grantAlone, noteShown, requirePerson } from './alone.js'
 import {
   appliedReport,
@@ -280,7 +281,7 @@ function nextStep(io: Io, root: string, trial: Trial): string {
     return `${unable.couldNotRun}: install it, correct the command with wl config, or set setup to the command that installs it. Then wl setup --try`
   return trial.setup?.passed === false
     ? 'wl config set setup "<the command that installs what the checks need>", then wl setup --try'
-    : `run the check in your checkout. If it fails there too, fix ${trial.base} first, because every build starts from it. If it passes, a new worktree lacks something that Git ignores${trial.checks.some(({ location }) => location) ? ', or the environment of run.project lacks something that the check needs, such as a network' : ''}`
+    : checkAdvice(root, trial)
 }
 
 async function trial(io: Io, root: string, json: boolean | undefined): Promise<number> {
