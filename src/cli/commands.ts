@@ -28,6 +28,7 @@ import { rolloutCommand } from '../rollout/command.js'
 import { rulesCommand } from '../rules/command.js'
 import { runCommand } from '../run/command.js'
 import { setupCommand } from '../setup/command.js'
+import { signalsCommand } from '../signals/command.js'
 import { nextCommand } from '../state/next.js'
 import { statusCommand } from '../state/status.js'
 import { templateCommand } from '../templates/command.js'
@@ -61,7 +62,10 @@ export const MOMENTS: readonly { title: string; commands: readonly string[] }[] 
     ],
   },
   { title: 'Release and learn', commands: ['release', 'rollout', 'learn', 'lessons', 'clean'] },
-  { title: 'Let it work alone', commands: ['policy', 'run', 'factory', 'answer', 'maintain'] },
+  {
+    title: 'Let it work alone',
+    commands: ['policy', 'run', 'factory', 'answer', 'maintain', 'signals'],
+  },
   { title: 'Settings', commands: ['config', 'rules', 'template', 'repo'] },
 ]
 
@@ -72,6 +76,7 @@ export const MOMENTS: readonly { title: string; commands: readonly string[] }[] 
 export const RECORDING: ReadonlySet<string> = new Set([
   ...['answer', 'build', 'clean', 'confirm', 'discover', 'drop', 'factory', 'frame', 'learn'],
   ...['maintain', 'plan', 'policy', 'pr', 'prepare', 'release', 'review', 'rollout', 'run'],
+  'signals',
 ])
 
 export const COMMANDS: Record<string, Command> = {
@@ -105,6 +110,7 @@ export const COMMANDS: Record<string, Command> = {
   rules: rulesCommand,
   run: runCommand,
   setup: setupCommand,
+  signals: signalsCommand,
   status: statusCommand,
   template: templateCommand,
   uninstall: uninstallCommand,

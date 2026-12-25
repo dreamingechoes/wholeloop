@@ -535,6 +535,7 @@ wl policy grant --until draft --points spec,result --move
 | `review` | Its pull request is open |
 | `done` | It was merged |
 | `returned` | Its work was dropped, or its pull request was closed without a merge |
+| `queued` | [A signal deserves it](#turn-what-goes-wrong-into-tasks), and the task existed already |
 
 A state without a name moves nothing. The recipes for GitHub have the command: `github-column` moves the card to
 another column of its project, and `github-issues` and `github-milestone` change a label that already exists.
@@ -557,6 +558,55 @@ Use `wl factory stop` to stop taking items while active work finishes.
 `wl factory report [--since <date>] [--json]` shows the recorded endpoint and
 pull request, decisions with their evidence, stops and cost. `wl status`
 shows the current factory state. A changed queue binding needs a fresh grant.
+
+### Turn what goes wrong into tasks
+
+A failure gets into the queue only when somebody sees it. Connect the places where yours appear, and say once
+which ones deserve a task. Each place is a [source](extending.md#write-a-source-of-signals), and any command that
+prints a list can be one:
+
+```sh
+wl config bind signals.app-errors command "node bin/errors.mjs"
+wl config set signals.app-errors.when "people >= 5 or count >= 50"
+wl config set signals.app-errors.ignore "labels has third-party"
+wl signals
+```
+
+```text
+app-errors, read 10:40: 2 deserve a task, 31 do not
+  E-412  price is undefined            38 times, 12 people, since 2027-01-11
+  E-415  Timeout reading the delivery  9 times, 7 people, since 2027-01-12
+```
+
+A rule compares `count` and `people` with numbers, `firstSeen` and `lastSeen` with dates, and `id`, `title`,
+`location` and `url` with texts: `title has timeout`. Labels need `has`. Join comparisons with `and`, `or`, `not`
+and parentheses. A field that a signal does not have decides nothing, so it never makes a task by itself.
+`wl signals --explain E-412` says which rule decided, and with which values.
+
+**What happens next is `signals-action`:**
+
+| Value | What `wl` does with one that deserves a task |
+| --- | --- |
+| `list` | Shows it. This is the default |
+| `propose` | Shows you the task that is ready: `wl signals send app-errors E-412`, and with `--create` it is sent |
+| `create` | Sends it, up to three a day for each source, or your `signals.<name>.per-day` |
+
+- **The task goes where your tasks are:** the code host, or the command of `tasks.track`. Without either, it stays
+  in `wl signals`. Its shape is [a template](loop.md#your-own-templates).
+- **One failure makes one task,** also when the connection fails halfway. If it comes back after a day without it,
+  once its correction was released, a new task names the earlier change.
+- **One that already has a task is not copied.** With `create` it goes into your queue, when `tasks.move` is bound
+  and the state has a name: `wl config set queue-states "queued=Ready"`.
+- **Private data stays on your machine.** The details of a signal are in `wl signals show`, and reach a task only
+  with `signals-details on`. `wl` warns when the project is public.
+- `wl signals dismiss app-errors E-412 --reason "<why>"` leaves one out, and `--until 2027-02-01` only for a time.
+- `wl signals start app-errors E-412` starts its correction as a plan, with or without a task.
+
+The factory reads the sources that were bound when you granted the policy, every 15 minutes or at your
+`signals-interval`. If a command or a rule changes, it stops reading that one until you grant a policy again.
+
+Anybody who uses your product can write the text of a signal. `wl` quotes it in the task and never takes a
+criterion, a type or an order from it. The factory leaves these tasks in the queue, and you start each one.
 
 ### Let routines propose maintenance
 

@@ -43,7 +43,7 @@ export const ERROR_FIELDS = [
   'url',
 ] as const
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
-const NAMED_POINTS = ['metric', 'flag', 'comms', 'maintenance', 'research'] as const
+const NAMED_POINTS = ['metric', 'flag', 'comms', 'maintenance', 'research', 'signals'] as const
 const POINT = new RegExp(`^(${NAMED_POINTS.join('|')})\\.(.+)$`)
 
 /** A place that a research can ask. The agent writes each query, so the binding holds no arguments. */
@@ -132,6 +132,9 @@ export function bindingFor(
     if (['show', 'start', 'dismiss'].includes(match[2] ?? ''))
       return 'Choose another name for the routine: show, start and dismiss are steps of wl maintain.'
   }
+  // wl signals takes these words as its own steps.
+  if (match?.[1] === 'signals' && ['show', 'send', 'start', 'dismiss'].includes(match[2] ?? ''))
+    return 'Choose another name for the source: show, send, start and dismiss are steps of wl signals.'
   if (point === 'run.project' && channel !== 'command')
     return 'Use a command binding for run.project, or none for local execution.'
   if (point === 'notify.person' && channel !== 'command')

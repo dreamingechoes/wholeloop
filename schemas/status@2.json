@@ -456,6 +456,22 @@
                     "additionalProperties": false
                   }
                 },
+                "signals": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "type": "string"
+                      },
+                      "command": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["source", "command"],
+                    "additionalProperties": false
+                  }
+                },
                 "questions": {
                   "const": "model"
                 },
@@ -556,6 +572,26 @@
       "additionalProperties": false
     },
     "maintenance": {
+      "type": "object",
+      "properties": {
+        "open": {
+          "type": "number"
+        },
+        "readAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": ["open", "readAt"],
+      "additionalProperties": false
+    },
+    "signals": {
       "type": "object",
       "properties": {
         "open": {
@@ -4664,6 +4700,25 @@
               }
             },
             "required": ["routine", "item", "at"],
+            "additionalProperties": false
+          },
+          "signal": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "item": {
+                "type": "string"
+              },
+              "task": {
+                "const": true
+              },
+              "at": {
+                "type": "string"
+              }
+            },
+            "required": ["source", "item", "at"],
             "additionalProperties": false
           },
           "trackerComment": {

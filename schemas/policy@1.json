@@ -129,6 +129,22 @@
                 "additionalProperties": false
               }
             },
+            "signals": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  }
+                },
+                "required": ["source", "command"],
+                "additionalProperties": false
+              }
+            },
             "questions": {
               "const": "model"
             },

@@ -54,6 +54,15 @@ export const personStartsFix = (): never => {
   )
 }
 
+/** A signal can hold the words of strangers, so a turn of a model never decides about one (#551). */
+export const personStartsSignal = (): never => {
+  throw new CliError(
+    'Only the person decides what is done with a signal. A headless turn cannot.',
+    EXIT.refused,
+    'ask the person to run it in a session of their own.',
+  )
+}
+
 export function storedPolicy(store: string, root: string): Policy | null {
   const value = readRepositoryState(store, 'policy', root)
   return matches(policyGrant, value) && (value as Policy).root === root ? (value as Policy) : null

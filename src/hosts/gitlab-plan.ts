@@ -46,6 +46,8 @@ export function gitlabPlan({ api, list }: Api): PlanHost {
     },
     createIssue: ({ milestone: milestone_id, ...input }) =>
       issue(api<RawItem>('issues', { method: 'POST', input: { ...text(input), milestone_id } })),
+    issuesSince: (moment) =>
+      list<RawItem>(`issues?updated_after=${encodeURIComponent(moment.toISOString())}`).map(issue),
     updateIssue(number, input) {
       api(`issues/${number}`, { method: 'PUT', input: text(input) })
     },

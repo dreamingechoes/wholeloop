@@ -1433,6 +1433,22 @@
           "required": ["routine", "item"],
           "additionalProperties": false
         },
+        "signal": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string"
+            },
+            "item": {
+              "type": "string"
+            },
+            "task": {
+              "const": true
+            }
+          },
+          "required": ["source", "item"],
+          "additionalProperties": false
+        },
         "slug": {
           "type": "string"
         },

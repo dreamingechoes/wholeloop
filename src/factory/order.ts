@@ -25,6 +25,9 @@ export type Incomplete = (typeof INCOMPLETE)[number]
 /** Where the work of a task is, as its board can show it (#547). */
 export const CARD_STATES = ['taken', 'waiting', 'review', 'done', 'returned'] as const
 export type CardState = (typeof CARD_STATES)[number]
+/** `queued` puts a task that exists into the queue, which happens before any work on it (#551). */
+export const QUEUE_STATES = ['queued', ...CARD_STATES] as const
+export type QueueState = (typeof QUEUE_STATES)[number]
 /** What happens with a task that somebody has assigned. */
 export const ASSIGNED = ['skip', 'take'] as const
 export const DEFAULT_PRIORITIES = 'urgent,high,normal,low'
@@ -36,11 +39,11 @@ export interface QueueRules {
 }
 
 /** The names that a team gives to the states, or null when the text is not that. */
-export function parseStates(value: string): Partial<Record<CardState, string>> | null {
+export function parseStates(value: string): Partial<Record<QueueState, string>> | null {
   if (value.trim() === 'none') return {}
   const pairs = value.split(',').map((part) => {
     const at = part.indexOf('=')
-    const state = CARD_STATES.find((known) => known === part.slice(0, at).trim())
+    const state = QUEUE_STATES.find((known) => known === part.slice(0, at).trim())
     const name = part.slice(at + 1).trim()
     return at > 0 && state && name ? ([state, name] as const) : null
   })

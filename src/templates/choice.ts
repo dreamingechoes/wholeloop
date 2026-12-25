@@ -24,6 +24,7 @@ export const TEMPLATE_SETTINGS = {
   prd: 'prd-template',
   'pull-request': 'pr-template',
   issue: 'issue-template',
+  signal: 'signal-template',
 } as const satisfies Record<Document, keyof typeof SETTINGS>
 const BUILT_IN = 'built-in'
 
@@ -100,7 +101,7 @@ export const templateProblemLine = (document: Document, { file, problem }: Templ
 export function planTemplate(
   root: string,
   env: NodeJS.ProcessEnv,
-  document: 'spec' | 'prd' | 'issue',
+  document: 'spec' | 'prd' | 'issue' | 'signal',
 ) {
   const choice = templateFor(root, env, document)
   if (choice.problem)

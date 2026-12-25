@@ -124,6 +124,22 @@ function hostTarget({ root, run, ...plan }: Scope, env: NodeJS.ProcessEnv): Targ
   }
 }
 
+/** Run the command of the team that makes one item, and read the link that it has to print. */
+export async function trackTask(
+  source: string,
+  { root, env, file, key }: { root: string; env: NodeJS.ProcessEnv; file: string; key: string },
+): Promise<{ url: string } | { problem: string; ran: boolean }> {
+  const result = await runCommand(source, {
+    cwd: root,
+    env: { ...env, WHOLELOOP_TASK_FILE: file, WHOLELOOP_TASK_KEY: key },
+    timeoutMs: 120_000,
+    captureStdout: true,
+  })
+  if (result.timedOut || result.exitCode !== 0) return { problem: 'did not finish', ran: false }
+  const url = webUrl((result.stdout ?? '').trim().split('\n').at(-1)?.trim() ?? '')?.href
+  return url ? { url } : { problem: 'did not print a link as its last line', ran: true }
+}
+
 /** Files for a command to send, or for somebody to take to a tracker that wl cannot reach. */
 function fileTarget(scope: Scope, env: NodeJS.ProcessEnv, binding: Binding): Target {
   const { root, run } = scope
@@ -142,24 +158,14 @@ function fileTarget(scope: Scope, env: NodeJS.ProcessEnv, binding: Binding): Tar
   const send = async (slice: string | undefined, text: HostText): Promise<Place> => {
     const file = write(slice, text)
     if (channel !== 'command') return { file, evidence: 'prepared' }
-    const result = await runCommand(source, {
-      cwd: root,
-      env: { ...env, WHOLELOOP_TASK_FILE: file, WHOLELOOP_TASK_KEY: `${run.id}:slice:${slice}` },
-      timeoutMs: 120_000,
-      captureStdout: true,
-    })
+    const made = await trackTask(source, { root, env, file, key: `${run.id}:slice:${slice}` })
     const again = `check the tasks.track command, then run wl plan publish ${run.slug} --create again. It uses the same key, so the command can find what it already created.`
-    if (result.timedOut || result.exitCode !== 0)
+    if ('problem' in made)
       throw failed(
-        `The tasks.track command did not finish for ${slice}. Its text is in ${file}.`,
+        `The tasks.track command ${made.problem} for ${slice}.${made.ran ? '' : ` Its text is in ${file}.`}`,
         again,
       )
-    const url = webUrl((result.stdout ?? '').trim().split('\n').at(-1)?.trim() ?? '')?.href
-    if (!url)
-      throw failed(
-        `The tasks.track command did not print a link as its last line for ${slice}.`,
-        again,
-      )
+    const { url } = made
     // The command can create issues of this same repository, and those close with their number.
     const number = trackerIssueNumber(root, env, { id: '', title: '', body: '', url })
     return { url, file, evidence: 'observed', ...(number ? { number } : {}) }

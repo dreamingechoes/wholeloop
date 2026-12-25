@@ -397,6 +397,7 @@ export function pullRequestBody({
     ...(run.maintenance
       ? [`Proposed by the maintenance routine ${run.maintenance.routine}.`, '']
       : []),
+    ...(run.signal ? [`Corrects \`${run.signal.item}\` of \`${run.signal.source}\`.`, ''] : []),
     ...(run.tracker && tracked && !summary ? [tracked, ''] : []),
   ].join('\n')
 }

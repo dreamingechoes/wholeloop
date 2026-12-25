@@ -23,6 +23,7 @@ import type {
   replanned,
 } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
+import type { signalRun } from '../contracts/signals.js'
 import { type ResearchAngle, withAngle } from '../discover/angles.js'
 import {
   type BriefCheck,
@@ -96,6 +97,8 @@ export interface RunState {
   integrationBase?: string
   /** The routine that proposed the work, which the person or a policy started (#478). */
   maintenance?: Value<typeof maintenanceRun>
+  /** The signal that it corrects (#551). */
+  signal?: Value<typeof signalRun>
   planningWorktree?: string
   trackerComment?: 'attempted' | 'sent' | 'unconfirmed'
   /** The last move of its card on the board of the team (#547). */
@@ -347,6 +350,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     ...(plan?.sliceSlug ? { sliceSlug: plan.sliceSlug } : {}),
     ...(plan?.integrationBase ? { integrationBase: plan.integrationBase } : {}),
     ...(plan?.maintenance ? { maintenance: { ...plan.maintenance, at: plan.at } } : {}),
+    ...(plan?.signal ? { signal: { ...plan.signal, at: plan.at } } : {}),
     after: plan?.after ?? null,
     ...(plan?.repairs ? { repairs: plan.repairs } : {}),
     lesson: plan?.lesson ?? null,

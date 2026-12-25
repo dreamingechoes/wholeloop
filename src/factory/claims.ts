@@ -75,3 +75,10 @@ export function claimOf(
   const superseded = new Set(history.flatMap((run) => run.requeuedFrom?.run ?? []))
   return { state: 'free', earlier: history.find((run) => !superseded.has(run.id)) }
 }
+
+/** Whether the work of a run is an item of the tracker. A proposal of a routine and a signal without
+ * a task have a text of their own, and nobody can comment on it or move its card. */
+export const onTracker = (
+  run: RunState,
+): run is RunState & { tracker: NonNullable<RunState['tracker']> } =>
+  Boolean(run.tracker && !run.maintenance && (!run.signal || run.signal.task))

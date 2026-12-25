@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/signal-template@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/signal-template@1"
+    },
+    "source": {
+      "enum": ["shared", "repository", "project", "user", "built-in"]
+    },
+    "file": {
+      "type": "string"
+    },
+    "text": {
+      "type": "string"
+    }
+  },
+  "required": ["schema", "source", "text"],
+  "additionalProperties": false
+}

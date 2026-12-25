@@ -22,7 +22,9 @@ export interface PlanHost {
   milestoneIssues(milestone: number): HostItem[]
   /** Null when the host says that there is no such issue. */
   issue(number: number): HostItem | null
-  createIssue(text: HostText & { milestone: number }): HostItem
+  createIssue(text: HostText & { milestone?: number }): HostItem
+  /** Everything that changed since a moment, with what was created a second ago. */
+  issuesSince(moment: Date): HostItem[]
   updateIssue(number: number, text: HostText): void
 }
 

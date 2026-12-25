@@ -118,6 +118,7 @@ import {
   taskDifficulty,
   workType,
 } from './shared.js'
+import { signalExplained, signalItem, signalRun, signalsReport, signalsSummary } from './signals.js'
 
 const run = runLink.properties
 const check = object({ name: string, command: string })
@@ -1087,6 +1088,9 @@ export const outputSchemas = {
     standing: oneOf('open', 'dismissed'),
     ...proposalFields,
   }),
+  'wholeloop/signals@1': signalsReport,
+  'wholeloop/signal@1': signalItem,
+  'wholeloop/signal-explained@1': signalExplained,
   'wholeloop/policy-report@1': object({
     ...policySummaryFields,
     decisions: array(object({ slug: string, ...policyRecordFields })),
@@ -1129,6 +1133,7 @@ export const outputSchemas = {
     parked: optional(array(escalation)),
     policy: optional(policySummary),
     maintenance: optional(maintenanceSummary),
+    signals: optional(signalsSummary),
     leftoverWorktrees: optional(array(leftoverWorktree)),
     scope: oneOf('all', 'repository'),
     runs: array(
@@ -1270,6 +1275,7 @@ export const outputSchemas = {
         planningWorktree: optional(string),
         integrationBase: optional(string),
         maintenance: optional(maintenanceRun),
+        signal: optional(signalRun),
         trackerComment: optional(oneOf('attempted', 'sent', 'unconfirmed')),
         card: optional(cardMove),
         updatedAt: string,
@@ -1342,6 +1348,12 @@ export const outputSchemas = {
     runs: number,
     repaired: strings,
     failed: strings,
+  }),
+  // The version 2 of the other names its documents one by one, and whoever reads it knows only those.
+  'wholeloop/signal-template@1': object({
+    source: oneOf('shared', 'repository', 'project', 'user', 'built-in'),
+    file: optional(string),
+    text: string,
   }),
   'wholeloop/template@2': object({
     document: oneOf('spec', 'prd', 'pull-request', 'issue'),

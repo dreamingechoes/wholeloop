@@ -33,6 +33,15 @@ const ISSUES = `query($owner: String!, $name: String!, $number: Int!, $endCursor
   }
 }`
 
+const RECENT = `query($owner: String!, $name: String!, $since: DateTime!, $endCursor: String) {
+  repository(owner: $owner, name: $name) {
+    issues(first: 100, after: $endCursor, filterBy: {since: $since}) {
+      nodes { number title body url }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+}`
+
 const item = (raw: RawItem): HostItem =>
   hostItem({ ...raw, body: raw.body ?? raw.description, url: raw.html_url })
 
@@ -119,6 +128,7 @@ export function githubPlan(root: string, env: NodeJS.ProcessEnv): PlanHost {
       }
     },
     createIssue: (text) => send('POST', 'issues', text),
+    issuesSince: (moment) => list('issues', RECENT, ['-f', `since=${moment.toISOString()}`]),
     updateIssue(number, { title, body }) {
       send('PATCH', `issues/${number}`, { title, body })
     },
