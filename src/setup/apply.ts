@@ -2,6 +2,7 @@
 // the first write, so a choice that cannot apply leaves the machine as it was.
 import { ADAPTERS } from '../../adapters/index.js'
 import {
+  type Check,
   type Config,
   configFile,
   PROJECT_CONFIG,
@@ -10,6 +11,7 @@ import {
   type SettingKey,
   settingValues,
   targetName,
+  withCheck,
   withSetting,
   writeTarget,
 } from '../check/config.js'
@@ -38,18 +40,22 @@ import {
   writeSetupAnswers,
 } from '../state/store.js'
 import { aloneLines, MINIMUM } from './alone.js'
+import { checkName } from './commands.js'
 import { headlessClient, type Look } from './look.js'
 import { isWork, PART_NAMES, PARTS, type Part, WORK, type Work } from './questions.js'
 
-type Name = SetupChoice['name'] | SetupQuestion['name'] | Part
+type Name = SetupChoice['name'] | SetupQuestion['name'] | 'check' | 'prepare' | Part
 export interface Picks {
   choices: ReadonlyMap<Name, string>
   /** What a recipe asks for, as in <recipe>.<name>=<text>. */
   values: ReadonlyMap<string, readonly string[]>
+  /** The commands that prove a change, as in check=<command> or check.<name>=<command>. */
+  checks: readonly Check[]
 }
-export const NO_PICKS: Picks = { choices: new Map(), values: new Map() }
+export const NO_PICKS: Picks = { choices: new Map(), values: new Map(), checks: [] }
 const NAMES: readonly Name[] = [
-  ...(['work', 'client', 'tasks', 'approvals', 'models', 'links', 'recipes', 'format'] as const),
+  ...(['check', 'prepare', 'work', 'client', 'tasks', 'approvals', 'models', 'links'] as const),
+  ...(['recipes', 'format'] as const),
   ...PART_NAMES,
 ]
 type Layer = 'shared' | 'project'
@@ -60,6 +66,7 @@ interface Write {
 }
 
 export interface Plan {
+  checks: (Check & { layer: Layer })[]
   /** The clients that still need their skills. */
   clients: ClientAdapter[]
   settings: Write[]
@@ -78,7 +85,15 @@ export interface Plan {
 export function picksFrom(args: string[], usage: string): Picks {
   const choices = new Map<Name, string>()
   const values = new Map<string, string[]>()
+  const checks: Check[] = []
   for (const arg of args) {
+    const [, own, command] = /^check(?:\.([a-z][a-z0-9-]*))?=(.*)$/s.exec(arg) ?? []
+    if (command?.trim()) {
+      const taken = checks.map(({ name }) => name)
+      if (command.trim() !== 'none')
+        checks.push({ name: own ?? checkName(command, taken), command: command.trim() })
+      continue
+    }
     const [, recipe, entry] = /^([a-z][a-z0-9-]*)\.([a-z][a-z0-9-]*=.*)$/s.exec(arg) ?? []
     if (recipe && entry) {
       values.set(recipe, [...(values.get(recipe) ?? []), entry])
@@ -95,7 +110,7 @@ export function picksFrom(args: string[], usage: string): Picks {
   }
   if (choices.has('work') && choices.has('approvals'))
     throw usageError('work already says when wl waits for you: leave approvals out.', usage)
-  return { choices, values }
+  return { choices, values, checks }
 }
 
 const items = (value: string) => value.split(/[\s,]+/).filter(Boolean)
@@ -139,7 +154,7 @@ function answersOf(given: Picks['choices'], last: SetupAnswers): SetupAnswers | 
 }
 
 /** What the choices of the page, with the ones given instead, would write. */
-export function planSetup(look: Look, picks: Picks, shared: boolean): Plan {
+export function planSetup(look: Look, picks: Picks, shared: boolean, again = false): Plan {
   const { root, context, config } = look
   const given = picks.choices
   const { env } = context
@@ -172,6 +187,19 @@ export function planSetup(look: Look, picks: Picks, shared: boolean): Plan {
     const standard = settingValues(null).find((setting) => setting.key === key)?.value
     if (chosen !== String(known ?? standard)) set(key, chosen, own)
   }
+
+  const checks: Plan['checks'] = []
+  // A second answer takes the place of the one that did not work.
+  if (again) configs[own] = { ...layers[own], checks: [] }
+  for (const check of picks.checks) {
+    const result = withCheck(configs[own] ?? layers[own], check, true)
+    if ('problem' in result)
+      throw new CliError(result.problem, EXIT.refused, 'write it as check.<name>=<command>.')
+    configs[own] = result.config
+    checks.push({ ...check, layer: own })
+  }
+  const prepare = value('prepare')
+  if (prepare || (again && given.has('prepare'))) set('setup', prepare ?? 'none', own)
 
   const chosen = items(value('client') ?? '').map((id) => clientFor(id, env))
   const [adapter] = chosen
@@ -301,6 +329,7 @@ export function planSetup(look: Look, picks: Picks, shared: boolean): Plan {
     )
   }
   return {
+    checks,
     clients,
     policy,
     answers: answersOf(given, readSetupAnswers(storeRoot(env))),
@@ -364,6 +393,15 @@ export const appliedReport = (
 
 /** What applying writes, with the file of each setting. */
 export const planReport = ({ root }: Pick<Look, 'root'>, plan: Plan) => ({
+  ...(plan.checks.length
+    ? {
+        checks: plan.checks.map(({ name, command, layer }) => ({
+          name,
+          command,
+          file: fileOf(root, layer),
+        })),
+      }
+    : {}),
   settings: plan.settings.map(({ key, value, layer }) => ({
     key,
     value,

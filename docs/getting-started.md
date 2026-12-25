@@ -39,18 +39,36 @@ In the Git repository where you want to make a change:
 ```text
 $ wl setup
 Ready
-  Checks     test, from package.json
   Code host  GitHub, signed in
 
-1 of 3  How do you want to work?
+1 of 5  Which command proves that a change works?
+  1  ./run-tests --all  from .github/workflows/check.yml
+  2  ./lint             from CONTRIBUTING.md
+  Or write a command, as you run it yourself.
+  Several are possible, as in 1,2.
+> 1
+
+2 of 5  Does anything have to run first in a new copy of the project?
+  1  ./install-tools  from CONTRIBUTING.md
+  2  Nothing
+  Or write a command, as you run it yourself.
+> 1
+
+3 of 5  How do you want to work?
   1  With me at each decision: the spec, and the result before its commit
   2  With me on the spec, and the rest alone up to a draft pull request (recommended)
   3  Alone from the task to a draft pull request, within limits that I see now
 >
 ```
 
-It asks four things at most, and only what the repository does not say:
+The project can use any language and any tools. `wl` needs one thing from it: a command that ends with 0
+when a change is right. It asks only what the repository does not say:
 
+- **Which command proves a change**, and what has to run before it. `wl` reads your pipelines, task
+  runners, documents and scripts as text, runs none of them, and offers what it finds with its file. A command
+  that needs a secret, a service or a variable of the code host is left out. When the project already
+  declares its checks in a way that `wl` knows, it does not ask. Write `none` to go on without one, and then
+  nothing can be built until you declare it.
 - **How you want to work.** Alone means a [policy](philosophy.md#policy). You read its limits and the day
   it ends before you give it, and it is only for this repository. Your `approvals` here become `none`, because a
   decision that is kept for you is also kept from a policy.
@@ -75,7 +93,7 @@ where there is nobody to ask:
 
 ```sh
 wl setup --page
-wl setup --apply 4f2a91 work=spec client=codex,opencode easy=opencode:<model> tasks=github-issues --preview
+wl setup --apply 4f2a91 check.test="./run-tests --all" prepare=./install-tools work=spec client=codex,opencode easy=opencode:<model> tasks=github-issues --preview
 wl setup --try                                 # proves that a build can work here
 ```
 
@@ -88,6 +106,9 @@ Applying installs the skills in your client, saves your choices as personal sett
 file that it writes outside the repository. It never replaces a value that is already set, and
 `<choice>=none` leaves one out. With `--shared`, the choices about the repository go to
 `.wholeloop/config.json` for you to commit. The client and its models stay personal.
+
+When the trial cannot find a program or a file that your command names, it says which one and asks for the
+command again.
 
 The trial runs the setup and the [checks](philosophy.md#check) in a disposable
 [worktree](philosophy.md#worktree) of the main branch. When a failure names a file that Git ignores,

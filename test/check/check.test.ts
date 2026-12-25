@@ -204,7 +204,7 @@ describe('wl check', () => {
     const io = memoryIo(repo({ 'package.json': pkg({}) }), checkEnv())
     expect(await run(['check'], io)).toBe(3)
     expect(io.stderr.join('')).toBe(NO_CHECKS)
-    expect(NO_CHECKS).toContain('wl config add-check test "npm test"')
+    expect(NO_CHECKS).toContain('wl config add-check test "<command>"')
   })
 
   it('refuses outside a git repository', async () => {

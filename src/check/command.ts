@@ -13,7 +13,7 @@ import { type CheckOutcome, type CheckReport, checkPassed, runChecks } from './r
 // The same guidance wherever checks are missing (wl check, wl plan start, wl build start), so the
 // agent always learns the one command that fixes it instead of looking for the config format.
 const NO_CHECKS_NEXT =
-  'ask the person which command proves a change works, then declare it, for example: wl config add-check test "npm test"'
+  'ask the person which command proves a change works, then declare it: wl config add-check test "<command>"'
 const noChecks = () => new CliError('No checks found.', EXIT.refused, NO_CHECKS_NEXT)
 export const NO_CHECKS = formatError(noChecks())
 const USAGE = 'wl check [--list] [--bail] [--timeout <seconds>] [--json] [--for <slug>]'

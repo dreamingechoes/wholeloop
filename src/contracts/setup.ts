@@ -39,10 +39,32 @@ export const setupQuestion = object({
   /** Who does each kind of work, as in <name>=<client>:<model>. Without them, the first client does all. */
   parts: optional(array(object({ name: string, label: string, value: optional(string) }))),
 })
+/**
+ * What the project does not say about itself, such as its checks (#639). It goes before the questions, and
+ * apart from them because the names of those are already published. These names can grow, so a client asks
+ * what comes. An answer that is not an option is taken as it is written.
+ */
+export const setupProjectQuestion = object({
+  /** The choice that takes the answer, such as check or prepare. */
+  name: string,
+  ask: string,
+  options: array(
+    object({
+      value: string,
+      label: string,
+      /** The file of the project that says it. */
+      from: optional(string),
+      recommended: optional(boolean),
+    }),
+  ),
+  several: optional(boolean),
+})
 /** A variable that a recipe reads and this environment does not have, by its name only. */
 const missingVariable = object({ recipe: string, name: string, help: string })
+const checksSet = optional(array(object({ name: string, command: string, file: string })))
 /** What a set of answers would write, before it is written. */
 export const setupPlan = object({
+  checks: checksSet,
   settings: array(object({ key: string, value: string, file: string })),
   recipes: array(string),
   variables: optional(array(missingVariable)),
@@ -58,6 +80,7 @@ export const setupReport = object({
   blocked: array(object({ name: string, detail: string, next: string })),
   /** Files outside the repository that applying the proposal writes. */
   outside: array(string),
+  project: optional(array(setupProjectQuestion)),
   questions: optional(array(setupQuestion)),
   /** Only for --preview, with the answers that were given. */
   preview: optional(setupPlan),
@@ -65,6 +88,7 @@ export const setupReport = object({
     object({
       client: optional(object({ id: string, dir: string, status: string })),
       clients: optional(array(object({ id: string, dir: string, status: string }))),
+      checks: checksSet,
       settings: array(object({ key: string, value: string, file: string })),
       recipes: array(string),
       variables: optional(array(missingVariable)),
@@ -102,6 +126,7 @@ export const setupTrial = object({
 })
 export type SetupChoice = Value<typeof setupChoice>
 export type SetupQuestion = Value<typeof setupQuestion>
+export type SetupProjectQuestion = Value<typeof setupProjectQuestion>
 export type SetupPlan = Value<typeof setupPlan>
 export type SetupReport = Value<typeof setupReport>
 export type SetupTrial = Value<typeof setupTrial>

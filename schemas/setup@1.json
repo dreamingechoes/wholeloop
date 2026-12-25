@@ -72,6 +72,47 @@
         "type": "string"
       }
     },
+    "project": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ask": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string"
+                },
+                "recommended": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["value", "label"],
+              "additionalProperties": false
+            }
+          },
+          "several": {
+            "type": "boolean"
+          }
+        },
+        "required": ["name", "ask", "options"],
+        "additionalProperties": false
+      }
+    },
     "questions": {
       "type": "array",
       "items": {
@@ -151,6 +192,25 @@
     "preview": {
       "type": "object",
       "properties": {
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "command": {
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              }
+            },
+            "required": ["name", "command", "file"],
+            "additionalProperties": false
+          }
+        },
         "settings": {
           "type": "array",
           "items": {
@@ -246,6 +306,25 @@
               }
             },
             "required": ["id", "dir", "status"],
+            "additionalProperties": false
+          }
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "command": {
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              }
+            },
+            "required": ["name", "command", "file"],
             "additionalProperties": false
           }
         },

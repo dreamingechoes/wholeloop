@@ -18,7 +18,12 @@ import { detectChecks, formatCommand } from '../check/detect.js'
 import { CliError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { detectSession } from '../cli/session.js'
-import type { SetupChoice, SetupQuestion, SetupReport } from '../contracts/setup.js'
+import type {
+  SetupChoice,
+  SetupProjectQuestion,
+  SetupQuestion,
+  SetupReport,
+} from '../contracts/setup.js'
 import { hostFor } from '../hosts/index.js'
 import type { AdapterContext, ClientAdapter } from '../install/adapter.js'
 import { clientReady, englishList } from '../install/client.js'
@@ -35,9 +40,10 @@ import { findOnPath } from '../shared/path-command.js'
 import { storeRoot } from '../state/location.js'
 import { readSetupAnswers, readUserConfig, type SetupAnswers } from '../state/store.js'
 import { templateFor } from '../templates/choice.js'
+import { commandsIn } from './commands.js'
 import { formatterCommand } from './formatter.js'
 import { ignoredSettings } from './ignored.js'
-import { openQuestions, PART_NAMES, trackerRecipes } from './questions.js'
+import { openQuestions, PART_NAMES, projectQuestions, trackerRecipes } from './questions.js'
 
 type Blocker = SetupReport['blocked'][number]
 type Row = SetupReport['ready'][number]
@@ -46,6 +52,7 @@ export interface Look extends Omit<SetupReport, 'applied' | 'outside' | 'preview
   root: string
   context: AdapterContext
   config: Config | null
+  project: SetupProjectQuestion[]
   questions: SetupQuestion[]
 }
 
@@ -333,6 +340,10 @@ function builders(config: Config | null, env: NodeJS.ProcessEnv): Row[] {
   ]
 }
 
+/** Whether somebody said what a new copy needs, also when that is nothing. */
+const declaresSetup = (config: Config | null) =>
+  config?.setup !== undefined && config.setup !== 'detect'
+
 export function lookAt(root: string, io: Io): Look {
   const context = { ...adapterContext(io), root }
   const config = attempt(() => readConfig(root), null)
@@ -348,16 +359,23 @@ export function lookAt(root: string, io: Io): Look {
   const last = readSetupAnswers(store)
   const found = attempt(() => client(config, context, last.client?.split(',')[0]), {})
   const [tested, ...others] = rows.filter((row): row is Row => !('next' in row))
+  // Settings that cannot be read are corrected first: they may have the command.
+  const unproven = attempt(() => detectChecks(root).checks.length === 0, false)
+  const unprepared = unproven && !setup && !declaresSetup(config) && worktreesOn(config)
   const ready: Row[] = [
     ...(tested ? [tested] : []),
-    {
-      name: 'Worktrees',
-      detail: !worktreesOn(config)
-        ? 'off, so builds use your checkout'
-        : setup
-          ? `${setup.command}, from ${setup.source === 'declared' ? 'your settings' : setup.source}`
-          : 'nothing to install',
-    },
+    ...(unprepared
+      ? []
+      : [
+          {
+            name: 'Worktrees',
+            detail: !worktreesOn(config)
+              ? 'off, so builds use your checkout'
+              : setup
+                ? `${setup.command}, from ${setup.source === 'declared' ? 'your settings' : setup.source}`
+                : 'nothing to install',
+          },
+        ]),
     { name: 'Requests', detail: template ?? 'the built-in template' },
     ...others,
   ]
@@ -393,9 +411,10 @@ export function lookAt(root: string, io: Io): Look {
       ),
     [],
   )
+  const project = unproven ? projectQuestions(commandsIn(root), unprepared) : []
   const code = createHash('sha256')
-    .update(JSON.stringify({ root, ready, choices, blocked, questions }))
+    .update(JSON.stringify({ root, ready, choices, blocked, project, questions }))
     .digest('hex')
     .slice(0, 6)
-  return { root, context, config, code, ready, choices, blocked, questions }
+  return { root, context, config, code, ready, choices, blocked, project, questions }
 }

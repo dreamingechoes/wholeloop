@@ -1785,7 +1785,9 @@ wl config set branch "{type}/{issue}-{slug}"
 
 ## Checks
 
-`wl` proves a change with the commands your project already uses:
+`wl` proves a change with the commands your project already uses, whatever its language and tools. Any
+command is a check: it proves a change when it ends with 0. `wl setup` asks which ones they are, and what
+has to run before them in a new copy of the project, when it does not find them on its own:
 
 - One script that runs everything, if `package.json` has one: `check`, `ci`, `verify` or `validate`,
   in that order. It runs alone, because it usually already includes the others.
@@ -1797,8 +1799,9 @@ To choose the checks yourself, declare them, which overrides detection. They are
 for this repository. Add `--shared` to write them to `.wholeloop/config.json` for your team:
 
 ```sh
-wl config add-check test "npm test"
-wl config add-check lint "npm run lint"
+wl config add-check test "./run-tests"
+wl config add-check api "cd services/api && ./run-tests"
+wl config set setup "./install-tools"          # what a new copy needs first
 wl check --list
 ```
 
@@ -1910,7 +1913,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `worktree-links` | `none` | Ignored files to link, never copy, into a new worktree, such as `.env`, separated by spaces. Only paths git ignores are linked |
 | `turn-env` | `none` | The names of the variables that [a turn without you and its checks](autonomy.md#choose-what-a-turn-receives-from-your-environment) also receive, separated by commas, as in `DATABASE_URL,STORYBOOK_*`. It can also be a personal setting, with `--user` |
 | `test-paths` | `**/test/**,**/tests/**,**/__tests__/**,**/*.test.*,**/*.spec.*` | Comma-separated repository-relative test file glob patterns for sensitivity trials |
-| `app-start` | Unset | The command that serves the app on `$PORT` for criteria checked by app command, such as `npm run dev`. `wl doctor --all` shows it |
+| `app-start` | Unset | The command that serves the app on `$PORT` for criteria checked by app command, such as `./serve`. `wl doctor --all` shows it |
 | `app-ready` | `/` | What answers once the app is ready: paths under its address, or loopback URLs of other services it starts, separated by spaces |
 | `app-timeout` | `60` | Seconds to wait for `app-ready`, from 1 to 600 |
 | `test-sensitivity` | `required` | `required` needs sensitive proof for test-backed fixes and features, and fails new insensitive tests; `reported` records it without failing the attempt; `off` skips the trial |

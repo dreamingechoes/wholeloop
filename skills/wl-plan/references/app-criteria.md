@@ -34,14 +34,14 @@ criteria so that each one finds what it needs, and say so in Context when it mat
 
 A flow across several pages, such as opening the list, then a detail, then applying a filter, is
 one criterion checked by a script next to the spec, always named `.wholeloop/work/<slug>/<file>`. It
-can use `fetch` in Node, or the repository's own browser test tool, such as
-`npx playwright test e2e/filter.spec.ts` with its base URL read from `WHOLELOOP_APP_URL`. `wl`
+can use `fetch` in Node, or the repository's own browser test tool, with its
+base URL read from `WHOLELOOP_APP_URL`. `wl`
 ships no browser: use one only if the repository already has it.
 
 ## Data, login and services
 
 - **Data.** The app starts with whatever `app-start` gives it. If criteria need records, the
-  repository seeds them in `app-start`, such as `npm run seed && npm run dev`. Ask the person
+  repository seeds them in `app-start`, such as `./seed && ./serve`. Ask the person
   before changing that setting.
 - **Login.** A page behind a login is reached by a script that signs in with a test user. Its
   credentials come from environment variables the person sets, never from the spec, a script or

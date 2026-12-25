@@ -1,9 +1,10 @@
 // What wl setup asks (#627): only what nobody has decided and the repository does not say. The terminal
 // and the skill of a client ask the same, so neither has a question or a recommendation of its own.
-import type { SetupChoice, SetupQuestion } from '../contracts/setup.js'
+import type { SetupChoice, SetupProjectQuestion, SetupQuestion } from '../contracts/setup.js'
 import { englishList } from '../install/client.js'
 import { recipeCatalog } from '../integrations/recipes.js'
 import type { SetupAnswers } from '../state/store.js'
+import type { Commands, Found } from './commands.js'
 
 export const WORK = ['each', 'spec', 'alone'] as const
 export type Work = (typeof WORK)[number]
@@ -25,6 +26,38 @@ export interface Open {
   recipes?: SetupChoice | undefined
   last: SetupAnswers
 }
+
+const commandOptions = (found: readonly Found[]) =>
+  found.map(({ command, file }) => ({ value: command, label: command, from: file }))
+
+/** The only thing that wl cannot work without, so it goes first. None is recommended: they are guesses. */
+export const projectQuestions = (
+  { proof, prepare }: Commands,
+  unprepared: boolean,
+): SetupProjectQuestion[] => [
+  {
+    name: 'check',
+    ask: 'Which command proves that a change works?',
+    options: commandOptions(proof),
+    several: true,
+  },
+  ...(unprepared
+    ? [
+        {
+          name: 'prepare' as const,
+          ask: 'Does anything have to run first in a new copy of the project?',
+          options: [
+            ...commandOptions(prepare),
+            {
+              value: 'none',
+              label: 'Nothing',
+              ...(prepare.length ? {} : { recommended: true }),
+            },
+          ],
+        },
+      ]
+    : []),
+]
 
 function work({ last }: Open): SetupQuestion {
   const recommended = isWork(last.work) ? last.work : 'spec'

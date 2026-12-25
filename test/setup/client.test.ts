@@ -82,6 +82,7 @@ it.each([
   ['what is recommended', ['work=spec', 'client=claude', 'tasks=github-issues']],
   ['only where the tasks are', ['tasks=github-issues']],
   ['how much waits for the person', ['approvals=spec']],
+  ['a command that it found', ['check=./prove-it']],
 ])('does not take %s from a session as the answer of the person', async (_, answers) => {
   const f = client()
   const repo = project(bare)

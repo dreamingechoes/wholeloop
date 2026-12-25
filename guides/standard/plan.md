@@ -74,7 +74,7 @@ Every criterion ends with one of these forms, joined by "and" when it needs more
 - `— checked by the person`, optionally followed by what to look at: "at 375px", "in dark mode".
 
 Nothing may follow a test or command form on the line, or `wl plan approve` refuses it, as in
-`— checked by command "npm test" (slow)`: put notes in Checks or Context.
+`— checked by command "./check" (slow)`: put notes in Checks or Context.
 A test or command proves everything its line states, in criteria and in Success alike. "Both
 links show — checked by command `grep -q Previous page.html`" proves half. "The previous link
 shows — checked by command `grep -q Previous page.html`", with a second line for the next link,
@@ -132,19 +132,19 @@ difficulty: easy
 Titles never show repeated spaces.
 
 ## Context
-`title()` in `src/titles.js` trims titles but keeps inner spaces, so pasted titles show gaps.
+The title helper in `src/titles` trims titles but keeps inner spaces, so pasted titles show gaps.
 Why easy: one function changes, and its tests exist.
 
 ## Acceptance criteria
 - [ ] `'a  b'` becomes `'a b'` — checked by test "collapses inner spaces"
 - [ ] Titles already clean are returned unchanged — checked by test "keeps clean titles"
-- [ ] Lint and tests pass — checked by command "npm run check"
+- [ ] Lint and tests pass — checked by command "./check"
 
 ## Out of scope
 - Changing titles already stored: they are cleaned when read.
 
 ## Checks
-npm run check, with the two new tests in `src/titles.test.js`.
+./check, with the two new tests of the title helper.
 
 ## Open questions
 ```
