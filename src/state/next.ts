@@ -27,6 +27,7 @@ import { storeRoot } from './location.js'
 import type { RunState } from './project.js'
 import { listRuns } from './runs.js'
 import { REHEARSAL_GAPS } from './status.js'
+import { viewHint } from './view-hint.js'
 
 const USAGE = 'wl next [--json]'
 
@@ -561,7 +562,14 @@ export const nextCommand: Command = {
     const next = nextForRepository(store, root, io.env, true)
     const chain = chainOn(root)
     if (values.json) printJson(io, 'wholeloop/next@1', nextPayload(next, chain))
-    else io.out(formatNext(next, chain))
+    else {
+      io.out(formatNext(next, chain))
+      // An agent that goes on in this turn would not tell the person.
+      const hint = followNow(next, chain)
+        ? null
+        : viewHint(store, io.env, skillInvoker(io.env, root))
+      if (hint) io.out(hint)
+    }
     return EXIT.ok
   },
 }

@@ -51,6 +51,7 @@ import { reviewsAtWork } from './reviews.js'
 import { listRuns, noRunNamed } from './runs.js'
 import { serviceLines, serviceStanding } from './service.js'
 import { type InvalidEvent, invalidEventLine } from './store.js'
+import { viewHint } from './view-hint.js'
 
 const USAGE = 'wl status [--all] [--json]'
 const ONE_USAGE = 'wl status <slug> [--json]'
@@ -635,6 +636,8 @@ export const statusCommand: Command = {
       io.out(statusLeftoverLine(worktree, repo === root ? undefined : repo))
     if (replaced)
       io.out(`${replaced} earlier runs replaced by later ones: wl status --all lists them.`)
+    const hint = values.all ? viewHint(store, io.env, invoke) : null
+    if (hint) io.out(hint)
     return EXIT.ok
   },
 }
