@@ -1,22 +1,12 @@
 // Whether each place was asked, from the records of the client and not from the word of the agent
 // (#511). Where no record can be read, nobody can tell, and the brief says so.
-import { homedir } from 'node:os'
 import { ADAPTERS } from '../../adapters/index.js'
 import { detectSession } from '../cli/session.js'
 import { STEP } from '../cost/kinds.js'
-import type { AdapterContext, ClientAdapter } from '../install/adapter.js'
+import type { ClientAdapter } from '../install/adapter.js'
+import { contextOf, hasServer, toolKey as key, serverOf } from '../integrations/connected.js'
 import type { RunEvent } from '../state/events.js'
 import type { Asked, Place } from './places.js'
-
-/** One tool has another spelling in each client: server.tool, server__tool or server_tool. */
-const key = (tool: string) => tool.toLowerCase().replace(/[^a-z0-9]+/g, '_')
-const serverOf = (tool: string) => key(tool.split('.')[0] ?? '')
-
-const contextOf = (env: NodeJS.ProcessEnv, root: string): AdapterContext => ({
-  env,
-  home: env.HOME || homedir(),
-  root,
-})
 
 /** Why this client cannot reach the tool of a place, or null when it can or nobody knows. */
 export function unreachable(place: Place, env: NodeJS.ProcessEnv, root: string): string | null {
@@ -24,7 +14,7 @@ export function unreachable(place: Place, env: NodeJS.ProcessEnv, root: string):
   if (place.channel !== 'tool' || !place.source || !session) return null
   const context = contextOf(env, root)
   const has = (adapter: ClientAdapter | undefined) =>
-    adapter?.mcpServers?.(context).some((name) => key(name) === serverOf(place.source ?? ''))
+    hasServer(adapter, place.source ?? '', context)
   const here = has(ADAPTERS[session.client])
   if (here !== false) return null
   return Object.values(ADAPTERS).some((adapter) => adapter.id !== session.client && has(adapter))

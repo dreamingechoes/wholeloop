@@ -24,6 +24,7 @@ const MEASURES: ReadonlySet<RunEvent['type']> = new Set([
   'metric.tool-defined',
   'metric.read',
   'metric.tool-read',
+  'goal.read',
   'pr.observed',
 ])
 
@@ -40,6 +41,9 @@ const DECISIONS = [
   'errors.known',
   'review.accepted',
   'outcome.written',
+  // Several numbers can come in one answer, and each one is a check of its own (#604).
+  'goal.checked',
+  'goal.agreed',
 ] as const
 type Decision = (typeof DECISIONS)[number]
 
@@ -174,8 +178,10 @@ export function requireReply(
   env: NodeJS.ProcessEnv,
   /** What waits for the person, when it is not a decision. */
   wanted = { kept: 'their decision cannot be recorded', ask: 'the decision' },
+  /** Nothing that the person said before this moment counts, such as what they had not seen yet. */
+  sinceAt = 0,
 ) {
-  const { heard, reply, changed } = hearing(events, root, env)
+  const { heard, reply, changed } = hearing(events, root, env, sinceAt)
   if (heard === 'no')
     throw new CliError(
       `${changed ? `The state changed: ${changed}. ` : ''}The person has not answered since they were asked, so ${wanted.kept}. A cancelled question, or the session's own reading of an earlier message, is not their answer.`,

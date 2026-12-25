@@ -17,6 +17,7 @@ import {
   factoryState,
 } from './factory.js'
 import { forecastResult, keptForecast, policyEnough } from './forecast.js'
+import { goalAmount, goalCheck, goalReport, goalSummary, goalTerms } from './goal.js'
 import { guideList, startGuide } from './guides.js'
 import {
   angleSource,
@@ -187,6 +188,8 @@ const approvePlan = object({
   questions: strings,
   baselines: optional(strings),
   targets: optional(strings),
+  /** Metrics bound to a tool that is not in the settings of the client. */
+  unconnected: optional(strings),
   /** Each part of the initiative with its metrics and its flag. */
   scopes: optional(strings),
   /** One for a change, or one for each slice that has a level. */
@@ -726,6 +729,25 @@ export const outputSchemas = {
     sections: array(oneOf('Problem', 'Owner', 'Evidence', 'Unknowns', 'Success measure')),
     guidance: nullable(string),
   }),
+  'wholeloop/goal-start@1': object({
+    ...run,
+    document: string,
+    sections: array(oneOf('Goal', 'Measure', 'Guardrails', 'Limits')),
+    guidance: nullable(string),
+  }),
+  'wholeloop/goal-check@1': goalCheck,
+  'wholeloop/goal-approve@1': object({
+    ...run,
+    hash: string,
+    terms: goalTerms,
+    number: goalAmount,
+    heard,
+    /** The goal was agreed before, with these terms. */
+    already: optional(literal(true)),
+    next: string,
+  }),
+  'wholeloop/goal@1': goalReport,
+  'wholeloop/goals@1': object({ goals: array(goalSummary) }),
   'wholeloop/install@1': object({
     notes: optional(strings),
     skill: optional(string),
@@ -1188,6 +1210,8 @@ export const outputSchemas = {
     policy: optional(policySummary),
     maintenance: optional(maintenanceSummary),
     signals: optional(signalsSummary),
+    /** Results that take several changes, apart from the changes themselves (#604). */
+    goals: optional(array(goalSummary)),
     leftoverWorktrees: optional(array(leftoverWorktree)),
     scope: oneOf('all', 'repository'),
     runs: array(

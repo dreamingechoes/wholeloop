@@ -8,13 +8,38 @@ import { requireCheckout } from '../check/command.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
+import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import { namedGoal } from '../goal/end.js'
 import { workFolder } from '../plan/workspace.js'
-import { documentOf, writeDocument } from './document.js'
+import { documentOf, goalDocument, writeDocument } from './document.js'
 
 const USAGE = 'wl open <slug> [--editor] [--json]'
 const PRINT_USAGE = 'wl open <slug> --print'
 const TO_USAGE = 'wl open <slug> --to <file> [--json]'
+
+function opened(io: Io, slug: string | undefined) {
+  const goal = namedGoal(io, slug)
+  if (goal) {
+    const { root, store, goal: run } = goal
+    return {
+      root,
+      run,
+      work: root,
+      folder: run.slug,
+      document: () => goalDocument(store, root, run),
+    }
+  }
+  const { root, store, run, work } = loadRun(io, slug, USAGE, {
+    allowDropped: true,
+    allowProblem: true,
+    allowQuestion: true,
+    allowOutside: true,
+  })
+  // A scope has no folder of its own: its initiative's document describes it.
+  const folder = run.scopeOf?.slug ?? run.slug
+  return { root, run, work, folder, document: () => documentOf(store, root, run) }
+}
 
 export const openCommand: Command = {
   summary: 'Show where a piece of work is, open it, or take its document out',
@@ -35,18 +60,13 @@ export const openCommand: Command = {
       throw usageError('--print writes the document and nothing else.', PRINT_USAGE)
     if (values.to !== undefined && (values.editor || !values.to.trim()))
       throw usageError('Name one new file after --to.', TO_USAGE)
-    const { root, store, run, work } = loadRun(io, positionals[0], USAGE, {
-      allowDropped: true,
-      allowProblem: true,
-      allowQuestion: true,
-      allowOutside: true,
-    })
+    const { root, run, work, folder: name, document } = opened(io, positionals[0])
     if (values.print) {
-      io.out(documentOf(store, root, run).trimEnd())
+      io.out(document().trimEnd())
       return EXIT.ok
     }
     if (values.to !== undefined) {
-      const text = documentOf(store, root, run)
+      const text = document()
       const checkout = requireCheckout(io.cwd)
       const file = writeDocument(checkout, io.cwd, values.to, text)
       if (values.json)
@@ -56,8 +76,7 @@ export const openCommand: Command = {
       else io.out(`Wrote ${relative(io.cwd, file)}. It is yours to review and commit.`)
       return EXIT.ok
     }
-    // A scope has no folder of its own: its initiative's document describes it.
-    const folder = workFolder(root, run.scopeOf?.slug ?? run.slug)
+    const folder = workFolder(root, name)
     const checkout = work === root ? null : work
     const found = existsSync(folder) ? folder : null
     if (!found && !checkout)

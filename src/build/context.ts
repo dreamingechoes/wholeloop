@@ -8,7 +8,7 @@ import { bodyHash, parseSpec } from '../plan/spec.js'
 import { checkoutPath, specPath } from '../plan/workspace.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
-import { findRun, listRuns, noRunNamed } from '../state/runs.js'
+import { findRun, listRuns, noRunNamed, refuseGoal } from '../state/runs.js'
 
 export interface RunContext {
   root: string
@@ -42,6 +42,7 @@ export function loadRun(
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
   const run = findRun(store, root, slug)
+  if (!run) refuseGoal(store, root, slug)
   if (!run)
     throw noRunNamed(slug, {
       what: 'work *',

@@ -10,7 +10,7 @@ export const metricBinding = object({
   source: string,
   value: optional(string),
 })
-const definitionFields = {
+export const definitionFields = {
   metric: string,
   target: string,
   window: nullable(string),
@@ -27,12 +27,19 @@ export const metricBaseline = object({
 })
 
 export const metricWhen = oneOf('baseline', 'current', 'preview')
+export const metricState = oneOf('value', 'no data', 'failed', 'waiting', 'not run')
+/** The call of a client that a value comes from, in the client's own record. */
+export const clientToolCall = object({
+  session: clientSession,
+  id: string,
+  excerpt: optional(string),
+})
 const reportFields = {
   metric: string,
   when: metricWhen,
   value: nullable(number),
   unit: optional(string),
-  state: oneOf('value', 'no data', 'failed', 'waiting', 'not run'),
+  state: metricState,
   evidence: oneOf('observed', 'declared by the person', 'unavailable'),
   detail: optional(string),
   target: string,
@@ -44,5 +51,5 @@ export const metricReport = object({ ...reportFields, channel: metricChannel })
 export const toolMetricReport = object({
   ...reportFields,
   channel: literal('client-tool'),
-  call: optional(object({ session: clientSession, id: string, excerpt: optional(string) })),
+  call: optional(clientToolCall),
 })

@@ -215,6 +215,19 @@ Drop work before its merge and show what it left
 wl drop <slug> "<reason>" [--json]
 ```
 
+## Reach a result with several changes
+
+### wl goal
+
+Agree a result with its number, and see how far it is
+
+```text
+wl goal start <slug> "<what should be true>" [--json]
+wl goal check <slug> [--metric <name> --value "<number>"] [--json]
+wl goal approve <slug> [--json]
+wl goal [<slug>] [--json]
+```
+
 ## Release and learn
 
 ### wl release
@@ -348,7 +361,7 @@ Declare the checks and set the preferences for this repository
 
 ```text
 wl config add-check <name> "<command>" [--replace] [--shared] [--json]
-wl config set <approvals|branch|verify|limit|research-budget|research-sources|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|build-easy-client|build-easy-model|build-hard-client|build-hard-model|escalate|guides|run-review|review-client|review-model|review-angles|review-parallel|review-minimum|review-rounds|plan-angles|plan-minimum|plan-rounds|decision-against|against-client|against-model|review-refute-client|review-refute-model|verify-research|research-angles|research-parallel|research-required|research-client|research-model|worktrees|workspace|spec-template|prd-template|pr-template|issue-template|signal-template|attribution|signals-action|signals-details|signals-interval|queue-order|queue-priorities|queue-incomplete|queue-states|queue-assigned|queue-signals|factory-interval|factory-parallel|factory-restarts|factory-pause-after|factory-fallback|notify-about|notify-before|notify-quiet|notify-summary|terminal|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user | --shared] [--json]
+wl config set <approvals|branch|verify|limit|research-budget|research-sources|plan-budget|prd-budget|goal-readings|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|build-easy-client|build-easy-model|build-hard-client|build-hard-model|escalate|guides|run-review|review-client|review-model|review-angles|review-parallel|review-minimum|review-rounds|plan-angles|plan-minimum|plan-rounds|decision-against|against-client|against-model|review-refute-client|review-refute-model|verify-research|research-angles|research-parallel|research-required|research-client|research-model|worktrees|workspace|spec-template|prd-template|pr-template|issue-template|signal-template|attribution|signals-action|signals-details|signals-interval|queue-order|queue-priorities|queue-incomplete|queue-states|queue-assigned|queue-signals|factory-interval|factory-parallel|factory-restarts|factory-pause-after|factory-fallback|notify-about|notify-before|notify-quiet|notify-summary|terminal|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user | --shared] [--json]
 wl config set review.<angle>.<client|model|minimum> <value> [--user | --shared] [--json]
 wl config set signals.<source>.<when|ignore|urgent|per-day> <value> [--user | --shared] [--json]
 wl config set client.<id> <path> [--json]

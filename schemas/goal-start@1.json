@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/goal-start@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/goal-start@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "document": {
+      "type": "string"
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "enum": ["Goal", "Measure", "Guardrails", "Limits"]
+      }
+    },
+    "guidance": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": ["schema", "run", "slug", "document", "sections", "guidance"],
+  "additionalProperties": false
+}

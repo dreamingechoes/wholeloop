@@ -6,6 +6,7 @@ import { checkpoint, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
 import { cardMove, escalationKind, intakePause, leftItem, notificationState } from './factory.js'
 import { keptForecast, stepCost } from './forecast.js'
+import { goalAmount, goalEnd, goalReading, goalTerms } from './goal.js'
 import { givenGuide } from './guides.js'
 import {
   headlessInterruption,
@@ -159,6 +160,33 @@ export const eventSchema = union(
     note: string,
     heard: optional(heard),
     against: optional(decisionOption),
+  }),
+  // A result that takes several changes keeps a log of its own, which no change shares (#604).
+  event('goal.started', { slug: string, goal: string }),
+  // What the person is shown before they agree. The agreement takes these words and numbers.
+  event('goal.checked', {
+    hash: string,
+    terms: goalTerms,
+    reading: goalReading,
+    /** Absent while something keeps it from being agreed. */
+    ready: optional(literal(true)),
+    replyAt: optional(string),
+  }),
+  event('goal.agreed', {
+    hash: string,
+    terms: goalTerms,
+    reading: goalReading,
+    /** The measure, its target and its guardrails are the ones agreed before, so its count goes on. */
+    same: optional(literal(true)),
+    heard,
+    replyAt: optional(string),
+  }),
+  event('goal.read', { reading: goalReading }),
+  event('goal.ended', {
+    reason: goalEnd,
+    /** The last number that was read. */
+    number: goalAmount,
+    note: optional(string),
   }),
   // The best case against one option, written by another reader before the person decides (#528).
   event('decision.case-started', caseStarted),

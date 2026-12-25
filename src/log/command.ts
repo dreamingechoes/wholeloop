@@ -8,6 +8,7 @@ import { ownerOf } from '../plan/initiative.js'
 import { isOwnTerminal } from '../run/guard.js'
 import { oneLine, spentLine } from '../state/attention.js'
 import type { RunEvent } from '../state/events.js'
+import type { GoalState } from '../state/goals.js'
 import { storeRoot } from '../state/location.js'
 import { listRuns, noRunNamed } from '../state/runs.js'
 import {
@@ -78,15 +79,18 @@ export const logCommand: Command = {
     const now = new Date(io.clock?.now() ?? Date.now())
     const invalidEvents: InvalidEvent[] = []
     const events = new Map<string, RunEvent[]>()
-    const runs = listRuns(store, { repo: root, invalidEvents, events })
-    const run = slug === undefined ? undefined : runs.find((known) => known.slug === slug)
-    if (slug !== undefined && !run)
-      throw noRunNamed(slug, { what: 'work *', next: 'find its slug with wl status.', among: runs })
+    const goals: GoalState[] = []
+    const runs = listRuns(store, { repo: root, invalidEvents, events, goals })
+    const all = [...runs, ...goals]
+    const known = slug === undefined ? undefined : all.find((one) => one.slug === slug)
+    const run = runs.find((one) => one === known)
+    if (slug !== undefined && !known)
+      throw noRunNamed(slug, { what: 'work *', next: 'find its slug with wl status.', among: all })
     const seen = lastLook(store, root)
     const since =
       asked !== undefined
         ? new Date(asked).toISOString()
-        : run
+        : known
           ? null
           : (seen ?? new Date(now.getTime() - DAY).toISOString())
     // What a scope did is also what its slices delivered, so its story has how each one ended.
@@ -100,22 +104,22 @@ export const logCommand: Command = {
         ENDS.includes(entry.type) ? [{ ...entry, text: `${slice.slug}: ${entry.text}` }] : [],
       ),
     )
-    const entries = (run ? [run] : runs)
-      .flatMap((known) =>
-        tell(events.get(known.id) ?? [], {
-          slug: known.slug,
-          all: Boolean(run),
+    const entries = (known ? [known] : all)
+      .flatMap((one) =>
+        tell(events.get(one.id) ?? [], {
+          slug: one.slug,
+          all: Boolean(known),
           ...(since ? { since } : {}),
         }),
       )
       .concat(ended)
-      .filter(({ at }) => run || asked !== undefined || at < now.toISOString())
+      .filter(({ at }) => known || asked !== undefined || at < now.toISOString())
       // The order within a run is the recorded one, also for two events of the same millisecond.
       .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
     if (values.json) {
       printJson(io, 'wholeloop/log@1', {
-        scope: run ? 'run' : 'repository',
-        ...(run ? { run: run.id, slug: run.slug } : {}),
+        scope: known ? 'run' : 'repository',
+        ...(known ? { run: known.id, slug: known.slug } : {}),
         since,
         lastLook: seen,
         entries,
@@ -124,12 +128,12 @@ export const logCommand: Command = {
       return EXIT.ok
     }
     for (const invalid of invalidEvents) io.err(invalidEventLine(invalid))
-    if (run) {
-      const title = run.tracker?.title
-      const spent = spentLine(run)
+    if (known) {
+      const title = run?.tracker?.title
+      const spent = run && spentLine(run)
       io.out(
         [
-          `${run.slug}${title ? `: ${title}` : ''}`,
+          `${known.slug}${title ? `: ${title}` : ''}`,
           ...(since ? [`Since ${moment(since)}.`] : []),
           '',
           ...(entries.length ? entryLines(entries, true) : ['Nothing recorded since then.']),

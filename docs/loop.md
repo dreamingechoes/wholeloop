@@ -1075,6 +1075,107 @@ the source can be asked for a period: a command that uses `WHOLELOOP_CHECKPOINT_
 `no baseline`. You can still keep the change, and the record says that it was not compared with
 anything.
 
+## Working towards a goal
+
+A Success check belongs to one change. A goal is a result that takes several: a page under 200 KB, a
+test suite under a minute, more accounts that come back. You agree it once, with its number and its
+limits, and `wl` measures how far it is.
+
+In a client, start with `/wl-goal` in Claude Code, `$wl-goal` in Codex or `@wl-goal` in OpenCode. The
+skill helps to choose a number that cannot move without the result. In a terminal:
+
+```text
+$ wl goal start lighter-home "The home page weighs less than 200 KB"
+Goal: …/work/lighter-home/goal.md
+Sections: Goal, Measure, Guardrails, Limits
+Next: write its measure and limits with the person, then run wl goal check lighter-home
+```
+
+The measure and each guardrail are [metrics that you bind](#measuring-an-outcome), and they have the
+form of a Success check:
+
+```markdown
+## Goal
+The home page weighs less than 200 KB, because half of the visits come from a phone.
+
+## Measure
+- [ ] The home page is light — checked by metric "page-weight" at most 200
+Read: on each commit
+Smallest gain: 5
+
+## Guardrails
+- [ ] Nothing breaks — checked by metric "page-errors" at most 0
+
+## Limits
+Attempts: 5
+Until: 2027-02-01
+```
+
+```text
+$ wl goal check lighter-home
+page-weight: 412 KB now, read 3 times between 412 and 412. The goal is at most 200.
+page-errors: 0 now, and it has to stay at most 0.
+A gain of less than 5 does not count. At most 5 attempts, until 2027-02-01.
+Next: show it to the person. When they agree, run wl goal approve lighter-home
+```
+
+`Read` says when the number means something.
+
+- **`on each commit`** is for what the files decide, such as a size, a duration or a coverage. `wl`
+  opens the commit in a folder of its own, prepares it as it prepares a build, runs the command and
+  removes the folder. It never reads the files that you have open. The command runs three times and the
+  middle number counts, or as many times as `goal-readings` says. When the same files give numbers
+  further apart than the smallest gain, `wl` says that the measure is too noisy to decide anything.
+- **`after each release`** is for what people do, such as sign-ups, errors or cost. The number can come
+  from a command, [a tool of your client](#reading-a-metric-through-a-client-tool) or a person:
+
+```markdown
+## Goal
+More people who sign up come back, because most accounts are never used again.
+
+## Measure
+- [ ] New accounts come back — checked by metric "returning-accounts" at least 40%
+Read: after each release
+Smallest gain: 2
+
+## Guardrails
+- [ ] Support does not grow — checked by metric "support-requests" at most 12
+
+## Limits
+Attempts: 3
+Until: 2027-03-31
+```
+
+```sh
+wl config bind metric.returning-accounts tool "analytics.read_share" --args '{"scope":"production"}' --value '$.share'
+wl config bind metric.support-requests person "the weekly support report"
+wl goal check returning-readers --metric support-requests --value "9"
+```
+
+A command that needs the period finds it in `WHOLELOOP_CHECKPOINT_FROM` and `WHOLELOOP_CHECKPOINT_TO`. It
+is as long as the first day of [`checkpoints`](#learning-at-checkpoints), or a week.
+
+`wl` refuses a goal that has no number, whose metric nobody can read, that is met already, whose last day
+is in the past or whose guardrail is already broken, and says what to do. It also names a metric that is
+bound to a tool that your client does not have in its settings. `wl plan check` gives the same warning
+for the metrics of a spec.
+
+Only you agree a goal, whatever `approvals` or a policy says. From then on, its command, target and
+guardrails are the ones that you saw. When the document or a binding changes, `wl goal` says what is
+different, and goes on with what you agreed until you agree again.
+
+`wl goal lighter-home` says where it is, and reads the number again when the default branch has something
+new. `wl goal` lists them all, and `wl status` and `wl next` name the open ones. A goal always ends, and
+keeps its last number:
+
+| It ends | When |
+| --- | --- |
+| Met | The number reaches the target on the default branch, with every guardrail in place |
+| No more attempts | It used the ones that you agreed |
+| Past its date | The last day is over |
+| No progress | Two attempts in a row brought no gain |
+| By you | `wl done <slug>` when it is enough, or `wl drop <slug> "<why>"` to abandon it |
+
 ## Recording the person's checks
 
 After the person describes what they checked, run
@@ -1696,6 +1797,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `research-required` | unset | The sources [that a brief needs](#ask-each-source-with-its-own-reader), such as `usage,decisions`. A personal list adds to the shared one, with `--user` |
 | `research-client`, `research-model` | Unset | The client and the model of the readers. Unset uses the client of the session. They can also be personal settings, with `--user` |
 | `research.<angle>.client`, `research.<angle>.model` | Unset | The client and the model of one angle, such as `research.numbers.model`. They can also be personal settings, with `--user` |
+| `goal-readings` | `3` | How many times a [goal](#working-towards-a-goal) that is read on each commit reads its number there. The middle one counts |
 | `guides` | unset | [The guide that each model reads](#choose-the-guide-that-each-model-reads), as patterns such as `local/*=short-own,*=payments`. The ones of the repository are tried before yours |
 | `run-review` | `off` | Whether another model [reviews a headless build](autonomy.md#review-the-build-with-another-model) before its pull request: `on` is one reviewer, and `angles` one for each question. It can also be a personal setting, with `--user` |
 | `review-angles` | `correctness,security,guidelines,tests` | The questions of a [review from several angles](#review-from-several-angles), 8 at most, built-in or [your own](extending.md#write-an-angle-of-your-own). A shared list is the least that is asked, and a personal one adds to it. It can also be a personal setting, with `--user` |

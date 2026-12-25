@@ -16,6 +16,7 @@ import { specPath } from '../../src/plan/workspace.js'
 import { readReviews, saveReviews } from '../../src/state/reviews.js'
 import { findRun } from '../../src/state/runs.js'
 import { appendEvent, readRunFile, writeRunFile } from '../../src/state/store.js'
+import { goalText } from '../goal/goal-text.js'
 import { fakeGh, SLUG, SPEC, titleTests } from '../helpers/flow.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 import { prdFields } from '../helpers/prd.js'
@@ -24,6 +25,7 @@ import { run as gitRun, IN_CHECKOUT, tempDir, tempRepo } from '../helpers/temp.j
 
 const brief = 'card-component-usage'
 const frame = 'old-cards-linger'
+const goal = 'lighter-home'
 const initiative = 'retire-old-cards'
 const client = Object.keys(ADAPTERS)[0] as string
 const pr = { url: 'https://github.com/example/fixture/pull/7', number: 7 }
@@ -46,7 +48,7 @@ interface Case {
   name: keyof typeof outputSchemas
   args: string[]
   code?: number
-  before?(fixture: Fixture): void
+  before?(fixture: Fixture): void | Promise<void>
 }
 
 const name = <T extends string>(suffix: T) => `wholeloop/${suffix}@1` as const
@@ -788,6 +790,26 @@ Flag: flag.checkout
   { name: name('signals'), args: ['signals', 'errors'] },
   { name: name('policy'), args: ['policy', 'grant', '--maintain', 'licenses=1'] },
   { name: 'wholeloop/status@2', args: ['status'] },
+  { name: name('goal-start'), args: ['goal', 'start', goal, 'A light page'] },
+  {
+    name: name('goal-check'),
+    args: ['goal', 'check', goal],
+    async before({ repo, env }) {
+      for (const [metric, value] of [
+        ['page-weight', '412 KB'],
+        ['page-errors', '0'],
+      ] as const)
+        await run(
+          ['config', 'bind', `metric.${metric}`, 'command', `echo ${value}`],
+          memoryIo(repo, { ...env }),
+        )
+      writeDoc(repo, goal, 'goal.md', goalText())
+    },
+  },
+  { name: name('goal-approve'), args: ['goal', 'approve', goal] },
+  { name: name('goal'), args: ['goal', goal] },
+  { name: name('goals'), args: ['goal'] },
+  { name: 'wholeloop/status@2', args: ['status'] },
   { name: name('clean-folders'), args: ['clean'] },
   { name: name('error'), args: ['build', 'start', 'absent-slug'], code: 3 },
   {
@@ -841,7 +863,7 @@ beforeAll(async () => {
   )
   const fixture = { repo, origin, env }
   for (const test of cases) {
-    test.before?.(fixture)
+    await test.before?.(fixture)
     const io = memoryIo(fixture.repo, { ...env })
     const args = test.args.map((arg) =>
       arg === '<site>' ? origin : arg === '<old-path>' ? repo : arg,
