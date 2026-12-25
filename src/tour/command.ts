@@ -76,6 +76,8 @@ export const tourCommand: Command = {
     const forget = values.keep ? () => {} : clearBeforeLeaving(remove)
     const steps: TourStep[] = []
     const own = { ...process.env }
+    // The real wl hands over the environment of its process, and the browser needs that of the person.
+    const person = { ...io, env: { ...io.env } }
     try {
       if (!values.json) io.out(INTRO)
       const tour = openTour(folder, io)
@@ -105,7 +107,14 @@ export const tourCommand: Command = {
       if (values.json)
         printJson(io, 'wholeloop/tour@1', { finished, alone: !ask, steps, seconds, ...kept })
       else
-        await end(io, { finished, seconds, folder, keep: values.keep === true, ask, wl: tour.wl })
+        await end(person, {
+          finished,
+          seconds,
+          folder,
+          keep: values.keep === true,
+          ask,
+          wl: tour.wl,
+        })
       return finished ? EXIT.ok : EXIT.negative
     } catch (error) {
       if (!(error instanceof TourBroken)) throw error
