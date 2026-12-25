@@ -49,7 +49,8 @@ it('takes nothing new once a limit stops working, and tells it', async () => {
     },
     f.stop,
   ]
-  await f.watch(actions, { start })
+  // A pass each hour, because a day of them every five minutes would prove the same.
+  await f.watch(actions, { start, args: ['--interval', '60'] })
   // The second task arrives the next day. The same image on the same day is not tried again, whatever happened to it.
   expect(sameDay).toBe(1)
   expect(status).toMatch(/Nothing new since/)

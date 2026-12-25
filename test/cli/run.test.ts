@@ -147,6 +147,16 @@ describe('the built binary', () => {
     )
   })
 
+  it('starts without the HTTP client of Node.js, which almost no command needs', () => {
+    // Every call of an agent pays for what is loaded here (#624).
+    const told = `data:text/javascript,process.on('exit',()=>console.log(process.moduleLoadList.join()))`
+    const { stdout } = spawnSync(process.execPath, ['--import', told, 'dist/wl.mjs', '--version'], {
+      encoding: 'utf8',
+    })
+    expect(stdout).toContain('NativeModule fs')
+    expect(stdout).not.toMatch(/undici|NativeModule _http_server|NativeModule sqlite/)
+  })
+
   it('starts with a node shebang so it can be installed as a bin', () => {
     expect(readFileSync('dist/wl.mjs', 'utf8').startsWith('#!/usr/bin/env node\n')).toBe(true)
   })
