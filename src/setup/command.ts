@@ -1,7 +1,9 @@
 // wl setup: what is ready, what is worth a choice and what is in the way of a first change, on one
 // page that needs no model (#483). Looking writes nothing; applying and trying are asked for.
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { requireRoot } from '../check/command.js'
-import { CONFIG_PATH, worktreeLinks } from '../check/config.js'
+import { CONFIG_PATH, setupCommand as preparation, worktreeLinks } from '../check/config.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
@@ -25,8 +27,10 @@ import {
   planReport,
   planSetup,
 } from './apply.js'
+import { commandsIn } from './commands.js'
 import { stepLines } from './lines.js'
 import { type Look, lookAt } from './look.js'
+import { projectQuestions } from './questions.js'
 import { readingLine, readOnce } from './reading.js'
 import { askAll, type Read } from './talk.js'
 import { type Trial, trySetup } from './trial.js'
@@ -55,7 +59,15 @@ function proposal(look: Look): Plan {
     return planSetup(look, NO_PICKS, false)
   } catch {
     return {
-      ...{ clients: [], settings: [], recipes: [], variables: [], configs: {}, outside: [] },
+      ...{
+        checks: [],
+        clients: [],
+        settings: [],
+        recipes: [],
+        variables: [],
+        configs: {},
+        outside: [],
+      },
       ...{ policy: null, answers: null },
     }
   }
@@ -67,6 +79,7 @@ const report = (look: Look): SetupReport => ({
   choices: look.choices,
   blocked: look.blocked,
   outside: proposal(look).outside,
+  ...(look.project.length ? { project: look.project } : {}),
   ...(look.questions.length ? { questions: look.questions } : {}),
 })
 
@@ -83,6 +96,7 @@ const variableLines = ({ variables }: Pick<Plan, 'variables'>) =>
 /** Everything that applying writes, in the words that the person reads before they accept it. */
 function summary(plan: Plan, shared: boolean): string {
   const rows = [
+    ...plan.checks.map(({ name, command }) => [`check ${name}`, command]),
     ...plan.settings.map(({ key, value, layer }) => [
       key,
       `${value}${shared && layer === 'project' ? ', only for you' : ''}`,
@@ -106,7 +120,8 @@ function summary(plan: Plan, shared: boolean): string {
 }
 
 function page(look: Look): string {
-  const { code, ready, choices, blocked } = look
+  const { code, ready, choices, blocked, project } = look
+  const named = project.find(({ name }) => name === 'check')?.options ?? []
   const plan = proposal(look)
   const example = choices.some(({ name, value }) => name === 'approvals' && value !== 'spec')
     ? 'approvals=spec'
@@ -120,6 +135,15 @@ function page(look: Look): string {
     '',
     'In the way',
     ...(blocked.length ? blockedLines(blocked) : ['  Nothing.']),
+    ...(named.length
+      ? [
+          '',
+          'Commands that the project names, for you to declare the one that proves a change',
+          ...table(named.map(({ value, from = '' }) => [value, `from ${from}`])).map(
+            (line) => `  ${line}`,
+          ),
+        ]
+      : []),
     '',
     ...(plan.outside.length
       ? ['Applying writes outside the repository:', ...plan.outside.map((file) => `  ${file}`)]
@@ -178,7 +202,9 @@ async function apply(io: Io, root: string, args: string[], options: Options): Pr
   const { choices } = picks
   // What wl leaves open is for the person, and so is how much is decided without them.
   const theirs =
-    choices.has('approvals') || found.questions.some(({ name }) => choices.has(name as never))
+    picks.checks.length > 0 ||
+    choices.has('approvals') ||
+    found.questions.some(({ name }) => choices.has(name as never))
   return write(io, found, plan, options, theirs && detectSession(io.env) !== null)
 }
 
@@ -209,9 +235,13 @@ async function write(
     return EXIT.ok
   }
   const [main] = plan.clients
+  const blocked = found.blocked.filter(({ name }) => name !== 'Checks' || !plan.checks.length)
   const { command } = skillInvoker(io.env, root, main)('wl-plan', '<idea>')
   io.out(
     [
+      ...(applied.checks ?? []).map(
+        ({ name, command, file }) => `Set the check ${name} to ${command} in ${file}.`,
+      ),
       ...applied.settings.map(({ key, value, file }) => `Set ${key} to ${value} in ${file}.`),
       ...applied.recipes.map((name) => `Applied the recipe ${name}.`),
       ...readings.map(readingLine),
@@ -227,7 +257,7 @@ async function write(
         const adapter = plan.clients[index]
         return adapter ? installedLines(adapter, client, found.context, command) : []
       }),
-      ...(found.blocked.length ? ['Still in the way:', ...blockedLines(found.blocked)] : []),
+      ...(blocked.length ? ['Still in the way:', ...blockedLines(blocked)] : []),
       'Next: wl setup --try',
     ].join('\n'),
   )
@@ -237,15 +267,18 @@ async function write(
 /** Asks what is open, shows what the answers write, and writes it only after a yes. */
 async function talk(io: Io, root: string, read: Read): Promise<number> {
   const found = lookAt(root, io)
+  const asked = found.project.length > 0
+  // What is about to be asked is not in the way yet.
+  const blocked = found.blocked.filter(({ name }) => name !== 'Checks' || !asked)
   const say = (text: string) => io.out(text)
   say(['Ready', ...table(found.ready.map(({ name, detail }) => [name, detail]))].join('\n'))
-  if (found.blocked.length) say(['\nIn the way', ...blockedLines(found.blocked)].join('\n'))
+  if (blocked.length) say(['\nIn the way', ...blockedLines(blocked)].join('\n'))
   const leave = () => {
     say('\nNothing was written.')
     return EXIT.negative
   }
   for (;;) {
-    const answers = await askAll(found.questions, say, read)
+    const answers = await askAll([...found.project, ...found.questions], say, read)
     if (!answers) return leave()
     let plan: Plan
     try {
@@ -264,7 +297,28 @@ async function talk(io: Io, root: string, read: Read): Promise<number> {
     else await write(io, found, plan, {})
     const test = await read('\nTry a build in a worktree of its own now? [Y/n] ')
     if (test === null || /^n/i.test(test)) return EXIT.ok
-    return trial(io, root, false)
+    return tryUntilProven(io, root, read, plan.checks.length > 0)
+  }
+}
+
+/** The commands of the person can be wrong the first time, and the trial is what tells. */
+async function tryUntilProven(io: Io, root: string, read: Read, asked: boolean): Promise<number> {
+  const say = (text: string) => io.out(text)
+  // A lockfile already says it, and Nothing would take that away.
+  const unprepared = !preparation(null, (file) => existsSync(join(root, file)))
+  for (;;) {
+    const { passed } = await trial(io, root, false)
+    if (passed) return EXIT.ok
+    if (!asked) return EXIT.negative
+    const change = await read('\nChange the command, or what runs before it? [Y/n] ')
+    if (change === null || /^n/i.test(change)) return EXIT.negative
+    const answers = await askAll(projectQuestions(commandsIn(root), unprepared), say, read)
+    if (!answers?.length) return EXIT.negative
+    const found = lookAt(root, io)
+    const plan = planSetup({ ...found, choices: [] }, picksFrom(answers, APPLY), false, true)
+    say(`\n${summary(plan, false)}`)
+    if (!/^y/i.test((await read('\nSet it? y or n: ')) ?? '')) return EXIT.negative
+    await write(io, found, plan, {})
   }
 }
 
@@ -284,7 +338,7 @@ function nextStep(io: Io, root: string, trial: Trial): string {
     : checkAdvice(root, trial)
 }
 
-async function trial(io: Io, root: string, json: boolean | undefined): Promise<number> {
+async function trial(io: Io, root: string, json: boolean | undefined): Promise<Trial> {
   const stop = new AbortController()
   const interrupted = () => stop.abort()
   for (const name of ['SIGINT', 'SIGTERM'] as const) process.on(name, interrupted)
@@ -319,7 +373,7 @@ async function trial(io: Io, root: string, json: boolean | undefined): Promise<n
         `Next: ${next}`,
       ].join('\n'),
     )
-  return result.passed ? EXIT.ok : EXIT.negative
+  return result
 }
 
 export const setupCommand: Command = {
@@ -345,11 +399,11 @@ export const setupCommand: Command = {
       throw usageError('Choices, --shared and --preview belong to --apply.', APPLY)
     const root = requireRoot(io.cwd)
     if (values.apply) return apply(io, root, positionals, values)
-    if (values.try) return trial(io, root, values.json)
+    if (values.try) return (await trial(io, root, values.json)).passed ? EXIT.ok : EXIT.negative
     // A client that runs this has its own way of asking, and nobody at this terminal.
     const asks = values.page || values.json || !isOwnTerminal(io.env) ? undefined : io.line
-    return asks && lookAt(root, io).questions.length
-      ? talk(io, root, asks)
-      : look(io, root, values.json)
+    if (!asks) return look(io, root, values.json)
+    const { project, questions } = lookAt(root, io)
+    return project.length || questions.length ? talk(io, root, asks) : look(io, root, false)
   },
 }

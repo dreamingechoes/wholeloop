@@ -215,7 +215,7 @@ export function approvalProblems(spec: Spec, hasChecks = true): string[] {
   })
   if (criteria.length && criteria.every((criterion) => criterion && checkedByPerson(criterion)))
     problems.push(
-      'Every criterion is checked by the person. Check at least one with a test or a command, such as — checked by command "npm test".',
+      'Every criterion is checked by the person. Check at least one with a test or a command, such as — checked by command "<command>".',
     )
   problems.push(...successProblems(spec))
   if (!hasChecks)

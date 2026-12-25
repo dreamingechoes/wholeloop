@@ -905,13 +905,12 @@ export const SETTINGS = {
   // The app an attempt starts for criteria checked by app command (#411). Empty means none.
   'app-start': {
     default: '',
-    help: 'the command that serves the app on $PORT for app criteria, such as "npm run dev"',
+    help: 'the command that serves the app on $PORT for app criteria',
     parse: (value: string): Parsed =>
       value.trim()
         ? { value: value.trim() }
         : {
-            problem:
-              'app-start needs the command that serves the app on $PORT, such as "npm run dev".',
+            problem: 'app-start needs the command that serves the app on $PORT.',
           },
   },
   'app-ready': {

@@ -148,7 +148,7 @@ describe('approval of criteria', () => {
       'only criteria checked by the person',
       '- [ ] Reads well — checked by the person\n- [ ] Looks right — checked by the person in dark mode',
       [
-        'Every criterion is checked by the person. Check at least one with a test or a command, such as — checked by command "npm test".',
+        'Every criterion is checked by the person. Check at least one with a test or a command, such as — checked by command "<command>".',
       ],
     ],
     [

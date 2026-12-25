@@ -9,13 +9,20 @@ export type Read = (question: string) => Promise<string | null>
 export type Answers = string[]
 
 type Option = SetupQuestion['options'][number]
-const recommended = ({ options }: SetupQuestion) => options.filter((option) => option.recommended)
+/** Both kinds of question are asked in the same way, and the ones about the project take any text. */
+type Question = Omit<SetupQuestion, 'name' | 'options'> & {
+  name: string
+  options: (Option & { from?: string })[]
+}
+const recommended = ({ options }: Question) => options.filter((option) => option.recommended)
 
-const optionLines = (options: readonly { label: string; recommended?: boolean }[]) =>
-  options.map(
-    ({ label, recommended }, index) =>
-      `  ${index + 1}  ${label}${recommended ? ' (recommended)' : ''}`,
+function optionLines(options: readonly { label: string; from?: string; recommended?: boolean }[]) {
+  const width = Math.max(0, ...options.map(({ label, from }) => (from ? label.length : 0)))
+  return options.map(
+    ({ label, from, recommended }, index) =>
+      `  ${index + 1}  ${from ? `${label.padEnd(width)}  from ${from}` : label}${recommended ? ' (recommended)' : ''}`,
   )
+}
 
 /** The options with these numbers or names, or null when one of them is neither. */
 function chosenFrom(options: readonly Option[], typed: string): Option[] | null {
@@ -26,14 +33,20 @@ function chosenFrom(options: readonly Option[], typed: string): Option[] | null 
   return found.length && found.every((option) => option !== undefined) ? found : null
 }
 
-async function ask(question: SetupQuestion, title: string, say: Say, read: Read) {
+const PROJECT = ['check', 'prepare']
+
+async function ask(question: Question, title: string, say: Say, read: Read) {
   const { options, several, also } = question
+  const free = PROJECT.includes(question.name)
   const usual = recommended(question)
   say(
     [
       `\n${title}  ${question.ask}`,
       ...optionLines(options),
       ...(also ? [`  Or: ${also}`] : []),
+      ...(free
+        ? [`  ${options.length ? 'Or write' : 'Write'} a command, as you run it yourself.`]
+        : []),
       ...(several ? ['  Several are possible, as in 1,2.'] : []),
     ].join('\n'),
   )
@@ -42,16 +55,23 @@ async function ask(question: SetupQuestion, title: string, say: Say, read: Read)
     if (typed === null) return null
     if (!typed && usual.length) return usual
     if (several && typed === 'none') return []
+    if (free && typed && !/^[\d\s,]+$/.test(typed)) return [{ value: typed, label: typed }]
     const found = chosenFrom(options, typed)
     if (found && (several || found.length === 1)) return found
     // A recipe without a sign here is not an option, and it can still be named.
     if (question.name === 'tasks' && also?.split(/,? (?:and |or )?/).includes(typed))
       return [{ value: typed, label: typed }]
+    if (free) {
+      say(
+        `Write ${options.length ? 'a number or ' : ''}a command${several ? ', or none to go on without it' : ''}.`,
+      )
+      continue
+    }
     say(`Write ${several ? 'one or more numbers' : 'a number'} from 1 to ${options.length}.`)
   }
 }
 
-async function partsOf(question: SetupQuestion, clients: string[], say: Say, read: Read) {
+async function partsOf(question: Question, clients: string[], say: Say, read: Read) {
   const { parts = [] } = question
   const [main = ''] = clients
   const before = parts.filter(({ value }) => value && clients.includes(value.split(':')[0] ?? ''))
@@ -106,14 +126,27 @@ async function partsOf(question: SetupQuestion, clients: string[], say: Say, rea
 
 /** Null when the person leaves. Nothing has been written until then. */
 export async function askAll(
-  questions: readonly SetupQuestion[],
+  questions: readonly Question[],
   say: Say,
   read: Read,
 ): Promise<Answers | null> {
   const answers: Answers = []
-  for (const [index, question] of questions.entries()) {
-    const chosen = await ask(question, `${index + 1} of ${questions.length}`, say, read)
+  let left = [...questions]
+  let asked = 0
+  for (let question = left.shift(); question; question = left.shift()) {
+    asked++
+    const chosen = await ask(question, `${asked} of ${asked + left.length}`, say, read)
     if (!chosen) return null
+    if (question.name === 'check') {
+      // A command can have a comma, so each one is an answer.
+      answers.push(...chosen.map(({ value }) => `check=${value}`))
+      if (!chosen.length) {
+        say('Nothing can be built here until a command proves a change.')
+        // What runs before a check means nothing without one.
+        left = left.filter(({ name }) => name !== 'prepare')
+      }
+      continue
+    }
     answers.push(`${question.name}=${chosen.map(({ value }) => value).join(',') || 'none'}`)
     if (question.parts) {
       const parts = await partsOf(
