@@ -30,6 +30,8 @@ export const recipeProposal = object({
   unbound: array(string),
   command: string,
   note: optional(string),
+  /** The variables that it reads and this environment does not have. */
+  missing: optional(array(string)),
 })
 
 export const recipeSchema = object({
@@ -73,4 +75,6 @@ export const recipeSource = object({
   loaded: boolean,
   valid: boolean,
   detail: optional(string),
+  /** The variables that it reads and this environment does not have. */
+  missing: optional(array(string)),
 })

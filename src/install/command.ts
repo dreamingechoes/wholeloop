@@ -28,6 +28,7 @@ import {
   proposalLine,
   recipeCatalog,
   recipeSourceLine,
+  recipesInUse,
 } from '../integrations/recipes.js'
 import { lastTrial, leaks } from '../policy/isolation.js'
 import { restrictionLines } from '../policy/policy.js'
@@ -519,6 +520,21 @@ export const doctorCommand: Command = {
         detail: recipeSourceLine(recipe),
         next: `correct ${recipe.file ?? 'the recipe'}, or remove it`,
       })
+    // A recipe that nobody uses here can lack its key. One that is bound would fail when it is needed.
+    let used = new Set<string>()
+    try {
+      if (checkout) used = new Set(recipesInUse(checkout, store).map(({ recipe }) => recipe))
+    } catch {
+      // Settings that cannot be read have a finding of their own.
+    }
+    for (const { name, missing } of catalog)
+      if (missing && used.has(name))
+        findings.push({
+          name: `recipe ${name}`,
+          ok: false,
+          detail: `${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} missing in this environment`,
+          next: 'set what is missing where wl runs, and never in a file of the repository',
+        })
     if (checkout) {
       try {
         const runner = projectRunner(checkout, io.env)

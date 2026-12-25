@@ -1,0 +1,36 @@
+{
+  "note": "It reads the errors of a project after a release, and those that nobody resolved as signals. Without SENTRY_URL it asks sentry.io.",
+  "variables": {
+    "SENTRY_ORG": "the short name of the organization",
+    "SENTRY_PROJECT": "the short name of the project",
+    "SENTRY_AUTH_TOKEN": "a token that can read events"
+  },
+  "bindings": {
+    "errors.read": {
+      "channel": "command",
+      "source": "node -e '\nconst { SENTRY_URL, SENTRY_ORG, SENTRY_PROJECT, SENTRY_AUTH_TOKEN, WHOLELOOP_ERRORS_FROM: from, WHOLELOOP_ERRORS_TO: to } = process.env\nconst [query = \"\"] = process.argv.slice(1)\nconst moment = (text) => new Date(text).toISOString().slice(0, 19)\nconst next = (link) => (link || \"\").split(/,\\s*(?=<)/).find((part) => part.includes(\"rel=\\\"next\\\"\") && part.includes(\"results=\\\"true\\\"\"))\nasync function read() {\n  for (const [name, value] of Object.entries({ SENTRY_ORG, SENTRY_PROJECT, SENTRY_AUTH_TOKEN })) if (!value) throw name + \" is missing\"\n  const issues = []\n  let cursor\n  for (let page = 0; page === 0 || cursor; page += 1) {\n    if (page === 20) throw \"The period has more than 2000 errors\"\n    const url = new URL(\"/api/0/organizations/\" + encodeURIComponent(SENTRY_ORG) + \"/issues/\", SENTRY_URL || \"https://sentry.io\")\n    url.search = new URLSearchParams({ project: SENTRY_PROJECT, query, start: moment(from), end: moment(to), limit: \"100\", ...(cursor ? { cursor } : {}) })\n    const response = await fetch(url, { headers: { Authorization: \"Bearer \" + SENTRY_AUTH_TOKEN } })\n    if (!response.ok) throw \"Sentry answered \" + response.status\n    issues.push(...(await response.json()))\n    cursor = /cursor=\"([^\"]+)\"/.exec(next(response.headers.get(\"link\")) || \"\")?.[1]\n  }\n  console.log(JSON.stringify(issues.map((issue) => ({\n    id: issue.shortId,\n    title: issue.title,\n    count: issue.count,\n    people: issue.userCount,\n    firstSeen: issue.firstSeen,\n    lastSeen: issue.lastSeen,\n    location: (issue.metadata && issue.metadata.filename) || issue.culprit || undefined,\n    url: issue.permalink,\n    labels: issue.level ? [issue.level] : [],\n  }))))\n}\nread().catch((why) => {\n  console.error(typeof why === \"string\" ? why : \"Sentry could not be read\")\n  process.exitCode = 1\n})\n'"
+    },
+    "signals.sentry-errors": {
+      "channel": "command",
+      "source": "node -e '\nconst { SENTRY_URL, SENTRY_ORG, SENTRY_PROJECT, SENTRY_AUTH_TOKEN, WHOLELOOP_ERRORS_FROM: from, WHOLELOOP_ERRORS_TO: to } = process.env\nconst [query = \"\"] = process.argv.slice(1)\nconst moment = (text) => new Date(text).toISOString().slice(0, 19)\nconst next = (link) => (link || \"\").split(/,\\s*(?=<)/).find((part) => part.includes(\"rel=\\\"next\\\"\") && part.includes(\"results=\\\"true\\\"\"))\nasync function read() {\n  for (const [name, value] of Object.entries({ SENTRY_ORG, SENTRY_PROJECT, SENTRY_AUTH_TOKEN })) if (!value) throw name + \" is missing\"\n  const issues = []\n  let cursor\n  for (let page = 0; page === 0 || cursor; page += 1) {\n    if (page === 20) throw \"The period has more than 2000 errors\"\n    const url = new URL(\"/api/0/organizations/\" + encodeURIComponent(SENTRY_ORG) + \"/issues/\", SENTRY_URL || \"https://sentry.io\")\n    url.search = new URLSearchParams({ project: SENTRY_PROJECT, query, start: moment(from), end: moment(to), limit: \"100\", ...(cursor ? { cursor } : {}) })\n    const response = await fetch(url, { headers: { Authorization: \"Bearer \" + SENTRY_AUTH_TOKEN } })\n    if (!response.ok) throw \"Sentry answered \" + response.status\n    issues.push(...(await response.json()))\n    cursor = /cursor=\"([^\"]+)\"/.exec(next(response.headers.get(\"link\")) || \"\")?.[1]\n  }\n  console.log(JSON.stringify(issues.map((issue) => ({\n    id: issue.shortId,\n    title: issue.title,\n    count: issue.count,\n    people: issue.userCount,\n    firstSeen: issue.firstSeen,\n    lastSeen: issue.lastSeen,\n    location: (issue.metadata && issue.metadata.filename) || issue.culprit || undefined,\n    url: issue.permalink,\n    labels: issue.level ? [issue.level] : [],\n  }))))\n}\nread().catch((why) => {\n  console.error(typeof why === \"string\" ? why : \"Sentry could not be read\")\n  process.exitCode = 1\n})\n' -- is:unresolved"
+    }
+  },
+  "detect": {
+    "mcp": ["sentry"],
+    "files": [".sentryclirc", "sentry.properties"],
+    "dependencies": {
+      "package.json": [
+        "@sentry/node",
+        "@sentry/browser",
+        "@sentry/react",
+        "@sentry/nextjs",
+        "@sentry/vue",
+        "@sentry/svelte",
+        "@sentry/astro"
+      ],
+      "Gemfile": ["sentry-ruby", "sentry-rails"],
+      "pyproject.toml": ["sentry-sdk"],
+      "go.mod": ["github.com/getsentry/sentry-go"]
+    }
+  }
+}

@@ -69,6 +69,12 @@
           },
           "note": {
             "type": "string"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": ["recipe", "evidence", "unbound", "command"],
@@ -97,6 +103,12 @@
           },
           "detail": {
             "type": "string"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": ["name", "source", "loaded", "valid"],

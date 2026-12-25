@@ -9,7 +9,7 @@ import type { AdapterContext, ClientAdapter } from '../install/adapter.js'
 import { findOnPath } from '../shared/path-command.js'
 import { oneLine } from '../shared/text.js'
 import { storeRoot } from '../state/location.js'
-import { type Binding, bindingsIn } from './bindings.js'
+import { type Binding, bindingsIn, resolveBindings } from './bindings.js'
 import { dependencyFound, dependencyNames, MANIFESTS, type Manifest } from './manifests.js'
 
 declare const __WL_RECIPES__: Record<string, unknown>
@@ -17,7 +17,7 @@ export type Proposal = Value<typeof recipeProposal>
 export type RecipeSource = Value<typeof recipeSource>
 const RECIPE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 const VARIABLE = /^[A-Z][A-Z0-9_]*$/
-const INDICATOR = /^[a-z0-9_@][a-z0-9_@./+-]*$/i
+const INDICATOR = /^\.?[a-z0-9_@][a-z0-9_@./+-]*$/i
 
 export type Recipe = {
   note?: string
@@ -166,8 +166,46 @@ export function recipeFor(root: string | null, store: string, name: string): Rec
   return loaded.get(name) ?? null
 }
 
-export const recipeSourceLine = ({ name, source, file, loaded, valid, detail }: RecipeSource) =>
-  `Recipe ${name}: ${source}${file ? ` (${file})` : ''} · ${loaded ? 'loaded' : valid ? 'shadowed' : detail}`
+/** Whether a command is the one of a recipe, whatever the person gave as its values. */
+const comesFrom = (template: string, source: string) => {
+  const parts = template
+    .split(/\{\{[a-z][a-z0-9-]*\}\}/)
+    .map((part) => part.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'))
+  return new RegExp(`^${parts.join("'.*'")}$`, 's').test(source)
+}
+
+/**
+ * The bindings in use that come from a recipe. The settings only have the command, so it is compared:
+ * that also knows the ones from before, and no longer calls a recipe what somebody edited.
+ */
+export function recipesInUse(root: string, store: string): { recipe: string; binding: Binding }[] {
+  const { loaded } = recipeCatalog(root, store)
+  return resolveBindings(root, store).flatMap((binding) => {
+    const [recipe] =
+      [...loaded].find(([, { bindings }]) =>
+        bindings.some(
+          ({ point, source }) => point === binding.point && comesFrom(source, binding.source),
+        ),
+      ) ?? []
+    return recipe ? [{ recipe, binding }] : []
+  })
+}
+
+export const recipeSourceLine = ({
+  name,
+  source,
+  file,
+  loaded,
+  valid,
+  detail,
+  missing,
+}: RecipeSource) =>
+  `Recipe ${name}: ${source}${file ? ` (${file})` : ''} · ${loaded ? 'loaded' : valid ? 'shadowed' : detail}${missing ? ` · needs ${missing.join(', ')}` : ''}`
+
+const missingNames = (recipe: Recipe | undefined, env: NodeJS.ProcessEnv) => {
+  const names = recipe ? missingVariables(recipe, env).map(({ name }) => name) : []
+  return names.length ? { missing: names } : {}
+}
 
 export function detectRecipes(
   context: AdapterContext,
@@ -176,8 +214,11 @@ export function detectRecipes(
 ) {
   const root = context.root
   const catalog = recipeCatalog(root, storeRoot(context.env))
-  if (!root)
-    return { mcp: [], cli: [], dependencies: [], proposals: [], recipeCatalog: catalog.sources }
+  const sources = catalog.sources.map((source) => ({
+    ...source,
+    ...(source.loaded ? missingNames(catalog.loaded.get(source.name), context.env) : {}),
+  }))
+  if (!root) return { mcp: [], cli: [], dependencies: [], proposals: [], recipeCatalog: sources }
   const mcp = adapters.flatMap((adapter) =>
     (adapter.mcpServers?.(context) ?? []).map((server) => ({ client: adapter.id, server })),
   )
@@ -217,6 +258,7 @@ export function detectRecipes(
         unbound,
         command: `wl config apply ${name}${valueArgs(recipe)}`,
         ...(recipe.note ? { note: recipe.note } : {}),
+        ...missingNames(recipe, context.env),
       })
   }
   return {
@@ -224,7 +266,7 @@ export function detectRecipes(
     cli: [...foundCommands].sort(),
     dependencies: [...foundDeps.values()],
     proposals,
-    recipeCatalog: catalog.sources,
+    recipeCatalog: sources,
   }
 }
 
