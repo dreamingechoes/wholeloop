@@ -4,7 +4,7 @@
 import { afterDecision, type OpposingCase, type Option, withCase } from '../against/case.js'
 import type { recordedBoard } from '../contracts/board.js'
 import type { cardMove } from '../contracts/factory.js'
-import type { goalLink, goalMeasured, goalUnmeasured } from '../contracts/goal.js'
+import type { goalMeasured, goalRun, goalUnmeasured } from '../contracts/goal.js'
 import type { headlessState, headlessStop } from '../contracts/headless.js'
 import type { maintenanceRun } from '../contracts/maintenance.js'
 import type { Outside } from '../contracts/outcome.js'
@@ -227,7 +227,7 @@ export interface RunState {
     goal?: Value<typeof goalMeasured>
   } | null
   /** The goal that it is an attempt of, with when it started (#605). */
-  goalOf?: Value<typeof goalLink> & { at: string }
+  goalOf?: Value<typeof goalRun>
   /** Why the last check could not say whether it helps its goal. */
   unmeasured?: Value<typeof goalUnmeasured>
   /** The versions of the measure's files that the person let it change. */

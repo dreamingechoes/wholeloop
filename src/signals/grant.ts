@@ -22,8 +22,12 @@ const WEEK = 7 * 86_400_000
 const OVER = ['dropped', 'closed', 'released', 'learned', 'done']
 
 /** Whether a policy lets the factory start work that is in no queue. */
-export const startsOwnWork = ({ maintain, signals }: Pick<Policy, 'maintain' | 'signals'>) =>
-  Boolean(maintain?.length || signals?.some(({ limit }) => limit))
+export const startsOwnWork = ({
+  maintain,
+  signals,
+  goals,
+}: Pick<Policy, 'maintain' | 'signals' | 'goals'>) =>
+  Boolean(maintain?.length || goals?.length || signals?.some(({ limit }) => limit))
 
 const runsOf = ({ root, store }: Place, name: string) =>
   listRuns(store, { repo: root }).filter(({ signal }) => signal?.source === name)

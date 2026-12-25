@@ -14,6 +14,7 @@ import { readSamples } from '../cost/samples.js'
 import { queueRules } from '../factory/choose.js'
 import { cardNames, moveBinding, moveProblem } from '../factory/move.js'
 import { taskBindings } from '../factory/queue.js'
+import { goalUseLine, goalUseOf, grantGoal } from '../goal/grant.js'
 import { routineUse, useLine } from '../maintenance/grant.js'
 import { routineNamed } from '../maintenance/routines.js'
 import { isWorkType } from '../plan/naming.js'
@@ -42,7 +43,7 @@ import {
 import { specGrantProblem } from './proposal.js'
 
 const GRANT =
-  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--signals <source>=<n>,...] [--json]'
+  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--signals <source>=<n>,...] [--goals <goal>=<n>,...] [--json]'
 const REVIEW = 'wl policy review <slug> [--finding "<open finding>"] [--json]'
 const OVERRIDE = 'wl policy override <slug> <point> --note "<why>" [--json]'
 const PRESETS = {
@@ -106,7 +107,7 @@ function paths(input: string[]) {
 }
 
 /** Names with their number for seven days, as in dependencies=2,licenses=1. */
-function pairs(raw: string | undefined, what: 'routine' | 'source', example: string) {
+function pairs(raw: string | undefined, what: 'routine' | 'source' | 'goal', example: string) {
   const granted = list(raw).map((part) => {
     const [name = '', limit = '', extra] = part.split('=')
     if (!name || extra !== undefined)
@@ -143,6 +144,9 @@ function show(
   const signals = (policy?.signals ?? []).map((entry) =>
     signalUseOf({ root, store }, entry, io.clock?.now() ?? Date.now()),
   )
+  const goals = (policy?.goals ?? []).map((entry) =>
+    goalUseOf({ root, store }, entry, io.clock?.now() ?? Date.now()),
+  )
   const maintenance = (policy?.maintain ?? []).map((entry) =>
     routineUse({ root, store }, entry, io.clock?.now() ?? Date.now()),
   )
@@ -153,6 +157,7 @@ function show(
       ...(reach ? { reach } : {}),
       ...(maintenance.length ? { maintenance } : {}),
       ...(signals.length ? { signals } : {}),
+      ...(goals.length ? { goals } : {}),
       ...(enough ? { enough } : {}),
     })
   else if (!policy) io.out('No policy for this repository. Grant one with wl policy grant.')
@@ -188,6 +193,7 @@ function show(
         ...(enough ? [enoughLine(enough)] : []),
         `Tracker comments: ${policy.comment ? 'one per item' : 'off'}.`,
         ...moveLines(policy, root, store),
+        ...goals.map(goalUseLine),
         ...maintenance.map(useLine),
         ...signals.map((use) =>
           signalUseLine(use, signalPreference({ root, store }, 'signals-interval')),
@@ -369,6 +375,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
       move: bool,
       maintain: text,
       signals: text,
+      goals: text,
       json: bool,
     },
     GRANT,
@@ -428,6 +435,11 @@ function grant(args: string[], io: Io, root: string, store: string) {
   const { fingerprint: queue } = taskBindings(root, store)
   const maintain = routines(values.maintain, root, store)
   const signals = signalsFrom(values.signals, kinds, root, store)
+  const goals = pairs(values.goals, 'goal', 'lighter-home=3').map(({ name, limit }) =>
+    grantGoal({ root, store }, name, limit),
+  )
+  if (goals.length && !points.includes('spec'))
+    throw usageError('--goals needs the point that approves a plan: spec.', GRANT)
   const allPaths = paths(list(values.paths, ['.']))
   if (!kinds.length || !allPaths.length)
     throw usageError('Name at least one work kind and one allowed path.', GRANT)
@@ -455,6 +467,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
     ...(move ? { move } : {}),
     ...(maintain?.length ? { maintain } : {}),
     ...(signals.length ? { signals } : {}),
+    ...(goals.length ? { goals } : {}),
     ...(review ? { review } : {}),
     ...(questions ? { questions } : {}),
     ...(criteria ? { criteria } : {}),

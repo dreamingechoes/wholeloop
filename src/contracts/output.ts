@@ -23,9 +23,11 @@ import {
   goalCheck,
   goalMeasured,
   goalReport,
+  goalRun,
   goalSummary,
   goalTerms,
   goalUnmeasured,
+  goalUse,
 } from './goal.js'
 import { guideList, startGuide } from './guides.js'
 import {
@@ -1169,6 +1171,7 @@ export const outputSchemas = {
     ),
     maintenance: optional(array(maintenanceUse)),
     signals: optional(array(signalUse)),
+    goals: optional(array(goalUse)),
     /** After a grant: how many items a day it is enough for, like the last ones. */
     enough: optional(policyEnough),
   }),
@@ -1285,7 +1288,7 @@ export const outputSchemas = {
         attempts: number,
         lastCheck: nullable(lastCheck),
         from: optional(runLink),
-        goalOf: optional(object({ run: string, slug: string, at: string })),
+        goalOf: optional(goalRun),
         unmeasured: optional(goalUnmeasured),
         goalAllowed: optional(strings),
         kind: oneOf('initiative', 'problem', 'change', 'question'),

@@ -742,6 +742,71 @@ proposal needs a `Type` line that the policy covers and written acceptance crite
 the notification name the routine behind a run, and `wl answer` answers one that is parked. The
 [extending guide](extending.md#write-a-maintenance-routine) shows how to write a routine.
 
+### Let the factory work towards a goal
+
+A [goal](loop.md#working-towards-a-goal) is a result with its number that you agreed, such as a page under 200 KB.
+Name it in the grant with a number, and the factory plans, builds and measures one attempt after another until the
+goal is met or its limits end it:
+
+```sh
+wl goal approve lighter-home
+wl policy grant --points spec,result --goals lighter-home=3
+```
+
+It starts at most three attempts at that goal in any seven days, counted from the recorded work, so more lanes, a
+restart or a new grant do not add any. An idea that was dropped before its build counts too. The limits of the goal
+and all those of the policy apply as well, and the smallest wins.
+
+- **One attempt at a time.** Each one starts from the number that the last one left and from the history of what was
+  tried, with the reason of each one that did not help.
+- **Only a gain is proposed.** `wl` measures each attempt [before its commit](loop.md#attempts). One that brings none
+  ends without a pull request, and that does not pause the factory. The model can also find that nothing helps. It
+  says why, and the attempt ends there instead of waiting for you.
+- **The queue goes first,** then goals, then maintenance. `wl config set queue-goals before` puts goals before the
+  queue. The factory needs no queue to work for a goal.
+- **The grant covers what you saw.** If somebody changes the document of the goal or what its metric is bound to, or
+  you agree it again, the factory stops working for it until you grant a policy again.
+
+An attempt goes as far as the policy says, because the goal is your own text. That gives two ways of working.
+
+**You review each attempt.** This is the grant above, which ends in a draft pull request, or in one that is ready with
+`--until ready`. The next attempt waits until you merge or close it:
+
+| What you do with the pull request | What the factory does at its next pass |
+| --- | --- |
+| Merge it | Reads the number again on the default branch, and starts the next attempt if the goal still needs one |
+| Close it | Counts it as an attempt that you did not want. The last comment of somebody who can write to the repository is its reason, and the next attempt reads it |
+| Nothing yet | Waits, and goes on with the queue |
+
+**Nobody is there.** With an integration branch, the reviews of `wl` decide instead of you, and each attempt starts
+from the one before it:
+
+```sh
+wl config set review-minimum 8
+wl policy grant --review angles --points spec,result,ready,integrate --until integrated --integration next --goals lighter-home=5
+wl factory --watch
+```
+
+The number is read on the integration branch while it has attempts that the default branch lacks. When you come back,
+the goal is met there, or its history says how far it got and why it stopped. The default branch did not change, and
+[one pull request](#integrate-reviewed-work) brings everything to it.
+
+A goal that is read `after each release` waits for each change to be released, in both ways of working. Record the
+release with `wl release`, as for any other change.
+
+**It says when it stops,** once, with the notice `goal`: met, no progress, no attempts left, past its date, changed
+since the grant, or a measure that cannot be read. A measure that fails is tried again every hour. `wl policy show`
+says what is left of the grant, and `wl goal lighter-home`, `wl status`, `wl view` and the factory report say what
+each attempt moved:
+
+```console
+$ wl policy show
+…
+Goal lighter-home: 2 of 3 attempts started in seven days. page-weight: 318 KB, from 412. The goal is at most 200. 2 of 5 attempts, until 2027-02-01. The next one waits for lighter-home-2.
+```
+
+An attempt has no task in your tracker, so it has no card on a board of `tasks.move`.
+
 ### Keep the factory watching
 
 `wl factory` makes one pass over the queue and ends. `wl factory --watch` repeats the pass, every
@@ -993,12 +1058,13 @@ shows a webhook.
 | `parked` | A run needs an answer | Yes |
 | `policy` | The policy ends in less than `notify-before`, 24 hours by default, or it ended | Yes |
 | `paused` | The factory [takes nothing new](#when-the-problem-is-not-the-task), and why | Yes |
+| `goal` | The factory works no more [for a goal](#let-the-factory-work-towards-a-goal), and why | Yes |
 | `review` | A pull request waits for you, with the tasks that wait for its merge | No |
 | `empty` | There are no tasks left to take | No |
 | `summary` | What was done, what waits and what it cost, each `day` or `week` of `notify-summary` | No |
 
 ```sh
-wl config set notify-about parked,policy,paused,summary --user
+wl config set notify-about parked,policy,paused,goal,summary --user
 wl config set notify-quiet 22:00-08:00 --user
 ```
 

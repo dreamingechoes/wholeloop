@@ -26,6 +26,9 @@ export const amountOf = ({ value, unit }: GoalNumber): GoalAmount => ({
   value,
   ...(unit ? { unit } : {}),
 })
+/** The first number that could not be read, with why. */
+export const unread = ({ measure, guardrails }: GoalReading) =>
+  [measure, ...guardrails].find(({ state, met }) => state !== 'value' || met === null)
 export const holds = ({ measure, guardrails }: GoalReading) =>
   measure.met === true && guardrails.every(({ met }) => met === true)
 

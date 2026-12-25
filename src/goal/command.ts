@@ -1,13 +1,13 @@
 // wl goal: a result with its number, agreed once and looked at whenever somebody wants to know how far it
 // is (#604). wl runs the measure, so neither a person nor a model says that a goal is met.
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { loadRun } from '../build/context.js'
 import { workingTree } from '../build/tree.js'
 import { requireRoot } from '../check/command.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
-import { CliError, EXIT, formatError, usageError } from '../cli/errors.js'
+import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
@@ -33,9 +33,10 @@ import { appendEvent, newRunId, readRun, registerRepo, writeRunFile } from '../s
 import { touchedMeasure } from './attempt.js'
 import { attemptLines, openNext } from './attempts.js'
 import { changedTerms, GOAL_SECTIONS, measureHash, termsHash } from './document.js'
-import { gatherReleases, type History, historyOf } from './history.js'
+import { type History, historyOf } from './history.js'
 import { type Baseline, branchTip, readCommit } from './measure.js'
 import { openFiles, requireGoalFiles } from './measure-files.js'
+import { refreshGoal } from './refresh.js'
 import { readRelease } from './release.js'
 import { patienceOf } from './settings.js'
 import {
@@ -338,46 +339,6 @@ function approve(args: string[], io: Io): number {
   return EXIT.ok
 }
 
-/** Whether its number of now can still change what the goal says of itself. */
-const looksAgain = ({ phase, ended }: GoalState) => phase === 'open' || ended?.reason === 'met'
-
-/** Reads a goal again when there is something new to read, and records how that ends. */
-async function refresh(place: Place, found: GoalState, io: Io) {
-  const { root, store } = place
-  const again = () => findGoal(store, root, found.slug) ?? found
-  let history = historyOf(store, root, found)
-  let problem: string | undefined
-  const { agreed } = found
-  if (!agreed || !looksAgain(found)) return { history, problem }
-  if (gatherReleases(store, root, history)) history = { ...history, goal: again() }
-  if (agreed.terms.read === 'on each commit') {
-    try {
-      const { commit } = branchTip(root)
-      const last = found.readings.at(-1)
-      if (last?.commit !== commit || last.measure.state !== 'value') {
-        const options = { io, baseline: found.readings[0], agreedAt: agreed.commit }
-        appendEvent(store, found.id, root, {
-          type: 'goal.read',
-          reading: await readCommit(root, commit, agreed.terms, options),
-        })
-        history = { ...history, goal: again() }
-      }
-    } catch (error) {
-      // The rest is recorded already, and is worth more than a refusal.
-      if (!(error instanceof CliError)) throw error
-      problem = formatError(error)
-    }
-  }
-  const { goal, attempts } = history
-  const reason = goal.ended
-    ? null
-    : endOf(goal, attempts, io.clock?.now() ?? Date.now(), patienceOf(root))
-  if (!reason) return { history, problem }
-  const number = summaryOf(goal).number ?? { value: null }
-  appendEvent(store, goal.id, root, { type: 'goal.ended', reason, number })
-  return { history: { ...history, goal: again() }, problem }
-}
-
 /** The person has an idea after attempts that brought nothing, so the goal goes on with it. */
 function goOn(place: Place, { goal, attempts }: History, idea: string, io: Io): void {
   const { root, store } = place
@@ -530,7 +491,7 @@ async function show(args: string[], io: Io): Promise<number> {
       )
     return EXIT.ok
   }
-  let { history, problem } = await refresh(place, known, io)
+  let { history, problem } = await refreshGoal(place, known, io)
   if (idea) {
     goOn(place, history, idea, io)
     history = { ...history, goal: findGoal(store, root, slug) ?? known }

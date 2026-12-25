@@ -3,6 +3,7 @@ import type { RunContext } from '../build/context.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { criteriaStop, personCriteria } from '../confirm/standing.js'
+import { goalGrantProblem } from '../goal/grant.js'
 import { unaccepted } from '../plan/proposal.js'
 import type { Spec } from '../plan/spec.js'
 import { trackerCriteria, UNASKED_NEXT, unaskedChecks } from '../plan/tracker-criteria.js'
@@ -55,6 +56,12 @@ export function policyDecides(
   )
 }
 
+/** Whether the person asked for this work: with a task, or with a goal that the policy covers (#606). */
+export const askedFor = (
+  { tracker, goalOf }: Pick<RunContext['run'], 'tracker' | 'goalOf'>,
+  { goals }: Pick<Policy, 'goals'>,
+) => Boolean(tracker || goals?.some(({ run }) => run === goalOf?.run))
+
 /** Whether the plan of this run settles its questions, because the person granted it (#559). */
 export const decidesAlone = (
   policy: Policy,
@@ -63,7 +70,7 @@ export const decidesAlone = (
 ) =>
   Boolean(
     policy.questions === 'model' &&
-      run.tracker &&
+      askedFor(run, policy) &&
       policy.points.includes('spec') &&
       !approvalRestriction(root, env, 'spec') &&
       !approvalRestriction(work, env, 'spec'),
@@ -90,6 +97,9 @@ export function authorize(context: RunContext, io: Io, point: Point | 'draft' | 
     approvalRestriction(root, io.env, point) ??
     (work !== root ? approvalRestriction(work, io.env, point) : null)
   if (approval) ask(`${approval.file} requires the person's approval at ${point}.`)
+  // A new policy, or a goal that was agreed again, also decides about the attempts that go on.
+  const uncovered = run.goalOf?.policy && goalGrantProblem(store, policy, run)
+  if (uncovered) ask(uncovered)
   if (run.history.length > policy.attempts) ask(`The policy allows ${policy.attempts} attempts.`)
   applyBudget(policy, store, io.env, run)
   return policy
@@ -110,8 +120,13 @@ export function specEvidence(
   env: NodeJS.ProcessEnv,
 ) {
   const { run, store } = context
-  const item = run.tracker
-  if (!item) return ask('The spec did not start from a tracker item authorized by the person.')
+  const policy = activePolicy(store, context.root)
+  if (!run.tracker && !run.goalOf)
+    return ask('The spec did not start from a tracker item authorized by the person.')
+  const uncovered = run.tracker ? null : goalGrantProblem(store, policy, run)
+  if (uncovered) return ask(uncovered)
+  // The person agreed the number and not the way, so an attempt has no criteria to preserve.
+  const item = run.tracker ?? { id: '', title: '', body: '', url: '' }
   const questions = unansweredQuestions(item, readRun(store, run.id))
   if (questions.length)
     throw new CliError(
@@ -129,12 +144,11 @@ export function specEvidence(
     .find((event) => event.type === 'plan.checked' && event.approvalHash)
   if (shown?.type !== 'plan.checked' || shown.approvalHash !== fingerprint)
     ask('The current spec was not shown by wl plan check.')
-  const policy = activePolicy(store, context.root)
   // Require the tracker's written criteria in the spec. The grant cannot infer equivalent intent.
   const { written, changed } = trackerCriteria(item, spec)
   const proposed = run.criteria && proposalProblem(context, policy, spec, fingerprint, env)
   if (proposed) ask(proposed)
-  if ((!written.length && !run.criteria) || changed.length)
+  if ((!written.length && !run.criteria && run.tracker) || changed.length)
     ask(
       `The spec does not preserve the tracker item’s written acceptance criteria${changed.length ? `: ${changed.map((line) => `“${line}”`).join(', ')}` : ''}.`,
     )
@@ -160,7 +174,8 @@ export function specEvidence(
   const by = unaccepted(readRun(store, run.id), spec).length
     ? ' wl proposed its criteria, and no person read them.'
     : ''
-  return `Checked spec ${fingerprint} for tracker item ${item.id}.${scores}${by}`
+  const origin = run.tracker ? `tracker item ${item.id}` : `the goal ${run.goalOf?.slug}`
+  return `Checked spec ${fingerprint} for ${origin}.${scores}${by}`
 }
 
 export function checkedDiff(context: RunContext, io: Io, policy: Policy, tree: string) {

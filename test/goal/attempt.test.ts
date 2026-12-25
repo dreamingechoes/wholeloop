@@ -1,6 +1,3 @@
-// An attempt of a goal reaches a commit only when its number says that it helped (#605).
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../helpers/temp.js'
 import { repeatGoal } from './attempt-fixture.js'

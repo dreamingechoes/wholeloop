@@ -28,6 +28,15 @@ export function measuredLines({
   return [...guards, verdict]
 }
 
+/** The goal behind an attempt and what it moved, for the lists that have one line for each run. */
+export const goalNote = ({ goalOf, lastCheck }: Pick<RunState, 'goalOf' | 'lastCheck'>): string => {
+  if (!goalOf) return ''
+  const measured = lastCheck?.goal
+  const moved =
+    measured && pairText(amountOf(measured.before.measure), amountOf(measured.after.measure))
+  return `goal ${goalOf.slug}${moved ? `, ${moved}` : ''}`
+}
+
 export function unmeasuredNext({ slug }: RunState, { goal, kind }: GoalUnmeasured): string {
   return kind === 'measure changed'
     ? `take those changes back and check again. Or ask the person, who can let it with wl goal ${goal.slug} --allow ${slug}.`
@@ -38,6 +47,10 @@ export const unmeasuredText = ({ goal, kind, detail }: GoalUnmeasured): string =
   kind === 'measure changed'
     ? `The change edits how ${goal.slug} is measured: ${detail}.`
     : `Nobody knows whether the change helps ${goal.slug}: ${detail.replace(/\.$/, '')}.`
+
+/** The way out of an attempt whose idea turns out to be none, for a turn that nobody watches (#606). */
+export const hopelessLine = (slug: string): string =>
+  `When no change can move the number without breaking a guardrail or changing how it is read, do not force one and do not ask. Run wl drop ${slug} "<why nothing can>" and end the turn.`
 
 export const FOR_GOAL = 'Measured for its goal'
 

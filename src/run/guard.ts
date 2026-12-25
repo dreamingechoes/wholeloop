@@ -210,11 +210,14 @@ export function guardHeadless(
   const [sub, target, ...options] = args
   const step = io.env[STEP]
   const { root, checkout, store, run, events } = scope
-  if (
-    events
-      .slice(events.map(({ type }) => type).lastIndexOf('headless.started'))
-      .some(({ type }) => type === 'headless.refused')
+  // Only this turn stops at its refusal. One that wl starts to correct it needs its commands again.
+  const types = events.map(({ type }) => type)
+  const turnStart = Math.max(
+    ...(['headless.started', 'headless.turn-started'] as const).map((type) =>
+      types.lastIndexOf(type),
+    ),
   )
+  if (events.slice(turnStart).some(({ type }) => type === 'headless.refused'))
     return ask('A command in this run was refused. Stop the turn.')
   if (inspect.has(command)) return
   if ((command === 'policy' || command === 'config') && sub === 'show') return
@@ -246,6 +249,13 @@ export function guardHeadless(
         (sub === 'start' && options.every((option) => option === '--json')))) ||
       (command === 'check' && sub === '--for' && options.every((option) => option === '--json')))
   const pr = step === 'pull request' && command === 'pr' && sub === run.slug
+  // An attempt that cannot help its goal says so and ends. Without this it would wait for a person, or
+  // force a change that nobody wants (#606).
+  const hopeless =
+    Boolean(run.goalOf && !run.commit && !run.pr) &&
+    (step === 'plan' || step === 'build') &&
+    command === 'drop' &&
+    sub === run.slug
   // The model can only say what it found in the review that wl prepared for it.
   const review =
     step === 'review' &&
@@ -262,7 +272,7 @@ export function guardHeadless(
       EXIT.usage,
       `use only the wl commands that this step names. wl status ${run.slug} shows the run.`,
     )
-  if (!plan && !build && !pr && !review)
+  if (!plan && !build && !pr && !review && !hopeless)
     return ask('This command is outside the recorded headless step.')
   const assigned = plan ? run.planningWorktree : run.worktree
   if (assigned && checkout !== checkoutPath(root, assigned))

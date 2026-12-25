@@ -12,7 +12,6 @@ import { program } from '../shared/program.js'
 import { andList } from '../shared/text.js'
 import {
   type GoalMeasured,
-  type GoalReading,
   type GoalState,
   type GoalTerms,
   type GoalUnmeasured,
@@ -24,7 +23,7 @@ import { attemptsOf } from './attempts.js'
 import { gainOf } from './gain.js'
 import { readCommit } from './measure.js'
 import { changedFiles, measureFiles, sharedReading } from './measure-files.js'
-import { amountOf, pairText } from './standing.js'
+import { amountOf, pairText, unread } from './standing.js'
 import { editedGoal } from './written.js'
 
 /** How long the number of the start stays good for another try of the same build. */
@@ -44,10 +43,6 @@ function looseCommit(root: string, tree: string, parent: string): string {
     ...{ cwd: root, env, input: 'Files of an attempt, only to measure them\n', encoding: 'utf8' },
   }).trim()
 }
-
-/** The first number that could not be read, with why. */
-const unread = ({ measure, guardrails }: GoalReading) =>
-  [measure, ...guardrails].find(({ state, met }) => state !== 'value' || met === null)
 
 const messageOf = (error: unknown) =>
   error instanceof CliError

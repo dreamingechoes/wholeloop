@@ -197,16 +197,19 @@ const TELL: Tell = {
     requeuedFrom,
     maintenance,
     signal,
+    goalOf,
     chosen,
     criteria,
   }) => ({
     text: maintenance
       ? `Started from the maintenance routine ${maintenance.routine}${maintenance.policy ? ', under the policy' : ''}: ${quoted(tracker?.title ?? maintenance.item)}`
-      : signal
-        ? `Started from the signal ${signal.item} of ${signal.source}: ${quoted(tracker?.title ?? signal.item)}`
-        : tracker
-          ? `Taken from the queue${requeuedFrom ? ` again, after ${requeuedFrom.slug}` : ''}: ${quoted(tracker.title)}`
-          : `${kind === 'initiative' ? 'Initiative' : 'Plan'} started${idea ? `: ${idea}` : ''}`,
+      : goalOf
+        ? `Started for the goal ${goalOf.slug}${goalOf.policy ? ', under the policy' : ''}${idea ? `: ${idea}` : ''}`
+        : signal
+          ? `Started from the signal ${signal.item} of ${signal.source}: ${quoted(tracker?.title ?? signal.item)}`
+          : tracker
+            ? `Taken from the queue${requeuedFrom ? ` again, after ${requeuedFrom.slug}` : ''}: ${quoted(tracker.title)}`
+            : `${kind === 'initiative' ? 'Initiative' : 'Plan'} started${idea ? `: ${idea}` : ''}`,
     details: [
       chosen && `Why now: ${chosen}`,
       criteria && 'It has no acceptance criteria, so its plan proposes them.',

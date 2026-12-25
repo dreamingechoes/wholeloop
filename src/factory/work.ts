@@ -6,6 +6,7 @@ import { loadRun } from '../build/context.js'
 import { readConfig, worktreesOn } from '../check/config.js'
 import { CliError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
+import { type GoalStop, goalWork, startGoalAttempt } from '../goal/intake.js'
 import { hostFor } from '../hosts/index.js'
 import type { Binding } from '../integrations/bindings.js'
 import { maintenanceWork } from '../maintenance/intake.js'
@@ -41,6 +42,7 @@ import { onTracker } from './claims.js'
 import { integrateRun } from './integration.js'
 import { moveCards } from './move.js'
 import { commentOnTask, type Task } from './queue.js'
+import { factoryPreference } from './settings.js'
 
 export interface Candidate extends Partial<Omit<Chosen, 'item'>> {
   item: Task
@@ -48,14 +50,27 @@ export interface Candidate extends Partial<Omit<Chosen, 'item'>> {
   routine?: string
   /** The source whose failure it corrects, and whether it goes before the queue. */
   signal?: { source: string; first: boolean }
+  /** The goal that it is an attempt of, and whether it goes before the queue. */
+  goal?: { slug: string; first: boolean }
 }
 
 /** What the watch calls work that is no item of the queue. */
-export const ownWork = ({ routine, signal }: Candidate) =>
-  routine ? `Maintenance ${routine}` : signal ? `Signal of ${signal.source}` : undefined
+export const ownWork = ({ routine, signal, goal }: Candidate) =>
+  routine
+    ? `Maintenance ${routine}`
+    : signal
+      ? `Signal of ${signal.source}`
+      : goal
+        ? `Goal ${goal.slug}`
+        : undefined
 /** Whether it waits until the items of the queue have their place. */
-export const goesLast = ({ routine, signal }: Candidate) =>
-  Boolean(routine || (signal && !signal.first))
+export const goesLast = ({ routine, signal, goal }: Candidate) =>
+  Boolean(routine || (signal && !signal.first) || (goal && !goal.first))
+/** Corrections and goals, those that go before the queue first. */
+export const inPlace = (own: readonly Candidate[]): Candidate[] => [
+  ...own.filter((entry) => !goesLast(entry)),
+  ...own.filter(goesLast),
+]
 export interface Share {
   tokens: number
   seconds: number
@@ -263,22 +278,27 @@ export async function take(
   started?: (slug: string) => void,
 ) {
   const { root, store, io, usage, notes } = factory
-  const { item, earlier, routine, signal, why, type, merged, proposes } = candidate
+  const { item, earlier, routine, signal, goal, why, type, merged, proposes } = candidate
   let slug: string | undefined
   try {
     requireNewClients(factory, current)
     const quiet: Io = { ...io, unattended: true, out() {}, err() {} }
-    if (routine || signal) {
+    if (routine || signal || goal) {
       const now = io.clock?.now()
-      slug = signal
-        ? await startSignal(factory, sourceNamed(factory, signal.source), item.id, quiet, {
+      slug = goal
+        ? await startGoalAttempt(factory, goal.slug, quiet, {
             policy: current,
             now: now ?? Date.now(),
           })
-        : await startProposal(factory, { routine: routine ?? '', id: item.id }, quiet, {
-            policy: current,
-            now,
-          })
+        : signal
+          ? await startSignal(factory, sourceNamed(factory, signal.source), item.id, quiet, {
+              policy: current,
+              now: now ?? Date.now(),
+            })
+          : await startProposal(factory, { routine: routine ?? '', id: item.id }, quiet, {
+              policy: current,
+              now,
+            })
       openPlanWorktree(loadRun(io, slug, usage))
       started?.(slug)
       await moveCards(factory, slug)
@@ -314,7 +334,12 @@ export async function take(
     const own = ownWork(candidate)
     const id = routine ? trackerId(routine, item.id) : item.id
     const run = slug ? findRun(store, root, slug) : null
-    if (slug && (run?.tracker?.id === id || (signal && run?.signal?.item === id))) {
+    if (
+      slug &&
+      (run?.tracker?.id === id ||
+        (signal && run?.signal?.item === id) ||
+        (goal && run?.goalOf?.slug === goal.slug))
+    ) {
       trackStop(factory, slug, error)
       await moveCards(factory, slug)
     } else notes.push(`${own ? `${own}: ${item.id}` : `Item ${id}`}: ${cause(error)}`)
@@ -344,6 +369,24 @@ export function signalsFor(
     signal: { source, first: order === 'before' || (order === 'urgent' && urgent) },
     item: { id, title, body: '', url: '' },
   }))
+}
+
+/** The next attempt at each granted goal, in the place that the person gave them, and why others stop. */
+export async function goalsFor(
+  { root, store, io, notes }: Pick<Factory, 'root' | 'store' | 'io' | 'notes'>,
+  grant: Policy,
+  now: number,
+): Promise<{ work: Candidate[]; stops: GoalStop[] }> {
+  const place = { root, store }
+  const first = factoryPreference(root, store, 'queue-goals') === 'before'
+  const { free, stops } = await goalWork(place, grant, io, now, notes)
+  return {
+    stops,
+    work: free.map(({ goal, attempt, title }) => ({
+      goal: { slug: goal, first },
+      item: { id: `attempt ${attempt}`, title, body: '', url: '' },
+    })),
+  }
 }
 
 /** Reviewed work an integration policy can carry on without another word from the person. */

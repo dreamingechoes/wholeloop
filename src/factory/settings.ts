@@ -5,6 +5,7 @@ import { readUserConfig } from '../state/store.js'
 type Numeric = 'factory-interval' | 'factory-parallel' | 'factory-restarts'
 type Setting =
   | Numeric
+  | 'queue-goals'
   | 'factory-pause-after'
   | 'factory-fallback'
   | 'notify-about'

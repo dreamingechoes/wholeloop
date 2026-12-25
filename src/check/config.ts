@@ -395,6 +395,7 @@ export const RUN_SETTINGS: readonly string[] = [
   'queue-states',
   'queue-assigned',
   'queue-signals',
+  'queue-goals',
   'factory-interval',
   'factory-parallel',
   'factory-restarts',
@@ -747,6 +748,14 @@ export const SETTINGS = {
         ? { value }
         : { problem: `queue-signals must be one of ${QUEUE_SIGNALS.join(', ')}.` },
   },
+  'queue-goals': {
+    default: 'after',
+    help: 'after or before: whether the factory works for a granted goal after the queue or before it',
+    parse: (value: string): Parsed =>
+      value === 'after' || value === 'before'
+        ? { value }
+        : { problem: 'queue-goals must be after or before.' },
+  },
   'factory-interval': {
     default: 5,
     help: 'the minutes between two looks of wl factory --watch at the queue, up to 1440',
@@ -787,7 +796,7 @@ export const SETTINGS = {
     },
   },
   'notify-about': {
-    default: 'parked,policy,paused',
+    default: 'parked,policy,paused,goal',
     help: `what notify.person hears, separated by commas, from ${NOTICE_KINDS.join(', ')}, or none`,
     parse: (value: string): Parsed => {
       const given = value.split(',').map((kind) => kind.trim())
@@ -933,6 +942,7 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'queue-states',
       'queue-assigned',
       'queue-signals',
+      'queue-goals',
     ],
   },
   {

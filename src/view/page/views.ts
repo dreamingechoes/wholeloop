@@ -433,6 +433,7 @@ function oneFactory(factory: Factory, { work, readAt }: PageData, several: boole
             { class: 'lead' },
             `It works by itself up to ${UNTIL[policy.until] ?? policy.until}, on work of these kinds: ${policy.kinds.join(', ')}. ${policy.points.length ? `It may approve for you: ${policy.points.join(', ')}. ` : ''}This ends on ${moment(policy.expiresAt, readAt)}.`,
           ),
+          policy.goals?.map((line) => h('p', { class: 'lead' }, line)),
           policy.warning && h('p', { class: 'lead' }, policy.warning),
           h('div', { class: 'plain' }, command('wl policy show')),
         ]

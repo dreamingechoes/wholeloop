@@ -653,6 +653,12 @@
                   "type": "string"
                 }
               },
+              "goals": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "warning": {
                 "type": "string"
               }

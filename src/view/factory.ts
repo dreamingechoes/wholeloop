@@ -7,6 +7,7 @@ import {
   takenByFactory,
   watchLines,
 } from '../factory/escalation.js'
+import { goalUseLine, goalUseOf } from '../goal/grant.js'
 import { tell } from '../log/story.js'
 import { DAY, type Policy, policySummary, usageFor } from '../policy/policy.js'
 import { oneLine } from '../state/attention.js'
@@ -84,6 +85,13 @@ export function factoryOf(
               until: policy.until,
               points: policy.points,
               kinds: policy.kinds,
+              ...(policy.goals
+                ? {
+                    goals: policy.goals.map((granted) =>
+                      goalUseLine(goalUseOf({ root, store }, granted, now)),
+                    ),
+                  }
+                : {}),
               ...(warning ? { warning } : {}),
             },
           }

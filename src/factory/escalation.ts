@@ -138,11 +138,14 @@ export const answerNext = (slug: string, next: string) =>
 
 const FINISHED = ['dropped', 'closed', 'released', 'learned']
 /** The factory answers for what it took. A proposal or a signal that the person started is their own work. */
-export const takenByFactory = (run: Pick<RunState, 'tracker' | 'maintenance' | 'signal'>) =>
+export const takenByFactory = (
+  run: Pick<RunState, 'tracker' | 'maintenance' | 'signal' | 'goalOf'>,
+) =>
   Boolean(
-    run.tracker &&
-      (!run.signal || run.signal.policy) &&
-      (!run.maintenance || run.maintenance.policy),
+    run.goalOf?.policy ||
+      (run.tracker &&
+        (!run.signal || run.signal.policy) &&
+        (!run.maintenance || run.maintenance.policy)),
   )
 /** The factory's own runs that can still move. */
 export const openRuns = (store: string, root: string) =>

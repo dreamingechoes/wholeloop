@@ -25,5 +25,7 @@ it.each([
     }
     // An item of the queue keeps all that the person granted.
     expect(policyForRun(policy, {})).toEqual(policy)
+    // So does an attempt at a goal, which the person agreed too.
+    expect(policyForRun(policy, { goalOf: {} } as never)).toEqual(policy)
   },
 )

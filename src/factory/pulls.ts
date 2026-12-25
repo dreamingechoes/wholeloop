@@ -48,6 +48,11 @@ export function lookAtPulls(
       readPrStatus(loadRun(io, seen.slug, usage), io)
       const context = loadRun(io, seen.slug, usage)
       const { run } = context
+      // Nobody records the end of an attempt, and its goal has to know it to go on (#606).
+      if (run.goalOf && run.pr && run.prObservation?.state === 'CLOSED') {
+        const { url, number } = run.pr
+        appendEvent(store, run.id, root, { type: 'pr.closed', url, number })
+      }
       if (run.prObservation?.state !== 'OPEN') continue
       const now = io.clock?.now() ?? Date.now()
       const next = pullRequestNext(context, policyForRun(grant, run), io.env, now)

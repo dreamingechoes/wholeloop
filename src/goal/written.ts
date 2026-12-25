@@ -23,7 +23,10 @@ export function written(
   return { text, terms: files.length ? { ...terms, files } : terms, problems }
 }
 
-/** What somebody edited in the document since the person agreed it, with the text that does so. */
+/**
+ * What changed since the person agreed it, with the text that does so. A metric that is bound to
+ * something else is another measure too, with the same words in the document (#606).
+ */
 export function editedGoal(
   { root, store }: { root: string; store: string },
   { id, slug, agreed }: GoalState,
@@ -32,8 +35,9 @@ export function editedGoal(
   const file = goalPath(root, slug)
   if (!agreed || !existsSync(file)) return null
   const text = readFileSync(file, 'utf8')
-  if (text === readRunFile(store, id, 'goal.md')) return null
   const { terms } = readGoal(text, resolveBindings(root, store), now)
+  // The same words stay agreed when only the day makes them unreadable, such as a date that passed.
+  if (!terms && text === readRunFile(store, id, 'goal.md')) return null
   const { files } = agreed.terms
   const parts = terms
     ? changedTerms(agreed.terms, files ? { ...terms, files } : terms)

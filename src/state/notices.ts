@@ -9,7 +9,7 @@ import { readRepositoryState, writeRepositoryState } from './store.js'
 const notice = object({
   /** The cause. The same one is told once. */
   key: string,
-  kind: oneOf('policy', 'paused', 'review', 'empty', 'summary'),
+  kind: oneOf('policy', 'paused', 'review', 'empty', 'summary', 'goal'),
   text: string,
   next: string,
   url: optional(string),

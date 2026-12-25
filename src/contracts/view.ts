@@ -171,6 +171,8 @@ const viewFactory = object({
       until: string,
       points: strings,
       kinds: strings,
+      /** One line for each goal that it may work for (#606). */
+      goals: optional(strings),
       warning: optional(string),
     }),
   ),

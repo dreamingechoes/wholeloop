@@ -10,6 +10,7 @@ import type { headlessTurn } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { measure } from '../cost/steps.js'
 import { ATTEMPT_FILE } from '../goal/brief.js'
+import { hopelessLine } from '../goal/lines.js'
 import { GUIDE_FILE, handGuide, type PickedGuide } from '../guides/give.js'
 import type { ClientAdapter } from '../install/adapter.js'
 import { SKILLS, skillReadDirs, skillTraceRoots } from '../install/skills.js'
@@ -19,7 +20,7 @@ import { parseSpec } from '../plan/spec.js'
 import { proposedText, standingOf } from '../plan/standing.js'
 import { linkedSpec, specPath, workFolder } from '../plan/workspace.js'
 import { angleReview } from '../policy/angle-review.js'
-import { decidesAlone } from '../policy/decision.js'
+import { askedFor, decidesAlone } from '../policy/decision.js'
 import { approvalRestriction, ask, type Policy } from '../policy/policy.js'
 import { proposalNow } from '../policy/proposal.js'
 import { feedbackBrief } from '../pr/status.js'
@@ -260,7 +261,7 @@ export async function takeTurn(
             Boolean(run.tracker),
             Boolean(
               policy.points.includes('spec') &&
-                run.tracker &&
+                askedFor(run, policy) &&
                 !proposed?.problem &&
                 !approvalRestriction(root, io.env, 'spec') &&
                 !approvalRestriction(work, io.env, 'spec'),
@@ -283,7 +284,8 @@ export async function takeTurn(
           ),
           ...(aim
             ? [
-                `Read ${relative(work, aim)}: the goal that this change is for, and what earlier attempts achieved.`,
+                `Read ${relative(work, aim)}: the goal that this change is for, and what earlier attempts achieved.${run.goalOf?.policy ? ` The type of the change is one of ${policy.kinds.join(', ')}.` : ''}${decidesAlone(policy, context, io.env) ? ` Ask nothing, because nobody will answer. ${SETTLE}` : ''}`,
+                hopelessLine(run.slug),
               ]
             : []),
           ...guideLine,
@@ -297,6 +299,7 @@ export async function takeTurn(
           ...guideLine,
           'Complete this build only. Stop after the checked commit or if the person is needed.',
           ...signalBuildLines(run),
+          ...(run.goalOf && !run.commit ? [hopelessLine(run.slug)] : []),
           // The client refuses any other edit and ends the turn, which a small one does not deserve.
           ...(policy.paths.includes('.')
             ? []

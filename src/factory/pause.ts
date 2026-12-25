@@ -53,6 +53,8 @@ function causeOf(stop: Stop, slug: string): string | undefined {
 function repeated(runs: readonly RunState[], store: string, enough: number, after: string) {
   const row: { slug: string; at: string; cause?: string | undefined; stop: Stop }[] = []
   for (const run of runs) {
+    // An attempt that brought no gain ended as it should, and its goal has a limit of its own for that.
+    if (run.goalOf && run.phase === 'dropped') continue
     const last = readRun(store, run.id)
       .filter(({ type }) => LAST_WORDS.includes(type))
       .at(-1)

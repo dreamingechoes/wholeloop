@@ -4,7 +4,7 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
-import { resolveBindings } from '../integrations/bindings.js'
+import type { GoalStop } from '../goal/intake.js'
 import {
   activeOn,
   activePolicy,
@@ -39,7 +39,7 @@ import { grantedBindings, type Queued, readQueue } from './queue.js'
 import { factoryReportFor, printFactory } from './report.js'
 import { factorySetting } from './settings.js'
 import { stayFactory } from './stay.js'
-import { pauseNotices, policyNotices, reviewNotices, tellNotices } from './tell.js'
+import { goalNotices, pauseNotices, policyNotices, reviewNotices, tellNotices } from './tell.js'
 import { WATCH, watchFactory } from './watch.js'
 import {
   advance,
@@ -47,7 +47,9 @@ import {
   type Candidate,
   cause,
   type Factory,
+  goalsFor,
   goesLast,
+  inPlace,
   ownWork,
   proposalsFor,
   requireChosenClients,
@@ -85,6 +87,7 @@ async function intake(
   let integrationPrepared = false
   let waits: Pick<Choice, 'left' | 'merges'> = { left: [], merges: [] }
   let paused: Pause | undefined
+  let goalStops: GoalStop[] = []
   const stop = (why: Reason, explanation: string) => {
     reason = why
     message = explanation
@@ -99,7 +102,8 @@ async function intake(
     ...(waits.left.length ? { left: waits.left } : {}),
     ...(waits.merges.length ? { merges: waits.merges } : {}),
   })
-  const attached = () => listRuns(store, { repo: root }).filter(onTracker)
+  const attached = () =>
+    listRuns(store, { repo: root }).filter((run) => onTracker(run) || run.goalOf?.policy)
   const running = () => readFactory(store, root)?.phase === 'running'
   const authorized = () => {
     const current = activePolicy(store, root)
@@ -127,7 +131,10 @@ async function intake(
       stop('requested', 'Intake stopped at the person’s request.')
       return EXIT.ok
     }
-    if (grant.until === 'integrated' && (queue.length || attached().some(({ ready }) => ready))) {
+    if (
+      grant.until === 'integrated' &&
+      (queue.length || grant.goals?.length || attached().some(({ ready }) => ready))
+    ) {
       try {
         prepareIntegration(root, store, io, grant)
         integrationPrepared = true
@@ -150,15 +157,20 @@ async function intake(
       return free.filter(({ item }) => !offered.has(item.id))
     }
     const isItem = (entry: Candidate | RunState) => !('slug' in entry) && !ownWork(entry)
-    const signals = signalsFor(factory, grant, io.clock?.now() ?? Date.now())
+    const goals = await goalsFor(factory, grant, io.clock?.now() ?? Date.now())
+    goalStops = goals.stops
+    const own = inPlace([
+      ...signalsFor(factory, grant, io.clock?.now() ?? Date.now()),
+      ...goals.work,
+    ])
     let remaining: (Candidate | RunState)[] = [
       ...pulls.due,
       ...openRuns(store, root).filter(
         (run) => letThrough(run) || dayResumes(run, io.clock?.now() ?? Date.now()),
       ),
-      ...signals.filter((entry) => !goesLast(entry)),
+      ...own.filter((entry) => !goesLast(entry)),
       ...itemsNow(grant),
-      ...signals.filter(goesLast),
+      ...own.filter(goesLast),
       ...(await proposalsFor(factory, grant, io.clock?.now() ?? Date.now())),
     ]
     while (remaining.length) {
@@ -250,6 +262,7 @@ async function intake(
           policy: policyNotices({ root, store }, now),
           paused: pauseNotices(paused),
           review: reviewNotices({ root, store }, waits.merges),
+          goal: goalNotices(goalStops),
         },
       },
     )

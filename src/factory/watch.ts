@@ -3,6 +3,7 @@
 
 import { EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
+import type { GoalStop } from '../goal/intake.js'
 import {
   activeOn,
   activePolicy,
@@ -39,7 +40,14 @@ import { openIntake, pausedNow, samePause } from './pause.js'
 import { lookAtPulls } from './pulls.js'
 import { grantedBindings, type Queued, readQueue, taskBindings } from './queue.js'
 import { factoryReportFor, printFactory } from './report.js'
-import { emptyNotice, pauseNotices, policyNotices, reviewNotices, tellNotices } from './tell.js'
+import {
+  emptyNotice,
+  goalNotices,
+  pauseNotices,
+  policyNotices,
+  reviewNotices,
+  tellNotices,
+} from './tell.js'
 import {
   advance,
   awaitsIntegration,
@@ -47,7 +55,9 @@ import {
   cause as causeOf,
   type Factory,
   finishComment,
+  goalsFor,
   goesLast,
+  inPlace,
   ownWork,
   proposalsFor,
   requireChosenClients,
@@ -91,7 +101,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
   const every = interval * 60_000
   requireIntake(root, io, grant)
   requireChosenClients({ root, store, io, options, usage: WATCH }, grant)
-  // Undefined when the policy has routines or signals alone.
+  // Undefined when the policy has routines, signals or goals alone.
   const pinned = grantedBindings(grant, root, store).queue && grant.queue
 
   const started = iso(clock.now())
@@ -119,6 +129,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
   let paused = before?.watch?.paused ?? before?.paused
   let announcedPause = paused
   let empty: boolean | undefined
+  let goalStops: GoalStop[] | undefined
   /** What did not answer, and when it is asked again. */
   const silence = { queue: { times: 0, until: 0 }, host: { times: 0, until: 0 } }
 
@@ -182,7 +193,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
         reason: 'policy',
         message: current.queue
           ? 'The new policy has a task queue. Start the factory again to take its items.'
-          : 'The new policy has no routine and no signals for the factory.',
+          : 'The new policy has no routine, no signals and no goal for the factory.',
       }
     try {
       if (pinned && taskBindings(root, store).fingerprint !== pinned)
@@ -244,7 +255,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
   ) => {
     const entry: Active = {
       slug: job.candidate
-        ? `${job.candidate.routine ?? job.candidate.signal?.source ?? 'item'} ${job.candidate.item.id}`
+        ? `${job.candidate.routine ?? job.candidate.signal?.source ?? job.candidate.goal?.slug ?? 'item'} ${job.candidate.item.id}`
         : job.run.slug,
       since: Date.now(),
       reserved,
@@ -405,9 +416,13 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       // What the person did since the last pass, such as a merge or a drop, is on the board too.
       await moveCards(factory)
       await signalsPass(factory, current, io.env, now, notes)
+      // Its number costs no turn, so a goal that is over is said on a day without allowance too.
+      const goals = await goalsFor(factory, current, now)
+      goalStops = goals.stops
       if (!waiting)
-        for (const candidate of signalsFor(factory, current, now)) {
-          const key = `signal ${candidate.signal?.source} ${candidate.item.id}`
+        for (const candidate of inPlace([...signalsFor(factory, current, now), ...goals.work])) {
+          const { signal, goal, item } = candidate
+          const key = goal ? `goal ${goal.slug}` : `signal ${signal?.source} ${item.id}`
           if (!active.has(key)) jobs.push({ key, candidate })
         }
       if (!waiting && binding && now >= silence.queue.until) {
@@ -500,6 +515,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
           review: reviewNotices({ root, store }, waits.merges),
           // Without a look at the queue nobody knows, so what was known stays.
           ...(empty === undefined ? {} : { empty: empty ? [emptyNotice] : [] }),
+          ...(goalStops ? { goal: goalNotices(goalStops) } : {}),
         },
       },
     )
