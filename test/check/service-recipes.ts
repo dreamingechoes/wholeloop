@@ -58,6 +58,28 @@ globalThis.fetch = (address, options = {}) => {
 }
 `
 
+/** A flag of LaunchDarkly, with the weight of true in thousandths of a percent. */
+export const launchDarklyFlag = (weight: number, on = true) => ({
+  key: 'checkout',
+  variations: [
+    { _id: 'id-true', value: true },
+    { _id: 'id-false', value: false },
+  ],
+  environments: {
+    production: {
+      ...{ on, offVariation: 1, rules: [], targets: [] },
+      fallthrough: {
+        rollout: {
+          variations: [
+            { variation: 0, weight },
+            { variation: 1, weight: 100_000 - weight },
+          ],
+        },
+      },
+    },
+  },
+})
+
 export const recipeNamed = (name: string): Definition =>
   JSON.parse(readFileSync(join('recipes', name, 'recipe.json'), 'utf8'))
 

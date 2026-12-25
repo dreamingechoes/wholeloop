@@ -1,0 +1,21 @@
+{
+  "note": "A research searches the pages of a space and reads the five that fit best. It never changes them.",
+  "values": {
+    "space": "the key of the space, as in ENG"
+  },
+  "variables": {
+    "CONFLUENCE_URL": "the address of your site, as in https://example.atlassian.net",
+    "CONFLUENCE_EMAIL": "the e-mail of the account that has the token",
+    "CONFLUENCE_API_TOKEN": "an API token of that account"
+  },
+  "bindings": {
+    "research.confluence": {
+      "channel": "command",
+      "source": "node -e '\nconst words = (process.env.WHOLELOOP_RESEARCH_QUERY || \"\").match(/[\\p{L}\\p{N}]+/gu) || []\nconst need = (names) => {\n  for (const name of names) if (!process.env[name]) throw name + \" is missing\"\n  if (!words.length) throw \"The question has no words to search\"\n}\n// A long page starts near the first word that it shares with the question, since only 20000 characters are kept.\nconst part = (text) => {\n  const known = words.filter((word) => word.length > 3).map((word) => text.toLowerCase().indexOf(word.toLowerCase())).filter((at) => at > 0)\n  const from = text.length > 3500 && known.length ? Math.max(0, Math.min(...known) - 500) : 0\n  return (from ? \"... \" : \"\") + text.slice(from, from + 3500) + (text.length > from + 3500 ? \" ...\" : \"\")\n}\nconst show = (pages, none) => console.log(pages.map(({ title, url, changed, text }) => title + \"\\n\" + url + \"\\nChanged: \" + changed + \"\\n\\n\" + part(text)).join(\"\\n\\n----\\n\\n\") || none)\nconst { CONFLUENCE_URL, CONFLUENCE_EMAIL, CONFLUENCE_API_TOKEN } = process.env\nconst [space] = process.argv.slice(1)\nconst ask = async (path) => {\n  const signed = Buffer.from(CONFLUENCE_EMAIL + \":\" + CONFLUENCE_API_TOKEN).toString(\"base64\")\n  const response = await fetch(new URL(\"/wiki/rest/api/\" + path, CONFLUENCE_URL), { headers: { Authorization: \"Basic \" + signed, Accept: \"application/json\" } })\n  if (!response.ok) throw \"Confluence answered \" + response.status\n  return response.json()\n}\nconst named = { amp: \"&\", lt: \"<\", gt: \">\", quot: \"\\\"\", nbsp: \" \" }\nconst plain = (html) => html\n  .replace(/<(script|style)[\\s\\S]*?<\\/\\1>/g, \"\")\n  .replace(/<\\/(p|h[1-6]|li|tr|div|pre)>|<br[^>]*>/g, \"\\n\")\n  .replace(/<\\/t[dh]>/g, \" | \")\n  .replace(/<[^>]*>/g, \"\")\n  .replace(/&(?:#(\\d+)|#x([0-9a-f]+)|(\\w+));/gi, (whole, number, hex, name) => name ? named[name] || whole : String.fromCodePoint(number ? Number(number) : parseInt(hex, 16)))\n  .replace(/[ \\t]+/g, \" \").replace(/\\s*\\n\\s*/g, \"\\n\").trim()\nasync function read() {\n  need([\"CONFLUENCE_URL\", \"CONFLUENCE_EMAIL\", \"CONFLUENCE_API_TOKEN\"])\n  // Without a sign-in, Confluence can answer with only what is public.\n  if (!(await ask(\"user/current\")).accountId) throw \"Confluence does not know this account\"\n  const cql = \"type = page AND space = \" + JSON.stringify(space) + \" AND text ~ \" + JSON.stringify(words.join(\" \"))\n  const { results, _links } = await ask(\"content/search?\" + new URLSearchParams({ cql, limit: \"5\", expand: \"body.view,version\" }))\n  show(results.map((page) => ({\n    title: page.title,\n    url: _links.base + page._links.webui,\n    changed: page.version.when,\n    text: plain(page.body.view.value),\n  })), \"No page of \" + space + \" has those words. Try fewer, or others.\")\n}\nread().catch((why) => {\n  console.error(typeof why === \"string\" ? why : \"Confluence could not be read\")\n  process.exitCode = 1\n})\n' -- {{space}}",
+      "about": "What the team wrote in Confluence. Ask with the few words that a page about it would have"
+    }
+  },
+  "detect": {
+    "mcp": ["atlassian", "confluence"]
+  }
+}

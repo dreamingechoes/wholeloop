@@ -7,6 +7,7 @@ import { matches } from '../../src/contracts/validate.js'
 import {
   type Answer,
   type Asked,
+  launchDarklyFlag,
   type Mode,
   recipeNamed,
   runRecipe,
@@ -156,6 +157,60 @@ function sentry({ headers, url }: Asked): Answer {
   }
 }
 
+function confluence({ headers, url }: Asked): Answer {
+  const signed = `Basic ${Buffer.from(`ada@example.com:${SECRET}`).toString('base64')}`
+  const { pathname, searchParams: asked, host } = url
+  // Somebody without a sign-in gets an answer too, with less in it.
+  if (headers.authorization !== signed) return { json: { type: 'anonymous', results: [] } }
+  if (pathname === '/wiki/rest/api/user/current') return { json: { accountId: 'ada' } }
+  if (
+    host !== 'example.atlassian.net' ||
+    pathname !== '/wiki/rest/api/content/search' ||
+    asked.get('cql') !== 'type = page AND space = "ENG" AND text ~ "export limits it s 1000"'
+  )
+    return { status: 400, json: { message: SECRET } }
+  const page = (id: number, value: string) => ({
+    ...{ id: `${id}`, title: `Page ${id}`, version: { when: day } },
+    ...{ body: { view: { value } }, _links: { webui: `/spaces/ENG/pages/${id}` } },
+  })
+  const long = `<p>${'Before. '.repeat(700)}</p><p>The export stops here.</p>`
+  return {
+    json: {
+      _links: { base: 'https://example.atlassian.net/wiki' },
+      results: [
+        page(1, '<h1>Limits</h1><p>At most 1000&nbsp;rows &amp; <b>no</b>&#32;more.</p>'),
+        page(2, long),
+      ],
+    },
+  }
+}
+
+function notion({ headers, url, body, method }: Asked): Answer {
+  if (
+    url.host !== 'api.notion.com' ||
+    headers.authorization !== `Bearer ${SECRET}` ||
+    headers['notion-version'] !== '2026-12-01'
+  )
+    return { status: 401, json: { message: SECRET } }
+  if (method === 'GET')
+    return url.pathname === '/v1/pages/page-1/markdown'
+      ? { json: { object: 'page_markdown', markdown: 'At most 1000 rows.', truncated: false } }
+      : { status: 404, json: { message: SECRET } }
+  const { query, filter } = body as { query: string; filter: object }
+  if (query !== 'export limits it s 1000' || !('value' in filter)) return { status: 400, json: {} }
+  const title = { type: 'title', title: [{ plain_text: 'Export ' }, { plain_text: 'limits' }] }
+  const page = {
+    ...{ object: 'page', id: 'page-1', url: 'https://www.notion.so/page-1' },
+    ...{ last_edited_time: day, properties: { Name: title } },
+  }
+  return { json: { results: [page], has_more: false, next_cursor: null } }
+}
+
+const slackText = `trim-titles (question)
+Use &lt;!channel&gt; &amp; "titles"?
+Next: wl answer trim-titles "&lt;answer&gt;"
+https://github.com/example/fixture/pull/7`
+
 const day = '2027-01-04T08:00:00.000Z'
 const SERVICES: Record<string, Service> = {
   'linear-issues': {
@@ -217,6 +272,49 @@ const SERVICES: Record<string, Service> = {
       ...{ url: `https://example.sentry.io/issues/${number}/`, labels: ['error'] },
     })),
   },
+  'confluence-documents': {
+    point: 'research.confluence',
+    values: { space: 'ENG' },
+    env: {
+      ...{ CONFLUENCE_URL: 'https://example.atlassian.net', CONFLUENCE_EMAIL: 'ada@example.com' },
+      CONFLUENCE_API_TOKEN: SECRET,
+    },
+    answer: confluence,
+    pages: 'It reads the first five that fit.',
+    prints: expect.stringMatching(
+      /^Page 1\nhttps:\/\/example\.atlassian\.net\/wiki\/spaces\/ENG\/pages\/1\nChanged: 2027-01-04T08:00:00\.000Z\n\nLimits\nAt most 1000 rows & no more\.\n\n----\n\nPage 2\n.*\n\n\.\.\. (?:.{400,600})The export stops here\.$/s,
+    ),
+  },
+  'notion-documents': {
+    point: 'research.notion',
+    env: { NOTION_TOKEN: SECRET },
+    answer: notion,
+    pages: 'It reads the first five that fit.',
+    prints: `Export limits\nhttps://www.notion.so/page-1\nChanged: ${day}\n\nAt most 1000 rows.`,
+  },
+  'launchdarkly-exposure': {
+    point: 'flag.{{flag}}',
+    values: { project: 'web', environment: 'production', flag: 'checkout' },
+    env: { LAUNCHDARKLY_ACCESS_TOKEN: SECRET },
+    answer: ({ headers, url }) =>
+      headers.authorization === SECRET &&
+      url.href === 'https://app.launchdarkly.com/api/v2/flags/web/checkout?env=production'
+        ? { json: launchDarklyFlag(12_500) }
+        : { status: 401, json: { message: SECRET } },
+    pages: 'One flag answers the question.',
+    prints: '12.5%',
+  },
+  'slack-notice': {
+    point: 'notify.person',
+    env: { SLACK_WEBHOOK_URL: `https://hooks.slack.com/services/${SECRET}` },
+    answer: ({ body, url }) =>
+      url.href === `https://hooks.slack.com/services/${SECRET}` &&
+      (body as { text: string }).text === slackText
+        ? { json: 'ok' }
+        : { json: `not ok ${SECRET}` },
+    pages: 'It sends one message.',
+    prints: '',
+  },
   'posthog-signups': {
     point: 'metric.signups',
     env: { POSTHOG_HOST: '<service>', POSTHOG_PROJECT_ID: '7', POSTHOG_API_KEY: SECRET },
@@ -250,7 +348,14 @@ const LOCAL: Record<string, string> = {
   'notify-macos': 'It shows a message.',
   'npm-updates': 'npm asks.',
 }
-const PERIOD = {
+/** What wl puts in the environment of the points that need it. */
+const GIVEN = {
+  WHOLELOOP_RESEARCH_QUERY: `export-limits: it's "1000"?`,
+  WHOLELOOP_NOTIFY_SLUG: 'trim-titles',
+  WHOLELOOP_NOTIFY_KIND: 'question',
+  WHOLELOOP_NOTIFY_TEXT: 'Use <!channel> & "titles"?',
+  WHOLELOOP_NOTIFY_NEXT: 'wl answer trim-titles "<answer>"',
+  WHOLELOOP_NOTIFY_URL: 'https://github.com/example/fixture/pull/7',
   WHOLELOOP_ERRORS_FROM: '2027-01-04T07:00:00.000Z',
   WHOLELOOP_ERRORS_TO: '2027-01-06T07:00:00.000Z',
 }
@@ -282,7 +387,7 @@ async function reading(name: string, mode: Mode = 'good', extra: NodeJS.ProcessE
   const server = await standIn(service.answer, mode)
   try {
     const read = await runRecipe(service.recipe ?? name, service.point, service, server.url, {
-      ...PERIOD,
+      ...GIVEN,
       ...extra,
     })
     return { ...read, asked: server.asked }
@@ -298,6 +403,15 @@ const printed = (output: string) => {
     return output.trim()
   }
 }
+
+const extending = guide.slice(guide.indexOf('### Every part of the work'))
+it('names every recipe in the table of the guide, and only once', () => {
+  const table = extending.slice(0, extending.indexOf('\n## '))
+  const named = [...table.matchAll(/\]\(\.\.\/recipes\/([a-z-]+)\/recipe\.json\)/g)]
+  expect(named.map(([, name]) => name).sort()).toEqual(readdirSync('recipes').sort())
+  for (const line of table.split('\n').filter((one) => one.includes('/recipe.json)')))
+    expect(line.split('|').length, line).toBe(6)
+})
 
 it('has a case for every recipe, or the reason why it needs none', () => {
   const shipped = Object.keys(SERVICES).filter((name) => name !== EXAMPLE)

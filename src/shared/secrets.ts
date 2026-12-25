@@ -1,5 +1,6 @@
 // A client's words can quote its environment. Known secret values never leave with a notification.
-const SECRET = /TOKEN|SECRET|PASSW(?:OR)?D|CREDENTIAL|API_?KEY|PRIVATE_?KEY|ACCESS_?KEY/i
+// Whoever has the address of a webhook can write through it, so it is one of them.
+const SECRET = /TOKEN|SECRET|PASSW(?:OR)?D|CREDENTIAL|API_?KEY|PRIVATE_?KEY|ACCESS_?KEY|WEBHOOK/i
 // Shorter values are more likely to be ordinary words than credentials.
 const LEAST = 8
 
