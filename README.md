@@ -54,7 +54,10 @@ wl setup
 
 It says what is ready and asks only what the repository does not: how much `wl` decides alone, which
 clients and models work here, and where the tasks are. Nothing is written until you accept the summary.
-Then it installs the skills in those clients and keeps your settings outside the repository. `wl setup --try` then proves that a
+In a client, `/wl-setup` in Claude Code, `$wl-setup` in Codex or `@wl-setup` in OpenCode asks the same, in any
+repository. The client needs the skills first, so run `wl install <claude|codex|opencode>` once.
+
+At the end `wl setup` installs the skills in the clients that you chose and keeps your settings outside the repository. `wl setup --try` then proves that a
 build works there. The [getting started guide](docs/getting-started.md) follows it to a pull request.
 
 ## Code hosts

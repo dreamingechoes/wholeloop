@@ -237,7 +237,9 @@ describe('wl drop', () => {
     ])
     const next = io()
     expect(await run(['next'], next)).toBe(0)
-    expect(next.stdout).toEqual(['Nothing is in progress here.\n  /wl-plan <idea>'])
+    // This fixture has no checks and no host, and that is another line.
+    expect(next.stdout[0]).toBe('Nothing is in progress here.\n  /wl-plan <idea>')
+    expect(next.stdout.join('\n')).not.toContain(SLUG)
     const dropped = state()
     expect(dropped?.phase).toBe('dropped')
     expect(findLessons(dropped ? [dropped] : [], 1)).toEqual([])

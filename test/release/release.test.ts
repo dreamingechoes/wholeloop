@@ -81,7 +81,8 @@ describe('wl release', () => {
     expect(status.stdout.join('\n')).toContain(`closed without merging: ${URL}`)
     const next = io()
     await run(['next'], next)
-    expect(next.stdout.join('\n')).toBe('Nothing is in progress here.\n  /wl-plan <idea>')
+    // A machine without a client says so in another line.
+    expect(next.stdout[0]).toBe('Nothing is in progress here.\n  /wl-plan <idea>')
     // Reopened and merged later, the merge still counts.
     expect(await run(['release', SLUG], io({ FAKE_GH_VIEW: view('MERGED') }))).toBe(0)
     expect(state()?.phase).toBe('released')

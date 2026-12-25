@@ -11,7 +11,7 @@ import { skillInvoker } from '../cli/skill.js'
 import type { SetupReport } from '../contracts/setup.js'
 import { installedLines } from '../install/client.js'
 import { isOwnTerminal } from '../run/guard.js'
-import { grantAlone, requirePerson } from './alone.js'
+import { grantAlone, noteShown, requirePerson } from './alone.js'
 import {
   appliedReport,
   applySetup,
@@ -157,6 +157,7 @@ async function apply(io: Io, root: string, args: string[], options: Options): Pr
       'read wl setup, then run the command it ends with.',
     )
   if (preview) {
+    if (plan.policy) noteShown(root, io, plan.policy)
     const planned = { ...planReport(found, plan), ...(plan.policy ? { policy: plan.policy } : {}) }
     if (json) printJson(io, 'wholeloop/setup@1', { ...report(found), preview: planned })
     else io.out(`${summary(plan, shared)}\nNothing was written.`)
@@ -177,7 +178,7 @@ async function apply(io: Io, root: string, args: string[], options: Options): Pr
 async function write(io: Io, found: Look, plan: Plan, { shared, json }: Options): Promise<number> {
   const { root } = found
   // Before the first write: a policy that the person did not give has to leave nothing behind.
-  if (plan.policy) requirePerson(root, io)
+  if (plan.policy) requirePerson(root, io, plan.policy)
   const installed = applySetup(found, plan)
   const policy = plan.policy ? await grantAlone(root, io) : undefined
   const applied = appliedReport(found, plan, installed, policy)

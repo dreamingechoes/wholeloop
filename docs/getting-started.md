@@ -63,6 +63,13 @@ It asks four things at most, and only what the repository does not say:
 Then it shows everything that it will write, and writes it when you answer `y`. The next repository
 proposes the same answers, so Enter is enough. A setting that a team shares goes before yours.
 
+**From your client.** The skill `wl-setup` asks the same questions there, with the same recommendations, and
+shows what the answers write before you accept them: `/wl-setup` in Claude Code, `$wl-setup` in Codex or
+`@wl-setup` in OpenCode. One thing has to happen first in a terminal, and only once: `wl install
+<claude|codex|opencode>`, because the client cannot have the skill before. It then works in every
+repository. To work alone, `wl` needs your answer in the session after it showed you the limits. If it cannot
+find one, it writes nothing and asks you to run `wl setup` yourself.
+
 `wl setup --page` prints all of it without asking, with the command that applies it, and so does `wl setup`
 where there is nobody to ask:
 

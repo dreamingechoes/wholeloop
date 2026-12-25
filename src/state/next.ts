@@ -8,11 +8,12 @@ import type { Command } from '../cli/commands.js'
 import { EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { detectSession } from '../cli/session.js'
-import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
+import { defaultSkillInvoker, type SkillInvoker, setupPrompt, skillInvoker } from '../cli/skill.js'
 import { attemptsOf } from '../goal/attempts.js'
 import { patienceOf } from '../goal/settings.js'
 import { type GoalSummary, standingText, summaryOf } from '../goal/standing.js'
 import { hostFor } from '../hosts/index.js'
+import { englishList } from '../install/client.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
 import { decisionDue, successIn } from '../learn/decision-due.js'
 import { planAfter } from '../learn/follow-up.js'
@@ -25,6 +26,7 @@ import {
 } from '../plan/initiative.js'
 import { conflictingRuns } from '../pr/conflicts.js'
 import { rolloutLine } from '../rollout/state.js'
+import { blockers } from '../setup/look.js'
 import type { ClientSession } from './events.js'
 import type { GoalState } from './goals.js'
 import { storeRoot } from './location.js'
@@ -621,6 +623,15 @@ export const nextCommand: Command = {
         ? null
         : viewHint(store, io.env, skillInvoker(io.env, root))
       if (hint) io.out(hint)
+      // With work under way it would only repeat what each step says when it needs it.
+      // A session already has its client, and only a turn that wl starts needs it on the PATH.
+      const missing = (next.action.kind === 'idea' ? blockers(root, io, true) : []).filter(
+        ({ name }) => name !== 'Client' || !detectSession(io.env),
+      )
+      if (missing.length)
+        io.out(
+          `This repository is not ready yet: ${englishList(missing.map(({ name }) => name.toLowerCase()))}. ${setupPrompt(io.env, root)} says how to solve it.`,
+        )
     }
     return EXIT.ok
   },
