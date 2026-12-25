@@ -205,7 +205,8 @@ for the current session, or for the only client installed when you run them from
    rollout, checkpoints and decision of an approved initiative belong to no session, so every one
    offers them. Without checkpoints, the decision is offered once the rollout is complete, or once the
    slices are merged when the initiative has a Success section and no flag. Until it is taken, `wl status`
-   lists it under what waits for you. Otherwise, an initiative whose slices are all merged or dropped
+   lists it under what waits for you, as it does with the decision of any change and with a checkpoint
+   whose day came. Otherwise, an initiative whose slices are all merged or dropped
    shows as `done`.
 
    `wl status` answers what needs you. It groups the work of the repository: waiting for your answer
@@ -239,6 +240,16 @@ for the current session, or for the only client installed when you run them from
    `wl log` prints in your own terminal, so `--json`, `--since`, a script or an agent that reads the
    log never hides anything from you. Both commands only read what `wl` recorded. They ask nothing
    of the code host: `wl next` names a pull request that conflicts with its base.
+
+   `wl view` reads all the work of every project at once, from any folder. With `--json` it prints
+   one object for a page or an app: each piece of work with the line of `wl status`, the action of
+   `wl next`, what it asks you and the commands that answer it, its five phases, its criteria with
+   their proof, its review, its story and its cost. It also has the numbers of each change before and
+   after its release, and what the factory did in the last day. Its sentences can be shown as they
+   are. It changes no record, and it does not count as a look at `wl log`. What cannot be read is
+   named, and the rest is complete. Costs come from the session files of the clients, which is slow,
+   so the cost of finished work is kept in your store. One look spends about five seconds on costs
+   that were never read. The others say `not ready`, and the next look goes on with them.
 
    `wl status` shows the latest run of each slug and says how many earlier runs it left out.
    `wl status <slug>` shows one piece of work, with the slices and scopes of an initiative.

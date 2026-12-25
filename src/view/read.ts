@@ -1,0 +1,180 @@
+// Reads the records of every project once and tells them as one object (#600). It changes no record, and
+// what goes wrong with one piece of work or one project stays there.
+import { existsSync } from 'node:fs'
+import { basename, dirname } from 'node:path'
+import { skillInvoker } from '../cli/skill.js'
+import { hostFor } from '../hosts/index.js'
+import { addCheckpointProgress, checkpointPlan } from '../learn/checkpoints.js'
+import { successIn } from '../learn/decision-due.js'
+import { writtenFile } from '../plan/document.js'
+import { scopeRuns } from '../plan/initiative.js'
+import { withInterruption } from '../run/interruption.js'
+import { attentionOf, GROUPS, type Group } from '../state/attention.js'
+import type { RunEvent } from '../state/events.js'
+import { storeRoot } from '../state/location.js'
+import { actionsBySlug, type NextAction } from '../state/next.js'
+import type { RunState } from '../state/project.js'
+import { listRuns } from '../state/runs.js'
+import { inOrder, type StatusRun, statusRuns } from '../state/status.js'
+import { type InvalidEvent, readRepos, readRunFile } from '../state/store.js'
+import { costsOf } from './costs.js'
+import { entryOf, titleOf } from './entry.js'
+import { factoryOf } from './factory.js'
+import type { ViewReport, ViewResult, ViewWork } from './report.js'
+import { resultOf } from './results.js'
+
+/** The name of each folder, with the one above it when two projects share a name. */
+export function projectNames(paths: readonly string[]): Map<string, string> {
+  const names = paths.map((path) => basename(path))
+  return new Map(
+    paths.map((path, index) => {
+      const name = names[index] ?? path
+      return [
+        path,
+        names.filter((other) => other === name).length > 1
+          ? `${basename(dirname(path))}/${name}`
+          : name,
+      ]
+    }),
+  )
+}
+
+/** The groups in their order, the same order inside each one, and every scope under its initiative. */
+function arranged(runs: readonly StatusRun[], groupOf: (run: StatusRun) => Group): StatusRun[] {
+  const sorted = [...runs].sort(inOrder)
+  const scopes = new Map(
+    sorted.map((run) => [
+      run.id,
+      scopeRuns(run as RunState, runs as RunState[]).flatMap(
+        ({ run: scope }) => sorted.find(({ id }) => id === scope?.id) ?? [],
+      ),
+    ]),
+  )
+  const inside = new Set([...scopes.values()].flat())
+  return (Object.keys(GROUPS) as Group[]).flatMap((group) =>
+    sorted
+      .filter((run) => !inside.has(run) && groupOf(run) === group)
+      .flatMap((run) => [run, ...(scopes.get(run.id) ?? [])]),
+  )
+}
+
+export function readView(env: NodeJS.ProcessEnv, now: number, patience?: number): ViewReport {
+  const store = storeRoot(env)
+  const events = new Map<string, RunEvent[]>()
+  const invalidEvents: InvalidEvent[] = []
+  const unreadable: { run: string; problem: string }[] = []
+  const recorded = addCheckpointProgress(
+    store,
+    listRuns(store, { events, invalidEvents, unreadable }),
+  )
+  const states = new Map(recorded.map((run) => [run.id, run]))
+  const hasSuccess = successIn(store)
+  const shown = statusRuns(recorded, existsSync, hasSuccess).filter(({ replaced }) => !replaced)
+  const work: ViewWork[] = []
+  const results: ViewResult[] = []
+  const attention = new Map(
+    shown.map((run) => {
+      const now = withInterruption(store, run)
+      return [run.id, { run: now, ...attentionOf(now, events.get(run.id) ?? []) }]
+    }),
+  )
+  const groupOf = (run: StatusRun) => attention.get(run.id)?.group ?? 'other'
+  const ordered = arranged(shown, groupOf)
+  const withEvents = (run: RunState) => ({ run, events: events.get(run.id) ?? [] })
+  const costs = costsOf(
+    store,
+    // Replaced runs come last: nobody sees them, and their events mark where the others end.
+    [
+      ...ordered.flatMap(({ id }) => states.get(id) ?? []),
+      ...recorded.filter(({ id }) => !attention.has(id)),
+    ].map(withEvents),
+    env,
+    now,
+    patience,
+  )
+  const repos = [
+    ...new Set([...shown.map(({ repo }) => repo), ...readRepos(store).map(({ path }) => path)]),
+  ]
+    // A project that nobody works on and is not there has nothing to show.
+    .filter((path) => existsSync(path) || shown.some(({ repo }) => repo === path))
+    .sort((a, b) => basename(a).localeCompare(basename(b)))
+  const names = projectNames(repos)
+  const projects = new Map(
+    repos.map((repo) => {
+      const runs = recorded.filter((run) => run.repo === repo)
+      const invoke = skillInvoker(env, repo)
+      let request = 'pull request'
+      let next = new Map<string, NextAction>()
+      try {
+        request = hostFor(repo, env).change
+      } catch {
+        // Settings that cannot be read only change what a pull request is called.
+      }
+      try {
+        next = actionsBySlug(runs, hasSuccess, invoke, request)
+      } catch {
+        // Each entry still says where its work is.
+      }
+      return [repo, { name: names.get(repo) ?? repo, runs, invoke, request, next }]
+    }),
+  )
+  for (const { id } of ordered) {
+    const state = states.get(id)
+    const seen = attention.get(id)
+    const project = state && projects.get(state.repo)
+    if (!state || !seen || !project) continue
+    try {
+      const log = events.get(id) ?? []
+      const document = readRunFile(store, id, writtenFile(state)) ?? ''
+      const { run, ...standing } = seen
+      work.push(
+        entryOf({
+          ...{ run, state, project: project.name, runs: project.runs, events: log, document },
+          ...{ attention: standing, next: project.next.get(state.slug) },
+          ...{ invoke: project.invoke, request: project.request },
+          cost: costs.get(id) ?? { state: 'unknown', steps: [] },
+          invalid: invalidEvents.filter(({ run }) => run === id).map(({ line }) => line),
+        }),
+      )
+      const result = resultOf(state, {
+        project: project.name,
+        title: titleOf(state, log, document),
+        plan: checkpointPlan(store, state).plan.metrics,
+      })
+      if (result) results.push(result)
+    } catch (error) {
+      unreadable.push({ run: id, problem: error instanceof Error ? error.message : String(error) })
+    }
+  }
+  const needing = (name: string) =>
+    work.filter(
+      ({ project, group }) => project === name && (group === 'waiting' || group === 'stopped'),
+    ).length
+  const listed = repos.map((path) => {
+    const name = names.get(path) ?? path
+    return {
+      name,
+      path,
+      needs: needing(name),
+      ...(existsSync(path) ? {} : { missing: true as const }),
+    }
+  })
+  return {
+    readAt: new Date(now).toISOString(),
+    needs: listed.reduce((sum, { needs }) => sum + needs, 0),
+    projects: listed,
+    work,
+    results,
+    factory: repos.flatMap(
+      (root) =>
+        factoryOf(
+          { root, store },
+          names.get(root) ?? root,
+          (projects.get(root)?.runs ?? []).map(withEvents),
+          env,
+          now,
+        ) ?? [],
+    ),
+    ...(unreadable.length ? { unreadable } : {}),
+  }
+}

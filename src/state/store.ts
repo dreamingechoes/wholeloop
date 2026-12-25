@@ -288,9 +288,27 @@ export function writeUserConfig(store: string, config: Config): void {
   writeAtomic(join(store, 'config.json'), `${JSON.stringify(config, null, 2)}\n`)
 }
 
-function writeAtomic(file: string, content: string): void {
+/**
+ * What wl view derives from the records. It joins the work of every project, so it has a folder that
+ * only its owner can open.
+ */
+const viewFile = (store: string, name: string) => join(store, 'view', name)
+
+export function readViewFile(store: string, name: string): string | null {
+  const file = viewFile(store, name)
+  return existsSync(file) ? readFileSync(file, 'utf8') : null
+}
+
+export function writeViewFile(store: string, name: string, content: string): string {
+  const file = viewFile(store, name)
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+  writeAtomic(file, content, 0o600)
+  return file
+}
+
+function writeAtomic(file: string, content: string, mode?: number): void {
   const temporary = `${file}.${process.pid}.tmp`
-  writeFileSync(temporary, content)
+  writeFileSync(temporary, content, { mode })
   renameSync(temporary, file)
 }
 

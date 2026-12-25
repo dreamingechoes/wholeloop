@@ -19,7 +19,7 @@ import { duration, escalationsOf, openRuns, watchLines } from '../factory/escala
 import { policyNotices } from '../factory/tell.js'
 import { hostFor } from '../hosts/index.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
-import { initiativeDecisionDue, successIn } from '../learn/decision-due.js'
+import { decisionDue, successIn } from '../learn/decision-due.js'
 import { maintenanceStanding } from '../maintenance/routines.js'
 import {
   initiativeComplete,
@@ -59,7 +59,7 @@ export type StatusPhase = Phase | 'missing' | 'done'
 export type StatusRun = Omit<RunState, 'phase'> & {
   phase: StatusPhase
   replaced?: true
-  /** An initiative that waits only for the person's decision on its outcome (#462). */
+  /** Released work that waits only for the person's decision on its outcome (#462, #600). */
   decisionDue?: true
   sessionReason?: string
 }
@@ -90,10 +90,17 @@ export function statusRuns(
   }
   return runs.map((run) => {
     // The same slug can be in another repository, and only the latest run of one can be decided.
-    const decisionDue = latest.get(key(run)) === run && initiativeDecisionDue(run, runs, hasSuccess)
+    const due =
+      latest.get(key(run)) === run &&
+      !run.ended &&
+      decisionDue(
+        run,
+        runs.filter(({ repo }) => repo === run.repo),
+        hasSuccess,
+      )
     const phase: StatusPhase = !exists(run.repo)
       ? 'missing'
-      : decisionDue
+      : due
         ? 'released'
         : endedHere(run, runs) ||
             (!run.scopeOf && initiativeDone(run, runs)) ||
@@ -108,7 +115,7 @@ export function statusRuns(
       ...run,
       phase,
       ...(latest.get(key(run)) !== run ? { replaced: true } : {}),
-      ...(decisionDue && phase !== 'missing' ? { decisionDue: true } : {}),
+      ...(due && phase !== 'missing' ? { decisionDue: true } : {}),
       ...(sessionReason ? { sessionReason } : {}),
     }
   })
@@ -208,10 +215,10 @@ export function describe(
   const rollout = rolloutLine(run)
   const checkpoint = checkpointStanding(run.checkpoints)
   const confirmations = personCheckCount(run.confirmations)
+  const decision =
+    run.decisionDue && `waits for your decision: ${invoke('wl-learn', run.slug).command}`
   if (run.kind === 'initiative' && run.phase !== 'dropped') {
     const initiative = describeInitiative(run, runs)
-    const decision =
-      run.decisionDue && `waits for your decision: ${invoke('wl-learn', run.slug).command}`
     return [
       initiative,
       rollout && `rollout ${rollout}`,
@@ -232,6 +239,7 @@ export function describe(
     checkpoint,
     confirmations,
     repairedBy(run, runs),
+    decision,
   ]
     .filter(Boolean)
     .join('; ')
@@ -363,6 +371,11 @@ function readsNote({ phase, headless }: StatusRun): string[] {
 
 /** A question with its brief was answered, whatever the person does next (#590). */
 const phaseName = ({ phase }: StatusRun) => (phase === 'briefed' ? 'answered' : phase)
+
+const later = (run: StatusRun) => (run.phase === 'in review' || run.phase === 'missing' ? 1 : 0)
+/** Open work first: anything not yet in a pull request, most recent first. */
+export const inOrder = (a: StatusRun, b: StatusRun): number =>
+  later(a) - later(b) || b.updatedAt.localeCompare(a.updatedAt)
 
 /** One line for each run, under what it needs from the person. */
 export function formatRuns(
@@ -561,12 +574,10 @@ export const statusCommand: Command = {
           : `No work in this repository yet. Start with ${plan}.`,
       )
     }
-    // Open work first: anything not yet in a pull request, most recent first.
-    const order = (run: StatusRun) => (run.phase === 'in review' || run.phase === 'missing' ? 1 : 0)
     const shown = all ? runs : runs.filter((run) => !run.replaced)
     const replaced = runs.length - shown.length
     if (shown.length) {
-      shown.sort((a, b) => order(a) - order(b) || b.updatedAt.localeCompare(a.updatedAt))
+      shown.sort(inOrder)
       if (!values.all && root === null) io.out('Not inside a git repository; showing all work.\n')
       const requests = new Map(
         [...new Set(shown.map(({ repo }) => repo))].map((repo) => [
