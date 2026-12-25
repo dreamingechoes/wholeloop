@@ -24,13 +24,25 @@ export function listRuns(
     invalidEvents?: InvalidEvent[]
     /** Filled with the events of the runs returned, for a caller that needs both. */
     events?: Map<string, RunEvent[]>
+    /** With it, a record that cannot be read is named there and the others go on. */
+    unreadable?: { run: string; problem: string }[]
   } = {},
 ): RunState[] {
   const runs: RunState[] = []
   const moves = readMoves(store)
   for (const id of listRunIds(store)) {
-    const events = readRun(store, id, filter.invalidEvents)
-    const state = readRunState(store, events, moves)
+    let events: RunEvent[]
+    let state: RunState | null
+    try {
+      events = readRun(store, id, filter.invalidEvents)
+      state = readRunState(store, events, moves)
+    } catch (error) {
+      if (!filter.unreadable) throw error
+      const problem = error instanceof Error ? error.message : String(error)
+      filter.unreadable.push({ run: id, problem })
+      continue
+    }
+    if (!state) filter.unreadable?.push({ run: id, problem: 'Its first event cannot be read.' })
     if (!state || (filter.repo && state.repo !== filter.repo)) continue
     runs.push(state)
     filter.events?.set(id, events)

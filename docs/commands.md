@@ -59,6 +59,14 @@ wl status [--all] [--json]
 wl status <slug> [--json]
 ```
 
+### wl view
+
+Read all the work of every project at once
+
+```text
+wl view [--json]
+```
+
 ### wl log
 
 Tell what happened since you last looked, or the story of one item

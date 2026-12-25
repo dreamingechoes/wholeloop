@@ -34,6 +34,7 @@ import { signalsCommand } from '../signals/command.js'
 import { nextCommand } from '../state/next.js'
 import { statusCommand } from '../state/status.js'
 import { templateCommand } from '../templates/command.js'
+import { viewCommand } from '../view/command.js'
 import type { Io } from './io.js'
 
 export interface Command {
@@ -47,7 +48,7 @@ export interface Command {
 /** The help and the command reference list each command under the moment when a person needs it. */
 export const MOMENTS: readonly { title: string; commands: readonly string[] }[] = [
   { title: 'Get ready', commands: ['setup', 'doctor', 'install', 'uninstall'] },
-  { title: 'Follow the work', commands: ['next', 'status', 'log', 'open', 'cost'] },
+  { title: 'Follow the work', commands: ['next', 'status', 'view', 'log', 'open', 'cost'] },
   {
     title: 'Take a change to its pull request',
     commands: [
@@ -130,4 +131,5 @@ export const COMMANDS: Record<string, Command> = {
   status: statusCommand,
   template: templateCommand,
   uninstall: uninstallCommand,
+  view: viewCommand,
 }

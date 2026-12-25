@@ -130,6 +130,7 @@ import {
   signalUse,
   unreproduced,
 } from './signals.js'
+import { viewReport } from './view.js'
 
 const run = runLink.properties
 const check = object({ name: string, command: string })
@@ -1429,6 +1430,7 @@ export const outputSchemas = {
     file: optional(string),
     text: string,
   }),
+  'wholeloop/view@1': viewReport,
   'wholeloop/uninstall@1': object({
     removed: optional(strings),
     kept: optional(strings),

@@ -11,7 +11,7 @@ import { detectSession } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { hostFor } from '../hosts/index.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
-import { initiativeDecisionDue, successIn } from '../learn/decision-due.js'
+import { decisionDue, successIn } from '../learn/decision-due.js'
 import { planAfter } from '../learn/follow-up.js'
 import {
   initiativeComplete,
@@ -218,18 +218,15 @@ function unfinished(run: RunState, invoke: SkillInvoker, change: string): NextAc
 
 const oldest = (a: RunState, b: RunState) => a.updatedAt.localeCompare(b.updatedAt)
 
-/**
- * The next action, from the runs of one repository. `hasSuccess` says whether a run's approved
- * document has a Success section, which only the store can tell.
- */
-export function nextAction(
+/** Every action that a repository offers, under what it waits for, the first level first. */
+function actionLevels(
   runs: readonly RunState[],
   hasSuccess: (run: RunState) => boolean,
-  current: ClientSession | null = null,
-  invoke: SkillInvoker = defaultSkillInvoker,
-  conflicting: (run: RunState) => boolean = () => false,
-  change = 'pull request',
-): Next {
+  current: ClientSession | null,
+  invoke: SkillInvoker,
+  conflicting: (run: RunState) => boolean,
+  change: string,
+): { label: string; actions: NextAction[] }[] {
   const forRun = (run: RunState, current: ClientSession | null, action: NextAction) =>
     forSession(run, current, action, change)
   const scoped = (run: RunState) => {
@@ -248,7 +245,7 @@ export function nextAction(
   const sorted = [...latest.values()]
     .filter((run) => !(run.kind === 'problem' && planned.has(run.id)))
     .sort(oldest)
-  const levels: { label: string; actions: NextAction[] }[] = [
+  return [
     {
       label: 'in progress',
       actions: sorted.flatMap((run) => {
@@ -379,16 +376,7 @@ export function nextAction(
     {
       label: 'waiting for a decision',
       actions: sorted
-        .filter(
-          (run) =>
-            initiativeDecisionDue(run, runs, hasSuccess) ||
-            // A scope closes with a decision even when nothing else asks for one.
-            ((run.scopeOf
-              ? initiativeComplete(run, runs) && !run.learned
-              : run.phase === 'released' && hasSuccess(run)) &&
-              !run.checkpoints &&
-              (!run.rollout || run.rollout.due === 'complete')),
-        )
+        .filter((run) => decisionDue(run, runs, hasSuccess))
         .map((run) =>
           forRun(run, current, {
             kind: 'learn',
@@ -434,6 +422,41 @@ export function nextAction(
       }),
     },
   ]
+}
+
+/**
+ * The first action of each piece of work of a repository, by its slug, for whoever shows them all.
+ * Slices that nobody planned yet are under their initiative. No session holds any of them, because
+ * what is shown outlives the one that asked.
+ */
+export function actionsBySlug(
+  runs: readonly RunState[],
+  hasSuccess: (run: RunState) => boolean,
+  invoke: SkillInvoker,
+  change: string,
+): Map<string, NextAction> {
+  const first = new Map<string, NextAction>()
+  for (const { actions } of actionLevels(runs, hasSuccess, null, invoke, () => false, change))
+    for (const action of actions) {
+      const owner = action.initiative ?? action.slug
+      if (owner && !first.has(owner)) first.set(owner, action)
+    }
+  return first
+}
+
+/**
+ * The next action, from the runs of one repository. `hasSuccess` says whether a run's approved
+ * document has a Success section, which only the store can tell.
+ */
+export function nextAction(
+  runs: readonly RunState[],
+  hasSuccess: (run: RunState) => boolean,
+  current: ClientSession | null = null,
+  invoke: SkillInvoker = defaultSkillInvoker,
+  conflicting: (run: RunState) => boolean = () => false,
+  change = 'pull request',
+): Next {
+  const levels = actionLevels(runs, hasSuccess, current, invoke, conflicting, change)
   const ready = levels.at(-1)?.actions ?? []
   const elsewhere = levels.flatMap((level) => level.actions.filter((action) => action.otherSession))
   for (const level of levels) {

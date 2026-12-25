@@ -1,0 +1,158 @@
+// All the work of every project in one object (#600). A page or an app shows its sentences as they
+// are, so every rule about what they say stays in wl.
+import {
+  array,
+  boolean,
+  literal,
+  nullable,
+  number,
+  object,
+  oneOf,
+  optional,
+  string,
+} from './schema.js'
+import { strings } from './shared.js'
+
+/** What the person is asked, or can do now, with commands that can be copied as they are. */
+const viewAsk = object({
+  question: string,
+  why: optional(string),
+  /** What to do, as the terminal says it. It can name more than the commands. */
+  next: string,
+  commands: strings,
+})
+export const viewPhase = object({
+  name: oneOf('Discover', 'Define', 'Build', 'Release', 'Learn'),
+  state: oneOf('done', 'current', 'stopped', 'not needed', 'not yet', 'not seen'),
+  text: string,
+})
+const viewCriterion = object({
+  text: string,
+  state: oneOf('met', 'not met', 'not proven', 'for the person'),
+  /** What proved it, or how it will be proven. */
+  proof: string,
+})
+const viewReview = object({
+  of: oneOf('plan', 'build'),
+  passed: optional(boolean),
+  angles: array(
+    object({
+      angle: string,
+      /** Null when it had nothing to look at. */
+      score: nullable(number),
+      minimum: optional(number),
+      /** Reviews of before the minimum do not say it. */
+      by: optional(string),
+    }),
+  ),
+})
+export const viewCost = object({
+  /** Not ready: reading it takes long, and the next look goes on where this one ended. */
+  state: oneOf('known', 'partly known', 'unknown', 'not ready'),
+  seconds: optional(number),
+  /** Output tokens. */
+  tokens: optional(number),
+  steps: array(object({ step: string, seconds: number, tokens: nullable(number) })),
+  reason: optional(string),
+})
+const viewWork = object({
+  run: string,
+  project: string,
+  slug: string,
+  title: string,
+  kind: oneOf('initiative', 'problem', 'change', 'question'),
+  group: oneOf('waiting', 'stopped', 'working', 'review', 'other'),
+  since: string,
+  /** The line of wl status. */
+  says: string,
+  /** Where the work is, when that line says something else. */
+  state: optional(string),
+  ask: optional(viewAsk),
+  /** The action of wl next for it. */
+  next: optional(object({ text: string, command: string })),
+  phases: array(viewPhase),
+  criteria: array(viewCriterion),
+  review: optional(viewReview),
+  /** What wl log tells of it, the oldest first. */
+  story: array(object({ at: string, text: string })),
+  cost: viewCost,
+  pullRequest: optional(string),
+  /** The initiative it is a part of, by its slug. */
+  partOf: optional(string),
+  /** The work that it goes on from, by its slug. */
+  follows: optional(string),
+  outside: optional(literal(true)),
+  /** The folder of its project is not there. */
+  missing: optional(literal(true)),
+  /** What of its record cannot be read. The rest of the entry leaves that out. */
+  unreadable: optional(strings),
+})
+const viewMetric = object({
+  metric: string,
+  kind: oneOf('adoption', 'guardrail'),
+  before: nullable(number),
+  after: nullable(number),
+  unit: optional(string),
+  target: string,
+  /** Where the line of the target goes. Null when it has no number. */
+  line: nullable(object({ limit: oneOf('at least', 'at most'), value: number })),
+  met: nullable(boolean),
+  evidence: optional(string),
+  /** Why something of it is not known. */
+  note: optional(string),
+})
+const viewResult = object({
+  run: string,
+  project: string,
+  slug: string,
+  title: string,
+  helped: oneOf('yes', 'no', 'not known yet'),
+  /** The days after the release that the numbers are from. */
+  day: optional(number),
+  next: optional(string),
+  decision: optional(string),
+  metrics: array(viewMetric),
+})
+const viewFactory = object({
+  project: string,
+  running: boolean,
+  /** What it is doing, in the lines of wl status. */
+  standing: strings,
+  /** What it did since `since`, the oldest first. */
+  since: string,
+  did: array(object({ at: string, slug: string, text: string })),
+  stopped: array(object({ slug: string, text: string, next: string })),
+  /** What is used today of what the policy allows. */
+  limits: array(
+    object({
+      name: oneOf('tasks', 'output tokens', 'seconds'),
+      used: nullable(number),
+      limit: number,
+    }),
+  ),
+  policy: optional(
+    object({
+      active: boolean,
+      expiresAt: string,
+      until: string,
+      points: strings,
+      kinds: strings,
+      warning: optional(string),
+    }),
+  ),
+  /** Why the rest of this project's part is not here. */
+  problem: optional(string),
+})
+export const viewReport = object({
+  readAt: string,
+  /** How many things need the person, in all the projects. */
+  needs: number,
+  projects: array(
+    object({ name: string, path: string, needs: number, missing: optional(literal(true)) }),
+  ),
+  work: array(viewWork),
+  results: array(viewResult),
+  factory: array(viewFactory),
+  /** Records that say nothing that can be shown, not even whose they are. */
+  unreadable: optional(array(object({ run: string, problem: string }))),
+})

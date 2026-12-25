@@ -33,3 +33,17 @@ export const initiativeDecisionDue = (
   // With every slice dropped, nothing was released.
   sliceRuns(run, runs).some(({ run }) => run?.merge) &&
   (run.rollout ? run.rollout.due === 'complete' : hasSuccess(run))
+
+/** Whether nothing but the decision of the person is left, for any kind of released work. */
+export const decisionDue = (
+  run: RunState,
+  runs: readonly RunState[],
+  hasSuccess: (run: RunState) => boolean,
+): boolean =>
+  initiativeDecisionDue(run, runs, hasSuccess) ||
+  // A scope closes with a decision even when nothing else asks for one.
+  ((run.scopeOf
+    ? initiativeComplete(run, runs) && !run.learned
+    : run.phase === 'released' && hasSuccess(run)) &&
+    !run.checkpoints &&
+    (!run.rollout || run.rollout.due === 'complete'))

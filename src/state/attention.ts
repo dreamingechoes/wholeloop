@@ -33,9 +33,23 @@ export interface Attention {
   since: string
   /** What to say instead of the description of its phase. */
   text?: string
+  /** The same in parts, for a stop that the person can do something about. */
+  stop?: {
+    /** The text without what to do next. */
+    says: string
+    /** All of what was asked or went wrong, however long. */
+    message: string
+    next: string
+  }
   /** What its headless turns took. Tokens are null when no client recorded them. */
   spent?: { turns: number; seconds: number; tokens: number | null }
 }
+
+/** Its number can be read, and what to do with the change is then the person's decision. */
+const readingDue = ({ checkpoints, learned, phase }: Shown) =>
+  !learned && !['missing', 'dropped', 'closed'].includes(phase) && checkpoints?.next?.ready
+    ? checkpoints.next.due
+    : undefined
 
 type Shown = Omit<RunState, 'phase'> & { phase: string; replaced?: true; decisionDue?: true }
 const OVER = ['missing', 'done', 'dropped', 'closed', 'released', 'learned']
@@ -85,20 +99,30 @@ const NAMES = { limit: 'a limit', timeout: 'its time limit', client: 'an error o
 function standingOf(run: Shown, events: RunEvent[]): Omit<Attention, 'spent'> {
   const other = { group: 'other', since: run.updatedAt } as const
   if (run.decisionDue) return { ...other, group: 'waiting' }
-  if (run.replaced || OVER.includes(run.phase)) return other
+  if (run.replaced) return other
+  const due = readingDue(run)
+  if (due) return { group: 'waiting', since: due }
+  if (OVER.includes(run.phase)) return other
   const headless = run.headless
-  if (headless?.lock)
+  if (headless?.lock) {
+    const next = unownedLock(headless.lock)
+    const says = 'run with a lock that shows no owner'
     return {
       group: 'stopped',
       since: headless.started,
-      text: `run with a lock that shows no owner: ${unownedLock(headless.lock).replace(/\.$/, '')}`,
+      text: `${says}: ${next.replace(/\.$/, '')}`,
+      stop: { says, message: says, next },
     }
-  if (headless?.interrupted)
+  }
+  if (headless?.interrupted) {
+    const text = interruptionLine(headless.interrupted, run.slug)
     return {
       group: 'stopped',
       since: headless.interrupted.at,
-      text: interruptionLine(headless.interrupted, run.slug),
+      text,
+      stop: { says: text, message: text, next: `wl run ${run.slug}` },
     }
+  }
   const state = headless || run.factoryStop ? standing(run as RunState, events) : null
   if (state?.running) {
     const turn = headless?.current
@@ -145,16 +169,20 @@ function standingOf(run: Shown, events: RunEvent[]): Omit<Attention, 'spent'> {
         group: 'waiting',
         since,
         text: [...stop.message.split('\n'), `Next: ${next}`].join('\n    '),
+        stop: { says: oneLine(stop.message).line, message: stop.message, next },
       }
-    const asked = askedLine(stopText(run as RunState, stop))
+    const message = stopText(run as RunState, stop)
+    const asked = askedLine(message)
     const why =
       stop.reason === 'person' || stop.reason === 'refused' || stop.reason === 'endpoint'
         ? ''
         : `stopped by ${NAMES[stop.reason]}: `
+    const says = `${why}${asked.line}`
     return {
       group: stop.reason === 'person' ? 'waiting' : 'stopped',
       since,
-      text: `${why}${asked.line}${asked.cut ? ` In full: wl log ${run.slug}.` : ''} Next: ${next}`,
+      stop: { says, message, next },
+      text: `${says}${asked.cut ? ` In full: wl log ${run.slug}.` : ''} Next: ${next}`,
     }
   }
   if (run.phase === 'blocked') return { ...other, group: 'stopped' }
