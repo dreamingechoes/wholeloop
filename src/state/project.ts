@@ -6,6 +6,7 @@ import type { recordedBoard } from '../contracts/board.js'
 import type { cardMove } from '../contracts/factory.js'
 import type { headlessState, headlessStop } from '../contracts/headless.js'
 import type { maintenanceRun } from '../contracts/maintenance.js'
+import type { Outside } from '../contracts/outcome.js'
 import type {
   agreedCriteria,
   policyRecord,
@@ -150,6 +151,8 @@ export interface RunState {
     /** Absent for a brief finished before it was counted. */
     found?: Value<typeof briefCount>
   }
+  /** A change that wl did not build, followed from its release (#591). */
+  outside?: Outside
   /** The person ended it with what it has. Going on with it opens it again (#590). */
   ended?: { at: string; note?: string }
   /** A plan's budget and what it last measured as spent (#266). */
@@ -341,12 +344,14 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     first?.type !== 'plan.started' &&
     first?.type !== 'scope.started' &&
     first?.type !== 'frame.started' &&
-    first?.type !== 'discover.started'
+    first?.type !== 'discover.started' &&
+    first?.type !== 'outcome.started'
   )
     return null
   const plan = first.type === 'plan.started' ? first : null
   const question = first.type === 'discover.started' ? first : null
   const scope = first.type === 'scope.started' ? first : null
+  const outcome = first.type === 'outcome.started' ? first : null
   const state: RunState = {
     id: first.run,
     repo: first.repo,
@@ -364,7 +369,15 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     after: plan?.after ?? null,
     ...(plan?.repairs ? { repairs: plan.repairs } : {}),
     lesson: plan?.lesson ?? null,
-    kind: plan ? (plan.kind ?? 'change') : scope ? 'initiative' : question ? 'question' : 'problem',
+    kind: plan
+      ? (plan.kind ?? 'change')
+      : scope
+        ? 'initiative'
+        : question
+          ? 'question'
+          : outcome
+            ? 'change'
+            : 'problem',
     ...(scope ? { scopeOf: scope.initiative } : {}),
     ...(question
       ? {
@@ -381,7 +394,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     slices: null,
     partOf: plan?.partOf ?? null,
     ...('from' in first && first.from ? { from: first.from } : {}),
-    phase: plan || scope ? 'planning' : question ? 'researching' : 'framing',
+    phase: plan || scope ? 'planning' : question ? 'researching' : outcome ? 'released' : 'framing',
     specHash: null,
     branch: null,
     worktree: null,
@@ -403,8 +416,21 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     buildCommits: [],
     committedTree: null,
     why: null,
-    pr: null,
-    merge: null,
+    pr:
+      outcome?.change?.url && outcome.number
+        ? { url: outcome.change.url, number: outcome.number }
+        : null,
+    merge: outcome?.change ? { commit: outcome.change.commit, at: outcome.change.at } : null,
+    ...(outcome
+      ? {
+          outside: {
+            ...(outcome.purpose ? { purpose: outcome.purpose } : {}),
+            ...(outcome.change ? { change: outcome.change } : {}),
+            ...(outcome.since ? { since: outcome.since } : {}),
+            ...(outcome.rollout ? { rollout: outcome.rollout } : {}),
+          },
+        }
+      : {}),
     learned: null,
     lastSession: null,
     updatedAt: first.at,
@@ -671,6 +697,18 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       case 'decision.case-ended':
         state.cases = withCase(state.cases, event)
         break
+      case 'outcome.updated':
+        if (state.outside)
+          state.outside = {
+            ...state.outside,
+            purpose: event.purpose,
+            ...(event.rollout ? { rollout: event.rollout } : {}),
+          }
+        break
+      case 'outcome.written':
+        heardFrom(state, event.heard)
+        if (state.outside) state.outside = { ...state.outside, hash: event.hash }
+        break
       case 'run.done':
         state.ended = { at: event.at, ...(event.note ? { note: event.note } : {}) }
         break
@@ -873,7 +911,9 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       case 'run.dropped':
         // A build already in flight can finish a command after the drop. The drop is final;
         // the events stay in the log, but they cannot put that run back in progress (#177).
-        if (!state.merge) return { ...state, phase: 'dropped', dropReason: event.reason }
+        // Following a change that wl did not build can stop, and the change stays where it is.
+        if (!state.merge || state.outside)
+          return { ...state, phase: 'dropped', dropReason: event.reason }
         break
       case 'rehearse.refused':
         state.unrehearsed = event.reason

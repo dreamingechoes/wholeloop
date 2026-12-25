@@ -4775,6 +4775,44 @@
             "required": ["tried", "missing"],
             "additionalProperties": false
           },
+          "outside": {
+            "type": "object",
+            "properties": {
+              "purpose": {
+                "type": "string"
+              },
+              "change": {
+                "type": "object",
+                "properties": {
+                  "commit": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": ["commit", "at", "title"],
+                "additionalProperties": false
+              },
+              "since": {
+                "type": "string"
+              },
+              "rollout": {
+                "const": true
+              },
+              "hash": {
+                "type": "string"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
           "ended": {
             "type": "object",
             "properties": {

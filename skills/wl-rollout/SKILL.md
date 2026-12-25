@@ -1,15 +1,16 @@
 ---
 name: wl-rollout
-description: Guide a person through an approved wholeloop rollout, prepare exposure changes and message drafts, and record the read-back evidence. Use when the person invokes wl-rollout.
+description: Guide a person through the rollout of a change, planned with wholeloop or not, prepare exposure changes and message drafts, and record the read-back evidence. Use when the person invokes wl-rollout with a slug, a pull request or a commit.
 ---
 
 # Guide an approved rollout
 
 The person decides what to expose and carries out every flag change and message.
 `wl` reads exposure and guardrails, prepares the action and records the result.
+For a pull request, a commit or a change that `wl` does not know, first read `references/elsewhere.md`.
 
 Run `wl` and the commands it prints as shown: one plain command, no pipes, `cd` or `&&`.
-Do not edit files.
+Edit no file except `outcome.md`.
 When a command is refused, ask the person for the exact command, explain why, and wait without
 designing around it or using a local binary, `npx`, `npm exec`, a package script, an interpreter,
 a code-execution tool, a check script, a subagent, a web API or another `wl` call to do the same work.

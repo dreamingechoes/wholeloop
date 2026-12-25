@@ -100,7 +100,7 @@ function entryOf({ steps }: Rollout, index: number): string | undefined {
 export function boardOf(scope: MetricScope) {
   const { store, run } = scope
   // Each scope of an initiative has its own, and the whole has none.
-  if (run.scopes || (!run.specHash && !run.scopeOf)) return null
+  if (run.scopes || (!run.specHash && !run.scopeOf && !run.outside?.hash)) return null
   const { days, plan, text } = checkpointPlan(store, run)
   if (!plan.metrics.length) return null
   const spec = parseSpec(text)

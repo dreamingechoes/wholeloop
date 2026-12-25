@@ -44,7 +44,9 @@ export function impactTable(rows: ImpactRow[]): string {
       ({ metric, kind, baseline, value, unit, state, change, target, met, evidence, channel }) => [
         metric,
         kind,
-        baseline ? `${amountText(baseline)} (${baseline.provenance})` : 'unavailable',
+        baseline
+          ? `${baseline.value === null ? 'no baseline' : amountText(baseline)} (${baseline.provenance})`
+          : 'no baseline',
         state === 'value' ? amountText({ value, unit }) : state,
         change === null ? '—' : `${Number(change.toPrecision(4))}%`,
         target || '—',
@@ -55,6 +57,21 @@ export function impactTable(rows: ImpactRow[]): string {
   )
 }
 
+/** The metrics with a reading and nothing before it, so nobody takes a decision for a comparison. */
+export const notCompared = (rows: readonly ImpactRow[]) =>
+  rows
+    .filter(({ state, baseline }) => state === 'value' && baseline?.value == null)
+    .map(({ metric }) => metric)
+
+export const notComparedLines = (rows: readonly ImpactRow[]) => {
+  const names = notCompared(rows)
+  return names.length
+    ? [
+        `Not compared with anything before the change, because there is no baseline: ${names.join(', ')}.`,
+      ]
+    : []
+}
+
 export function checkpointLines(checkpoint: Checkpoint): string[] {
   return [
     `D+${checkpoint.day} · due ${checkpoint.due.slice(0, 10)}`,
@@ -63,6 +80,7 @@ export function checkpointLines(checkpoint: Checkpoint): string[] {
       const reason = uncompared(row)
       return reason ? [`${row.metric}: ${reason}`] : []
     }),
+    ...(checkpoint.decision ? notComparedLines(checkpoint.impact) : []),
     ...(checkpoint.decision
       ? [`Recorded: ${checkpoint.decision}.${checkpoint.note ? ` Reason: ${checkpoint.note}` : ''}`]
       : []),

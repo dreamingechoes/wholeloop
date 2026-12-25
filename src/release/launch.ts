@@ -6,6 +6,7 @@ import { CliError, EXIT } from '../cli/errors.js'
 import type { releaseLaunch } from '../contracts/rollout.js'
 import type { Value } from '../contracts/schema.js'
 import { criterionLines, parseSuccessCriterion } from '../plan/criteria.js'
+import { planFile } from '../plan/document.js'
 import { ownerOf } from '../plan/initiative.js'
 import { readPrdFields } from '../plan/prd-fields.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
@@ -23,7 +24,7 @@ type PlanScope = { root: string; store: string; run: RunState }
 const file = ({ root, run }: PlanScope) => join(workFolder(root, run.slug), 'launch.md')
 
 export function releasePlan({ root, store, run }: PlanScope) {
-  const name = run.kind === 'initiative' ? 'initiative.md' : 'spec.md'
+  const name = planFile(run)
   const spec = parseSpec(readRunFile(store, run.id, name) ?? '')
   const mine = readPrdFields(spec.sections)
   const runs = run.partOf ? listRuns(store, { repo: root }) : []

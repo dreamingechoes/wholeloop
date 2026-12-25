@@ -284,6 +284,20 @@ export function nextAction(
         ),
     },
     {
+      label: 'not measured yet',
+      actions: sorted
+        .filter(({ outside, phase }) => outside?.purpose && !outside.hash && phase === 'released')
+        .map((run) =>
+          forRun(run, current, {
+            kind: 'learn',
+            slug: run.slug,
+            text: `${run.slug} has no agreed checks yet: write its outcome with the person.`,
+            ...invoke(run.outside?.rollout ? 'wl-rollout' : 'wl-learn', run.slug),
+            ready: false,
+          }),
+        ),
+    },
+    {
       label: 'ready to learn',
       actions: sorted
         .filter(

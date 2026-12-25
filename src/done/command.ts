@@ -44,6 +44,11 @@ function ending(run: RunState, runs: readonly RunState[]): string {
       )
     return 'its decision to go ahead'
   }
+  if (run.outside)
+    throw refuse(
+      `${slug} follows a change until the person decides about it.`,
+      `wl learn ${slug} shows where it is. To stop following it, use ${drop}.`,
+    )
   if (run.scopeOf || run.partOf)
     throw refuse(
       `${slug} is part of ${(run.scopeOf ?? run.partOf)?.slug}, which waits for it.`,
@@ -89,6 +94,7 @@ export const doneCommand: Command = {
     const { root, store, run } = loadRun(io, positionals[0], USAGE, {
       allowProblem: true,
       allowQuestion: true,
+      allowOutside: true,
     })
     const result = ending(run, listRuns(store, { repo: root }))
     // Ending it twice says the same thing once.

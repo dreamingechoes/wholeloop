@@ -19,6 +19,8 @@ import {
   type SkillHandoff,
 } from '../integrations/repository-skill.js'
 import { readMetrics } from '../metrics/read.js'
+import { readOutcome } from '../outcome/document.js'
+import { startOutcome, startUsage } from '../outcome/start.js'
 import { initiativeComplete, missingSlices, ownerOf } from '../plan/initiative.js'
 import { baselineProblem, readPrdFields } from '../plan/prd-fields.js'
 import { errorsForDecision } from '../product-errors/command.js'
@@ -180,8 +182,9 @@ function messagesFor(
 
 export const rolloutCommand: Command = {
   summary: 'Read flag exposure and prepare the next rollout step',
-  usage: [USAGE],
+  usage: [USAGE, startUsage('rollout')],
   async run(args, io) {
+    if (args[0] === 'start') return startOutcome('rollout', args.slice(1), io)
     const {
       values,
       positionals: [slug, ...extra],
@@ -218,16 +221,21 @@ export const rolloutCommand: Command = {
         'Choose one rollout action, give its note when needed, and use exposure between 0 and 100.',
         USAGE,
       )
-    const context = loadRun(io, slug, USAGE)
+    const loaded = loadRun(io, slug, USAGE, { allowOutside: true })
+    const context = { ...loaded, run: readOutcome(loaded, io.env) }
     const { root, store, run } = context
     requireOneRelease(run, 'wl rollout')
     const plan = releasePlan(context)
     const rollout = plan.rollout
     if (!rollout)
       throw new CliError(
-        'The approved plan has no rollout.',
+        run.outside
+          ? `The outcome of ${run.slug} has no rollout.`
+          : 'The approved plan has no rollout.',
         EXIT.refused,
-        'read the rollout section of the approved plan.',
+        run.outside
+          ? `wl rollout start ${run.slug} adds its flag and its steps.`
+          : 'read the rollout section of the approved plan.',
       )
     if (plan.inherited && run.partOf)
       throw new CliError(
@@ -236,7 +244,7 @@ export const rolloutCommand: Command = {
         `run wl rollout ${plan.owner}.`,
       )
     const runs = run.kind === 'initiative' ? listRuns(store, { repo: root }) : []
-    if (!run.merge && !initiativeComplete(run, runs))
+    if (!run.merge && !run.outside && !initiativeComplete(run, runs))
       throw new CliError(
         run.scopeOf
           ? `The rollout starts after every slice of ${run.slug} merges. ${missingSlices(run, runs)}`

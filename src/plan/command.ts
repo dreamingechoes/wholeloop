@@ -95,6 +95,7 @@ import {
   writingMedian,
 } from './budget.js'
 import { difficultyText } from './difficulty.js'
+import { planFile } from './document.js'
 import {
   initiativeComplete,
   type SliceOf,
@@ -540,7 +541,7 @@ function keptChecks(store: string, root: string, runs: readonly RunState[]) {
       .filter((entry) => entry.isFile())
       .map((entry) => entry.name)
   }
-  const specification = (run: RunState) => readRunFile(store, run.id, 'spec.md') ?? ''
+  const specification = (run: RunState) => readRunFile(store, run.id, planFile(run)) ?? ''
   const merges = new Map<string, string[] | null>()
   const changed = (run: RunState) => {
     const commit = run.merge?.commit

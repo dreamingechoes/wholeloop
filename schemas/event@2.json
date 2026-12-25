@@ -6403,6 +6403,160 @@
           "additionalProperties": false
         },
         "type": {
+          "const": "outcome.started"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "purpose": {
+          "type": "string"
+        },
+        "change": {
+          "type": "object",
+          "properties": {
+            "commit": {
+              "type": "string"
+            },
+            "at": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "required": ["commit", "at", "title"],
+          "additionalProperties": false
+        },
+        "number": {
+          "type": "number"
+        },
+        "since": {
+          "type": "string"
+        },
+        "rollout": {
+          "const": true
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "slug"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "outcome.updated"
+        },
+        "purpose": {
+          "type": "string"
+        },
+        "rollout": {
+          "const": true
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "purpose"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "outcome.written"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "heard": {
+          "enum": ["yes", "unknown", "no session"]
+        },
+        "replyAt": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "hash", "heard"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
           "const": "run.done"
         },
         "note": {

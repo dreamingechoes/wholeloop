@@ -59,7 +59,10 @@ export const cleanCommand: Command = {
       )
     if (positionals.length !== 1 || values['old-folders'])
       throw usageError('Name one run to clean.', USAGE)
-    const { root, store, run } = loadRun(io, positionals[0], USAGE, { allowDropped: true })
+    const { root, store, run } = loadRun(io, positionals[0], USAGE, {
+      allowDropped: true,
+      allowOutside: true,
+    })
     const { slug } = run
     const preparation = run.preparing
     const artifacts = { ...run, ...preparation }

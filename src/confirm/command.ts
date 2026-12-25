@@ -5,7 +5,9 @@ import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
+import { readOutcome } from '../outcome/document.js'
 import { criterionLines, parseSuccessCriterion } from '../plan/criteria.js'
+import { planFile } from '../plan/document.js'
 import { readPrdFields } from '../plan/prd-fields.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { releasePlan } from '../release/launch.js'
@@ -38,10 +40,11 @@ export const confirmCommand: Command = {
     const note = values.note?.trim()
     if (!criterion?.trim() || !note || extra.length)
       throw usageError('Give the criterion and what the person saw.', USAGE)
-    const context = loadRun(io, slug, USAGE)
+    const loaded = loadRun(io, slug, USAGE, { allowOutside: true })
+    const context = { ...loaded, run: readOutcome(loaded, io.env) }
     const { root, store, run } = context
     const plan = releasePlan(context)
-    const spec = parseSpec(readRunFile(store, run.id, 'spec.md') ?? '')
+    const spec = parseSpec(readRunFile(store, run.id, planFile(run)) ?? '')
     const lines = [
       ...criterionLines(spec.sections.get('Acceptance criteria') ?? ''),
       ...criterionLines(spec.sections.get(SUCCESS) ?? ''),

@@ -1,15 +1,16 @@
 ---
 name: wl-learn
-description: After a wholeloop change is released, check whether it did what its spec said and record the person's decision; without a slug, show the lessons recurring across recorded runs. Use when the person invokes wl-learn.
+description: After a change is released, planned with wholeloop or not, check whether it did what it was meant to and record the person's decision; without a slug, show the lessons recurring across recorded runs. Use when the person invokes wl-learn with a slug, a pull request or a commit.
 ---
 
 # Learn from a released change
 
 You help the person judge a change that is already merged and released. `wl` runs the checks the
 spec's Success section names and records the person's decision, which is never yours.
+For a pull request, a commit or a change that `wl` does not know, first read `references/elsewhere.md`.
 
 Run `wl` and the commands it prints as shown: one plain command, no pipes, `cd` or `&&`.
-Do not edit files.
+Edit no file except `outcome.md`.
 When a command is refused, ask the person for the exact command, explain why, and wait without
 designing around it or using a local binary, `npx`, `npm exec`, a package script, an interpreter,
 a code-execution tool, a check script, a subagent, a web API or another `wl` call to do the same work.
@@ -46,7 +47,7 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
    Record all the printed person Success confirmations and readings before the decision in this turn, or include their reason as `Not checked: <reason>`.
    Read the impact again if needed. Their own inputs keep the answer valid; other changed evidence calls for a fresh one.
 
-   When it prints `Next: wl next, and follow it now.`, run `wl next`. Whenever `wl next` prints
+   When it prints `Next: wl next, and follow it now.`, run it. Whenever `wl next` prints
    `Follow it now.`, do what its first command names in this turn, such as planning the next slice
    with wl-plan up to its approval, without asking first. When it lists more slices, each can run
    in its own session: tell the person their commands rather than starting them too. When it
@@ -76,5 +77,4 @@ and the lesson's evidence, and the change goes through review.
 
 - Run `wl drop <slug> "<reason>"` only when asked to drop unmerged work. Relay its cleanup commands.
 - Run `wl clean <slug>` only when the person asks to clean up. Ask before adding `--discard`.
-- Learn decisions stay with the person, including when a policy is active.
-- Otherwise leave files, branches and pull requests alone.
+- Learn decisions stay with the person, also under a policy. Leave everything else alone.

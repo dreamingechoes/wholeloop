@@ -34,7 +34,7 @@ export const rulesCommand: Command = {
     const step = values.step as RuleStep | undefined
     if ((step && !STEPS.includes(step)) || (values.for && !step))
       throw usageError('Choose a step when naming a run.', USAGE)
-    const scope = values.for ? loadRun(io, values.for, USAGE) : null
+    const scope = values.for ? loadRun(io, values.for, USAGE, { allowOutside: true }) : null
     const root = scope?.work ?? requireCheckout(io.cwd)
     const description = scope
       ? (readRunFile(

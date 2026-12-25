@@ -18,6 +18,9 @@ import { skillInvoker } from '../cli/skill.js'
 import { personCheckLines } from '../confirm/evidence.js'
 import { hostFor } from '../hosts/index.js'
 import { metricLines, metricOutput, readMetrics } from '../metrics/read.js'
+import { readOutcome } from '../outcome/document.js'
+import { startOutcome, startUsage } from '../outcome/start.js'
+import { planFile } from '../plan/document.js'
 import {
   initiativeComplete,
   lastRolloutSlice,
@@ -45,9 +48,9 @@ import { followNext } from '../state/next.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRun, readRunFile } from '../state/store.js'
 import { learnCheckpoint } from './checkpoint-command.js'
-import { activeWindow, checkpointPlan, checkpointProgress } from './checkpoints.js'
+import { activeWindow, checkpointPlan, checkpointProgress, pastWindow } from './checkpoints.js'
 import { planAfter, prepareFlagRemoval, rolloutReachedFull } from './follow-up.js'
-import { type CheckpointDecision, impactRows } from './impact.js'
+import { type CheckpointDecision, impactRows, notCompared, notComparedLines } from './impact.js'
 import { pendingSuccessChecks, requireSuccessChecks, successCheckLines } from './person-checks.js'
 import { rehearseSuccess } from './rehearse.js'
 import { openScopesLine } from './scope-standing.js'
@@ -66,8 +69,17 @@ const TIMEOUT_MS = 10 * 60 * 1000
 
 export const learnCommand: Command = {
   summary: 'Check whether a released change succeeded, and record the decision',
-  usage: [USAGE, AGAINST_USAGE, REHEARSAL_USAGE, METRIC_USAGE, BOARD_USAGE, ERRORS_USAGE],
+  usage: [
+    USAGE,
+    startUsage('learn'),
+    AGAINST_USAGE,
+    REHEARSAL_USAGE,
+    METRIC_USAGE,
+    BOARD_USAGE,
+    ERRORS_USAGE,
+  ],
   async run(args, io) {
+    if (args[0] === 'start') return startOutcome('learn', args.slice(1), io)
     const { values, positionals } = parse(
       args,
       {
@@ -155,14 +167,15 @@ export const learnCommand: Command = {
     }
     if (decision !== undefined && !(DECISIONS as readonly string[]).includes(decision))
       throw usageError(`The decision must be one of ${DECISIONS.join(', ')}.`, USAGE)
-    const context = loadRun(io, positionals[0], USAGE)
+    const loaded = loadRun(io, positionals[0], USAGE, { allowOutside: true })
+    const context = { ...loaded, run: readOutcome(loaded, io.env) }
     const { root, store, run } = context
     requireOneRelease(run, 'wl learn')
     const released =
       run.phase === 'released' ||
       run.phase === 'learned' ||
       (run.kind === 'initiative' && initiativeComplete(run, listRuns(store, { repo: root })))
-    if (values.baseline && (released || run.merge))
+    if (values.baseline && (released || run.merge) && !run.outside)
       throw new CliError(
         'A baseline is read before the change merges.',
         EXIT.refused,
@@ -183,8 +196,10 @@ export const learnCommand: Command = {
           : `wl pr ${run.slug}`,
       )
     if (metricOnly) {
-      const window = values.baseline
-        ? {}
+      const window: ReturnType<typeof pastWindow> & { period?: string } = values.baseline
+        ? run.outside
+          ? pastWindow(store, run)
+          : {}
         : activeWindow(store, run, listRuns(store, { repo: root }))
       const metrics = await readMetrics(context, {
         ...window,
@@ -219,8 +234,7 @@ export const learnCommand: Command = {
         EXIT.refused,
         `run wl learn ${run.slug} to finish this slice.`,
       )
-    const spec =
-      readRunFile(store, run.id, run.kind === 'initiative' ? 'initiative.md' : 'spec.md') ?? ''
+    const spec = readRunFile(store, run.id, planFile(run)) ?? ''
     if (against) {
       const all = listRuns(store, { repo: root })
       const progress = checkpointProgress(store, run, all)
@@ -382,6 +396,7 @@ export const learnCommand: Command = {
         ...metricOutput(metrics),
         ...(heard ? { heard } : {}),
         ...(replaces ? { replaces } : {}),
+        ...(decision && notCompared(impact).length ? { notCompared: notCompared(impact) } : {}),
         ...(followUp ? { followUp } : {}),
         ...(follow ? { follow } : {}),
         ...(run.confirmations ? { confirmations: run.confirmations } : {}),
@@ -424,7 +439,9 @@ export const learnCommand: Command = {
         : []),
       ...(success.length
         ? formatCriteria(success).map((line) => line.replace(/^Criteria:$/, 'Success:'))
-        : ['The spec says nothing about how to tell whether the change succeeded.']),
+        : [
+            `The ${run.outside ? 'outcome' : 'spec'} says nothing about how to tell whether the change succeeded.`,
+          ]),
       ...successCheckLines(pendingChecks),
       decision
         ? // The note is the person's own words, so it is quoted as given rather than spliced into a sentence.
@@ -433,6 +450,7 @@ export const learnCommand: Command = {
             ...(replaces
               ? [`Replaces ${replaces.decision}${replaces.note ? `: ${replaces.note}` : '.'}`]
               : []),
+            ...notComparedLines(impact),
             ...(heard === 'unknown' ? [UNHEARD_LINE] : []),
             ...(followUp
               ? [

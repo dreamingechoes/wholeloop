@@ -121,11 +121,8 @@ export const STILL_OPEN = 'Open questions must be resolved and emptied before ap
 export const isEmpty = (text: string | undefined) =>
   !text?.trim() || /^(none|n\/a|-)\.?$/i.test(text.trim())
 
-/**
- * Every reason the spec cannot be approved yet; empty when it can. `hasChecks` says whether wl
- * has any check to run in the repository, which the spec alone cannot tell.
- */
-export function approvalProblems(spec: Spec, hasChecks = true): string[] {
+/** What keeps the measurement, the rollout and the launch of a document from being read. */
+function optionalProblems(spec: Spec): string[] {
   const problems: string[] = []
   const optionalPrd = new Map<string, string>()
   for (const name of [MEASUREMENT, ROLLOUT, LAUNCH]) {
@@ -137,6 +134,54 @@ export function approvalProblems(spec: Spec, hasChecks = true): string[] {
     else optionalPrd.set(name, text)
   }
   problems.push(...readPrdFields(optionalPrd).problems)
+  return problems
+}
+
+function successProblems(spec: Spec): string[] {
+  const problems: string[] = []
+  // Success is checked after release by wl learn, so its lines take the same forms (#90).
+  const success = spec.sections.get(SUCCESS)
+  if (success !== undefined && !isEmpty(success)) {
+    const lines = criterionLines(success)
+    const line = placeholderLine(success)
+    if (line) problems.push(placeholderProblem(SUCCESS, line))
+    // Prose under Success was refused with only the bare form, and the agent guessed at it (#109).
+    if (!lines.length)
+      problems.push(
+        'Success must be a checklist, one line per check, such as: - [ ] The new page answers — checked by command "curl -fsSL https://example.com/new-page".',
+      )
+    lines.forEach((line, index) => {
+      const criterion = parseSuccessCriterion(line)
+      if (!criterion && !isPlaceholder(line))
+        problems.push(
+          `Success check ${index + 1} does not end with a recognised check. End it with ${CHECKED_BY_FORMS}, or — checked by metric "<name>" <target>.`,
+        )
+      if (criterion && HIDDEN_CHECK.test(criterion.text))
+        problems.push(hiddenCheck(`Success check ${index + 1}`))
+      // Success is read after release from the production origin; no app runs then.
+      if (criterion?.checks.some((check) => check.kind === 'app'))
+        problems.push(
+          `Success check ${index + 1} is checked by app command, which runs only during the build. Check Success against the production origin with — checked by command "<command>".`,
+        )
+    })
+  }
+  return problems
+}
+
+/** What a document needs before anyone can measure with it, whoever built the change (#591). */
+export const measuredProblems = (spec: Spec) => [
+  ...(spec.title && !isPlaceholder(spec.title) ? [] : ['It needs a title (# Title).']),
+  ...optionalProblems(spec),
+  ...successProblems(spec),
+]
+
+/**
+ * Every reason the spec cannot be approved yet; empty when it can. `hasChecks` says whether wl
+ * has any check to run in the repository, which the spec alone cannot tell.
+ */
+export function approvalProblems(spec: Spec, hasChecks = true): string[] {
+  const problems: string[] = []
+  problems.push(...optionalProblems(spec))
   if (!spec.title) problems.push('The spec needs a title (# Title).')
   else if (isPlaceholder(spec.title)) problems.push(placeholderProblem('Title', `# ${spec.title}`))
   for (const name of REQUIRED_SECTIONS) {
@@ -172,32 +217,7 @@ export function approvalProblems(spec: Spec, hasChecks = true): string[] {
     problems.push(
       'Every criterion is checked by the person. Check at least one with a test or a command, such as — checked by command "npm test".',
     )
-  // Success is checked after release by wl learn, so its lines take the same forms (#90).
-  const success = spec.sections.get(SUCCESS)
-  if (success !== undefined && !isEmpty(success)) {
-    const lines = criterionLines(success)
-    const line = placeholderLine(success)
-    if (line) problems.push(placeholderProblem(SUCCESS, line))
-    // Prose under Success was refused with only the bare form, and the agent guessed at it (#109).
-    if (!lines.length)
-      problems.push(
-        'Success must be a checklist, one line per check, such as: - [ ] The new page answers — checked by command "curl -fsSL https://example.com/new-page".',
-      )
-    lines.forEach((line, index) => {
-      const criterion = parseSuccessCriterion(line)
-      if (!criterion && !isPlaceholder(line))
-        problems.push(
-          `Success check ${index + 1} does not end with a recognised check. End it with ${CHECKED_BY_FORMS}, or — checked by metric "<name>" <target>.`,
-        )
-      if (criterion && HIDDEN_CHECK.test(criterion.text))
-        problems.push(hiddenCheck(`Success check ${index + 1}`))
-      // Success is read after release from the production origin; no app runs then.
-      if (criterion?.checks.some((check) => check.kind === 'app'))
-        problems.push(
-          `Success check ${index + 1} is checked by app command, which runs only during the build. Check Success against the production origin with — checked by command "<command>".`,
-        )
-    })
-  }
+  problems.push(...successProblems(spec))
   if (!hasChecks)
     problems.push(
       'wl has no check to run in this repository. Ask the person which command proves a change works, then declare it with wl config add-check <name> "<command>".',

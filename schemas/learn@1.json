@@ -769,6 +769,12 @@
         "sliceCompleted": {
           "type": "string"
         },
+        "notCompared": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "confirmed": {
           "type": "array",
           "items": {

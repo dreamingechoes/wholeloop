@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/outcome-start@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/outcome-start@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "outcome": {
+      "type": "string"
+    },
+    "purpose": {
+      "type": "string"
+    },
+    "change": {
+      "type": "object",
+      "properties": {
+        "commit": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": ["commit", "at", "title"],
+      "additionalProperties": false
+    },
+    "since": {
+      "type": "string"
+    },
+    "next": {
+      "type": "string"
+    }
+  },
+  "required": ["schema", "run", "slug", "outcome", "purpose", "next"],
+  "additionalProperties": false
+}

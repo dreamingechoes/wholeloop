@@ -29,7 +29,14 @@ export function loadRun(
     allowDropped = false,
     allowProblem = false,
     allowQuestion = false,
-  }: { allowDropped?: boolean; allowProblem?: boolean; allowQuestion?: boolean } = {},
+    allowOutside = false,
+  }: {
+    allowDropped?: boolean
+    allowProblem?: boolean
+    allowQuestion?: boolean
+    /** For a command that needs nothing of a plan or a build (#591). */
+    allowOutside?: boolean
+  } = {},
 ): RunContext {
   if (!slug) throw usageError('Name the work by its slug.', usage)
   const root = requireRoot(io.cwd)
@@ -38,7 +45,7 @@ export function loadRun(
   if (!run)
     throw noRunNamed(slug, {
       what: 'work *',
-      next: `wl plan start ${slug} "<idea>"`,
+      next: doorOf(usage, slug),
       among: listRuns(store, { repo: root }),
     })
   // A framed problem is decided, then planned; it has nothing to build, release or learn (#242).
@@ -60,8 +67,29 @@ export function loadRun(
         : `finish its brief with wl discover finish ${run.slug}.`,
     )
   if (!allowDropped) requireActiveRun(run)
+  if (!allowOutside) requireBuiltHere(run)
   const worktree = run.worktree ? checkoutPath(root, run.worktree) : null
   return { root, store, run, work: worktree && existsSync(worktree) ? worktree : root }
+}
+
+/** How each command starts on something that it does not know, so none proposes the step of another. */
+function doorOf(usage: string, slug: string): string {
+  const command = /^wl ([a-z]+)/.exec(usage)?.[1] ?? ''
+  if (command === 'learn' || command === 'rollout')
+    return `for a change that is already in production, wl ${command} start ${slug} --change <pull request or commit> "<what it was for>".`
+  if (command === 'release')
+    return 'name the merged pull request by its number or its address, such as wl release 128.'
+  if (['build', 'check', 'pr', 'run'].includes(command)) return `wl plan start ${slug} "<idea>"`
+  return 'check the name with wl status, which shows the work there is.'
+}
+
+export function requireBuiltHere({ slug, outside }: Pick<RunState, 'slug' | 'outside'>): void {
+  if (outside)
+    throw new CliError(
+      `${slug} follows a change that wl did not build, so it has no plan and no build.`,
+      EXIT.refused,
+      `wl learn ${slug} says how it goes. To change it, plan new work.`,
+    )
 }
 
 export function requireActiveRun(run: RunState): void {
@@ -70,7 +98,9 @@ export function requireActiveRun(run: RunState): void {
 }
 
 /** A scope is approved with its initiative, which is the document the person reads. */
-export function requireOwnPlan({ slug, scopeOf }: RunState): void {
+export function requireOwnPlan(run: RunState): void {
+  const { slug, scopeOf } = run
+  requireBuiltHere(run)
   if (scopeOf)
     throw new CliError(
       `${slug} is a scope of ${scopeOf.slug}, and is planned there.`,

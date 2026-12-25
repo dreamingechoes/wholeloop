@@ -13,6 +13,7 @@ import { printJson } from '../cli/output.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { hostFor } from '../hosts/index.js'
 import { preparationLines, repositoryHandoffs } from '../integrations/repository-skill.js'
+import { namesChange, releaseOutside } from '../outcome/release.js'
 import { criterionLines, parseSuccessCriterion } from '../plan/criteria.js'
 import { ownerOf, sliceOf } from '../plan/initiative.js'
 import { parseSpec } from '../plan/spec.js'
@@ -42,7 +43,7 @@ import {
 } from './repository.js'
 import { confirmations } from './review.js'
 
-const USAGE = 'wl release <slug> [--json]'
+const USAGE = 'wl release <slug or pull request> [--json]'
 
 interface PullRequestView {
   state: string
@@ -113,12 +114,23 @@ export function nextLine(
 }
 
 export const releaseCommand: Command = {
-  summary: 'Record that a build was merged, and write its release notes',
+  summary: 'Record a merge, and write the release notes of the change',
   usage: [USAGE],
   async run(args, io) {
     const { values, positionals } = parse(args, { json: { type: 'boolean' } }, USAGE, true)
-    const context = loadRun(io, positionals[0], USAGE)
+    let name = positionals[0]
+    // A pull request says what it is by itself, whoever built it (#591).
+    if (namesChange(name)) {
+      const outcome = releaseOutside(name ?? '', io, Boolean(values.json))
+      if ('code' in outcome) return outcome.code
+      name = outcome.slug
+    }
+    const context = loadRun(io, name, USAGE, { allowOutside: true })
     const { root, store, run, work } = context
+    if (run.outside) {
+      const outcome = releaseOutside(run.slug, io, Boolean(values.json), run)
+      return 'code' in outcome ? outcome.code : EXIT.unexpected
+    }
     const host = hostFor(root, io.env, run.pr?.url)
     if (!run.pr)
       throw new CliError(

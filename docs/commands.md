@@ -207,10 +207,10 @@ wl drop <slug> "<reason>" [--json]
 
 ### wl release
 
-Record that a build was merged, and write its release notes
+Record a merge, and write the release notes of the change
 
 ```text
-wl release <slug> [--json]
+wl release <slug or pull request> [--json]
 ```
 
 ### wl rollout
@@ -219,6 +219,7 @@ Read flag exposure and prepare the next rollout step
 
 ```text
 wl rollout <slug> [--exposure <percent> | --decision widen|hold|rollback|adopt|restore --note "<why>" | --applied [--exposure <percent>] | --sent <audience> --note "<where and when>" | --decline-binding --note "<why>"] [--json]
+wl rollout start <slug> --change <pull request|commit> | --since <date> "<what it was for>" [--json]
 ```
 
 ### wl learn
@@ -227,6 +228,7 @@ Check whether a released change succeeded, and record the decision
 
 ```text
 wl learn <slug> [--no-wait] [--decision continue|keep|iterate|remove] [--note "<why>"] [--json]
+wl learn start <slug> --change <pull request|commit> | --since <date> "<what it was for>" [--json]
 wl learn <slug> --against keep|iterate|remove [--json]
 wl learn <slug> --rehearse [--json]
 wl learn <slug> [--baseline] [--metric <name> --value "<number or no data>" | --redefine <name> --note "<why>"] [--json]
