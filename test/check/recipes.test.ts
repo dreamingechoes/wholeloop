@@ -297,10 +297,15 @@ it('ships recipe declarations with sources and detection only, using environment
     const recipe = JSON.parse(file)
     expect(
       Object.keys(recipe)
-        .filter((key) => key !== 'note' && key !== 'values')
+        .filter((key) => !['note', 'values', 'variables'].includes(key))
         .sort(),
     ).toEqual(['bindings', 'detect'])
     expect(matches(recipeSchema, recipe), name).toBe(true)
+    const sources = JSON.stringify(recipe.bindings)
+    // A key or an address of the person is only said to be missing when the recipe names it (#627).
+    for (const variable of Object.keys(recipe.variables ?? {})) expect(sources).toContain(variable)
+    for (const [variable] of sources.matchAll(/\b(?:POSTHOG|WHOLELOOP_PAGE)_[A-Z_]+/g))
+      expect(Object.keys(recipe.variables ?? {}), name).toContain(variable)
     for (const { source } of Object.values(recipe.bindings) as { source: string }[]) {
       expect(source).not.toMatch(/Bearer\s+(?!["'])[^\s]+|https?:\/\/[^\s/]+@|ph[cp]_[A-Za-z0-9]+/)
       expect(source).not.toMatch(/(?:token|secret|api[_-]?key)\s*[:=]\s*['"][^'"]+/i)

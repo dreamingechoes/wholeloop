@@ -1,4 +1,7 @@
 {
+  "variables": {
+    "WHOLELOOP_PAGE_URL": "the address of the page to weigh"
+  },
   "bindings": {
     "metric.page-weight": {
       "channel": "command",

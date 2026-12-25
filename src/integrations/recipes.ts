@@ -16,12 +16,15 @@ declare const __WL_RECIPES__: Record<string, unknown>
 export type Proposal = Value<typeof recipeProposal>
 export type RecipeSource = Value<typeof recipeSource>
 const RECIPE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+const VARIABLE = /^[A-Z][A-Z0-9_]*$/
 const INDICATOR = /^[a-z0-9_@][a-z0-9_@./+-]*$/i
 
 export type Recipe = {
   note?: string
   /** The name of each value that it asks for, with what it is. */
   values: Record<string, string>
+  /** The variables of the environment that it reads, with what each one is. */
+  variables: Record<string, string>
   bindings: Binding[]
   mcp: string[]
   cli: string[]
@@ -46,6 +49,15 @@ export const valueArgs = ({ values }: Pick<Recipe, 'values'>) =>
     .map(([name, help]) => ` --value ${name}="<${help}>"`)
     .join('')
 
+/** What the environment does not have yet. Only the names leave this function, never a value. */
+export const missingVariables = (
+  { variables }: Pick<Recipe, 'variables'>,
+  env: NodeJS.ProcessEnv,
+) =>
+  Object.entries(variables)
+    .filter(([name]) => !env[name])
+    .map(([name, help]) => ({ name, help: oneLine(help, 200) }))
+
 function indicators(value: unknown): string[] {
   if (value === undefined) return []
   if (
@@ -66,6 +78,9 @@ function parseRecipe(raw: unknown): Recipe {
     [...used].some((name) => !(name in values))
   )
     throw new Error('Declare each value that a source uses, and no other.')
+  const variables = raw.variables ?? {}
+  if (Object.keys(variables).some((name) => !VARIABLE.test(name)))
+    throw new Error('Name each variable as the environment does, such as TRACKER_TOKEN.')
   const { detect } = raw
   const dependencies = detect.dependencies ?? {}
   const cli = indicators(detect.cli)
@@ -77,6 +92,7 @@ function parseRecipe(raw: unknown): Recipe {
   return {
     ...(raw.note ? { note: oneLine(raw.note, 200) } : {}),
     values,
+    variables,
     bindings,
     mcp: indicators(detect.mcp),
     cli,

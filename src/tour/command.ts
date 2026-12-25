@@ -66,10 +66,10 @@ export const tourCommand: Command = {
     requireGit(io.env)
     const started = performance.now()
     // A client that runs this has nobody at its keyboard, whatever its terminal looks like.
-    const { key } = io
+    const { line } = io
     const ask: Ask | null =
-      key && !values.alone && !values.json && isOwnTerminal(io.env)
-        ? (question) => key(`${INDENT}${question} [Enter] `)
+      line && !values.alone && !values.json && isOwnTerminal(io.env)
+        ? async (question) => (await line(`${INDENT}${question} [Enter] `)) === ''
         : null
     const folder = realpathSync(mkdtempSync(join(tmpdir(), 'wl-tour-')))
     const remove = () => rmSync(folder, { recursive: true, force: true, maxRetries: 3 })

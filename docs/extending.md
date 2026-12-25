@@ -425,6 +425,9 @@ within the repository layer. `wl config detect` and `wl doctor` report the sourc
 recipes. Follow the [metrics recipe](#a-metrics-recipe), [client module](#a-client-module) and
 [repository step](#a-step-prepared-by-a-repository-skill) exercises above.
 
+A recipe names under `variables` each variable of the environment that its commands read, and says what
+it is. `wl setup` names the ones that are missing, and never shows or keeps a value.
+
 A recipe can ask for values, such as the name of a milestone. Name each one under `values` with what it
 is, and use it in a source as `{{milestone}}`, outside of any quotes. `wl config apply <recipe> --value
 milestone="Version 2"` gives it to the command as one quoted word.
@@ -744,6 +747,15 @@ export interface SessionEntry {
       "type": "string"
     },
     "values": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": {
+        "type": "string"
+      },
+      "minProperties": 0
+    },
+    "variables": {
       "type": "object",
       "properties": {},
       "required": [],

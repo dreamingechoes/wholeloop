@@ -52,9 +52,9 @@ Then, in the repository where you want to make a change:
 wl setup
 ```
 
-One page says what is ready, what is worth a choice and what is in the way, and ends with the
-command that applies it. Nothing is written until you run that command, which installs the skills
-in your client and keeps your settings outside the repository. `wl setup --try` then proves that a
+It says what is ready and asks only what the repository does not: how much `wl` decides alone, which
+clients and models work here, and where the tasks are. Nothing is written until you accept the summary.
+Then it installs the skills in those clients and keeps your settings outside the repository. `wl setup --try` then proves that a
 build works there. The [getting started guide](docs/getting-started.md) follows it to a pull request.
 
 ## Code hosts

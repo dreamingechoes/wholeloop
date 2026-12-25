@@ -72,6 +72,145 @@
         "type": "string"
       }
     },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "enum": ["work", "client", "tasks", "recipes"]
+          },
+          "ask": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "recommended": {
+                  "type": "boolean"
+                },
+                "needs": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "help": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["name", "help"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["value", "label"],
+              "additionalProperties": false
+            }
+          },
+          "several": {
+            "type": "boolean"
+          },
+          "also": {
+            "type": "string"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": ["name", "label"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["name", "ask", "options"],
+        "additionalProperties": false
+      }
+    },
+    "preview": {
+      "type": "object",
+      "properties": {
+        "settings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              }
+            },
+            "required": ["key", "value", "file"],
+            "additionalProperties": false
+          }
+        },
+        "recipes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "variables": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "recipe": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "help": {
+                "type": "string"
+              }
+            },
+            "required": ["recipe", "name", "help"],
+            "additionalProperties": false
+          }
+        },
+        "policy": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "outside": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["settings", "recipes", "outside"],
+      "additionalProperties": false
+    },
     "applied": {
       "type": "object",
       "properties": {
@@ -90,6 +229,25 @@
           },
           "required": ["id", "dir", "status"],
           "additionalProperties": false
+        },
+        "clients": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "dir": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "dir", "status"],
+            "additionalProperties": false
+          }
         },
         "settings": {
           "type": "array",
@@ -115,6 +273,28 @@
           "items": {
             "type": "string"
           }
+        },
+        "variables": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "recipe": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "help": {
+                "type": "string"
+              }
+            },
+            "required": ["recipe", "name", "help"],
+            "additionalProperties": false
+          }
+        },
+        "policy": {
+          "type": "string"
         },
         "outside": {
           "type": "array",

@@ -14,7 +14,7 @@ import {
   writeTarget,
 } from '../check/config.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
-import type { SetupChoice, SetupReport } from '../contracts/setup.js'
+import type { SetupChoice, SetupQuestion, SetupReport } from '../contracts/setup.js'
 import type { ClientAdapter } from '../install/adapter.js'
 import {
   clientFiles,
@@ -24,18 +24,34 @@ import {
   refusedText,
 } from '../install/client.js'
 import { resolveBindings } from '../integrations/bindings.js'
-import { withRecipe } from '../integrations/command.js'
-import { recipeFor } from '../integrations/recipes.js'
+import { filled, withRecipe } from '../integrations/command.js'
+import { missingVariables, recipeFor } from '../integrations/recipes.js'
 import { repositoryPreferences } from '../rules/inventory.js'
 import { APPROVAL_DEFAULT, USER_CONFIG } from '../rules/order.js'
 import { findOnPath } from '../shared/path-command.js'
 import { storeRoot } from '../state/location.js'
-import { repositoryStatePath } from '../state/store.js'
+import {
+  readSetupAnswers,
+  readUserConfig,
+  repositoryStatePath,
+  type SetupAnswers,
+  writeSetupAnswers,
+} from '../state/store.js'
+import { aloneLines, MINIMUM } from './alone.js'
 import { headlessClient, type Look } from './look.js'
+import { isWork, PART_NAMES, PARTS, type Part, WORK, type Work } from './questions.js'
 
-type Name = SetupChoice['name']
-export type Picks = ReadonlyMap<Name, string>
-const NAMES: readonly Name[] = ['client', 'approvals', 'models', 'links', 'recipes', 'format']
+type Name = SetupChoice['name'] | SetupQuestion['name'] | Part
+export interface Picks {
+  choices: ReadonlyMap<Name, string>
+  /** What a recipe asks for, as in <recipe>.<name>=<text>. */
+  values: ReadonlyMap<string, readonly string[]>
+}
+export const NO_PICKS: Picks = { choices: new Map(), values: new Map() }
+const NAMES: readonly Name[] = [
+  ...(['work', 'client', 'tasks', 'approvals', 'models', 'links', 'recipes', 'format'] as const),
+  ...PART_NAMES,
+]
 type Layer = 'shared' | 'project'
 interface Write {
   key: SettingKey
@@ -44,17 +60,30 @@ interface Write {
 }
 
 export interface Plan {
-  client: ClientAdapter | null
+  /** The clients that still need their skills. */
+  clients: ClientAdapter[]
   settings: Write[]
   recipes: string[]
+  /** What the recipes read and this environment does not have. */
+  variables: { recipe: string; name: string; help: string }[]
   /** The settings with everything above in them, for each layer that changes. */
   configs: Partial<Record<Layer, Config>>
   outside: string[]
+  /** What the person lets wl decide alone, as they read it before giving it. */
+  policy: string[] | null
+  /** What the next repository proposes. */
+  answers: SetupAnswers | null
 }
 
 export function picksFrom(args: string[], usage: string): Picks {
-  const picks = new Map<Name, string>()
+  const choices = new Map<Name, string>()
+  const values = new Map<string, string[]>()
   for (const arg of args) {
+    const [, recipe, entry] = /^([a-z][a-z0-9-]*)\.([a-z][a-z0-9-]*=.*)$/s.exec(arg) ?? []
+    if (recipe && entry) {
+      values.set(recipe, [...(values.get(recipe) ?? []), entry])
+      continue
+    }
     const [, given, value] = /^([a-z]+)=(.*)$/s.exec(arg) ?? []
     const name = NAMES.find((known) => known === given)
     if (!name || !value?.trim())
@@ -62,9 +91,11 @@ export function picksFrom(args: string[], usage: string): Picks {
         `Write each choice as <choice>=<value>, where the choice is ${NAMES.join(', ')}.`,
         usage,
       )
-    picks.set(name, value.trim())
+    choices.set(name, value.trim())
   }
-  return picks
+  if (choices.has('work') && choices.has('approvals'))
+    throw usageError('work already says when wl waits for you: leave approvals out.', usage)
+  return { choices, values }
 }
 
 const items = (value: string) => value.split(/[\s,]+/).filter(Boolean)
@@ -80,12 +111,40 @@ function clientFor(id: string, env: NodeJS.ProcessEnv): ClientAdapter {
   return adapter
 }
 
+/** "<client>:<model>". The name of a model can have a colon too, and the one of a client cannot. */
+function partOf(answer: string): { client: string; model?: string } {
+  const [client = '', ...model] = answer.split(':')
+  return { client: client.trim(), ...(model.length ? { model: model.join(':').trim() } : {}) }
+}
+
+/** A level that keeps a decision for the person also keeps it from a policy, so alone keeps none. */
+const APPROVALS_OF: Record<Work, string> = {
+  each: 'spec-and-result',
+  spec: 'spec',
+  alone: 'none',
+}
+
+const isClientKey = (key: string) => key.endsWith('-client')
+
+/** What the next repository proposes. Another list of clients takes the place of the whole earlier one. */
+function answersOf(given: Picks['choices'], last: SetupAnswers): SetupAnswers | null {
+  const answers: SetupAnswers = {}
+  for (const name of ['work', 'client', 'models', ...PART_NAMES] as const) {
+    const answer = given.get(name)
+    if (answer && answer !== 'none') answers[name] = answer
+  }
+  if (!Object.keys(answers).length) return null
+  if (!answers.client) return { ...last, ...answers }
+  return { ...(last.work ? { work: last.work } : {}), ...answers }
+}
+
 /** What the choices of the page, with the ones given instead, would write. */
 export function planSetup(look: Look, picks: Picks, shared: boolean): Plan {
   const { root, context, config } = look
+  const given = picks.choices
   const { env } = context
   const value = (name: Name) => {
-    const chosen = picks.get(name) ?? look.choices.find((choice) => choice.name === name)?.value
+    const chosen = given.get(name) ?? look.choices.find((choice) => choice.name === name)?.value
     return chosen === 'none' ? undefined : chosen
   }
   const layers = { shared: readSharedConfig(root), project: readProjectConfig(root) }
@@ -97,10 +156,10 @@ export function planSetup(look: Look, picks: Picks, shared: boolean): Plan {
     const result = withSetting(configs[layer] ?? layers[layer], key, chosen)
     if ('problem' in result)
       throw new CliError(result.problem, EXIT.refused, 'read the choices with wl setup.')
-    const given = layers.shared?.[key]
-    if (layer === 'project' && given !== undefined && given !== result.config[key])
+    const agreed = layers.shared?.[key]
+    if (layer === 'project' && agreed !== undefined && agreed !== result.config[key])
       throw new CliError(
-        `${key} is ${given} for everyone who uses this repository, in ${targetName('shared')}.`,
+        `${key} is ${agreed} for everyone who uses this repository, in ${targetName('shared')}.`,
         EXIT.refused,
         'leave that choice out with <choice>=none, or agree the change with the team.',
       )
@@ -114,9 +173,8 @@ export function planSetup(look: Look, picks: Picks, shared: boolean): Plan {
     if (chosen !== String(known ?? standard)) set(key, chosen, own)
   }
 
-  const id = value('client')
-  const adapter = id ? clientFor(id, env) : null
-  const client = adapter && !clientReady(adapter, context) ? adapter : null
+  const chosen = items(value('client') ?? '').map((id) => clientFor(id, env))
+  const [adapter] = chosen
   if (adapter && headlessClient(config, env).client !== adapter.id)
     set('run-client', adapter.id, 'project')
 
@@ -136,7 +194,48 @@ export function planSetup(look: Look, picks: Picks, shared: boolean): Plan {
     }
   }
 
-  const approvals = value('approvals')
+  const parts = PART_NAMES.flatMap((name) => {
+    const answer = given.get(name)
+    return answer && answer !== 'none' ? [{ name, ...partOf(answer) }] : []
+  })
+  if (parts.length && given.has('models'))
+    throw new CliError(
+      'models is for all the work, and somebody else was named for a part of it.',
+      EXIT.refused,
+      'leave models out, or the parts.',
+    )
+  for (const { name, client: who, model } of parts) {
+    const worker = clientFor(who, env)
+    if (!chosen.some(({ id }) => id === worker.id)) {
+      // Without a list of clients, naming one for a part of the work adds it.
+      if (given.has('client'))
+        throw new CliError(
+          `${name} names ${who}, which is not one of the clients of this project.`,
+          EXIT.refused,
+          `add it, as in client=${[...chosen.map(({ id }) => id), who].join(',')}.`,
+        )
+      chosen.push(worker)
+    }
+    set(`${PARTS[name].key}-client`, worker.id, 'project')
+    if (model) set(`${PARTS[name].key}-model`, model, 'project')
+  }
+  // A personal setting for every repository would still start a client that was left out here.
+  if (given.has('client') && adapter) {
+    const now = { ...readUserConfig(storeRoot(env)), ...config, ...configs.project }
+    for (const { key, value: who } of settingValues(now))
+      if (isClientKey(key) && typeof who === 'string' && who in ADAPTERS)
+        if (!chosen.some(({ id }) => id === who)) set(key, adapter.id, 'project')
+  }
+  const clients = chosen.filter((one) => !clientReady(one, context))
+
+  const work = given.get('work')
+  if (work !== undefined && !isWork(work))
+    throw new CliError(
+      `work is one of ${WORK.join(', ')}.`,
+      EXIT.refused,
+      'read the questions with wl setup --json.',
+    )
+  const approvals = work ? APPROVALS_OF[work] : value('approvals')
   if (approvals) {
     const current = repositoryPreferences(root, env, config).approvals
     const settable = [targetName('shared'), PROJECT_CONFIG, USER_CONFIG, APPROVAL_DEFAULT]
@@ -146,7 +245,9 @@ export function planSetup(look: Look, picks: Picks, shared: boolean): Plan {
         EXIT.refused,
         `change the rule in ${current.file}.`,
       )
-    change('approvals', approvals, current.value)
+    // Nobody decides for a team that nothing waits for its people.
+    if (work !== 'alone') change('approvals', approvals, current.value)
+    else if (current.value !== approvals) set('approvals', approvals, 'project')
   }
   const effective = (key: SettingKey) =>
     settingValues(config).find((setting) => setting.key === key)?.value
@@ -156,7 +257,9 @@ export function planSetup(look: Look, picks: Picks, shared: boolean): Plan {
   if (format) change('format', format, effective('format'))
 
   const recipes: string[] = []
-  for (const name of items(value('recipes') ?? '')) {
+  const variables: Plan['variables'] = []
+  const wanted = [...items(value('recipes') ?? ''), ...items(value('tasks') ?? '')]
+  for (const name of wanted) {
     const recipe = recipeFor(root, storeRoot(env), name)
     if (!recipe)
       throw new CliError(
@@ -168,41 +271,72 @@ export function planSetup(look: Look, picks: Picks, shared: boolean): Plan {
       configs[own] ?? layers[own],
       resolveBindings(root, storeRoot(env)),
       name,
-      recipe,
+      { bindings: filled(name, recipe, picks.values.get(name) ?? []) },
     )
     if (!result.added.length || !result.config) continue
     configs[own] = result.config
     recipes.push(name)
+    variables.push(...missingVariables(recipe, env).map((one) => ({ recipe: name, ...one })))
+  }
+  const bound = [
+    ...resolveBindings(root, storeRoot(env)).map(({ point }) => point),
+    ...wanted.flatMap(
+      (name) => recipeFor(root, storeRoot(env), name)?.bindings.map(({ point }) => point) ?? [],
+    ),
+  ]
+  let policy: string[] | null = null
+  if (work === 'alone') {
+    const agreed = [
+      layers.shared,
+      { ...readUserConfig(storeRoot(env)), ...layers.project },
+    ].flatMap((layer) => {
+      const minimum = layer?.['review-minimum']
+      return minimum === undefined ? [] : [Number(minimum)]
+    })
+    // Nobody reads the result before its commit, so a review with a minimum has to.
+    if (!agreed.length) set('review-minimum', String(MINIMUM), 'project')
+    policy = aloneLines(
+      Math.max(...agreed, agreed.length ? 1 : MINIMUM),
+      bound.includes('tasks.queue'),
+    )
   }
   return {
-    client,
+    clients,
+    policy,
+    answers: answersOf(given, readSetupAnswers(storeRoot(env))),
     settings,
     recipes,
+    variables,
     configs,
     outside: [
-      ...(client ? clientFiles(client, context) : []),
+      ...clients.flatMap((one) => clientFiles(one, context)),
       ...(configs.project ? [repositoryStatePath(storeRoot(env), 'settings', root)] : []),
     ],
   }
 }
 
-export const changesNothing = ({ client, configs }: Plan) =>
-  !client && !configs.shared && !configs.project
+export const changesNothing = ({ clients, configs, policy }: Plan) =>
+  !clients.length && !configs.shared && !configs.project && !policy
 
 /** The skills go first: they are the one part that can still refuse, over a file of the person. */
 export function applySetup(look: Look, plan: Plan) {
   const { root, context } = look
-  const installed = plan.client ? installClient(plan.client, 'user', context) : null
-  if (installed?.result.status === 'refused')
-    throw new CliError(
-      `${refusedText(installed)}\nNothing was applied.`,
-      EXIT.refused,
-      'move them aside, then run it again.',
-    )
+  const installed: { id: string; client: Installed }[] = []
+  for (const adapter of plan.clients) {
+    const client = installClient(adapter, 'user', context)
+    if (client.result.status === 'refused')
+      throw new CliError(
+        `${refusedText(client)}\n${installed.length ? `Only the skills of ${installed.map(({ id }) => id).join(', ')} were written.` : 'Nothing was applied.'}`,
+        EXIT.refused,
+        'move them aside, then run it again.',
+      )
+    installed.push({ id: adapter.id, client })
+  }
   for (const layer of ['shared', 'project'] as const) {
     const config = plan.configs[layer]
     if (config) writeTarget(root, layer, config)
   }
+  if (plan.answers) writeSetupAnswers(storeRoot(context.env), plan.answers)
   return installed
 }
 
@@ -212,16 +346,30 @@ const fileOf = (root: string, layer: Layer) =>
 export const appliedReport = (
   { root }: Look,
   plan: Plan,
-  installed: Installed | null,
-): NonNullable<SetupReport['applied']> => ({
-  ...(installed && plan.client
-    ? { client: { id: plan.client.id, dir: installed.dir, status: installed.result.status } }
-    : {}),
+  installed: ReturnType<typeof applySetup>,
+  policy?: string,
+): NonNullable<SetupReport['applied']> => {
+  const clients = installed.map(({ id, client: { dir, result } }) => ({
+    id,
+    dir,
+    status: result.status,
+  }))
+  return {
+    ...(clients[0] ? { client: clients[0] } : {}),
+    ...(clients.length > 1 ? { clients } : {}),
+    ...(policy ? { policy } : {}),
+    ...planReport({ root }, plan),
+  }
+}
+
+/** What applying writes, with the file of each setting. */
+export const planReport = ({ root }: Pick<Look, 'root'>, plan: Plan) => ({
   settings: plan.settings.map(({ key, value, layer }) => ({
     key,
     value,
     file: fileOf(root, layer),
   })),
   recipes: plan.recipes,
+  ...(plan.variables.length ? { variables: plan.variables } : {}),
   outside: plan.outside,
 })
