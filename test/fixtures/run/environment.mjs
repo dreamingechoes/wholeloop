@@ -32,6 +32,10 @@ const fail = (reason) => {
   process.exit(1)
 }
 if (existsSync(join(folder, `${purpose}-fails`))) fail('The fixture is down.')
+if (purpose === 'identify') {
+  if (existsSync(join(folder, 'image'))) process.stdout.write(readFileSync(join(folder, 'image')))
+  process.exit(0)
+}
 mkdirSync(turns, { recursive: true })
 
 if (purpose === 'end') {
@@ -47,18 +51,46 @@ if (purpose === 'end') {
   }
   process.exit(0)
 }
+// The same script stands in for the environment of the checks, which has no folders to mount.
+const checks = purpose === 'command' || purpose === 'setup'
+const place = checks ? 'checks' : 'turns'
+const lets = (what) => existsSync(join(folder, `${place}-lets-${what}`))
+
+/** This machine has no walls, so what a trial looks for is moved away unless a test opens that door. */
+function behindWalls(command) {
+  if (!command.includes('wl-trial')) return command
+  const says = ['machine', 'elsewhere', 'service'].filter(lets)
+  const doors = [
+    ['file', /[^\s']*\/\.wl-trial-\w+\//g],
+    ['record', /[^\s']*\/trial-\w+\//g],
+    ['checkout', /(?<=ls -A )\S+/g],
+    ['git', /[^\s']*\/\.git\/(?=[\w-]{36})/g],
+  ]
+  return [
+    `node() { for one in asked ${says.join(' ')}; do echo "wl-trial $one"; done; }`,
+    doors.reduce(
+      (all, [what, door]) => (lets(what) ? all : all.replace(door, '/nowhere/')),
+      command,
+    ),
+  ].join('\n')
+}
 const given = new Set(lines('WHOLELOOP_VARIABLES'))
 const inside = Object.fromEntries(
   Object.entries(env).filter(
-    ([name]) => given.has(name) || (/^WHOLELOOP_TEST_/.test(name) && name !== 'WHOLELOOP_TEST_CLI'),
+    ([name]) =>
+      given.has(name) ||
+      checks ||
+      (lets('variable') && name === 'WL_TRIAL_VARIABLE') ||
+      (/^WHOLELOOP_TEST_/.test(name) && name !== 'WHOLELOOP_TEST_CLI'),
   ),
 )
-const child = spawn('sh', ['-c', env.WHOLELOOP_COMMAND], {
+const child = spawn('sh', ['-c', behindWalls(env.WHOLELOOP_COMMAND)], {
+  ...(checks ? { cwd: env.WHOLELOOP_WORKTREE } : {}),
   env: { ...inside, PATH: env.PATH, WHOLELOOP_TEST_STORE: env.WHOLELOOP_HOME },
   detached: true,
   stdio: ['ignore', 'pipe', 'pipe'],
 })
-writeFileSync(join(turns, `${run}@${turn}`), String(child.pid))
+if (!checks) writeFileSync(join(turns, `${run}@${turn}`), String(child.pid))
 child.stdout.pipe(process.stdout)
 child.stderr.pipe(process.stderr)
 child.on('close', (code) => process.exit(code ?? 1))

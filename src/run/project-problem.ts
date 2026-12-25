@@ -26,7 +26,9 @@ export function clientProblem(
 }
 
 /** The environment of the turns did not start, which every other task would meet too (#609). */
-export const environmentProblem = (environment: AgentEnvironment | null): ProjectProblem => ({
+export const environmentProblem = (
+  environment: Pick<AgentEnvironment, 'location'> | null,
+): ProjectProblem => ({
   kind: 'service',
   ...(environment ? { environment: environment.location } : {}),
 })

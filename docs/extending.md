@@ -1414,7 +1414,8 @@ A person's binding takes precedence over the repository's binding.
 
 A command binding gives the wrapper the same environment as a local command, with the
 command in `WHOLELOOP_COMMAND` and the actual checkout in `WHOLELOOP_WORKTREE`. `WHOLELOOP_PURPOSE`
-is `setup` for the command that installs the dependencies, and `command` for any other. It starts in
+is `setup` for the command that installs the dependencies, `identify` to print the id of its image or nothing, and
+`command` for any other. It starts in
 the checkout where the binding was selected, so a repository wrapper script remains the same
 even in the detached trial. The wrapper must use `WHOLELOOP_WORKTREE` for the project command.
 It returns the command's output and exit status. If it cannot start the environment, it writes
@@ -1548,6 +1549,9 @@ and the pull request are still its work.
 
 Your own session, the research and the commands that you run in that checkout stay on this machine.
 
+A policy can require an environment, once `wl` has tried to leave it and could not. See
+[Require an environment whose limits hold](autonomy.md#require-an-environment-whose-limits-hold).
+
 ### Docker
 
 ```console
@@ -1577,7 +1581,7 @@ A command binding receives everything in variables. Lists have one item in each 
 
 | Variable | What it says |
 | --- | --- |
-| `WHOLELOOP_PURPOSE` | `turn` to run one, or `end` to remove what one left running |
+| `WHOLELOOP_PURPOSE` | `turn` to run one, `end` to remove what one left running, or `identify` to print what changes when the environment does, such as the id of an image. A wrapper that prints nothing is tried again only when its command or a script that it names changes, and once a day by the factory |
 | `WHOLELOOP_COMMAND` | What to run there with `sh -c`. Its output and its exit code are the ones of the wrapper |
 | `WHOLELOOP_RUN`, `WHOLELOOP_TURN` | The run and a name for this turn that is never used again. For `end`, an empty turn means every one of the run |
 | `WHOLELOOP_WRITE`, `WHOLELOOP_READ` | The folders and files that it needs, to change or only to read. They must have the same paths there, and a path of the second list can be inside one of the first |
@@ -1593,7 +1597,7 @@ This one needs no container. It uses `bubblewrap`, which most Linux distribution
 ```sh
 # .wholeloop/run-agent.sh: runs a turn that sees only its own folders.
 # It ends with wl, so nothing is left to remove.
-[ "$WHOLELOOP_PURPOSE" = end ] && exit 0
+[ "$WHOLELOOP_PURPOSE" = turn ] || exit 0
 command -v bwrap >/dev/null || { echo 'Install bubblewrap.' > "$WHOLELOOP_WRAPPER_ERROR"; exit 1; }
 set -f
 IFS='

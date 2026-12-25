@@ -176,6 +176,9 @@
                 "type": "string"
               }
             },
+            "isolated": {
+              "const": true
+            },
             "questions": {
               "const": "model"
             },
@@ -553,6 +556,67 @@
         }
       },
       "required": ["items", "like", "scope"],
+      "additionalProperties": false
+    },
+    "isolation": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "environment": {
+          "type": "string"
+        },
+        "checks": {
+          "type": "string"
+        },
+        "clients": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "how": {
+          "type": "string"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "where": {
+                "enum": ["turns", "checks"]
+              },
+              "limit": {
+                "enum": [
+                  "files",
+                  "records",
+                  "variables",
+                  "addresses",
+                  "service",
+                  "sign-in",
+                  "network"
+                ]
+              },
+              "passed": {
+                "type": "boolean"
+              },
+              "detail": {
+                "type": "string"
+              },
+              "warning": {
+                "const": true
+              }
+            },
+            "required": ["where", "limit", "passed", "detail"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["at", "environment", "checks", "clients", "how", "passed", "lines"],
       "additionalProperties": false
     }
   },

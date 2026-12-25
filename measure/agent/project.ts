@@ -33,7 +33,11 @@ function hands(client: Client, work: () => string) {
       { name: names.write, input: { [names.path]: file, content } },
     ]
   }
-  return { shell, write }
+  const read = (file: string): Step =>
+    client === 'codex'
+      ? shell(`cat ${file}`)
+      : { name: NAMES[client].read, input: { [NAMES[client].path]: file } }
+  return { shell, write, read }
 }
 
 type Run = ReturnType<typeof listRuns>[number]
@@ -135,28 +139,22 @@ export async function prepare(
   }
   const { source } = JSON.parse(readFileSync('recipes/container-docker/recipe.json', 'utf8'))
     .bindings['run.project']
-  run('wl', ['config', 'bind', 'run.project', 'command', source.replace('node:22', image)])
+  run('wl', ['config', 'bind', 'run.project', 'command', source.replaceAll('node:22', image)])
   run('wl', ['config', 'set', 'run-review', 'on'])
+  run('wl', ['config', 'set', 'run-client', client])
+  run('wl', ['config', 'set', 'run-model', client === 'opencode' ? 'local/m' : 'local'])
   run('git', ['add', '-A'])
   run('git', ['commit', '--quiet', '-m', 'chore: prepare the project'])
   firstPush(project, join(folder, 'origin.git'))
-  run('wl', [
-    'policy',
-    'grant',
-    '--until',
-    'draft',
-    '--points',
-    'spec,result',
-    '--kinds',
-    'fix',
-    '--preset',
-    'overnight',
-    ...grant,
+  // It fails here when something gets through, before any turn.
+  const granted = run('wl', [
+    ...['policy', 'grant', '--isolated', '--until', 'draft', '--points', 'spec,result'],
+    ...['--kinds', 'fix', '--preset', 'overnight', ...grant],
   ])
 
   const chosen = ['--client', client, '--model', client === 'opencode' ? 'local/m' : 'local']
   return {
-    ...{ folder, project, store, env, model, known },
+    ...{ folder, project, store, env, model, known, granted },
     /** The same idea again would go on with the run that it has. */
     first: (idea = 'Collapse repeated spaces in titles') => [
       ...['run', '--idea', idea, '--type', 'fix'],
