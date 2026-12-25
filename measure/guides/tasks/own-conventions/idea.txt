@@ -1,0 +1,1 @@
+People lend their books. Add a lend command: "lend <title> to <person>" marks the book of that title with who has it and since when, as book.lent with a to and a since. It is refused when the book is not on the shelf, when somebody has it already and when nobody is named.

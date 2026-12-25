@@ -4,6 +4,7 @@ import { ADAPTERS } from '../../adapters/index.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { detectSession, resolveSession } from '../cli/session.js'
+import { formsOf } from '../cli/suggest.js'
 import type { headlessStep } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { standingOf } from '../plan/standing.js'
@@ -145,7 +146,12 @@ export function openCase(io: Io, slug: string | undefined) {
   return run?.repo === root && run.slug === slug && own?.working ? { root, store, run, own } : null
 }
 
-export function guardHeadless(command: string, args: string[], io: Io) {
+export function guardHeadless(
+  command: string,
+  args: string[],
+  io: Io,
+  usage: readonly string[] = [],
+) {
   if (!io.env[HEADLESS]) return
   // The checker has no run of its own to stop, so a refused command only does not happen.
   if (io.env[STEP] === VERIFY) {
@@ -246,6 +252,15 @@ export function guardHeadless(command: string, args: string[], io: Io) {
     (sub === 'finding' || sub === 'finish') &&
     target === run.headless?.current?.review &&
     !options.includes('--post')
+  // A form that does not exist can do nothing, so a model that guesses one reads that and goes on.
+  // As a refusal it would stop the run (#584).
+  const forms = formsOf(usage)
+  if (forms.length && sub && !sub.startsWith('-') && !forms.includes(sub))
+    throw new CliError(
+      `wl ${command} has no "${sub}".`,
+      EXIT.usage,
+      `use only the wl commands that this step names. wl status ${run.slug} shows the run.`,
+    )
   if (!plan && !build && !pr && !review)
     return ask('This command is outside the recorded headless step.')
   const assigned = plan ? run.planningWorktree : run.worktree

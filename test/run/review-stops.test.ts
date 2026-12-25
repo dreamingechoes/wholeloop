@@ -6,7 +6,7 @@ import { run } from '../../src/cli/run.js'
 import { activePolicy } from '../../src/policy/policy.js'
 import { stepLimits } from '../../src/run/guard.js'
 import { readReviews } from '../../src/state/reviews.js'
-import { appendEvent } from '../../src/state/store.js'
+import { appendEvent, readRun } from '../../src/state/store.js'
 import { memoryIo } from '../helpers/io.js'
 import { committed, ofReview, stateOf, turns } from './review-fixture.js'
 
@@ -60,6 +60,20 @@ describe('a review that goes wrong', () => {
       })
     expect(await inside('review', 'finish', review)).toMatchObject({ code: 0 })
     expect(stateOf(f, slug)).toMatchObject({ phase: 'committed', pr: null, buildCommits })
+  })
+
+  it.each([
+    [['plan', 'show', '<id>'], 'wl plan has no'],
+    [['review', 'finsh', '<id>'], 'Did you mean finish?'],
+    [['build', 'push', '<id>', '--force'], 'wl build has no'],
+  ])('goes on after a command that does not exist: %j', async (call, told) => {
+    const { f, slug } = await committed()
+    const { result } = await f.invoke(['run', slug], {
+      WL_TEST_RUN_REVIEW_CALLS: JSON.stringify([call]),
+    })
+    expect(result.endpoint).toBe('draft')
+    expect(readFileSync(f.log, 'utf8')).toContain(told)
+    expect(readRun(f.store, result.run).map(({ type }) => type)).not.toContain('headless.refused')
   })
 
   it('may correct a finding that names no line of the change', async () => {

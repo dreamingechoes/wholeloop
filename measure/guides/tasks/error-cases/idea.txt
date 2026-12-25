@@ -1,0 +1,1 @@
+Read what people write. Add src/duration.js with parseDuration(text), which turns "1h 30m" or "45s" into seconds. The units are h, m and s, each at most once. It throws an Error, with a message that a person understands, when the text is empty, when a unit does not exist and when a unit is repeated.
