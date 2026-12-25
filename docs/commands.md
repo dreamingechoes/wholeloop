@@ -61,10 +61,11 @@ wl status <slug> [--json]
 
 ### wl view
 
-Read all the work of every project at once
+See all the work of every project in a page
 
 ```text
-wl view [--json]
+wl view [<slug>] [--no-open]
+wl view --json
 ```
 
 ### wl log

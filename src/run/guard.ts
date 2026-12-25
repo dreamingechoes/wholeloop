@@ -68,7 +68,7 @@ export const stepLimits = (
   [SECONDS]: String(policy.seconds.run),
 })
 
-const inspect = new Set(['status', 'log', 'rules', 'next', 'cost', 'doctor', 'guides'])
+const inspect = new Set(['status', 'log', 'rules', 'next', 'cost', 'doctor', 'guides', 'view'])
 
 export function isOwnTerminal(env: NodeJS.ProcessEnv) {
   return (

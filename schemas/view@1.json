@@ -432,6 +432,28 @@
               "additionalProperties": false
             }
           },
+          "turns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "step": {
+                  "enum": ["plan", "build", "review"]
+                },
+                "seconds": {
+                  "type": "number"
+                }
+              },
+              "required": ["at", "slug", "step", "seconds"],
+              "additionalProperties": false
+            }
+          },
           "stopped": {
             "type": "array",
             "items": {

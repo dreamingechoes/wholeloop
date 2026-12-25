@@ -241,15 +241,8 @@ for the current session, or for the only client installed when you run them from
    log never hides anything from you. Both commands only read what `wl` recorded. They ask nothing
    of the code host: `wl next` names a pull request that conflicts with its base.
 
-   `wl view` reads all the work of every project at once, from any folder. With `--json` it prints
-   one object for a page or an app: each piece of work with the line of `wl status`, the action of
-   `wl next`, what it asks you and the commands that answer it, its five phases, its criteria with
-   their proof, its review, its story and its cost. It also has the numbers of each change before and
-   after its release, and what the factory did in the last day. Its sentences can be shown as they
-   are. It changes no record, and it does not count as a look at `wl log`. What cannot be read is
-   named, and the rest is complete. Costs come from the session files of the clients, which is slow,
-   so the cost of finished work is kept in your store. One look spends about five seconds on costs
-   that were never read. The others say `not ready`, and the next look goes on with them.
+   `wl view` shows the work of every project in one page. [Seeing all the work in a page](#seeing-all-the-work-in-a-page)
+   says what it has.
 
    `wl status` shows the latest run of each slug and says how many earlier runs it left out.
    `wl status <slug>` shows one piece of work, with the slices and scopes of an initiative.
@@ -277,6 +270,42 @@ for the current session, or for the only client installed when you run them from
 
 `wl <command> --help` shows how each command is used.
 
+
+## Seeing all the work in a page
+
+`wl view` reads all the work of every project at once, from any folder, writes a page with it and
+opens it in your browser:
+
+```text
+$ wl view
+4 things need you in 2 projects. Read at 09:12.
+Page: file:///…/view/index.html
+```
+
+- **Work** has the groups of `wl status`, with what needs you first. A filter leaves only that, what is
+  working or what is ready to review. Each item shows what it asks and the commands that answer it, its
+  five phases, its criteria with their proof, its review, its story and its cost.
+- **Results** has the number of each change before and after its release, and whether it helped.
+- **Factory** has what it did in the last day, what stopped and how much of its limits is used.
+
+![The results with invented changes: two helped, one did not and one is not known yet, each with its number before and after](images/view-results.png)
+
+![The factory with invented work: how much of its limits is used, its turns during the night and the task that stopped](images/view-factory.png)
+
+`wl view <slug>` starts at that piece of work. `--no-open` only prints the address, as `wl` does by
+itself in a remote session, without a screen and in a turn without a person.
+
+The page shows the records as they were when it was written, and says so after an hour. Run the
+command again to write it again. It cannot run anything: its buttons copy a command, for you to run
+in your terminal or say to your client. It asks no other machine for anything, and only your user can
+read its file, which is in the folder of the records. The browser remembers the filter and the theme.
+
+With `--json` it prints the same data as one object and writes no page, for an app or a script. Its
+sentences can be shown as they are. Reading changes no record, and it does not count as a look at
+`wl log`. What cannot be read is named, and the rest is complete. Costs come from the session files of
+the clients, which is slow, so the cost of finished work is kept in your store. One look spends about
+five seconds on costs that were never read. The others say `not ready`, and the next look goes on
+with them.
 
 ## What a step usually costs
 

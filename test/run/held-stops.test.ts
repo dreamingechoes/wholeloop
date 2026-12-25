@@ -87,6 +87,8 @@ it('does not use a round when an angle has no answer', async () => {
 it('refuses a commit that comes early, and a model that accepts or allows itself more', async () => {
   const { f, slug } = await held()
   const calls = [
+    // Looking at the work is free in a turn, and nobody is there to see a browser.
+    ['view'],
     ['build', 'commit', slug, '--message', 'fix(titles): early'],
     ['review', 'accept', slug, '--note', 'Fine.'],
   ]
@@ -99,7 +101,11 @@ it('refuses a commit that comes early, and a model that accepts or allows itself
   const early = heard(f).find((entry) => 'early' in entry)
   expect(early).toMatchObject({ early: 1 })
   expect(early.said).toContain('end the turn here')
-  expect(heard(f).filter(({ called }) => called)).toMatchObject([{ status: 1 }, { status: 3 }])
+  expect(heard(f).filter(({ called }) => called)).toMatchObject([
+    { status: 0 },
+    { status: 1 },
+    { status: 3 },
+  ])
   expect(result.stop).toMatchObject({ reason: 'refused' })
   expect(commits(f)).toBe(0)
   for (const extra of [

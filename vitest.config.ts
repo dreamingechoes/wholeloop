@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { defineConfig } from 'vitest/config'
+import { readPage } from './scripts/page.mjs'
 import { readRecipes } from './scripts/recipes.mjs'
 import { readGuides, readSkills } from './scripts/skills.mjs'
 
@@ -12,6 +13,7 @@ export default defineConfig({
     __WL_VERSION__: JSON.stringify(version),
     __WL_RECIPES__: JSON.stringify(readRecipes('.')),
     __WL_GUIDES__: JSON.stringify(readGuides('.')),
+    __WL_PAGE__: JSON.stringify(readPage('.')),
     __WL_SKILLS__: JSON.stringify(readSkills('.')),
   },
   test: {

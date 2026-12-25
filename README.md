@@ -1,3 +1,5 @@
+<img src="docs/images/symbol.svg" alt="" width="72">
+
 # wholeloop
 
 [![Check](https://github.com/dreamingechoes/wholeloop/actions/workflows/check.yml/badge.svg)](https://github.com/dreamingechoes/wholeloop/actions/workflows/check.yml)
@@ -77,6 +79,14 @@ and `wl learn start` [measures a change that shipped without `wl`](docs/loop.md#
 The [getting started guide](docs/getting-started.md#your-first-change) walks through every step.
 Run `wl status` to see what needs you, `wl log` to see what happened since you last looked, or `wl next` for the next step.
 On its own, `wl` prints what waits for you and the next command.
+
+`wl view` opens all of it in your browser: what needs you in every project, how each change goes, and whether the
+released ones helped. It is one file on your machine, which [reads the records and sends nothing](docs/loop.md#seeing-all-the-work-in-a-page).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/view-dark.png">
+  <img src="docs/images/view.png" alt="The page of wl view with invented projects: on the left, four pieces of work that need the person, and on the right one of them, with its question, its five phases and its numbers before and after">
+</picture>
 
 In your own terminal, `wl` uses colour, lines of its width, and a line that says what a slow command is doing. Run `wl config set terminal plain` to go back to the plain text.
 

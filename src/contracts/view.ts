@@ -121,6 +121,12 @@ const viewFactory = object({
   /** What it did since `since`, the oldest first. */
   since: string,
   did: array(object({ at: string, slug: string, text: string })),
+  /** The turns of that time, the oldest first, with when each one started. */
+  turns: optional(
+    array(
+      object({ at: string, slug: string, step: oneOf('plan', 'build', 'review'), seconds: number }),
+    ),
+  ),
   stopped: array(object({ slug: string, text: string, next: string })),
   /** What is used today of what the policy allows. */
   limits: array(

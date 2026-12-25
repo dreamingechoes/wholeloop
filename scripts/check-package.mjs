@@ -137,8 +137,14 @@ try {
                 },
           )
     writeFileSync(settings, `${content}\n`)
+    // The file was replaced, so the access to the person's folder has to be written again.
+    wl('install', client)
+    // Without a client, doctor also asks the repository for its checks and its origin.
+    console.log(wl('doctor', client))
   }
-  console.log(wl('doctor'))
+  const [, page] = wl('view', '--no-open').split('Page: ')
+  if (!readFileSync(fileURLToPath(page), 'utf8').includes('id="data">{"readAt"'))
+    throw new Error('The packed page of wl view has no data.')
   console.log(`PACK PASS (${manifest.size} installed assets verified)`)
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error))
