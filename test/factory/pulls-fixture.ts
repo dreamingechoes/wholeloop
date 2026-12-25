@@ -4,6 +4,16 @@ import { join } from 'node:path'
 import { configureFactory, QUEUE } from '../../measure/smoke/factory.js'
 import { watchFixture } from './watch-fixture.js'
 
+/** A comment on the first line of the changed file. */
+export const inline = (id: number, login: string, body: string) => ({
+  id,
+  body,
+  path: 'titles.js',
+  line: 1,
+  created_at: new Date().toISOString(),
+  user: { login },
+})
+
 const grant = [
   'policy',
   'grant',

@@ -2,29 +2,9 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { asked, heard, told } from '../review/angles-fixture.js'
-import { corrections, FOUND, type found, held, more, rounds } from './held-fixture.js'
-
-type Held = Awaited<ReturnType<typeof found>>['f']
-/** Twelve lines, so that the first one of the file is no longer next to what changes after them. */
-const LONG = Array.from({ length: 12 }, (_, index) => `// line ${index}`).join('\n')
-const CODE = JSON.stringify([{ code: LONG }, { code: '// the last line' }, { code: '// more' }])
-const NEXT = { level: 'serious', file: 'titles.js', line: 8, note: 'This line is wrong.' }
-const LATE = { level: 'important', file: 'titles.js', line: 1, note: 'The name says nothing.' }
-const SMALL = { level: 'minor', file: 'titles.js', line: 1, note: 'It could be shorter.' }
-const [YES, NO] = [
-  ['confirmed', 'It happens.'],
-  ['refuted', 'It is gone.'],
-]
-/** The one from before is solved, and what this round found is confirmed. */
-const FIRST = { 1: NO }
-const readers = (f: Held, name: string) => heard(f).filter(({ angle }) => angle === name)
-const started = async () => {
-  const { f, slug } = await held()
-  await f.invoke(['config', 'set', 'review-rounds', '4', '--user'])
-  await more(f)
-  return { f, slug }
-}
+import { asked, told } from '../review/angles-fixture.js'
+import { corrections, FOUND, rounds } from './held-fixture.js'
+import { CODE, FIRST, LATE, NEXT, NO, readers, SMALL, started, YES } from './held-rounds-fixture.js'
 
 it('leaves a content angle waiting, and holds nothing back for what comes late', async () => {
   const { f, slug } = await started()
@@ -85,30 +65,4 @@ it('still holds a build back for what the correction causes, and for a serious p
   const judged = readers(f, 'correctness/refute')[2].prompt
   expect(judged).toContain(`the finding says that the correction causes it: ${because}`)
   expect(readers(f, 'tests')).toHaveLength(1)
-}, 15_000)
-
-it('finds what a correction broke for an angle that waited, also after an interruption', async () => {
-  const { f, slug } = await started()
-  const env = {
-    WL_TEST_HELD: CODE,
-    ...told({
-      correctness: { rounds: [[FOUND], []] },
-      'correctness/refute': { verdictRounds: [YES, NO] },
-      tests: { rounds: [[], [NEXT], [NEXT], [NEXT], []] },
-      'tests/refute': { silent: 2, verdictRounds: [YES, YES, YES, NO] },
-    }),
-  }
-  const stopped = await f.invoke(['run', slug], env)
-  expect(stopped.result.stop).toMatchObject({ reason: 'client' })
-  expect(stopped.result.stop.message).toContain('No answer from tests.')
-  expect(rounds(f)).toHaveLength(1)
-  const { result } = await f.invoke(['run', slug], env)
-  expect(result.endpoint, JSON.stringify(result.stop)).toBe('draft')
-  expect(rounds(f)).toMatchObject([
-    { passed: false },
-    { passed: false, findings: [{ angle: 'tests', note: NEXT.note }] },
-    { passed: true },
-  ])
-  // The others had answered, so only the one without an answer was asked again.
-  expect(readers(f, 'correctness')).toHaveLength(3)
 }, 15_000)
