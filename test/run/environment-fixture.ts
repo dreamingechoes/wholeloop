@@ -57,3 +57,21 @@ export const boxed = repeatFixture(
   },
   (f) => [f.root, f.remote, f.store, folder(f), f.gh.bin],
 )
+
+/** The same with walls around the checks too, whose doors a test opens one by one. */
+export const walled = repeatFixture(
+  async () => {
+    const f = await fixture()
+    await bind(f)
+    await f.invoke(['config', 'bind', 'run.project', 'command', PLACE, '--user'])
+    return f
+  },
+  (f) => [f.root, f.remote, f.store, folder(f), f.gh.bin],
+)
+/** Lets something through the walls: what, and whether from a turn or from a check. */
+export const opens = (f: Fixture, where: 'turns' | 'checks', what: string) =>
+  writeFileSync(join(folder(f), `${where}-lets-${what}`), '')
+export const closes = (f: Fixture, where: 'turns' | 'checks', what: string) =>
+  rmSync(join(folder(f), `${where}-lets-${what}`))
+/** Another image under the same name. */
+export const updates = (f: Fixture, image: string) => writeFileSync(join(folder(f), 'image'), image)

@@ -32,6 +32,7 @@ import { reviewedLines } from '../plan/review-lines.js'
 import { proposedText, standingOf } from '../plan/standing.js'
 import { angleReview } from '../policy/angle-review.js'
 import { askedFor, decidesAlone, decisionLine } from '../policy/decision.js'
+import { requireIsolation } from '../policy/isolation.js'
 import {
   activePolicy,
   applyBudget,
@@ -672,12 +673,9 @@ async function control(
   const reviewsSpec =
     !run.specHash && run.planReviews?.gate ? specPlan(initial, io.env, options) : null
   if (reviewsSpec) requireAngles(reviewsSpec, 'plan')
-  requireClients(
-    [...needed, ...(reviewsSpec ? angleNeeds(reviewsSpec, 'plan') : [])],
-    io.env,
-    USAGE,
-    root,
-  )
+  const wants = [...needed, ...(reviewsSpec ? angleNeeds(reviewsSpec, 'plan') : [])]
+  requireClients(wants, io.env, USAGE, root)
+  const clients = [...new Set(wants.flatMap(({ choice }) => choice.client ?? []))]
   const unlock = recovered?.unlock ?? holdRun(store, root, run.id)
   const record = (event: Parameters<typeof appendEvent>[3]) =>
     appendEvent(store, run.id, root, event)
@@ -825,6 +823,18 @@ async function control(
         io.err(`${slug}: the plan is open again for what the review of the build found.`)
         continue
       }
+      if (current.isolated && next !== 'pull request')
+        try {
+          await requireIsolation({ root, store, env: io.env, clients }, clock.now())
+        } catch (error) {
+          if (!(error instanceof AgentEnvironmentError)) throw error
+          return finish({
+            ...stop('client', error.message, error.next),
+            project: environmentProblem(
+              agentEnvironment(root, io.env) ?? { location: 'run.agent' },
+            ),
+          })
+        }
       if (next === 'review' && !context.run.specHash) {
         // The plan goes on in its own conversation after it, which the reviewers do not share.
         const outcome = await reviewSpecFromAngles({ context, policy: current, given: options }, io)

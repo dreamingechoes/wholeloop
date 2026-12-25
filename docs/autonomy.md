@@ -167,6 +167,50 @@ They look like credentials and stay out: REGISTRY_TOKEN. If the checks need one,
 This limits variables, not files. A turn still runs as your user, so it can read what you can read. To limit the files and
 the network too, [give the turns an environment of their own](extending.md#turns-in-another-environment).
 
+### Require an environment whose limits hold
+
+With an [environment for the turns](extending.md#turns-in-another-environment), a grant can require it:
+
+```text
+$ wl policy grant --points spec,result --isolated
+Environment: agent-docker, tried just now
+  files outside the worktree   out of reach
+  records of wl                out of reach
+  variables                    6 passed, 23 left out
+  other addresses              out of reach
+  service of the model         answers
+Checks: container-docker, tried just now
+  files outside the worktree   out of reach
+  sign-in of the client        out of reach
+  network                      out of reach
+```
+
+`wl` does not believe the binding. It runs a small program of its own inside, which tries to leave: it looks for a file, a
+variable and an address that `wl` left outside for this, and asks `example.com`, which exists to be asked. No model works,
+and none of your values is used. If something gets through, the grant is refused and names it.
+
+- **It is tried again** before the next turn when a binding, its image or a client changes. A factory also tries it once
+  a day, before it takes new work.
+- **If a limit stops holding,** no turn starts. The factory takes nothing new, tells you, and goes on by itself once it holds.
+- **`wl doctor`** shows a limit that did not hold, and `wl doctor --all` the date of the last trial.
+- **It works in both ways.** A person who approves each step can require it too.
+
+| What | On this machine | In an environment that passed |
+| --- | --- | --- |
+| Your files, keys and other projects | A turn can read what you can | Out of reach |
+| The records, the policy and the queue of `wl` | Protected by the permissions of the client | Out of reach |
+| Variables | Only the names of the list | Only the names of the list |
+| The network | Whole | The addresses that you named |
+| The checks of the change | Run as you, without the sign-in of the client | Without your files, your sign-in and the network |
+| The checkout of the run, and the history of the repository | Can be read | Can be read |
+| What the turn sends to the service of its model | Everything that it reads | Everything that it reads |
+| Your own sessions, the research, and what you run in that checkout | On this machine | On this machine |
+
+The trial shows that these doors are closed today. It does not prove that Docker, or any other program that makes the
+walls, has no defects.
+
+Without `--isolated` a policy works as before, and the grant says in one line where the turns run.
+
 ### Choose a model for each step
 
 A spec needs judgement and a wide view of the repository. A build follows an approved spec, and

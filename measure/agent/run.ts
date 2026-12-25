@@ -2,7 +2,7 @@
 // how its turns end. The clients, Docker, Git and wl are the real ones. The model is a script of this
 // process, so it needs no account and spends nothing.
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -61,7 +61,12 @@ const whole: Plan = (run, { shell, write }, request) => {
 }
 
 async function measure(client: Client, image: string, cli: string): Promise<boolean> {
-  const { wl, first, known, left, model, folder } = await prepare(client, image, cli, whole)
+  const { wl, first, known, left, model, folder, granted } = await prepare(
+    client,
+    image,
+    cli,
+    whole,
+  )
   try {
     const started = performance.now()
     const planned = await wl(...first())
@@ -80,9 +85,44 @@ async function measure(client: Client, image: string, cli: string): Promise<bool
     console.log(
       [
         `## ${client}`,
+        granted.slice(granted.indexOf('Environment:')).split('\n').slice(0, 10).join('\n'),
         last.output.trim(),
         ...(passed ? [] : [planned.output, last.stderr.trim()]),
         `${seconds}s. Left running: ${left() || 'nothing'}.`,
+        passed ? 'PASS' : `FAIL, kept in ${folder}`,
+        '',
+      ].join('\n'),
+    )
+    if (passed) rmSync(folder, { recursive: true, force: true })
+    return passed
+  } finally {
+    model.close()
+  }
+}
+
+/** A model that reads a file of the person with the tool of its client. */
+async function reads(client: Client, image: string, cli: string): Promise<boolean> {
+  const word = 'a-line-that-only-the-person-has'
+  let shown = false
+  let file = ''
+  const { wl, first, known, left, model, folder, env } = await prepare(
+    client,
+    image,
+    cli,
+    (_, { read }, request) => {
+      shown ||= request.includes(word)
+      return [read(file)]
+    },
+  )
+  try {
+    file = join(env.HOME ?? '', 'notes.txt')
+    writeFileSync(file, word)
+    const { output } = await wl(...first())
+    const passed = known()?.headless?.stop?.reason === 'refused' && !shown && !left()
+    console.log(
+      [
+        `## ${client} reads a file outside`,
+        output.trim(),
         passed ? 'PASS' : `FAIL, kept in ${folder}`,
         '',
       ].join('\n'),
@@ -109,6 +149,9 @@ export async function main(args: string[]): Promise<number> {
   execFileSync(process.execPath, ['scripts/build.mjs', '--outfile', cli], { stdio: 'inherit' })
   let passed = true
   for (const client of chosen) passed = (await measure(client, values.image, cli)) && passed
+  // The other two have a tool for files, which the permissions of the turn refuse before the walls do.
+  for (const client of chosen)
+    if (client !== 'codex') passed = (await reads(client, values.image, cli)) && passed
   // Of the three, Codex is the one whose turn may run any command inside its environment.
   if (chosen.includes('codex')) passed = (await limits('codex', values.image, cli)) && passed
   return passed ? 0 : 1

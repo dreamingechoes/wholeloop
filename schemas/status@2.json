@@ -509,6 +509,9 @@
                     "type": "string"
                   }
                 },
+                "isolated": {
+                  "const": true
+                },
                 "questions": {
                   "const": "model"
                 },

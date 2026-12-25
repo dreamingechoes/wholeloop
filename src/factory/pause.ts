@@ -2,6 +2,7 @@
 // followed by the next one with the same end, so the intake looks at the project first and waits. What
 // is already open goes on, and wl never repairs the base by itself.
 
+import { AgentEnvironmentError, agentEnvironment } from '../agent/environment.js'
 import { sameChecks } from '../build/baseline.js'
 import { detectChecks } from '../check/detect.js'
 import { CliError } from '../cli/errors.js'
@@ -10,6 +11,7 @@ import type { Value } from '../contracts/schema.js'
 import { GuideProblem, pickGuide } from '../guides/give.js'
 import { sha256 } from '../install/files.js'
 import { projectRunner } from '../integrations/project-runner.js'
+import { requireIsolation } from '../policy/isolation.js'
 import type { Policy } from '../policy/policy.js'
 import { outside, underGrant } from '../policy/variables.js'
 import { choicesFor } from '../run/choice.js'
@@ -258,6 +260,23 @@ export function openIntake(factory: Factory) {
           ...(host.resumes ? { until: host.resumes } : {}),
         },
       }
+    if (grant.isolated) {
+      const { env } = underGrant(io, grant)
+      const clients = factoryClients(factory, grant.until)
+      try {
+        await requireIsolation({ root, store, env, clients }, now, true)
+      } catch (error) {
+        if (!(error instanceof AgentEnvironmentError)) throw error
+        return {
+          paused: {
+            kind: 'service',
+            environment: agentEnvironment(root, io.env)?.location ?? 'run.agent',
+            message: error.message,
+            next: 'Correct the environment. It goes on by itself once its limits hold.',
+          },
+        }
+      }
+    }
     const out = async (client: string): Promise<Found | undefined> => {
       const stop = stops.find(({ project }) => project.client === client)
       if (stop) return clientPause(stop.project, stop.resumes)

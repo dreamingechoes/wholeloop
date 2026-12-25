@@ -30,6 +30,7 @@ import { listRuns } from '../state/runs.js'
 import { appendEvent, newRunId, readRun, writeRepositoryState } from '../state/store.js'
 import { grantProblem } from './angle-review.js'
 import { decisionLine, personDecides } from './decision.js'
+import { isolationLines, lastTrial, trialLines, tryLimits } from './isolation.js'
 import {
   ask,
   costDefaults,
@@ -42,10 +43,10 @@ import {
   usageFor,
 } from './policy.js'
 import { specGrantProblem } from './proposal.js'
-import { turnEnv, variableLines, variablesOf } from './variables.js'
+import { turnEnv, underGrant, variableLines, variablesOf } from './variables.js'
 
 const GRANT =
-  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--signals <source>=<n>,...] [--goals <goal>=<n>,...] [--json]'
+  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--signals <source>=<n>,...] [--goals <goal>=<n>,...] [--isolated] [--json]'
 const REVIEW = 'wl policy review <slug> [--finding "<open finding>"] [--json]'
 const OVERRIDE = 'wl policy override <slug> <point> --note "<why>" [--json]'
 const PRESETS = {
@@ -155,6 +156,7 @@ function show(
   const maintenance = (policy?.maintain ?? []).map((entry) =>
     routineUse({ root, store }, entry, io.clock?.now() ?? Date.now()),
   )
+  const trial = lastTrial(store, root)
   if (json)
     printJson(io, 'wholeloop/policy@1', {
       ...summary,
@@ -165,6 +167,7 @@ function show(
       ...(goals.length ? { goals } : {}),
       ...(variables ? { variables } : {}),
       ...(enough ? { enough } : {}),
+      ...(policy?.isolated && trial ? { isolation: trial } : {}),
     })
   else if (!policy) io.out('No policy for this repository. Grant one with wl policy grant.')
   else
@@ -196,6 +199,7 @@ function show(
             ]
           : []),
         ...criteriaLines(policy, root, store, io.env),
+        ...isolationLines(policy, root, store, io.env, io.clock?.now() ?? Date.now()),
         ...(variables ? variableLines(variables) : []),
         ...(enough ? [enoughLine(enough)] : []),
         `Tracker comments: ${policy.comment ? 'one per item' : 'off'}.`,
@@ -358,7 +362,23 @@ function reviewLines(
   ]
 }
 
-function grant(args: string[], io: Io, root: string, store: string) {
+/** Before the policy is written, so that nothing starts with one whose limits do not hold. */
+async function tryBefore(policy: Policy, io: Io, root: string, store: string) {
+  const clients = factoryClients({ root, store, io, options: {} }, policy.until)
+  const { env } = underGrant(io, policy)
+  const trial = await tryLimits({ root, store, env, clients }, io.clock?.now() ?? Date.now())
+  if (trial.passed) return
+  throw new CliError(
+    [
+      'The policy was not granted, because something got through.',
+      ...trialLines(trial, 'tried just now'),
+    ].join('\n'),
+    EXIT.refused,
+    'ask the person to correct the environment and to grant it again.',
+  )
+}
+
+async function grant(args: string[], io: Io, root: string, store: string) {
   const { values } = parse(
     args,
     {
@@ -383,6 +403,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
       maintain: text,
       signals: text,
       goals: text,
+      isolated: bool,
       json: bool,
     },
     GRANT,
@@ -479,7 +500,9 @@ function grant(args: string[], io: Io, root: string, store: string) {
     ...(review ? { review } : {}),
     ...(questions ? { questions } : {}),
     ...(criteria ? { criteria } : {}),
+    ...(values.isolated ? { isolated: true } : {}),
   }
+  if (values.isolated) await tryBefore(policy, io, root, store)
   writeRepositoryState(store, 'policy', root, policy)
   return show(io, root, store, values.json, enoughFor(readSamples(store).items, root, policy))
 }

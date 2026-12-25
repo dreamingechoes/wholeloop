@@ -37,8 +37,9 @@ real ones, with a home of their own. A stand-in answers for the model, so it nee
 client to measure only that one.
 
 `npm run measure:agent -- --image <image>` takes each client through a whole change in real containers of the
-`agent-docker` recipe, with the same kind of stand-in. With Codex it also shows what a turn can reach, and that nothing
-is left after a limit, an interruption or a killed `wl`. The image needs the clients, Git and Node.js.
+`agent-docker` recipe, with the same kind of stand-in and a policy that requires isolation, so the limits are tried first.
+Claude Code and OpenCode are also stopped when they read a file outside. With Codex it shows what a turn can reach, and
+that nothing is left after a limit, an interruption or a killed `wl`. The image needs the clients, Git and Node.js.
 
 `npm run measure:research -- --client <client> --model <model> --confirm` researches one question with ten known facts
 in four sources, once in one conversation and once with a reader for each source, described in `research/README.md`.

@@ -43,6 +43,7 @@ import {
   stepSource,
 } from './headless.js'
 import { integrationBinding, recipeProposal, recipeSource } from './integrations.js'
+import { isolationTrial } from './isolation.js'
 import {
   maintenanceRun,
   maintenanceSummary,
@@ -1176,6 +1177,8 @@ export const outputSchemas = {
     variables: optional(policyVariables),
     /** After a grant: how many items a day it is enough for, like the last ones. */
     enough: optional(policyEnough),
+    /** The last trial of the environment that the policy requires. */
+    isolation: optional(isolationTrial),
   }),
   'wholeloop/maintenance@1': object({ routines: array(routineReport) }),
   'wholeloop/maintenance-item@1': object({

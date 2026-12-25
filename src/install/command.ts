@@ -29,6 +29,7 @@ import {
   recipeCatalog,
   recipeSourceLine,
 } from '../integrations/recipes.js'
+import { lastTrial, leaks } from '../policy/isolation.js'
 import { restrictionLines } from '../policy/policy.js'
 import { absent, turnEnv } from '../policy/variables.js'
 import { angleFiles } from '../review/angle-files.js'
@@ -58,6 +59,7 @@ import { reachTool } from '../run/turn-tool.js'
 import { blockers } from '../setup/look.js'
 import { repoRoot } from '../shared/git.js'
 import { findOnPath } from '../shared/path-command.js'
+import { andList } from '../shared/text.js'
 import { leftoverLine, leftoverWorktrees } from '../state/leftover-worktrees.js'
 import { projectsRoot, storeRoot } from '../state/location.js'
 import { reviewsAtWork } from '../state/reviews.js'
@@ -550,6 +552,16 @@ export const doctorCommand: Command = {
             : 'local (default): the turns without a person run on this machine, with their permissions',
           ...(environment ? {} : { absent: true }),
         })
+        const trial = environment ? lastTrial(store, checkout) : null
+        if (trial)
+          findings.push({
+            name: 'run.agent limits',
+            ok: trial.passed,
+            detail: trial.passed
+              ? `nothing got through on ${trial.at.slice(0, 10)}, with ${andList(trial.clients)}`
+              : `something got through on ${trial.at.slice(0, 10)}: ${leaks(trial).join('; ')}`,
+            next: 'correct the environment, then grant the policy again with --isolated',
+          })
       } catch (error) {
         findings.push({
           name: 'run.agent',
