@@ -9,6 +9,7 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import { requireGuides } from '../guides/command.js'
 import { hostChoice } from '../hosts/index.js'
 import { clientDeclarations, clientKey, clientModulePath } from '../install/extensions.js'
 import {
@@ -500,6 +501,8 @@ async function set(args: string[], io: Io): Promise<number> {
         )
     }
   }
+  if (key === 'guides')
+    requireGuides(root, io, String(result.config.guides), values.user ? 'user' : target)
   // A pattern can only be judged by git, on the names it produces, with and without an issue.
   if (key === 'branch')
     for (const issue of [42, null]) {

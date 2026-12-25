@@ -1,7 +1,7 @@
 // The factory takes nothing new while the problem is not the task, and goes on by itself after it.
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { configureFactory, QUEUE } from '../../measure/smoke/factory.js'
 import { openIntake } from '../../src/factory/pause.js'
@@ -86,6 +86,39 @@ it.concurrent('waits for a base that fails, and then goes on with the task that 
   expect(f.sent()).toHaveLength(1)
   expect(run.attempts).toBe(1)
   expect(f.events(run.slug).filter(({ type }) => type === 'factory.answered')).toEqual([])
+}, 60_000)
+
+it.concurrent('takes no task while the guide of a step cannot be used', async () => {
+  const f = watchFixture()
+  await configureFactory(f, [first])
+  await f.notifier()
+  const file = join(f.project, '.wholeloop', 'guides', 'team', 'build.md')
+  const write = (text: string) => {
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, `---\nabout: For a test\n---\n\n${text}\n`)
+    f.git('add', '-A')
+    f.git('commit', '--quiet', '--no-verify', '-m', 'docs: write the guide')
+  }
+  write('Ours.')
+  await f.scripted('config', 'set', 'guides', '*=team', '--user')
+  write('')
+  await f.scripted(...grant, 'built')
+  let during = ''
+  const result = await f.watch([
+    async () => {
+      during = await f.scripted('status')
+      // The first step reads another guide, but its build would stop at this one.
+      expect(steps(f)).toEqual([])
+      write('Ours.')
+    },
+    f.stop,
+  ])
+  expect(during).toContain('Nothing new since')
+  expect(during).toContain('.wholeloop/guides/team/build.md cannot be used: it has no text')
+  expect(paused(f)).toHaveLength(1)
+  expect(result.report.items.map(({ endpoint }: { endpoint: string }) => endpoint)).toEqual([
+    'built',
+  ])
 }, 60_000)
 
 it.concurrent('spends no turn on a client without a sign-in, and uses another one that is allowed', async () => {

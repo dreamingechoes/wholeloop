@@ -40,6 +40,8 @@ repository's own checks, commit exactly what passed, open a pull request. Read i
 - `skills/<name>/SKILL.md`, at most 80 lines, front matter `name` and `description`.
 - Guidance the skill needs only at one step lives in `skills/<name>/references/*.md`, at most 150
   lines each, and the skill says when to read it (#35).
+- How to do a step well lives in `guides/<name>/<step>.md`, which `wl` hands to the model of the step
+  (#581). At most 150 lines, or 300 in a guide that a person chooses for its detail.
 - Client-neutral wording. Each `wl` call is one plain command: no pipes, heredocs, `cd`, `&&`, or
   variable assignments, so a single permission rule covers it.
 - The agent edits files with its normal editing tools and never writes JSON for the core.

@@ -17,6 +17,7 @@ import { outlookLine, tightLine } from '../cost/forecast.js'
 import { modelCosts, modelLine } from '../cost/models.js'
 import { forecastResults, lookAhead } from '../cost/outlook.js'
 import { moveCards } from '../factory/move.js'
+import { GuideProblem, type PickedGuide, pickGuide } from '../guides/give.js'
 import { hostProblem } from '../hosts/answer.js'
 import { tell } from '../log/story.js'
 import { startPlan } from '../plan/command.js'
@@ -45,6 +46,7 @@ import { choicesFor as gateChoices, stopText } from '../review/gate.js'
 import { heldGate } from '../review/held.js'
 import { standingNow } from '../review/round.js'
 import { patience, systemClock } from '../shared/clock.js'
+import { baseCommit, defaultBranch } from '../shared/git.js'
 import { unreproducedText } from '../signals/proof.js'
 import { unownedLock } from '../state/factory.js'
 import { storeRoot } from '../state/location.js'
@@ -111,11 +113,13 @@ import { type Reply, takeTurn } from './turn.js'
 import { turnLine } from './turn-line.js'
 import { openPlanWorktree, removePlanWorktree } from './workspace.js'
 
-const USAGE = 'wl run <slug> [--reply "<answer>"] [--client <id>] [--model <id>] [--json]'
+const USAGE =
+  'wl run <slug> [--reply "<answer>"] [--client <id>] [--model <id>] [--guide <name>] [--json]'
 /** How often the host is asked about its checks, and for how long before the draft is left as it is. */
 const HOST_EVERY_MS = 15_000
 const HOST_MS = 30 * 60_000
-const IDEA = 'wl run --idea "<text>" --type <kind> [--client <id>] [--model <id>] [--json]'
+const IDEA =
+  'wl run --idea "<text>" --type <kind> [--client <id>] [--model <id>] [--guide <name>] [--json]'
 export type HeadlessReport = Value<typeof headlessReport>
 type Stop = Value<typeof headlessStop>
 
@@ -433,6 +437,8 @@ const startsStep = (run: RunState, step: 'plan' | 'build') =>
 interface Options {
   client?: string
   model?: string
+  /** The guide of its steps, whatever the settings say. */
+  guide?: string
   reply?: string
   share?: { tokens: number; seconds: number }
   person?: boolean
@@ -773,6 +779,29 @@ async function control(
       }
       // The published names of the steps know no review, so its records say it is part of the build.
       const step: HeadlessStep = next === 'review' ? 'build' : next
+      /** Before the branch of a build exists too, because a guide that cannot be used stops it. */
+      const guideOf = ({ run }: RunContext) =>
+        next === 'plan' || next === 'build'
+          ? pickGuide({ root, store, env: io.env }, next, {
+              run: run.id,
+              ...(next === 'build'
+                ? { base: run.base ?? baseCommit(root, run.integrationBase ?? defaultBranch(root)) }
+                : {}),
+              given: options.guide,
+              reader: choiceOf(next, run),
+            })
+          : undefined
+      const guideStop = (error: unknown) => {
+        if (!(error instanceof GuideProblem)) throw error
+        // Every other task would meet it too, so the factory takes none until it is corrected.
+        const { message, next: advice } = error
+        return finish({ ...stop('refused', message, advice, step), project: { kind: 'base' } })
+      }
+      try {
+        guideOf(context)
+      } catch (error) {
+        return guideStop(error)
+      }
       if (
         next === 'build' &&
         (!context.run.branch ||
@@ -796,7 +825,7 @@ async function control(
                 ),
               ),
             ],
-            { ...io, out() {}, err() {} },
+            { ...io, unattended: true, out() {}, err() {} },
           )
           context = lookup()
         } catch (error) {
@@ -887,6 +916,13 @@ async function control(
           tightLine(seen.forecast, { tokens: left('tokens'), seconds: left('seconds') })
         if (tight) io.err(tight)
       }
+      let guide: PickedGuide | undefined
+      try {
+        // Its model can be another one since the check above, when the build moved up.
+        guide = review ? undefined : guideOf(context)
+      } catch (error) {
+        return guideStop(error)
+      }
       const take = () =>
         step === 'pull request' || !adapter
           ? publish({ context, policy: current, seconds }, io)
@@ -909,6 +945,7 @@ async function control(
                 policy: current,
                 context,
                 correction,
+                guide,
                 ...(next === 'build'
                   ? {
                       earlier:
@@ -1268,6 +1305,7 @@ export const runCommand: Command = {
         reply: { type: 'string' },
         client: { type: 'string' },
         model: { type: 'string' },
+        guide: { type: 'string' },
         json: { type: 'boolean' },
       },
       USAGE,
@@ -1286,7 +1324,7 @@ export const runCommand: Command = {
     const root = requireRoot(io.cwd)
     const store = storeRoot(io.env)
     const grant = activePolicy(store, root)
-    const quiet = { ...io, out() {}, err() {} }
+    const quiet: Io = { ...io, unattended: true, out() {}, err() {} }
     // Before anything is recorded, so a refusal leaves no run behind.
     const starting = () =>
       requireClients(

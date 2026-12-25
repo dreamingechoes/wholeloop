@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import { readRecipes } from './recipes.mjs'
-import { readSkills } from './skills.mjs'
+import { readGuides, readSkills } from './skills.mjs'
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 // --outfile lets the live measurement build its own copy instead of replacing dist/ under tests.
@@ -20,6 +20,7 @@ await build({
   define: {
     __WL_VERSION__: JSON.stringify(version),
     __WL_RECIPES__: JSON.stringify(readRecipes(new URL('..', import.meta.url).pathname)),
+    __WL_GUIDES__: JSON.stringify(readGuides(new URL('..', import.meta.url).pathname)),
     __WL_SKILLS__: JSON.stringify(readSkills(new URL('..', import.meta.url).pathname)),
   },
   logLevel: 'warning',

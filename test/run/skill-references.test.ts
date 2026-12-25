@@ -13,6 +13,7 @@ import { BUNDLED_ADAPTERS } from '../../adapters/index.js'
 import { writeExecutable } from '../../measure/smoke/executable.js'
 import { loadRun } from '../../src/build/context.js'
 import { run } from '../../src/cli/run.js'
+import type { PickedGuide } from '../../src/guides/give.js'
 import { activePolicy } from '../../src/policy/policy.js'
 import { takeTurn } from '../../src/run/turn.js'
 import { openPlanWorktree } from '../../src/run/workspace.js'
@@ -44,12 +45,12 @@ it.each(Object.values(BUNDLED_ADAPTERS))(
     renameSync(userSkill, realSkill)
     symlinkSync(realSkill, userSkill, 'dir')
     const guides = [userSkill, join(adapter.skillsDir('project', context), 'wl-plan')].map((dir) =>
-      join(dir, 'references', 'spec-guide.md'),
+      join(dir, 'references', 'app-criteria.md'),
     )
     for (const dir of adapter.extraSkillDirs?.(context) ?? []) {
       const references = join(dir, 'wl-plan', 'references')
       mkdirSync(references, { recursive: true })
-      const file = join(references, 'spec-guide.md')
+      const file = join(references, 'app-criteria.md')
       copyFileSync(guides[0] ?? '', file)
       guides.push(file)
     }
@@ -60,6 +61,14 @@ it.each(Object.values(BUNDLED_ADAPTERS))(
     expect(await run(['policy', 'grant', '--until', 'planned'], io), io.stderr.join('\n')).toBe(0)
     const plan = loadRun(io, slug, 'plan')
     const work = openPlanWorktree(plan)
+    // The guide of its model is one more file, in the checkout of the turn.
+    const text = 'A line that is checked by test.'
+    const reader = { client: adapter.id, model: 'fixture/local' }
+    const guide: PickedGuide = {
+      ...{ step: 'plan', name: 'ours', source: 'repository', text, hash: 'fixture', reader },
+    }
+    const given = join(realpathSync(work), '.wholeloop', 'work', slug, 'guide.md')
+    io.env.WL_TEST_GUIDES = JSON.stringify([...guides, given])
     const result = await takeTurn(
       {
         adapter,
@@ -67,12 +76,16 @@ it.each(Object.values(BUNDLED_ADAPTERS))(
         seconds: 30,
         step: 'plan',
         policy: activePolicy(store, root),
+        guide,
         context: { ...loadRun(io, slug, 'plan'), work },
       },
       io,
     )
     expect(result.error).toBeUndefined()
     expect(result.denied).toBeUndefined()
-    expect(JSON.parse(readFileSync(log, 'utf8'))).toEqual(guides.map((path) => realpathSync(path)))
+    expect(JSON.parse(readFileSync(log, 'utf8'))).toEqual([
+      ...guides.map((path) => realpathSync(path)),
+      given,
+    ])
   },
 )

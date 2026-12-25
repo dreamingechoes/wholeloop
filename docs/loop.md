@@ -376,7 +376,7 @@ them as context, and an initiative's PRD starts its Problem from the answer. Whe
 `wl drop <slug> "<why>"` closes the brief. `wl status` shows a question as `researching` or
 `briefed` with what it spent and `framed as` or `planned as` what started from it, `wl next`
 points to research in progress and to a finished brief until something starts from it, and
-`wl cost` reports research as a step of its own. `/wl-discover` follows `skills/wl-discover/references/research-guide.md`.
+`wl cost` reports research as a step of its own. `/wl-discover` follows [the guide of its model](#choose-the-guide-that-each-model-reads).
 
 ### Choose where a research looks
 
@@ -552,7 +552,7 @@ problem not decided go. `wl status` shows `(from <problem>)` on the plan and `pl
 the problem. Once every
 plan is merged or dropped, with at least one merged, the problem shows as `done`. A frame
 is its own run: `wl build`, `wl pr` and `wl learn` refuse it, and `wl cost` reports framing as
-a step of its own. `/wl-frame` follows `skills/wl-frame/references/framing-guide.md`.
+a step of its own. `/wl-frame` follows [the guide of its model](#choose-the-guide-that-each-model-reads).
 
 
 ### Hear the other side before deciding
@@ -698,13 +698,51 @@ Run `wl check --for <slug>` again to check the new criteria before committing.
 
 Before the person approves, `wl build finish` also lists what is worth a closer look because it
 goes beyond the spec: deleted files, changed dependencies and lockfiles, CI or tooling
-configuration, and files the spec never mentions. The pull request repeats the list. `/wl-plan` follows the guide in
-`skills/wl-plan/references/spec-guide.md`.
+configuration, and files the spec never mentions. The pull request repeats the list. `/wl-plan` follows
+[the guide of its model](#choose-the-guide-that-each-model-reads).
 
 When the work has an issue, `wl plan start --issue <n>` reads it with `gh` and the spec starts
 from it: the issue's criteria and wording stay, and any change is listed under
 `## Differences from the issue`, which the pull request repeats.
 
+
+### Choose the guide that each model reads
+
+A guide says how to plan, build, frame or research well. The steps of a skill are the same for every model, and the
+guide does not have to be: a small model needs its context for the code, and a team has its own way of building.
+Without any setting, every model reads `standard`, which comes with `wl`.
+
+```sh
+wl config set guides "local/*=short-own" --user
+wl config set guides "hosted/*=payments"
+wl guides
+```
+
+```text
+standard   plan, build, frame, discover  comes with wl
+payments   build                         .wholeloop/guides/payments, adds to standard
+short-own  plan, build                   yours, in ~/.wholeloop/guides/short-own, replaces standard
+
+hosted/*           reads payments   the repository settings
+local/*            reads short-own  your settings
+every other model  reads standard   the default
+```
+
+The first pattern that matches the model decides. The ones of the repository are tried before yours, so one that names
+only some models leaves the rest to you. `*` stands for any text, and a client can go before a colon, as in
+`opencode:local/*=short-own`. `--guide <name>` chooses the guide of one step, on its start or on `wl run`, and goes before both.
+
+- The start of a step prints `Guide: <path> (<name>)`. The file is in the work folder, and `wl log` and `wl cost` show which guide was read.
+- An unattended step knows its model. In a session, `wl` reads it from the records of the client. When they do not say it,
+  only a pattern for every model applies, and the output says so.
+- A correction or an answer keeps the guide that the step started with. A build that goes on with the model of another
+  level reads the guide of that model.
+- A build reads the shared guides and settings of the commit that it starts from, so a change cannot write its own guide.
+- A guide cannot widen what a run may do. The checks, the limits of the policy and the approvals are the same with any of them.
+- A guide that cannot be used stops the step before a model starts, and names the file. `wl doctor` lists it, and the factory
+  takes no work until it is corrected.
+
+[Write a guide](extending.md#write-a-guide-of-your-own) for your team or for a small model.
 
 ### Your own templates
 
@@ -1516,6 +1554,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `research-required` | unset | The sources [that a brief needs](#ask-each-source-with-its-own-reader), such as `usage,decisions`. A personal list adds to the shared one, with `--user` |
 | `research-client`, `research-model` | Unset | The client and the model of the readers. Unset uses the client of the session. They can also be personal settings, with `--user` |
 | `research.<angle>.client`, `research.<angle>.model` | Unset | The client and the model of one angle, such as `research.numbers.model`. They can also be personal settings, with `--user` |
+| `guides` | unset | [The guide that each model reads](#choose-the-guide-that-each-model-reads), as patterns such as `local/*=short-own,*=payments`. The ones of the repository are tried before yours |
 | `run-review` | `off` | Whether another model [reviews a headless build](autonomy.md#review-the-build-with-another-model) before its pull request: `on` is one reviewer, and `angles` one for each question. It can also be a personal setting, with `--user` |
 | `review-angles` | `correctness,security,guidelines,tests` | The questions of a [review from several angles](#review-from-several-angles), 8 at most, built-in or [your own](extending.md#write-an-angle-of-your-own). A shared list is the least that is asked, and a personal one adds to it. It can also be a personal setting, with `--user` |
 | `review-parallel` | `4` | How many angles work at the same time, from 1 to 8. It can also be a personal setting, with `--user` |

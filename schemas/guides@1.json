@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/guides@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/guides@1"
+    },
+    "guides": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "enum": ["built-in", "repository", "user"]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "enum": ["plan", "build", "frame", "discover"]
+            }
+          },
+          "folder": {
+            "type": "string"
+          },
+          "extends": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "about": {
+            "type": "string"
+          }
+        },
+        "required": ["name", "source", "steps"],
+        "additionalProperties": false
+      }
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pattern": {
+            "type": "string"
+          },
+          "guide": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          }
+        },
+        "required": ["pattern", "guide", "from"],
+        "additionalProperties": false
+      }
+    },
+    "problems": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "text": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": ["schema", "guides", "rules", "problems"],
+  "additionalProperties": false
+}

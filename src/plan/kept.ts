@@ -14,6 +14,7 @@ export const WL_FILES = new Set([
   'initiative.md',
   'change.diff',
   'summary.md',
+  'guide.md',
 ])
 
 /** At most this many earlier runs are listed, so the plan start stays short. */

@@ -36,6 +36,12 @@ export function anglesRoot(env: NodeJS.ProcessEnv): string {
   return join(homeOf(env, 'WHOLELOOP_HOME'), '.wholeloop', 'angles')
 }
 
+/** The guides that a person wrote for the steps of every repository (#583). */
+export function guidesRoot(env: NodeJS.ProcessEnv): string {
+  if (env.WHOLELOOP_HOME) return resolve(env.WHOLELOOP_HOME, 'guides')
+  return join(homeOf(env, 'WHOLELOOP_HOME'), '.wholeloop', 'guides')
+}
+
 /** A path as Git reports it, with links resolved, also when its last folders do not exist yet. */
 export function realPath(path: string): string {
   if (existsSync(path)) return realpathSync(path)

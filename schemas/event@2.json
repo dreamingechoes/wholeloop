@@ -736,6 +736,62 @@
           "additionalProperties": false
         },
         "type": {
+          "const": "guide.given"
+        },
+        "step": {
+          "enum": ["plan", "build", "frame", "discover"]
+        },
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "enum": ["built-in", "repository", "user"]
+        },
+        "hash": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "client": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "step", "name", "source", "hash"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
           "const": "step.forecast"
         },
         "forecast": {

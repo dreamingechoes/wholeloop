@@ -16,6 +16,8 @@ export interface Io {
   draw?(text: string): void
   /** Shows what a slow command is doing. Only a person's own terminal has it. */
   live?: Live
+  /** wl runs the command itself, before a turn whose model decides which guide it reads (#583). */
+  unattended?: true
   /** Only a command that waits reads it. Absent, waiting uses the system clock. */
   clock?: Clock
 }

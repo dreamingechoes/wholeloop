@@ -159,6 +159,8 @@ export interface RunState {
     explored?: number | null
     writing?: number | null
   }
+  /** The guides that its steps read, in order (#583). */
+  guides?: { at: string; step: string; name: string }[]
   /** The person's latest decision on a framed problem (#242). */
   frame?: { decision: FrameDecision; note: string; against?: Option }
   /** The latest decision was recorded where the client's records could not be read (#275). */
@@ -460,6 +462,12 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         })
         // The angles of a review work at the same time, so one that ended says nothing of the rest.
         if (!event.turn.angle) delete state.headless?.current
+        break
+      case 'guide.given':
+        state.guides = [
+          ...(state.guides ?? []),
+          { at: event.at, step: event.step, name: event.name },
+        ]
         break
       case 'headless.moved-up':
         if (state.headless) {

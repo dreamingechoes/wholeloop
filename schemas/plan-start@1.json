@@ -271,6 +271,31 @@
         "approvals": {
           "enum": ["spec-and-result", "spec", "none"]
         },
+        "guide": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "source": {
+              "enum": ["built-in", "repository", "user"]
+            },
+            "hash": {
+              "type": "string"
+            },
+            "file": {
+              "type": "string"
+            },
+            "unknownModel": {
+              "const": true
+            }
+          },
+          "required": ["path", "name", "source", "hash"],
+          "additionalProperties": false
+        },
         "replacedChecks": {
           "type": "array",
           "items": {

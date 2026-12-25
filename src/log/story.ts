@@ -104,6 +104,9 @@ const TELL: Tell = {
   }),
   'discover.checked': null,
   'step.forecast': null,
+  'guide.given': ({ step, name, file, client, model }) => ({
+    text: `Guide of the ${step}: ${name}${file ? `, from ${file}` : ''}${client && model ? ` (${choiceName({ client, model })})` : ''}`,
+  }),
   'discover.finished': () => ({ text: 'Brief finished', matters: true }),
   'discover.angle': ({ angle, source, question, skipped }) => ({
     text: skipped ? `Angle ${angle} left out` : `Angle ${angle}, from ${source}: ${question}`,

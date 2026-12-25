@@ -45,7 +45,7 @@ it('names what the template asks, whatever happens to the original during the pl
   const started = await attempt('plan', 'start', SLUG, '--type', 'fix', 'Collapse spaces')
   const folder = who.here(() => workFolder(repo, SLUG))
   const copy = join(folder, 'template.md')
-  expect(started.out.split('\n')[1]).toBe(`Template: ${copy}`)
+  expect(started.out.split('\n')[2]).toBe(`Template: ${copy}`)
   expect(readFileSync(copy, 'utf8')).toBe(TEMPLATE)
   // Neither the original nor the copy decides any more.
   writeFileSync(original, TEMPLATE.replace('## Security', '## Privacy'))

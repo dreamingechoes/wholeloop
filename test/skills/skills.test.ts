@@ -20,6 +20,16 @@ it('keeps client names out of the core', () => {
     expect(readFileSync(join('src', file), 'utf8'), file).not.toMatch(clientName)
 })
 
+// Handed out by wl to the model of a step, so they have the same rules without a skill around them.
+const guides = readdirSync('guides').flatMap((name) =>
+  readdirSync(join('guides', name)).map((file) => [name, file] as const),
+)
+it.each(guides)('keeps guides/%s/%s short and client-neutral', (name, file) => {
+  const guide = readFileSync(join('guides', name, file), 'utf8')
+  expect(guide.trimEnd().split('\n').length).toBeLessThanOrEqual(name === 'detailed' ? 300 : 150)
+  expect(guide).not.toMatch(clientName)
+})
+
 describe.each(names)('skill %s', (name) => {
   const text = readFileSync(join('skills', name, 'SKILL.md'), 'utf8')
 

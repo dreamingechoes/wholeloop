@@ -267,7 +267,7 @@ export async function take(
   let slug: string | undefined
   try {
     requireNewClients(factory, current)
-    const quiet = { ...io, out() {}, err() {} }
+    const quiet: Io = { ...io, unattended: true, out() {}, err() {} }
     if (routine || signal) {
       const now = io.clock?.now()
       slug = signal

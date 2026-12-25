@@ -295,5 +295,4 @@ describe('a problem among the other work', () => {
 it('installs wl-frame with the other skills for every client', () => {
   // The conformance suite installs and checks every embedded skill for each registered adapter.
   expect(Object.keys(SKILLS)).toContain('wl-frame')
-  expect(existsSync(join('skills', 'wl-frame', 'references', 'framing-guide.md'))).toBe(true)
 })
