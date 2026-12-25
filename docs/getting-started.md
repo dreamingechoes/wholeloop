@@ -67,6 +67,10 @@ helper to collapse repeated spaces.
    `@wl-review <slug>` in OpenCode to read the approved spec and committed change in a fresh
    session. Review the pull request and merge it yourself when ready.
 
+To see all your work, with what needs you first, open its page: `/wl-view` in Claude Code, `$wl-view`
+in Codex, `@wl-view` in OpenCode or `wl view` in a terminal. Add a slug to start at one piece of work.
+Its buttons copy commands, which you can run in your terminal or paste in your client.
+
 You can run `wl status`, `wl next` or `wl --help` from your own terminal at any point. The
 [loop guide](loop.md) explains the complete sequence including release and learn. See
 [autonomy](autonomy.md) for what a personal policy can delegate and [commands](commands.md) for

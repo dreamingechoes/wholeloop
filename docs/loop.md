@@ -292,6 +292,10 @@ Page: file:///…/view/index.html
 
 ![The factory with invented work: how much of its limits is used, its turns during the night and the task that stopped](images/view-factory.png)
 
+From a client, invoke the `wl-view` skill: `/wl-view` in Claude Code, `$wl-view` in Codex or `@wl-view`
+in OpenCode. It runs the same command and repeats the line with what needs you. The first time that
+you have work in two projects, `wl next` and `wl status --all` say it once.
+
 `wl view <slug>` starts at that piece of work. `--no-open` only prints the address, as `wl` does by
 itself in a remote session, without a screen and in a turn without a person.
 

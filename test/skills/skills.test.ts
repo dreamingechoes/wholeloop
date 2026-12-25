@@ -62,8 +62,10 @@ describe.each(names)('skill %s', (name) => {
     expect(front).toMatch(/^description: .{20,}$/m)
   })
 
-  it('stays within 80 lines', () => {
-    expect(text.trimEnd().split('\n').length).toBeLessThanOrEqual(80)
+  it('stays within its lines', () => {
+    // Opening a page is one step, and everybody who opens it pays for reading how (#602).
+    const limit = name === 'wl-view' ? 29 : 80
+    expect(text.trimEnd().split('\n').length).toBeLessThanOrEqual(limit)
   })
 
   it('uses the same refusal rule in every step', () => {
