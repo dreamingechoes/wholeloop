@@ -246,6 +246,22 @@
         },
         "until": {
           "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": ["path", "id"],
+            "additionalProperties": false
+          }
         }
       },
       "required": ["goal", "measure", "guardrails", "read", "gain", "attempts", "until"],
@@ -428,6 +444,12 @@
       "additionalProperties": false
     },
     "changed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "reads": {
       "type": "array",
       "items": {
         "type": "string"

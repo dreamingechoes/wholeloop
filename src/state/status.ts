@@ -18,6 +18,9 @@ import { resultsOf } from '../discover/results.js'
 import { mergeLines } from '../factory/choose.js'
 import { duration, escalationsOf, openRuns, watchLines } from '../factory/escalation.js'
 import { policyNotices } from '../factory/tell.js'
+import { attemptsOf } from '../goal/attempts.js'
+import { unmeasuredText } from '../goal/lines.js'
+import { patienceOf } from '../goal/settings.js'
 import { type GoalSummary, standingText, summaryOf } from '../goal/standing.js'
 import { hostFor } from '../hosts/index.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
@@ -302,6 +305,8 @@ function describeChange(
   request: string,
 ): string {
   const failing = run.lastCheck?.checks.filter((check) => !check.passed).map((check) => check.name)
+  if (run.lastCheck?.goal && run.lastCheck.goal.result !== 'gain' && !failing?.length)
+    failing?.push(`the gain for ${run.lastCheck.goal.goal.slug}`)
   const attempt = `attempt ${run.attempts} of ${run.limit ?? '?'}`
   switch (run.phase) {
     case 'planning':
@@ -313,6 +318,7 @@ function describeChange(
       const where = run.worktree ? ` in ${run.worktree}` : ''
       if (run.unable)
         return `${run.unable.map(({ name, reason }) => `${name} could not run: ${reason}`).join(', ')}${where}${approvalsNote(run)}`
+      if (run.unmeasured) return `${unmeasuredText(run.unmeasured)}${where}${approvalsNote(run)}`
       if (!run.lastCheck) return `implementing${where}, no checks run yet${approvalsNote(run)}`
       return run.lastCheck.passed
         ? `${attempt}, checks passing${where}${approvalsNote(run)}`
@@ -527,7 +533,10 @@ export const statusCommand: Command = {
     const named = everything.filter((run) => run.slug === slug && !run.replaced)
     // One that is over is in wl goal, as learned work is in wl log.
     const goals = recordedGoals
-      .map((goal) => ({ ...summaryOf(goal, [], now), repo: goal.repo }))
+      .map((goal) => ({
+        ...summaryOf(goal, attemptsOf(goal, recorded), now, patienceOf(goal.repo)),
+        repo: goal.repo,
+      }))
       .filter((goal) => (slug ? goal.slug === slug : goal.state !== 'ended'))
     if (slug && !named.length && !goals.length)
       throw noRunNamed(slug, {

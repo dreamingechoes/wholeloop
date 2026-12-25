@@ -38,7 +38,9 @@ async function session() {
       await new Promise((resolve) => setTimeout(resolve, 5))
       record('user', text)
     },
-    call(weight: number) {
+    async call(weight: number) {
+      // A call of the millisecond in which it was asked for would be an older one.
+      await new Promise((resolve) => setTimeout(resolve, 5))
       const id = `call-${++calls}`
       const name = 'mcp__analytics__read_share'
       record('assistant', [{ type: 'tool_use', name, id, input: { scope: 'production' } }])
@@ -53,7 +55,7 @@ it('reads a tool from the records, and agrees only what the person answered to',
   await say('I want a lighter page.')
   const asked = await invoke('goal', 'check', GOAL)
   expect(`${asked.out}\n${asked.err}`).toContain('read_share')
-  call(390)
+  await call(390)
   const read = await json('goal', 'check', GOAL)
   expect(read).toMatchObject({
     ready: false,

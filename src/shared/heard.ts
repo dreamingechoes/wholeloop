@@ -25,6 +25,7 @@ const MEASURES: ReadonlySet<RunEvent['type']> = new Set([
   'metric.read',
   'metric.tool-read',
   'goal.read',
+  'goal.unmeasured',
   'pr.observed',
 ])
 
@@ -44,6 +45,7 @@ const DECISIONS = [
   // Several numbers can come in one answer, and each one is a check of its own (#604).
   'goal.checked',
   'goal.agreed',
+  'goal.continued',
 ] as const
 type Decision = (typeof DECISIONS)[number]
 

@@ -3,6 +3,7 @@
 import { existsSync } from 'node:fs'
 import { basename, dirname } from 'node:path'
 import { skillInvoker } from '../cli/skill.js'
+import { patienceOf } from '../goal/settings.js'
 import { hostFor } from '../hosts/index.js'
 import { addCheckpointProgress, checkpointPlan } from '../learn/checkpoints.js'
 import { successIn } from '../learn/decision-due.js'
@@ -11,6 +12,7 @@ import { scopeRuns } from '../plan/initiative.js'
 import { withInterruption } from '../run/interruption.js'
 import { attentionOf, GROUPS, type Group } from '../state/attention.js'
 import type { RunEvent } from '../state/events.js'
+import type { GoalState } from '../state/goals.js'
 import { storeRoot } from '../state/location.js'
 import { actionsBySlug, type NextAction } from '../state/next.js'
 import type { RunState } from '../state/project.js'
@@ -20,6 +22,7 @@ import { type InvalidEvent, readRepos, readRunFile } from '../state/store.js'
 import { costsOf } from './costs.js'
 import { entryOf, titleOf } from './entry.js'
 import { factoryOf } from './factory.js'
+import { goalOf } from './goals.js'
 import type { ViewReport, ViewResult, ViewWork } from './report.js'
 import { resultOf } from './results.js'
 
@@ -63,9 +66,10 @@ export function readView(env: NodeJS.ProcessEnv, now: number, patience?: number)
   const events = new Map<string, RunEvent[]>()
   const invalidEvents: InvalidEvent[] = []
   const unreadable: { run: string; problem: string }[] = []
+  const goals: GoalState[] = []
   const recorded = addCheckpointProgress(
     store,
-    listRuns(store, { events, invalidEvents, unreadable }),
+    listRuns(store, { events, invalidEvents, unreadable, goals }),
   )
   const states = new Map(recorded.map((run) => [run.id, run]))
   const hasSuccess = successIn(store)
@@ -159,12 +163,22 @@ export function readView(env: NodeJS.ProcessEnv, now: number, patience?: number)
       ...(existsSync(path) ? {} : { missing: true as const }),
     }
   })
+  const agreed = goals.flatMap((goal) => {
+    const project = projects.get(goal.repo)
+    if (!project) return []
+    const titles = (run: RunState) =>
+      titleOf(run, events.get(run.id) ?? [], readRunFile(store, run.id, writtenFile(run)) ?? '')
+    const patience = patienceOf(goal.repo)
+    const { name, runs } = project
+    return goalOf(goal, { project: name, runs, now, patience, titleOf: titles }) ?? []
+  })
   return {
     readAt: new Date(now).toISOString(),
     needs: listed.reduce((sum, { needs }) => sum + needs, 0),
     projects: listed,
     work,
     results,
+    ...(agreed.length ? { goals: agreed } : {}),
     factory: repos.flatMap(
       (root) =>
         factoryOf(

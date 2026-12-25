@@ -743,6 +743,24 @@ td.spent {
   overflow-wrap: anywhere;
   min-width: 0;
 }
+.goal {
+  margin-bottom: 34px;
+}
+.goal p {
+  margin-bottom: 6px;
+}
+p.goal {
+  margin-bottom: 10px;
+}
+svg.goal-line {
+  width: 620px;
+  max-width: 100%;
+  min-width: 480px;
+  margin-bottom: 0;
+}
+svg text.target {
+  fill: var(--good);
+}
 .helped svg {
   display: block;
   max-width: 400px;

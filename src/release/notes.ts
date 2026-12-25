@@ -5,6 +5,7 @@
 import { BOARD_NOTES, boardNotes } from '../board/standing.js'
 import type { Commit } from '../build/changes.js'
 import { personCheckLines } from '../confirm/evidence.js'
+import { proposedLines } from '../goal/lines.js'
 import { CHECKPOINT_NOTES, checkpointNotes } from '../learn/impact.js'
 import { criterionLines, parseSuccessCriterion } from '../plan/criteria.js'
 import { type SliceOf, sliceLine } from '../plan/initiative.js'
@@ -88,6 +89,7 @@ export function releaseNotes({
     '## What changes',
     spec.sections.get('Goal') ?? '',
     '',
+    ...proposedLines(run),
     ...(verified.length ? ['## Verified by wl', ...verified, ''] : []),
     ...(yes.length
       ? ['## Confirmed by the reviewer', ...yes.map((item) => `- ${item.text}`), '']

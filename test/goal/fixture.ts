@@ -1,5 +1,5 @@
 // A project whose numbers are two files, so a commit changes them, and a goal that asks for less.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { run as wl } from '../../src/cli/run.js'
 import { outputSchemas } from '../../src/contracts/output.js'
@@ -42,6 +42,7 @@ export function goalProject(files: Record<string, string> = {}) {
     ...{ repo, store, env, invoke, json, write },
     bind: (metric: string, channel: string, source: string, ...more: string[]) =>
       invoke('config', 'bind', `metric.${metric}`, channel, source, ...more),
+    shared: () => readFileSync(join(repo, '.wholeloop/config.json'), 'utf8'),
     /** What an attempt leaves on the default branch. */
     commit(changed: Record<string, string>) {
       for (const [name, text] of Object.entries(changed)) writeFileSync(join(repo, name), text)
@@ -59,17 +60,24 @@ export function goalProject(files: Record<string, string> = {}) {
 export type GoalProject = ReturnType<typeof goalProject>
 
 /** Started, bound and written, and not measured yet. */
-export async function writtenGoal(parts?: GoalParts, files?: Record<string, string>) {
+export async function writtenGoal(
+  parts?: GoalParts,
+  files?: Record<string, string>,
+  command = 'cat page-weight',
+) {
   const project = goalProject(files)
-  await project.bind('page-weight', 'command', 'cat page-weight')
+  await project.bind('page-weight', 'command', command)
   await project.bind('page-errors', 'command', 'cat page-errors')
   await project.invoke('goal', 'start', GOAL, 'The home page weighs less than 200 KB')
   project.write(parts)
+  // A project of a team has its settings in a commit.
+  if (files?.['.wholeloop/config.json'])
+    project.commit({ '.wholeloop/config.json': project.shared() })
   return project
 }
 
-export async function agreedGoal(parts?: GoalParts, files?: Record<string, string>) {
-  const project = await writtenGoal(parts, files)
+export async function agreedGoal(...given: Parameters<typeof writtenGoal>) {
+  const project = await writtenGoal(...given)
   for (const step of ['check', 'approve']) {
     const { code, err } = await project.invoke('goal', step, GOAL)
     if (code) throw new Error(err)

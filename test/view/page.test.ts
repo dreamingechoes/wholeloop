@@ -6,12 +6,15 @@ import {
   duration,
   type Filter,
   factoryHeading,
+  type Goal,
   heading,
+  heights,
   type Looking,
   type Metric,
   metricName,
   moment,
   oldNote,
+  pointsOf,
   resultsHeading,
   scale,
   shown,
@@ -155,6 +158,36 @@ describe('the results and the factory', () => {
     for (const number of [before ?? 0, after ?? 0, value]) {
       expect(x(number)).toBeGreaterThanOrEqual(0)
       expect(x(number)).toBeLessThanOrEqual(360)
+    }
+  })
+  it('draws what helped as the line, and the rest apart', () => {
+    const [goal] = example.goals ?? []
+    if (!goal) throw new Error('Expected a goal.')
+    expect(pointsOf(goal)).toEqual([
+      { name: 'Start', label: '412 KB', value: 412, kept: true, open: false },
+      { name: 'Compress images', label: '318 KB', value: 318, kept: true, open: false },
+      { name: 'Later comments', label: 'Not proposed', value: 317, kept: false, open: false },
+      // Nobody read it yet, so it stands where the goal is.
+      { name: 'Smaller fonts', label: 'Building now', value: 318, kept: false, open: true },
+    ])
+    expect(pointsOf({ ...goal, start: null })).toEqual([])
+    const [first] = goal.attempts
+    if (!first) throw new Error('Expected an attempt.')
+    const many = Array.from({ length: 12 }, (_, index) => ({ ...first, value: 400 - index * 10 }))
+    const points = pointsOf({ ...goal, attempts: many })
+    expect(points.map(({ value }) => value)).toEqual([340, 330, 320, 310, 300, 290])
+    expect(points[0]).toMatchObject({ name: 'After 7', label: '340 KB' })
+  })
+  it.each<[number[], number | null]>([
+    [[412, 318], 200],
+    [[0, 0], 0],
+    [[-4, 6], null],
+  ])('keeps the numbers %j and the target %s inside the drawing of a goal', (values, target) => {
+    const points = values.map((value) => ({ name: '', label: '', value, kept: true, open: false }))
+    const y = heights(points, target, 150)
+    for (const value of [...values, ...(target === null ? [] : [target])]) {
+      expect(y(value)).toBeGreaterThan(0)
+      expect(y(value)).toBeLessThan(150)
     }
   })
   it('says what moved and what waits', () => {

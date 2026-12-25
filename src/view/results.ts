@@ -9,7 +9,7 @@ import type { ViewResult } from './report.js'
 
 type Metric = ViewResult['metrics'][number]
 
-function lineOf(target: string, baseline: ImpactRow['baseline']): Metric['line'] {
+export function lineOf(target: string, baseline: ImpactRow['baseline']): Metric['line'] {
   const line = targetLine(target, baseline)
   return line && line.value !== null ? { limit: line.limit, value: line.value } : null
 }

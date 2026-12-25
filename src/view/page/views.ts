@@ -1,6 +1,7 @@
 // The three views of the page: the work, whether each change helped, and what the factory did.
 import { detail, pips } from './detail.js'
-import { type Child, command, h, svg, wide } from './dom.js'
+import { type Child, command, h, prose, svg, wide } from './dom.js'
+import { goalChart } from './goal.js'
 import {
   ago,
   duration,
@@ -179,8 +180,9 @@ const DECISIONS: Record<string, string> = {
   remove: 'You took it out',
 }
 
-export function resultsView({ results }: PageData, { project }: Looking) {
+export function resultsView({ work, results, goals = [] }: PageData, { project }: Looking) {
   const own = results.filter((result) => !project || result.project === project)
+  const reached = goals.filter((goal) => !project || goal.project === project)
   return h(
     'div',
     { class: 'page' },
@@ -238,6 +240,33 @@ export function resultsView({ results }: PageData, { project }: Looking) {
           )
         }),
       ),
+    reached.length > 0 && [
+      h('h2', {}, 'Goals'),
+      reached.map((goal) =>
+        h(
+          'section',
+          { class: 'goal' },
+          h(
+            'p',
+            {},
+            h('b', {}, prose(goal.goal)),
+            h('span', { class: 'muted' }, ` · ${goal.project}`),
+          ),
+          h('p', { class: 'muted' }, goal.says),
+          goalChart(goal),
+          h(
+            'p',
+            { class: 'small' },
+            goal.attempts.map(({ run, title }, index) => [
+              index ? ', ' : 'Its attempts: ',
+              work.some((item) => item.run === run)
+                ? h('button', { class: 'link', 'data-item': run }, title)
+                : title,
+            ]),
+          ),
+        ),
+      ),
+    ],
   )
 }
 

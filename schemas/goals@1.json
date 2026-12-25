@@ -93,6 +93,9 @@
           },
           "note": {
             "type": "string"
+          },
+          "spoiled": {
+            "const": true
           }
         },
         "required": ["run", "slug", "goal", "state"],

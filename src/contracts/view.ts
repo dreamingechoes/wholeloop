@@ -81,6 +81,8 @@ const viewWork = object({
   partOf: optional(string),
   /** The work that it goes on from, by its slug. */
   follows: optional(string),
+  /** The run of the goal that it is an attempt of. */
+  goal: optional(string),
   outside: optional(literal(true)),
   /** The folder of its project is not there. */
   missing: optional(literal(true)),
@@ -112,6 +114,32 @@ const viewResult = object({
   next: optional(string),
   decision: optional(string),
   metrics: array(viewMetric),
+})
+const viewGoal = object({
+  run: string,
+  project: string,
+  slug: string,
+  goal: string,
+  state: oneOf('proposed', 'open', 'ended'),
+  ended: optional(string),
+  /** The line of wl goal. */
+  says: string,
+  metric: string,
+  unit: optional(string),
+  target: string,
+  line: nullable(object({ limit: oneOf('at least', 'at most'), value: number })),
+  /** The number when the person agreed it, and the last one that was read. */
+  start: nullable(number),
+  now: optional(nullable(number)),
+  /** The first one first. Its value is what it reached, also when it was not proposed. */
+  attempts: array(
+    object({
+      ...{ run: string, slug: string, title: string },
+      result: oneOf('open', 'gain', 'none', 'unknown'),
+      value: nullable(number),
+      text: string,
+    }),
+  ),
 })
 const viewFactory = object({
   project: string,
@@ -158,6 +186,7 @@ export const viewReport = object({
   ),
   work: array(viewWork),
   results: array(viewResult),
+  goals: optional(array(viewGoal)),
   factory: array(viewFactory),
   /** Records that say nothing that can be shown, not even whose they are. */
   unreadable: optional(array(object({ run: string, problem: string }))),

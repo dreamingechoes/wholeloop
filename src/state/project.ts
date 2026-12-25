@@ -4,6 +4,7 @@
 import { afterDecision, type OpposingCase, type Option, withCase } from '../against/case.js'
 import type { recordedBoard } from '../contracts/board.js'
 import type { cardMove } from '../contracts/factory.js'
+import type { goalLink, goalMeasured, goalUnmeasured } from '../contracts/goal.js'
 import type { headlessState, headlessStop } from '../contracts/headless.js'
 import type { maintenanceRun } from '../contracts/maintenance.js'
 import type { Outside } from '../contracts/outcome.js'
@@ -223,7 +224,14 @@ export interface RunState {
     criteria: CriterionResult[] | null
     sensitivityProblem?: string
     checksChanged?: string[]
+    goal?: Value<typeof goalMeasured>
   } | null
+  /** The goal that it is an attempt of, with when it started (#605). */
+  goalOf?: Value<typeof goalLink> & { at: string }
+  /** Why the last check could not say whether it helps its goal. */
+  unmeasured?: Value<typeof goalUnmeasured>
+  /** The versions of the measure's files that the person let it change. */
+  goalAllowed?: string[]
   /** The checks that could not start the last time, until an attempt runs them (#593). */
   unable?: { name: string; reason: string }[]
   /** Every attempt, oldest first, with the checks that failed in it. */
@@ -396,6 +404,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     slices: null,
     partOf: plan?.partOf ?? null,
     ...('from' in first && first.from ? { from: first.from } : {}),
+    ...(plan?.goalOf ? { goalOf: { ...plan.goalOf, at: plan.at } } : {}),
     phase:
       plan || scope
         ? 'planning'
@@ -447,6 +456,8 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     updatedAt: first.at,
   }
   for (const event of events) {
+    // The turn that ends an attempt goes on after it, and what it cost is recorded then (#605).
+    if (state.phase === 'dropped' && !event.type.startsWith('headless.')) continue
     state.updatedAt = event.at
     // The checker records its results from a conversation of its own, which holds no work.
     if (
@@ -838,6 +849,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       case 'check.recorded':
         delete state.unreproduced
         delete state.unable
+        delete state.unmeasured
         state.attempts = Math.max(state.attempts, event.attempt)
         state.lastCheck = {
           attempt: event.attempt,
@@ -848,6 +860,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           criteria: event.criteria ?? null,
           ...(event.sensitivityProblem ? { sensitivityProblem: event.sensitivityProblem } : {}),
           ...(event.checksChanged ? { checksChanged: event.checksChanged } : {}),
+          ...(event.goal ? { goal: event.goal } : {}),
         }
         state.history.push({
           followUp: state.followUp,
@@ -859,6 +872,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
             ...(event.criteria ?? []).flatMap((criterion, index) =>
               criterion.status === 'failed' ? [`criterion ${index + 1}`] : [],
             ),
+            ...(event.goal && event.goal.result !== 'gain' ? ['no gain for its goal'] : []),
           ],
           failedEvidence: [
             ...(event.sensitivityProblem ? [event.sensitivityProblem] : []),
@@ -867,6 +881,13 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
               .map((criterion) => criterion.evidence),
           ],
         })
+        break
+      case 'goal.unmeasured':
+        state.unmeasured = event.unmeasured
+        break
+      case 'goal.allowed':
+        state.goalAllowed = [...(state.goalAllowed ?? []), ...event.ids]
+        delete state.unmeasured
         break
       case 'check.baseline':
         state.baseline = {
@@ -935,8 +956,10 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         // A build already in flight can finish a command after the drop. The drop is final;
         // the events stay in the log, but they cannot put that run back in progress (#177).
         // Following a change that wl did not build can stop, and the change stays where it is.
-        if (!state.merge || state.outside)
-          return { ...state, phase: 'dropped', dropReason: event.reason }
+        if (state.merge && !state.outside) break
+        if (!state.goalOf) return { ...state, phase: 'dropped', dropReason: event.reason }
+        state.phase = 'dropped'
+        state.dropReason = event.reason
         break
       case 'rehearse.refused':
         state.unrehearsed = event.reason

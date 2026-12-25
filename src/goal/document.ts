@@ -162,8 +162,8 @@ const digest = (value: unknown) => sha256(JSON.stringify(value))
 /** What the person agrees: everything in the terms, so that a change of any of it is seen. */
 export const termsHash = (terms: GoalTerms) => digest(terms)
 /** Only what the number means. While it stays, the first number and the count of attempts do too. */
-export const measureHash = ({ measure, guardrails, read }: GoalTerms) =>
-  digest({ measure, guardrails, read })
+export const measureHash = ({ measure, guardrails, read, files }: GoalTerms) =>
+  digest({ measure, guardrails, read, ...(files ? { files } : {}) })
 
 /** What changed since the agreement, in the words of the document. */
 export function changedTerms(agreed: GoalTerms, now: GoalTerms): string[] {
@@ -175,7 +175,13 @@ export function changedTerms(agreed: GoalTerms, now: GoalTerms): string[] {
     'the smallest gain': ({ gain }) => gain,
     'the limits': ({ attempts, until }) => [attempts, until],
   }
-  return Object.entries(parts).flatMap(([name, part]) =>
-    digest(part(agreed)) === digest(part(now)) ? [] : [name],
-  )
+  return [
+    ...Object.entries(parts).flatMap(([name, part]) =>
+      digest(part(agreed)) === digest(part(now)) ? [] : [name],
+    ),
+    // One agreed before they were recorded says nothing about them.
+    ...(agreed.files && digest(agreed.files) !== digest(now.files ?? [])
+      ? ['the files of the measure']
+      : []),
+  ]
 }

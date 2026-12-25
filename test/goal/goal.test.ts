@@ -52,6 +52,7 @@ describe('wl goal check', () => {
       'page-weight: 412 KB now, read 3 times between 412 and 412. The goal is at most 200.',
       'page-errors: 0 now, and it has to stay at most 0.',
       'A gain of less than 5 does not count. At most 5 attempts, until 2027-02-01.',
+      'An attempt can change page-errors and page-weight, which the commands read. Name in goal-files what it should not.',
       `Next: show it to the person. When they agree, run wl goal approve ${GOAL}`,
     ])
     expect(events().at(-1)).toMatchObject({

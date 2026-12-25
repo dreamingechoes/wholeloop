@@ -30,6 +30,7 @@ import { outlookLine } from '../cost/forecast.js'
 import { lookAhead, lookAheadHere } from '../cost/outlook.js'
 import { type BriefOrigin, briefLines, briefOrigin, finishedBrief } from '../discover/from-brief.js'
 import { type FramedProblem, framedLines, framedProblem, goProblem } from '../frame/plan-from.js'
+import { ATTEMPT_FILE, startAttempt } from '../goal/brief.js'
 import { guideStart, handGuide, pickGuide } from '../guides/give.js'
 import { hostFor } from '../hosts/index.js'
 import { noticeAccess } from '../install/access.js'
@@ -138,7 +139,7 @@ import {
 } from './workspace.js'
 
 const START_USAGE =
-  'wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--from <problem>|<brief>] [--after <slug> [--error <id>]] [--lesson <id>] [--in <initiative>] [--prd <path>] [--guide <name>] "<idea>" [--json]'
+  'wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--from <problem>|<brief>] [--after <slug> [--error <id>]] [--for <goal>] [--lesson <id>] [--in <initiative>] [--prd <path>] [--guide <name>] "<idea>" [--json]'
 const USAGE = `${START_USAGE} | ${CHECK_USAGE} | wl plan approve <slug> [--by policy] [--json]`
 
 /**
@@ -179,6 +180,7 @@ export async function startPlan(
       after: { type: 'string' },
       error: { type: 'string' },
       lesson: { type: 'string' },
+      for: { type: 'string' },
       in: { type: 'string' },
       from: { type: 'string' },
       prd: { type: 'string' },
@@ -207,6 +209,16 @@ export async function startPlan(
       'A plan that starts from an error is a fix: drop --type or use --type fix.',
       START_USAGE,
     )
+  if (
+    values.for !== undefined &&
+    [values.after, values.lesson, values.in, values.prd].some((other) => other !== undefined)
+  )
+    throw usageError(
+      'An attempt of a goal starts from its history: drop --after, --lesson, --in and --prd with --for.',
+      START_USAGE,
+    )
+  if (values.for !== undefined && values.type === 'initiative')
+    throw usageError('An attempt of a goal is one change: drop --type initiative.', START_USAGE)
   if (values.type === 'initiative') {
     if (values.guide !== undefined)
       throw usageError('An initiative has one guide, for every model: drop --guide.', START_USAGE)
@@ -230,6 +242,7 @@ export async function startPlan(
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
   requireFreeSlug(store, root, slug)
+  const aim = values.for === undefined ? null : startAttempt({ root, store }, values.for, io)
   const slice =
     values.in === undefined
       ? null
@@ -336,12 +349,18 @@ export async function startPlan(
     ...(adopted ? { lesson: adopted } : {}),
     ...(slice ? { partOf: { run: slice.initiative.id, slug: slice.initiative.slug } } : {}),
     ...(fromRun ? { from: { run: fromRun.id, slug: fromRun.slug } } : {}),
+    ...(aim ? { goalOf: { run: aim.run, slug: aim.slug } } : {}),
     budget,
     ...(gate ? { gate } : {}),
   })
   const guideFile = picked && handGuide({ root, store }, { id: run, slug }, picked)
   const guide = guideFile && guideStart(guideFile, picked, shownPath(io.cwd, guideFile))
   const templateFile = keepTemplate(store, run, dirname(file), template)
+  // A run with nobody there reads it from its folder, as it reads the task of a tracker.
+  if (aim) {
+    writeFileSync(join(dirname(file), ATTEMPT_FILE), `${aim.lines.join('\n')}\n`)
+    writeRunFile(store, run, ATTEMPT_FILE, `${aim.lines.join('\n')}\n`)
+  }
   // Keep the approved slice's selected measurement names so later readings know its scope.
   if (slice?.slice.covers?.metrics.length)
     writeRunFile(store, run, 'metric-coverage', slice.slice.covers.metrics.join('\n'))
@@ -415,6 +434,7 @@ export async function startPlan(
           }
         : null,
       ...(repairs ? { repairs } : {}),
+      ...(aim ? { goal: { slug: aim.slug, brief: aim.lines, attempts: aim.attempts } } : {}),
       lesson: adopted,
       ...(prd ? { prd } : fromPayload(framed, brief)),
       proposeSuccess: workType === 'feat' || framed !== null,
@@ -465,6 +485,7 @@ export async function startPlan(
           ]
         : []),
       ...(repairs ? repairLines(repairs) : []),
+      ...(aim ? ['', ...aim.lines, ''] : []),
       ...(adopted ? [`Adopts lesson: ${adopted.finding} (${adopted.runs.join(', ')})`] : []),
       ...(adopted?.file ? [`Spec context: adopt the lesson in ${adopted.file}.`] : []),
       ...(prd ? slicePrdLines(prd) : []),
@@ -491,7 +512,7 @@ export async function startPlan(
         : []),
       // A feature is what users notice, and the section was easy to forget there (#100). Other
       // types may still have one; the guide says when.
-      ...(workType === 'feat' && !framed
+      ...(workType === 'feat' && !framed && !aim
         ? [
             'Success: a feature is a change users notice, so propose a ## Success section saying how to tell after release whether it worked.',
           ]

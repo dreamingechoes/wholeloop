@@ -13,9 +13,10 @@ import type { Schema } from '../../src/contracts/schema.js'
 import { matches } from '../../src/contracts/validate.js'
 import { approvalHash } from '../../src/plan/approval.js'
 import { specPath } from '../../src/plan/workspace.js'
+import { findGoal } from '../../src/state/goals.js'
 import { readReviews, saveReviews } from '../../src/state/reviews.js'
 import { findRun } from '../../src/state/runs.js'
-import { appendEvent, readRunFile, writeRunFile } from '../../src/state/store.js'
+import { appendEvent, newRunId, readRunFile, writeRunFile } from '../../src/state/store.js'
 import { goalText } from '../goal/goal-text.js'
 import { fakeGh, SLUG, SPEC, titleTests } from '../helpers/flow.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
@@ -809,6 +810,29 @@ Flag: flag.checkout
   { name: name('goal-approve'), args: ['goal', 'approve', goal] },
   { name: name('goal'), args: ['goal', goal] },
   { name: name('goals'), args: ['goal'] },
+  {
+    name: name('goal-allow'),
+    args: ['goal', goal, '--allow', 'smaller-page'],
+    before({ repo, env }) {
+      const store = env.WHOLELOOP_HOME ?? ''
+      const link = { run: findGoal(store, repo, goal)?.id ?? '', slug: goal }
+      const id = newRunId('smaller-page')
+      const start = {
+        ...{ idea: 'A smaller page', issue: null, workType: 'feat' as const },
+      }
+      appendEvent(store, id, repo, {
+        ...{ type: 'plan.started', slug: 'smaller-page', goalOf: link, ...start },
+      } as Parameters<typeof appendEvent>[3])
+      appendEvent(store, id, repo, {
+        ...{ type: 'build.started', branch: 'main', base: 'main', limit: 3 },
+      })
+      appendEvent(store, id, repo, {
+        type: 'goal.unmeasured',
+        unmeasured: { goal: link, kind: 'measure changed', detail: 'goal.md' },
+      })
+      writeDoc(repo, goal, 'goal.md', goalText({ gain: 'Smallest gain: 1' }))
+    },
+  },
   { name: 'wholeloop/status@2', args: ['status'] },
   { name: name('clean-folders'), args: ['clean'] },
   { name: name('error'), args: ['build', 'start', 'absent-slug'], code: 3 },

@@ -1,7 +1,7 @@
 // The controller advances from recorded state. Native summaries never stand in for a step.
 
 import { buildCommand } from '../build/command.js'
-import { loadRun, type RunContext, requireOwnPlan } from '../build/context.js'
+import { loadRun, type RunContext, requireActiveRun, requireOwnPlan } from '../build/context.js'
 import { workingTree } from '../build/tree.js'
 import { requireRoot } from '../check/command.js'
 import { readConfig, worktreesOn } from '../check/config.js'
@@ -17,6 +17,7 @@ import { outlookLine, tightLine } from '../cost/forecast.js'
 import { modelCosts, modelLine } from '../cost/models.js'
 import { forecastResults, lookAhead } from '../cost/outlook.js'
 import { moveCards } from '../factory/move.js'
+import { unmeasuredText } from '../goal/lines.js'
 import { GuideProblem, type PickedGuide, pickGuide } from '../guides/give.js'
 import { hostProblem } from '../hosts/answer.js'
 import { tell } from '../log/story.js'
@@ -238,6 +239,21 @@ function nextStep(
   now = Date.now(),
 ): RunStep | Stop {
   const { run, store, work, root } = context
+  if (run.phase === 'dropped' && run.goalOf)
+    return stop(
+      'limit',
+      `${run.slug} ended: ${run.dropReason ?? 'dropped'}.`,
+      `wl goal ${run.goalOf.slug} shows what is left.`,
+    )
+  if (run.unmeasured && !reply)
+    return needsPerson(
+      run.slug,
+      'build',
+      `${unmeasuredText(run.unmeasured)} No attempt was used.`,
+      run.unmeasured.kind === 'measure changed'
+        ? `Let it with wl goal ${run.unmeasured.goal.slug} --allow ${run.slug} and continue with wl run ${run.slug}. Or ask for another way with wl run ${run.slug} --reply "<answer>".`
+        : `Correct what failed, then continue with wl run ${run.slug} --reply "<what you did>".`,
+    )
   const held = grant.until === 'planned' ? null : heldNow(context)
   const asked = pullRequestStop(run, readRun(store, run.id), grant, person)
   if (asked) return asked
@@ -585,7 +601,12 @@ async function control(
     }
   }
   if (recovered?.parked) return format(initial, recovered.parked)
-  const lookup = () => loadRun(io, slug, USAGE)
+  // An attempt of a goal that brought no gain ends in its own turn, and that is how the run ends too.
+  const lookup = () => {
+    const now = loadRun(io, slug, USAGE, { allowDropped: true })
+    if (!now.run.goalOf) requireActiveRun(now.run)
+    return now
+  }
   const readyReply = Boolean(options.reply && readyDecision(priorStop))
   if (options.reply) {
     const step = priorStop?.step === 'plan' ? 'plan' : 'build'

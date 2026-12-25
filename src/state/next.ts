@@ -9,7 +9,9 @@ import { EXIT } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { detectSession } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
-import { standingText, summaryOf } from '../goal/standing.js'
+import { attemptsOf } from '../goal/attempts.js'
+import { patienceOf } from '../goal/settings.js'
+import { type GoalSummary, standingText, summaryOf } from '../goal/standing.js'
 import { hostFor } from '../hosts/index.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
 import { decisionDue, successIn } from '../learn/decision-due.js'
@@ -221,25 +223,31 @@ function unfinished(run: RunState, invoke: SkillInvoker, change: string): NextAc
 
 const oldest = (a: RunState, b: RunState) => a.updatedAt.localeCompare(b.updatedAt)
 
+/** Where a goal is, and whether an attempt for it is still going on. */
+export interface GoalNow {
+  summary: GoalSummary
+  busy: boolean
+}
+
 /** A goal that the person has not agreed, or one that is still far. One that is over needs nothing. */
 function goalActions(
-  goals: readonly GoalState[],
+  goals: readonly GoalNow[],
   state: 'proposed' | 'open',
   invoke: SkillInvoker,
 ): NextAction[] {
-  return goals.flatMap((goal): NextAction[] => {
-    const summary = summaryOf(goal)
-    if (summary.state !== state) return []
+  return goals.flatMap(({ summary, busy }): NextAction[] => {
+    // What an attempt needs is its own action.
+    if (summary.state !== state || busy) return []
     return [
       {
         // The published kinds are closed, and what moves a goal is a plan.
         kind: 'plan',
-        slug: goal.slug,
+        slug: summary.slug,
         text:
           state === 'open'
-            ? `Goal ${goal.slug}: ${standingText(summary)}`
-            : `The goal ${goal.slug} is not agreed yet: finish its measure and limits, and ask the person to agree it.`,
-        ...invoke('wl-goal', goal.slug),
+            ? `Goal ${summary.slug}: ${standingText(summary)}`
+            : `The goal ${summary.slug} is not agreed yet: finish its measure and limits, and ask the person to agree it.`,
+        ...invoke('wl-goal', summary.slug),
         ready: false,
       },
     ]
@@ -256,7 +264,7 @@ function actionLevels(
   invoke: SkillInvoker,
   conflicting: (run: RunState) => boolean,
   change: string,
-  goals: readonly GoalState[] = [],
+  goals: readonly GoalNow[] = [],
 ): { label: string; actions: NextAction[] }[] {
   const forRun = (run: RunState, current: ClientSession | null, action: NextAction) =>
     forSession(run, current, action, change)
@@ -490,7 +498,7 @@ export function nextAction(
   invoke: SkillInvoker = defaultSkillInvoker,
   conflicting: (run: RunState) => boolean = () => false,
   change = 'pull request',
-  goals: readonly GoalState[] = [],
+  goals: readonly GoalNow[] = [],
 ): Next {
   const levels = actionLevels(runs, hasSuccess, current, invoke, conflicting, change, goals)
   const ready = levels.find(({ label }) => label === SLICES)?.actions ?? []
@@ -575,8 +583,15 @@ export function nextForRepository(
   env: NodeJS.ProcessEnv,
   askPrs = false,
 ): Next {
-  const goals: GoalState[] = []
-  const runs = addCheckpointProgress(store, listRuns(store, { repo: root, goals }))
+  const recorded: GoalState[] = []
+  const runs = addCheckpointProgress(store, listRuns(store, { repo: root, goals: recorded }))
+  const goals = recorded.map((goal) => {
+    const attempts = attemptsOf(goal, runs)
+    return {
+      summary: summaryOf(goal, attempts, Date.now(), patienceOf(root)),
+      busy: attempts.some(({ result }) => result === 'open'),
+    }
+  })
   const conflicting = askPrs ? conflictingRuns(root, env, runs) : new Set<string>()
   return nextAction(
     runs,

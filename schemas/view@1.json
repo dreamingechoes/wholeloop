@@ -251,6 +251,9 @@
           "follows": {
             "type": "string"
           },
+          "goal": {
+            "type": "string"
+          },
           "outside": {
             "const": true
           },
@@ -390,6 +393,133 @@
           }
         },
         "required": ["run", "project", "slug", "title", "helped", "metrics"],
+        "additionalProperties": false
+      }
+    },
+    "goals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": "string"
+          },
+          "project": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "state": {
+            "enum": ["proposed", "open", "ended"]
+          },
+          "ended": {
+            "type": "string"
+          },
+          "says": {
+            "type": "string"
+          },
+          "metric": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "limit": {
+                    "enum": ["at least", "at most"]
+                  },
+                  "value": {
+                    "type": "number"
+                  }
+                },
+                "required": ["limit", "value"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "now": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attempts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "run": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "result": {
+                  "enum": ["open", "gain", "none", "unknown"]
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": ["run", "slug", "title", "result", "value", "text"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "run",
+          "project",
+          "slug",
+          "goal",
+          "state",
+          "says",
+          "metric",
+          "target",
+          "line",
+          "start",
+          "attempts"
+        ],
         "additionalProperties": false
       }
     },
