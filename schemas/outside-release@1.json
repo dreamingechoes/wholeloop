@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/outside-release@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/outside-release@1"
+    },
+    "host": {
+      "enum": ["github", "gitlab"]
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "merge": {
+      "type": "object",
+      "properties": {
+        "commit": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        }
+      },
+      "required": ["commit", "at"],
+      "additionalProperties": false
+    },
+    "deployment": {
+      "type": "object",
+      "properties": {
+        "commit": {
+          "type": "string"
+        },
+        "state": {
+          "enum": ["unknown", "failed", "absent", "pending", "completed"]
+        },
+        "contexts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["commit", "state", "contexts"],
+      "additionalProperties": false
+    },
+    "notes": {
+      "type": "string"
+    },
+    "next": {
+      "type": "string"
+    }
+  },
+  "required": ["schema", "host", "run", "slug", "url", "merge", "deployment", "notes", "next"],
+  "additionalProperties": false
+}

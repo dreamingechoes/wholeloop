@@ -39,6 +39,7 @@ export const openCommand: Command = {
       allowDropped: true,
       allowProblem: true,
       allowQuestion: true,
+      allowOutside: true,
     })
     if (values.print) {
       io.out(documentOf(store, root, run).trimEnd())

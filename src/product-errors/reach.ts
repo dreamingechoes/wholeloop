@@ -35,7 +35,9 @@ export function reached(scope: MetricScope) {
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
   const owner = inherited ? (ownerOf(run, runs) ?? run) : run
   return {
-    since: rollout ? firstExposure(readRun(store, owner.id)) : (merges[0]?.at ?? null),
+    since: rollout
+      ? firstExposure(readRun(store, owner.id))
+      : (merges[0]?.at ?? run.outside?.since ?? null),
     commit: merges.at(-1)?.commit ?? null,
     files: () => [...new Set(merges.flatMap(({ commit }) => changedFiles(root, commit) ?? []))],
   }

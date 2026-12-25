@@ -403,6 +403,13 @@ const TELL: Tell = {
     text: `Pull request description changed${section ? ` in ${section}` : ''}`,
   }),
   'pr.closed': () => ({ text: 'Pull request closed without a merge', matters: true }),
+  'outcome.started': ({ change, since, purpose }) => ({
+    text: `Followed from ${change ? `its merge, ${commitName(change.commit)}` : `${since}, declared by the person`}. Not built with wl`,
+    details: [purpose],
+    matters: true,
+  }),
+  'outcome.updated': ({ purpose }) => ({ text: `Its purpose: ${purpose}` }),
+  'outcome.written': () => ({ text: 'The person agreed what to measure', matters: true }),
   'run.done': ({ note }) => ({ text: `Done${note ? `: ${note}` : ''}`, matters: true }),
   'run.dropped': ({ reason }) => ({ text: `Dropped: ${reason}`, matters: true }),
   'pr.merged': ({ commit }) => ({ text: `Merged as ${commitName(commit)}`, matters: true }),

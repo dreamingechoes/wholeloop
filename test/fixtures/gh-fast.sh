@@ -12,7 +12,7 @@ case "${1:-}:${2:-}" in
   pr:create) if [[ -z ${FAKE_GH_CREATE_FAIL_ONCE:-} ]]; then mode=create; fi ;;
   pr:ready) if [[ ${FAKE_GH_READY:-} != fail ]]; then mode=quiet; fi ;;
   pr:close) mode=quiet ;;
-  repo:view) mode=unknown ;;
+  repo:view) mode=unknown; if [[ -n ${FAKE_GH_REPO:-} ]]; then mode=repo; fi ;;
   pr:comment) if [[ ${FAKE_GH_COMMENT:-} != fail ]]; then mode=quiet; fi ;;
   issue:view) if [[ ${FAKE_GH_ISSUE:-} != fail ]]; then mode=issue; fi ;;
   api:*/commits/*/check-runs) if [[ -z ${FAKE_GH_DEPLOYMENT:-} ]]; then mode=runs; fi ;;
@@ -73,6 +73,7 @@ case "$mode" in
     else printf '{"number":%s,"title":"Fixture issue","body":"","labels":[]}\n' "$3"
     fi ;;
   unknown) exit 2 ;;
+  repo) printf '{"url":"%s"}\n' "$FAKE_GH_REPO" ;;
   create)
     cp "$file" "$folder/body.md"
     # One Git process answers for both branches.

@@ -91,6 +91,9 @@ function reading({ repo, env }: Fixture, angle: string, refutes = false) {
 
 // This is one flow so all output shapes come from real recorded state. The status run has work in
 // several phases, and the same PR fixture provides a preview, a close and a later merge.
+/** Its fourth word is the commit, which exists once the repository does. */
+const EARLIER = ['learn', 'start', 'first-titles', '--change', '', 'Titles are easy to read']
+
 const cases: Case[] = [
   { name: name('setup'), args: ['setup'] },
   { name: name('setup-try'), args: ['setup', '--try'] },
@@ -677,6 +680,15 @@ Flag: flag.checkout
   { name: name('cost-difficulty'), args: ['cost', '--by', 'difficulty'] },
   { name: name('plan-start'), args: ['plan', 'start', 'other-change', 'Try another change'] },
   { name: name('open'), args: ['open', SLUG, '--to', 'docs/spec-of-the-titles.md'] },
+  // A change that was in the repository before wl.
+  {
+    name: name('outcome-start'),
+    args: EARLIER,
+    before({ repo }) {
+      EARLIER[4] = gitRun(repo, 'git', ['rev-list', '--max-parents=0', 'main'])
+    },
+  },
+  { name: name('outside-release'), args: ['release', 'first-titles'] },
   { name: name('drop'), args: ['drop', 'other-change', 'Leave it for later'] },
   { name: name('clean'), args: ['clean', 'other-change'] },
   // An initiative in parts, its revision, and what leaving a part out reports.

@@ -601,7 +601,11 @@ export const costCommand: Command = {
     const root = requireRoot(io.cwd)
     const store = storeRoot(io.env)
     const selected = positionals[0]
-      ? loadRun(io, positionals[0], USAGE, { allowDropped: true, allowProblem: true }).run
+      ? loadRun(io, positionals[0], USAGE, {
+          allowDropped: true,
+          allowProblem: true,
+          allowOutside: true,
+        }).run
       : null
     const context: AdapterContext = { home: io.env.HOME || homedir(), env: io.env, root }
     if (values.by === 'angle') {

@@ -115,7 +115,7 @@ export const prepareCommand: Command = {
       (values.activity !== undefined && !ACTIVITY.test(values.activity))
     )
       throw usageError('Name the run, integration point and optional activity.', USAGE)
-    const scope = loadRun(io, slug, USAGE)
+    const scope = loadRun(io, slug, USAGE, { allowOutside: true })
     const binding = resolveBindings(scope.root, scope.store).find(
       (candidate) => candidate.point === point,
     )

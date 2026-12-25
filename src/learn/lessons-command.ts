@@ -28,7 +28,10 @@ const RETIRE_USAGE = 'wl lessons --retire <build> --note "<why>" [--json]'
 function retire(slug: string, reason: string | undefined, json: boolean, io: Io): number {
   const why = reason?.trim()
   if (!why) throw usageError('Say why the notes no longer apply with --note "<why>".', RETIRE_USAGE)
-  const { root, store, run } = loadRun(io, slug, RETIRE_USAGE, { allowDropped: true })
+  const { root, store, run } = loadRun(io, slug, RETIRE_USAGE, {
+    allowDropped: true,
+    allowOutside: true,
+  })
   if (!run.notes.length)
     throw new CliError(
       `${slug} has no build notes to retire.`,

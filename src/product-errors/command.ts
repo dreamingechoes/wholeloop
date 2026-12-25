@@ -76,7 +76,7 @@ export async function errorsCommandRun(
   const note = why?.trim()
   if ((error !== undefined || known || why !== undefined) && !(error && known && note))
     throw usageError('Name the error, and say why it is known with --note.', ERRORS_USAGE)
-  const scope = loadRun(io, slug, ERRORS_USAGE)
+  const scope = loadRun(io, slug, ERRORS_USAGE, { allowOutside: true })
   const { root, store, run } = scope
   requireOneRelease(run, 'wl learn')
   const print = (report: ErrorView['report'] | null, lines: string[]) => {

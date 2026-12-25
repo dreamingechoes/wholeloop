@@ -1,6 +1,7 @@
 // Compute due dates from the recorded merge or the step that reached full exposure.
 import { readConfig, settingValues } from '../check/config.js'
 import { checkpointDays } from '../plan/checkpoint-days.js'
+import { planFile } from '../plan/document.js'
 import { initiativeComplete, sliceRuns } from '../plan/initiative.js'
 import { readPrdFields } from '../plan/prd-fields.js'
 import { parseSpec } from '../plan/spec.js'
@@ -12,7 +13,7 @@ export const DAY_MS = 24 * 60 * 60 * 1000
 const blank = (): Checkpoints => ({ next: null, waitingForExposure: false, history: [] })
 
 export function checkpointPlan(store: string, run: RunState) {
-  const name = run.kind === 'initiative' ? 'initiative.md' : 'spec.md'
+  const name = planFile(run)
   const text = readRunFile(store, run.id, name) ?? ''
   const plan = readPrdFields(parseSpec(text).sections)
   if (plan.checkpoints !== null) return { days: plan.checkpoints, plan, text }
@@ -39,6 +40,7 @@ export function checkpointAnchor(
     return step?.exposure.percent === 100 ? step.at : null
   }
   if (run.merge) return run.merge.at
+  if (run.outside?.since) return new Date(run.outside.since).toISOString()
   if (run.kind === 'initiative' && initiativeComplete(run, runs))
     return (
       sliceRuns(run, runs)
@@ -55,9 +57,12 @@ export function checkpointProgress(
   runs: readonly RunState[],
   now = Date.now(),
 ): Checkpoints | undefined {
+  // Nothing was agreed to be measured yet, whatever the repository sets for every plan.
+  if (run.outside && !run.outside.hash) return undefined
   // An initiative with scopes is measured in each of them.
-  if (run.scopes || (!run.merge && !(run.kind === 'initiative' && initiativeComplete(run, runs))))
-    return run.checkpoints
+  const reached =
+    run.merge || run.outside || (run.kind === 'initiative' && initiativeComplete(run, runs))
+  if (run.scopes || !reached) return run.checkpoints
   const { days, plan } = checkpointPlan(store, run)
   if (!days.length || run.learned) return run.checkpoints
   const history = run.checkpoints?.history ?? []
@@ -84,6 +89,21 @@ export function checkpointWindow(
   return { start: prior?.window.end ?? anchor, end: next.due }
 }
 
+/**
+ * The same length of time before the change as its first reading has after it, for a baseline that
+ * nobody read in time (#591).
+ */
+export function pastWindow(
+  store: string,
+  run: RunState,
+): { past?: boolean; window?: { start: string; end: string } } {
+  const anchor = checkpointAnchor(run, [], false) ?? run.merge?.at ?? run.outside?.since
+  if (!anchor) return {}
+  const days = checkpointPlan(store, run).days[0] ?? 7
+  const start = new Date(Date.parse(anchor) - days * DAY_MS).toISOString()
+  return { past: true, window: { start, end: anchor } }
+}
+
 export function activeWindow(store: string, run: RunState, runs: readonly RunState[]) {
   const progress = checkpointProgress(store, run, runs)
   const next = progress?.next
@@ -104,10 +124,16 @@ export function addCheckpointProgress(store: string, runs: RunState[]): RunState
   })
 }
 
+/** One that is late says by how much, because its reading covers another moment than planned. */
+export function lateness(due: string, now = Date.now()): string {
+  const day = due.slice(0, 10)
+  const late = Math.floor((now - Date.parse(due)) / DAY_MS)
+  return late < 1 ? `is due ${day}` : `was due ${day}, ${late} ${late === 1 ? 'day' : 'days'} ago`
+}
+
 export function checkpointStanding(progress: Checkpoints | undefined): string | null {
   if (progress?.waitingForExposure)
     return 'Waiting for an observed or declared step at full exposure.'
-  if (progress?.next)
-    return `Checkpoint D+${progress.next.day} is due ${progress.next.due.slice(0, 10)}.`
+  if (progress?.next) return `Checkpoint D+${progress.next.day} ${lateness(progress.next.due)}.`
   return null
 }

@@ -39,6 +39,7 @@ const DECISIONS = [
   'learn.board',
   'errors.known',
   'review.accepted',
+  'outcome.written',
 ] as const
 type Decision = (typeof DECISIONS)[number]
 

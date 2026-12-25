@@ -354,7 +354,7 @@ describe('work held by another session (#168)', () => {
     ({
       days: [7],
       history: [],
-      next: { day: 7, due: '2026-12-15T10:00:00.000Z', ready },
+      next: { day: 7, due: '2099-12-15T10:00:00.000Z', ready },
     }) as unknown as RunState['checkpoints']
   const PLAN = 'wl plan approve launch-newsletter'
   it.each<[string, Partial<RunState>, string | null, string, boolean]>([
@@ -375,7 +375,7 @@ describe('work held by another session (#168)', () => {
     [
       'a due checkpoint and the decision on it',
       { rollout: rollout('complete'), checkpoints: checkpoints(true) },
-      'launch-newsletter: Checkpoint D+7 is due 2026-12-15.',
+      'launch-newsletter: Checkpoint D+7 is due 2099-12-15.',
       '/wl-learn launch-newsletter',
       true,
     ],

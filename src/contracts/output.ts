@@ -39,6 +39,7 @@ import {
   routineReport,
 } from './maintenance.js'
 import { metricBinding, metricReport, toolMetricReport } from './metrics.js'
+import { outside, outsideChange } from './outcome.js'
 import {
   agreedCriteria,
   policyDecision,
@@ -772,6 +773,8 @@ export const outputSchemas = {
       errors: optional(errorReport),
       follow: optional(object({ skill: string, args: string, command: string })),
       sliceCompleted: optional(string),
+      /** The metrics of the decision that had nothing to be compared with. */
+      notCompared: optional(strings),
       confirmed: optional(strings),
       replaces: optional(object({ decision: string, note: nullable(string) })),
       heard: optional(heard),
@@ -1070,6 +1073,24 @@ export const outputSchemas = {
       notes: string,
     }),
   ),
+  'wholeloop/outcome-start@1': object({
+    ...run,
+    outcome: string,
+    purpose: string,
+    change: optional(outsideChange),
+    since: optional(string),
+    next: string,
+  }),
+  /** The notes of a change that wl did not build. */
+  'wholeloop/outside-release@1': object({
+    host: oneOf('github', 'gitlab'),
+    ...run,
+    url: nullable(string),
+    merge: object({ commit: string, at: string }),
+    deployment,
+    notes: string,
+    next: string,
+  }),
   'wholeloop/rollout@1': object({
     ...run,
     rollout,
@@ -1302,6 +1323,8 @@ export const outputSchemas = {
         maintenance: optional(maintenanceRun),
         signal: optional(signalRun),
         unreproduced: optional(unreproduced),
+        /** A change that wl did not build, so nothing about its build is known. */
+        outside: optional(outside),
         /** The person ended it with its decision or its spec, for others to go on. */
         ended: optional(object({ at: string, note: optional(string) })),
         unable: optional(array(object({ name: string, reason: string }))),

@@ -4,6 +4,7 @@ import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { sha256 } from '../install/files.js'
+import { readOutcome } from '../outcome/document.js'
 import { sliceRuns } from '../plan/initiative.js'
 import { writeReleaseSection } from '../release/sections.js'
 import { requireReply, UNHEARD_LINE } from '../shared/heard.js'
@@ -44,7 +45,8 @@ function goesTo({ destination: { channel, source } }: Target): string {
 }
 
 function boardScope(io: Io, slug: string | undefined) {
-  const context = loadRun(io, slug, BOARD_USAGE)
+  const loaded = loadRun(io, slug, BOARD_USAGE, { allowOutside: true })
+  const context = { ...loaded, run: readOutcome(loaded, io.env) }
   const { root, store, run } = context
   requireOneRelease(run, 'wl learn')
   if (run.phase === 'planning')
@@ -55,7 +57,7 @@ function boardScope(io: Io, slug: string | undefined) {
   const found = boardFor(context, run.partOf ? listRuns(store, { repo: root }) : [])
   if (!found)
     throw refuse(
-      `The approved plan of ${run.slug} has no Measurement plan, so there is nothing to follow on a board.`,
+      `The ${run.outside ? 'outcome' : 'approved plan'} of ${run.slug} has no Measurement plan, so there is nothing to follow on a board.`,
       'wl next shows how to go on with this work.',
     )
   if (found.run.id !== run.id)

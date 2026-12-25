@@ -116,11 +116,12 @@ export const dropCommand: Command = {
     const { root, store, run } = loadRun(io, slug, USAGE, {
       allowDropped: true,
       allowQuestion: true,
+      allowOutside: true,
     })
-    if (run.merge) throw merged(slug, true)
+    if (run.merge && !run.outside) throw merged(slug, true)
     const runs = run.kind === 'initiative' ? listRuns(store, { repo: root }) : []
     const leftOut = run.scopeOf ? unstartedSlices(run, runs) : []
-    const cleanup = cleanupCommands(root, run, draftToClose(root, io.env, run))
+    const cleanup = cleanupCommands(root, run, run.outside ? null : draftToClose(root, io.env, run))
     const recorded = run.dropReason ?? why
     // Its scopes go first, so a drop that is interrupted can be repeated.
     const scopes = scopeRuns(run, runs).flatMap(({ run: scope }) =>

@@ -36,6 +36,8 @@ export interface ReadingOptions {
   period?: string
   personPeriod?: string
   window?: { start: string; end: string }
+  /** The window is before the change, so a source that reads only the present says nothing. */
+  past?: boolean
   preview?: { site: string; origin: string; toolOrigin?: string }
   declaration?: { metric: string; value: string }
   redefine?: { metric: string; note: string }
@@ -147,6 +149,12 @@ function personReading(
   }
 }
 
+/** Whether the binding itself says the period that it reads, so a past one can be asked for. */
+const readsPeriods = ({ binding }: MetricDefinition) =>
+  binding.channel === 'client-tool'
+    ? binding.tool.args.includes('{window-start}')
+    : binding.source.includes('WHOLELOOP_CHECKPOINT_FROM')
+
 async function observe(
   definition: MetricDefinition,
   options: ReadingOptions,
@@ -163,6 +171,14 @@ async function observe(
   )
     return { value: null, state: 'not run', channel, evidence: 'unavailable', detail: label }
   const value = options.declaration?.value
+  if (options.past && value !== undefined) return personReading(definition, value)
+  if (options.past && channel !== 'person' && !readsPeriods(definition))
+    return {
+      value: null,
+      ...{ state: 'not run', channel, evidence: 'unavailable' },
+      detail:
+        'its source names no period, so it can only read the present. Ask the person for the value before the change',
+    }
   if (channel === 'person') return personReading(definition, value)
   if (channel === 'client-tool') {
     const binding = toolForReading(definition, definition.binding, options)
@@ -380,7 +396,7 @@ export async function readMetrics(
   for (const candidate of selected) {
     const { pinned, definition: kept } = keptDefinition(candidate, recorded, inherited)
     const definition = options.redefine ? candidate : kept
-    if (options.declaration && definition.binding.channel === 'command')
+    if (options.declaration && definition.binding.channel === 'command' && !options.past)
       throw new CliError(
         `${definition.metric} is bound to ${definition.binding.channel}.`,
         EXIT.refused,
@@ -524,8 +540,10 @@ export function metricLines(reports: readonly MetricReport[]): string[] {
     }) => {
       const reason = when === 'baseline' ? null : uncompared({ value, unit, baseline, target, met })
       const before = baseline
-        ? `${amountText(baseline)} before (${baseline.provenance})`
-        : 'baseline unavailable'
+        ? baseline.value === null
+          ? `no baseline (${baseline.provenance})`
+          : `${amountText(baseline)} before (${baseline.provenance})`
+        : 'no baseline'
       const latest = `${state === 'value' ? amountText({ value, unit }) : state} ${when === 'preview' ? 'on preview' : 'now'} (${evidence} · ${displayChannel(channel)})`
       const comparison =
         change === null ? '' : `, ${change < 0 ? '' : '+'}${Number(change.toPrecision(4))}%`

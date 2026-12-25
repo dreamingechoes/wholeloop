@@ -115,7 +115,7 @@ it('records the pinned window and orders failed guardrails ahead of metrics with
   const next = await f.invoke(['next', '--json'])
   expect(JSON.parse(next.out)).toMatchObject({
     kind: 'learn',
-    text: expect.stringContaining('D+1 is due'),
+    text: expect.stringMatching(/D\+1 was due \d{4}-\d\d-\d\d, 9 days ago/),
   })
   expect((await f.invoke(['config', 'bind', 'metric.errors', 'command', 'printf 0'])).code).toBe(0)
   const first = await f.invoke([...learn, '--json'])

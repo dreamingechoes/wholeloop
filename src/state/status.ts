@@ -315,7 +315,7 @@ function describeChange(
     case 'in review':
       return `${run.pr?.url ?? `${request} open`}${pullNote(run)}${approvalsNote(run)}${unrehearsedNote(run)}`
     case 'released':
-      return `merged as ${run.merge?.commit.slice(0, 7)} on ${run.merge?.at.slice(0, 10)}`
+      return `${run.merge ? `merged as ${run.merge.commit.slice(0, 7)} on ${run.merge.at.slice(0, 10)}` : `since ${run.outside?.since}, declared by the person`}${run.outside ? ', not built with wl' : ''}`
     case 'closed':
       return `closed without merging: ${run.pr?.url ?? `its ${request}`}`
     case 'dropped':

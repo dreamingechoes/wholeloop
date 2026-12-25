@@ -12,6 +12,7 @@ export const WL_FILES = new Set([
   'issue.md',
   'template.md',
   'initiative.md',
+  'outcome.md',
   'change.diff',
   'summary.md',
   'guide.md',

@@ -39,6 +39,7 @@ import {
   checkpointLines,
   checkpointNotes,
   impactRows,
+  notCompared,
 } from './impact.js'
 import { pendingSuccessChecks, successCheckLines } from './person-checks.js'
 import { openScopesLine } from './scope-standing.js'
@@ -288,6 +289,9 @@ async function runCheckpoint(
       ...(run.confirmations ? { confirmations: run.confirmations } : {}),
       ...(pendingChecks.length ? { pendingChecks } : {}),
       ...(progress ? { checkpoints: progress } : {}),
+      ...(final && notCompared(checkpoint.impact).length
+        ? { notCompared: notCompared(checkpoint.impact) }
+        : {}),
       ...(followUp ? { followUp } : {}),
       ...(follow ? { follow } : {}),
       ...(heard ? { heard } : {}),

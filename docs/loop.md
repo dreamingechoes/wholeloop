@@ -995,6 +995,42 @@ binding names the production origin in its arguments so `wl` can substitute the 
 the client records each tool's own result.
 
 
+### Measuring a change that was not built with wl
+
+Most of what you have in production was there before `wl`. Name the merged change and say what it was
+for:
+
+```text
+$ wl learn start faster-search --change 128 "People find an order at the first attempt"
+Change: pull request 128, merged 2026-11-20 as 4f2a91c.
+Not built with wl: no criteria, checks or approval were recorded.
+Outcome: .wholeloop/work/faster-search/outcome.md
+Next: write its Success checks with the person, then run wl learn faster-search
+```
+
+`--change` takes a pull request, its address, or a commit of the default branch. `wl` reads the merge
+itself and refuses a change that has not merged. For something without a commit, such as a setting or a
+campaign, use `--since 2026-12-01`. That day is recorded as declared by you.
+
+`outcome.md` is short: what the change was for and its `Success` checks. It can also have a
+`Measurement plan` and a `Rollout`, in the same form as in a spec. `wl` asks for your answer before it
+uses the document, and again when the document changes, because it can name commands.
+
+After that you use the same commands: `wl learn`, `wl rollout`, `wl confirm`, the board, the new
+errors, the case against a decision and `wl plan start --after`. The dates count from the merge. When
+one has passed, its reading is due now, and `wl` says how late it is.
+
+`wl rollout start` takes the same arguments and also asks for the flag and its steps. `wl release 128`
+writes the release notes from the title, the description and the commits. The three share one piece of
+work, so you can begin with any of them.
+
+**What nobody measured in time.** `wl learn <slug> --baseline` reads the days before the change when
+the source can be asked for a period: a command that uses `WHOLELOOP_CHECKPOINT_FROM`, or a tool with
+`{window-start}` in its arguments. For any other source, declare the value with
+`wl learn <slug> --baseline --metric <name> --value "<value>"`. Without either, the impact table says
+`no baseline`. You can still keep the change, and the record says that it was not compared with
+anything.
+
 ## Recording the person's checks
 
 After the person describes what they checked, run

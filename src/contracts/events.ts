@@ -22,6 +22,7 @@ import {
   toolMetricDefinition,
   toolMetricReport,
 } from './metrics.js'
+import { outsideChange } from './outcome.js'
 import {
   agreedCriteria,
   policyDecision,
@@ -410,6 +411,17 @@ export const eventSchema = union(
   }),
   event('pr.closed', { url: string, number: number }),
   event('run.dropped', { reason: string }),
+  // A change that wl did not build, followed from its merge or from a day that the person gave (#591).
+  event('outcome.started', {
+    slug: string,
+    purpose: optional(string),
+    change: optional(outsideChange),
+    number: optional(number),
+    since: optional(string),
+    rollout: optional(literal(true)),
+  }),
+  event('outcome.updated', { purpose: string, rollout: optional(literal(true)) }),
+  event('outcome.written', { hash: string, heard, replyAt: optional(string) }),
   // The person ends the work with what it has, for others to go on (#590).
   event('run.done', { note: optional(string) }),
   // A squash merge may have a different commit from the head the reviewer saw (#207).

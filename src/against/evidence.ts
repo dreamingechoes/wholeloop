@@ -60,9 +60,9 @@ function reading(row: ImpactRow, when: string): Evidence {
   return fact(
     [
       `${metric} (${kind}) was ${amountText({ value, unit })}${when}.`,
-      baseline
+      baseline && baseline.value !== null
         ? ` It was ${amountText(baseline)} before (${baseline.provenance}).`
-        : ' Nothing says what it was before.',
+        : ` Nothing says what it was before${baseline ? ` (${baseline.provenance})` : ''}.`,
       change === null ? '' : ` That is a change of ${Number(change.toPrecision(4))}%.`,
       goal(target),
       met === null ? '' : met ? ' It met it.' : ' It did not meet it.',
@@ -129,7 +129,11 @@ export function learnEvidence(
       const section = sections.get(name)?.trim() ?? ''
       return section && !notApplicable(section)
         ? parts(section).map((item) =>
-            fact(`${name}: ${item.replace(/^\[[ x]\]\s*/i, '')}`, PLANNED),
+            fact(
+              `${name}: ${item.replace(/^\[[ x]\]\s*/i, '')}`,
+              // Nobody planned it here: it was written once the change was out.
+              run.outside ? 'written after the change' : PLANNED,
+            ),
           )
         : []
     }),

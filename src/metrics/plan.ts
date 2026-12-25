@@ -1,5 +1,6 @@
 // Measurements come from the approved change or the covered rows of its initiative (#300, #305).
 import { criterionLines, type MetricCheck, parseSuccessCriterion } from '../plan/criteria.js'
+import { planFile } from '../plan/document.js'
 import { personSource, readPrdFields } from '../plan/prd-fields.js'
 import { parseSpec, type Spec, SUCCESS } from '../plan/spec.js'
 import type { MetricDefinition } from '../state/events.js'
@@ -18,11 +19,7 @@ function successMetrics(spec: Spec): MetricCheck[] {
 }
 
 export function plannedMetrics({ root, store, run }: MetricScope, draft?: Spec) {
-  const spec =
-    draft ??
-    parseSpec(
-      readRunFile(store, run.id, run.kind === 'initiative' ? 'initiative.md' : 'spec.md') ?? '',
-    )
+  const spec = draft ?? parseSpec(readRunFile(store, run.id, planFile(run)) ?? '')
   const parent = run.partOf ? readRunFile(store, run.partOf.run, 'initiative.md') : null
   const parentMetrics = parent ? readPrdFields(parseSpec(parent).sections).metrics : []
   const coverage = run.partOf ? readRunFile(store, run.id, 'metric-coverage') : null

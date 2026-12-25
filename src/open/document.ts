@@ -1,10 +1,11 @@
 // The result of a step outside the store (#590): a person takes a brief, a problem or a spec to an
 // issue, a page or a file of the repository, where the notes of wl at its top would say nothing.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { CliError, EXIT } from '../cli/errors.js'
+import { planFile } from '../plan/document.js'
 import { parseSpec } from '../plan/spec.js'
-import { briefPath, initiativePath, problemPath, specPath } from '../plan/workspace.js'
+import { briefPath, initiativePath, problemPath, workFolder } from '../plan/workspace.js'
 import { realPath } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { readRunFile } from '../state/store.js'
@@ -20,7 +21,7 @@ export function documentOf(store: string, root: string, run: RunState): string {
         ? ['problem.md', problemPath(root, slug)]
         : run.kind === 'initiative'
           ? ['initiative.md', initiativePath(root, slug)]
-          : ['spec.md', specPath(root, slug)]
+          : [planFile(run), join(workFolder(root, slug), planFile(run))]
   const text =
     readRunFile(store, id, name) ?? (existsSync(path) ? readFileSync(path, 'utf8') : null)
   if (!text?.trim())
