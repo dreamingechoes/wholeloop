@@ -44,7 +44,7 @@ import { checkName } from './commands.js'
 import { headlessClient, type Look } from './look.js'
 import { isWork, PART_NAMES, PARTS, type Part, WORK, type Work } from './questions.js'
 
-type Name = SetupChoice['name'] | SetupQuestion['name'] | 'check' | 'prepare' | Part
+type Name = SetupChoice['name'] | SetupQuestion['name'] | 'check' | 'prepare' | 'tests' | Part
 export interface Picks {
   choices: ReadonlyMap<Name, string>
   /** What a recipe asks for, as in <recipe>.<name>=<text>. */
@@ -54,7 +54,17 @@ export interface Picks {
 }
 export const NO_PICKS: Picks = { choices: new Map(), values: new Map(), checks: [] }
 const NAMES: readonly Name[] = [
-  ...(['check', 'prepare', 'work', 'client', 'tasks', 'approvals', 'models', 'links'] as const),
+  ...([
+    'check',
+    'prepare',
+    'tests',
+    'work',
+    'client',
+    'tasks',
+    'approvals',
+    'models',
+    'links',
+  ] as const),
   ...(['recipes', 'format'] as const),
   ...PART_NAMES,
 ]
@@ -200,6 +210,8 @@ export function planSetup(look: Look, picks: Picks, shared: boolean, again = fal
   }
   const prepare = value('prepare')
   if (prepare || (again && given.has('prepare'))) set('setup', prepare ?? 'none', own)
+
+  if (given.has('tests')) set('test-paths', value('tests') ?? 'none', own)
 
   const chosen = items(value('client') ?? '').map((id) => clientFor(id, env))
   const [adapter] = chosen

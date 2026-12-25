@@ -1,6 +1,8 @@
 // The parts of a build's change that go beyond what its spec describes (#39): prompts for the
 // person's attention before approving, never reasons to refuse. Pure: the caller reads git.
 import { basename, dirname } from 'node:path'
+import { DEFAULT_TEST_PATHS } from '../check/config.js'
+import { matchesTestPath } from '../check/test-paths.js'
 import type { FileChange } from './changes.js'
 
 export interface Attention {
@@ -41,12 +43,7 @@ const CONFIG = [
   /(^|\/)\.?(eslint|prettier|biome|babel|jest|vitest|vite|webpack|rollup|esbuild|tsup|lint-staged|commitlint)[\w.-]*\.(c?js|mjs|ts|cts|mts|json|jsonc|ya?ml)$/,
   /(^|\/)\.(eslintrc|prettierrc|babelrc|npmrc|nvmrc|node-version|tool-versions|editorconfig)[\w.]*$/,
 ]
-const TEST = [
-  /(^|\/)(__tests__|tests?|spec)\//,
-  /\.(test|spec)\.[cm]?[jt]sx?$/,
-  /(^|\/)test_[^/]*\.py$/,
-  /_test\.(py|go)$/,
-]
+const TEST = DEFAULT_TEST_PATHS.split(',')
 
 /**
  * What deserves a closer look in a build's change, one reason per file. `dependenciesChanged`
@@ -103,7 +100,7 @@ export function worthALook(
                   !mentioned(path) &&
                   !isNearby(dirname(path)) &&
                   !imported(path) &&
-                  !TEST.some((test) => test.test(path))
+                  !matchesTestPath(path, TEST)
                 ? 'not mentioned in the spec'
                 : null
     if (reason) items.push({ path, reason })

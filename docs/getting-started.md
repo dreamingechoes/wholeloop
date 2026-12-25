@@ -108,7 +108,8 @@ file that it writes outside the repository. It never replaces a value that is al
 `.wholeloop/config.json` for you to commit. The client and its models stay personal.
 
 When the trial cannot find a program or a file that your command names, it says which one and asks for the
-command again.
+command again. When the checks pass, it also says whether `wl` can read which tests ran, and how to teach it:
+see [the evidence of a test in any stack](loop.md#the-evidence-of-a-test-in-any-stack).
 
 The trial runs the setup and the [checks](philosophy.md#check) in a disposable
 [worktree](philosophy.md#worktree) of the main branch. When a failure names a file that Git ignores,

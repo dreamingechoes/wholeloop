@@ -33,10 +33,14 @@ function chosenFrom(options: readonly Option[], typed: string): Option[] | null 
   return found.length && found.every((option) => option !== undefined) ? found : null
 }
 
-const PROJECT = ['check', 'prepare']
+const PROJECT = ['check', 'prepare', 'tests']
 
 async function ask(question: Question, title: string, say: Say, read: Read) {
   const { options, several, also } = question
+  const kind =
+    question.name === 'tests'
+      ? 'patterns of files, separated by commas'
+      : 'a command, as you run it yourself'
   const free = PROJECT.includes(question.name)
   const usual = recommended(question)
   say(
@@ -44,9 +48,7 @@ async function ask(question: Question, title: string, say: Say, read: Read) {
       `\n${title}  ${question.ask}`,
       ...optionLines(options),
       ...(also ? [`  Or: ${also}`] : []),
-      ...(free
-        ? [`  ${options.length ? 'Or write' : 'Write'} a command, as you run it yourself.`]
-        : []),
+      ...(free ? [`  ${options.length ? 'Or write' : 'Write'} ${kind}.`] : []),
       ...(several ? ['  Several are possible, as in 1,2.'] : []),
     ].join('\n'),
   )
@@ -63,7 +65,7 @@ async function ask(question: Question, title: string, say: Say, read: Read) {
       return [{ value: typed, label: typed }]
     if (free) {
       say(
-        `Write ${options.length ? 'a number or ' : ''}a command${several ? ', or none to go on without it' : ''}.`,
+        `Write ${options.length ? 'a number or ' : ''}${kind.split(',')[0]}${several ? ', or none to go on without it' : ''}.`,
       )
       continue
     }
@@ -143,7 +145,7 @@ export async function askAll(
       if (!chosen.length) {
         say('Nothing can be built here until a command proves a change.')
         // What runs before a check means nothing without one.
-        left = left.filter(({ name }) => name !== 'prepare')
+        left = left.filter(({ name }) => name !== 'prepare' && name !== 'tests')
       }
       continue
     }

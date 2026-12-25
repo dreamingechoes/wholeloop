@@ -48,6 +48,10 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
 
 5. Offer `wl setup --try`, which proves in a separate worktree that a build works here. If a command
    was wrong, ask for the right one and go back to step 1 with it.
+   With `--json`, `tests.read` is how many tests `wl` could name. When it is 0, show some of `lines` and
+   offer the ways that the command prints. You can propose the setting for those lines, as in
+   `test-format=passed=<line>;failed=<line>`. When they agree, `wl setup --try "<setting>"` keeps it
+   only if it reads a test.
    Then show how to plan a first change, with the command that `wl next` prints.
 
 Never choose for the person how much is decided alone, and never ask for a key or a password: when a

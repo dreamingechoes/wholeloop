@@ -24,9 +24,9 @@ fs.appendFileSync(process.env.WHOLELOOP_TEST_TRIAL_LOG, JSON.stringify({cwd: pro
 const trial = !source.includes('.replace') && tests.includes('collapses spaces')
 const onBase = process.cwd().includes('wl-sensitivity-')
 if (onBase && process.env.WHOLELOOP_TEST_TRIAL_MODE === 'unrelated') { console.log('✖ unrelated failure'); process.exit(1) }
-const quiet = trial && process.env.WHOLELOOP_TEST_TRIAL_MODE === 'quiet'
+const quiet = trial && process.env.WHOLELOOP_TEST_TRIAL_MODE?.startsWith('quiet')
 const result = spawnSync(process.execPath, ['titles.test.js'], {stdio: quiet ? 'ignore' : 'inherit'})
-process.exitCode = result.status ?? 1
+process.exitCode = process.env.WHOLELOOP_TEST_TRIAL_MODE === 'quiet pass' && trial ? 0 : result.status ?? 1
 `
 
 async function build({
@@ -200,7 +200,7 @@ it.each([
 )
 
 it.each([
-  { trialMode: 'quiet', reason: 'the base check does not list readable test names' },
+  { trialMode: 'quiet pass', reason: 'the base check does not list readable test names' },
   { trialMode: 'unrelated', reason: 'the base check failed for another reason' },
 ])('does not claim sensitivity when the trial is $trialMode', async ({ trialMode, reason }) => {
   const f = await build({ trialMode })
@@ -208,6 +208,15 @@ it.each([
   expect(f.trial).toBeDefined()
   expect(f.record).toMatchObject({
     criteria: [{ status: 'unverified', sensitivity: [{ status: 'not tried', reason }] }],
+  })
+})
+
+// It fails only with the new test in place, and the cause needs no name (#640).
+it('takes a check that fails without a word as proof, once it passes without the test', async () => {
+  const f = await build({ trialMode: 'quiet' })
+  expect(f.checked.code, f.checked.out).toBe(0)
+  expect(f.record).toMatchObject({
+    criteria: [{ status: 'passed', sensitivity: [{ status: 'sensitive', base: 'not reported' }] }],
   })
 })
 

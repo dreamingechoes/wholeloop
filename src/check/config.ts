@@ -37,6 +37,7 @@ import { webUrl } from '../shared/web-url.js'
 import { parseRule } from '../signals/rules.js'
 import { locationEnv, storeRoot } from '../state/location.js'
 import { readRepositoryState, readUserConfig, writeRepositoryState } from '../state/store.js'
+import { testLines } from './test-format.js'
 
 export const CONFIG_PATH = '.wholeloop/config.json'
 /** How a command names the settings that only this person has, for this repository. */
@@ -166,7 +167,12 @@ export type Verify = (typeof VERIFY)[number]
 
 export const TEST_SENSITIVITY = ['required', 'reported', 'off'] as const
 export type TestSensitivity = (typeof TEST_SENSITIVITY)[number]
-export const DEFAULT_TEST_PATHS = '**/test/**,**/tests/**,**/__tests__/**,**/*.test.*,**/*.spec.*'
+/** The usual ways of naming a test, in any language: its folder, or a word before or after its name. */
+export const DEFAULT_TEST_PATHS = [
+  ...['**/test/**', '**/tests/**', '**/__tests__/**', '**/spec/**', '**/Tests/**', '**/*.Tests/**'],
+  ...['**/*.test.*', '**/*.spec.*', '**/*_test.*', '**/*_spec.*', '**/*-test.*', '**/*-spec.*'],
+  ...['**/test_*.*', '**/*Test.*', '**/*Tests.*', '**/*Spec.*'],
+].join(',')
 
 /** What happens with a signal that deserves a task (#551). */
 export const SIGNALS_ACTIONS = ['list', 'propose', 'create'] as const
@@ -882,7 +888,7 @@ export const SETTINGS = {
   },
   'test-paths': {
     default: DEFAULT_TEST_PATHS,
-    help: 'comma-separated repository-relative test file glob patterns',
+    help: 'none, or comma-separated repository-relative test file glob patterns',
     parse: (value: string): Parsed => {
       const patterns = value.split(',').map((pattern) => pattern.trim())
       if (
@@ -892,6 +898,25 @@ export const SETTINGS = {
       )
         return { problem: 'test-paths needs comma-separated glob patterns inside the repository.' }
       return { value: patterns.join(',') }
+    },
+  },
+  'test-report': {
+    default: 'none',
+    help: 'none, or the files where the checks write a report in the JUnit format, separated by commas; they can be glob patterns',
+    parse: (value: string): Parsed => {
+      const files = value.split(',').map((file) => file.trim())
+      return files.some((file) => !file || isAbsolute(file) || file.split(/[\\/]/).includes('..'))
+        ? { problem: 'test-report needs files inside the repository, separated by commas.' }
+        : { value: files.join(',') }
+    },
+  },
+  'test-format': {
+    default: 'detect',
+    help: 'detect, or how a line of the checks says that a test passed or failed, as in passed=DONE {name} in {any};failed=BROKEN {name}',
+    parse: (value: string): Parsed => {
+      if (value === 'detect') return { value }
+      const lines = testLines(value)
+      return 'problem' in lines ? lines : { value }
     },
   },
   host: {
@@ -1026,6 +1051,8 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'format',
       'turn-env',
       'test-paths',
+      'test-report',
+      'test-format',
       'test-sensitivity',
       'app-start',
       'app-ready',
@@ -1151,9 +1178,8 @@ export function verifyLevel(config: Config | null): Verify {
 }
 
 export function testPaths(config: Config | null): string[] {
-  return String(settingValues(config).find((setting) => setting.key === 'test-paths')?.value).split(
-    ',',
-  )
+  const value = String(settingValues(config).find((setting) => setting.key === 'test-paths')?.value)
+  return value === 'none' ? [] : value.split(',')
 }
 
 export function testSensitivity(config: Config | null): TestSensitivity {

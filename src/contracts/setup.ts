@@ -45,7 +45,7 @@ export const setupQuestion = object({
  * what comes. An answer that is not an option is taken as it is written.
  */
 export const setupProjectQuestion = object({
-  /** The choice that takes the answer, such as check or prepare. */
+  /** The choice that takes the answer, such as check, prepare or tests. */
   name: string,
   ask: string,
   options: array(
@@ -122,6 +122,16 @@ export const setupTrial = object({
   checks: array(object({ name: string, ...step })),
   /** Ignored files of the checkout that the failure names and the worktree did not have. */
   missing: array(string),
+  /** The tests that wl could name in what the checks printed or wrote (#640). */
+  tests: optional(
+    object({
+      read: number,
+      from: optional(oneOf('report', 'format', 'known')),
+      problem: optional(string),
+      /** Some of what the checks printed, when it names no test. */
+      lines: optional(array(string)),
+    }),
+  ),
   next: string,
 })
 export type SetupChoice = Value<typeof setupChoice>

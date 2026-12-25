@@ -751,6 +751,37 @@ trial. Other work types, such as a refactor, also skip the trial. A missing or a
 file, unreadable check output or a base failure unrelated to the test is reported as not tried.
 `wl config detect` proposes test file patterns visible in the repository.
 
+#### The evidence of a test in any stack
+
+Two things prove a criterion that names a test, and none depends on a tool that `wl` knows.
+
+**Its name is in what the checks printed or wrote.** `wl` looks in this order:
+
+| Where | When |
+| --- | --- |
+| A report in the JUnit format | `test-report` names it. Most tools can write one. It has to be from this run: an earlier one is refused |
+| The lines of the project | `test-format` says how a line looks when a test passed and when it failed |
+| The lines that `wl` knows | TAP, and the marks of some common tools, without any setting |
+| A command | The criterion says `checked by command`, so no name is needed |
+
+`wl setup --try` says whether it can read the names, shows some lines when it cannot, and keeps a new way only
+after it has read a test with it. A tool that prints `DONE trims titles in 3 ticks` and `BROKEN trims titles in
+4 ticks` needs this:
+
+```sh
+wl setup --try "test-format=passed=DONE {name} in {any};failed=BROKEN {name} in {any}"
+```
+
+`{name}` is where the name is, `{any}` is what changes, and the rest of the line is as it is printed. Add
+`skipped=<line>` when the tool can leave a test out. `wl config set` writes the same setting without
+trying it. What nothing reads stays unproven, and it never counts as passed.
+
+**It fails without the change.** `wl` runs the check on the base with only the test files in place, so it has to
+know which files are tests: `test-paths`. The project can answer that in `wl setup` when no file has a usual
+name. If the check stops before it names any test, as when a new test does not compile without its change, `wl`
+runs it once more without that file, and takes it as proof when it then passes. A test in the same file as its
+code cannot be tried apart: the pull request says so, and `test-sensitivity` decides what happens.
+
 A repository or person may bind `run.project` to a command wrapper to choose where checks,
 setup, criterion commands, format and the detached sensitivity trial run. Local execution is
 the default. `wl config detect` can propose `container-docker`; explicitly apply it to use a
@@ -1912,7 +1943,9 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `format` | `detect` | The command `wl check --for` runs before the checks, so a commit hook has nothing left to reformat: `detect` uses the package `format` script, `none` runs nothing. It lists the files it changed; `wl doctor --all` shows it |
 | `worktree-links` | `none` | Ignored files to link, never copy, into a new worktree, such as `.env`, separated by spaces. Only paths git ignores are linked |
 | `turn-env` | `none` | The names of the variables that [a turn without you and its checks](autonomy.md#choose-what-a-turn-receives-from-your-environment) also receive, separated by commas, as in `DATABASE_URL,STORYBOOK_*`. It can also be a personal setting, with `--user` |
-| `test-paths` | `**/test/**,**/tests/**,**/__tests__/**,**/*.test.*,**/*.spec.*` | Comma-separated repository-relative test file glob patterns for sensitivity trials |
+| `test-paths` | The usual names: a folder such as `test`, `tests`, `spec` or `__tests__`, or a name such as `*.test.*`, `*_test.*`, `test_*.*` or `*Test.*` | Comma-separated repository-relative test file glob patterns for sensitivity trials, or `none` when the project has no files for its tests |
+| `test-report` | `none` | The files where the checks write a report in the JUnit format, separated by commas. They can be patterns, such as `reports/*.xml` |
+| `test-format` | `detect` | How a line of the checks says that a test passed or failed, as in `passed=DONE {name} in {any};failed=BROKEN {name}` |
 | `app-start` | Unset | The command that serves the app on `$PORT` for criteria checked by app command, such as `./serve`. `wl doctor --all` shows it |
 | `app-ready` | `/` | What answers once the app is ready: paths under its address, or loopback URLs of other services it starts, separated by spaces |
 | `app-timeout` | `60` | Seconds to wait for `app-ready`, from 1 to 600 |

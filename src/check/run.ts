@@ -5,9 +5,18 @@ import {
   projectRunner,
   runProjectCommand,
 } from '../integrations/project-runner.js'
+import { readConfig } from './config.js'
 import type { Check } from './detect.js'
 import { couldNotRun } from './missing.js'
 import { relevantLines } from './summary.js'
+import {
+  readTests,
+  reportStamps,
+  type TestNames,
+  type TestSource,
+  testSource,
+} from './test-source.js'
+import { testResults } from './tests.js'
 
 export interface CheckOutcome extends Check {
   exitCode: number | null
@@ -19,7 +28,13 @@ export interface CheckOutcome extends Check {
   couldNotRun?: string
   /** The bounded output tail, kept in memory for reading test results (#38), never recorded. */
   output?: string
+  /** The tests that it names, kept in memory like the output (#640). */
+  tests?: TestNames
 }
+
+/** Every test that a check names, whatever says it. */
+export const testsOf = ({ tests, output = '' }: Pick<CheckOutcome, 'tests' | 'output'>) =>
+  tests?.results ?? testResults(output)
 
 export interface CheckReport {
   passed: boolean
@@ -35,19 +50,32 @@ export interface RunOptions {
   killGraceMs?: number
   project?: ProjectRunner
   signal?: AbortSignal
+  /** How the tests are read; from the settings of the checkout when left out. */
+  tests?: TestSource | undefined
   /** Shows each check while it runs, where a person is watching. */
   live?: Live | undefined
 }
 
 const passed = (outcome: CheckOutcome) => outcome.exitCode === 0 && !outcome.timedOut
 
+/** Settings that cannot be read are said by who needs them, and never stop a check. */
+function sourceOf(cwd: string): TestSource {
+  try {
+    return testSource(readConfig(cwd))
+  } catch {
+    return testSource(null)
+  }
+}
+
 export async function runChecks(checks: Check[], options: RunOptions): Promise<CheckReport> {
   const started = performance.now()
   // Non-interactive and colourless: no watch modes, no escape codes in the captured output.
   const env = { ...options.env, CI: '1', NO_COLOR: '1', FORCE_COLOR: '0' }
   const runner = options.project ?? projectRunner(options.cwd, options.env)
+  const source = options.tests ?? sourceOf(options.cwd)
   const outcomes: CheckOutcome[] = []
   for (const check of checks) {
+    const before = reportStamps(options.cwd, source)
     const result = await during(
       options.live,
       check.name,
@@ -73,6 +101,7 @@ export async function runChecks(checks: Check[], options: RunOptions): Promise<C
       summary: [],
       location: runner.location,
       output: result.output,
+      tests: readTests(result.output, options.cwd, source, before),
     }
     const missing = result.timedOut ? null : couldNotRun(result.exitCode, result.output)
     if (missing) outcome.couldNotRun = missing
