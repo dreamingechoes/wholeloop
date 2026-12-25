@@ -10,7 +10,6 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
-import { createServer } from 'node:http'
 import { homedir, networkInterfaces, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
@@ -145,6 +144,8 @@ export async function howIsolated(place: TrialPlace): Promise<string> {
 
 /** Answers with the word to whoever reaches this machine. */
 async function listen(word: string) {
+  // Loaded here, because it brings an HTTP client that every start of wl would wait for.
+  const { createServer } = await import('node:http')
   const server = createServer((_, response) => response.end(word))
   // Docker takes the containers of a Mac to its own address. Listening on all would ask the person.
   const host = process.platform === 'darwin' ? '127.0.0.1' : '0.0.0.0'
