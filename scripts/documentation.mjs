@@ -13,6 +13,8 @@ export function commandDocument(commands, moments) {
     '',
     'Use `wl --help` for the command list, `wl <command> --help` for its usage, and `wl --version` for the installed version.',
     '',
+    'From a client, use the skill of a step. For example, `wl view` in a terminal is `/wl-view` in Claude Code, `$wl-view` in Codex and `@wl-view` in OpenCode.',
+    '',
     ...moments.flatMap(({ title, commands: names }) => [
       `## ${title}`,
       '',

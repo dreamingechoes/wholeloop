@@ -80,7 +80,7 @@ The [getting started guide](docs/getting-started.md#your-first-change) walks thr
 Run `wl status` to see what needs you, `wl log` to see what happened since you last looked, or `wl next` for the next step.
 On its own, `wl` prints what waits for you and the next command.
 
-`wl view`, or the `wl-view` skill in your client, opens all of it in your browser: what needs you in every project, how each change goes, and whether the
+`wl view` in a terminal, `/wl-view` in Claude Code, `$wl-view` in Codex or `@wl-view` in OpenCode opens all of it in your browser: what needs you in every project, how each change goes, and whether the
 released ones helped. It is one file on your machine, which [reads the records and sends nothing](docs/loop.md#seeing-all-the-work-in-a-page).
 
 <picture>
