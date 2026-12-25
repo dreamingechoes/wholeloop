@@ -1,13 +1,17 @@
 // One turn that can only read and record, as the review of a change needs for each question. What it
 // spent is measured here, so that nobody has to believe what the client says about itself.
+
 import { homedir } from 'node:os'
+import { agentEnvironment } from '../agent/environment.js'
+import { keepSession, openHome } from '../agent/records.js'
 import { duration } from '../cost/command.js'
 import type { AdapterContext, ClientAdapter, TurnTool } from '../install/adapter.js'
 import { runTurn } from '../shared/headless.js'
 import { type ProcessRecord, processStart } from '../shared/processes.js'
 import type { ClientSession } from '../state/events.js'
-import { turnVariables, withoutSessions } from './guard.js'
-import { clientProblem, type ProjectProblem } from './project-problem.js'
+import { agentTurn } from './agent-turn.js'
+import { withoutSessions } from './guard.js'
+import { clientProblem, environmentProblem, type ProjectProblem } from './project-problem.js'
 import { turnEntries, usedTokens } from './turn-usage.js'
 
 export interface ReaderTurn {
@@ -26,6 +30,8 @@ export interface ReaderTurn {
   /** The one tool that it may use. */
   tool?: TurnTool
   limit: number
+  /** The work that it belongs to, for a turn that runs where run.agent says. Without it, it runs here. */
+  place?: { id: string; home: string }
   started?(leader: ProcessRecord): void
   conversation?(session: string): void
 }
@@ -41,6 +47,8 @@ export interface Read {
   problem?: string
   /** That no other turn of this client would have worked either. */
   project?: ProjectProblem
+  /** Where its client ran, when it was not on this machine. */
+  environment?: string
 }
 
 const short = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 300)
@@ -48,7 +56,12 @@ const short = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 300)
 export async function readOnlyTurn(turn: ReaderTurn): Promise<Read> {
   const { adapter, model, work, root, store, limit } = turn
   const env = withoutSessions(turn.env)
-  const context: AdapterContext = { home: env.HOME || homedir(), env, root, cwd: work }
+  const { place } = turn
+  const environment = place ? agentEnvironment(root, env) : null
+  const context: AdapterContext =
+    environment && place
+      ? openHome(store, place.home, adapter, { root, cwd: work })
+      : { home: env.HOME || homedir(), env, root, cwd: work }
   const seen = { cwd: work, roots: [root, store] }
   const invocation = adapter.headless.start({
     prompt: turn.prompt,
@@ -60,16 +73,27 @@ export async function readOnlyTurn(turn: ReaderTurn): Promise<Read> {
   })
   const from = Date.now()
   let told: string | undefined
-  const result = await runTurn(
-    adapter.id,
-    invocation.args,
-    work,
-    { ...turnVariables(turn.env, adapter), ...invocation.env, ...turn.marks },
-    limit,
+  const result = await agentTurn(
+    environment,
+    {
+      ...{ adapter, args: invocation.args, settings: invocation.env, env: turn.env },
+      ...{
+        root,
+        store,
+        work,
+        id: place?.id ?? '',
+        home: place?.home ?? '',
+        slug: undefined,
+        marks: turn.marks,
+        limit,
+        reads: true,
+      },
+    },
     (line) => {
       const { session } = told ? {} : adapter.headless.trace(line, seen)
       if (session) {
         told = session
+        if (environment) keepSession(store, adapter.id, session, context.home)
         turn.conversation?.(session)
       }
       return false
@@ -83,9 +107,10 @@ export async function readOnlyTurn(turn: ReaderTurn): Promise<Read> {
   const trace = adapter.headless.trace(result.output, seen)
   const entries = await turnEntries(adapter, trace.session, context, { from, to })
   const refused = trace.commands.find((command) => command.refused)
-  const error = trace.error ?? result.error
-  const project =
-    error && result.error !== 'client timed out' && clientProblem(adapter, error, result.output)
+  const error = result.unavailable?.message ?? trace.error ?? result.error
+  const project = result.unavailable
+    ? environmentProblem(environment)
+    : error && result.error !== 'client timed out' && clientProblem(adapter, error, result.output)
   const problem =
     result.error === 'client timed out'
       ? `It reached its limit of ${duration(Math.round(limit / 1000))}.`
@@ -108,5 +133,6 @@ export async function readOnlyTurn(turn: ReaderTurn): Promise<Read> {
     interrupted: result.error === 'client interrupted',
     ...(problem ? { problem } : {}),
     ...(project ? { project } : {}),
+    ...(environment ? { environment: environment.location } : {}),
   }
 }

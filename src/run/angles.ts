@@ -48,7 +48,7 @@ export function turnOfAngle(
   reserved: number,
   step: 'plan' | 'build' = 'build',
 ): Value<typeof headlessTurn> {
-  const { refutes, client, model, at, seconds, tokens, session, problem } = turn
+  const { refutes, client, model, at, seconds, tokens, session, problem, environment } = turn
   const unmeasured = tokens === null && Boolean(ADAPTERS[client]?.readSession)
   return {
     step,
@@ -64,6 +64,7 @@ export function turnOfAngle(
     ...(session ? { session } : {}),
     client,
     model,
+    ...(environment ? { environment } : {}),
   }
 }
 
@@ -216,7 +217,7 @@ export async function reviewSpecFromAngles(
     const checked = checkedText(context)
     const plan = specPlan(context, io.env, given, levelOf(context, checked.text))
     requireAngles(plan, 'plan')
-    if (plan.angles.length) requireClients(angleNeeds(plan, 'plan'), io.env, 'wl run <slug>')
+    if (plan.angles.length) requireClients(angleNeeds(plan, 'plan'), io.env, 'wl run <slug>', root)
     const { gate, used = 0 } = run.planReviews ?? {}
     const { record } = await reviewPlanRound(context, checked, {
       ...{ io, plan, unattended: true, alone: decidesAlone(policy, context, io.env) },
@@ -307,7 +308,7 @@ export async function reviewFromAngles(
     const change = withPaths(root, prepared)
     const plan = planFor(change, gate)
     requireAngles(plan)
-    if (plan.angles.length) requireClients(angleNeeds(plan), io.env, 'wl run <slug>')
+    if (plan.angles.length) requireClients(angleNeeds(plan), io.env, 'wl run <slug>', root)
     const opened = gate
       ? await openRound({ root, store, run, gate }, plan, change, editedAngles(root, change))
       : await openAngles({ root, store, plan }, change, {

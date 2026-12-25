@@ -1,8 +1,10 @@
 // wl cost <slug>: what each step of a run cost, in time, messages, tool calls and tokens, read
 // from the client's own session files (#130). It changes nothing; money is left out because
 // prices change and depend on the person's plan.
+
 import { homedir } from 'node:os'
 import { ADAPTERS } from '../../adapters/index.js'
+import { sessionEntries } from '../agent/records.js'
 import { loadRun } from '../build/context.js'
 import { requireRoot } from '../check/command.js'
 import { parse } from '../cli/args.js'
@@ -68,7 +70,7 @@ function locate(span: Span, root: string, context: AdapterContext): Located {
     for (const session of span.sessions) {
       const reason = missingSessionAdapter(session)
       if (reason) return { source: 'recorded', sessions: span.sessions, entries: null, reason }
-      const read = ADAPTERS[session.client]?.readSession?.(session.id, context) ?? null
+      const read = sessionEntries(session.client, session.id, context)
       if (read) entries.push(...read)
       else missing.push(session.id)
     }

@@ -138,7 +138,7 @@ export async function reviewHeld(
     const change = withPaths(root, prepared)
     const plan = heldPlan(context, gate, io.env, { given, change })
     requireAngles(plan)
-    if (plan.angles.length) requireClients(angleNeeds(plan), io.env, ACCEPT)
+    if (plan.angles.length) requireClients(angleNeeds(plan), io.env, ACCEPT, root)
     const { record } = await reviewRound(now, gate, change, {
       ...{ io, plan },
       starting(opened, missing) {

@@ -164,7 +164,8 @@ They look like credentials and stay out: REGISTRY_TOKEN. If the checks need one,
 - **A server of tools that your client starts** can also need a variable of its own. Add its name.
 - **A grant from before the list** still passes every variable, and `wl policy show` says so.
 
-This limits variables, not files. A turn still runs as your user, so it can read what you can read.
+This limits variables, not files. A turn still runs as your user, so it can read what you can read. To limit the files and
+the network too, [give the turns an environment of their own](extending.md#turns-in-another-environment).
 
 ### Choose a model for each step
 

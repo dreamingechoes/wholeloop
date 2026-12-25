@@ -10,6 +10,11 @@ export interface AdapterContext {
   cwd?: string
   /** The repository root, required for project scope. */
   root: string | null
+  /**
+   * The client ran in an environment that can still have its records open (#609). A database that is
+   * shared with another system has to be copied before it is read.
+   */
+  elsewhere?: true
 }
 
 export interface HeadlessTrace {
@@ -96,6 +101,13 @@ export interface HeadlessClient {
    */
   signIn?: { args: string[]; read(output: string): SignIn }
   /**
+   * The same turn without the sandbox of the client, for one that cannot start it inside another. It is
+   * only used where the wrapper says that its environment is a sandbox (#609).
+   */
+  insideSandbox?(args: readonly string[]): string[]
+  /** The addresses that its turns need, for an environment that lets nothing else through (#609). */
+  hosts?: readonly string[]
+  /**
    * Whether a turn that ended with this error could not work for a reason that every other task would
    * meet too (#549). Optional: without it, each error is one of the task.
    */
@@ -166,6 +178,8 @@ export interface ClientAdapter {
      * a change never receive them.
      */
     signInVariables?: readonly string[]
+    /** Files that a new home needs before its first turn, such as the permission to run wl (#609). */
+    homeFiles?: Readonly<Record<string, string>>
   }
   /** Process names that identify the client among the command's ancestors (#202). */
   processNames: readonly string[]

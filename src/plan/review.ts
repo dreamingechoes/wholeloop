@@ -413,7 +413,7 @@ export async function planReview(args: string[], io: Io): Promise<number> {
     level: levelOf({ root, store, run }, checked.text),
   })
   requireAngles(plan, 'plan')
-  if (plan.angles.length) requireClients(angleNeeds(plan, 'plan'), io.env, REVIEW_USAGE)
+  if (plan.angles.length) requireClients(angleNeeds(plan, 'plan'), io.env, REVIEW_USAGE, root)
   const release = takeRepositoryTask(store, root, `review of plan:${slug}`)
   if (!release)
     throw new CliError(

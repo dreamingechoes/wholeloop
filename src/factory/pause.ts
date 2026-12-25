@@ -39,7 +39,7 @@ const LAST_WORDS = ['headless.started', 'headless.stopped', 'factory.stopped']
 
 const iso = (at: number) => new Date(at).toISOString()
 export const samePause = (a: Found | undefined, b: Found | undefined) =>
-  a?.kind === b?.kind && a?.client === b?.client
+  a?.kind === b?.kind && a?.client === b?.client && a?.environment === b?.environment
 
 /** What is particular to one task goes, so that two of them can be compared. */
 function causeOf(stop: Stop, slug: string): string | undefined {
@@ -254,6 +254,7 @@ export function openIntake(factory: Factory) {
           kind: host.project.kind,
           message: host.message.split('\n')[0] ?? host.message,
           next: `It tries again at ${host.resumes}.`,
+          ...(host.project.environment ? { environment: host.project.environment } : {}),
           ...(host.resumes ? { until: host.resumes } : {}),
         },
       }

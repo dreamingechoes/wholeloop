@@ -51,7 +51,7 @@ export function withRecipe(
     const known = occupied.get(binding.point)
     if (known) kept.push(known)
     else {
-      const chosen = binding.point === 'run.project' ? { ...binding, recipe: name } : binding
+      const chosen = /^run\./.test(binding.point) ? { ...binding, recipe: name } : binding
       next = withBinding(next, chosen)
       added.push(chosen)
     }

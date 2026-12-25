@@ -7,6 +7,8 @@ export const projectProblem = object({
   kind: problemKind,
   /** The client that has it. Absent when it is the base or the code host. */
   client: optional(string),
+  /** The environment of the turns, when it is what did not start (#609). */
+  environment: optional(string),
   /** When the client says that it works again. */
   until: optional(string),
 })

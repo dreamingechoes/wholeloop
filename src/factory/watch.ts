@@ -429,7 +429,8 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
         try {
           queue = await readQueue(root, io.env, binding.source, notes)
           silence.queue = { times: 0, until: 0 }
-          if (paused?.kind === 'service' && !paused.client) pause(undefined, now)
+          if (paused?.kind === 'service' && !paused.client && !paused.environment)
+            pause(undefined, now)
           offer(current)
         } catch (error) {
           const until = unanswered('queue', now)

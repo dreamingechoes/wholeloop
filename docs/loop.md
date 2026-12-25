@@ -760,6 +760,9 @@ for both recipes and how a wrapper reports an unavailable environment. Such a fa
 no attempt. The check record and pull request name the environment used, and `wl doctor --all`
 shows the effective binding.
 
+The turns that `wl` starts by itself can have an environment too, with `run.agent`. See
+[Turns in another environment](extending.md#turns-in-another-environment).
+
 If the spec needs correcting before the build's first commit, the person approves the change
 and `wl plan approve <slug>` records it without stopping the build or resetting its attempts.
 Run `wl check --for <slug>` again to check the new criteria before committing.

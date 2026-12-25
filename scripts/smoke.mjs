@@ -1,4 +1,5 @@
 // Bundle the smoke runner in memory so the normal CLI build and gate stay independent of it.
+import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import { readGuides, readSkills } from './skills.mjs'
 
@@ -12,6 +13,7 @@ const bundle = await build({
   define: {
     __WL_GUIDES__: JSON.stringify(readGuides('.')),
     __WL_SKILLS__: JSON.stringify(readSkills('.')),
+    __WL_VERSION__: JSON.stringify(JSON.parse(readFileSync('package.json', 'utf8')).version),
   },
   write: false,
 })

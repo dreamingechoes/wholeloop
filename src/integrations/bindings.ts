@@ -28,6 +28,7 @@ export const FILE_POINTS = [
   'tasks.comment',
   'tasks.move',
   'run.project',
+  'run.agent',
   'notify.person',
   'board.publish',
   'errors.read',
@@ -135,8 +136,8 @@ export function bindingFor(
   // wl signals takes these words as its own steps.
   if (match?.[1] === 'signals' && ['show', 'send', 'start', 'dismiss'].includes(match[2] ?? ''))
     return 'Choose another name for the source: show, send, start and dismiss are steps of wl signals.'
-  if (point === 'run.project' && channel !== 'command')
-    return 'Use a command binding for run.project, or none for local execution.'
+  if ((point === 'run.project' || point === 'run.agent') && channel !== 'command')
+    return `Use a command binding for ${point}, or none for local execution.`
   if (point === 'notify.person' && channel !== 'command')
     return 'Use a command binding for notify.person, or none to send nothing.'
   if (point === 'errors.read' && channel === 'repository-skill')
@@ -205,7 +206,7 @@ export function bindingsIn(config: Config | null): Binding[] {
     if (typeof binding === 'string') throw new Error(`${point}: ${binding}`)
     const recipe = entry?.recipe
     if (
-      point === 'run.project' &&
+      (point === 'run.project' || point === 'run.agent') &&
       typeof recipe === 'string' &&
       NAME.test(recipe) &&
       binding.channel === 'command'

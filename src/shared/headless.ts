@@ -14,7 +14,7 @@ export function runTurn(
   stopOnLine?: (line: string) => boolean,
   /** Called with the process that leads the client's group, before anything is read from it. */
   started?: (pid: number) => void,
-): Promise<{ output: string; code: number | null; error?: string }> {
+): Promise<{ output: string; stderr: string; code: number | null; error?: string }> {
   const directory = realpathSync(cwd)
   return new Promise((resolve) => {
     let error: string | undefined
@@ -64,6 +64,7 @@ export function runTurn(
       clearTimeout(timer)
       resolve({
         output,
+        stderr,
         code,
         error: error ?? (code === 0 ? undefined : stderr.trim() || `client exited ${code}`),
       })

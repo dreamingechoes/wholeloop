@@ -44,6 +44,7 @@ const CODES: Record<string, ClientProblem['kind']> = {
 }
 
 export const headless: HeadlessClient = {
+  hosts: ['api.anthropic.com'],
   signIn: {
     args: ['auth', 'status', '--json'],
     read(output) {

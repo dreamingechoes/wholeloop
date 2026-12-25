@@ -23,7 +23,7 @@ import {
 } from './files.js'
 import { SKILLS } from './skills.js'
 
-const skillFiles = () =>
+export const skillFiles = () =>
   Object.fromEntries(
     Object.entries(SKILLS).flatMap(([name, files]) =>
       Object.entries(files).map(([path, text]) => [join(name, path), text]),

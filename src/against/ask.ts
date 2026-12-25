@@ -1,5 +1,6 @@
 // Asks another reader for the case against an option, and records what it says (#528). The person can
 // decide with or without it, so nothing that goes wrong here is more than a missing piece of advice.
+import { endLeftovers } from '../agent/turn.js'
 import type { RunContext } from '../build/context.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
@@ -24,7 +25,7 @@ const INTERRUPTED = 'It was interrupted.'
 const casesOf = (store: string, id: string) => projectRun(readRun(store, id))?.cases ?? []
 
 /** Ends the client of a case whose command is gone, so that it does not write into this one. */
-async function settle({ root, store, run }: RunContext) {
+async function settle({ root, store, run }: RunContext, io: Io) {
   for (const { id, working } of casesOf(store, run.id)) {
     if (!working) continue
     if (!(await stopGroup(working)))
@@ -33,6 +34,7 @@ async function settle({ root, store, run }: RunContext) {
         EXIT.refused,
         'make sure that it has ended, then ask again, or decide without a case.',
       )
+    await endLeftovers(root, store, id, io.env)
     appendEvent(store, run.id, root, {
       type: 'decision.case-ended',
       ...{ case: id, seconds: 0, tokens: null, problem: INTERRUPTED },
@@ -49,7 +51,12 @@ export async function askAgainst(
   const { root, store, run } = context
   const usage = `${recordCommand(option, run.slug)} --against ${option}`
   const choice = againstChoice(root, store, io.env)
-  requireClients([{ name: 'case against a decision', setting: 'against', choice }], io.env, usage)
+  requireClients(
+    [{ name: 'case against a decision', setting: 'against', choice }],
+    io.env,
+    usage,
+    root,
+  )
   const release = takeRepositoryTask(store, root, `case of ${run.slug}`)
   if (!release)
     throw new CliError(
@@ -58,7 +65,7 @@ export async function askAgainst(
       'wait for it to end, then ask again.',
     )
   try {
-    await settle(context)
+    await settle(context, io)
     const id = newRunId('case')
     const { client, model } = choice
     const shown = io.live?.step(`the case against ${DOING[option]}`, () => choiceName(choice))
@@ -67,6 +74,7 @@ export async function askAgainst(
       ...{ model, prompt: casePrompt(run.slug, option, evidence) },
       ...{ work: root, root, store, env: io.env },
       limit: patience(io.env, 'WHOLELOOP_AGAINST_MS', LIMIT_MS),
+      place: { id, home: id },
       marks: { [HEADLESS]: run.id, [STEP]: AGAINST, [CHECK]: id },
       started: ({ pid, process }) =>
         appendEvent(store, run.id, root, {

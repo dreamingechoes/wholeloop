@@ -1,12 +1,14 @@
 // Whether the clients that the factory needs have an account to work with, as each one says it. No
 // turn starts, and only the answer is kept: what a client prints can name the person's account.
 
+import { agentEnvironment } from '../agent/environment.js'
 import type { SignIn } from '../install/adapter.js'
 import { clientAdapter } from '../run/clients.js'
 import { turnVariables } from '../run/guard.js'
 import { findOnPath } from '../shared/path-command.js'
 import { runCommand } from '../shared/process.js'
 import { shellWord } from '../shared/shell.js'
+import { leftOut, pick } from '../shared/variables.js'
 
 const LIMIT_MS = 20_000
 
@@ -20,6 +22,13 @@ export async function signInOf(
   cwd: string,
   env: NodeJS.ProcessEnv,
 ): Promise<ClientSignIn> {
+  const environment = agentEnvironment(cwd, env)
+  if (environment) {
+    // It has no sign-in but the variables that go in, and only a turn can say whether they work.
+    const { environment: own } = clientAdapter(client, 'wl factory service check')
+    const { credentials } = leftOut(pick(env, own.signInVariables ?? []), pick(env, []))
+    return { client, state: credentials.length ? 'signed in' : 'unknown' }
+  }
   if (!findOnPath(client, env)) return { client, state: 'not found' }
   const adapter = clientAdapter(client, 'wl factory service check')
   const { signIn } = adapter.headless

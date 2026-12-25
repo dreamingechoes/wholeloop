@@ -1,6 +1,7 @@
 // Entry point for npm run measure and each measure:<name>: bundles the module it is given and runs it
 // in this same process, so a stop signal reaches the code that owns the client's process group. The
 // bundle stays in memory, because a file would be left behind by an interrupted run.
+import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import { readGuides, readSkills } from './skills.mjs'
 
@@ -15,6 +16,7 @@ const bundle = await build({
   define: {
     __WL_SKILLS__: JSON.stringify(readSkills('.')),
     __WL_GUIDES__: JSON.stringify(readGuides('.')),
+    __WL_VERSION__: JSON.stringify(JSON.parse(readFileSync('package.json', 'utf8')).version),
   },
   logLevel: 'warning',
 })

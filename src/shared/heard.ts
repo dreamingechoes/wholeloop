@@ -1,8 +1,9 @@
 // Whether the person spoke after the run last asked them something, read from the client's own
 // records (#274). Rules in the skills did not keep sessions from taking decisions that are the
 // person's when a question could not reach them, so the decision commands check instead.
+
 import { homedir } from 'node:os'
-import { ADAPTERS } from '../../adapters/index.js'
+import { sessionEntries } from '../agent/records.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import { detectSession } from '../cli/session.js'
 import type { ClientSession, Heard, RunEvent } from '../state/events.js'
@@ -128,7 +129,7 @@ function hearing(
   const session = detectSession(env)
   if (!session) return { heard: 'no session' }
   const context = { home: env.HOME || homedir(), env, root }
-  const entries = ADAPTERS[session.client]?.readSession?.(session.id, context) ?? null
+  const entries = sessionEntries(session.client, session.id, context)
   if (!entries) return { heard: 'unknown' }
   const person = entries
     .filter((entry) => !entry.subagent && (entry.role === 'person' || entry.answer))

@@ -7,7 +7,14 @@ import { enabledServers, settingsText } from '../mcp-settings.js'
 import { access } from './access.js'
 import { headless } from './headless.js'
 import { hasRule, otherShellEffect, parseSettings } from './rules.js'
-import { canReadStore, findSessions, readSession, readToolCalls, toolNames } from './sessions.js'
+import {
+  canReadStore,
+  findSessions,
+  readElsewhere,
+  readSession,
+  readToolCalls,
+  toolNames,
+} from './sessions.js'
 
 const configDir = ({ env, home }: AdapterContext) =>
   env.OPENCODE_CONFIG_DIR || join(env.XDG_CONFIG_HOME || join(home, '.config'), 'opencode')
@@ -105,7 +112,8 @@ export const opencode: ClientAdapter = {
     ],
   },
   processNames: ['opencode'],
-  readSession: (id, context) => readSession(dbPath(context), id),
+  readSession: (id, context) =>
+    (context.elsewhere ? readElsewhere : readSession)(dbPath(context), id),
   canReadStore: (context) => canReadStore(dbPath(context)),
   doctorFindings: (context) => [otherShellFinding(context), SERVICE_FINDING],
   findSessions: (root, from, to, context) => findSessions(dbPath(context), root, from, to),

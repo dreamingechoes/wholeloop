@@ -5,7 +5,9 @@
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { resolve } from 'node:path'
-import { ADAPTERS } from '../../adapters/index.js'
+import { AgentEnvironmentError, agentEnvironment } from '../agent/environment.js'
+import { sessionEntries } from '../agent/records.js'
+import { endLeftovers } from '../agent/turn.js'
 import { buildCommand } from '../build/command.js'
 import { loadRun, type RunContext } from '../build/context.js'
 import { leavesSettingsUncommitted } from '../build/settings-choice.js'
@@ -22,6 +24,7 @@ import { approvalRestriction, type Policy } from '../policy/policy.js'
 import { prCommand } from '../pr/command.js'
 import { findReview } from '../review/records.js'
 import { settleAngles } from '../review/run-angles.js'
+import { systemClock } from '../shared/clock.js'
 import { git, revision, uncommittedPaths } from '../shared/git.js'
 import { stopGroup } from '../shared/processes.js'
 import { checkedTree, type RunState } from '../state/project.js'
@@ -30,6 +33,7 @@ import { turnOfAngle } from './angles.js'
 import { buildChoice, type Choice } from './choice.js'
 import { buildLevel } from './escalation.js'
 import { answerInUse, DELIVERED, latest, type Of, openAttempt, REVIEWED } from './interruption.js'
+import { environmentProblem, untilSolved } from './project-problem.js'
 import { restoreWorkFiles } from './work-files.js'
 
 type Stop = Value<typeof headlessStop>
@@ -77,11 +81,11 @@ function measureTurn(
       .find((event) => event.session)?.session
   const from = Date.parse(opened.at)
   const now = Date.now()
-  let entries: ReturnType<NonNullable<(typeof ADAPTERS)[string]['readSession']>> | null = null
+  let entries: ReturnType<typeof sessionEntries> = null
   try {
     entries =
       (session &&
-        ADAPTERS[session.client]?.readSession?.(session.id, {
+        sessionEntries(session.client, session.id, {
           home: io.env.HOME || homedir(),
           cwd: opened.step === 'plan' ? planFolder(root, run) : work,
           root,
@@ -351,11 +355,14 @@ export async function settleRun(slug: string, io: Io, grant: Policy): Promise<St
     } else if (opened) {
       const leader = latest(attempt.slice(attempt.indexOf(opened)), 'headless.client')
       client = leader ? await stopGroup({ pid: leader.pid, process: leader.process }) : false
+      // A container goes on without the program that started it, also after a restart.
+      const left = await endLeftovers(root, store, run.id, io.env).catch((error: unknown) => error)
       record({
         type: 'headless.turn',
         turn: measureTurn(context, io, opened, client !== 'gone'),
       })
       found.push(`The ${name} turn had no recorded end.`)
+      if (left) throw left
       const worker = usesModel(opened) ? 'client' : 'wl pr command'
       if (!client)
         park(
@@ -404,13 +411,20 @@ export async function settleRun(slug: string, io: Io, grant: Policy): Promise<St
   } catch (error) {
     if (!(error instanceof CliError) || error instanceof Unreachable) throw error
     found.push(error.message)
-    parked = {
-      reason: 'refused',
-      message: error.message,
-      next: error.next ?? `continue with wl run ${slug}.`,
-      ...(step ? { step } : {}),
-      ...(review ? { review: true as const } : {}),
-    }
+    const now = (io.clock ?? systemClock).now()
+    parked = untilSolved(
+      {
+        reason: 'refused',
+        message: error.message,
+        next: error.next ?? `continue with wl run ${slug}.`,
+        ...(step ? { step } : {}),
+        ...(review ? { review: true as const } : {}),
+        ...(error instanceof AgentEnvironmentError
+          ? { project: environmentProblem(agentEnvironment(root, io.env)) }
+          : {}),
+      },
+      { slug, events, now },
+    )
   }
   record({
     type: 'headless.interrupted',

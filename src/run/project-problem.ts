@@ -1,5 +1,6 @@
 // A stop that any other task would have met too waits by itself (#549). Nobody can answer it in the
 // task, and trying again at once would only repeat it, so each look comes later than the one before.
+import type { AgentEnvironment } from '../agent/environment.js'
 import { BASE_FAILS } from '../build/baseline.js'
 import type { headlessStop } from '../contracts/headless.js'
 import type { projectProblem } from '../contracts/project-problem.js'
@@ -23,6 +24,12 @@ export function clientProblem(
   const found = headless.problem?.(error, output)
   return found && { client: id, ...found }
 }
+
+/** The environment of the turns did not start, which every other task would meet too (#609). */
+export const environmentProblem = (environment: AgentEnvironment | null): ProjectProblem => ({
+  kind: 'service',
+  ...(environment ? { environment: environment.location } : {}),
+})
 
 export const baseProblem = (message: string): ProjectProblem | undefined =>
   message.startsWith(BASE_FAILS) ? { kind: 'base' } : undefined
