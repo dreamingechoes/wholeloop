@@ -4,6 +4,8 @@ Generated from the CLI usage. Run `npm run docs` after changing a command.
 
 Use `wl --help` for the command list, `wl <command> --help` for its usage, and `wl --version` for the installed version.
 
+From a client, use the skill of a step. For example, `wl view` in a terminal is `/wl-view` in Claude Code, `$wl-view` in Codex and `@wl-view` in OpenCode.
+
 ## Get ready
 
 ### wl setup
