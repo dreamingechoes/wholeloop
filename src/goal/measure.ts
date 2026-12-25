@@ -19,6 +19,7 @@ import { withFailureOutput } from '../shared/evidence.js'
 import { commitsBehind, defaultBranch, fetchBranch, revision } from '../shared/git.js'
 import type { MetricDefinition } from '../state/events.js'
 import type { GoalNumber, GoalReading, GoalTerms } from '../state/goals.js'
+import { restoreMeasure } from './measure-files.js'
 
 const SETUP_TIMEOUT = 15 * 60 * 1000
 const READ_TIMEOUT = 10 * 60 * 1000
@@ -102,14 +103,24 @@ export function readingTimes(root: string): number {
   return Number(value) || 3
 }
 
-/** Reads the measure and the guardrails of a goal in the files of one commit, and nowhere else. */
+/**
+ * Reads the measure and the guardrails of a goal in the files of one commit, and nowhere else. What the
+ * measure is made of comes from the commit where the goal was agreed, so the same thing is measured
+ * after somebody changes it.
+ */
 export function readCommit(
   root: string,
   commit: string,
-  { measure, guardrails }: GoalTerms,
-  { io, baseline, times = readingTimes(root) }: { io: Io; baseline: Baseline; times?: number },
+  { measure, guardrails, files = [] }: GoalTerms,
+  {
+    io,
+    baseline,
+    agreedAt,
+    times = readingTimes(root),
+  }: { io: Io; baseline: Baseline; agreedAt?: string | undefined; times?: number },
 ): Promise<GoalReading> {
   return inCommit(root, commit, { prefix: 'wl-goal-', name: 'commit' }, async (checkout) => {
+    if (agreedAt && agreedAt !== commit) restoreMeasure(checkout, agreedAt, files)
     const config = readConfig(checkout)
     prepareWorktreeLinks(root, checkout, config)
     const project = projectRunner(checkout, io.env)

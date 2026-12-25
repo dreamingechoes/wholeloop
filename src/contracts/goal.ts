@@ -5,6 +5,7 @@ import { clientToolCall, definitionFields, metricBinding, metricState } from './
 import {
   array,
   boolean,
+  literal,
   nullable,
   number,
   object,
@@ -32,6 +33,8 @@ export const goalTerms = object({
   attempts: number,
   /** The last day, as YYYY-MM-DD. */
   until: string,
+  /** What the measure is made of. An attempt that changes any of it stops for the person (#605). */
+  files: optional(array(object({ path: string, id: string }))),
 })
 
 export const goalAmount = object({ value: nullable(number), unit: optional(string) })
@@ -61,6 +64,37 @@ export const goalReading = object({
   guardrails: array(goalNumber),
 })
 
+/** The goal that a change works for, and what it moved before its commit (#605). */
+export const goalLink = object({ run: string, slug: string })
+export const goalResult = oneOf('gain', 'no gain', 'worse', 'guardrail')
+export const goalMeasured = object({
+  ...{ goal: goalLink, result: goalResult },
+  /** The commit that the attempt started from, and the files that were checked. */
+  ...{ before: goalReading, after: goalReading },
+  /** The guardrails that broke. */
+  broken: optional(array(string)),
+})
+/** Why an attempt says nothing yet. Neither is counted as no gain. */
+export const goalUnmeasured = object({
+  goal: goalLink,
+  kind: oneOf('failed', 'measure changed'),
+  /** What to correct, or what the attempt changed of the measure. */
+  detail: string,
+})
+
+/** One change that was made for a goal, in the order in which they started. */
+export const goalAttempt = object({
+  ...{ run: string, slug: string, title: string, at: string },
+  /** `unknown` for one that ended before anything could be measured. */
+  result: oneOf('open', 'gain', 'none', 'unknown'),
+  before: optional(goalAmount),
+  after: optional(goalAmount),
+  /** Where it is, or why it was not proposed. */
+  text: string,
+  /** A pull request showed it to the person. */
+  proposed: boolean,
+})
+
 export const goalEnd = oneOf(
   'met',
   'no more attempts',
@@ -87,6 +121,8 @@ const summary = {
   until: optional(string),
   ended: optional(goalEnd),
   note: optional(string),
+  /** It was met, and a later change of the default branch took that back. */
+  spoiled: optional(literal(true)),
 }
 export const goalSummary = object(summary)
 
@@ -98,6 +134,8 @@ export const goalCheck = object({
   reading: goalReading,
   /** What is different from the terms agreed before, for a goal that has some. */
   changed: optional(array(string)),
+  /** Files that the commands read and an attempt can change. */
+  reads: optional(array(string)),
   /** Metrics bound to a tool that is not in the settings of the client. */
   unconnected: optional(array(string)),
   next: string,
@@ -107,6 +145,7 @@ export const goalReport = object({
   ...summary,
   /** The last time that its numbers were read. */
   reading: optional(goalReading),
+  history: optional(array(goalAttempt)),
   /** What the document or the bindings say now and nobody agreed yet. */
   changed: optional(array(string)),
   /** Why the number of today could not be read. */

@@ -819,6 +819,11 @@ if (mode === 'refusal') {
         : ''),
   )
   await hang('build')
+  // A model whose check says no, and that has nothing else to try.
+  if (env.WL_TEST_RUN_GIVES_UP) {
+    await call('check', '--for', slug)
+    process.exit(0)
+  }
   await wl('check', '--for', slug)
   if (prompt.includes('The review of wl comes next')) {
     appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify({ builds: slug, prompt })}\n`)

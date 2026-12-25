@@ -167,7 +167,13 @@ export const example: ViewReport = {
       cost: cost(['plan', 10.2, 6], ['build', 88, 41]),
     }),
     work({
-      ...{ slug: 'smaller-fonts', project: 'orders-web', kind: 'change', group: 'working' },
+      ...{
+        slug: 'smaller-fonts',
+        goal: 'run-lighter-home',
+        project: 'orders-web',
+        kind: 'change',
+        group: 'working',
+      },
       title: 'Load only the letters that the page uses',
       since: day(12, '09:00'),
       says: 'build turn in progress',
@@ -319,6 +325,30 @@ export const example: ViewReport = {
           ...{ before: null, after: null, target: 'at most 1.5 s', met: null },
           line: { limit: 'at most', value: 1.5 },
           note: 'nothing was read before the release',
+        },
+      ],
+    },
+  ],
+  goals: [
+    {
+      ...{ run: 'run-lighter-home', project: 'orders-web', slug: 'lighter-home', state: 'open' },
+      goal: 'The home page weighs less than 200 KB, because half of the visits come from a phone.',
+      says: 'page-weight: 318 KB, from 412. The goal is at most 200. 3 of 5 attempts, until 2027-02-01.',
+      ...{ metric: 'page-weight', unit: 'KB', target: 'at most 200', start: 412, now: 318 },
+      line: { limit: 'at most', value: 200 },
+      attempts: [
+        {
+          ...{ run: 'run-compress-images', slug: 'compress-images', result: 'gain', value: 318 },
+          ...{ title: 'Send each image in the size that it is seen', text: 'merged' },
+        },
+        {
+          ...{ run: 'run-later-comments', slug: 'later-comments', result: 'none', value: 317 },
+          title: 'Load the comments after the first scroll',
+          text: 'not proposed: less than the smallest gain of 5',
+        },
+        {
+          ...{ run: 'run-smaller-fonts', slug: 'smaller-fonts', result: 'open', value: null },
+          ...{ title: 'Load only the letters that the page uses', text: 'building' },
         },
       ],
     },

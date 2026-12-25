@@ -1,4 +1,5 @@
 // Take one native turn and measure what the client recorded in that turn through the cost reader.
+
 import { lstatSync, realpathSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
@@ -8,6 +9,7 @@ import type { Io } from '../cli/io.js'
 import type { headlessTurn } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { measure } from '../cost/steps.js'
+import { ATTEMPT_FILE } from '../goal/brief.js'
 import { GUIDE_FILE, handGuide, type PickedGuide } from '../guides/give.js'
 import type { ClientAdapter } from '../install/adapter.js'
 import { SKILLS, skillReadDirs, skillTraceRoots } from '../install/skills.js'
@@ -187,6 +189,10 @@ export async function takeTurn(
     step === 'plan' && !review && readRunFile(store, run.id, TEMPLATE_FILE) !== null
       ? join(dirname(spec), TEMPLATE_FILE)
       : undefined
+  const aim =
+    step === 'plan' && !review && run.goalOf && readRunFile(store, run.id, ATTEMPT_FILE) !== null
+      ? join(dirname(spec), ATTEMPT_FILE)
+      : undefined
   const findings = review ? undefined : openFollowUp(run)
   const gate = step === 'build' && !review ? heldGate(run) : undefined
   const last = gate?.reviews.at(-1)
@@ -275,6 +281,11 @@ export async function takeTurn(
             decidesAlone(policy, context, io.env),
             Boolean(run.criteria),
           ),
+          ...(aim
+            ? [
+                `Read ${relative(work, aim)}: the goal that this change is for, and what earlier attempts achieved.`,
+              ]
+            : []),
           ...guideLine,
           ...signalPlanLines(run),
           ...(sentBack && feedback ? [replanPrompt(relative(work, feedback))] : []),
@@ -376,6 +387,7 @@ export async function takeTurn(
           ...(step === 'build' ? [summary] : []),
           ...(tracker ? [tracker] : []),
           ...(template ? [template] : []),
+          ...(aim ? [aim] : []),
           ...(feedback ? [feedback] : []),
           ...(handover ? [handover] : []),
           ...(guideFile ? [guideFile] : []),

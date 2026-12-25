@@ -17,6 +17,8 @@ import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { during } from '../cli/progress.js'
+import { goalOfRun, measureAttempt, settleAttempt } from '../goal/attempt.js'
+import { measuredLines, unmeasuredNext, unmeasuredText } from '../goal/lines.js'
 import {
   type ProjectRunner,
   projectRunner,
@@ -246,8 +248,32 @@ export async function checkForBuild(
     (result) => !result.problem,
   )
   const checksChanged = changedChecks(run.startChecks, detectOrRefuse(work).checks)
-  const passed =
+  const verifiedAll =
     report.passed && !problem && !criteria.some((criterion) => criterion.status === 'failed')
+  const goal = goalOfRun(store, run)
+  // A change that breaks something has nothing to measure yet.
+  const reading = goal && verifiedAll ? await measureAttempt(context, goal, after, io) : null
+  if (reading && 'unmeasured' in reading) {
+    // As with a check that could not run, this says nothing about the change, so no attempt counts.
+    const { unmeasured } = reading
+    appendEvent(store, run.id, root, { type: 'goal.unmeasured', unmeasured })
+    if (flags.json)
+      printJson(io, 'wholeloop/check@2', { ...reportJson(report), passed: false, unmeasured })
+    else
+      io.out(
+        [
+          ...formatLine(formatted),
+          formatReport(report),
+          ...formatCriteria(criteria),
+          unmeasuredText(unmeasured),
+          'No attempt was used.',
+          `Next: ${unmeasuredNext(run, unmeasured)}`,
+        ].join('\n'),
+      )
+    return EXIT.negative
+  }
+  const measured = reading?.measured
+  const passed = verifiedAll && (!measured || measured.result === 'gain')
   const attempt = run.attempts + 1
   const lines = [
     formatReport(report),
@@ -255,6 +281,7 @@ export async function checkForBuild(
     ...(problem ? [problem] : []),
     ...rewrittenLines(rewritten),
     ...(checksChanged.length ? [checksChangedLine(checksChanged)] : []),
+    ...(measured ? measuredLines(measured) : []),
   ]
   // Before the event, so whoever reads the failure from the record finds its output too. Another
   // model may go on with the build, and running the checks to see it again would cost an attempt.
@@ -274,7 +301,10 @@ export async function checkForBuild(
     criteria,
     ...(problem ? { sensitivityProblem: problem } : {}),
     ...(checksChanged.length ? { checksChanged } : {}),
+    ...(measured ? { goal: measured } : {}),
   })
+  const now = goal && measured && !passed ? loadRun(io, slug, 'wl check --for <slug>') : null
+  const over = now && goal && settleAttempt(now, goal)
   if (flags.json)
     printJson(io, 'wholeloop/check@2', {
       ...reportJson(report),
@@ -282,6 +312,7 @@ export async function checkForBuild(
       criteria,
       ...(problem ? { sensitivityProblem: problem } : {}),
       ...(checksChanged.length ? { checksChanged } : {}),
+      ...(measured ? { goal: measured } : {}),
       attempt,
       limit: run.limit,
       ...(formatted ? { format: formatted } : {}),
@@ -295,8 +326,14 @@ export async function checkForBuild(
         ...formatLine(formatted),
         ...lines,
         report.passed && !passed
-          ? `Attempt ${attempt} of ${run.limit} failed: ${problem ? 'missing sensitivity proof' : 'a criterion failed'}.`
+          ? `Attempt ${attempt} of ${run.limit} failed: ${verifiedAll ? `it does not help ${goal?.slug}` : problem ? 'missing sensitivity proof' : 'a criterion failed'}.`
           : `Attempt ${attempt} of ${run.limit}.`,
+        ...(over && goal
+          ? [
+              `${slug} is ${over}. Its files stay on ${run.branch}, and wl pr start ${run.branch} proposes them if the person wants them anyway.`,
+              `Next: wl goal ${goal.slug} shows what is left.`,
+            ]
+          : []),
       ].join('\n'),
     )
   return passed ? EXIT.ok : EXIT.negative

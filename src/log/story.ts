@@ -6,6 +6,7 @@ import { labelsOf } from '../against/lines.js'
 import { DOING } from '../against/prompt.js'
 import { tally } from '../discover/results.js'
 import { cardLine } from '../factory/move.js'
+import { measuredLines, unmeasuredText } from '../goal/lines.js'
 import { amountText } from '../metrics/value.js'
 import { agreedLines } from '../plan/proposal.js'
 import { ciWords } from '../pr/status.js'
@@ -251,16 +252,27 @@ const TELL: Tell = {
   'build.preparation-cleared': null,
   'build.setup': null,
   'build.started': ({ branch }) => ({ text: `Build started on ${branch}`, matters: true }),
-  'check.recorded': ({ attempt, passed, checks, criteria }) => {
+  'check.recorded': ({ attempt, passed, checks, criteria, goal }) => {
     const failed = [
       ...checks.filter((check) => !check.passed).map(({ name }) => name),
       ...(criteria ?? []).filter(({ status }) => status === 'failed').map(({ text }) => text),
+      ...(goal && goal.result !== 'gain' ? [`it does not help ${goal.goal.slug}`] : []),
     ]
     return {
       text: `Check ${attempt} ${passed ? 'passed' : `failed${failed.length ? `: ${failed.join('; ')}` : ''}`}`,
+      ...(goal ? { details: measuredLines(goal) } : {}),
       matters: !passed,
     }
   },
+  'goal.unmeasured': ({ unmeasured }) => ({ text: unmeasuredText(unmeasured), matters: true }),
+  'goal.allowed': () => ({
+    text: 'The person let the change edit how its goal is measured',
+    matters: true,
+  }),
+  'goal.continued': ({ idea }) => ({
+    text: `Goal goes on with a new idea: ${idea}`,
+    matters: true,
+  }),
   'check.unable': ({ checks }) => ({
     text: `The checks could not run: ${checks.map(({ name, reason }) => `${name}, ${reason}`).join('; ')}`,
     matters: true,

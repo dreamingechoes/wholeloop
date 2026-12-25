@@ -55,6 +55,13 @@ function forkPoint(root: string, run: RunState, tip: string): string | null {
   }
 }
 
+/** The commit that a build is compared with. A merge of its base moves it, so only its own work counts. */
+export function buildBase(work: string, run: RunState): string {
+  const base = forkPoint(work, run, 'HEAD')
+  if (!base) throw new Error(`The build of ${run.slug} has no commit to start from.`)
+  return git(work, ['rev-parse', `${base}^{commit}`])
+}
+
 /** Commits up to `tip` on the build branch that wl did not make, oldest first. */
 export function otherCommits(root: string, run: RunState, tip = 'HEAD'): Commit[] {
   const from = forkPoint(root, run, tip)

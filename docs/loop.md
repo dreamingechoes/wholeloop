@@ -285,10 +285,12 @@ Page: file:///…/view/index.html
 - **Work** has the groups of `wl status`, with what needs you first. A filter leaves only that, what is
   working or what is ready to review. Each item shows what it asks and the commands that answer it, its
   five phases, its criteria with their proof, its review, its story and its cost.
-- **Results** has the number of each change before and after its release, and whether it helped.
+- **Results** has the number of each change before and after its release, and whether it helped. It also
+  has each [goal](#working-towards-a-goal), with its target as a line and what every attempt reached. The
+  attempts that were not proposed are drawn apart.
 - **Factory** has what it did in the last day, what stopped and how much of its limits is used.
 
-![The results with invented changes: two helped, one did not and one is not known yet, each with its number before and after](images/view-results.png)
+![The results with invented changes: two helped, one did not and one is not known yet, each with its number before and after. Below them, a goal with three attempts](images/view-results.png)
 
 ![The factory with invented work: how much of its limits is used, its turns during the night and the task that stopped](images/view-factory.png)
 
@@ -1173,8 +1175,63 @@ keeps its last number:
 | Met | The number reaches the target on the default branch, with every guardrail in place |
 | No more attempts | It used the ones that you agreed |
 | Past its date | The last day is over |
-| No progress | Two attempts in a row brought no gain |
+| No progress | Two attempts in a row brought no gain, or as many as `goal-patience` says |
 | By you | `wl done <slug>` when it is enough, or `wl drop <slug> "<why>"` to abandon it |
+
+### Attempts
+
+An attempt is a change that you plan for the goal. It starts from what the earlier ones achieved:
+
+```sh
+wl plan start compress-images --for lighter-home "Send each image in the size that it is seen"
+```
+
+`wl` prints the number now, what is left, and what the last five attempts tried, changed and moved, so
+that none is repeated. The spec needs an `## Expected gain` section that says how much the number should
+move, and why. A goal has one attempt at a time, so that everybody knows which one moved it.
+
+With `Read: on each commit`, `wl check` measures the change once everything else passes. It reads the
+measure and the guardrails in the checked files and in the commit that they started from, with the same
+commands and on the same machine:
+
+| Result | What happens |
+| --- | --- |
+| Better by the smallest gain or more, or on its target, with every guardrail in place | It goes on to its commit and its pull request, which show both numbers |
+| Not better enough, or worse | It cannot be committed. The build tries again within its own limit, and then the attempt ends |
+| A guardrail broke | The same, and `wl` names the guardrail first |
+| The measure failed | The work stops for you. It uses no attempt, and it never counts as no gain |
+
+An attempt that ends like this stays on its branch, and `wl pr start <branch>` proposes it if you want it
+anyway. `wl goal` keeps the history:
+
+```text
+$ wl goal lighter-home
+page-weight: 318 KB, from 412. The goal is at most 200. 2 of 5 attempts, until 2027-02-01.
+  page-errors: 0 now, and it has to stay at most 0.
+  1  compress-images  412 → 318 KB  merged
+  2  lazy-comments    318 → 317 KB  not proposed: less than the smallest gain of 5
+Next: /wl-goal lighter-home plans attempt 3
+```
+
+With `Read: after each release` nothing is compared before the merge. The attempt is released like any
+other change, the number of its first [checkpoint](#learning-at-checkpoints) joins the history, and the
+next attempt waits for it.
+
+An attempt cannot move the number by changing how it is read. `wl` protects the files that the commands
+run, the scripts of `package.json` that they start, and the document of the goal. The files that a command
+only reads are what the goal is about, so an attempt can change them. `wl goal check` names both. When a
+script calls another one, or a file that is only read should stay as it is, name it:
+
+```sh
+wl config set goal-files "scripts/weigh/**,fixtures/visits.json" --shared
+```
+
+An attempt that changes one of them stops for you. `wl goal lighter-home --allow <attempt>` lets it go on,
+and the numbers still come from the files that you agreed.
+
+After `no progress`, or when a later change takes back a goal that was met, you can go on with a new idea:
+`wl goal lighter-home --continue "Load the comments after the first scroll"`. Every other end needs new
+limits, which you agree again.
 
 ## Recording the person's checks
 
@@ -1798,6 +1855,8 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `research-client`, `research-model` | Unset | The client and the model of the readers. Unset uses the client of the session. They can also be personal settings, with `--user` |
 | `research.<angle>.client`, `research.<angle>.model` | Unset | The client and the model of one angle, such as `research.numbers.model`. They can also be personal settings, with `--user` |
 | `goal-readings` | `3` | How many times a [goal](#working-towards-a-goal) that is read on each commit reads its number there. The middle one counts |
+| `goal-patience` | `2` | How many [attempts in a row](#attempts) without a gain end a goal |
+| `goal-files` | `none` | Paths or patterns, separated by commas, of files that decide [how a goal is measured](#attempts) and that its commands do not run by name. An attempt that changes one stops for the person |
 | `guides` | unset | [The guide that each model reads](#choose-the-guide-that-each-model-reads), as patterns such as `local/*=short-own,*=payments`. The ones of the repository are tried before yours |
 | `run-review` | `off` | Whether another model [reviews a headless build](autonomy.md#review-the-build-with-another-model) before its pull request: `on` is one reviewer, and `angles` one for each question. It can also be a personal setting, with `--user` |
 | `review-angles` | `correctness,security,guidelines,tests` | The questions of a [review from several angles](#review-from-several-angles), 8 at most, built-in or [your own](extending.md#write-an-angle-of-your-own). A shared list is the least that is asked, and a personal one adds to it. It can also be a personal setting, with `--user` |

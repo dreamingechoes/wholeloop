@@ -6,6 +6,7 @@ import type { Attention } from '../build/attention.js'
 import type { Commit, FileChange } from '../build/changes.js'
 import { checksChangedLine } from '../build/check-changes.js'
 import { formatCriteria } from '../build/criteria.js'
+import { proposedLines } from '../goal/lines.js'
 import { checkedByPerson, criterionLines, parseCriterion } from '../plan/criteria.js'
 import { agreedLine, plain } from '../plan/proposal.js'
 import { type Spec, SUCCESS } from '../plan/spec.js'
@@ -290,6 +291,7 @@ export function pullRequestBody({
     ...(files.length
       ? [summary ? `## ${FILES}` : '## Changes', ...files.map(describeFile), '']
       : []),
+    ...proposedLines(run),
     ...criteria(spec, run),
     ...(attention.length
       ? [

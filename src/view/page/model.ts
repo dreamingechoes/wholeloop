@@ -4,6 +4,7 @@ import type { ViewReport } from '../report.js'
 export type Work = ViewReport['work'][number]
 export type Result = ViewReport['results'][number]
 export type Factory = ViewReport['factory'][number]
+export type Goal = NonNullable<ViewReport['goals']>[number]
 export type Metric = Result['metrics'][number]
 
 /** What the page is written with: the report, and the work that it starts at. */
@@ -137,6 +138,71 @@ export function scale({ before, after, line }: Metric, width: number) {
   const low = Math.min(0, ...known)
   const high = Math.max(0, ...known) * 1.12 || 1
   return (value: number) => ((value - low) / (high - low)) * width
+}
+
+/** How many attempts fit next to each other with their names. */
+const DRAWN = 5
+const NOW: Record<string, string> = {
+  planning: 'Planning now',
+  approved: 'Ready to build',
+  building: 'Building now',
+}
+const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
+export const cut = (text: string, most: number) =>
+  text.length > most ? `${text.slice(0, most - 1).trimEnd()}…` : text
+
+export interface Point {
+  name: string
+  /** What stands above it: its number when it counts, and why it does not when it does not. */
+  label: string
+  value: number
+  /** Whether the goal stands on it from then on. */
+  kept: boolean
+  open: boolean
+}
+
+/** The numbers of a goal in order. One that nobody read stands where the last one that counts does. */
+export function pointsOf({ start, unit, attempts }: Goal): Point[] {
+  if (start === null) return []
+  let level = start
+  const points = attempts.map(({ slug, value, result, text }): Point => {
+    const kept = result === 'gain' && value !== null
+    const at = value ?? level
+    if (kept) level = value
+    const label = kept
+      ? valueText(value, unit)
+      : result === 'open'
+        ? (NOW[text] ?? sentence(text.split(',')[0] ?? text))
+        : result === 'unknown'
+          ? 'Not measured'
+          : sentence(text.split(':')[0] ?? text)
+    const name = sentence(slug.replaceAll('-', ' '))
+    return { name, label: cut(label, 20), value: at, kept, open: result === 'open' }
+  })
+  const first = points.length - DRAWN
+  const before = first > 0 ? points[first - 1] : undefined
+  const from = before
+    ? {
+        name: `After ${first}`,
+        value:
+          points
+            .slice(0, first)
+            .reverse()
+            .find(({ kept }) => kept)?.value ?? start,
+      }
+    : { name: 'Start', value: start }
+  return [
+    { ...from, label: valueText(from.value, unit), kept: true, open: false },
+    ...points.slice(-DRAWN),
+  ]
+}
+
+/** The height of each number of a goal, with a little room above the highest and below the lowest. */
+export function heights(points: readonly Point[], target: number | null, height: number) {
+  const known = [...points.map(({ value }) => value), ...(target === null ? [] : [target])]
+  const [low, high] = [Math.min(...known), Math.max(...known)]
+  const room = (high - low) * 0.12 || Math.abs(high) * 0.1 || 1
+  return (value: number) => ((high + room - value) / (high - low + 2 * room)) * height
 }
 
 export function factoryHeading(factories: readonly Factory[]): string {

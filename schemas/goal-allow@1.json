@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/goal-allow@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/goal-allow@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "attempt": {
+      "type": "string"
+    },
+    "paths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "next": {
+      "type": "string"
+    }
+  },
+  "required": ["schema", "run", "slug", "attempt", "paths", "next"],
+  "additionalProperties": false
+}

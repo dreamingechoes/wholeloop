@@ -1,6 +1,8 @@
 // A check and an approval must judge the same written plan, before any approval request is recorded.
+
 import { appSettings, readConfig } from '../check/config.js'
 import { detectAppStart, detectChecks } from '../check/detect.js'
+import { attemptPlanProblems } from '../goal/brief.js'
 import { plannedMetrics } from '../metrics/plan.js'
 import { signalPlanProblems } from '../signals/proof.js'
 import type { RunState } from '../state/project.js'
@@ -64,6 +66,7 @@ export function changeApprovalProblems(root: string, store: string, run: RunStat
     ...appProblems(root, spec),
     ...repairProblems(run, spec),
     ...signalPlanProblems(run, spec),
+    ...attemptPlanProblems(store, run, spec),
   ]
   if (run.partOf) {
     const own = readPrdFields(spec.sections).rollout

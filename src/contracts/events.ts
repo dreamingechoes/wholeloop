@@ -6,7 +6,14 @@ import { checkpoint, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
 import { cardMove, escalationKind, intakePause, leftItem, notificationState } from './factory.js'
 import { keptForecast, stepCost } from './forecast.js'
-import { goalAmount, goalEnd, goalReading, goalTerms } from './goal.js'
+import {
+  goalAmount,
+  goalEnd,
+  goalMeasured,
+  goalReading,
+  goalTerms,
+  goalUnmeasured,
+} from './goal.js'
 import { givenGuide } from './guides.js'
 import {
   headlessInterruption,
@@ -181,7 +188,13 @@ export const eventSchema = union(
     heard,
     replyAt: optional(string),
   }),
-  event('goal.read', { reading: goalReading }),
+  event('goal.read', {
+    reading: goalReading,
+    /** The attempt whose release gave the number, for a goal that is read after each one (#605). */
+    attempt: optional(string),
+  }),
+  // Attempts without a gain ended it, or a later change took it back, and the person has an idea (#605).
+  event('goal.continued', { idea: string, replyAt: optional(string) }),
   event('goal.ended', {
     reason: goalEnd,
     /** The last number that was read. */
@@ -215,6 +228,8 @@ export const eventSchema = union(
     kind: optional(literal('initiative')),
     partOf: optional(runLink),
     from: optional(runLink),
+    /** The goal that it is an attempt of (#605). */
+    goalOf: optional(runLink),
     budget: optional(number),
     // What its review has to reach before the approval. Lowering a setting does not change it (#527).
     gate: optional(reviewGate),
@@ -312,7 +327,12 @@ export const eventSchema = union(
     criteria: optional(array(criterionResult)),
     sensitivityProblem: optional(string),
     checksChanged: optional(array(string)),
+    /** What the change moved, when it is an attempt of a goal (#605). */
+    goal: optional(goalMeasured),
   }),
+  event('goal.unmeasured', { unmeasured: goalUnmeasured }),
+  // The person lets an attempt change what the measure is made of, up to these versions (#605).
+  event('goal.allowed', { ids: array(string), replyAt: optional(string) }),
   // A tool was missing, so nothing was learnt about the change and no attempt counts (#593).
   event('check.unable', { checks: array(object({ name: string, reason: string })) }),
   // The original timestamp survives when a check for the same tree is reused.

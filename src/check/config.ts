@@ -472,6 +472,24 @@ export const SETTINGS = {
     help: 'how many times a goal reads its number in the same commit, 1 or more; the middle one counts',
     parse: wholeNumber('goal-readings', 1),
   },
+  'goal-patience': {
+    default: 2,
+    help: 'how many attempts in a row without a gain end a goal, 1 or more',
+    parse: wholeNumber('goal-patience', 1),
+  },
+  'goal-files': {
+    default: 'none',
+    help: 'none, or the files that decide what a goal measures and its command does not name, as comma-separated paths or patterns',
+    parse: (value: string): Parsed => {
+      const paths = value.split(',').map((path) => path.trim())
+      return paths.some((path) => !path || isAbsolute(path) || path.split(/[\\/]/).includes('..'))
+        ? {
+            problem:
+              'goal-files takes comma-separated paths or patterns inside the repository, such as scripts/measure/**.',
+          }
+        : { value: paths.join(',') }
+    },
+  },
   chain: {
     default: 'on',
     help: `one of ${CHAIN.join(', ')}`,
@@ -964,7 +982,7 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'plan-model',
     ],
   },
-  { title: 'Goals', keys: ['goal-readings'] },
+  { title: 'Goals', keys: ['goal-readings', 'goal-patience', 'goal-files'] },
   {
     title: 'Build',
     keys: [

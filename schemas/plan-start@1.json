@@ -801,6 +801,93 @@
           "required": ["run", "slug", "error", "files"],
           "additionalProperties": false
         },
+        "goal": {
+          "type": "object",
+          "properties": {
+            "slug": {
+              "type": "string"
+            },
+            "brief": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "attempts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "run": {
+                    "type": "string"
+                  },
+                  "slug": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "string"
+                  },
+                  "result": {
+                    "enum": ["open", "gain", "none", "unknown"]
+                  },
+                  "before": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "unit": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["value"],
+                    "additionalProperties": false
+                  },
+                  "after": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "unit": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["value"],
+                    "additionalProperties": false
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "proposed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["run", "slug", "title", "at", "result", "text", "proposed"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["slug", "brief", "attempts"],
+          "additionalProperties": false
+        },
         "lesson": {
           "anyOf": [
             {

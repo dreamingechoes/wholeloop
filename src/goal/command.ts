@@ -2,6 +2,8 @@
 // is (#604). wl runs the measure, so neither a person nor a model says that a goal is met.
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { loadRun } from '../build/context.js'
+import { workingTree } from '../build/tree.js'
 import { requireRoot } from '../check/command.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
@@ -10,7 +12,6 @@ import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
 import { noticeAccess } from '../install/access.js'
-import { resolveBindings } from '../integrations/bindings.js'
 import { unconnectedMetrics } from '../integrations/connected.js'
 import { amountText, uncompared } from '../metrics/value.js'
 import { slugProblem } from '../plan/naming.js'
@@ -29,16 +30,33 @@ import {
 import { storeRoot } from '../state/location.js'
 import { noRunNamed } from '../state/runs.js'
 import { appendEvent, newRunId, readRun, registerRepo, writeRunFile } from '../state/store.js'
-import { changedTerms, GOAL_SECTIONS, measureHash, readGoal, termsHash } from './document.js'
+import { touchedMeasure } from './attempt.js'
+import { attemptLines, openNext } from './attempts.js'
+import { changedTerms, GOAL_SECTIONS, measureHash, termsHash } from './document.js'
+import { gatherReleases, type History, historyOf } from './history.js'
 import { type Baseline, branchTip, readCommit } from './measure.js'
+import { openFiles, requireGoalFiles } from './measure-files.js'
 import { readRelease } from './release.js'
-import { amountOf, endOf, numberLine, standingText, summaryOf, targetText } from './standing.js'
+import { patienceOf } from './settings.js'
+import {
+  amountOf,
+  endOf,
+  type GoalSummary,
+  holds,
+  numberLine,
+  standingText,
+  summaryOf,
+  targetText,
+} from './standing.js'
+import { written } from './written.js'
 
 const START_USAGE = 'wl goal start <slug> "<what should be true>" [--json]'
 const CHECK_USAGE = 'wl goal check <slug> [--metric <name> --value "<number>"] [--json]'
 const APPROVE_USAGE = 'wl goal approve <slug> [--json]'
 const SHOW_USAGE = 'wl goal [<slug>] [--json]'
-const USAGE = [START_USAGE, CHECK_USAGE, APPROVE_USAGE, SHOW_USAGE]
+const CONTINUE_USAGE = 'wl goal <slug> --continue "<idea>" [--json]'
+const ALLOW_USAGE = 'wl goal <slug> --allow <attempt> [--json]'
+const USAGE = [START_USAGE, CHECK_USAGE, APPROVE_USAGE, SHOW_USAGE, CONTINUE_USAGE, ALLOW_USAGE]
 const STEPS = ['start', 'check', 'approve']
 
 interface Place {
@@ -98,14 +116,6 @@ function start(args: string[], io: Io): number {
     ].join('\n'),
   )
   return EXIT.ok
-}
-
-/** The terms as they are written now, or what keeps them from being any. */
-function written({ root, store }: Place, slug: string, now: number) {
-  const file = goalPath(root, slug)
-  if (!existsSync(file)) return null
-  const text = readFileSync(file, 'utf8')
-  return { text, ...readGoal(text, resolveBindings(root, store), now) }
 }
 
 /** What the numbers say against agreeing the goal, each with what to do. */
@@ -176,7 +186,9 @@ async function check(args: string[], io: Io): Promise<number> {
   if (goal.ended?.reason === 'dropped')
     throw new CliError(`${slug} was dropped.`, EXIT.refused, 'start another goal with a new name.')
   const now = io.clock?.now() ?? Date.now()
-  const document = written(place, slug, now)
+  const { commit } = branchTip(root)
+  requireGoalFiles(root, commit)
+  const document = written(place, slug, now, commit)
   if (!document)
     throw new CliError(
       `The goal at ${goalPath(root, slug)} is not written yet.`,
@@ -198,13 +210,18 @@ async function check(args: string[], io: Io): Promise<number> {
   const hash = termsHash(terms)
   const baseline = baselineOf(goal, terms)
   const reading = onCommit
-    ? await readCommit(root, branchTip(root).commit, terms, { io, baseline })
-    : await readRelease(terms, {
-        ...{ root, store, env: io.env, goal, hash, history, baseline, now },
-        ...(values.metric === undefined || values.value === undefined
-          ? {}
-          : { declared: { metric: values.metric.replace(/^metric\./, ''), value: values.value } }),
-      })
+    ? await readCommit(root, commit, terms, { io, baseline })
+    : {
+        ...(await readRelease(terms, {
+          ...{ root, store, env: io.env, goal, hash, history, baseline, now },
+          ...(values.metric === undefined || values.value === undefined
+            ? {}
+            : {
+                declared: { metric: values.metric.replace(/^metric\./, ''), value: values.value },
+              }),
+        })),
+        commit,
+      }
   const problems = readingProblems(terms, reading, slug)
   const numbers = [reading.measure, ...reading.guardrails]
   const waiting = numbers.filter(({ state }) => state === 'waiting')
@@ -224,6 +241,7 @@ async function check(args: string[], io: Io): Promise<number> {
     throw cannotAgree(problems, slug)
   }
   const changed = goal.agreed ? changedTerms(goal.agreed.terms, terms) : undefined
+  const reads = openFiles(root, commit, terms)
   const [first] = waiting
   const next = first
     ? `Next: ask the person for ${first.metric}, then run wl goal check ${slug} --metric ${first.metric} --value "<number>"`
@@ -234,6 +252,7 @@ async function check(args: string[], io: Io): Promise<number> {
     printJson(io, 'wholeloop/goal-check@1', {
       ...{ run: goal.id, slug, ready, terms, reading },
       ...(changed ? { changed } : {}),
+      ...(reads.length ? { reads } : {}),
       ...(unconnected.length ? { unconnected } : {}),
       next,
     })
@@ -243,6 +262,16 @@ async function check(args: string[], io: Io): Promise<number> {
     [
       ...lines,
       `A gain of less than ${terms.gain}${terms.gainUnit ? ` ${terms.gainUnit}` : ''} does not count. At most ${terms.attempts} ${terms.attempts === 1 ? 'attempt' : 'attempts'}, until ${terms.until}.`,
+      ...(terms.files
+        ? [
+            `An attempt that changes ${andList(terms.files.map(({ path }) => path))} stops for the person.`,
+          ]
+        : []),
+      ...(reads.length
+        ? [
+            `An attempt can change ${andList(reads)}, which the commands read. Name in goal-files what it should not.`,
+          ]
+        : []),
       ...(changed?.length ? [`Changed since it was agreed: ${andList(changed)}.`] : []),
       ...unconnected,
       next,
@@ -261,7 +290,8 @@ function approve(args: string[], io: Io): number {
   const again = `run wl goal check ${slug} and show the person what it says.`
   if (goal.ended?.reason === 'dropped')
     throw new CliError(`${slug} was dropped.`, EXIT.refused, 'start another goal with a new name.')
-  const document = written(place, slug, io.clock?.now() ?? Date.now())
+  const { commit } = branchTip(root)
+  const document = written(place, slug, io.clock?.now() ?? Date.now(), commit)
   if (document && !document.terms) throw cannotAgree(document.problems, slug)
   const terms = document?.terms
   const hash = terms && termsHash(terms)
@@ -288,8 +318,7 @@ function approve(args: string[], io: Io): number {
     })
     writeRunFile(store, goal.id, 'goal.md', document?.text ?? '')
   }
-  const plan = skillInvoker(io.env, root)('wl-plan', '<idea>').command
-  const next = `Next: ${plan} plans a change for it. wl goal ${slug} says how far it is.`
+  const next = `Next: ${skillInvoker(io.env, root)('wl-goal', slug).command} plans the first attempt. wl goal ${slug} says how far it is.`
   const number = amountOf(reading.measure)
   if (values.json) {
     printJson(io, 'wholeloop/goal-approve@1', {
@@ -309,46 +338,175 @@ function approve(args: string[], io: Io): number {
   return EXIT.ok
 }
 
-/** Reads an open goal again when the default branch has something new, and records how that ends. */
-async function refresh(place: Place, goal: GoalState, io: Io) {
+/** Whether its number of now can still change what the goal says of itself. */
+const looksAgain = ({ phase, ended }: GoalState) => phase === 'open' || ended?.reason === 'met'
+
+/** Reads a goal again when there is something new to read, and records how that ends. */
+async function refresh(place: Place, found: GoalState, io: Io) {
   const { root, store } = place
-  const { agreed } = goal
+  const again = () => findGoal(store, root, found.slug) ?? found
+  let history = historyOf(store, root, found)
   let problem: string | undefined
-  if (goal.phase !== 'open' || !agreed) return { goal, problem }
+  const { agreed } = found
+  if (!agreed || !looksAgain(found)) return { history, problem }
+  if (gatherReleases(store, root, history)) history = { ...history, goal: again() }
   if (agreed.terms.read === 'on each commit') {
     try {
       const { commit } = branchTip(root)
-      const last = goal.readings.at(-1)
-      if (last?.commit !== commit || last.measure.state !== 'value')
-        appendEvent(store, goal.id, root, {
+      const last = found.readings.at(-1)
+      if (last?.commit !== commit || last.measure.state !== 'value') {
+        const options = { io, baseline: found.readings[0], agreedAt: agreed.commit }
+        appendEvent(store, found.id, root, {
           type: 'goal.read',
-          reading: await readCommit(root, commit, agreed.terms, {
-            io,
-            baseline: goal.readings[0],
-          }),
+          reading: await readCommit(root, commit, agreed.terms, options),
         })
+        history = { ...history, goal: again() }
+      }
     } catch (error) {
       // The rest is recorded already, and is worth more than a refusal.
       if (!(error instanceof CliError)) throw error
       problem = formatError(error)
     }
   }
-  const now = findGoal(store, root, goal.slug) ?? goal
-  const reason = endOf(now, [], io.clock?.now() ?? Date.now())
-  if (!reason) return { goal: now, problem }
-  const number = summaryOf(now).number ?? { value: null }
+  const { goal, attempts } = history
+  const reason = goal.ended
+    ? null
+    : endOf(goal, attempts, io.clock?.now() ?? Date.now(), patienceOf(root))
+  if (!reason) return { history, problem }
+  const number = summaryOf(goal).number ?? { value: null }
   appendEvent(store, goal.id, root, { type: 'goal.ended', reason, number })
-  return { goal: findGoal(store, root, goal.slug) ?? now, problem }
+  return { history: { ...history, goal: again() }, problem }
+}
+
+/** The person has an idea after attempts that brought nothing, so the goal goes on with it. */
+function goOn(place: Place, { goal, attempts }: History, idea: string, io: Io): void {
+  const { root, store } = place
+  const { slug, ended } = goal
+  const { spoiled } = summaryOf(goal, attempts)
+  const agree = `change ${shownPath(io.cwd, goalPath(root, slug))} with the person, and run wl goal check ${slug}.`
+  if (!ended)
+    throw new CliError(`${slug} is not over.`, EXIT.refused, `wl goal ${slug} says what is next.`)
+  if (ended.reason !== 'no progress' && !spoiled)
+    throw new CliError(
+      `An idea is not enough to go on with ${slug}: it ended because of ${ended.reason === 'met' ? 'its target, which is met' : `"${ended.reason}"`}.`,
+      EXIT.refused,
+      ended.reason === 'dropped' ? 'start another goal with a new name.' : agree,
+    )
+  const now = io.clock?.now() ?? Date.now()
+  const { ended: _ended, ...open } = goal
+  const last = open.readings.at(-1)
+  const left = endOf({ ...open, patience: ended.at }, attempts, now)
+  if (left && !(last && holds(last)))
+    throw new CliError(
+      `${slug} has ${left === 'past its date' ? 'no days' : 'no attempts'} left.`,
+      EXIT.refused,
+      agree,
+    )
+  const history = readRun(store, goal.id)
+  const { reply } = requireReply(history, root, io.env, undefined, Date.parse(ended.at))
+  appendEvent(store, goal.id, root, {
+    ...{ type: 'goal.continued', idea },
+    ...(reply ? { replyAt: reply.at } : {}),
+  })
+}
+
+/** The numbers stay the agreed ones. Only the change may carry another version of their files. */
+function allow({ root, store }: Place, goal: GoalState, attempt: string, io: Io): string[] {
+  const context = loadRun(io, attempt, ALLOW_USAGE)
+  const { run, work } = context
+  const terms = goal.agreed?.terms
+  if (!terms || run.goalOf?.run !== goal.id)
+    throw new CliError(
+      `${attempt} is not an attempt of ${goal.slug}.`,
+      EXIT.refused,
+      `wl goal ${goal.slug} lists them.`,
+    )
+  const touched = touchedMeasure(context, goal, terms, {
+    tree: workingTree(work),
+    now: io.clock?.now() ?? Date.now(),
+  })
+  const events = readRun(store, run.id)
+  const asked = [...events]
+    .reverse()
+    .find(
+      (event) => event.type === 'goal.unmeasured' && event.unmeasured.kind === 'measure changed',
+    )
+  if (!touched || !asked)
+    throw new CliError(
+      `${attempt} changes nothing that needs this.`,
+      EXIT.refused,
+      `run wl check --for ${attempt}.`,
+    )
+  const { reply } = requireReply(events, root, io.env, undefined, Date.parse(asked.at))
+  appendEvent(store, run.id, root, {
+    ...{ type: 'goal.allowed', ids: touched.ids },
+    ...(reply ? { replyAt: reply.at } : {}),
+  })
+  return touched.paths
+}
+
+function nextOf(
+  { root }: Place,
+  { goal, attempts }: History,
+  summary: GoalSummary,
+  changed: readonly string[],
+  io: Io,
+): string {
+  const { slug } = goal
+  const skill = skillInvoker(io.env, root)('wl-goal', slug).command
+  if (summary.state === 'proposed')
+    return goal.checked?.ready
+      ? `Next: show it to the person. When they agree, run wl goal approve ${slug}`
+      : `Next: write its measure and limits with the person, then run wl goal check ${slug}`
+  if (changed.length)
+    return `Next: wl goal check ${slug} measures it as it is now, for the person to agree it again.`
+  const open = attempts.find(({ result }) => result === 'open')
+  if (open) return `Next: ${openNext(open)}.`
+  if (summary.state === 'open')
+    return `Next: ${skill} plans attempt ${(summary.attempts?.used ?? 0) + 1}`
+  if (summary.ended === 'no progress' || summary.spoiled)
+    return `Next: with a new idea the person can go on: wl goal ${slug} --continue "<idea>"`
+  if (summary.ended === 'met' || summary.ended === 'dropped') return 'Next: nothing.'
+  return `Next: nothing. To go on, change ${shownPath(io.cwd, goalPath(root, slug))} with the person and run wl goal check ${slug}.`
+}
+
+/** What the document or the bindings say now and nobody agreed yet. */
+function changedNow(place: Place, { agreed, phase, slug }: GoalState, now: number): string[] {
+  if (!agreed || phase !== 'open') return []
+  try {
+    const document = written(place, slug, now, branchTip(place.root).commit)
+    if (!document) return []
+    return document.terms
+      ? changedTerms(agreed.terms, document.terms)
+      : ['something that wl cannot read any more']
+  } catch (error) {
+    if (!(error instanceof CliError)) throw error
+    return []
+  }
 }
 
 async function show(args: string[], io: Io): Promise<number> {
-  const { values, positionals } = parse(args, { json: { type: 'boolean' } }, SHOW_USAGE, true)
+  const { values, positionals } = parse(
+    args,
+    { continue: { type: 'string' }, allow: { type: 'string' }, json: { type: 'boolean' } },
+    SHOW_USAGE,
+    true,
+  )
   if (positionals.length > 1) throw usageError('Name one goal at most.', SHOW_USAGE)
   const place = placeOf(io)
+  const { root, store } = place
   const now = io.clock?.now() ?? Date.now()
+  const patience = patienceOf(root)
   const [slug] = positionals
+  const idea = values.continue?.trim()
+  if (values.continue !== undefined && (!slug || !idea))
+    throw usageError('Name one goal, and say in quotes what to try.', CONTINUE_USAGE)
+  if (values.allow !== undefined && (!slug || !values.allow || idea))
+    throw usageError('Name one goal and one of its attempts.', ALLOW_USAGE)
   if (!slug) {
-    const goals = listGoals(place.store, place.root).map((goal) => summaryOf(goal, [], now))
+    const goals = listGoals(store, root).map((goal) =>
+      summaryOf(goal, historyOf(store, root, goal).attempts, now, patience),
+    )
     if (values.json) printJson(io, 'wholeloop/goals@1', { goals })
     else
       io.out(
@@ -358,33 +516,35 @@ async function show(args: string[], io: Io): Promise<number> {
       )
     return EXIT.ok
   }
-  const { goal, problem } = await refresh(place, goalNamed(place, slug, SHOW_USAGE), io)
-  const summary = summaryOf(goal, [], now)
-  const document = goal.agreed && goal.phase === 'open' ? written(place, slug, now) : null
-  const changed =
-    document && goal.agreed
-      ? document.terms
-        ? changedTerms(goal.agreed.terms, document.terms)
-        : ['something that wl cannot read any more']
-      : []
-  const plan = skillInvoker(io.env, place.root)('wl-plan', '<idea>').command
-  const next =
-    summary.state === 'proposed'
-      ? goal.checked?.ready
-        ? `Next: show it to the person. When they agree, run wl goal approve ${slug}`
-        : `Next: write its measure and limits with the person, then run wl goal check ${slug}`
-      : changed.length
-        ? `Next: wl goal check ${slug} measures it as it is now, for the person to agree it again.`
-        : summary.state === 'open'
-          ? `Next: ${plan} plans a change for it.`
-          : summary.ended === 'met' || summary.ended === 'dropped'
-            ? 'Next: nothing.'
-            : `Next: nothing. To go on, change ${shownPath(io.cwd, goalPath(place.root, slug))} with the person and run wl goal check ${slug}.`
+  const known = goalNamed(place, slug, SHOW_USAGE)
+  if (values.allow) {
+    const paths = allow(place, known, values.allow, io)
+    const next = `Next: wl check --for ${values.allow}`
+    if (values.json)
+      printJson(io, 'wholeloop/goal-allow@1', {
+        ...{ run: known.id, slug, attempt: values.allow, paths, next },
+      })
+    else
+      io.out(
+        `${values.allow} can change ${andList(paths)}. Its numbers are still read as they were agreed.\n${next}`,
+      )
+    return EXIT.ok
+  }
+  let { history, problem } = await refresh(place, known, io)
+  if (idea) {
+    goOn(place, history, idea, io)
+    history = { ...history, goal: findGoal(store, root, slug) ?? known }
+  }
+  const { goal, attempts } = history
+  const summary = summaryOf(goal, attempts, now, patience)
+  const changed = changedNow(place, goal, now)
+  const next = nextOf(place, history, summary, changed, io)
   const reading = goal.readings.at(-1) ?? goal.checked?.reading
   if (values.json) {
     printJson(io, 'wholeloop/goal@1', {
       ...summary,
       ...(reading ? { reading } : {}),
+      ...(attempts.length ? { history: attempts } : {}),
       ...(changed.length ? { changed } : {}),
       ...(problem ? { problem } : {}),
       next,
@@ -395,6 +555,8 @@ async function show(args: string[], io: Io): Promise<number> {
     [
       standingText(summary),
       ...(reading?.guardrails ?? []).map((number) => `  ${numberLine(number, 'guardrail')}`),
+      ...attemptLines(attempts),
+      ...(goal.idea && goal.phase === 'open' ? [`The person wants to try: ${goal.idea}`] : []),
       ...(problem ? [`Its number could not be read now: ${problem.replaceAll('\n', '\n  ')}`] : []),
       ...(changed.length
         ? [

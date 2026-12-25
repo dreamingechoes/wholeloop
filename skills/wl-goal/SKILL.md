@@ -1,6 +1,6 @@
 ---
 name: wl-goal
-description: Agree a goal with a number that several changes will move, such as a page under 200 KB, or show how far an open goal is. Use when the person invokes wl-goal, with or without a slug, or asks to reach a result that no single change gives.
+description: Agree a goal with a number that several changes will move, such as a page under 200 KB, show how far an open goal is, or plan its next attempt. Use when the person invokes wl-goal, with or without a slug, or asks to reach a result that no single change gives.
 ---
 
 # Agree a goal and see how far it is
@@ -61,10 +61,16 @@ With the slug of a goal, start at step 6. Without one, `wl goal` lists them all.
 
 6. Show where it is with `wl goal <slug>`, and do what its `Next:` line says.
 
+7. When it says to plan an attempt, choose one idea with the person that the history does not have. Then
+   follow the `wl-plan` skill, and start the plan with
+   `wl plan start <attempt> --type <type> --for <slug> "<the idea>"`. Say in `## Expected gain` how much
+   the number should move, and why. One attempt at a time: end or merge it before the next one.
+
 ## Do not
 
 - Never say that a goal is met, or give a number that `wl` did not print.
 - Agree nothing for the person. If a question was cancelled or answered empty, ask again and wait.
 - Leave the target, the guardrails and what they measure as they were agreed. When they look wrong,
   say why, and let the person decide.
+- Let an attempt change how it is measured only when the person says so.
 - End a goal only when the person asks: `wl done <slug>` or `wl drop <slug> "<why>"`.

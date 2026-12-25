@@ -1,6 +1,7 @@
 // One piece of work, in the order of the questions of a person who opens it: what is asked, how far it
 // is, whether it helped, how it is proven, what happened and what it cost.
 import { type Child, command, h, prose, svg, wide } from './dom.js'
+import { goalChart } from './goal.js'
 import {
   duration,
   type Metric,
@@ -290,6 +291,7 @@ export function detail(item: Work | undefined, data: PageData): Child {
   if (!item) return null
   const { work, results, projects, readAt } = data
   const result = results.find(({ run }) => run === item.run)
+  const goal = data.goals?.find(({ run }) => run === item.goal)
   const path = projects.find(({ name }) => name === item.project)?.path ?? item.project
   const near = work.filter(({ project }) => project === item.project)
   const led = near.filter(({ follows }) => follows === item.slug)
@@ -319,6 +321,11 @@ export function detail(item: Work | undefined, data: PageData): Child {
     item.unreadable?.map((line) => h('p', { class: 'no small' }, line)),
     ask(item, path),
     loop(item, led),
+    goal && [
+      h('h2', {}, 'The goal it works for'),
+      h('p', { class: 'muted goal' }, prose(goal.goal), h('br'), goal.says),
+      goalChart(goal),
+    ],
     result && impact(result),
     inside.length > 0 && [
       h('h2', {}, 'Its parts'),

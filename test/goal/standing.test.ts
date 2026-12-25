@@ -33,7 +33,14 @@ function goal(readings: GoalReading[], parts: Partial<GoalState> = {}): GoalStat
         ...{ read: 'on each commit', gain: 5, attempts: 3, until: '2027-02-01' },
       },
     },
-    ...{ readings, since: AGREED, patience: AGREED, lastSession: null, updatedAt: AGREED },
+    ...{
+      readings,
+      read: [],
+      since: AGREED,
+      patience: AGREED,
+      lastSession: null,
+      updatedAt: AGREED,
+    },
     ...parts,
   }
 }

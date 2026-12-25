@@ -198,6 +198,7 @@ export function entryOf(input: EntryInput): ViewWork {
     cost,
     ...(run.pr ? { pullRequest: run.pr.url } : {}),
     ...(owner ? { partOf: owner.slug } : {}),
+    ...(state.goalOf ? { goal: state.goalOf.run } : {}),
     ...(follows ? { follows: follows.slug } : {}),
     ...(run.outside ? { outside: true as const } : {}),
     ...(run.phase === 'missing' ? { missing: true as const } : {}),

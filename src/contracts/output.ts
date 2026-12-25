@@ -17,7 +17,16 @@ import {
   factoryState,
 } from './factory.js'
 import { forecastResult, keptForecast, policyEnough } from './forecast.js'
-import { goalAmount, goalCheck, goalReport, goalSummary, goalTerms } from './goal.js'
+import {
+  goalAmount,
+  goalAttempt,
+  goalCheck,
+  goalMeasured,
+  goalReport,
+  goalSummary,
+  goalTerms,
+  goalUnmeasured,
+} from './goal.js'
 import { guideList, startGuide } from './guides.js'
 import {
   angleSource,
@@ -144,6 +153,7 @@ const lastCheck = object({
   criteria: nullable(array(criterionResult)),
   sensitivityProblem: optional(string),
   checksChanged: optional(strings),
+  goal: optional(goalMeasured),
 })
 const finding = object({ name: string, ok: boolean, detail: string })
 const leftoverWorktree = object({
@@ -421,7 +431,7 @@ export const outputSchemas = {
     }),
   ),
   'wholeloop/check@2': union(
-    object(checkReport),
+    object({ ...checkReport, unmeasured: optional(goalUnmeasured) }),
     object({
       ...checkReport,
       changedByChecks: optional(strings),
@@ -436,6 +446,7 @@ export const outputSchemas = {
       criteria: array(criterionResult),
       sensitivityProblem: optional(string),
       checksChanged: optional(strings),
+      goal: optional(goalMeasured),
       attempt: number,
       limit: nullable(number),
     }),
@@ -747,6 +758,7 @@ export const outputSchemas = {
     next: string,
   }),
   'wholeloop/goal@1': goalReport,
+  'wholeloop/goal-allow@1': object({ ...run, attempt: string, paths: strings, next: string }),
   'wholeloop/goals@1': object({ goals: array(goalSummary) }),
   'wholeloop/install@1': object({
     notes: optional(strings),
@@ -1019,6 +1031,8 @@ export const outputSchemas = {
       ),
       /** The error that the fix starts from, with the files of the released change at its place. */
       repairs: optional(object({ run: string, slug: string, error: productError, files: strings })),
+      /** The goal that it is an attempt of, with what the earlier ones achieved (#605). */
+      goal: optional(object({ slug: string, brief: strings, attempts: array(goalAttempt) })),
       lesson: nullable(adoptedLesson),
     }),
     object({
@@ -1271,6 +1285,9 @@ export const outputSchemas = {
         attempts: number,
         lastCheck: nullable(lastCheck),
         from: optional(runLink),
+        goalOf: optional(object({ run: string, slug: string, at: string })),
+        unmeasured: optional(goalUnmeasured),
+        goalAllowed: optional(strings),
         kind: oneOf('initiative', 'problem', 'change', 'question'),
         issue: nullable(number),
         lesson: nullable(adoptedLesson),
