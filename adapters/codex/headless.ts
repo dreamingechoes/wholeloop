@@ -11,6 +11,7 @@ import {
   string,
   tracePath,
 } from '../headless.js'
+import { problemOfText, untilOf } from '../problem.js'
 
 /** The client reads a dot in a key as another level, so a name with one cannot be turned off. */
 const PLAIN = /^[\w-]+$/
@@ -29,6 +30,19 @@ const onlyTool = ({ server, tool, others }: TurnTool) => [
 
 const same = (one: string, other: string) =>
   one.toLowerCase().replace(/[^a-z0-9]+/g, '_') === other.toLowerCase().replace(/[^a-z0-9]+/g, '_')
+
+/** Its message has the moment in the time of this machine, and leaves the day out when it is today. */
+function resetIn(text: string, now = new Date()) {
+  const [, day, year, clock] =
+    /try again at (?:([A-Z][a-z]{2} \d{1,2})(?:st|nd|rd|th)?, (\d{4}) )?(\d{1,2}:\d{2} [AP]M)/i.exec(
+      text,
+    ) ?? []
+  if (!clock) return {}
+  const date = day
+    ? `${day}, ${year}`
+    : now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  return untilOf(Date.parse(`${date} ${clock}`), now.getTime())
+}
 
 export const headless: HeadlessClient = {
   signIn: {
@@ -95,6 +109,10 @@ export const headless: HeadlessClient = {
         prompt,
       ],
     }
+  },
+  problem(error) {
+    const found = problemOfText(error)
+    return found?.kind === 'limit' ? { ...found, ...resetIn(error) } : found
   },
   trace(output, context) {
     const report: HeadlessTrace = { commands: [] }

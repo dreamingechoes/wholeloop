@@ -332,6 +332,22 @@
                     },
                     "problem": {
                       "type": "string"
+                    },
+                    "project": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "enum": ["base", "sign-in", "limit", "service"]
+                        },
+                        "client": {
+                          "type": "string"
+                        },
+                        "until": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["kind"],
+                      "additionalProperties": false
                     }
                   },
                   "required": ["client", "model", "at", "seconds", "tokens"],

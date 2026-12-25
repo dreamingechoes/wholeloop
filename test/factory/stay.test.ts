@@ -3,7 +3,8 @@ import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { configureFactory, QUEUE } from '../../measure/smoke/factory.js'
-import { pauseAfter, type StayOptions } from '../../src/factory/stay.js'
+import type { StayOptions } from '../../src/factory/stay.js'
+import { pauseAfter } from '../../src/shared/clock.js'
 import { ownProcess } from '../../src/shared/processes.js'
 import {
   type FactoryService,
@@ -82,7 +83,7 @@ it.concurrent('leaves its work when the system ends it, and goes on with it at t
   // Its end is not recorded as an error of the client, which would leave the run to the person.
   expect(f.runFor('31').headless?.stop).toBeUndefined()
   expect(readService(f.store, f.project)).toMatchObject({ state: 'ended', failures: 0 })
-  expect(alive(client)).toBe(false)
+  await eventually(() => !alive(client))
   const next = controller(stay, f.project, f.env)
   const exited = once(next, 'exit')
   try {

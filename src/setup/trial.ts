@@ -28,8 +28,8 @@ export async function trySetup(
   io: Io,
   signal: AbortSignal,
   progress: (line: string) => void,
+  base = defaultBranch(root),
 ): Promise<Trial> {
-  const base = defaultBranch(root)
   const commit =
     revision(root, `refs/heads/${base}`) ?? revision(root, `refs/remotes/origin/${base}`)
   if (!commit)

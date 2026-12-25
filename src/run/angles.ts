@@ -191,6 +191,12 @@ function silence(angles: NonNullable<ReviewSession['angles']>) {
   return `No answer from ${silent.map(({ angle }) => angle).join(', ')}.${problem ? ` ${problem}` : ''}`
 }
 
+/** A client that could not work at all is not a review that went wrong. */
+const silentProject = (angles: NonNullable<ReviewSession['angles']>) => {
+  const project = silentOf(angles).flatMap(({ turns }) => turns.at(-1)?.project ?? [])[0]
+  return project ? { project } : {}
+}
+
 /** Reviews the spec of a run before its approval (#527). Returns why it has to stop, if it does. */
 export async function reviewSpecFromAngles(
   { context, policy, given }: { context: RunContext; policy: Policy; given: Given },
@@ -236,7 +242,9 @@ export async function reviewSpecFromAngles(
       },
     })
     const angles = record.angles ?? []
-    return angles.every(answered) ? null : halt('client', silence(angles))
+    return angles.every(answered)
+      ? null
+      : { ...halt('client', silence(angles)), ...silentProject(angles) }
   } catch (error) {
     if (!(error instanceof CliError)) throw error
     const limited = turns?.limited()
@@ -343,7 +351,8 @@ export async function reviewFromAngles(
     else if (!opened.finished) review = await runAngles({ root, store, io, plan }, opened.id)
     const angles = review.angles ?? []
     const { state, scores } = resultOf(angles)
-    if (state === 'incomplete') return halt('client', silence(angles))
+    if (state === 'incomplete')
+      return { ...halt('client', silence(angles)), ...silentProject(angles) }
     if (gate) {
       recordRound({ root, store, run, gate }, review)
       return null

@@ -8,6 +8,7 @@ import { remoteUrl } from '../shared/git.js'
 import { program } from '../shared/program.js'
 import { shellWord } from '../shared/shell.js'
 import { webUrl } from '../shared/web-url.js'
+import { hostSilent, NO_SIGN_IN, silentHost } from './answer.js'
 import { githubPlan } from './github-plan.js'
 import { hostText } from './text.js'
 import {
@@ -43,8 +44,11 @@ function requireGh(cwd: string, env: NodeJS.ProcessEnv): void {
     gh(cwd, env, ['auth', 'status'])
   } catch (error) {
     const missing = (error as NodeJS.ErrnoException).code === 'ENOENT'
+    // Without a network it cannot check the sign-in, which is not the same as having none.
+    if (hostSilent(error))
+      throw new CliError(silentHost('gh cannot be used'), EXIT.refused, 'try again later.')
     throw new CliError(
-      missing ? 'The GitHub CLI (gh) is not installed.' : 'gh is not signed in.',
+      missing ? 'The GitHub CLI (gh) is not installed.' : NO_SIGN_IN,
       EXIT.refused,
       missing
         ? 'ask the person to install gh from https://cli.github.com and run gh auth login.'
@@ -99,8 +103,12 @@ function readHostPull(root: string, env: NodeJS.ProcessEnv, target: string): Hos
     )
       throw new Error('incomplete pull request')
     return view
-  } catch {
-    throw refused(`Could not read the pinned pull request ${target}.`)
+  } catch (error) {
+    throw refused(
+      hostSilent(error)
+        ? silentHost(`the pull request ${target} was not read`)
+        : `Could not read the pinned pull request ${target}.`,
+    )
   }
 }
 

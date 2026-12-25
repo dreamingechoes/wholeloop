@@ -88,6 +88,8 @@ const DURING_ROLLOUT: { [T in RunEvent['type']]: StepKind | null } = {
   'factory.escalated': null,
   'factory.notified': null,
   'factory.passed': null,
+  'factory.paused': null,
+  'factory.unpaused': null,
   'factory.resumed': null,
   'factory.stopped': null,
   'factory.watch-ended': null,

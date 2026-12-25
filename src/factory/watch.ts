@@ -30,10 +30,11 @@ import type { RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { appendWatchEvent, newRunId, readRun } from '../state/store.js'
 import { beforeRoutines, type Choice, chooseItems } from './choose.js'
-import { dayResumes, letThrough, openRuns, standing } from './escalation.js'
+import { dayResumes, letThrough, openRuns, pauseLine, standing } from './escalation.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
 import { moveCards } from './move.js'
-import { tellPerson } from './notify.js'
+import { sendAbout, tellPerson } from './notify.js'
+import { openIntake, pausedNow, samePause } from './pause.js'
 import { lookAtPulls } from './pulls.js'
 import { grantedBindings, type Queued, readQueue, taskBindings } from './queue.js'
 import { factoryReportFor, printFactory } from './report.js'
@@ -76,6 +77,7 @@ export interface WatchOptions {
   options: { client?: string; model?: string; json?: boolean }
 }
 
+const HOUR = 60 * 60_000
 const iso = (at: number) => new Date(at).toISOString()
 
 export async function watchFactory(input: WatchOptions): Promise<number> {
@@ -109,6 +111,10 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
   let news: Choice['left'] = []
   let integrated = -1
   let announced: string | undefined
+  let paused = before?.watch?.paused ?? before?.paused
+  let announcedPause = paused
+  /** What did not answer, and when it is asked again. */
+  const silence = { queue: { times: 0, until: 0 }, host: { times: 0, until: 0 } }
 
   const say = (line: string) => {
     if (!options.json) io.out(`${iso(clock.now()).slice(0, 16)}Z ${line}`)
@@ -123,6 +129,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       pass,
       ...(nextPass ? { nextPass: iso(nextPass) } : {}),
       ...(waiting ? { waiting } : {}),
+      ...(paused ? { paused } : {}),
       active: [...active.values()].map(({ slug }) => slug),
       ...(notes.length ? { notes: [...new Set(notes)] } : {}),
       ...(waits.left.length ? { left: waits.left } : {}),
@@ -137,6 +144,21 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
     return { current, ...grantedBindings(current, root, store) }
   }
   const factory: Factory = { root, store, io, usage: WATCH, options, notes, authorized }
+
+  const intake = openIntake(factory)
+  /** What new work runs with, which is another client while the chosen one cannot work. */
+  let chosen: Factory['options'] = options
+
+  const pause = (found: Parameters<typeof pausedNow>[0] | undefined, now: number) => {
+    paused = found && pausedNow(found, paused, now)
+  }
+  /** Longer each time, so something that is down is not asked at every pass. */
+  const unanswered = (what: keyof typeof silence, now: number) => {
+    const { times } = silence[what]
+    const until = now + Math.min(Math.max(HOUR, every), every * 2 ** times)
+    silence[what] = { times: times + 1, until }
+    return times ? iso(until) : undefined
+  }
 
   /** A new grant replaces the limits without a restart. Only these three end the watch. */
   const ending = (): Ending | undefined => {
@@ -224,7 +246,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
     if (job.candidate && !job.candidate.routine) offered.add(job.candidate.item.id)
     say(`${job.candidate ? 'Taking' : 'Resuming'} ${entry.slug}.`)
     const work = job.candidate
-      ? take(factory, job.candidate, current, share, (slug) => {
+      ? take({ ...factory, options: chosen }, job.candidate, current, share, (slug) => {
           entry.slug = slug
         })
       : advance(factory, job.run.slug, { share, answer: job.answer })
@@ -260,7 +282,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
   const busySlugs = () => new Set([...active.values()].map(({ slug }) => slug))
 
   /** Give free slots to answered runs first, then to queue items. */
-  const fill = (now: number) => {
+  const fill = async (now: number) => {
     while (jobs.length && !closing) {
       closing = ending()
       if (closing) return
@@ -270,6 +292,23 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       if (slots < 1) return
       const [job] = jobs
       if (!job) return
+      if (job.candidate) {
+        const found = await intake.look(current, now)
+        // A queue that is silent is still so while maintenance goes on.
+        pause(found.paused ?? (now < silence.queue.until ? paused : undefined), now)
+        if (found.paused) {
+          jobs = jobs.filter(({ candidate }) => !candidate)
+          continue
+        }
+        chosen = found.options
+      } else if (job.run.headless?.stop?.project?.kind === 'base') {
+        const found = await intake.base(current, now)
+        if (found) {
+          pause(found, now)
+          jobs.shift()
+          continue
+        }
+      }
       const granted = allowance(job, current, slots, now)
       if (!granted) {
         waiting = spentDay(current, now)
@@ -345,17 +384,36 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
           jobs.push({ key: run.id, run })
       }
       // What is already open goes before anything new.
-      for (const run of lookAtPulls(factory, current, busy).due)
-        if (!jobs.some(({ key }) => key === run.id)) jobs.push({ key: run.id, run })
+      if (now >= silence.host.until) {
+        const { due, silent } = lookAtPulls(factory, current, busy)
+        for (const run of due)
+          if (!jobs.some(({ key }) => key === run.id)) jobs.push({ key: run.id, run })
+        if (silent) unanswered('host', now)
+        else silence.host = { times: 0, until: 0 }
+      }
       jobs.unshift(...interrupted)
       // What the person did since the last pass, such as a merge or a drop, is on the board too.
       await moveCards(factory)
-      if (!waiting && binding) {
+      if (!waiting && binding && now >= silence.queue.until) {
         try {
           queue = await readQueue(root, io.env, binding.source, notes)
+          silence.queue = { times: 0, until: 0 }
+          if (paused?.kind === 'service' && !paused.client) pause(undefined, now)
           offer(current)
         } catch (error) {
-          notes.push(`${causeOf(error)} The next pass tries again.`)
+          const until = unanswered('queue', now)
+          // Once is a moment without a network, and the next pass is soon enough.
+          if (until)
+            pause(
+              {
+                kind: 'service',
+                message: causeOf(error),
+                next: `It tries again at ${until}.`,
+                until,
+              },
+              now,
+            )
+          else notes.push(`${causeOf(error)} The next pass tries again.`)
         }
       }
       queued = queue.length
@@ -373,6 +431,10 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
           const key = `maintenance ${candidate.routine} ${candidate.item.id}`
           if (!active.has(key)) jobs.push({ key, candidate })
         }
+      // With nothing to take, the problem is still looked at, so that its end is seen.
+      const queueSilent = now < silence.queue.until
+      if (paused && !waiting && !queueSilent && !jobs.some(({ candidate }) => candidate))
+        pause((await intake.look(current, now)).paused, now)
     } catch (error) {
       jobs = []
       notes.push(`${causeOf(error)} The next pass tries again.`)
@@ -404,6 +466,14 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
     }
   }
 
+  const sendPause = async (binding: Binding, about: Parameters<typeof sendAbout>[3]) => {
+    try {
+      return (await sendAbout(io, root, binding, about)) ? ('sent' as const) : ('failed' as const)
+    } catch {
+      return 'failed' as const
+    }
+  }
+
   const tell = async (retry: boolean) => {
     let binding: Binding | undefined
     try {
@@ -412,6 +482,12 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       )
     } catch (error) {
       notes.push(causeOf(error))
+    }
+    // A service can come back in a moment, and then there was nothing to tell.
+    const brief = paused?.kind === 'service' && clock.now() - Date.parse(paused.since) < every
+    if (paused && !paused.told && !brief) {
+      const about = { slug: 'factory', kind: 'paused', text: paused.message, next: paused.next }
+      paused = { ...paused, told: binding ? await sendPause(binding, about) : 'nobody' }
     }
     const busy = busySlugs()
     const runs = openRuns(store, root).filter(({ slug }) => !busy.has(slug))
@@ -459,7 +535,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
         // What just ended can be what another item waited for.
         if (ended && !due && !closing && waits.left.length && queue.length)
           offer(authorized().current)
-        if (!closing) fill(now)
+        if (!closing) await fill(now)
       } catch (error) {
         // Settings can be unreadable for a moment while the person edits them.
         jobs = []
@@ -468,8 +544,20 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       if (closing) jobs = []
       publishIntegration()
       await tell(due)
+      if (paused?.since !== announcedPause?.since || !samePause(paused, announcedPause)) {
+        if (announcedPause) log({ type: 'factory.unpaused', since: announcedPause.since })
+        if (paused) {
+          log({ type: 'factory.paused', pause: paused })
+          say(pauseLine(paused))
+        } else
+          say(`It takes new work again, after the pause that began at ${announcedPause?.since}.`)
+        announcedPause = paused
+      }
       if (closing && !active.size) break
       if (waiting) next = Math.min(next, nextUtcDay(now))
+      // Once that moment passed, the run that tries again says how it is, and no pass has to hurry.
+      const until = paused?.until ? Date.parse(paused.until) : 0
+      if (until > clock.now()) next = Math.min(next, until)
       if (waiting !== announced && waiting) say(waiting)
       announced = waiting
       publish(closing ? undefined : next)

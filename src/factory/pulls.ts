@@ -1,6 +1,7 @@
 // The factory answers for the pull requests that it opened (#510). Each pass reads what the code
 // host says of them, once. It never waits for a check: the next pass reads it again.
 import { loadRun } from '../build/context.js'
+import { hostProblem } from '../hosts/answer.js'
 import { type Policy, policyForRun } from '../policy/policy.js'
 import { readPrStatus } from '../pr/status.js'
 import { pullRequestNext } from '../run/command.js'
@@ -29,6 +30,8 @@ export interface Pulls {
   due: RunState[]
   /** Runs that were left waiting for the person. */
   parked: RunState[]
+  /** The host gave no answer, so nothing more was asked of it. */
+  silent?: true
 }
 
 export function lookAtPulls(
@@ -57,6 +60,10 @@ export function lookAtPulls(
     } catch (error) {
       // One pull request that cannot be read must not keep the others, or the queue, from going on.
       notes.push(`${seen.slug}: ${cause(error)} The next pass tries again.`)
+      if (hostProblem(cause(error))) {
+        found.silent = true
+        break
+      }
     }
   }
   return found

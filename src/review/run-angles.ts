@@ -259,6 +259,7 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
                   : changed
                     ? 'A file of the checkout changed while it was read.'
                     : (read.problem ?? 'It ended without recording its answer.'),
+                ...(read.project && !changed ? { project: read.project } : {}),
               }),
         }
         await save((record) => {

@@ -4236,6 +4236,22 @@
             "resumes": {
               "type": "string"
             },
+            "project": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": ["base", "sign-in", "limit", "service"]
+                },
+                "client": {
+                  "type": "string"
+                },
+                "until": {
+                  "type": "string"
+                }
+              },
+              "required": ["kind"],
+              "additionalProperties": false
+            },
             "waiting": {
               "const": true
             }
@@ -4453,6 +4469,107 @@
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "pass", "queued", "answered"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "factory.paused"
+        },
+        "pause": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": ["base", "sign-in", "limit", "service", "repeated"]
+            },
+            "message": {
+              "type": "string"
+            },
+            "next": {
+              "type": "string"
+            },
+            "since": {
+              "type": "string"
+            },
+            "until": {
+              "type": "string"
+            },
+            "client": {
+              "type": "string"
+            },
+            "told": {
+              "enum": ["sent", "failed", "nobody"]
+            }
+          },
+          "required": ["kind", "message", "next", "since"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "pause"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "factory.unpaused"
+        },
+        "since": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "since"],
       "additionalProperties": false
     },
     {
@@ -5509,6 +5626,22 @@
             },
             "resumes": {
               "type": "string"
+            },
+            "project": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": ["base", "sign-in", "limit", "service"]
+                },
+                "client": {
+                  "type": "string"
+                },
+                "until": {
+                  "type": "string"
+                }
+              },
+              "required": ["kind"],
+              "additionalProperties": false
             },
             "waiting": {
               "const": true

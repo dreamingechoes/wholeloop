@@ -1,11 +1,10 @@
 // A watch that nobody has to start again (#548). It waits where wl factory --watch would end, and
 // what ended by an error starts again later each time, so a failure cannot become a loop.
-import { readConfig, SETTINGS, settingIn } from '../check/config.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { resolveBindings } from '../integrations/bindings.js'
 import { activePolicy, type Policy, policySummary } from '../policy/policy.js'
-import { systemClock } from '../shared/clock.js'
+import { pauseAfter, systemClock } from '../shared/clock.js'
 import { ownProcess } from '../shared/processes.js'
 import {
   type FactoryService,
@@ -15,27 +14,14 @@ import {
   readService,
   saveService,
 } from '../state/service.js'
-import { readUserConfig, takeRepositoryTask } from '../state/store.js'
+import { takeRepositoryTask } from '../state/store.js'
 import { sendAbout } from './notify.js'
+import { factorySetting } from './settings.js'
 import { type WatchOptions, watchFactory } from './watch.js'
 
 const MINUTE = 60_000
 /** A watch that worked for this long was not failing, so an error after it counts as the first. */
 const STEADY = 60 * MINUTE
-const LONGEST_PAUSE = 60 * MINUTE
-
-type Setting = 'factory-interval' | 'factory-parallel' | 'factory-restarts'
-
-export const factorySetting = (root: string, store: string, key: Setting): number =>
-  Number(
-    [readConfig(root), readUserConfig(store)]
-      .map((layer) => settingIn(layer, key))
-      .find((found) => found !== undefined) ?? SETTINGS[key].default,
-  )
-
-/** 1, 2, 4, 8 minutes and so on, up to an hour. */
-export const pauseAfter = (failures: number) =>
-  Math.min(LONGEST_PAUSE, 2 ** (failures - 1) * MINUTE)
 
 export interface StayOptions
   extends Pick<WatchOptions, 'root' | 'store' | 'io'>,

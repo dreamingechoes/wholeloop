@@ -6,15 +6,19 @@ import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { type ProjectRunner, projectRunner } from '../integrations/project-runner.js'
 import { headCommit } from '../shared/git.js'
+import { readIntake } from '../state/intake.js'
 import type { RunState } from '../state/project.js'
 import { latestBaseline } from '../state/runs.js'
 import { appendEvent } from '../state/store.js'
 import type { RunContext } from './context.js'
 import { workingTree } from './tree.js'
 
+/** The first words of the refusal, by which a run knows that its task is not the problem (#549). */
+export const BASE_FAILS = 'The base already fails its checks'
+
 export type Baseline = NonNullable<RunState['baseline']>
 
-const sameChecks = (baseline: Baseline, checks: Check[], runner: ProjectRunner) =>
+export const sameChecks = (baseline: Baseline, checks: Check[], runner: ProjectRunner) =>
   baseline.checks.length === checks.length &&
   baseline.checks.every(
     (check, index) =>
@@ -23,6 +27,14 @@ const sameChecks = (baseline: Baseline, checks: Check[], runner: ProjectRunner) 
       (check.location ?? 'local') === runner.location &&
       (check.bindingSource ?? null) === runner.source,
   )
+
+/** The factory checks the base before it takes a task (#549), and the build does not repeat it. */
+function checkedBefore(store: string, root: string, tree: string): Baseline | null {
+  const { base } = readIntake(store, root)
+  if (!base?.passed || base.tree !== tree) return null
+  const { commit, passed, at, checks } = base
+  return { at, commit, tree, passed, checks }
+}
 
 export function describeBaseline(baseline: Baseline, reused: boolean): string {
   const when = `checked ${baseline.at.slice(0, 16).replace('T', ' ')} UTC`
@@ -45,7 +57,9 @@ export async function checkBase(
   // The base is checked where the build will run: its worktree, or the person's checkout.
   const tree = workingTree(work)
   const runner = projectRunner(work, io.env)
-  const known = recheck ? null : latestBaseline(store, root, tree)
+  const known = recheck
+    ? null
+    : (latestBaseline(store, root, tree) ?? checkedBefore(store, root, tree))
   if (known?.passed && sameChecks(known, checks, runner)) {
     // Recorded in this run too, so its commit and pull request can say the base passed.
     const baseline = {
@@ -78,7 +92,7 @@ export async function checkBase(
   if (!report.passed)
     throw new CliError(
       [
-        'The base already fails its checks, before any change:',
+        `${BASE_FAILS}, before any change:`,
         formatReport(report),
         'Options:',
         `- Fix the base first, in its own change, then run wl build start ${run.slug} again.`,

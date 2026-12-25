@@ -68,7 +68,20 @@ export const escalation = object({
 export const leftItem = object({ id: string, title: string, reason: string })
 /** A pull request that queued work waits for, with the items that its merge lets go on. */
 export const awaitedMerge = object({ url: string, frees: strings })
+/** Why the factory takes nothing new although there is work, and what solves it (#549). */
+export const intakePause = object({
+  kind: oneOf('base', 'sign-in', 'limit', 'service', 'repeated'),
+  message: string,
+  next: string,
+  since: string,
+  /** When it looks again without anybody. */
+  until: optional(string),
+  client: optional(string),
+  /** Whether the person heard of it. */
+  told: optional(oneOf('sent', 'failed', 'nobody')),
+})
 const queueStanding = {
+  paused: optional(intakePause),
   left: optional(array(leftItem)),
   /** Set when nothing in the queue can start before a merge, the one that frees most first. */
   merges: optional(array(awaitedMerge)),

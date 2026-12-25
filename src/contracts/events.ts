@@ -4,7 +4,7 @@ import { caseEnded, casePoint, caseSettles, caseStarted, decisionOption } from '
 import { boardContent } from './board.js'
 import { checkpoint, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
-import { cardMove, escalationKind, leftItem, notificationState } from './factory.js'
+import { cardMove, escalationKind, intakePause, leftItem, notificationState } from './factory.js'
 import { keptForecast, stepCost } from './forecast.js'
 import {
   headlessInterruption,
@@ -328,6 +328,9 @@ export const eventSchema = union(
     /** What stays in the queue for a reason that no earlier pass told. */
     left: optional(array(leftItem)),
   }),
+  // The intake stopped for a problem of the project, and went on once it was solved (#549).
+  event('factory.paused', { pause: intakePause }),
+  event('factory.unpaused', { since: string }),
   event('factory.watch-ended', { reason: string, message: string }),
   event('factory.escalated', {
     kind: escalationKind,

@@ -1,4 +1,5 @@
 // Host observations and local reviews are evidence tied to a particular commit.
+import { projectProblem } from './project-problem.js'
 import {
   array,
   boolean,
@@ -98,6 +99,8 @@ export const angleTurn = object({
   session: optional(clientSession),
   /** Why the turn left nothing that counts. */
   problem: optional(string),
+  /** Set when that was not about this review, such as the limit of an account. */
+  project: optional(projectProblem),
 })
 export const angleReview = object({
   angle: string,

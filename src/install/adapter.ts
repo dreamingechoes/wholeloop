@@ -95,6 +95,17 @@ export interface HeadlessClient {
    * a client without it is taken to be ready, and its first turn says otherwise.
    */
   signIn?: { args: string[]; read(output: string): SignIn }
+  /**
+   * Whether a turn that ended with this error could not work for a reason that every other task would
+   * meet too (#549). Optional: without it, each error is one of the task.
+   */
+  problem?(error: string, output: string): ClientProblem | undefined
+}
+
+/** No sign-in, an allowance that ended until a moment, or a service that does not answer. */
+export interface ClientProblem {
+  kind: 'sign-in' | 'limit' | 'service'
+  until?: string
 }
 
 /** What a client says of its own account. */

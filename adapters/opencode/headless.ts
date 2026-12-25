@@ -11,6 +11,7 @@ import {
   refusedCommand,
   string,
 } from '../headless.js'
+import { problemOfStatus, problemOfText } from '../problem.js'
 
 const toolName = (server: string, tool: string) => `${server}_${tool}`.replace(/[^\w-]/g, '_')
 
@@ -153,6 +154,18 @@ export const headless: HeadlessClient = {
           }
         : {}),
     }
+  },
+  problem(error, output) {
+    // The status of the provider is there even when its words are its own.
+    for (const event of records(output)) {
+      const failure = event.type === 'error' ? object(event.error) : undefined
+      const status = object(failure?.data)?.statusCode
+      const found =
+        problemOfText(string(failure?.name)?.replace(/([a-z])([A-Z])/g, '$1 $2') ?? '') ??
+        problemOfStatus(typeof status === 'number' ? status : undefined)
+      if (found) return found
+    }
+    return problemOfText(error)
   },
   trace(output, context) {
     const report: HeadlessTrace = { commands: [] }
