@@ -11,6 +11,9 @@ import {
   escalation,
   factoryNext,
   factoryReport,
+  factoryService,
+  factoryServiceCheck,
+  factoryServiceReport,
   factoryState,
 } from './factory.js'
 import { forecastResult, keptForecast, policyEnough } from './forecast.js'
@@ -1062,6 +1065,8 @@ export const outputSchemas = {
   'wholeloop/run@1': headlessReport,
   'wholeloop/factory@1': factoryReport,
   'wholeloop/factory-next@1': factoryNext,
+  'wholeloop/factory-service@1': factoryServiceReport,
+  'wholeloop/factory-service-check@1': factoryServiceCheck,
   'wholeloop/answer@1': answerReport,
   'wholeloop/policy@1': object({
     ...policySummaryFields,
@@ -1120,6 +1125,7 @@ export const outputSchemas = {
   'wholeloop/policy-review@1': object({ ...run, review: reviewEvidence }),
   'wholeloop/status@2': object({
     factory: optional(factoryState),
+    factoryService: optional(factoryService),
     parked: optional(array(escalation)),
     policy: optional(policySummary),
     maintenance: optional(maintenanceSummary),

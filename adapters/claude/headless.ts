@@ -31,6 +31,13 @@ const toolName = (server: string, tool: string) =>
 const NOWHERE = 'http://127.0.0.1:9'
 
 export const headless: HeadlessClient = {
+  signIn: {
+    args: ['auth', 'status', '--json'],
+    read(output) {
+      const found = /"loggedIn":\s*(true|false)/.exec(output)?.[1]
+      return found ? (found === 'true' ? 'signed in' : 'signed out') : 'unknown'
+    },
+  },
   async reach(tool, context, limit) {
     const found = serverFile(tool.server, context)
     if (typeof found === 'string') return { state: found }

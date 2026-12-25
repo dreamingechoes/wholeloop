@@ -13,6 +13,7 @@ import {
   type Policy,
   usageFor,
 } from '../policy/policy.js'
+import { factoryService, SERVICE, STARTS, startFactory } from '../service/command.js'
 import {
   claimFactory,
   type FactoryState,
@@ -23,6 +24,7 @@ import {
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
+import { saveHold, serviceStanding } from '../state/service.js'
 import { beforeRoutines, type Choice, chooseItems } from './choose.js'
 import { dayResumes, letThrough, openRuns } from './escalation.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
@@ -32,6 +34,7 @@ import { tellPerson } from './notify.js'
 import { lookAtPulls } from './pulls.js'
 import { grantedBindings, type Queued, readQueue } from './queue.js'
 import { factoryReportFor, printFactory } from './report.js'
+import { factorySetting, stayFactory } from './stay.js'
 import { WATCH, watchFactory } from './watch.js'
 import {
   advance,
@@ -48,6 +51,8 @@ import {
 const START = 'wl factory [--parallel <n>] [--client <id>] [--model <id>] [--json]'
 const REPORT = 'wl factory report [--since <date>] [--json]'
 const STOP = 'wl factory stop [--json]'
+const STAY =
+  'wl factory --watch --stay [--interval <minutes>] [--parallel <n>] [--client <id>] [--model <id>]'
 type Reason = NonNullable<FactoryState['reason']>
 
 async function intake(
@@ -226,7 +231,7 @@ async function intake(
 
 export const factoryCommand: Command = {
   summary: 'Take queued items through the repository policy',
-  usage: [START, WATCH, NEXT, REPORT, STOP],
+  usage: [START, WATCH, STAY, NEXT, REPORT, STOP, STARTS, ...SERVICE],
   async run(args, io) {
     const root = requireRoot(io.cwd)
     const store = storeRoot(io.env)
@@ -246,13 +251,20 @@ export const factoryCommand: Command = {
     if (sub === 'stop') {
       const { values } = parse(remaining, { json: { type: 'boolean' } }, STOP)
       requestStop(store, root)
+      saveHold(store, root, true)
       printFactory(io, factoryReportFor(root, store, io), values.json)
+      const service = serviceStanding(store, root)
+      if (!values.json && service && !service.stale && service.state !== 'ended')
+        io.out('It stays stopped, also after a restart, until wl factory start.')
       return EXIT.ok
     }
+    if (sub === 'start') return startFactory(remaining, io, root)
+    if (sub === 'service') return factoryService(remaining, io, root)
     const { values } = parse(
       args,
       {
         watch: { type: 'boolean' },
+        stay: { type: 'boolean' },
         interval: { type: 'string' },
         parallel: { type: 'string' },
         client: { type: 'string' },
@@ -261,8 +273,25 @@ export const factoryCommand: Command = {
       },
       START,
     )
+    const interval = Number(values.interval ?? factorySetting(root, store, 'factory-interval'))
+    if (!(interval > 0) || interval > 1440)
+      throw usageError('Choose an interval between 0 and 1440 minutes.', WATCH)
+    const chosen = values.parallel === undefined ? undefined : Number(values.parallel)
+    if (values.stay) {
+      if (!values.watch || values.json)
+        throw usageError('--stay belongs to --watch, and has no end to print as JSON.', STAY)
+      if (chosen !== undefined && !(Number.isSafeInteger(chosen) && chosen > 0))
+        throw usageError('Choose a parallel count of 1 or more.', STAY)
+      const { client, model } = values
+      return stayFactory({
+        ...{ root, store, io, options: { client, model } },
+        ...(values.interval === undefined ? {} : { interval }),
+        ...(chosen === undefined ? {} : { parallel: chosen }),
+      })
+    }
     const grant = activePolicy(store, root)
-    const parallel = Number(values.parallel ?? '1')
+    // A setting is for every policy, so a smaller one only lowers it.
+    const parallel = chosen ?? Math.min(factorySetting(root, store, 'factory-parallel'), grant.runs)
     if (!Number.isSafeInteger(parallel) || parallel < 1 || parallel > grant.runs)
       throw usageError(
         `Choose a parallel count between 1 and the policy’s ${grant.runs} daily runs.`,
@@ -272,9 +301,6 @@ export const factoryCommand: Command = {
       if (values.interval !== undefined) throw usageError('--interval belongs to --watch.', WATCH)
       return intake(root, store, io, grant, parallel, values)
     }
-    const interval = Number(values.interval ?? '5')
-    if (!(interval > 0) || interval > 1440)
-      throw usageError('Choose an interval between 0 and 1440 minutes.', WATCH)
     return watchFactory({ root, store, io, grant, parallel, interval, options: values })
   },
 }

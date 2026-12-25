@@ -1,0 +1,73 @@
+// What the factory service leaves for the next process and for the person. The stop of the person has
+// a record of its own: in one file, the service could overwrite it between a read and a write.
+import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from 'node:fs'
+import { uptime } from 'node:os'
+import { dirname } from 'node:path'
+import { factoryService } from '../contracts/factory.js'
+import type { Value } from '../contracts/schema.js'
+import { matches } from '../contracts/validate.js'
+import { processState } from '../shared/processes.js'
+import { withoutSecrets } from '../shared/secrets.js'
+import { readRepositoryState, repositoryStatePath, writeRepositoryState } from './store.js'
+
+export type FactoryService = Value<typeof factoryService>
+
+export function readService(store: string, root: string): FactoryService | null {
+  const record = readRepositoryState(store, 'service', root)
+  return matches(factoryService, record) ? (record as FactoryService) : null
+}
+
+export const saveService = (store: string, root: string, record: FactoryService) =>
+  writeRepositoryState(store, 'service', root, record)
+
+const LARGEST_LOG = 1024 * 1024
+
+export const serviceLog = (store: string, root: string) =>
+  repositoryStatePath(store, 'service', root).replace(/\.json$/, '.log')
+
+/** Nobody sees the output of a service, so what it says is kept, up to two files of one size. */
+export function logService(store: string, root: string, env: NodeJS.ProcessEnv, text: string) {
+  const file = serviceLog(store, root)
+  mkdirSync(dirname(file), { recursive: true })
+  if (existsSync(file) && statSync(file).size > LARGEST_LOG) renameSync(file, `${file}.1`)
+  appendFileSync(file, `${withoutSecrets(text, env).trimEnd()}\n`)
+}
+
+interface Hold {
+  held: boolean
+  at: string
+}
+
+/** The last word of the person: that the factory stops, or that it goes on. */
+export function readHold(store: string, root: string): Hold | null {
+  const { held, at } = (readRepositoryState(store, 'hold', root) ?? {}) as Partial<Hold>
+  return typeof held === 'boolean' && typeof at === 'string' ? { held, at } : null
+}
+
+export const saveHold = (store: string, root: string, held: boolean, now = Date.now()) =>
+  writeRepositoryState(store, 'hold', root, { held, at: new Date(now).toISOString() })
+
+export const machineStarted = () => Date.now() - uptime() * 1000
+
+export const serviceGone = (service: Pick<FactoryService, 'pid' | 'process'>) =>
+  ['gone', 'reused'].includes(processState(service))
+
+/** The record, and whether the process that wrote it is still there. */
+export function serviceStanding(store: string, root: string): FactoryService | null {
+  const service = readService(store, root)
+  return service && service.state !== 'ended' && serviceGone(service)
+    ? { ...service, stale: true }
+    : service
+}
+
+/** What the person needs to know of it. A service that is working says it with its watch. */
+export function serviceLines(service: FactoryService | null, held: boolean): string[] {
+  if (!service || service.state === 'ended') return []
+  if (service.stale)
+    return [
+      `The factory service is not running: its process ${service.pid} is gone. See wl factory service status.`,
+    ]
+  if (held && service.state === 'watching')
+    return ['The factory service stops once the work in progress ends.']
+  return service.message ? [`Factory service: ${service.message}`] : []
+}

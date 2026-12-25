@@ -273,6 +273,14 @@ const roundsSetting = (key: string, rounds: number, what: string) => ({
       : { problem: `${key} must be a whole number, 1 or more.` }
   },
 })
+const wholeNumber =
+  (key: string, least: number) =>
+  (raw: string): Parsed => {
+    const value = Number(raw)
+    return Number.isSafeInteger(value) && value >= least
+      ? { value }
+      : { problem: `${key} must be a whole number, ${least} or more.` }
+  }
 const sourceNames =
   (setting: string, such: string) =>
   (value: string): Parsed => {
@@ -344,6 +352,9 @@ export const RUN_SETTINGS: readonly string[] = [
   'queue-incomplete',
   'queue-states',
   'queue-assigned',
+  'factory-interval',
+  'factory-parallel',
+  'factory-restarts',
   'terminal',
 ]
 
@@ -624,6 +635,26 @@ export const SETTINGS = {
         ? { value }
         : { problem: `queue-assigned must be one of ${ASSIGNED.join(', ')}.` },
   },
+  'factory-interval': {
+    default: 5,
+    help: 'the minutes between two looks of wl factory --watch at the queue, up to 1440',
+    parse: (raw: string): Parsed => {
+      const value = Number(raw)
+      return value > 0 && value <= 1440
+        ? { value }
+        : { problem: 'factory-interval must be a number of minutes, more than 0 and up to 1440.' }
+    },
+  },
+  'factory-parallel': {
+    default: 1,
+    help: 'how many tasks the factory works on at the same time, never more than the runs of the policy',
+    parse: wholeNumber('factory-parallel', 1),
+  },
+  'factory-restarts': {
+    default: 5,
+    help: 'how many times in a row the factory service starts again after an error, before it gives up and tells you',
+    parse: wholeNumber('factory-restarts', 0),
+  },
   terminal: {
     default: 'rich',
     help: 'rich or plain: whether your own terminal shows colour, progress and lines of its width',
@@ -734,6 +765,7 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
     title: 'Queue',
     keys: ['queue-order', 'queue-priorities', 'queue-incomplete', 'queue-states', 'queue-assigned'],
   },
+  { title: 'Factory', keys: ['factory-interval', 'factory-parallel', 'factory-restarts'] },
   {
     title: 'Plan',
     keys: [

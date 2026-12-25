@@ -87,6 +87,53 @@ export const factoryWatch = object({
   /** Set when read: the recorded process is no longer running. */
   stale: optional(literal(true)),
 })
+const clientSignIn = object({
+  client: string,
+  state: oneOf('signed in', 'signed out', 'unknown', 'not found'),
+})
+/** The process that keeps the watch going without a terminal, and what it is doing (#548). */
+export const factoryService = object({
+  pid: number,
+  process: optional(string),
+  started: string,
+  state: oneOf('watching', 'waiting', 'stopped', 'pausing', 'gave up', 'ended'),
+  since: string,
+  message: optional(string),
+  until: optional(string),
+  /** How many times in a row it ended by an error. */
+  failures: number,
+  failure: optional(string),
+  /** Whether the person heard that it gave up. */
+  told: optional(oneOf('sent', 'failed', 'nobody')),
+  /** Set when read: the recorded process is no longer running. */
+  stale: optional(literal(true)),
+})
+export const factoryServiceReport = object({
+  system: oneOf('launchd', 'systemd'),
+  name: string,
+  file: string,
+  installed: boolean,
+  /** Whether the system has it, for this session and the next ones. */
+  loaded: boolean,
+  /** How the last process that the system started ended. */
+  exit: optional(number),
+  /** The person stopped it, and it stays so until wl factory start. */
+  held: boolean,
+  process: optional(factoryService),
+  /** Set after an install: whether wl answered from the process that the system started. */
+  answered: optional(boolean),
+  log: string,
+  last: optional(strings),
+  runs: optional(string),
+  content: optional(string),
+  /** Whether each client that the settings name can work from the service. */
+  clients: optional(array(clientSignIn)),
+  /** What only the person can do. */
+  missing: optional(array(object({ why: string, command: string }))),
+  /** Absent when nothing was changed because --apply was not given. */
+  done: optional(oneOf('installed', 'removed', 'already')),
+})
+export const factoryServiceCheck = object({ store: string, clients: array(clientSignIn) })
 export const factoryState = object({
   phase: oneOf('running', 'stopping', 'stopped'),
   started: string,
@@ -105,6 +152,7 @@ const factoryCost = object({
 })
 export const factoryReport = object({
   factory: nullable(factoryState),
+  service: optional(factoryService),
   items: array(
     object({
       ...trackerItem.properties,

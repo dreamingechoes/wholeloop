@@ -272,9 +272,15 @@ Take queued items through the repository policy
 ```text
 wl factory [--parallel <n>] [--client <id>] [--model <id>] [--json]
 wl factory --watch [--interval <minutes>] [--parallel <n>] [--client <id>] [--model <id>] [--json]
+wl factory --watch --stay [--interval <minutes>] [--parallel <n>] [--client <id>] [--model <id>]
 wl factory next [--json]
 wl factory report [--since <date>] [--json]
 wl factory stop [--json]
+wl factory start [--json]
+wl factory service [status] [--json]
+wl factory service install [--interval <minutes>] [--parallel <n>] [--client <id>] [--model <id>] [--apply] [--json]
+wl factory service remove [--apply] [--json]
+wl factory service check [--client <id>] [--model <id>] [--json]
 ```
 
 ### wl answer
@@ -304,7 +310,7 @@ Declare the checks and set the preferences for this repository
 
 ```text
 wl config add-check <name> "<command>" [--replace] [--shared] [--json]
-wl config set <approvals|branch|verify|limit|research-budget|research-sources|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|build-easy-client|build-easy-model|build-hard-client|build-hard-model|escalate|run-review|review-client|review-model|review-angles|review-parallel|review-minimum|review-rounds|plan-angles|plan-minimum|plan-rounds|decision-against|against-client|against-model|review-refute-client|review-refute-model|verify-research|research-angles|research-parallel|research-required|research-client|research-model|worktrees|workspace|spec-template|prd-template|pr-template|issue-template|attribution|queue-order|queue-priorities|queue-incomplete|queue-states|queue-assigned|terminal|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user | --shared] [--json]
+wl config set <approvals|branch|verify|limit|research-budget|research-sources|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|build-easy-client|build-easy-model|build-hard-client|build-hard-model|escalate|run-review|review-client|review-model|review-angles|review-parallel|review-minimum|review-rounds|plan-angles|plan-minimum|plan-rounds|decision-against|against-client|against-model|review-refute-client|review-refute-model|verify-research|research-angles|research-parallel|research-required|research-client|research-model|worktrees|workspace|spec-template|prd-template|pr-template|issue-template|attribution|queue-order|queue-priorities|queue-incomplete|queue-states|queue-assigned|factory-interval|factory-parallel|factory-restarts|terminal|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user | --shared] [--json]
 wl config set review.<angle>.<client|model|minimum> <value> [--user | --shared] [--json]
 wl config set client.<id> <path> [--json]
 wl config show [--all] [--json]

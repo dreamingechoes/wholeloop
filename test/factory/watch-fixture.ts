@@ -3,8 +3,10 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { run } from '../../src/cli/run.js'
+import { type StayOptions, stayFactory } from '../../src/factory/stay.js'
 import type { Clock } from '../../src/shared/clock.js'
 import { readFactory } from '../../src/state/factory.js'
+import { withLocationEnv } from '../../src/state/location.js'
 import { findRun, listRuns } from '../../src/state/runs.js'
 import { appendEvent, readRun } from '../../src/state/store.js'
 import { memoryIo } from '../helpers/io.js'
@@ -23,15 +25,7 @@ export function watchFixture() {
    * `during` runs once, while the first work is in progress. `host` runs each time that a run waits
    * for the checks of its pull request, which takes no real time either.
    */
-  async function watch(
-    actions: Action[],
-    {
-      args = [],
-      start = Date.now(),
-      during,
-      host,
-    }: { args?: string[]; start?: number; during?: Action; host?: Action } = {},
-  ) {
+  function scriptedClock(actions: Action[], start: number, during?: Action, host?: Action) {
     let now = start
     let interrupt = during
     const waits: number[] = []
@@ -55,6 +49,19 @@ export function watchFixture() {
         await action(now)
       },
     }
+    return { clock, waits }
+  }
+
+  async function watch(
+    actions: Action[],
+    {
+      args = [],
+      start = Date.now(),
+      during,
+      host,
+    }: { args?: string[]; start?: number; during?: Action; host?: Action } = {},
+  ) {
+    const { clock, waits } = scriptedClock(actions, start, during, host)
     const io = { ...memoryIo(f.project, f.env), clock }
     const code = await run(['factory', '--watch', '--client', 'opencode', '--json', ...args], io)
     const text = io.stdout.join('\n')
@@ -67,9 +74,35 @@ export function watchFixture() {
     }
   }
 
+  /** The same for a watch that stays. It ends when an action calls `leave`, as a signal would. */
+  async function stay(
+    actions: ((now: number, leave: () => void) => unknown)[],
+    options: Partial<StayOptions> & { start?: number } = {},
+  ) {
+    const { start = Date.now(), ...given } = options
+    let leave = () => {}
+    const { clock } = scriptedClock(
+      actions.map((action) => (now: number) => action(now, leave)),
+      start,
+    )
+    const io = { ...memoryIo(f.project, f.env), clock }
+    const code = await withLocationEnv(f.env, () =>
+      stayFactory({
+        ...{ root: f.project, store: f.store, io, options: { client: 'opencode' } },
+        listen(end) {
+          leave = end
+          return () => {}
+        },
+        ...given,
+      }),
+    )
+    return { code, said: io.stdout }
+  }
+
   return {
     ...f,
     watch,
+    stay,
     stop: () => f.command(['factory', 'stop']),
     runFor: (item: string) => {
       const found = listRuns(f.store, { repo: f.project }).find(

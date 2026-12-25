@@ -92,6 +92,7 @@ export async function crashDuring(
   cwd: string,
   env: NodeJS.ProcessEnv,
   during?: () => unknown,
+  signal: NodeJS.Signals = 'SIGKILL',
 ): Promise<number> {
   const log = env.WL_TEST_RUN_LOG ?? ''
   const hung = () => existsSync(log) && /\{"hung":(\d+)\}/.exec(readFileSync(log, 'utf8'))?.[1]
@@ -102,7 +103,7 @@ export async function crashDuring(
     await eventually(() => heard(env.WHOLELOOP_HOME ?? ''))
     await during?.()
   } finally {
-    child.kill('SIGKILL')
+    child.kill(signal)
     await exited
   }
   return Number(hung())

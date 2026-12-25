@@ -15,6 +15,7 @@ import { looksLine, readsLine } from '../run/turn-line.js'
 import { factoryStanding } from '../state/factory.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
+import { serviceLines, serviceStanding } from '../state/service.js'
 import { queueLines } from './choose.js'
 import { escalationLines, escalationsOf, takenByFactory, watchLines } from './escalation.js'
 import { cardLine } from './move.js'
@@ -22,6 +23,11 @@ import { cardLine } from './move.js'
 const spentOn = (turns: Parameters<typeof modelCosts>[0]) => {
   const models = modelCosts(turns)
   return models.length ? { models } : {}
+}
+
+const serviceIn = (store: string, root: string) => {
+  const service = serviceStanding(store, root)
+  return service ? { service } : {}
 }
 
 function reviewIn(run: RunState) {
@@ -98,6 +104,7 @@ export function factoryReportFor(
   const escalations = escalationsOf(store, claimed, io.clock?.now() ?? Date.now())
   return {
     factory: factoryStanding(store, root),
+    ...serviceIn(store, root),
     items,
     total: {
       seconds: items.reduce((sum, item) => sum + item.cost.seconds, 0),
@@ -116,13 +123,14 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
     printJson(io, 'wholeloop/factory@1', report)
     return
   }
-  const { factory, items, total, warning, escalations = [] } = report
+  const { factory, service, items, total, warning, escalations = [] } = report
   io.out(
     [
       factory
         ? `Factory ${factory.phase}.${factory.message ? ` ${factory.message}` : ''}`
         : 'No factory run recorded.',
       ...watchLines(factory),
+      ...serviceLines(service ?? null, factory?.phase === 'stopping'),
       ...items.flatMap((item) => [
         `- ${item.id} ${item.title}: ${item.endpoint} (${item.cost.seconds}s, ${item.cost.tokens ?? 'unknown'} output tokens).`,
         ...(item.maintenance

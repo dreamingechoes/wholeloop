@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/factory-service@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/factory-service@1"
+    },
+    "system": {
+      "enum": ["launchd", "systemd"]
+    },
+    "name": {
+      "type": "string"
+    },
+    "file": {
+      "type": "string"
+    },
+    "installed": {
+      "type": "boolean"
+    },
+    "loaded": {
+      "type": "boolean"
+    },
+    "exit": {
+      "type": "number"
+    },
+    "held": {
+      "type": "boolean"
+    },
+    "process": {
+      "type": "object",
+      "properties": {
+        "pid": {
+          "type": "number"
+        },
+        "process": {
+          "type": "string"
+        },
+        "started": {
+          "type": "string"
+        },
+        "state": {
+          "enum": ["watching", "waiting", "stopped", "pausing", "gave up", "ended"]
+        },
+        "since": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "until": {
+          "type": "string"
+        },
+        "failures": {
+          "type": "number"
+        },
+        "failure": {
+          "type": "string"
+        },
+        "told": {
+          "enum": ["sent", "failed", "nobody"]
+        },
+        "stale": {
+          "const": true
+        }
+      },
+      "required": ["pid", "started", "state", "since", "failures"],
+      "additionalProperties": false
+    },
+    "answered": {
+      "type": "boolean"
+    },
+    "log": {
+      "type": "string"
+    },
+    "last": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "runs": {
+      "type": "string"
+    },
+    "content": {
+      "type": "string"
+    },
+    "clients": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "client": {
+            "type": "string"
+          },
+          "state": {
+            "enum": ["signed in", "signed out", "unknown", "not found"]
+          }
+        },
+        "required": ["client", "state"],
+        "additionalProperties": false
+      }
+    },
+    "missing": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "why": {
+            "type": "string"
+          },
+          "command": {
+            "type": "string"
+          }
+        },
+        "required": ["why", "command"],
+        "additionalProperties": false
+      }
+    },
+    "done": {
+      "enum": ["installed", "removed", "already"]
+    }
+  },
+  "required": ["schema", "system", "name", "file", "installed", "loaded", "held", "log"],
+  "additionalProperties": false
+}

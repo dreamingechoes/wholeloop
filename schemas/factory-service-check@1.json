@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/factory-service-check@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/factory-service-check@1"
+    },
+    "store": {
+      "type": "string"
+    },
+    "clients": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "client": {
+            "type": "string"
+          },
+          "state": {
+            "enum": ["signed in", "signed out", "unknown", "not found"]
+          }
+        },
+        "required": ["client", "state"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["schema", "store", "clients"],
+  "additionalProperties": false
+}

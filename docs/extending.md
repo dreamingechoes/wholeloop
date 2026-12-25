@@ -536,7 +536,15 @@ export interface HeadlessClient {
    */
   reach?(tool: NamedTool, context: AdapterContext, limit: number): Promise<ToolState>
   trace(output: string, context?: HeadlessTraceContext): HeadlessTrace
+  /**
+   * How the client says whether it has an account to work with, without a turn of a model. Optional:
+   * a client without it is taken to be ready, and its first turn says otherwise.
+   */
+  signIn?: { args: string[]; read(output: string): SignIn }
 }
+
+/** What a client says of its own account. */
+export type SignIn = 'signed in' | 'signed out' | 'unknown'
 
 /**
  * How a client is allowed to edit the folder that holds the person's specs and build checkouts
@@ -987,8 +995,8 @@ environment:
 
 | Variable | Value |
 | --- | --- |
-| `WHOLELOOP_NOTIFY_SLUG` | The run that is waiting |
-| `WHOLELOOP_NOTIFY_KIND` | `question`, `decision`, `refusal` or `limit` |
+| `WHOLELOOP_NOTIFY_SLUG` | The run that is waiting, or `factory` when it is not about one |
+| `WHOLELOOP_NOTIFY_KIND` | `question`, `decision`, `refusal` or `limit`. It is `paused` when [the factory service](autonomy.md#start-the-watch-again-by-itself) gave up |
 | `WHOLELOOP_NOTIFY_TEXT` | The question, or why the run stopped. It starts with the routine when one proposed the work |
 | `WHOLELOOP_NOTIFY_NEXT` | The command or step that continues it |
 | `WHOLELOOP_NOTIFY_URL` | The pull request or tracker item, when there is one |

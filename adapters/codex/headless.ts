@@ -31,6 +31,15 @@ const same = (one: string, other: string) =>
   one.toLowerCase().replace(/[^a-z0-9]+/g, '_') === other.toLowerCase().replace(/[^a-z0-9]+/g, '_')
 
 export const headless: HeadlessClient = {
+  signIn: {
+    args: ['login', 'status'],
+    read: (output) =>
+      /^Not logged in/m.test(output)
+        ? 'signed out'
+        : /^Logged in/m.test(output)
+          ? 'signed in'
+          : 'unknown',
+  },
   async reach(tool, context, limit) {
     const ask = (id: number, method: string, params: object) =>
       JSON.stringify({ id, method, params })

@@ -641,6 +641,71 @@ others worked. It stops there and says from when it goes on. The watch takes it 
 before anything new, and tells nobody. Without a watch, `wl run <slug>` goes on with it from that
 moment. A run that reached its own limit is different: only you can raise it, so it waits for you.
 
+### Start the watch again by itself
+
+A terminal closes, and a machine restarts. The factory service is the same watch, started by your system instead of by
+you. See what it would write, then install it:
+
+```sh
+wl factory service install
+wl factory service install --apply
+```
+
+It is a launch agent on macOS and a user unit of systemd on Linux, for your user only, so no administrator is needed.
+Each repository has its own. It starts when you sign in, and again when it fails.
+
+| Command | What it does |
+| --- | --- |
+| `wl factory service status` | Says whether it is installed and working, what it waits for, and the last lines of its log |
+| `wl factory stop` | Stops taking work. It stays stopped, also after a restart |
+| `wl factory start` | Goes on after a stop, or after it gave up |
+| `wl factory service remove --apply` | Ends it and removes its file |
+
+It runs `wl factory --watch --stay`. Where a watch would end, `--stay` waits and says for what:
+
+- **Without a policy**, or with one that expired, it takes no work. It goes on when you grant another one. Installing
+  the service gives no permission.
+- **After an error** it starts again, after 1 minute, then 2, then 4, up to an hour. An hour of work without an error
+  starts the count again. After `factory-restarts` in a row, 5 by default, it gives up and runs `notify.person`.
+- **After a restart of the machine** it recovers the runs that were left in the middle of a step.
+
+`factory-interval` and `factory-parallel` are settings, so the service, your terminal and the rest of your team can
+share them. The options of a command win.
+
+```sh
+wl config set factory-parallel 2
+```
+
+**It starts through your own shell**, as a terminal does, so your clients are on the PATH and signed in. No value of
+your environment is written in its file. The install starts `wl` in the same way first, and says which client would not
+work there. `wl factory service check` repeats that look.
+
+**What it cannot do.** It does not run while a laptop sleeps. On Linux it needs one command to run without a session,
+which `wl` shows and does not run. macOS can ask whether it may use an external disk or a folder such as Documents, and
+until you allow it the service cannot work there. The install waits for an answer of the service and says when there is
+none.
+
+If you move the repository, remove the service before and install it again after.
+
+#### With another tool
+
+Anything that keeps a process alive can do the same. A container that has the repository, its store and the clients:
+
+```yaml
+services:
+  factory:
+    image: your-image-with-wl-and-its-clients
+    command: wl factory --watch --stay
+    working_dir: /work/project
+    restart: on-failure
+```
+
+A scheduler can make one pass each time, which ends by itself:
+
+```text
+*/30 * * * * cd "$HOME/code/project" && wl factory
+```
+
 ### Get a draft to green
 
 A draft is not the end of an item. At each pass, `wl factory` and `wl factory --watch` read the open

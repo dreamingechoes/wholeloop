@@ -163,6 +163,18 @@ const cases: Case[] = [
     ],
   },
   { name: name('factory-next'), args: ['factory', 'next'] },
+  { name: name('factory-service-check'), args: ['factory', 'service', 'check'] },
+  {
+    name: name('factory-service'),
+    args: ['factory', 'service', 'status'],
+    before({ env }) {
+      // Without the one of the system, so nothing of this machine is read.
+      const bin = tempDir()
+      for (const program of ['launchctl', 'systemctl'])
+        writeExecutable(join(bin, program), '#!/bin/sh\nexit 1\n')
+      env.PATH = `${bin}${delimiter}${env.PATH}`
+    },
+  },
   { name: name('config-detect'), args: ['config', 'detect'] },
   { name: name('config-apply'), args: ['config', 'apply', 'http-page-weight'] },
   { name: name('config'), args: ['config', 'add-check', 'test', 'node --test'] },
