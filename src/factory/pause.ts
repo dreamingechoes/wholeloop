@@ -244,5 +244,4 @@ export function openIntake(factory: Factory) {
 export const pausedNow = (found: Found, before: Pause | undefined, now: number): Pause => ({
   ...found,
   since: before && samePause(before, found) ? before.since : iso(now),
-  ...(before?.told && samePause(before, found) ? { told: before.told } : {}),
 })

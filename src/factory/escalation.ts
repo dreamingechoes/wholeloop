@@ -195,6 +195,7 @@ export function watchLines(factory: FactoryState | null, active = true): string[
     `Watching since ${watch.started}, every ${watch.interval} minutes. Pass ${watch.pass}${watch.nextPass ? `, next at ${watch.nextPass}` : ''}.`,
     ...(watch.waiting ? [watch.waiting] : []),
     ...(watch.paused ? [pauseLine(watch.paused)] : []),
+    ...(watch.empty ? ['There are no tasks left to take.'] : []),
     ...(active && watch.active.length ? [`In progress: ${watch.active.join(', ')}.`] : []),
     ...(watch.notes ?? []),
   ]

@@ -2,10 +2,10 @@
 // what ended by an error starts again later each time, so a failure cannot become a loop.
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
-import { resolveBindings } from '../integrations/bindings.js'
 import { activePolicy, type Policy, policySummary } from '../policy/policy.js'
 import { pauseAfter, systemClock } from '../shared/clock.js'
 import { ownProcess } from '../shared/processes.js'
+import { readNotices } from '../state/notices.js'
 import {
   type FactoryService,
   logService,
@@ -15,8 +15,8 @@ import {
   saveService,
 } from '../state/service.js'
 import { takeRepositoryTask } from '../state/store.js'
-import { sendAbout } from './notify.js'
 import { factorySetting } from './settings.js'
+import { type Known, policyNotices, tellNotices } from './tell.js'
 import { type WatchOptions, watchFactory } from './watch.js'
 
 const MINUTE = 60_000
@@ -153,11 +153,11 @@ export async function stayFactory(input: StayOptions): Promise<number> {
       if (record.failures > factorySetting(root, store, 'factory-restarts')) {
         const message = `It failed ${record.failures} times in a row and takes no more work. The last time: ${record.failure} Go on with wl factory start.`
         save('gave up', { message })
-        if (!record.told) {
-          record = { ...record, told: await tellAbout(message) }
-          saveService(store, root, record)
-        }
         const { since } = record
+        const next = 'wl factory start'
+        await tell({ paused: [{ key: `gave up ${since}`, text: message, next }] })
+        record = { ...record, told: heard() }
+        saveService(store, root, record)
         await wait(now + interval() * MINUTE, () => startedSince(since))
         if (startedSince(since)) {
           forget()
@@ -187,6 +187,7 @@ export async function stayFactory(input: StayOptions): Promise<number> {
         save('waiting', {
           message: `${error.message} It takes no work until there is a new one: wl policy grant.`,
         })
+        await tell({ policy: policyNotices({ root, store }, now) })
         await wait(now + interval() * MINUTE, () => policySummary(store, root, clock.now()).active)
         continue
       }
@@ -231,16 +232,13 @@ export async function stayFactory(input: StayOptions): Promise<number> {
     release()
   }
 
-  async function tellAbout(text: string) {
-    try {
-      const binding = resolveBindings(root, store).find(
-        ({ point, channel }) => point === 'notify.person' && channel === 'command',
-      )
-      if (!binding) return 'nobody' as const
-      const about = { slug: 'factory', kind: 'paused', text, next: 'wl factory start' }
-      return (await sendAbout(io, root, binding, about)) ? ('sent' as const) : ('failed' as const)
-    } catch {
-      return 'failed' as const
-    }
+  function tell(known: Known) {
+    return tellNotices({ root, store, io }, { now: clock.now(), retry: true, known })
+  }
+
+  /** How the message about giving up went, for the record that wl factory service status shows. */
+  function heard(): FactoryService['told'] {
+    const { state } = readNotices(store, root).notices.find(({ kind }) => kind === 'paused') ?? {}
+    return state === 'sent' || state === 'failed' ? state : 'nobody'
   }
 }

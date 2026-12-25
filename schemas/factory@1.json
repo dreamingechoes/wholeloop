@@ -32,6 +32,9 @@
             "integrationPullRequest": {
               "type": "string"
             },
+            "empty": {
+              "const": true
+            },
             "paused": {
               "type": "object",
               "properties": {
@@ -133,6 +136,9 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "empty": {
+                  "const": true
                 },
                 "paused": {
                   "type": "object",

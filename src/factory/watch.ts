@@ -3,7 +3,6 @@
 
 import { EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
-import { type Binding, resolveBindings } from '../integrations/bindings.js'
 import {
   activeOn,
   activePolicy,
@@ -33,11 +32,12 @@ import { beforeRoutines, type Choice, chooseItems } from './choose.js'
 import { dayResumes, letThrough, openRuns, pauseLine, standing } from './escalation.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
 import { moveCards } from './move.js'
-import { sendAbout, tellPerson } from './notify.js'
+import { parkedRuns } from './notify.js'
 import { openIntake, pausedNow, samePause } from './pause.js'
 import { lookAtPulls } from './pulls.js'
 import { grantedBindings, type Queued, readQueue, taskBindings } from './queue.js'
 import { factoryReportFor, printFactory } from './report.js'
+import { emptyNotice, pauseNotices, policyNotices, reviewNotices, tellNotices } from './tell.js'
 import {
   advance,
   awaitsIntegration,
@@ -113,6 +113,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
   let announced: string | undefined
   let paused = before?.watch?.paused ?? before?.paused
   let announcedPause = paused
+  let empty: boolean | undefined
   /** What did not answer, and when it is asked again. */
   const silence = { queue: { times: 0, until: 0 }, host: { times: 0, until: 0 } }
 
@@ -130,6 +131,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       ...(nextPass ? { nextPass: iso(nextPass) } : {}),
       ...(waiting ? { waiting } : {}),
       ...(paused ? { paused } : {}),
+      ...(empty ? { empty: true as const } : {}),
       active: [...active.values()].map(({ slug }) => slug),
       ...(notes.length ? { notes: [...new Set(notes)] } : {}),
       ...(waits.left.length ? { left: waits.left } : {}),
@@ -266,6 +268,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
   const offer = (current: Policy) => {
     const { free, left, merges } = chooseItems({ queue, grant: current, reading, notes })
     waits = { left, merges }
+    empty = !free.length && !left.length && !active.size && !jobs.length
     for (const item of left)
       if (told.get(item.id) !== item.reason) {
         news.push(item)
@@ -466,41 +469,27 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
     }
   }
 
-  const sendPause = async (binding: Binding, about: Parameters<typeof sendAbout>[3]) => {
-    try {
-      return (await sendAbout(io, root, binding, about)) ? ('sent' as const) : ('failed' as const)
-    } catch {
-      return 'failed' as const
-    }
-  }
-
-  const tell = async (retry: boolean) => {
-    let binding: Binding | undefined
-    try {
-      binding = resolveBindings(root, store).find(
-        ({ point, channel }) => point === 'notify.person' && channel === 'command',
-      )
-    } catch (error) {
-      notes.push(causeOf(error))
-    }
-    // A service can come back in a moment, and then there was nothing to tell.
-    const brief = paused?.kind === 'service' && clock.now() - Date.parse(paused.since) < every
-    if (paused && !paused.told && !brief) {
-      const about = { slug: 'factory', kind: 'paused', text: paused.message, next: paused.next }
-      paused = { ...paused, told: binding ? await sendPause(binding, about) : 'nobody' }
-    }
+  const tell = async (retry: boolean, now: number) => {
     const busy = busySlugs()
     const runs = openRuns(store, root).filter(({ slug }) => !busy.has(slug))
-    for (const { slug, kind, message, next } of await tellPerson(
-      io,
-      store,
-      root,
-      runs,
-      binding,
-      retry,
-      notes,
-    ))
+    const { escalated, due } = parkedRuns(io, store, root, runs, retry, notes)
+    for (const { slug, kind, message, next } of escalated)
       say(`Parked ${slug} (${kind}): ${message} Next: ${next}`)
+    // A service can come back in a moment, and then there was nothing to tell.
+    const brief = paused?.kind === 'service' && now - Date.parse(paused.since) < every
+    await tellNotices(
+      { root, store, io },
+      {
+        ...{ now, retry, notes, parked: due },
+        known: {
+          policy: policyNotices({ root, store }, now),
+          paused: brief ? [] : pauseNotices(paused),
+          review: reviewNotices({ root, store }, waits.merges),
+          // Without a look at the queue nobody knows, so what was known stays.
+          ...(empty === undefined ? {} : { empty: empty ? [emptyNotice] : [] }),
+        },
+      },
+    )
   }
 
   const interrupted = () => requestStop(store, root)
@@ -543,7 +532,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       }
       if (closing) jobs = []
       publishIntegration()
-      await tell(due)
+      await tell(due, now)
       if (paused?.since !== announcedPause?.since || !samePause(paused, announcedPause)) {
         if (announcedPause) log({ type: 'factory.unpaused', since: announcedPause.since })
         if (paused) {
