@@ -4680,6 +4680,25 @@
             "required": ["reason", "message", "next"],
             "additionalProperties": false
           },
+          "guides": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "step": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": ["at", "step", "name"],
+              "additionalProperties": false
+            }
+          },
           "planningWorktree": {
             "type": "string"
           },

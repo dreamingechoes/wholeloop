@@ -136,6 +136,8 @@ export const STEP: { [T in Type]: StepKind | 'around' | 'reading' | 'apart' } = 
   'factory.watch-started': 'apart',
   'factory.worktree': 'apart',
   'step.forecast': 'apart',
+  // It says what a step read, and wl cost shows it next to that step (#583).
+  'guide.given': 'apart',
 }
 
 /** The step a reading was taken for, when its period or the release before it says so. */

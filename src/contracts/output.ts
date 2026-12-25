@@ -17,6 +17,7 @@ import {
   factoryState,
 } from './factory.js'
 import { forecastResult, keptForecast, policyEnough } from './forecast.js'
+import { guideList, startGuide } from './guides.js'
 import {
   angleSource,
   checkSource,
@@ -214,6 +215,8 @@ const costReport = object({
       sharedTurn: optional(literal(true)),
       /** The models that answered, without those of subagents. */
       models: optional(strings),
+      /** The guides that the step read (#583). */
+      guides: optional(strings),
       reason: nullable(string),
     }),
   ),
@@ -370,6 +373,7 @@ export const outputSchemas = {
   }),
   'wholeloop/build-start@1': object({
     ...run,
+    guide: optional(startGuide),
     rules: optional(array(repositoryRule)),
     setup: nullable(object({ command: string, source: string, seconds: number })),
     linked: strings,
@@ -489,6 +493,7 @@ export const outputSchemas = {
     ),
   }),
   'wholeloop/confirm@1': object({ ...run, confirmation: personCheck }),
+  'wholeloop/guides@1': guideList,
   'wholeloop/cost@1': union(
     costReport,
     object({ runs: array(costReport), total: costTotal, models: optional(array(modelCost)) }),
@@ -557,6 +562,7 @@ export const outputSchemas = {
   }),
   'wholeloop/discover-start@1': object({
     ...run,
+    guide: optional(startGuide),
     site: optional(string),
     brief: string,
     sections: array(oneOf('Question', 'Answer', 'Findings', 'Unknowns')),
@@ -707,6 +713,7 @@ export const outputSchemas = {
   'wholeloop/case-said@1': object({ slug: string, case: string, recorded: boolean }),
   'wholeloop/frame-start@1': object({
     ...run,
+    guide: optional(startGuide),
     site: optional(string),
     from: optional(briefOrigin),
     problem: string,
@@ -941,6 +948,7 @@ export const outputSchemas = {
     object({
       host: optional(oneOf('github', 'gitlab')),
       ...planStart,
+      guide: optional(startGuide),
       replacedChecks: optional(array(object({ slug: string, script: string, by: string }))),
       proposeSuccess: boolean,
       lessons: array(lesson),
@@ -1282,6 +1290,8 @@ export const outputSchemas = {
         lastSession: nullable(clientSession),
         headless: optional(headlessState),
         factoryStop: optional(headlessStop),
+        /** The guides that its steps read, in order (#583). */
+        guides: optional(array(object({ at: string, step: string, name: string }))),
         planningWorktree: optional(string),
         integrationBase: optional(string),
         maintenance: optional(maintenanceRun),

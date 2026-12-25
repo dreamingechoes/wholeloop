@@ -13,6 +13,7 @@ import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { outlookLine } from '../cost/forecast.js'
 import { lookAheadHere } from '../cost/outlook.js'
+import { guideStart, handGuide, pickGuide } from '../guides/give.js'
 import { noticeAccess } from '../install/access.js'
 import { resolveBindings } from '../integrations/bindings.js'
 import { slugProblem } from '../plan/naming.js'
@@ -37,7 +38,8 @@ import { endReading, recordFinding } from './reader-commands.js'
 import { resultLines, resultsOf } from './results.js'
 import { verifyBrief } from './verify.js'
 
-const START_USAGE = 'wl discover start <slug> "<question>" [--sources <names>] [--json]'
+const START_USAGE =
+  'wl discover start <slug> "<question>" [--sources <names>] [--guide <name>] [--json]'
 const ASK_USAGE = 'wl discover ask <slug> <source> "<query>" [--json]'
 const CHECK_USAGE = 'wl discover check <slug> [--json]'
 const VERIFY_USAGE = 'wl discover verify <slug> [--json]'
@@ -52,7 +54,7 @@ const ROUNDS = 3
 function start(args: string[], io: Io): number {
   const { values, positionals } = parse(
     args,
-    { sources: { type: 'string' }, json: { type: 'boolean' } },
+    { sources: { type: 'string' }, guide: { type: 'string' }, json: { type: 'boolean' } },
     START_USAGE,
     true,
   )
@@ -79,6 +81,8 @@ function start(args: string[], io: Io): number {
   const ways = researchWays(root, store)
   const chosen = withRequired(all, chosenPlaces(all, config, values.sources), ways.required)
   const sources = plain(all, chosen) ? undefined : chosen
+  // Read before anything is created, because a guide that cannot be used has to be corrected first.
+  const picked = pickGuide({ root, store, env: io.env }, 'discover', { given: values.guide })
   openWorkFolder(root, slug)
   noticeAccess(io, root)
   const run = newRunId(slug)
@@ -90,6 +94,8 @@ function start(args: string[], io: Io): number {
     budget,
     ...(sources ? { sources } : {}),
   })
+  const guideFile = handGuide({ root, store }, { id: run, slug }, picked)
+  const guide = guideStart(guideFile, picked, shownPath(io.cwd, guideFile))
   const guidance = guidanceFile(root, io.env)
   const standing = ways.on ? [...standingAngles(root, io.env).values()] : []
   const usually = lookAheadHere(io.env, store, { id: run, repo: root }, { step: 'discover' })
@@ -103,6 +109,7 @@ function start(args: string[], io: Io): number {
       slug,
       brief: file,
       sections: BRIEF_SECTIONS,
+      guide: guide.payload,
       budget,
       guidance,
       ...(site ? { site } : {}),
@@ -127,6 +134,7 @@ function start(args: string[], io: Io): number {
     [
       `Brief: ${shownPath(io.cwd, file)}`,
       `Sections: ${BRIEF_SECTIONS.join(', ')}`,
+      guide.line,
       `Budget: ${count(budget)} output tokens (research-budget)`,
       outlookLine(usually),
       ...(site ? [`Site: ${site}`] : []),

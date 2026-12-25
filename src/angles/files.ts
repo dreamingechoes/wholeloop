@@ -11,7 +11,7 @@ export type Kind = 'review' | 'research' | 'plan'
 export const angleFolder = (kind: Kind) => `.wholeloop/angles/${kind}`
 export const ANGLE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 /** A question travels as one argument of a program, and Linux limits how long one can be. */
-const MAX_CHARACTERS = 20_000
+export const MAX_CHARACTERS = 20_000
 
 /** What every angle has in its file, whatever it is for. */
 export interface Written {
@@ -22,17 +22,16 @@ export interface Written {
   model?: string
 }
 
-/** The fields and the question of a file, or why it cannot be used. Pure. */
-export function parseWritten(
+/** The fields before the text of a file that somebody wrote, or why they cannot be read. Pure. */
+export function readFields(
   text: string,
   fields: readonly string[],
-): { written: Written; values: ReadonlyMap<string, string> } | { problem: string } {
+  starts: string,
+): { values: ReadonlyMap<string, string>; body: string } | { problem: string } {
   const [, header, body = ''] =
     /^---\n([\s\S]*?)\n?---(?:\n|$)([\s\S]*)$/.exec(text.replace(/\r\n/g, '\n')) ?? []
   if (header === undefined)
-    return {
-      problem: 'it has to start with its name and what it is about, between two lines of ---',
-    }
+    return { problem: `it has to start with ${starts}, between two lines of ---` }
   const values = new Map<string, string>()
   for (const line of header.split('\n').filter((line) => line.trim())) {
     const [, key, value = ''] = /^([\w-]+):\s*(.*)$/.exec(line) ?? []
@@ -48,13 +47,23 @@ export function parseWritten(
     if (values.has(key)) return { problem: `it has ${key} twice` }
     values.set(key, value.trim().replace(/^(["'])(.*)\1$/, '$2'))
   }
+  return { values, body: body.trim() }
+}
+
+/** The fields and the question of a file, or why it cannot be used. Pure. */
+export function parseWritten(
+  text: string,
+  fields: readonly string[],
+): { written: Written; values: ReadonlyMap<string, string> } | { problem: string } {
+  const read = readFields(text, fields, 'its name and what it is about')
+  if ('problem' in read) return read
+  const { values, body: question } = read
   const name = values.get('name')
   if (!name) return { problem: 'it has no name' }
   if (!ANGLE_NAME.test(name))
     return { problem: `its name, ${name}, needs lowercase words joined by hyphens` }
   const about = values.get('about')
   if (!about) return { problem: 'it has no about, the line that says what it looks at' }
-  const question = body.trim()
   if (!question) return { problem: 'it has no question after its fields' }
   if (question.length > MAX_CHARACTERS)
     return { problem: `its question is longer than ${MAX_CHARACTERS} characters` }

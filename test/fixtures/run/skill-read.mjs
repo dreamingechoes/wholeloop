@@ -12,9 +12,13 @@ const glob = (pattern, value) => {
     .join('.*')
   return new RegExp(`^${expression}$`).test(value)
 }
+const checkout = realpathSync(process.cwd())
+const inside = (path) => path.startsWith(`${checkout}/`)
 function permitted(path) {
   if (client === 'codex') return args[args.indexOf('--sandbox') + 1] === 'workspace-write'
   if (client === 'claude') {
+    // A file of its own checkout needs no rule.
+    if (inside(path)) return true
     const rules = args[args.indexOf('--allowedTools') + 1].split(',')
     return rules.some((rule) => rule.startsWith('Read(//') && glob(rule.slice(6, -1), path))
   }
@@ -22,13 +26,19 @@ function permitted(path) {
   const allowed = (action, resource) =>
     permissions.findLast((rule) => glob(rule.action, action) && glob(rule.resource, resource))
       ?.effect === 'allow'
+  if (inside(path)) return allowed('read', path.slice(checkout.length + 1))
   return allowed('external_directory', `${dirname(path)}/*`) && allowed('read', path)
 }
-const guides = JSON.parse(process.env.WL_TEST_GUIDES).map((path) => realpathSync(path))
+if (!args.some((arg) => arg.includes('Read the guide at .wholeloop/work/')))
+  throw new Error('The prompt does not name the guide.')
+// The work folder is linked into the checkout, and is read through that link.
+const guides = JSON.parse(process.env.WL_TEST_GUIDES).map((path) =>
+  inside(path) ? path : realpathSync(path),
+)
 for (const path of guides) {
-  if (!permitted(path)) throw new Error(`Permission refused: ${path}`)
-  if (!readFileSync(path, 'utf8').includes('checked by test'))
-    throw new Error(`Wrong guide: ${path}`)
+  if (!permitted(path) || (path.endsWith('/guide.md') && !inside(path)))
+    throw new Error(`Permission refused: ${path}`)
+  if (!readFileSync(path, 'utf8').includes('checked by ')) throw new Error(`Wrong guide: ${path}`)
 }
 writeFileSync(process.env.WL_TEST_READS, JSON.stringify(guides))
 const session = 'fixture-skill-read'

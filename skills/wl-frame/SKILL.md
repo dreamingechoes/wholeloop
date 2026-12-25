@@ -24,7 +24,7 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
    Add `--from <brief>` when they start from a finished brief: its findings, with their sources
    unchanged, become your candidate evidence.
 
-2. Read `references/framing-guide.md` next to this skill, the guidance file `wl` printed, and the
+2. Read the guide at the printed `Guide:` path, the guidance file `wl` printed, and the
    evidence the person points to: an issue, a metric, a support thread, a page, the code.
 
 3. Ask questions only when an answer would change the frame: at most three, in one message. Who

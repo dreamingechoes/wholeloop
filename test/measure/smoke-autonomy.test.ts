@@ -37,9 +37,9 @@ it('installs the guide at the same canonical directory the smoke permits', () =>
     join(process.cwd(), 'dist', 'wl.mjs'),
   )
   const skill = join(fixture.env.OPENCODE_CONFIG_DIR ?? '', 'skills')
-  const guide = join(skill, 'wl-plan', 'references', 'spec-guide.md')
+  const guide = join(skill, 'wl-plan', 'references', 'app-criteria.md')
   expect(guide).toBe(realpathSync(guide))
-  expect(readFileSync(guide, 'utf8')).toContain('checked by test')
+  expect(readFileSync(guide, 'utf8')).toContain('checked by app command')
   const config = JSON.parse(readFileSync(fixture.env.OPENCODE_CONFIG ?? '', 'utf8'))
   expect(
     config.permissions.filter(({ action }: { action: string }) => action === 'external_directory'),

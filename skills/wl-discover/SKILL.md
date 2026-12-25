@@ -24,7 +24,7 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
    `wl` prints the brief's path, its sections, the budget and, when it has them, its `Sources:`.
    For a question about what the project serves in production, read the origin printed as `Site:`.
 
-2. Read `references/research-guide.md` next to this skill, and the guidance file `wl` printed.
+2. Read the guide at the printed `Guide:` path, and the guidance file `wl` printed.
    With `Angles:`, read `references/angles.md` too, and do what it says in place of step 4.
 
 3. Ask questions only to scope the question: at most three, in one message, and only when an

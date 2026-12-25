@@ -90,7 +90,8 @@ and `Risk` is what can break. Leave out a line that would only repeat what the s
 
 Give a slice its difficulty after the type when it is not normal, with the reason under it:
 `(feat, hard, after shorten-form)` and an indented `Why hard: two services must agree`. The
-levels are in `spec-guide.md`, and each slice passes its own to its spec.
+levels are `easy`, for one known place with an existing pattern, and `hard`, for parts that must agree,
+data that changes shape, concurrency, security or money. Each slice passes its own to its spec.
 
 Without an `after` clause, a slice waits for the previous one. Use `after none` for an independent
 slice or name the earlier slices it needs. Keep each slice to one spec of three to seven criteria.
@@ -100,7 +101,7 @@ Run `wl plan check <slug>` and show the PRD for approval. When the person approv
 with `Approvals: none`, run `wl plan approve <slug>`. After any edit, check again before approval.
 Follow the printed command for the first slice when chaining is on. `wl next` lists other ready
 slices. A slice starts with `--in <initiative>` and reads the approved Problem, Goal and only its
-covered parts. Write the slice's spec as `spec-guide.md` says. Slices inherit the initiative's
+covered parts. Write the slice's spec as the guide at its `Guide:` path says. Slices inherit the initiative's
 Rollout and Launch. Do not repeat its Rollout section in a slice spec. A standalone change can
 use the same Measurement plan, Rollout and Launch sections in its own spec when needed.
 

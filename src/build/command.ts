@@ -21,6 +21,7 @@ import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
 import { criteriaStop, personCriteria } from '../confirm/standing.js'
 import { buildCost } from '../cost/command.js'
+import { GUIDE_FILE, guideStart, handGuide, type PickedGuide, pickGuide } from '../guides/give.js'
 import { hostFor } from '../hosts/index.js'
 import { noticeAccess } from '../install/access.js'
 import { followLessons } from '../learn/adopted.js'
@@ -127,7 +128,7 @@ import { mergeBase, merging, refuseUnresolved } from './update.js'
 import { buildingIn, openWorktree, type Prepared, prepareWorktreeLinks } from './worktree.js'
 
 const START_USAGE =
-  'wl build start <slug> [--limit <n>] [--review-rounds <n>] [--recheck-base] [--update] [--settings commit|use|leave]'
+  'wl build start <slug> [--limit <n>] [--review-rounds <n>] [--recheck-base] [--update] [--settings commit|use|leave] [--guide <name>]'
 const NOTE_USAGE = 'wl build note <slug> "<cause>"'
 const ANSWER_USAGE =
   'wl build answer <slug> <finding> "<reason>" | wl build answer <slug> <finding> --spec "<what it has to decide>"'
@@ -170,6 +171,7 @@ async function start(args: string[], io: Io): Promise<number> {
       'recheck-base': { type: 'boolean' },
       update: { type: 'boolean' },
       settings: { type: 'string' },
+      guide: { type: 'string' },
       json: { type: 'boolean' },
     },
     USAGE,
@@ -231,6 +233,14 @@ async function start(args: string[], io: Io): Promise<number> {
   const branch = run.branch ?? newBranch(root, run, preferences.branch)
   if (!run.branch) refuseTakenBranch(context, branch)
   const base = run.integrationBase ?? defaultBranch(root)
+  const guide = io.unattended
+    ? null
+    : pickGuide({ root, store, env: io.env }, 'build', {
+        ...(reopening ? {} : { run: run.id }),
+        base: run.base ?? baseCommit(root, base),
+        given: values.guide,
+        inTurn: Boolean(io.env[HEADLESS]),
+      })
   // A new build runs in its own worktree unless the repository turned that off; a build already
   // on the person's checkout stays there, and one in a worktree stays in it (#157).
   if (
@@ -281,6 +291,7 @@ async function start(args: string[], io: Io): Promise<number> {
       prepared: started.prepared,
       recovered,
       selected,
+      guide,
     })
   }
   const here = currentBranch(root)
@@ -358,6 +369,7 @@ async function start(args: string[], io: Io): Promise<number> {
     worktree: null,
     prepared: null,
     selected,
+    guide,
   })
 }
 
@@ -533,6 +545,7 @@ function reportStart(
     prepared: Prepared | null
     recovered?: boolean
     selected?: SettingsDecision
+    guide: PickedGuide | null
   },
 ): number {
   const { context, branch, limit, attemptsUsed, reopening, approvals, verify, checks } = started
@@ -557,11 +570,19 @@ function reportStart(
   const shared = configCommit
     ? sharedSettings(root, run, configCommit, listRuns(store, { repo: root }))
     : []
+  const guide =
+    started.guide &&
+    guideStart(
+      handGuide({ root, store }, run, started.guide),
+      started.guide,
+      workFile(root, run, GUIDE_FILE, io),
+    )
   const payload = {
     run: run.id,
     slug: run.slug,
     branch,
     worktree,
+    ...(guide ? { guide: guide.payload } : {}),
     limit,
     attempts: attemptsUsed,
     resumed: Boolean(run.branch),
@@ -608,6 +629,7 @@ function reportStart(
             `The same settings are committed on ${other}; both ${hostFor(root, io.env, run.pr?.url).change}s show them until one merges.`,
         ),
         `Spec: ${workFile(root, run, 'spec.md', io)}`,
+        ...(guide ? [guide.line] : []),
         ...rulesLines(rules),
         `Checks: ${checks.map((check) => check.name).join(', ')}`,
         ...(baseCheck ? [describeBaseline(baseCheck.baseline, baseCheck.reused)] : []),

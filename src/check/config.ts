@@ -19,6 +19,7 @@ import {
   QUEUE_ORDER,
   QUEUE_STATES,
 } from '../factory/order.js'
+import { parseRules } from '../guides/rules.js'
 import { DEFAULT_PLAN_ANGLES, DEFAULT_PLAN_ROUNDS, PLAN_ANGLE_NAMES } from '../plan/angles.js'
 import { checkpointDays } from '../plan/checkpoint-days.js'
 import { DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
@@ -345,6 +346,7 @@ export const ownSettings = (config: Config | null | undefined) => [
 
 /** The settings a person can also keep for every repository, besides branch and approvals. */
 export const RUN_SETTINGS: readonly string[] = [
+  'guides',
   'run-client',
   'run-model',
   'plan-client',
@@ -519,6 +521,16 @@ export const SETTINGS = {
     help: 'on or off: whether a headless build that fails twice goes on with the model of the next level',
     parse: (value: string): Parsed =>
       value === 'on' || value === 'off' ? { value } : { problem: 'escalate must be on or off.' },
+  },
+  guides: {
+    default: '',
+    help: 'the guide that each model reads, such as "local/*=short-own,*=payments" (wl guides)',
+    parse: (value: string): Parsed => {
+      const parsed = parseRules(value)
+      return 'problem' in parsed
+        ? parsed
+        : { value: parsed.rules.map(({ pattern, name }) => `${pattern}=${name}`).join(',') }
+    },
   },
   'run-review': {
     default: 'off',
@@ -924,6 +936,7 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'approvals',
       'branch',
       'verify',
+      'guides',
       'research-budget',
       'research-sources',
       'research-angles',

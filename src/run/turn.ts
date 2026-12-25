@@ -8,6 +8,7 @@ import type { Io } from '../cli/io.js'
 import type { headlessTurn } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { measure } from '../cost/steps.js'
+import { GUIDE_FILE, handGuide, type PickedGuide } from '../guides/give.js'
 import type { ClientAdapter } from '../install/adapter.js'
 import { SKILLS, skillReadDirs, skillTraceRoots } from '../install/skills.js'
 import { type Difficulty, difficultyText } from '../plan/difficulty.js'
@@ -83,6 +84,8 @@ interface TurnRequest {
   review?: RunReview
   /** What the model of an easier level left, for the one that goes on with its build. */
   earlier?: string
+  /** What its model reads about how to do the step well (#583). */
+  guide?: PickedGuide
   /** Whether the checks have failed often enough to go on with the model of the next level. */
   movesUp?: () => boolean
   policy: Policy
@@ -164,6 +167,7 @@ export async function takeTurn(
     correction,
     review,
     earlier,
+    guide,
     movesUp,
   }: TurnRequest,
   io: Io,
@@ -173,6 +177,8 @@ export async function takeTurn(
   // A plan and a review leave the source as it is.
   const kept = step === 'plan' || review ? treeSnapshot(work) : undefined
   const rootTree = work !== root ? treeSnapshot(root) : undefined
+  // Before the turn begins, or what wl hands over would count as something that its model recorded.
+  if (guide) handGuide({ root, store }, run, guide)
   const before = readRun(store, run.id)
   const origin = before[0]
   const spec = work === root ? specPath(root, run.slug) : linkedSpec(work, run.slug)
@@ -234,6 +240,10 @@ export async function takeTurn(
       ? proposalNow(context, policy, written, io.env)
       : { problem: 'Nothing is proposed yet.' }
     : null
+  const guideFile = guide && join(dirname(spec), GUIDE_FILE)
+  const guideLine = guideFile
+    ? [`Read the guide at ${relative(work, guideFile)}: it says how to do this step well.`]
+    : []
   const instruction = review
     ? review.prompt
     : step === 'plan'
@@ -265,6 +275,7 @@ export async function takeTurn(
             decidesAlone(policy, context, io.env),
             Boolean(run.criteria),
           ),
+          ...guideLine,
           ...signalPlanLines(run),
           ...(sentBack && feedback ? [replanPrompt(relative(work, feedback))] : []),
         ].join('\n')
@@ -272,6 +283,7 @@ export async function takeTurn(
           adapter.invoke('wl-build', run.slug),
           CHECKOUT,
           `Read the approved spec at ${relative(work, spec)} in the current checkout.`,
+          ...guideLine,
           'Complete this build only. Stop after the checked commit or if the person is needed.',
           ...signalBuildLines(run),
           // The client refuses any other edit and ends the turn, which a small one does not deserve.
@@ -366,17 +378,16 @@ export async function takeTurn(
           ...(template ? [template] : []),
           ...(feedback ? [feedback] : []),
           ...(handover ? [handover] : []),
+          ...(guideFile ? [guideFile] : []),
         ],
     readDirs: skillReadDirs(adapter, clientContext),
     cwd: work,
   })
   if (step === 'build' && !review) openSummary(join(workFolder(root, run.slug), SUMMARY))
-  const restore = projectWorkFiles(
-    context,
-    step === 'plan',
-    review?.record.folder,
-    earlier === undefined ? {} : { [EARLIER_BUILD]: earlier },
-  )
+  const restore = projectWorkFiles(context, step === 'plan', review?.record.folder, {
+    ...(earlier === undefined ? {} : { [EARLIER_BUILD]: earlier }),
+    ...(guide ? { [GUIDE_FILE]: `${guide.text}\n` } : {}),
+  })
   const record = (event: NewEvent) => appendEvent(store, run.id, root, event)
   let conversation = session?.id
   let looks = 0

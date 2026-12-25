@@ -30,6 +30,7 @@ import { outlookLine } from '../cost/forecast.js'
 import { lookAhead, lookAheadHere } from '../cost/outlook.js'
 import { type BriefOrigin, briefLines, briefOrigin, finishedBrief } from '../discover/from-brief.js'
 import { type FramedProblem, framedLines, framedProblem, goProblem } from '../frame/plan-from.js'
+import { guideStart, handGuide, pickGuide } from '../guides/give.js'
 import { hostFor } from '../hosts/index.js'
 import { noticeAccess } from '../install/access.js'
 import { englishList } from '../install/client.js'
@@ -136,7 +137,7 @@ import {
 } from './workspace.js'
 
 const START_USAGE =
-  'wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--from <problem>|<brief>] [--after <slug> [--error <id>]] [--lesson <id>] [--in <initiative>] [--prd <path>] "<idea>" [--json]'
+  'wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--from <problem>|<brief>] [--after <slug> [--error <id>]] [--lesson <id>] [--in <initiative>] [--prd <path>] [--guide <name>] "<idea>" [--json]'
 const USAGE = `${START_USAGE} | ${CHECK_USAGE} | wl plan approve <slug> [--by policy] [--json]`
 
 /**
@@ -180,6 +181,7 @@ export async function startPlan(
       in: { type: 'string' },
       from: { type: 'string' },
       prd: { type: 'string' },
+      guide: { type: 'string' },
       json: { type: 'boolean' },
     },
     START_USAGE,
@@ -204,7 +206,11 @@ export async function startPlan(
       'A plan that starts from an error is a fix: drop --type or use --type fix.',
       START_USAGE,
     )
-  if (values.type === 'initiative') return startInitiative(values, positionals, io)
+  if (values.type === 'initiative') {
+    if (values.guide !== undefined)
+      throw usageError('An initiative has one guide, for every model: drop --guide.', START_USAGE)
+    return startInitiative(values, positionals, io)
+  }
   if (values.prd !== undefined)
     throw usageError('--prd imports a document for --type initiative.', START_USAGE)
   const [slug = '', ...words] = positionals
@@ -297,6 +303,9 @@ export async function startPlan(
   const template = planTemplate(root, io.env, 'spec')
   // Read before anything is created, because an angle that cannot be used has to be corrected first.
   const gate = specGate(root, store, io.env)
+  const picked = io.unattended
+    ? null
+    : pickGuide({ root, store, env: io.env }, 'plan', { given: values.guide })
   // Only the folder is reserved: the agent writes the spec in one go from the template in the
   // skill, because a client must read an existing file before replacing it, which costs a call.
   openWorkFolder(root, slug)
@@ -329,6 +338,8 @@ export async function startPlan(
     budget,
     ...(gate ? { gate } : {}),
   })
+  const guideFile = picked && handGuide({ root, store }, { id: run, slug }, picked)
+  const guide = guideFile && guideStart(guideFile, picked, shownPath(io.cwd, guideFile))
   const templateFile = keepTemplate(store, run, dirname(file), template)
   // Keep the approved slice's selected measurement names so later readings know its scope.
   if (slice?.slice.covers?.metrics.length)
@@ -384,6 +395,7 @@ export async function startPlan(
       issue,
       branch,
       spec: file,
+      ...(guide ? { guide: guide.payload } : {}),
       ...(templateFile ? { template: templateFile } : {}),
       checks,
       guidance,
@@ -416,6 +428,7 @@ export async function startPlan(
   io.out(
     [
       `Spec: ${shownPath(io.cwd, file)}`,
+      ...(guide ? [guide.line] : []),
       ...(templateFile ? [`Template: ${shownPath(io.cwd, templateFile)}`] : []),
       ...(slice ? [sliceLine(slice.position)] : []),
       ...(slice?.slice.difficulty

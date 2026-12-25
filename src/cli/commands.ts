@@ -11,6 +11,7 @@ import { dropCommand } from '../drop/command.js'
 import { answerCommand } from '../factory/answer.js'
 import { factoryCommand } from '../factory/command.js'
 import { frameCommand } from '../frame/command.js'
+import { guidesCommand } from '../guides/command.js'
 import { doctorCommand, installCommand, uninstallCommand } from '../install/command.js'
 import { prepareCommand } from '../integrations/repository-skill.js'
 import { learnCommand } from '../learn/command.js'
@@ -66,7 +67,7 @@ export const MOMENTS: readonly { title: string; commands: readonly string[] }[] 
     title: 'Let it work alone',
     commands: ['policy', 'run', 'factory', 'answer', 'maintain', 'signals'],
   },
-  { title: 'Settings', commands: ['config', 'rules', 'template', 'repo'] },
+  { title: 'Settings', commands: ['config', 'guides', 'rules', 'template', 'repo'] },
 ]
 
 /**
@@ -92,6 +93,7 @@ export const COMMANDS: Record<string, Command> = {
   drop: dropCommand,
   factory: factoryCommand,
   frame: frameCommand,
+  guides: guidesCommand,
   install: installCommand,
   learn: learnCommand,
   lessons: lessonsCommand,

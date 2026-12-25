@@ -147,6 +147,12 @@
                   "type": "string"
                 }
               },
+              "guides": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "reason": {
                 "anyOf": [
                   {
@@ -692,6 +698,12 @@
                       "const": true
                     },
                     "models": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "guides": {
                       "type": "array",
                       "items": {
                         "type": "string"

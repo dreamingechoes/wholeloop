@@ -16,6 +16,7 @@ import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
 import { briefLines, briefOrigin, finishedBrief } from '../discover/from-brief.js'
+import { guideStart, handGuide, pickGuide } from '../guides/give.js'
 import { noticeAccess } from '../install/access.js'
 import { slugProblem } from '../plan/naming.js'
 import { openWorkFolder, problemPath, shownPath } from '../plan/workspace.js'
@@ -28,7 +29,7 @@ import { findRun, listRuns, noRunNamed } from '../state/runs.js'
 import { appendEvent, newRunId, readRun, registerRepo, writeRunFile } from '../state/store.js'
 import { PROBLEM_SECTIONS, parseProblem, problemProblems } from './problem.js'
 
-const START_USAGE = 'wl frame start <slug> [--from <brief>] "<problem>" [--json]'
+const START_USAGE = 'wl frame start <slug> [--from <brief>] [--guide <name>] "<problem>" [--json]'
 const DECIDE_USAGE = 'wl frame decide <slug> go|hold|drop --note "<why>" [--json]'
 const AGAINST_USAGE = 'wl frame decide <slug> --against go|hold|drop [--json]'
 const DECISIONS: readonly FrameDecision[] = ['go', 'hold', 'drop']
@@ -36,7 +37,7 @@ const DECISIONS: readonly FrameDecision[] = ['go', 'hold', 'drop']
 function start(args: string[], io: Io): number {
   const { values, positionals } = parse(
     args,
-    { from: { type: 'string' }, json: { type: 'boolean' } },
+    { from: { type: 'string' }, guide: { type: 'string' }, json: { type: 'boolean' } },
     START_USAGE,
     true,
   )
@@ -59,6 +60,8 @@ function start(args: string[], io: Io): number {
   // A frame starts from a brief only: a problem framed from another problem is the same one (#256).
   const origin = values.from === undefined ? null : finishedBrief(store, root, values.from)
   const brief = origin ? briefOrigin(store, origin) : null
+  // Read before anything is created, because a guide that cannot be used has to be corrected first.
+  const picked = pickGuide({ root, store, env: io.env }, 'frame', { given: values.guide })
   openWorkFolder(root, slug)
   noticeAccess(io, root)
   const run = newRunId(slug)
@@ -69,6 +72,8 @@ function start(args: string[], io: Io): number {
     problem,
     ...(origin ? { from: { run: origin.id, slug: origin.slug } } : {}),
   })
+  const guideFile = handGuide({ root, store }, { id: run, slug }, picked)
+  const guide = guideStart(guideFile, picked, shownPath(io.cwd, guideFile))
   const guidance = guidanceFile(root, io.env)
   let site: string | null = null
   try {
@@ -82,6 +87,7 @@ function start(args: string[], io: Io): number {
       slug,
       problem: file,
       sections: PROBLEM_SECTIONS,
+      guide: guide.payload,
       guidance,
       ...(site ? { site } : {}),
       ...(brief ? { from: { kind: 'brief', ...brief } } : {}),
@@ -92,6 +98,7 @@ function start(args: string[], io: Io): number {
     [
       `Problem: ${shownPath(io.cwd, file)}`,
       `Sections: ${PROBLEM_SECTIONS.join(', ')}`,
+      guide.line,
       ...(site ? [`Site: ${site}`] : []),
       ...(guidance ? [`Guidance: ${guidance}`] : []),
       ...(brief ? briefLines(brief, 'frame') : []),

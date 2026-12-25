@@ -6,9 +6,12 @@ import { detectChecks } from '../check/detect.js'
 import { CliError } from '../cli/errors.js'
 import type { intakePause } from '../contracts/factory.js'
 import type { Value } from '../contracts/schema.js'
+import { GuideProblem, pickGuide } from '../guides/give.js'
 import { sha256 } from '../install/files.js'
 import { projectRunner } from '../integrations/project-runner.js'
 import type { Policy } from '../policy/policy.js'
+import { choicesFor } from '../run/choice.js'
+import { currentChoices } from '../run/clients.js'
 import { type ProjectProblem, projectStops } from '../run/project-problem.js'
 import { signInOf } from '../service/signin.js'
 import { trySetup } from '../setup/trial.js'
@@ -106,6 +109,11 @@ export function openIntake(factory: Factory) {
     return state === 'signed out'
   }
 
+  const headOf = (grant: Policy) => {
+    const name = grant.integration ?? defaultBranch(root)
+    return revision(root, `refs/heads/${name}`) ?? revision(root, `refs/remotes/origin/${name}`)
+  }
+
   /** The runs that wait for the project, with what each one met and when it tries again. */
   const waiting = (runs: readonly RunState[]) =>
     runs.flatMap((run) => {
@@ -116,8 +124,7 @@ export function openIntake(factory: Factory) {
   async function base(grant: Policy, now: number): Promise<Found | undefined> {
     if (grant.until === 'planned') return undefined
     const name = grant.integration ?? defaultBranch(root)
-    const commit =
-      revision(root, `refs/heads/${name}`) ?? revision(root, `refs/remotes/origin/${name}`)
+    const commit = headOf(grant)
     if (!commit) return undefined
     const { checks } = detectChecks(root)
     if (!checks.length) return undefined
@@ -168,6 +175,22 @@ export function openIntake(factory: Factory) {
       return undefined
     } finally {
       clearInterval(watching)
+    }
+  }
+
+  /** A guide that cannot be used would stop every task at its first step (#583). */
+  function guides(grant: Policy, options: Factory['options']): Found | undefined {
+    const { steps } = choicesFor({}, options, currentChoices(root, store, io.env, options))
+    const base = headOf(grant)
+    try {
+      pickGuide({ root, store, env: io.env }, 'plan', { reader: steps.plan })
+      if (grant.until !== 'planned')
+        for (const reader of [steps.build, ...Object.values(steps.levels ?? {})])
+          pickGuide({ root, store, env: io.env }, 'build', { reader, ...(base ? { base } : {}) })
+      return undefined
+    } catch (error) {
+      if (!(error instanceof GuideProblem)) throw error
+      return { kind: 'base', message: error.message, next: `It goes on after that: ${error.next}` }
     }
   }
 
@@ -233,6 +256,8 @@ export function openIntake(factory: Factory) {
           next: 'Answer one of them, or solve it and go on with wl factory start.',
         },
       }
+    const unusable = guides(grant, options)
+    if (unusable) return { paused: unusable }
     const failing = await base(grant, now)
     return failing ? { paused: failing } : { options }
   }

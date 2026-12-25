@@ -13,6 +13,7 @@
   "files": [
     "dist",
     "skills",
+    "guides",
     "adapters",
     "schemas",
     "recipes"

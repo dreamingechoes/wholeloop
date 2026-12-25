@@ -91,7 +91,7 @@ wl cost --by <difficulty|angle> [--json]
 Research a question into a sourced brief, within a token budget
 
 ```text
-wl discover start <slug> "<question>" [--sources <names>] [--json]
+wl discover start <slug> "<question>" [--sources <names>] [--guide <name>] [--json]
 wl discover angle <slug> [<name>] [--source <source> "<question>"] [--skip "<why>"] [--json]
 wl discover run <slug> [--client <id>] [--model <id>] [--json]
 wl discover ask <slug> <source> "<query>" [--json]
@@ -106,7 +106,7 @@ wl discover result <slug> <finding|answer> <supported|unsupported|unchecked> [--
 Frame a problem, and record whether to go ahead, hold or drop it
 
 ```text
-wl frame start <slug> [--from <brief>] "<problem>" [--json]
+wl frame start <slug> [--from <brief>] [--guide <name>] "<problem>" [--json]
 wl frame decide <slug> go|hold|drop --note "<why>" [--json]
 wl frame decide <slug> --against go|hold|drop [--json]
 ```
@@ -116,7 +116,7 @@ wl frame decide <slug> --against go|hold|drop [--json]
 Start, check, review and approve a spec, or publish a PRD
 
 ```text
-wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--from <problem>|<brief>] [--after <slug> [--error <id>]] [--lesson <id>] [--in <initiative>] [--prd <path>] "<idea>" [--json]
+wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--from <problem>|<brief>] [--after <slug> [--error <id>]] [--lesson <id>] [--in <initiative>] [--prd <path>] [--guide <name>] "<idea>" [--json]
 wl plan check <slug> [--json]
 wl plan review <slug> [--rounds <n>] [--client <id>] [--model <id>] [--json]
 wl plan approve <slug> [--by policy] [--accept "<why>"] [--json]
@@ -128,7 +128,7 @@ wl plan publish <initiative> [--create] [--json]
 Start, finish or commit the build of an approved spec
 
 ```text
-wl build start <slug> [--limit <n>] [--review-rounds <n>] [--recheck-base] [--update] [--settings commit|use|leave]
+wl build start <slug> [--limit <n>] [--review-rounds <n>] [--recheck-base] [--update] [--settings commit|use|leave] [--guide <name>]
 wl build finish <slug>
 wl build commit <slug> --message "<subject>" [--why "<paragraph>"] [--by policy]
 wl build note <slug> "<cause>"
@@ -262,8 +262,8 @@ wl policy override <slug> <point> --note "<why>" [--json]
 Advance a run under the repository’s policy
 
 ```text
-wl run <slug> [--reply "<answer>"] [--client <id>] [--model <id>] [--json]
-wl run --idea "<text>" --type <kind> [--client <id>] [--model <id>] [--json]
+wl run <slug> [--reply "<answer>"] [--client <id>] [--model <id>] [--guide <name>] [--json]
+wl run --idea "<text>" --type <kind> [--client <id>] [--model <id>] [--guide <name>] [--json]
 ```
 
 ### wl factory
@@ -324,7 +324,7 @@ Declare the checks and set the preferences for this repository
 
 ```text
 wl config add-check <name> "<command>" [--replace] [--shared] [--json]
-wl config set <approvals|branch|verify|limit|research-budget|research-sources|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|build-easy-client|build-easy-model|build-hard-client|build-hard-model|escalate|run-review|review-client|review-model|review-angles|review-parallel|review-minimum|review-rounds|plan-angles|plan-minimum|plan-rounds|decision-against|against-client|against-model|review-refute-client|review-refute-model|verify-research|research-angles|research-parallel|research-required|research-client|research-model|worktrees|workspace|spec-template|prd-template|pr-template|issue-template|signal-template|attribution|signals-action|signals-details|signals-interval|queue-order|queue-priorities|queue-incomplete|queue-states|queue-assigned|queue-signals|factory-interval|factory-parallel|factory-restarts|factory-pause-after|factory-fallback|notify-about|notify-before|notify-quiet|notify-summary|terminal|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user | --shared] [--json]
+wl config set <approvals|branch|verify|limit|research-budget|research-sources|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|build-easy-client|build-easy-model|build-hard-client|build-hard-model|escalate|guides|run-review|review-client|review-model|review-angles|review-parallel|review-minimum|review-rounds|plan-angles|plan-minimum|plan-rounds|decision-against|against-client|against-model|review-refute-client|review-refute-model|verify-research|research-angles|research-parallel|research-required|research-client|research-model|worktrees|workspace|spec-template|prd-template|pr-template|issue-template|signal-template|attribution|signals-action|signals-details|signals-interval|queue-order|queue-priorities|queue-incomplete|queue-states|queue-assigned|queue-signals|factory-interval|factory-parallel|factory-restarts|factory-pause-after|factory-fallback|notify-about|notify-before|notify-quiet|notify-summary|terminal|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user | --shared] [--json]
 wl config set review.<angle>.<client|model|minimum> <value> [--user | --shared] [--json]
 wl config set signals.<source>.<when|ignore|urgent|per-day> <value> [--user | --shared] [--json]
 wl config set client.<id> <path> [--json]
@@ -334,6 +334,14 @@ wl config copy-checks [--for <slug>] [--json]
 wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--fields '<json>'] [--change "<template>"] [--about "<what for>"] [--user | --shared] [--json]
 wl config apply <recipe> [--value <name>=<text>]... [--user | --shared] [--json]
 wl config detect [--json]
+```
+
+### wl guides
+
+Show the guides of each step and which model reads each one
+
+```text
+wl guides [<name> <step>] [--json]
 ```
 
 ### wl rules

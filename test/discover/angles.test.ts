@@ -473,9 +473,9 @@ it('shows what each angle cost, and keeps it out of the steps of the session', a
 it('changes nothing for somebody who did not ask for it', async () => {
   const f = await asked()
   const before = eventsOf(f).map(({ type }) => type)
-  expect(before).toEqual(['discover.started'])
+  expect(before).toEqual(['discover.started', 'guide.given'])
   const { result } = await finish(f, brief(['It is trimmed. Source: titles.js:1']))
-  expect(eventsOf(f).map(({ type }) => type)).toEqual(['discover.started', 'discover.finished'])
+  expect(eventsOf(f).map(({ type }) => type)).toEqual([...before, 'discover.finished'])
   expect(result).not.toHaveProperty('results')
   expect(result).not.toHaveProperty('without')
 })

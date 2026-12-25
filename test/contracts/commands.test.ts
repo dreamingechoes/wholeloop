@@ -101,6 +101,8 @@ const cases: Case[] = [
   { name: name('uninstall'), args: ['uninstall', client] },
   { name: name('config'), args: ['config', 'show'] },
   { name: name('rules'), args: ['rules'] },
+  { name: name('guides'), args: ['guides'] },
+  { name: name('guides'), args: ['guides', 'standard', 'build'] },
   { name: 'wholeloop/template@2', args: ['template', 'spec'] },
   { name: name('signal-template'), args: ['template', 'signal'] },
   { name: name('policy'), args: ['policy', 'grant'] },

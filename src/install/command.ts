@@ -18,6 +18,7 @@ import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { resolveSession, sandboxNote } from '../cli/session.js'
 import { skillInvoker } from '../cli/skill.js'
+import { guideProblems } from '../guides/command.js'
 import { hostChoice, hostFor } from '../hosts/index.js'
 import { resolveBindings } from '../integrations/bindings.js'
 import { projectRunner } from '../integrations/project-runner.js'
@@ -553,6 +554,12 @@ export const doctorCommand: Command = {
         for (const problem of specAngles(checkout, store, io.env).problems)
           if (!problem.startsWith('The angle in '))
             findings.push({ name: 'plan-angles', ok: false, detail: problem })
+      } catch {
+        // Settings that cannot be read have their own error.
+      }
+      try {
+        for (const { file, problem } of guideProblems(checkout, store, io.env))
+          findings.push({ name: `guide ${file}`, ok: false, detail: `cannot be used: ${problem}` })
       } catch {
         // Settings that cannot be read have their own error.
       }

@@ -91,7 +91,7 @@ describe('wl plan start', () => {
       out.stdout
         .join('\n')
         .split('\n')
-        .slice(2, 2 + lines.length),
+        .slice(3, 3 + lines.length),
     ).toEqual(lines)
   })
 
@@ -108,6 +108,7 @@ describe('wl plan start', () => {
     expect(sh(repo, 'git', ['status', '--porcelain'])).toBe('')
     expect(out.stdout.join('\n').split('\n')).toEqual([
       'Spec: .wholeloop/work/collapse-spaces-in-titles/spec.md',
+      'Guide: .wholeloop/work/collapse-spaces-in-titles/guide.md (standard)',
       'Branch: feat/collapse-spaces-in-titles',
       'Checks: test (npm run test)',
       'Rules: AGENTS.md',

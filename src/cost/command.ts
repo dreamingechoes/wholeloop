@@ -13,6 +13,7 @@ import { detectSession, missingSessionAdapter } from '../cli/session.js'
 import type { stepCost } from '../contracts/forecast.js'
 import type { angleCost } from '../contracts/research.js'
 import type { Value } from '../contracts/schema.js'
+import { STANDARD } from '../guides/files.js'
 import type { AdapterContext, SessionEntry, TokenUsage } from '../install/adapter.js'
 import { type Move, movedLine } from '../run/escalation.js'
 import { count } from '../shared/count.js'
@@ -115,6 +116,8 @@ export interface StepCost {
   toolCalls: number | null
   tokens: TokenUsage | null
   models?: string[]
+  /** The guides that it read, in order (#583). */
+  guides?: string[]
   subagents?: Subagents
   reason: string | null
 }
@@ -394,6 +397,7 @@ export function formatCost(
       : []),
     ...angleCostLines(angles, duration),
     ...(models?.length ? [modelLine(models)] : []),
+    ...guideLines(costs),
     ...(movedUp ? [movedLine(movedUp)] : []),
     ...forecasts,
     ...(dropped ? [`Dropped: ${dropped.reason}`] : []),
@@ -406,6 +410,29 @@ export function formatCost(
     ...(costs.some((cost) => cost.reason) ? ['The Steps row leaves out what is unknown.'] : []),
     "Time is the client's working time, excluding pauses between the person's messages.",
   ].join('\n')
+}
+
+/** Only when somebody chose one, because every step reads the standard guide otherwise. */
+function guideLines(costs: readonly StepCost[]): string[] {
+  const read = costs.filter(({ guides }) => guides)
+  return read.some(({ guides }) => guides?.some((name) => name !== STANDARD))
+    ? [
+        `Guides: ${read.map((cost) => `${stepName(cost)} ${cost.guides?.join(', then ')}`).join('; ')}.`,
+      ]
+    : []
+}
+
+/** What each step read, which is recorded after its start and before the start of the next one. */
+function withGuides(costs: readonly StepCost[], steps: readonly Step[], run: RunState): StepCost[] {
+  const of: Partial<Record<Step['kind'], string>> = { revision: 'plan', 'follow-up': 'build' }
+  return costs.map((cost, index) => {
+    const { kind, first = '' } = steps[index] ?? {}
+    const end = steps[index + 1]?.first
+    const names = (run.guides ?? []).flatMap(({ at, step, name }) =>
+      kind && step === (of[kind] ?? kind) && at >= first && (!end || at < end) ? [name] : [],
+    )
+    return names.length ? { ...cost, guides: [...new Set(names)] } : cost
+  })
 }
 
 const stepName = ({ step, number }: StepCost) => (number === undefined ? step : `${step} ${number}`)
@@ -448,11 +475,12 @@ export function costReport(
   const angles = angleCosts(run.research?.angles)
   // Reading a session can take longer than everything else, and the parts of a span share theirs.
   const spans = new Map(steps.map(({ span }) => [span, locate(span, run.repo, context)]))
-  const { costs, between } = costSteps(
+  const { costs: measured, between } = costSteps(
     steps,
     steps.map(({ span }) => spans.get(span) as Located),
     others,
   )
+  const costs = withGuides(measured, steps, run)
   return {
     run: run.id,
     slug: run.slug,

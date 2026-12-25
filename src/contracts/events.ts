@@ -6,6 +6,7 @@ import { checkpoint, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
 import { cardMove, escalationKind, intakePause, leftItem, notificationState } from './factory.js'
 import { keptForecast, stepCost } from './forecast.js'
+import { givenGuide } from './guides.js'
 import {
   headlessInterruption,
   headlessMove,
@@ -139,6 +140,8 @@ export const eventSchema = union(
   event('discover.angle-read', angleRead),
   event('discover.angle-looked', angleLooked),
   event('discover.angle-turn', angleTurnEnded),
+  // Which guide a step read, and who read it (#583).
+  event('guide.given', givenGuide),
   // What a step was expected to cost, kept so that nobody can judge it with a later one (#512).
   event('step.forecast', { forecast: keptForecast }),
   event('discover.verifying', checkStarted),

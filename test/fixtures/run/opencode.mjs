@@ -113,6 +113,8 @@ async function wl(...args) {
   if (status !== 0) throw new Error(`wl ${args.join(' ')} exited ${status}: ${stderr}`)
   return stdout
 }
+// Read from where the prompt says, as a model does.
+const guide = /^Read the guide at (\S+): /m.exec(prompt ?? '')?.[1]
 appendFileSync(
   env.WL_TEST_RUN_LOG,
   `${JSON.stringify({
@@ -123,6 +125,7 @@ appendFileSync(
     config: env.OPENCODE_CONFIG_CONTENT,
     client: claude ? 'claude' : 'opencode',
     model: argv.includes('--model') ? argv[argv.indexOf('--model') + 1] : null,
+    ...(guide ? { guide: readFileSync(guide, 'utf8') } : {}),
   })}\n`,
 )
 const wave = env.WL_TEST_RUN_WAVE_STEP ?? 'plan'

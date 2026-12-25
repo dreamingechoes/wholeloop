@@ -12,6 +12,24 @@ function filesIn(dir) {
     )
 }
 
+/** The guides that come with wl: a folder for each one, with a file for each step (#583). */
+export function readGuides(root) {
+  const dir = join(root, 'guides')
+  return Object.fromEntries(
+    readdirSync(dir)
+      .sort()
+      .map((name) => [
+        name,
+        Object.fromEntries(
+          readdirSync(join(dir, name))
+            .filter((file) => file.endsWith('.md'))
+            .sort()
+            .map((file) => [file.slice(0, -3), readFileSync(join(dir, name, file), 'utf8')]),
+        ),
+      ]),
+  )
+}
+
 export function readSkills(root) {
   const dir = join(root, 'skills')
   return Object.fromEntries(
