@@ -45,6 +45,7 @@ import { choicesFor as gateChoices, stopText } from '../review/gate.js'
 import { heldGate } from '../review/held.js'
 import { standingNow } from '../review/round.js'
 import { patience, systemClock } from '../shared/clock.js'
+import { unreproducedText } from '../signals/proof.js'
 import { unownedLock } from '../state/factory.js'
 import { storeRoot } from '../state/location.js'
 import { checkedTree, isUncommittedBuild, projectRun, type RunState } from '../state/project.js'
@@ -216,6 +217,9 @@ export function endpoint(run: RunState): Policy['until'] | 'none' {
   return run.specHash ? 'planned' : 'none'
 }
 
+/** Each one is a new session, and the limits of the run count all of them. */
+const READ_CORRECTIONS = 3
+
 const endpoints = ['none', 'planned', 'built', 'draft', 'ready', 'integrated']
 function nextStep(
   context: RunContext,
@@ -230,6 +234,14 @@ function nextStep(
   const held = grant.until === 'planned' ? null : heldNow(context)
   const asked = pullRequestStop(run, readRun(store, run.id), grant, person)
   if (asked) return asked
+  // A person who says more about the failure starts the build again with their words.
+  if (run.unreproduced && !reply)
+    return needsPerson(
+      run.slug,
+      'build',
+      unreproducedText(run, run.unreproduced),
+      `Answer with what is missing: wl run ${run.slug} --reply "<answer>". Or end it with wl drop ${run.slug} "<why>".`,
+    )
   if (reviewing && run.specHash && grant.until !== 'planned') {
     const pending = pendingReview(run, run.history.length < grant.attempts)
     if (pending) return pending === 'review' ? 'review' : 'build'
@@ -654,6 +666,7 @@ async function control(
     let conversationStep: RunStep | undefined = last?.review ? 'review' : last?.step
     let correction: Correction | undefined
     let correctedStep: typeof conversationStep
+    let refusedReads = 0
     let approving = false
     let reply: Reply | undefined
     if (readyReply && run.committedTree) {
@@ -980,11 +993,16 @@ async function control(
         })
       }
       if (result.correction && !result.changedCheckout) {
-        if (correctedStep === next)
+        const again = correctedStep === next
+        const reads = result.correction === 'read' ? (again ? refusedReads : 0) + 1 : 0
+        // A new session often goes on where the last one lost its way, and nobody has to say so.
+        if (again && (!reads || reads > READ_CORRECTIONS))
           return halt(
             stop(
               'refused',
-              `The client refused a second command after one correction: ${result.denied}.`,
+              reads
+                ? `The client refused to read outside the checkout ${reads} times: ${result.denied}.`
+                : `The client refused a second command after one correction: ${result.denied}.`,
               `${result.correction === 'read' ? 'A step reads only its own checkout.' : 'Only plain wl commands run in this step.'} Resume to try again in a new session.`,
               step,
             ),
@@ -1001,6 +1019,7 @@ async function control(
           )
         correction = result.correction
         correctedStep = next
+        refusedReads = reads
         // A fresh session forgets the refusal, but an answer only means something, and only
         // counts as heard, in the session that asked for it.
         reply = answered

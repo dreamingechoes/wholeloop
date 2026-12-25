@@ -19,8 +19,9 @@ import { routineNamed } from '../maintenance/routines.js'
 import { isWorkType } from '../plan/naming.js'
 import { buildGate, reviewRounds, specGate } from '../run/clients.js'
 import { defaultBranch, validBranchName } from '../shared/git.js'
+import { signalUseLine, signalUseOf } from '../signals/grant.js'
 import { grantedSources } from '../signals/pass.js'
-import { signalPreference, sourcesOf } from '../signals/sources.js'
+import { signalPreference } from '../signals/sources.js'
 import { storeRoot } from '../state/location.js'
 import { checkedTree } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
@@ -41,7 +42,7 @@ import {
 import { specGrantProblem } from './proposal.js'
 
 const GRANT =
-  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--json]'
+  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--signals <source>=<n>,...] [--json]'
 const REVIEW = 'wl policy review <slug> [--finding "<open finding>"] [--json]'
 const OVERRIDE = 'wl policy override <slug> <point> --note "<why>" [--json]'
 const PRESETS = {
@@ -104,24 +105,28 @@ function paths(input: string[]) {
   })
 }
 
-/** The routines of a grant, each pinned to the command that the person can see now. */
-function routines(raw: string | undefined, root: string, store: string): Policy['maintain'] {
+/** Names with their number for seven days, as in dependencies=2,licenses=1. */
+function pairs(raw: string | undefined, what: 'routine' | 'source', example: string) {
   const granted = list(raw).map((part) => {
     const [name = '', limit = '', extra] = part.split('=')
     if (!name || extra !== undefined)
-      throw usageError('Give each routine its number for seven days, as in dependencies=2.', GRANT)
-    return {
-      routine: name,
-      limit: number(limit, `The number for ${name}`),
-      command: routineNamed({ root, store }, name).fingerprint,
-    }
+      throw usageError(`Give each ${what} its number for seven days, as in ${example}.`, GRANT)
+    return { name, limit: number(limit, `The number for ${name}`) }
   })
   if (raw !== undefined && !granted.length)
-    throw usageError('Name a routine and its number for seven days, as in dependencies=2.', GRANT)
-  if (new Set(granted.map(({ routine }) => routine)).size < granted.length)
-    throw usageError('Name each routine once.', GRANT)
+    throw usageError(`Name a ${what} and its number for seven days, as in ${example}.`, GRANT)
+  if (new Set(granted.map(({ name }) => name)).size < granted.length)
+    throw usageError(`Name each ${what} once.`, GRANT)
   return granted
 }
+
+/** The routines of a grant, each pinned to the command that the person can see now. */
+const routines = (raw: string | undefined, root: string, store: string): Policy['maintain'] =>
+  pairs(raw, 'routine', 'dependencies=2').map(({ name, limit }) => ({
+    routine: name,
+    limit,
+    command: routineNamed({ root, store }, name).fingerprint,
+  }))
 
 function show(
   io: Io,
@@ -135,6 +140,9 @@ function show(
   const usage = policy ? usageFor(policy, store, io.env).day : { runs: 0, tokens: 0, seconds: 0 }
   const reach = policy ? policyReach(policy, root, io.env) : undefined
   const rounds = reviewRounds(root, store)
+  const signals = (policy?.signals ?? []).map((entry) =>
+    signalUseOf({ root, store }, entry, io.clock?.now() ?? Date.now()),
+  )
   const maintenance = (policy?.maintain ?? []).map((entry) =>
     routineUse({ root, store }, entry, io.clock?.now() ?? Date.now()),
   )
@@ -144,6 +152,7 @@ function show(
       usage,
       ...(reach ? { reach } : {}),
       ...(maintenance.length ? { maintenance } : {}),
+      ...(signals.length ? { signals } : {}),
       ...(enough ? { enough } : {}),
     })
   else if (!policy) io.out('No policy for this repository. Grant one with wl policy grant.')
@@ -180,7 +189,14 @@ function show(
         `Tracker comments: ${policy.comment ? 'one per item' : 'off'}.`,
         ...moveLines(policy, root, store),
         ...maintenance.map(useLine),
-        ...signalLines(policy, root, store),
+        ...signals.map((use) =>
+          signalUseLine(use, signalPreference({ root, store }, 'signals-interval')),
+        ),
+        ...(signals.some(({ limit }) => limit)
+          ? [
+              'Their text comes from outside. Each correction ends in a draft, with a test that failed before it.',
+            ]
+          : []),
         ...(warning ? [warning] : []),
       ].join('\n'),
     )
@@ -264,15 +280,28 @@ function moveLines(policy: Policy, root: string, store: string): string[] {
   return [moveProblem(policy, root, store) ?? `Cards move to ${names.join(', ')}.`]
 }
 
-/** Reading a source runs its command, so a grant shows which ones the factory will run. */
-function signalLines({ signals }: Policy, root: string, store: string): string[] {
-  if (!signals?.length) return []
-  const now = sourcesOf({ root, store })
-  return signals.map(({ source, command }) =>
-    now.find(({ name }) => name === source)?.fingerprint === command
-      ? `Signals of ${source}: the factory reads them every ${signalPreference({ root, store }, 'signals-interval')} minutes and starts none.`
-      : `Signals of ${source}: its command or its rules changed after the grant, so the factory does not read them. Review them and grant a policy again.`,
-  )
+/** Reading a source runs its command, so all of them are pinned. Only the named ones start work. */
+function signalsFrom(
+  raw: string | undefined,
+  kinds: readonly string[],
+  root: string,
+  store: string,
+): NonNullable<Policy['signals']> {
+  const sources = grantedSources({ root, store })
+  const named = pairs(raw, 'source', 'app-errors=3')
+  if (named.length && !kinds.includes('fix'))
+    throw usageError('--signals needs fix among the kinds of work.', GRANT)
+  for (const { name } of named)
+    if (!sources.some(({ source }) => source === name))
+      throw new CliError(
+        `There is no source of signals named ${name} that the factory can read.`,
+        EXIT.refused,
+        `bind one with wl config bind signals.${name} command "<command>", or look at them with wl signals.`,
+      )
+  return sources.map((entry) => {
+    const limit = named.find(({ name }) => name === entry.source)?.limit
+    return limit ? { ...entry, limit } : entry
+  })
 }
 
 function criteriaLines(
@@ -339,6 +368,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
       comment: bool,
       move: bool,
       maintain: text,
+      signals: text,
       json: bool,
     },
     GRANT,
@@ -397,7 +427,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
   const expiry = number(values.expires ?? '7', 'expires', 30)
   const { fingerprint: queue } = taskBindings(root, store)
   const maintain = routines(values.maintain, root, store)
-  const signals = grantedSources({ root, store })
+  const signals = signalsFrom(values.signals, kinds, root, store)
   const allPaths = paths(list(values.paths, ['.']))
   if (!kinds.length || !allPaths.length)
     throw usageError('Name at least one work kind and one allowed path.', GRANT)

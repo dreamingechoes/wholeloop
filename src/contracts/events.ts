@@ -94,7 +94,7 @@ import {
   workType,
   worktreeSetup,
 } from './shared.js'
-import { signalOrigin } from './signals.js'
+import { signalOrigin, unreproduced } from './signals.js'
 
 export const eventSchemaName = 'wholeloop/event@2'
 
@@ -299,6 +299,8 @@ export const eventSchema = union(
     cost: optional(stepCost),
   }),
   event('build.noted', { note: string }),
+  // The failure of a signal could not be made to happen, so there is nothing to correct (#552).
+  event('build.unreproduced', { found: unreproduced }),
   // The build's reason for leaving the code as it is for a finding of the model's review, counted
   // from 1. When every finding has one and nothing changed, the same commit stands.
   // With `spec`, no code is right until the spec decides something else (#569).

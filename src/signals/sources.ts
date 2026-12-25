@@ -58,6 +58,8 @@ interface Rules {
   when?: string
   ignore?: string
   perDay: number
+  /** Chooses what goes before the queue, with queue-signals urgent. */
+  urgent?: Rule
   chosen?: Rule
   ignored?: Rule
   /** Why a rule that somebody wrote in the file cannot be used. */
@@ -79,7 +81,7 @@ const layersOf = ({ root, store }: Place): (Config | null)[] => [
 
 export function signalPreference(
   place: Place,
-  key: 'signals-action' | 'signals-details' | 'signals-interval',
+  key: 'signals-action' | 'signals-details' | 'signals-interval' | 'queue-signals',
 ) {
   return (
     layersOf(place)
@@ -97,11 +99,12 @@ function rulesOf(name: string, layers: readonly (Config | null)[]): Rules {
   const day = Number(given('per-day') ?? DEFAULT_PER_DAY)
   if (Number.isSafeInteger(day) && day > 0) rules.perDay = day
   else rules.problem = 'Its per-day is not a whole number, 1 or more.'
-  for (const field of ['when', 'ignore'] as const) {
+  for (const field of ['when', 'ignore', 'urgent'] as const) {
     const text = given(field)
     if (text === undefined || text === 'none') continue
     const read = typeof text === 'string' ? parseRule(text) : { problem: 'it is not a text' }
     if ('problem' in read) rules.problem = `Its rule ${field} cannot be used: ${read.problem}.`
+    else if (field === 'urgent') rules.urgent = read.rule
     else {
       rules[field] = String(text)
       rules[field === 'when' ? 'chosen' : 'ignored'] = read.rule
@@ -116,14 +119,14 @@ export function sourcesOf(place: Place): Source[] {
     if (!point.startsWith(PREFIX) || channel === 'none') return []
     const name = point.slice(PREFIX.length)
     const rules = rulesOf(name, layers)
-    const { when, ignore, perDay } = rules
+    const { when, ignore, urgent, perDay } = rules
     return {
       name,
       channel,
       command: source,
       rules,
       fingerprint: createHash('sha256')
-        .update(JSON.stringify([source, when ?? null, ignore ?? null, perDay]))
+        .update(JSON.stringify([source, when ?? null, ignore ?? null, urgent ?? null, perDay]))
         .digest('hex'),
     }
   })
@@ -159,6 +162,16 @@ export const recordedTasks = (place: Place) =>
     tasks.map((task) => ({ source, ...task })),
   )
 
+/** Take a task of the repository, after whoever has it now for a moment. */
+export async function takeInTurn({ root, store }: Place, task: string) {
+  let release = takeRepositoryTask(store, root, task)
+  for (let tries = 0; !release && tries < LOCK_TRIES; tries++) {
+    await new Promise((resolve) => setTimeout(resolve, LOCK_WAIT_MS))
+    release = takeRepositoryTask(store, root, task)
+  }
+  return release
+}
+
 /** One writer at a time, so a reading never loses what another command recorded meanwhile. */
 export async function changeRecord(
   place: Place,
@@ -166,11 +179,7 @@ export async function changeRecord(
   change: (record: SourceRecord) => SourceRecord | undefined,
 ): Promise<void> {
   const { root, store } = place
-  let release = takeRepositoryTask(store, root, 'signals')
-  for (let tries = 0; !release && tries < LOCK_TRIES; tries++) {
-    await new Promise((resolve) => setTimeout(resolve, LOCK_WAIT_MS))
-    release = takeRepositoryTask(store, root, 'signals')
-  }
+  const release = await takeInTurn(place, 'signals')
   if (!release)
     throw new CliError('Another wl command is changing the signals.', EXIT.refused, 'try again.')
   try {
@@ -226,6 +235,18 @@ export const readingOf = (place: Place, env: NodeJS.ProcessEnv): Reading => ({
   env,
   runs: listRuns(place.store, { repo: place.root }),
 })
+
+/** What a signal says, without its numbers and dates, which change although nothing new is known. */
+export const evidenceOf = ({ title, location, url, labels, details }: Reported) =>
+  createHash('sha256')
+    .update(
+      JSON.stringify(
+        [title, location, url, labels, details].map((text) =>
+          String(text ?? '').replace(/\d+/g, '#'),
+        ),
+      ),
+    )
+    .digest('hex')
 
 const taskUrls = (reading: Reading, record: SourceRecord, item: Reported) => [
   ownTask(reading.root, reading.env, item)?.url,
@@ -376,8 +397,11 @@ export function currentTask(record: SourceRecord, id: string) {
 
 function currentRun(reading: Reading, name: string, record: SourceRecord, item: Signal) {
   const returned = new Set(record.fixes.filter(({ returned }) => returned).map(({ run }) => run))
+  const evidence = evidenceOf(item)
   const runs = runsOf(reading, name, item.id, taskUrls(reading, record, item)).filter(
-    ({ id }) => !returned.has(id),
+    // What nobody could reproduce is worth another try once the signal says something else.
+    ({ id, unreproduced, signal }) =>
+      !returned.has(id) && !(unreproduced && signal?.evidence && signal.evidence !== evidence),
   )
   const over = ({ phase }: RunState) => phase === 'dropped' || phase === 'closed'
   return { run: runs.find((run) => !over(run)), over: runs.find(over) }
@@ -429,6 +453,8 @@ export function standingOf(
     ...(task?.state === 'sending' ? { uncertain: true as const } : {}),
     ...(run ? { slug: run.slug } : {}),
     ...(run?.pr ? { pullRequest: run.pr.url } : {}),
+    ...(run?.unreproduced ? { unreproduced: run.unreproduced } : {}),
+    ...(over && !run ? { ended: { slug: over.slug, reason: reasonOf(over) } } : {}),
     ...(back
       ? { returned: { slug: back.slug, at: back.at, ...(back.url ? { url: back.url } : {}) } }
       : {}),
@@ -464,6 +490,16 @@ export function sourceStanding(reading: Reading, source: Source, now: number): S
     dismissed: [],
   }
   if (!record) return report
+  // What stopped is news for a week. What goes on stays until somebody looks at it.
+  const fixes = record.fixes.filter(
+    ({ stopped }) => !stopped || now - Date.parse(stopped) < 7 * DAY,
+  )
+  if (fixes.length)
+    report.fixes = fixes.map(({ id, slug, at, url, seen, stopped, returned }) => ({
+      ...{ id, slug, at },
+      state: returned ? 'came back' : stopped ? 'stopped' : seen ? 'goes on' : 'watching',
+      ...(url ? { url } : {}),
+    }))
   const live = {
     ...record,
     dismissed: record.dismissed.filter(({ until }) => !until || Date.parse(until) > now),

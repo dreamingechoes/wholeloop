@@ -235,7 +235,7 @@ export function guardHeadless(command: string, args: string[], io: Io) {
     step === 'build' &&
     target === run.slug &&
     ((command === 'build' &&
-      (['finish', 'note', 'answer', 'commit', 'remove'].includes(sub ?? '') ||
+      (['finish', 'note', 'answer', 'commit', 'remove', 'unreproduced'].includes(sub ?? '') ||
         (sub === 'start' && options.every((option) => option === '--json')))) ||
       (command === 'check' && sub === '--for' && options.every((option) => option === '--json')))
   const pr = step === 'pull request' && command === 'pr' && sub === run.slug

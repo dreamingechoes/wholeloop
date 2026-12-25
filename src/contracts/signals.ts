@@ -19,6 +19,10 @@ const origin = {
   item: string,
   /** Its tracker item is a real one of the team, and not only the signal. */
   task: optional(literal(true)),
+  /** The policy that started it (#552). */
+  policy: optional(string),
+  /** Fingerprint of what the signal said, to know when it says something new. */
+  evidence: optional(string),
 }
 /** The signal that a run started from. */
 export const signalOrigin = object(origin)
@@ -87,7 +91,21 @@ export const signalSource = object({
 export const signalsState = object({ sources: record(signalSource) })
 
 /** The sources that a grant lets the factory read, each with the command and the rules it had. */
-export const signalGrant = object({ source: string, command: string })
+export const signalGrant = object({
+  source: string,
+  command: string,
+  /** How many corrections it may start in seven days. Without it, it only reads (#552). */
+  limit: optional(number),
+})
+export const signalUse = object({
+  source: string,
+  limit: number,
+  started: number,
+  waiting: number,
+  stopped: optional(string),
+})
+/** Why there is no correction: nobody could make the failure happen. */
+export const unreproduced = object({ tried: string, missing: string })
 
 export const signalStanding = object({
   ...fields,
@@ -97,6 +115,10 @@ export const signalStanding = object({
   pullRequest: optional(string),
   /** It came back after this change had corrected it. */
   returned: optional(object({ slug: string, at: string, url: optional(string) })),
+  /** Work on it that ended without a change. Only the person starts another. */
+  ended: optional(object({ slug: string, reason: string })),
+  /** Nobody could reproduce it in the work that has it. */
+  unreproduced: optional(unreproduced),
   /** Set while nobody knows whether its task was created. */
   uncertain: optional(literal(true)),
 })
@@ -112,6 +134,18 @@ export const sourceReport = object({
   /** Those that no rule chose. Without a rule for the source, all of them are here. */
   others: array(signalStanding),
   ignored: number,
+  /** What became of the released corrections. */
+  fixes: optional(
+    array(
+      object({
+        id: string,
+        slug: string,
+        at: string,
+        state: oneOf('watching', 'goes on', 'stopped', 'came back'),
+        url: optional(string),
+      }),
+    ),
+  ),
   dismissed: array(object({ id: string, title: string, reason: string, until: optional(string) })),
 })
 export const signalsReport = object({

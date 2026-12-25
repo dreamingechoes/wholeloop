@@ -139,6 +139,9 @@
                   },
                   "command": {
                     "type": "string"
+                  },
+                  "limit": {
+                    "type": "number"
                   }
                 },
                 "required": ["source", "command"],
@@ -314,6 +317,31 @@
           }
         },
         "required": ["routine", "limit", "started", "waiting"],
+        "additionalProperties": false
+      }
+    },
+    "signals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "started": {
+            "type": "number"
+          },
+          "waiting": {
+            "type": "number"
+          },
+          "stopped": {
+            "type": "string"
+          }
+        },
+        "required": ["source", "limit", "started", "waiting"],
         "additionalProperties": false
       }
     },

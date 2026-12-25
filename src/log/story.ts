@@ -245,6 +245,9 @@ const TELL: Tell = {
     matters: true,
   }),
   'build.noted': ({ note }) => ({ text: `Noted: ${note}` }),
+  'build.unreproduced': ({ found: { tried, missing } }) => ({
+    text: `Could not reproduce the failure. Tried: ${tried} Missing: ${missing}`,
+  }),
   'build.answered': ({ finding, reason, spec }) => ({
     text: `${spec ? 'The build needs another spec' : 'The build kept its code'} for finding ${finding}: ${reason}`,
     matters: true,

@@ -10,6 +10,7 @@ import type { Value } from '../contracts/schema.js'
 import type { appSensitivityResult, sensitivityResult } from '../contracts/shared.js'
 import { criterionLines, parseCriterion } from '../plan/criteria.js'
 import { parseSpec } from '../plan/spec.js'
+import { UNPROVEN } from '../signals/proof.js'
 import type { CriterionResult } from '../state/events.js'
 import { startApp } from './app.js'
 import type { RunContext } from './context.js'
@@ -276,9 +277,11 @@ export async function verifySensitivity(
   const appsByCriterion = checksByCriterion.map((checks) =>
     checks.flatMap((check) => (check.kind === 'app' ? [check.command] : [])),
   )
-  if (![...testsByCriterion, ...appsByCriterion].some((list) => list.length)) return { criteria }
+  if (![...testsByCriterion, ...appsByCriterion].some((list) => list.length))
+    return { criteria, ...(run.signal ? { problem: UNPROVEN } : {}) }
   const config = readConfig(work)
-  const mode = testSensitivity(config)
+  // Nobody saw the failure of a signal, so no setting lets its correction go without this proof.
+  const mode = run.signal ? 'required' : testSensitivity(config)
   const applicable = run.workType === 'fix' || run.workType === 'feat'
   const patterns = testPaths(config)
   const base = run.base
@@ -404,11 +407,15 @@ export async function verifySensitivity(
   }
   const tried = [...proofs.values(), ...appProofs.values()]
   // The missing proof belongs to the spec as a whole; a passing guard remains verified.
-  const problem =
-    mode === 'required' &&
-    applicable &&
-    tried.length > 0 &&
-    !tried.some(({ status }) => status === 'sensitive')
+  const problem = run.signal
+    ? // An app command can fail for many reasons, and only a test says which failure it saw.
+      [...proofs.values()].some(({ status }) => status === 'sensitive')
+      ? undefined
+      : UNPROVEN
+    : mode === 'required' &&
+        applicable &&
+        tried.length > 0 &&
+        !tried.some(({ status }) => status === 'sensitive')
       ? 'A fix or feature needs a criterion test or app command that fails without the change.'
       : undefined
   return { criteria: results, ...(problem ? { problem } : {}) }

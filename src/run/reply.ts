@@ -22,6 +22,9 @@ export const RESULT_DECISION = 'The result needs a person’s review or approval
 export const SPEC_CHANGE =
   'The review found something that the approved spec does not let the build correct.'
 
+/** The model recorded why it changed nothing, and its last words only say it again (#552). */
+export const UNREPRODUCED = 'could not be reproduced, so nothing was changed.'
+
 /** A stop where the client asked something, as opposed to one asking to approve checked work. */
 export const isQuestion = (stop: Pick<Stop, 'reason' | 'step' | 'message' | 'held' | 'criteria'>) =>
   stop.reason === 'person' &&
@@ -42,6 +45,7 @@ export const askedWords = (
   isQuestion(stop) &&
   !stop.proposal &&
   !stop.message.startsWith(SPEC_CHANGE) &&
+  !stop.message.includes(UNREPRODUCED) &&
   !(stop.step === 'build' && turn?.refused)
     ? turn?.message
     : undefined

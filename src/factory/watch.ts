@@ -16,6 +16,7 @@ import { interruptionLine, interruptionOf } from '../run/interruption.js'
 import { recoverRun } from '../run/recovery.js'
 import { nextUtcDay, systemClock } from '../shared/clock.js'
 import { ownProcess } from '../shared/processes.js'
+import { startsOwnWork } from '../signals/grant.js'
 import { signalsPass } from '../signals/pass.js'
 import {
   claimFactory,
@@ -29,7 +30,7 @@ import {
 import type { RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { appendWatchEvent, newRunId, readRun } from '../state/store.js'
-import { beforeRoutines, type Choice, chooseItems } from './choose.js'
+import { beforeOwnWork, type Choice, chooseItems } from './choose.js'
 import { dayResumes, letThrough, openRuns, pauseLine, standing } from './escalation.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
 import { moveCards } from './move.js'
@@ -46,10 +47,13 @@ import {
   cause as causeOf,
   type Factory,
   finishComment,
+  goesLast,
+  ownWork,
   proposalsFor,
   requireChosenClients,
   requireIntake,
   type Share,
+  signalsFor,
   spentSince,
   take,
 } from './work.js'
@@ -87,7 +91,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
   const every = interval * 60_000
   requireIntake(root, io, grant)
   requireChosenClients({ root, store, io, options, usage: WATCH }, grant)
-  // Undefined when the policy has routines alone.
+  // Undefined when the policy has routines or signals alone.
   const pinned = grantedBindings(grant, root, store).queue && grant.queue
 
   const started = iso(clock.now())
@@ -173,12 +177,12 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
     } catch (error) {
       return { reason: 'policy', message: causeOf(error) }
     }
-    if (!pinned && (current.queue || !current.maintain?.length))
+    if (!pinned && (current.queue || !startsOwnWork(current)))
       return {
         reason: 'policy',
         message: current.queue
           ? 'The new policy has a task queue. Start the factory again to take its items.'
-          : 'The new policy has no maintenance routine for the factory.',
+          : 'The new policy has no routine and no signals for the factory.',
       }
     try {
       if (pinned && taskBindings(root, store).fingerprint !== pinned)
@@ -240,13 +244,13 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
   ) => {
     const entry: Active = {
       slug: job.candidate
-        ? `${job.candidate.routine ?? 'item'} ${job.candidate.item.id}`
+        ? `${job.candidate.routine ?? job.candidate.signal?.source ?? 'item'} ${job.candidate.item.id}`
         : job.run.slug,
       since: Date.now(),
       reserved,
     }
     active.set(job.key, entry)
-    if (job.candidate && !job.candidate.routine) offered.add(job.candidate.item.id)
+    if (job.candidate && !ownWork(job.candidate)) offered.add(job.candidate.item.id)
     say(`${job.candidate ? 'Taking' : 'Resuming'} ${entry.slug}.`)
     const work = job.candidate
       ? take({ ...factory, options: chosen }, job.candidate, current, share, (slug) => {
@@ -280,7 +284,9 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       .filter(({ item: { id } }) => !offered.has(id) && !active.has(`item ${id}`))
       .map((candidate): Job => ({ key: `item ${candidate.item.id}`, candidate }))
     const others = jobs.filter(({ key }) => !key.startsWith('item '))
-    jobs = beforeRoutines(others, items, ({ key }) => key.startsWith('maintenance '))
+    jobs = beforeOwnWork(others, items, ({ candidate }) =>
+      Boolean(candidate && goesLast(candidate)),
+    )
   }
 
   const busySlugs = () => new Set([...active.values()].map(({ slug }) => slug))
@@ -399,6 +405,11 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       // What the person did since the last pass, such as a merge or a drop, is on the board too.
       await moveCards(factory)
       await signalsPass(factory, current, io.env, now, notes)
+      if (!waiting)
+        for (const candidate of signalsFor(factory, current, now)) {
+          const key = `signal ${candidate.signal?.source} ${candidate.item.id}`
+          if (!active.has(key)) jobs.push({ key, candidate })
+        }
       if (!waiting && binding && now >= silence.queue.until) {
         try {
           queue = await readQueue(root, io.env, binding.source, notes)
@@ -510,7 +521,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
     log({ type: 'factory.watch-started', interval, parallel, pid: process.pid })
     if (claim.replaced) say(`Replaced the stale watch started at ${claim.replaced}.`)
     say(
-      `Watching ${pinned ? 'the queue' : 'the maintenance routines'} every ${interval} minutes. End it with wl factory stop.`,
+      `Watching ${pinned ? 'the queue' : 'what the policy names'} every ${interval} minutes. End it with wl factory stop.`,
     )
     for (;;) {
       const ended = settled

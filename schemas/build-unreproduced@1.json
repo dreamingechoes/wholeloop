@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/build-unreproduced@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/build-unreproduced@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "tried": {
+      "type": "string"
+    },
+    "missing": {
+      "type": "string"
+    }
+  },
+  "required": ["schema", "run", "slug", "tried", "missing"],
+  "additionalProperties": false
+}

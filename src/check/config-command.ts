@@ -80,7 +80,7 @@ const SET_CLIENT = 'wl config set client.<id> <path> [--json]'
 const SET_ANGLE =
   'wl config set review.<angle>.<client|model|minimum> <value> [--user | --shared] [--json]'
 const SET_SIGNAL =
-  'wl config set signals.<source>.<when|ignore|per-day> <value> [--user | --shared] [--json]'
+  'wl config set signals.<source>.<when|ignore|urgent|per-day> <value> [--user | --shared] [--json]'
 const SHOW = 'wl config show [--all] [--json]'
 const COPY = 'wl config copy-checks [--for <slug>] [--json]'
 const BIND = `wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--fields '<json>'] [--change "<template>"] [--about "<what for>"] [--user | --shared] [--json]`

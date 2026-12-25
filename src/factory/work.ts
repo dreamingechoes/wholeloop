@@ -30,6 +30,9 @@ import { drive, endpoint, modelSteps } from '../run/command.js'
 import { escalationOn } from '../run/escalation.js'
 import { AnswerRefused, RunBusy } from '../run/reply.js'
 import { openPlanWorktree } from '../run/workspace.js'
+import { signalWork } from '../signals/grant.js'
+import { signalPreference, sourceNamed } from '../signals/sources.js'
+import { startSignal } from '../signals/start.js'
 import type { RunState } from '../state/project.js'
 import { findRun } from '../state/runs.js'
 import { appendEvent, readRun } from '../state/store.js'
@@ -43,7 +46,16 @@ export interface Candidate extends Partial<Omit<Chosen, 'item'>> {
   item: Task
   /** The routine that proposed it. Its text then stays a proposal until the run starts. */
   routine?: string
+  /** The source whose failure it corrects, and whether it goes before the queue. */
+  signal?: { source: string; first: boolean }
 }
+
+/** What the watch calls work that is no item of the queue. */
+export const ownWork = ({ routine, signal }: Candidate) =>
+  routine ? `Maintenance ${routine}` : signal ? `Signal of ${signal.source}` : undefined
+/** Whether it waits until the items of the queue have their place. */
+export const goesLast = ({ routine, signal }: Candidate) =>
+  Boolean(routine || (signal && !signal.first))
 export interface Share {
   tokens: number
   seconds: number
@@ -245,23 +257,31 @@ export async function advance(
 
 export async function take(
   factory: Factory,
-  { item, earlier, routine, why, type, merged, proposes }: Candidate,
+  candidate: Candidate,
   current: Policy,
   share: Share,
   started?: (slug: string) => void,
 ) {
   const { root, store, io, usage, notes } = factory
+  const { item, earlier, routine, signal, why, type, merged, proposes } = candidate
   let slug: string | undefined
   try {
     requireNewClients(factory, current)
     const quiet = { ...io, out() {}, err() {} }
-    if (routine) {
-      slug = await startProposal(factory, { routine, id: item.id }, quiet, {
-        policy: current,
-        now: io.clock?.now(),
-      })
+    if (routine || signal) {
+      const now = io.clock?.now()
+      slug = signal
+        ? await startSignal(factory, sourceNamed(factory, signal.source), item.id, quiet, {
+            policy: current,
+            now: now ?? Date.now(),
+          })
+        : await startProposal(factory, { routine: routine ?? '', id: item.id }, quiet, {
+            policy: current,
+            now,
+          })
       openPlanWorktree(loadRun(io, slug, usage))
       started?.(slug)
+      await moveCards(factory, slug)
       return await advance(factory, slug, { share })
     }
     const work = workFrom(item, current, root, store, Boolean(earlier), type)
@@ -291,14 +311,13 @@ export async function take(
     await moveCards(factory, slug)
     await advance(factory, slug, { share })
   } catch (error) {
+    const own = ownWork(candidate)
     const id = routine ? trackerId(routine, item.id) : item.id
-    if (slug && findRun(store, root, slug)?.tracker?.id === id) {
+    const run = slug ? findRun(store, root, slug) : null
+    if (slug && (run?.tracker?.id === id || (signal && run?.signal?.item === id))) {
       trackStop(factory, slug, error)
       await moveCards(factory, slug)
-    } else
-      notes.push(
-        `${routine ? `Maintenance ${routine}: ${item.id}` : `Item ${id}`}: ${cause(error)}`,
-      )
+    } else notes.push(`${own ? `${own}: ${item.id}` : `Item ${id}`}: ${cause(error)}`)
   }
 }
 
@@ -312,6 +331,20 @@ export const proposalsFor = async (
     routine,
     item: { id: item.id, title: item.title, body: item.body, url: item.url ?? '' },
   }))
+
+/** The corrections that the grant lets the factory start, in the place that the person gave them. */
+export function signalsFor(
+  { root, store, io }: Pick<Factory, 'root' | 'store' | 'io'>,
+  grant: Policy,
+  now: number,
+): Candidate[] {
+  const place = { root, store }
+  const order = signalPreference(place, 'queue-signals')
+  return signalWork(place, grant, io.env, now).map(({ source, id, title, urgent }) => ({
+    signal: { source, first: order === 'before' || (order === 'urgent' && urgent) },
+    item: { id, title, body: '', url: '' },
+  }))
+}
 
 /** Reviewed work an integration policy can carry on without another word from the person. */
 export const awaitsIntegration = (run: RunState, grant: Policy) =>

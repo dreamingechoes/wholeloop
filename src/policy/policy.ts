@@ -89,9 +89,12 @@ export function activePolicy(store: string, root: string, now = Date.now()): Pol
   return policy
 }
 
-/** Maintenance ends at a draft, however far the policy reaches for the work of the queue. */
-export const policyForRun = (policy: Policy, run: Pick<RunState, 'maintenance'>): Policy =>
-  run.maintenance && (policy.until === 'ready' || policy.until === 'integrated')
+/** What no person wrote ends at a draft, however far the policy reaches for the work of the queue. */
+export const policyForRun = (
+  policy: Policy,
+  run: Pick<RunState, 'maintenance' | 'signal'>,
+): Policy =>
+  (run.maintenance || run.signal) && (policy.until === 'ready' || policy.until === 'integrated')
     ? {
         ...policy,
         until: 'draft',

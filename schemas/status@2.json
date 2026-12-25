@@ -466,6 +466,9 @@
                       },
                       "command": {
                         "type": "string"
+                      },
+                      "limit": {
+                        "type": "number"
                       }
                     },
                     "required": ["source", "command"],
@@ -4714,11 +4717,30 @@
               "task": {
                 "const": true
               },
+              "policy": {
+                "type": "string"
+              },
+              "evidence": {
+                "type": "string"
+              },
               "at": {
                 "type": "string"
               }
             },
             "required": ["source", "item", "at"],
+            "additionalProperties": false
+          },
+          "unreproduced": {
+            "type": "object",
+            "properties": {
+              "tried": {
+                "type": "string"
+              },
+              "missing": {
+                "type": "string"
+              }
+            },
+            "required": ["tried", "missing"],
             "additionalProperties": false
           },
           "trackerComment": {
