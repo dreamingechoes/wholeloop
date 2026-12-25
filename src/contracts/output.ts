@@ -57,6 +57,7 @@ import {
   angleFound,
   angleRead,
   briefCheck,
+  briefCount,
   briefResults,
   checkCost,
   checkResultFields,
@@ -553,6 +554,7 @@ export const outputSchemas = {
     results: optional(briefResults),
     sources: optional(researchSources),
     without: optional(array(doneWithout)),
+    found: optional(briefCount),
     next: string,
   }),
   'wholeloop/discover-result@1': object({
@@ -678,6 +680,7 @@ export const outputSchemas = {
     findings: array(finding),
     invalidEvents: optional(array(invalidEvent)),
   }),
+  'wholeloop/done@1': object({ ...run, result: string, note: optional(string), next: string }),
   'wholeloop/drop@1': object({
     host: optional(oneOf('github', 'gitlab')),
     ...run,
@@ -1235,6 +1238,7 @@ export const outputSchemas = {
             checkCosts: optional(array(checkCost)),
             angles: optional(array(researchAngle)),
             without: optional(array(doneWithout)),
+            found: optional(briefCount),
           }),
         ),
         planBudget: optional(
@@ -1298,6 +1302,8 @@ export const outputSchemas = {
         maintenance: optional(maintenanceRun),
         signal: optional(signalRun),
         unreproduced: optional(unreproduced),
+        /** The person ended it with its decision or its spec, for others to go on. */
+        ended: optional(object({ at: string, note: optional(string) })),
         unable: optional(array(object({ name: string, reason: string }))),
         trackerComment: optional(oneOf('attempted', 'sent', 'unconfirmed')),
         card: optional(cardMove),
@@ -1364,7 +1370,13 @@ export const outputSchemas = {
     ),
     invalidEvents: optional(array(invalidEvent)),
   }),
-  'wholeloop/open@1': object({ ...run, folder: nullable(string), checkout: nullable(string) }),
+  'wholeloop/open@1': object({
+    ...run,
+    folder: nullable(string),
+    checkout: nullable(string),
+    /** The new file of the repository that holds the document. */
+    written: optional(string),
+  }),
   'wholeloop/repo-moved@1': object({
     from: string,
     to: string,

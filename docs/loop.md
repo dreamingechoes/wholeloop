@@ -367,15 +367,14 @@ client keeps no readable records it says so, and the research keeps to three rou
 source, and records what it spent. It also refuses a source written as `path:line` or `path:from-to`
 when that file or line is not in the repository. Sources in prose are accepted as they are.
 
-A brief informs a decision and takes none: you decide whether
-a frame, a plan or nothing follows. With `chain` on, once you choose, the agent goes on with that
+A brief informs a decision and takes none. It is also an end: nothing waits for you afterwards, and
+a frame or a plan can start from it on the same day or months later. With `chain` on, once you choose one, the agent goes on with that
 step in the same turn. `wl frame start <slug> --from <brief> "<problem>"` prints the
 brief's question, answer, findings with their sources, and unknowns, as candidate evidence;
 `wl plan start <slug> --from <brief> "<idea>"`, for a change or with `--type initiative`, prints
-them as context, and an initiative's PRD starts its Problem from the answer. When nothing follows,
-`wl drop <slug> "<why>"` closes the brief. `wl status` shows a question as `researching` or
-`briefed` with what it spent and `framed as` or `planned as` what started from it, `wl next`
-points to research in progress and to a finished brief until something starts from it, and
+them as context, and an initiative's PRD starts its Problem from the answer. `wl status` shows a
+question as `researching` or `answered`, with how much it found, what it spent, and `framed as` or
+`planned as` what started from it. `wl next` points only to research in progress, and
 `wl cost` reports research as a step of its own. `/wl-discover` follows [the guide of its model](#choose-the-guide-that-each-model-reads).
 
 ### Choose where a research looks
@@ -580,6 +579,29 @@ What would settle it: read unsubscriptions, or wait for D+30 on 2027-02-09.
 
 `wl config set decision-against on --user` makes the skills ask for it once before each of these decisions. `against-client`
 and `against-model` choose who writes it. Unset uses `review-client` and `review-model`.
+
+## Stopping after any step
+
+You can use one step and nothing else. A finished brief ends by itself, and so does a problem that
+you put on hold or drop. A problem that you decided to solve, or an approved spec, waits for its next
+step until you say that it ends there:
+
+```sh
+wl done export-orders --note "the platform team builds it"
+```
+
+It stays in the record as `done`, with its document, and `wl next` skips it. Planning from it or
+building it opens it again. `wl done` refuses work that has a build, and names the step that is due.
+
+Take the document wherever you need it, without the notes that `wl` keeps at its top:
+
+```sh
+wl open slow-search --print
+wl open slow-search --to docs/research/slow-search.md
+```
+
+`--print` writes the brief, problem, spec or PRD and nothing else, so another tool can read it.
+`--to` writes a new file in the repository. It never writes over one that exists.
 
 ## Dropping work
 

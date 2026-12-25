@@ -82,11 +82,7 @@ function spentIn(run: Pick<RunState, 'headless'>): Attention['spent'] {
 
 const NAMES = { limit: 'a limit', timeout: 'its time limit', client: 'an error of its client' }
 
-function standingOf(
-  run: Shown,
-  events: RunEvent[],
-  runs: readonly Shown[],
-): Omit<Attention, 'spent'> {
+function standingOf(run: Shown, events: RunEvent[]): Omit<Attention, 'spent'> {
   const other = { group: 'other', since: run.updatedAt } as const
   if (run.decisionDue) return { ...other, group: 'waiting' }
   if (run.replaced || OVER.includes(run.phase)) return other
@@ -162,9 +158,6 @@ function standingOf(
     }
   }
   if (run.phase === 'blocked') return { ...other, group: 'stopped' }
-  // A brief waits for the person to choose what follows it.
-  if (run.phase === 'briefed' && !runs.some(({ from }) => from?.run === run.id))
-    return { ...other, group: 'waiting' }
   const seen = run.phase === 'in review' && forCurrentHead(run as RunState)
   // Nobody can review what its own checks have not finished with.
   if (seen && ['failed', 'pending'].includes(countedCi(seen.checks))) return other
@@ -173,9 +166,9 @@ function standingOf(
   return other
 }
 
-export function attentionOf(run: Shown, events: RunEvent[], runs: readonly Shown[]): Attention {
+export function attentionOf(run: Shown, events: RunEvent[]): Attention {
   const spent = spentIn(run)
-  return { ...standingOf(run, events, runs), ...(spent ? { spent } : {}) }
+  return { ...standingOf(run, events), ...(spent ? { spent } : {}) }
 }
 
 const spentText = ({ turns, seconds, tokens }: NonNullable<Attention['spent']>) =>

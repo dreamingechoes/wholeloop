@@ -137,6 +137,7 @@ function forSession(
 
 function unfinished(run: RunState, invoke: SkillInvoker, change: string): NextAction | null {
   const slug = run.slug
+  if (run.ended) return null
   switch (run.phase) {
     // Research ends when its brief is written and checked; the budget says when to stop (#254).
     case 'researching':
@@ -145,15 +146,6 @@ function unfinished(run: RunState, invoke: SkillInvoker, change: string): NextAc
         slug,
         text: `${slug} is being researched: write up its brief and finish it.`,
         command: `wl discover finish ${slug}`,
-        ready: false,
-      }
-    // A finished brief waits for the person to choose what follows: a frame, a plan or a drop (#256).
-    case 'briefed':
-      return {
-        kind: 'discover',
-        slug,
-        text: `${slug} is briefed: the person decides whether a frame, a plan or nothing follows; wl drop ${slug} "<why>" closes it.`,
-        ...invoke('wl-frame', `--from ${slug} <problem>`),
         ready: false,
       }
     // A frame waits for the person's decision; one decided go waits for its plan (#242). A problem
@@ -251,11 +243,10 @@ export function nextAction(
     const known = latest.get(run.slug)
     if (!known || known.updatedAt < run.updatedAt) latest.set(run.slug, run)
   }
-  // A problem decided go leaves the list once a plan starts from it (#244), and a brief once a
-  // frame or a plan does (#256).
+  // A problem decided go leaves the list once a plan starts from it (#244).
   const planned = new Set(runs.flatMap((run) => (run.from ? [run.from.run] : [])))
   const sorted = [...latest.values()]
-    .filter((run) => !((run.kind === 'problem' || run.kind === 'question') && planned.has(run.id)))
+    .filter((run) => !(run.kind === 'problem' && planned.has(run.id)))
     .sort(oldest)
   const levels: { label: string; actions: NextAction[] }[] = [
     {
@@ -402,7 +393,13 @@ export function nextAction(
       label: 'slices ready',
       actions: sorted.flatMap((run) => {
         // The initiative lists the slices of all its scopes, in the order of the PRD.
-        if (run.kind !== 'initiative' || run.scopeOf || run.phase === 'dropped' || !run.slices)
+        if (
+          run.kind !== 'initiative' ||
+          run.scopeOf ||
+          run.phase === 'dropped' ||
+          run.ended ||
+          !run.slices
+        )
           return []
         const slices = sliceRuns(run, runs)
         // A slice is ready once every slice it needs is merged (#159): by default the one before it.

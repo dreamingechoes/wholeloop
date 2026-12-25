@@ -315,6 +315,19 @@
             "required": ["source", "note"],
             "additionalProperties": false
           }
+        },
+        "found": {
+          "type": "object",
+          "properties": {
+            "findings": {
+              "type": "number"
+            },
+            "unknowns": {
+              "type": "number"
+            }
+          },
+          "required": ["findings", "unknowns"],
+          "additionalProperties": false
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "spent", "budget"],
@@ -6359,6 +6372,44 @@
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "reason"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "run.done"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type"],
       "additionalProperties": false
     },
     {

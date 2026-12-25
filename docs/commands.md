@@ -69,10 +69,12 @@ wl log [<slug>] [--since <date>] [--json]
 
 ### wl open
 
-Show or open the folder and the build checkout of a piece of work
+Show where a piece of work is, open it, or take its document out
 
 ```text
 wl open <slug> [--editor] [--json]
+wl open <slug> --print
+wl open <slug> --to <file> [--json]
 ```
 
 ### wl cost
@@ -183,6 +185,14 @@ Open or update a pull request, mark it ready, or read its feedback
 ```text
 wl pr <slug> [--ready [--by policy] | --update [--section "<name>" --note "<text>"]] [--no-wait] [--json]
 wl pr <slug> --status [--json]
+```
+
+### wl done
+
+End work with its decision or its approved spec
+
+```text
+wl done <slug> [--note "<why>"] [--json]
 ```
 
 ### wl drop

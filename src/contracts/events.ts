@@ -38,6 +38,7 @@ import {
   angleRead,
   angleReading,
   angleTurnEnded,
+  briefCount,
   briefResults,
   checkEnded,
   checkResultFields,
@@ -131,6 +132,8 @@ export const eventSchema = union(
     /** What the second look said about the findings, for a research from several angles (#526). */
     looked: optional(object({ by: string, results: briefResults })),
     without: optional(array(doneWithout)),
+    /** How much it found and left open, for a list that shows no text of it. */
+    found: optional(briefCount),
   }),
   event('discover.angle', angleProposed),
   event('discover.angle-reading', angleReading),
@@ -407,6 +410,8 @@ export const eventSchema = union(
   }),
   event('pr.closed', { url: string, number: number }),
   event('run.dropped', { reason: string }),
+  // The person ends the work with what it has, for others to go on (#590).
+  event('run.done', { note: optional(string) }),
   // A squash merge may have a different commit from the head the reviewer saw (#207).
   event('pr.merged', {
     url: string,

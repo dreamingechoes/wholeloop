@@ -147,6 +147,7 @@ export const angleCost = object({
 })
 /** A source that the research had to ask, and that the person did without. */
 export const doneWithout = object({ source: string, note: string })
+export const briefCount = object({ findings: number, unknowns: number })
 
 export const angleProposed = {
   angle: string,

@@ -1,31 +1,60 @@
 // The person's folder has a long path that nobody should have to type (#463): this prints where a
-// piece of work is, or opens it in the editor the person already uses.
+// piece of work is, opens it in the editor the person already uses, or hands over its document.
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import { relative } from 'node:path'
 import { loadRun } from '../build/context.js'
+import { requireCheckout } from '../check/command.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
-import { CliError, EXIT } from '../cli/errors.js'
+import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { workFolder } from '../plan/workspace.js'
+import { documentOf, writeDocument } from './document.js'
 
 const USAGE = 'wl open <slug> [--editor] [--json]'
+const PRINT_USAGE = 'wl open <slug> --print'
+const TO_USAGE = 'wl open <slug> --to <file> [--json]'
 
 export const openCommand: Command = {
-  summary: 'Show or open the folder and the build checkout of a piece of work',
-  usage: [USAGE],
+  summary: 'Show where a piece of work is, open it, or take its document out',
+  usage: [USAGE, PRINT_USAGE, TO_USAGE],
   async run(args, io) {
     const { values, positionals } = parse(
       args,
-      { editor: { type: 'boolean' }, json: { type: 'boolean' } },
-      USAGE,
+      {
+        editor: { type: 'boolean' },
+        print: { type: 'boolean' },
+        to: { type: 'string' },
+        json: { type: 'boolean' },
+      },
+      [USAGE, PRINT_USAGE, TO_USAGE].join(' | '),
       true,
     )
-    const { root, run, work } = loadRun(io, positionals[0], USAGE, {
+    if (values.print && (values.editor || values.json || values.to !== undefined))
+      throw usageError('--print writes the document and nothing else.', PRINT_USAGE)
+    if (values.to !== undefined && (values.editor || !values.to.trim()))
+      throw usageError('Name one new file after --to.', TO_USAGE)
+    const { root, store, run, work } = loadRun(io, positionals[0], USAGE, {
       allowDropped: true,
       allowProblem: true,
       allowQuestion: true,
     })
+    if (values.print) {
+      io.out(documentOf(store, root, run).trimEnd())
+      return EXIT.ok
+    }
+    if (values.to !== undefined) {
+      const text = documentOf(store, root, run)
+      const checkout = requireCheckout(io.cwd)
+      const file = writeDocument(checkout, io.cwd, values.to, text)
+      if (values.json)
+        printJson(io, 'wholeloop/open@1', {
+          ...{ run: run.id, slug: run.slug, folder: null, checkout: null, written: file },
+        })
+      else io.out(`Wrote ${relative(io.cwd, file)}. It is yours to review and commit.`)
+      return EXIT.ok
+    }
     // A scope has no folder of its own: its initiative's document describes it.
     const folder = workFolder(root, run.scopeOf?.slug ?? run.slug)
     const checkout = work === root ? null : work

@@ -20,7 +20,7 @@ import { type Entry, tell } from './story.js'
 
 const USAGE = 'wl log [<slug>] [--since <date>] [--json]'
 const DAY = 86_400_000
-const ENDS = ['pr.merged', 'pr.closed', 'run.dropped']
+const ENDS = ['pr.merged', 'pr.closed', 'run.dropped', 'run.done']
 
 const two = (value: number) => String(value).padStart(2, '0')
 // The person reads these next to their own clock. The JSON output keeps the recorded UTC times.

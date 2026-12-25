@@ -7,6 +7,7 @@ import { cleanCommand } from '../clean/command.js'
 import { confirmCommand } from '../confirm/command.js'
 import { costCommand } from '../cost/command.js'
 import { discoverCommand } from '../discover/command.js'
+import { doneCommand } from '../done/command.js'
 import { dropCommand } from '../drop/command.js'
 import { answerCommand } from '../factory/answer.js'
 import { factoryCommand } from '../factory/command.js'
@@ -59,6 +60,7 @@ export const MOMENTS: readonly { title: string; commands: readonly string[] }[] 
       'review',
       'prepare',
       'pr',
+      'done',
       'drop',
     ],
   },
@@ -75,7 +77,18 @@ export const MOMENTS: readonly { title: string; commands: readonly string[] }[] 
  * that no branch, pull request or folder is left without its record.
  */
 export const RECORDING: ReadonlySet<string> = new Set([
-  ...['answer', 'build', 'clean', 'confirm', 'discover', 'drop', 'factory', 'frame', 'learn'],
+  ...[
+    'answer',
+    'build',
+    'clean',
+    'confirm',
+    'discover',
+    'done',
+    'drop',
+    'factory',
+    'frame',
+    'learn',
+  ],
   ...['maintain', 'plan', 'policy', 'pr', 'prepare', 'release', 'review', 'rollout', 'run'],
   'signals',
 ])
@@ -90,6 +103,7 @@ export const COMMANDS: Record<string, Command> = {
   cost: costCommand,
   discover: discoverCommand,
   doctor: doctorCommand,
+  done: doneCommand,
   drop: dropCommand,
   factory: factoryCommand,
   frame: frameCommand,

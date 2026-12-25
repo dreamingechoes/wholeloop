@@ -31,7 +31,7 @@ export const here: Command = {
       successIn(store),
     ).map((run) => withInterruption(store, run))
     const theirs = among
-      .filter((run) => attentionOf(run, events.get(run.id) ?? [], among).group !== 'other')
+      .filter((run) => attentionOf(run, events.get(run.id) ?? []).group !== 'other')
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     if (theirs.length)
       io.out(

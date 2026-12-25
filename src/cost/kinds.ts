@@ -111,6 +111,7 @@ export const STEP: { [T in Type]: StepKind | 'around' | 'reading' | 'apart' } = 
   'learn.flag-removal': 'learn',
   'learn.slice-completed': 'learn',
   'run.dropped': 'drop',
+  'run.done': 'drop',
   'headless.client': 'apart',
   'headless.conversation': 'apart',
   'headless.interrupted': 'apart',

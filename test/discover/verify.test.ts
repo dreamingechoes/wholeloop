@@ -143,7 +143,7 @@ describe('wl discover verify', () => {
       'unchecked',
       'unchecked',
     ])
-    expect(report.next).toContain('They decide what follows')
+    expect(report.next).toContain('Nothing else is needed.')
   })
 
   it('says when the checkout changed, and when one model did both', async () => {

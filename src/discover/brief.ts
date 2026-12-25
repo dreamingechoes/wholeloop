@@ -42,6 +42,20 @@ export function briefParts(text: string): BriefParts {
   }
 }
 
+/** How much a brief found and left open. "None known." leaves nothing, and prose is one thing. */
+export function briefCounts(text: string): { findings: number; unknowns: number } {
+  const { sections } = parseBrief(text)
+  const open = (sections.get('Unknowns') ?? '').trim()
+  return {
+    findings: findingItems(sections.get('Findings') ?? '').length,
+    unknowns: /^(?:[-*]\s+)?none\b/i.test(open) ? 0 : findingItems(open).length || 1,
+  }
+}
+
+const counted = (number: number, one: string) => `${number} ${number === 1 ? one : `${one}s`}`
+export const countsText = ({ findings, unknowns }: { findings: number; unknowns: number }) =>
+  `${counted(findings, 'finding')}, ${counted(unknowns, 'unknown')}`
+
 /** What keeps a brief from being finished, one line each; empty when it can be. */
 export function briefProblems(brief: Brief): string[] {
   const problems: string[] = []

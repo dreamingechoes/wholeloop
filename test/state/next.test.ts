@@ -160,6 +160,8 @@ describe('wl next', () => {
       [[state('trim-names', 'framing')], false],
       [[state('trim-names', 'on hold')], false],
       [[state('trim-names', 'briefed')], false],
+      [[state('trim-names', 'go', { ended: { at: '2026-12-01T10:00:00.000Z' } })], false],
+      [[state('trim-names', 'approved', { ended: { at: '2026-12-01T10:00:00.000Z' } })], false],
       [[state('trim-names', 'blocked')], false],
       [[state('trim-names', 'in review', { pr: PR })], false],
       [[state('reading-time', 'released', { merge: MERGE })], false],

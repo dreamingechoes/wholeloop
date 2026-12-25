@@ -56,7 +56,7 @@ export function loadRun(
       `${run.slug} is a researched question, not a change.`,
       EXIT.refused,
       run.phase === 'briefed'
-        ? `frame or plan from it with --from ${run.slug}, or drop it with wl drop ${run.slug} "<why>".`
+        ? `frame or plan from it with --from ${run.slug}. wl open ${run.slug} --print shows its brief.`
         : `finish its brief with wl discover finish ${run.slug}.`,
     )
   if (!allowDropped) requireActiveRun(run)

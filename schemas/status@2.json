@@ -3869,6 +3869,19 @@
                   "required": ["source", "note"],
                   "additionalProperties": false
                 }
+              },
+              "found": {
+                "type": "object",
+                "properties": {
+                  "findings": {
+                    "type": "number"
+                  },
+                  "unknowns": {
+                    "type": "number"
+                  }
+                },
+                "required": ["findings", "unknowns"],
+                "additionalProperties": false
               }
             },
             "required": ["question", "budget", "spent"],
@@ -4760,6 +4773,19 @@
               }
             },
             "required": ["tried", "missing"],
+            "additionalProperties": false
+          },
+          "ended": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": ["at"],
             "additionalProperties": false
           },
           "unable": {

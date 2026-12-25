@@ -88,9 +88,8 @@ export function reviewNotices(
   merges: readonly AwaitedMerge[],
 ): Notice[] {
   if (!chosenNotices({ root, store }).has('review')) return []
-  const runs = listRuns(store, { repo: root })
   const waiting = openRuns(store, root).flatMap((run) =>
-    run.pr && attentionOf(run, readRun(store, run.id), runs).group === 'review' ? [run.pr.url] : [],
+    run.pr && attentionOf(run, readRun(store, run.id)).group === 'review' ? [run.pr.url] : [],
   )
   return [...new Set([...waiting, ...merges.map(({ url }) => url)])].map((url) => {
     const frees = merges.find((merge) => merge.url === url)?.frees ?? []

@@ -31,6 +31,9 @@
           "type": "null"
         }
       ]
+    },
+    "written": {
+      "type": "string"
     }
   },
   "required": ["schema", "run", "slug", "folder", "checkout"],
