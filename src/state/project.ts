@@ -14,7 +14,7 @@ import type {
 } from '../contracts/policy.js'
 import type { knownError, repairOrigin } from '../contracts/product-errors.js'
 import type { publication } from '../contracts/publication.js'
-import type { checkCost, doneWithout, researchPlace } from '../contracts/research.js'
+import type { briefCount, checkCost, doneWithout, researchPlace } from '../contracts/research.js'
 import type {
   hostComment,
   hostFeedback,
@@ -147,7 +147,11 @@ export interface RunState {
     angles?: ResearchAngle[]
     /** What the person decided to do without. */
     without?: Value<typeof doneWithout>[]
+    /** Absent for a brief finished before it was counted. */
+    found?: Value<typeof briefCount>
   }
+  /** The person ended it with what it has. Going on with it opens it again (#590). */
+  ended?: { at: string; note?: string }
   /** A plan's budget and what it last measured as spent (#266). */
   /**
    * explored: the spend at the last check before the spec or initiative existed; writing: the
@@ -631,6 +635,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           else if (state.research?.check && answer !== undefined && findings)
             state.research.check = carried(state.research.check, { answer, findings })
           if (state.research && event.without) state.research.without = event.without
+          if (state.research && event.found) state.research.found = event.found
         }
         break
       case 'plan.checked':
@@ -666,7 +671,11 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       case 'decision.case-ended':
         state.cases = withCase(state.cases, event)
         break
+      case 'run.done':
+        state.ended = { at: event.at, ...(event.note ? { note: event.note } : {}) }
+        break
       case 'frame.decided':
+        delete state.ended
         heardFrom(state, event.heard)
         state.frame = { decision: event.decision, note: event.note, ...seenCase(event) }
         if (state.cases) state.cases = afterDecision(state.cases)
@@ -674,6 +683,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.phase = event.decision === 'go' ? 'go' : 'on hold'
         break
       case 'plan.approved':
+        delete state.ended
         // A new spec needs fresh proof, but the same build keeps its attempts. Keep a failure
         // so reaching the limit still blocks the run (#174).
         if (isUncommittedBuild(state)) {
@@ -729,6 +739,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         if (state.phase === 'planning') state.phase = 'approved'
         break
       case 'build.preparing':
+        delete state.ended
         state.preparing = {
           branch: event.branch,
           worktree: event.worktree,
@@ -744,6 +755,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         heardFrom(state, event.heard)
         break
       case 'build.started':
+        delete state.ended
         delete state.planningWorktree
         delete state.preparing
         state.buildStartedAt = event.at

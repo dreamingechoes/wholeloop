@@ -150,6 +150,7 @@ const DURING_ROLLOUT: { [T in RunEvent['type']]: StepKind | null } = {
   'release.launch': 'release',
   'rollout.updated': 'rollout',
   'run.dropped': 'drop',
+  'run.done': 'drop',
   'scope.approved': 'rollout',
   'scope.started': 'rollout',
   'success.before-change': 'rollout',

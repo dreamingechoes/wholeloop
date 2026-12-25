@@ -74,7 +74,7 @@ When `wl` refuses, show its message and `Next:` line and follow it or ask. Never
 
 6. When they approve, or at once with `Approvals: none`, run `wl plan approve <slug>`. If it lists
    problems, fix them, run `wl plan check <slug>` again and get approval on the changed file. In a headless turn stop at the plan. Otherwise follow `Next:` when it says `now` or `in this turn`, or with `Approvals: none`.
-   Otherwise tell the person the next step it printed.
+   Otherwise the person can stop here: say the next step it printed, without asking for it.
 
 Edit only the spec or PRD inside the repository. Leave tests and builds to the build step.
 Use `--by policy` only when `wl policy show` covers spec approval. Otherwise use the recorded approvals level and ask the person where it requires their answer. A PRD always needs the person.

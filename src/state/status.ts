@@ -12,6 +12,7 @@ import { printJson } from '../cli/output.js'
 import { missingSessionAdapter } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import { personCheckCount, personCheckLines } from '../confirm/evidence.js'
+import { countsText } from '../discover/brief.js'
 import { resultsOf } from '../discover/results.js'
 import { mergeLines } from '../factory/choose.js'
 import { duration, escalationsOf, openRuns, watchLines } from '../factory/escalation.js'
@@ -63,6 +64,18 @@ export type StatusRun = Omit<RunState, 'phase'> & {
   sessionReason?: string
 }
 
+/** Ended by the person, unless something started from it since. */
+function endedHere(run: RunState, runs: readonly RunState[]): boolean {
+  const { ended } = runs.find(({ id }) => id === run.scopeOf?.run) ?? run
+  return (
+    ended !== undefined &&
+    !runs.some((other) => (other.from?.run ?? other.partOf?.run) === run.id && !other.scopeOf)
+  )
+}
+
+const endedText = ({ kind, ended }: StatusRun) =>
+  `ended with its ${kind === 'problem' ? 'decision to go ahead' : kind === 'initiative' ? 'approved PRD' : 'approved spec'}${ended?.note ? `: ${ended.note}` : ''}`
+
 export function statusRuns(
   runs: RunState[],
   exists: (path: string) => boolean,
@@ -82,7 +95,9 @@ export function statusRuns(
       ? 'missing'
       : decisionDue
         ? 'released'
-        : (!run.scopeOf && initiativeDone(run, runs)) || problemDone(run, runs)
+        : endedHere(run, runs) ||
+            (!run.scopeOf && initiativeDone(run, runs)) ||
+            problemDone(run, runs)
           ? 'done'
           : // Its slices are out, and what is left is to release, measure and decide.
             (run.scopeOf || run.scopes) && run.phase === 'approved' && initiativeComplete(run, runs)
@@ -189,6 +204,7 @@ export function describe(
   invoke: SkillInvoker = defaultSkillInvoker,
   request = 'pull request',
 ): string {
+  if (run.phase === 'done' && run.ended) return endedText(run)
   const rollout = rolloutLine(run)
   const checkpoint = checkpointStanding(run.checkpoints)
   const confirmations = personCheckCount(run.confirmations)
@@ -246,10 +262,11 @@ function describeQuestion(run: StatusRun, runs: readonly RunState[]): string {
   const started = runs.filter((other) => other.from?.run === run.id && !other.partOf)
   const framed = started.filter((other) => other.kind === 'problem').map((other) => other.slug)
   const planned = started.filter((other) => other.kind !== 'problem').map((other) => other.slug)
+  const found = research?.found ? countsText(research.found) : 'brief ready'
   const check = research?.check && resultsOf(research.check).findings
   const unsupported = check?.filter(({ result }) => result === 'unsupported').length
   return [
-    `brief ready${spent}`,
+    `${found}${spent}`,
     ...(check ? [`${unsupported || 'none'} of ${check.length} findings unsupported`] : []),
     ...(framed.length ? [`framed as ${framed.join(', ')}`] : []),
     ...(planned.length ? [`planned as ${planned.join(', ')}`] : []),
@@ -344,6 +361,9 @@ function readsNote({ phase, headless }: StatusRun): string[] {
   return first ? [`went on after the client refused ${first}`] : []
 }
 
+/** A question with its brief was answered, whatever the person does next (#590). */
+const phaseName = ({ phase }: StatusRun) => (phase === 'briefed' ? 'answered' : phase)
+
 /** One line for each run, under what it needs from the person. */
 export function formatRuns(
   runs: StatusRun[],
@@ -366,7 +386,7 @@ export function formatRuns(
 ): string {
   const states = among as RunState[]
   const width = Math.max(4, ...runs.map((run) => run.slug.length + (run.scopeOf ? 2 : 0)))
-  const phaseWidth = Math.max(...runs.map((run) => run.phase.length))
+  const phaseWidth = Math.max(...runs.map((run) => phaseName(run).length))
   // Each scope goes right under its initiative, whatever group that is in.
   const nested = new Map(
     runs.map((run) => [
@@ -390,9 +410,9 @@ export function formatRuns(
       ...policyNote(run),
       ...readsNote(run),
     ].join(', ')
-    return `${name.padEnd(width)}  ${run.phase.padEnd(phaseWidth)}  ${where}${merged}${unheardNote(run)}${run.sessionReason ? ` (${run.sessionReason})` : ''} (${notes})`
+    return `${name.padEnd(width)}  ${phaseName(run).padEnd(phaseWidth)}  ${where}${merged}${unheardNote(run)}${run.sessionReason ? ` (${run.sessionReason})` : ''} (${notes})`
   }
-  const standing = (run: StatusRun) => attentionOf(run, events.get(run.id) ?? [], among)
+  const standing = (run: StatusRun) => attentionOf(run, events.get(run.id) ?? [])
   const block = (list: StatusRun[], indent: string) => {
     const placed = list
       .filter((run) => !inside.has(run))
@@ -521,7 +541,7 @@ export const statusCommand: Command = {
         ...(parked.length ? { parked } : {}),
         scope: all ? 'all' : 'repository',
         runs: runs.map((run) => {
-          const { group, since, spent } = attentionOf(run, events.get(run.id) ?? [], everything)
+          const { group, since, spent } = attentionOf(run, events.get(run.id) ?? [])
           return { ...run, group, since, ...(spent ? { spent } : {}) }
         }),
         ...(invalidEvents.length ? { invalidEvents } : {}),

@@ -108,6 +108,19 @@
         "additionalProperties": false
       }
     },
+    "found": {
+      "type": "object",
+      "properties": {
+        "findings": {
+          "type": "number"
+        },
+        "unknowns": {
+          "type": "number"
+        }
+      },
+      "required": ["findings", "unknowns"],
+      "additionalProperties": false
+    },
     "next": {
       "type": "string"
     }

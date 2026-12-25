@@ -25,7 +25,7 @@ import { standingAngles } from './angle-files.js'
 import { asked as askedAngles, type ResearchAngle } from './angles.js'
 import { pendingStanding } from './angles-command.js'
 import { readRecords } from './asked.js'
-import { briefParts, briefProblems, parseBrief } from './brief.js'
+import { briefCounts, briefParts, briefProblems, countsText, parseBrief } from './brief.js'
 import {
   lookedResults,
   returned,
@@ -52,7 +52,7 @@ export function measured(
   /** The words of a finished brief, which a check judges. */
   finished?: Pick<
     Extract<RunEvent, { type: 'discover.finished' }>,
-    'sources' | 'looked' | 'without'
+    'sources' | 'looked' | 'without' | 'found'
   > & { answer: string; findings: string[] },
 ) {
   const pending = (spent: number | null, budget: number): NewEvent =>
@@ -68,8 +68,8 @@ export function measured(
 }
 
 /**
- * What follows a brief is the person's choice among three; only once they choose does the session
- * go on, and only with chain on (#292).
+ * A finished brief is an end (#590). The person may go on from it, and only once they choose does
+ * the session follow, and only with chain on (#292).
  */
 export function decideNext(io: Io, root: string, slug: string, results?: BriefResults): string {
   const invoke = skillInvoker(io.env, root)
@@ -78,7 +78,7 @@ export function decideNext(io: Io, root: string, slug: string, results?: BriefRe
   const doubtful = [results?.answer, ...(results?.findings ?? [])].some(
     (entry) => entry?.result === 'unsupported',
   )
-  return `Next: show the person ${doubtful ? 'what is unsupported first, with what its source says, then ' : ''}the answer and the unknowns. They decide what follows: ${doubtful ? `correct the brief and finish it again with wl discover finish ${slug}, ` : ''}frame a problem from it with ${frame.command}, plan from it with ${plan.command}, or nothing, closing it with wl drop ${slug} "<why>".${chainOn(root) ? ' Once they choose, go on with that step in this turn.' : ''}`
+  return `Next: show the person ${doubtful ? 'what is unsupported first, with what its source says, then ' : ''}the answer and the unknowns. Nothing else is needed. ${doubtful ? `If they ask to correct the brief, finish it again with wl discover finish ${slug}. ` : ''}If they want to go on, now or later: ${frame.command} frames a problem from it, and ${plan.command} plans from it.${chainOn(root) ? ' Once they choose, go on with that step in this turn.' : ''}`
 }
 
 const UNREADABLE = 'the client keeps no records of its tools that wl can read'
@@ -246,13 +246,14 @@ export function finish(args: string[], io: Io): number {
     : whole
   if (text !== written) writeFileSync(file, text)
   const last = briefParts(text)
+  const found = briefCounts(text)
   // Another model that checked the whole brief knows more than the reader of one source.
   const looked =
     run.research?.check && run.research.check.id !== LOOKED
       ? null
       : lookedResults(last.findings, angles)
   const result = measured(io, store, root, run, {
-    ...{ answer: last.answer, findings: last.findings },
+    ...{ answer: last.answer, findings: last.findings, found },
     ...(sources ? { sources } : {}),
     ...(looked ? { looked } : {}),
     ...(without.length ? { without } : {}),
@@ -276,6 +277,7 @@ export function finish(args: string[], io: Io): number {
       ...(results ? { results } : {}),
       ...(sources ? { sources } : {}),
       ...(without.length ? { without } : {}),
+      found,
       next,
     })
     return EXIT.ok
@@ -283,7 +285,7 @@ export function finish(args: string[], io: Io): number {
   io.out(
     [
       ...(check && results ? resultLines(check, results) : []),
-      `Brief finished: ${shownPath(io.cwd, file)} (${spentLine(result.spent, result.budget)})`,
+      `Brief finished: ${shownPath(io.cwd, file)} (${countsText(found)}; ${spentLine(result.spent, result.budget)})`,
       ...sourceLines(sources),
       next,
     ].join('\n'),

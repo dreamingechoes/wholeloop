@@ -58,7 +58,7 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
    Mark anything you inferred rather than found as an assumption, in Unknowns.
 
 5. Show the person the frame and ask them to decide, with a sentence on why:
-   - **go**: worth solving now; plan it next;
+   - **go**: worth solving now, here or by others;
    - **hold**: real, but not now, or not until an unknown is answered;
    - **drop**: not worth solving, or not real.
 
@@ -69,8 +69,8 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
 
    `wl frame decide <slug> <decision> --note "<their reason>"`
 
-   With `go`, the next step is the `wl-plan` skill. When `wl` says to plan it now, follow that
-   skill in this turn, up to the plan's approval; otherwise tell the person the command it printed.
+   When `wl` says to plan it now, follow the `wl-plan` skill in this turn, up to the plan's
+   approval. Otherwise the person can stop here: tell them what it printed, without asking for it.
 
 ## Do not
 

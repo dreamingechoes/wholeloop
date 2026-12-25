@@ -208,7 +208,7 @@ describe('the link both ways', () => {
     const status = (await wl('status')).out
     expect(status).toMatch(
       new RegExp(
-        `${BRIEF_SLUG}\\s+briefed\\s+brief ready.*; framed as old-cards-linger; planned as remove-old-cards`,
+        `${BRIEF_SLUG}\\s+answered\\s+1 finding, 1 unknown.*; framed as old-cards-linger; planned as remove-old-cards`,
       ),
     )
     expect(status).toMatch(
@@ -219,17 +219,24 @@ describe('the link both ways', () => {
     )
   })
 
-  it('points wl next to a finished brief until something starts from it', async () => {
-    const { wl, runs } = await briefed()
-    expect(nextAction(runs(), () => false).action).toMatchObject({
-      kind: 'discover',
-      slug: BRIEF_SLUG,
-    })
+  it('leaves nothing pending after a brief, and starts from it long afterwards', async () => {
+    const { wl, runs, store } = await briefed()
+    expect(nextAction(runs(), () => false).action.kind).toBe('idea')
+    // As a version that did not count the findings recorded it, a year ago.
+    const id = runs().find(({ slug }) => slug === BRIEF_SLUG)?.id ?? ''
+    const file = join(store, 'runs', id, 'events.jsonl')
+    writeFileSync(
+      file,
+      readFileSync(file, 'utf8')
+        .replace(/"at":"\d{4}/g, '"at":"2025')
+        .replace(/,"found":\{[^}]*\}/, ''),
+    )
+    expect((await wl('status')).out).toMatch(/answered\s+brief ready/)
     await wl('frame', 'start', 'old-cards-linger', '--from', BRIEF_SLUG, 'Old cards linger')
     expect(nextAction(runs(), () => false).action).toMatchObject({ slug: 'old-cards-linger' })
   })
 
-  it('closes a brief nothing follows with wl drop', async () => {
+  it('still drops a brief that was not worth keeping', async () => {
     const { wl, runs } = await briefed()
     const dropped = await wl('drop', BRIEF_SLUG, 'Answered; nothing to change')
     expect(dropped.code, dropped.err).toBe(0)
@@ -242,7 +249,8 @@ describe('the link both ways', () => {
     const finished = await wl('discover', 'finish', BRIEF_SLUG)
     expect(finished.out).toContain(`--from ${BRIEF_SLUG} <problem>`)
     expect(finished.out).toContain(`--from ${BRIEF_SLUG} <idea>`)
-    expect(finished.out).toContain(`wl drop ${BRIEF_SLUG} "<why>"`)
+    expect(finished.out).toContain('1 finding, 1 unknown')
+    expect(finished.out).not.toContain('wl drop')
   })
 
   // The person still chooses what follows a brief; only after that does chain carry on (#292).

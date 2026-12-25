@@ -69,9 +69,9 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
 7. When its `Next:` line says so, run `wl discover verify <slug>` with ten minutes to finish.
    Show what is unsupported first, and what its source says. Correct it only if they ask.
 
-8. Show the person the answer, the unknowns and what the research spent, then the next steps
-   `wl` printed. What follows is their decision: a frame, a plan, or nothing. Once they choose,
-   and `wl` said to go on, follow that step's skill in this turn.
+8. Show the person the answer, the unknowns and what the research spent. The brief is the end, so
+   ask for nothing. Say in one line that a frame or a plan can start from it, now or later. If they
+   choose one, and `wl` said to go on, follow that step's skill in this turn.
 
 ## Do not
 

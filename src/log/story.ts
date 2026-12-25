@@ -403,6 +403,7 @@ const TELL: Tell = {
     text: `Pull request description changed${section ? ` in ${section}` : ''}`,
   }),
   'pr.closed': () => ({ text: 'Pull request closed without a merge', matters: true }),
+  'run.done': ({ note }) => ({ text: `Done${note ? `: ${note}` : ''}`, matters: true }),
   'run.dropped': ({ reason }) => ({ text: `Dropped: ${reason}`, matters: true }),
   'pr.merged': ({ commit }) => ({ text: `Merged as ${commitName(commit)}`, matters: true }),
   'criterion.confirmed': ({ confirmation: { criterion, met, note } }) => ({

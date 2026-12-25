@@ -226,9 +226,9 @@ describe('wl discover finish', () => {
     const result = await wl('discover', 'finish', SLUG)
     expect(result.code, result.err).toBe(0)
     expect(result.out).toContain(
-      `Brief finished: .wholeloop/work/${SLUG}/brief.md (spent 3.0k of 30.0k output tokens)`,
+      `Brief finished: .wholeloop/work/${SLUG}/brief.md (2 findings, 1 unknown; spent 3.0k of 30.0k output tokens)`,
     )
-    expect(result.out).toContain('They decide what follows')
+    expect(result.out).toContain('Nothing else is needed.')
     const state = findRun(store, repo, SLUG)
     expect(state).toMatchObject({ phase: 'briefed', research: { spent: 3000 } })
     expect(readRunFile(store, state?.id ?? '', 'brief.md')).toBe(BRIEF)
@@ -276,10 +276,12 @@ describe('a question in the loop', () => {
     )
     write(BRIEF)
     await wl('discover', 'finish', SLUG)
-    expect((await wl('status')).out).toMatch(/briefed\s+brief ready, spent 3\.0k of 30\.0k/)
+    expect((await wl('status')).out).toMatch(
+      /answered\s+\d+ findings?, \d+ unknowns?, spent 3\.0k of 30\.0k/,
+    )
   })
 
-  it('is the next thing while being researched, then waits for the person once briefed', async () => {
+  it('is the next thing while being researched, and waits for nobody once briefed', async () => {
     const { wl, write, store, repo } = project()
     await wl('discover', 'start', SLUG, 'Which pages use the old card?')
     const runs = () => listRuns(store, { repo: repoRoot(repo) ?? repo })
@@ -290,13 +292,12 @@ describe('a question in the loop', () => {
     })
     write(BRIEF)
     await wl('discover', 'finish', SLUG)
-    expect(nextAction(runs(), () => false).action).toMatchObject({
-      kind: 'discover',
-      text: expect.stringContaining(
-        'the person decides whether a frame, a plan or nothing follows',
-      ),
-      ready: false,
-    })
+    expect(nextAction(runs(), () => false).action.kind).toBe('idea')
+    const [run] = JSON.parse((await wl('status', '--json')).out).runs
+    expect(run).toMatchObject({ phase: 'briefed', group: 'other' })
+    // What the person looks at first says nothing about it, and neither does the factory.
+    for (const args of [['status'], [], ['factory', 'report']])
+      expect((await wl(...args)).out).not.toMatch(/Waiting for|wl drop|wl discover/)
   })
 
   it('reports the research as its own step in wl cost', async () => {

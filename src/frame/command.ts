@@ -197,7 +197,7 @@ async function decide(args: string[], io: Io): Promise<number> {
     chosen === 'go'
       ? chain
         ? `Next: plan it now with ${plan.command}, in this turn, up to its approval.`
-        : `Next: plan it with ${plan.command}`
+        : `Next: plan it with ${plan.command}, now or later. If others solve it, wl done ${slug} ends it here.`
       : chosen === 'hold'
         ? `Next: nothing until the person comes back to it; wl frame decide ${slug} go|drop --note "<why>" then.`
         : null
