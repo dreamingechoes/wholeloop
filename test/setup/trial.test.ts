@@ -31,7 +31,8 @@ it('proves that a build can work, and leaves nothing behind', async () => {
   expect(out).toMatch(
     /✓ setup {2}touch installed {2}[\d.]+s\n✓ test {2}test -e installed {2}[\d.]+s/,
   )
-  expect(out).toContain('A build can work here.\nNext: /wl-plan <idea>')
+  expect(out).toContain('A build can work here.\nwl cannot read which tests ran')
+  expect(out).toContain('\nNext: /wl-plan <idea>')
   expect(left(repo)).toEqual(before)
   // With run.project bound, each line says where it ran.
   const bound = 'cd "$WHOLELOOP_WORKTREE" && sh -c "$WHOLELOOP_COMMAND"'

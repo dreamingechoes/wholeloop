@@ -15,6 +15,7 @@ import {
   worktreesOn,
 } from '../check/config.js'
 import { detectChecks, formatCommand } from '../check/detect.js'
+import { projectFiles } from '../check/test-paths.js'
 import { CliError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { detectSession } from '../cli/session.js'
@@ -43,7 +44,14 @@ import { templateFor } from '../templates/choice.js'
 import { commandsIn } from './commands.js'
 import { formatterCommand } from './formatter.js'
 import { ignoredSettings } from './ignored.js'
-import { openQuestions, PART_NAMES, projectQuestions, trackerRecipes } from './questions.js'
+import {
+  openQuestions,
+  PART_NAMES,
+  projectQuestions,
+  testsQuestion,
+  trackerRecipes,
+} from './questions.js'
+import { testFiles } from './test-files.js'
 
 type Blocker = SetupReport['blocked'][number]
 type Row = SetupReport['ready'][number]
@@ -411,7 +419,14 @@ export function lookAt(root: string, io: Io): Look {
       ),
     [],
   )
-  const project = unproven ? projectQuestions(commandsIn(root), unprepared) : []
+  // Without a proposal, a project with known checks keeps the usual names for its first test.
+  const tests =
+    config?.['test-paths'] === undefined ? attempt(() => testFiles(projectFiles(root)), null) : null
+  const project = unproven
+    ? projectQuestions(commandsIn(root), unprepared, tests)
+    : tests?.length
+      ? [testsQuestion(tests)]
+      : []
   const code = createHash('sha256')
     .update(JSON.stringify({ root, ready, choices, blocked, project, questions }))
     .digest('hex')

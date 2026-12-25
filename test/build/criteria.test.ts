@@ -190,7 +190,7 @@ describe('verifying each criterion', () => {
     expect((await check()).code).toBe(1)
     const [criterion] = state()?.lastCheck?.criteria ?? []
     expect(criterion?.status).toBe('unverified')
-    expect(criterion?.evidence).toContain('a check with a verbose reporter would')
+    expect(criterion?.evidence).toContain('set test-report or test-format')
   })
 
   it('runs a command once per attempt however many criteria name it', async () => {

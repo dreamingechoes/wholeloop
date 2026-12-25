@@ -96,6 +96,28 @@
         "type": "string"
       }
     },
+    "tests": {
+      "type": "object",
+      "properties": {
+        "read": {
+          "type": "number"
+        },
+        "from": {
+          "enum": ["report", "format", "known"]
+        },
+        "problem": {
+          "type": "string"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["read"],
+      "additionalProperties": false
+    },
     "next": {
       "type": "string"
     }

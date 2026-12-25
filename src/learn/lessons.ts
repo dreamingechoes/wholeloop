@@ -136,7 +136,7 @@ export function findLessons(runs: readonly RunState[], recur = RECUR): Lesson[] 
       finding: `Test criteria could not be verified in ${share(unverified)}, because the checks do not print test names.`,
       runs: slugs(unverified),
       suggestion:
-        'Declare a check whose runner prints each test, such as one with a verbose reporter: wl config add-check test "<command>" --replace.',
+        'Say how the checks name their tests, with test-report or test-format: wl setup --try says whether wl can read them.',
     })
 
   // Dropping is a decision to stop. The attempts and notes before it remain evidence (#177).

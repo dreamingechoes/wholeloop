@@ -4,8 +4,8 @@
 // trusts the agent's report.
 
 import { type AppSettings, appSettings, readConfig } from '../check/config.js'
-import type { CheckReport } from '../check/run.js'
-import { findTest, testResults } from '../check/tests.js'
+import { type CheckReport, testsOf } from '../check/run.js'
+import { findTest } from '../check/tests.js'
 import {
   type ProjectRunner,
   projectRunner,
@@ -59,7 +59,8 @@ export async function verifyCriteria(
 ): Promise<CriterionResult[]> {
   const outputs = report.checks.map((check) => ({
     name: check.name,
-    results: testResults(check.output ?? ''),
+    results: testsOf(check),
+    problem: check.tests?.problem,
   }))
   // A runner that names passing tests makes a missing name a failure; one that names none, such as
   // a quiet reporter, cannot confirm anything, so the criterion stays unverified.
@@ -191,7 +192,7 @@ export async function runAppCommand(
 
 function verifyOne(
   check: Exclude<CriterionCheck, { kind: 'command' } | { kind: 'app' }>,
-  outputs: { name: string; results: ReturnType<typeof testResults> }[],
+  outputs: { name: string; results: ReturnType<typeof testsOf>; problem: string | undefined }[],
   namesPassing: boolean,
 ): { status: CriterionStatus; evidence: string } {
   if (check.kind === 'person')
@@ -213,7 +214,11 @@ function verifyOne(
     ? { status: 'failed', evidence: `no test named "${check.name}" ran in the checks` }
     : {
         status: 'unverified',
-        evidence: `the checks do not list passing tests by name, so test "${check.name}" cannot be confirmed; a check with a verbose reporter would`,
+        evidence: [
+          `the checks do not list passing tests by name, so test "${check.name}" cannot be confirmed`,
+          ...outputs.flatMap(({ problem }) => problem ?? []).slice(0, 1),
+          'set test-report or test-format, or check the criterion by a command',
+        ].join('; '),
       }
 }
 

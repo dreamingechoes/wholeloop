@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { requireRoot } from '../check/command.js'
 import { CONFIG_PATH, setupCommand as preparation, worktreeLinks } from '../check/config.js'
+import type { TestSource } from '../check/test-source.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
@@ -28,6 +29,7 @@ import {
   planSetup,
 } from './apply.js'
 import { commandsIn } from './commands.js'
+import { askTests, keep, sourceFrom, type Tried, testSetting, UNREAD, WAYS } from './evidence.js'
 import { stepLines } from './lines.js'
 import { type Look, lookAt } from './look.js'
 import { projectQuestions } from './questions.js'
@@ -38,7 +40,7 @@ import { type Trial, trySetup } from './trial.js'
 const LOOK = 'wl setup [--page | --json]'
 const APPLY =
   'wl setup --apply <code> [<choice>=<value>|<choice>=none ...] [--shared] [--preview] [--json]'
-const TRY = 'wl setup --try [--json]'
+const TRY = 'wl setup --try [test-report=<file>|test-format=<lines>] [--shared] [--json]'
 
 const table = (rows: string[][]) => {
   const widths = [0, 1].map((column) => Math.max(...rows.map((row) => (row[column] ?? '').length)))
@@ -307,8 +309,12 @@ async function tryUntilProven(io: Io, root: string, read: Read, asked: boolean):
   // A lockfile already says it, and Nothing would take that away.
   const unprepared = !preparation(null, (file) => existsSync(join(root, file)))
   for (;;) {
-    const { passed } = await trial(io, root, false)
-    if (passed) return EXIT.ok
+    const tried = await trial(io, root, false)
+    if (tried.trial.passed) {
+      if (!tried.trial.tests?.read)
+        await askTests(root, tried.output, say, read, (tests) => trial(io, root, false, tests))
+      return EXIT.ok
+    }
     if (!asked) return EXIT.negative
     const change = await read('\nChange the command, or what runs before it? [Y/n] ')
     if (change === null || /^n/i.test(change)) return EXIT.negative
@@ -338,13 +344,25 @@ function nextStep(io: Io, root: string, trial: Trial): string {
     : checkAdvice(root, trial)
 }
 
-async function trial(io: Io, root: string, json: boolean | undefined): Promise<Trial> {
+async function trial(
+  io: Io,
+  root: string,
+  json: boolean | undefined,
+  tests?: TestSource,
+  after?: (tried: Trial) => string | null,
+): Promise<Tried> {
   const stop = new AbortController()
   const interrupted = () => stop.abort()
   for (const name of ['SIGINT', 'SIGTERM'] as const) process.on(name, interrupted)
   let result: Trial
+  let output = ''
   try {
-    result = await trySetup(root, io, stop.signal, (line) => io.err(line))
+    result = await trySetup(root, io, stop.signal, (line) => io.err(line), undefined, {
+      ...(tests ? { tests } : {}),
+      seen: (text) => {
+        output = text
+      },
+    })
   } finally {
     for (const name of ['SIGINT', 'SIGTERM'] as const) process.removeListener(name, interrupted)
   }
@@ -354,6 +372,7 @@ async function trial(io: Io, root: string, json: boolean | undefined): Promise<T
       EXIT.negative,
       'wl setup --try',
     )
+  const kept = after?.(result) ?? null
   const next = nextStep(io, root, result)
   if (json) printJson(io, 'wholeloop/setup-try@1', { ...result, next })
   else
@@ -369,11 +388,42 @@ async function trial(io: Io, root: string, json: boolean | undefined): Promise<T
               `The failure names ${result.missing.join(', ')}, which Git ignores and a new worktree does not have.`,
             ]
           : []),
-        ...(result.passed ? ['A build can work here.'] : []),
+        ...(result.passed
+          ? ['A build can work here.', ...testLines(result, !after && !tests)]
+          : []),
+        ...(kept ? [kept] : []),
         `Next: ${next}`,
       ].join('\n'),
     )
-  return result
+  return { trial: result, output }
+}
+
+/** What the trial says about the tests, with the ways to read them where nobody is going to ask. */
+function testLines({ tests }: Trial, ways: boolean): string[] {
+  if (!tests) return []
+  if (tests.read)
+    return [`wl can read which tests ran: ${tests.read} ${tests.read === 1 ? 'test' : 'tests'}.`]
+  return [
+    UNREAD,
+    ...(tests.problem ? [`  Because ${tests.problem}.`] : []),
+    ...(tests.lines ?? []).map((line) => `    ${line}`),
+    ...(ways ? WAYS.map((way) => `  ${way}`) : []),
+  ]
+}
+
+/** Tries a way of reading the tests, and keeps it only when it read some. */
+async function tryTests(io: Io, root: string, args: string[], options: Options): Promise<number> {
+  const [setting, another] = args.map(testSetting)
+  if (!setting || another) throw usageError('Give one way of reading the tests.', TRY)
+  let read = false
+  const { trial: tried } = await trial(io, root, options.json, sourceFrom(setting), ({ tests }) => {
+    const from = setting.key === 'test-report' ? 'report' : 'format'
+    read = tests?.from === from
+    return read
+      ? keep(root, setting, options.shared ?? false)
+      : `Nothing was set: ${setting.key} read no test.`
+  })
+  return tried.passed && read ? EXIT.ok : EXIT.negative
 }
 
 export const setupCommand: Command = {
@@ -395,11 +445,15 @@ export const setupCommand: Command = {
     )
     if (values.apply && values.try)
       throw usageError('Choose --apply or --try.', `${APPLY} | ${TRY}`)
-    if (!values.apply && (positionals.length || values.shared || values.preview))
-      throw usageError('Choices, --shared and --preview belong to --apply.', APPLY)
+    if (!values.apply && !values.try && (positionals.length || values.shared))
+      throw usageError('Choices and --shared belong to --apply and --try.', `${APPLY} | ${TRY}`)
+    if (!values.apply && values.preview) throw usageError('--preview belongs to --apply.', APPLY)
     const root = requireRoot(io.cwd)
     if (values.apply) return apply(io, root, positionals, values)
-    if (values.try) return (await trial(io, root, values.json)).passed ? EXIT.ok : EXIT.negative
+    if (values.try && (positionals.length || values.shared))
+      return tryTests(io, root, positionals, values)
+    if (values.try)
+      return (await trial(io, root, values.json)).trial.passed ? EXIT.ok : EXIT.negative
     // A client that runs this has its own way of asking, and nobody at this terminal.
     const asks = values.page || values.json || !isOwnTerminal(io.env) ? undefined : io.line
     if (!asks) return look(io, root, values.json)

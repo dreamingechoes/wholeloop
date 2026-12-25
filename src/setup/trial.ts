@@ -10,16 +10,29 @@ import { detectChecks } from '../check/detect.js'
 import { couldNotRun } from '../check/missing.js'
 import { type CheckOutcome, checkPassed, runChecks } from '../check/run.js'
 import { relevantLines } from '../check/summary.js'
+import type { TestSource } from '../check/test-source.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { during } from '../cli/progress.js'
 import type { SetupTrial } from '../contracts/setup.js'
 import { projectRunner, runProjectCommand } from '../integrations/project-runner.js'
 import { defaultBranch, revision } from '../shared/git.js'
+import { sample } from './evidence.js'
 import { ignoredFiles, namedIn } from './ignored.js'
 
 const SETUP_TIMEOUT = 15 * 60 * 1000
 export type Trial = Omit<SetupTrial, 'next'>
+/** Whether a criterion could name one of the tests that ran. */
+function named(checks: readonly CheckOutcome[], output: string): NonNullable<Trial['tests']> {
+  const reading = checks.find(({ tests }) => tests?.results.size)?.tests
+  const problem = checks.find(({ tests }) => tests?.problem)?.tests?.problem
+  return {
+    read: new Set(checks.flatMap(({ tests }) => [...(tests?.results.keys() ?? [])])).size,
+    ...(reading?.from ? { from: reading.from } : {}),
+    ...(reading || !problem ? {} : { problem }),
+    ...(reading ? {} : { lines: sample(output) }),
+  }
+}
 const seconds = (ms: number) => Math.round(ms / 100) / 10
 
 export async function trySetup(
@@ -28,6 +41,7 @@ export async function trySetup(
   signal: AbortSignal,
   progress: (line: string) => void,
   base = defaultBranch(root),
+  { tests, seen }: { tests?: TestSource; seen?: (output: string) => void } = {},
 ): Promise<Trial> {
   const commit =
     revision(root, `refs/heads/${base}`) ?? revision(root, `refs/remotes/origin/${base}`)
@@ -109,12 +123,16 @@ export async function trySetup(
       project,
       signal,
       live: io.live,
+      ...(tests ? { tests } : {}),
     })
+    const output = report.checks.map(({ output = '' }) => output).join('\n')
+    seen?.(output)
     const failed = report.checks.filter((outcome) => !checkPassed(outcome))
     return {
       ...trial,
       passed: report.passed,
       checks: report.checks.map(step),
+      ...(report.passed ? { tests: named(report.checks, output) } : {}),
       missing: missing(failed.map(({ output = '' }) => output).join('\n')),
     }
   })

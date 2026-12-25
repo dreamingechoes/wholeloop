@@ -77,6 +77,10 @@ export const lastPart = (full: string) =>
     .at(-1)
     ?.trim() ?? full
 
+/** Whether a reported name is this test, also when the name has the mark that separates its suites. */
+export const namesTest = (full: string, name: string) =>
+  lastPart(full) === name || full.endsWith(` > ${name}`)
+
 /**
  * The status of the test a criterion names. A runner prints the full path of a test, such as
  * "file > suite > name" or "tests/test_x.py::test_name", so the name also matches its last
@@ -87,7 +91,7 @@ export function findTest(results: Map<string, TestStatus>, name: string): TestSt
   if (exact) return exact
   let found: TestStatus | null = null
   for (const [full, status] of results) {
-    if (lastPart(full) !== name) continue
+    if (!namesTest(full, name)) continue
     if (status === 'failed') return status
     found = found === 'passed' ? found : status
   }

@@ -1,5 +1,6 @@
 // What wl setup asks (#627): only what nobody has decided and the repository does not say. The terminal
 // and the skill of a client ask the same, so neither has a question or a recommendation of its own.
+import { DEFAULT_TEST_PATHS } from '../check/config.js'
 import type { SetupChoice, SetupProjectQuestion, SetupQuestion } from '../contracts/setup.js'
 import { englishList } from '../install/client.js'
 import { recipeCatalog } from '../integrations/recipes.js'
@@ -30,10 +31,26 @@ export interface Open {
 const commandOptions = (found: readonly Found[]) =>
   found.map(({ command, file }) => ({ value: command, label: command, from: file }))
 
+/** Asked only when no file has a usual name. The usual ones are an answer for a project without tests yet. */
+export const testsQuestion = (found: readonly Found[]): SetupProjectQuestion => ({
+  name: 'tests',
+  ask: 'Which files are tests? A new test has to fail without its change, so wl tries them apart.',
+  options: [
+    ...commandOptions(found),
+    {
+      value: DEFAULT_TEST_PATHS,
+      label: 'None yet, and they will have a usual name, such as test/ or *_test.*',
+      ...(found.length ? {} : { recommended: true }),
+    },
+    { value: 'none', label: 'The project has no files for its tests' },
+  ],
+})
+
 /** The only thing that wl cannot work without, so it goes first. None is recommended: they are guesses. */
 export const projectQuestions = (
   { proof, prepare }: Commands,
   unprepared: boolean,
+  tests?: readonly Found[] | null,
 ): SetupProjectQuestion[] => [
   {
     name: 'check',
@@ -57,6 +74,7 @@ export const projectQuestions = (
         },
       ]
     : []),
+  ...(tests ? [testsQuestion(tests)] : []),
 ]
 
 function work({ last }: Open): SetupQuestion {

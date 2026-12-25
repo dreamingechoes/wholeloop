@@ -8,6 +8,7 @@ import { readProjectConfig } from '../../src/check/config.js'
 import { run } from '../../src/cli/run.js'
 import { setupReport } from '../../src/contracts/setup.js'
 import { matches } from '../../src/contracts/validate.js'
+import { testFiles } from '../../src/setup/test-files.js'
 import { run as sh } from '../helpers/temp.js'
 import { machine, project } from './fixture.js'
 
@@ -53,13 +54,14 @@ it('asks first which command proves a change, and wl check runs the answer', asy
   const repo = unknown()
   const before = f.everything(repo)
   const { code, out, err, left } = await f.talk(
-    ...([repo, '', '1', './collect.sh', '2', '', '', 'none', 'y', 'y'] as const),
+    ...([repo, '', '1', './collect.sh', 'none', '2', '', '', 'none', 'y', 'y', ''] as const),
   )
   expect(code, out + err).toBe(0)
   expect(left).toEqual([])
-  expect(titles(out).slice(0, 3)).toEqual([
+  expect(titles(out).slice(0, 4)).toEqual([
     'Which command proves that a change works?',
     'Does anything have to run first in a new copy of the project?',
+    expect.stringMatching(/^Which files are tests\?/),
     'How do you want to work?',
   ])
   expect(out).toMatch(/1 {2}\.\/prove\.sh --check {2}from CONTRIBUTING\.md/)
@@ -72,6 +74,7 @@ it('asks first which command proves a change, and wl check runs the answer', asy
   expect(f.settings(repo)).toMatchObject({
     checks: [{ name: 'check', command: './prove.sh --check' }],
     setup: './collect.sh',
+    'test-paths': 'none',
   })
   // The answers are only for this person.
   expect(f.everything(repo)[0]).toEqual(before[0])
@@ -86,9 +89,9 @@ it('asks first which command proves a change, and wl check runs the answer', asy
 it('asks again when the trial says that a command was wrong', async () => {
   const f = terminal()
   const repo = unknown()
-  const answers = ['./prove-all', 'none', '', '', '', 'none', 'y', 'y']
+  const answers = ['./prove-all', 'none', '', '', '', '', 'none', 'y', 'y']
   const { code, out, err, left } = await f.talk(
-    ...[repo, ...answers, 'y', './prove.sh', './collect.sh', 'y', 'n'],
+    ...[repo, ...answers, 'y', './prove.sh', './collect.sh', 'y', '', 'n'],
   )
   expect(left).toEqual(['n'])
   expect(code, out + err).toBe(0)
@@ -126,13 +129,20 @@ it('takes several commands from a client, with their names, and shares them when
       options: [{ value: './prove.sh --check', from: 'CONTRIBUTING.md' }],
     },
     { name: 'prepare' },
+    { name: 'tests', options: [{ recommended: true }, { value: 'none' }] },
   ])
   expect(blocked).toMatchObject([{ name: 'Checks' }])
   // Where there is nobody to ask, the page says it too.
   expect((await f.call(repo, ['--page'])).out).toMatch(
     /\.\/prove\.sh --check +from CONTRIBUTING\.md/,
   )
-  const answers = ['check=./prove.sh, all', 'check.style=./style', 'check=./test', 'prepare=none']
+  const answers = [
+    'check=./prove.sh, all',
+    'check.style=./style',
+    'check=./test',
+    'prepare=none',
+    'tests=qa/**,**/*.proof',
+  ]
   const args = ['--apply', code, ...answers, 'client=none', 'approvals=none']
   const seen = JSON.parse((await f.call(repo, [...args, '--shared', '--preview', '--json'])).out)
   const file = expect.stringMatching(/\/\.wholeloop\/config\.json$/)
@@ -151,6 +161,7 @@ it('takes several commands from a client, with their names, and shares them when
       { name: 'style', command: './style' },
       { name: 'test', command: './test' },
     ],
+    'test-paths': 'qa/**,**/*.proof',
   })
 })
 
@@ -161,9 +172,77 @@ it('asks nothing when a check is known, whatever the project also names', async 
     ((await f.look(repo)).project ?? []).map(({ name }: { name: string }) => name)
   expect(await names(known)).toEqual([])
   const declared = unknown()
-  expect(await names(declared)).toEqual(['check', 'prepare'])
+  expect(await names(declared)).toEqual(['check', 'prepare', 'tests'])
   await f.wl(declared, 'config', 'add-check', 'prove', './prove.sh')
   expect(await names(declared)).toEqual([])
   // A lockfile says what a new copy needs, whatever proves the change.
-  expect(await names(unknown({ ...UNKNOWN, 'mix.lock': '%{}\n' }))).toEqual(['check'])
+  expect(await names(unknown({ ...UNKNOWN, 'mix.lock': '%{}\n', 'test/a.zz': '' }))).toEqual([
+    'check',
+  ])
+})
+
+const TOOL = {
+  ...UNKNOWN,
+  'prove.sh': '#!/bin/sh\necho "2 to do"\necho "DONE trims titles in 3 ticks"\nmkdir -p out\n',
+  'proofs/titles.zz': 'trims titles\n',
+}
+const FORMAT = 'passed=DONE {name} in {any};failed=BROKEN {name} in {any}'
+
+it('asks how to read the tests, and keeps only a way that reads one', async () => {
+  const f = terminal()
+  const repo = unknown(TOOL)
+  const ready = ['./prove.sh', 'none', '1', '2', '', '', 'none', 'y', 'y']
+  const wrong = ['2', 'OK {name}', 'KO {name}', '1', 'out/report.xml']
+  const right = ['2', 'DONE {name} in {any}', 'BROKEN {name} in {any}']
+  const { code, out, err, left } = await f.talk(repo, ...ready, ...wrong, ...right)
+  expect(code, out + err).toBe(0)
+  expect(left).toEqual([])
+  expect(out).toMatch(/1 {2}proofs\/\*\* +from proofs\/titles\.zz/)
+  expect(out).toContain('wl cannot read which tests ran')
+  expect(out).toContain('    DONE trims titles in 3 ticks')
+  expect(out).toContain('Nothing was set: no line of that output is like these.')
+  expect(out).toContain('Nothing was set: this check did not write the report out/report.xml.')
+  expect(f.settings(repo)).toMatchObject({ 'test-paths': 'proofs/**', 'test-format': FORMAT })
+  expect(f.settings(repo)).not.toHaveProperty('test-report')
+})
+
+it('says to a client what the checks print, and tries the way that it proposes', async () => {
+  const f = machine()
+  const repo = unknown(TOOL)
+  await f.wl(repo, 'config', 'add-check', 'prove', './prove.sh')
+  const settings = () => f.here(() => readProjectConfig(repo))
+  const tried = async (...args: string[]) => {
+    const { code, out } = await f.call(repo, ['--try', ...args, '--json'])
+    return { code, ...JSON.parse(out) }
+  }
+  expect(await tried()).toMatchObject({
+    ...{ code: 0, passed: true },
+    tests: { read: 0, lines: ['DONE trims titles in 3 ticks'] },
+  })
+  expect((await f.call(repo, ['--try'])).out).toContain('wl setup --try test-report=<file>')
+  expect(await tried('test-format=passed=OK {name};failed=KO {name}')).toMatchObject({
+    ...{ code: 1, passed: true },
+    tests: { read: 0, problem: 'no line of the output is like the ones in test-format' },
+  })
+  expect(settings()).not.toHaveProperty('test-format')
+  expect(await tried(`test-format=${FORMAT}`, '--shared')).toMatchObject({
+    ...{ code: 0, tests: { read: 1, from: 'format' } },
+  })
+  const shared = JSON.parse(readFileSync(join(repo, '.wholeloop/config.json'), 'utf8'))
+  expect(shared).toEqual({ 'test-format': FORMAT })
+  expect((await f.call(repo, ['--try', 'test-format=DONE'])).code).toBe(3)
+  expect((await f.call(repo, ['--try', 'colour=blue'])).code).toBe(2)
+})
+
+it.each<[string, string[], string[] | null]>([
+  ['a usual folder', ['src/a.zz', 'app/tests/a.zz'], null],
+  ['a usual name', ['src/a.zz', 'src/a_test.zz'], null],
+  ['a name in another case', ['src/TitlesTest.zz'], null],
+  ['a capital in a class', ['src/ATest.zz'], null],
+  ['a folder of its own', ['qa/a.zz', 'qa/b.zz', 'app/checks/c.zz'], ['qa/**', 'app/checks/**']],
+  ['a word before the name', ['src/check_titles.zz', 'src/titles.zz'], ['**/*check*.zz']],
+  ['what only contains a word', ['src/latest.zz', 'src/inspector/a.zz'], []],
+  ['what runs or describes them', ['scripts/run_checks.sh', 'docs/checks/a.md', 'check.sh'], []],
+])('finds the tests in %s', (_, paths, expected) => {
+  expect(testFiles(paths)?.map(({ command }) => command) ?? null).toEqual(expected)
 })

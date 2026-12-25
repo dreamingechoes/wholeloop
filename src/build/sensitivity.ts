@@ -2,10 +2,17 @@
 // change.
 import { basename, isAbsolute, relative } from 'node:path'
 import { readConfig, testPaths, testSensitivity } from '../check/config.js'
-import { type CheckOutcome, type CheckReport, checkPassed, type RunOptions } from '../check/run.js'
+import {
+  type CheckOutcome,
+  type CheckReport,
+  checkPassed,
+  type RunOptions,
+  testsOf,
+} from '../check/run.js'
 import { failureCause } from '../check/summary.js'
 import { matchesTestPath } from '../check/test-paths.js'
-import { findTest, lastPart, testResults } from '../check/tests.js'
+import { testSource } from '../check/test-source.js'
+import { findTest, lastPart, namesTest } from '../check/tests.js'
 import type { Value } from '../contracts/schema.js'
 import type { appSensitivityResult, sensitivityResult } from '../contracts/shared.js'
 import { criterionLines, parseCriterion } from '../plan/criteria.js'
@@ -53,19 +60,25 @@ function testFile(
   check: CheckOutcome,
   name: string,
 ): { file: string } | { problem: string } {
-  const reported = [...testResults(check.output ?? '').keys()].flatMap((full) => {
+  const reported = [...testsOf(check).keys()].flatMap((full) => {
     const parts = full.split(/\s+[>›]\s+|::/)
-    if (parts.length < 2 || (full !== name && parts.at(-1)?.trim() !== name)) return []
+    if (parts.length < 2 || (full !== name && !namesTest(full, name))) return []
     const first = parts[0] ?? ''
     const file = (isAbsolute(first) ? relative(work, first) : first).replace(/^\.\//, '')
     return matchesTestPath(file, patterns) ? [file] : []
   })
+  const naming = reported.length ? [] : filesNamingTest(root, tree, name)
   const files = reported.length
     ? reported
-    : filesNamingTest(root, tree, name).filter((path) => matchesTestPath(path, patterns))
+    : naming.filter((path) => matchesTestPath(path, patterns))
   const unique = [...new Set(files)]
   const [file, another] = unique
-  if (!file) return { problem: 'no configured test file names this test' }
+  if (!file)
+    return {
+      problem: naming.length
+        ? `this test is in ${naming.slice(0, 3).join(', ')}, which test-paths does not name, so it cannot be tried apart from the code`
+        : 'no configured test file names this test',
+    }
   if (another) return { problem: 'the test name is ambiguous among configured test files' }
   return existing || changed.includes(file)
     ? { file }
@@ -92,9 +105,9 @@ interface TriedTest {
 function silentFailure(root: string, tree: string, trial: TrialResult, test: TriedTest): boolean {
   if (test.existing || 'reason' in trial) return false
   const { outcome } = trial
-  const results = testResults(outcome.output ?? '')
-  if (outcome.timedOut || checkPassed(outcome) || !results.size || findTest(results, test.name))
-    return false
+  const results = testsOf(outcome)
+  // A compiler that stops leaves no name at all, and it is the same silence.
+  if (outcome.timedOut || checkPassed(outcome) || findTest(results, test.name)) return false
   const source = fileAt(root, tree, test.file)
   return ![...results].some(([full, status]) => {
     const name = lastPart(full)
@@ -160,7 +173,7 @@ function proofFromTrial(
 ): Proof {
   if ('reason' in trial) return skipped(test, trial.reason, check)
   const outcome = trial.outcome
-  const results = testResults(outcome.output ?? '')
+  const results = testsOf(outcome)
   const base = findTest(results, test)
   if (outcome.timedOut) return skipped(test, 'the base check timed out', check)
   if (!results.size) return skipped(test, 'the base check does not list readable test names', check)
@@ -293,6 +306,9 @@ export async function verifySensitivity(
         : !base
           ? 'the build has no recorded base'
           : null
+  if (!skip && !patterns.length)
+    skip = 'test-paths is none, so no test can be tried without the change'
+  const source = testSource(config)
   let changed: string[] = []
   if (!skip && rewritten.some((path) => matchesTestPath(path, patterns)))
     skip = 'the checks rewrote test files, so the trial cannot pin the test that ran'
@@ -306,9 +322,7 @@ export async function verifySensitivity(
   const proofs = new Map<string, Proof>()
   const groups = new Map<CheckOutcome, TriedTest[]>()
   for (const name of new Set(testsByCriterion.flat())) {
-    const check = report.checks.find(
-      (check) => findTest(testResults(check.output ?? ''), name) === 'passed',
-    )
+    const check = report.checks.find((check) => findTest(testsOf(check), name) === 'passed')
     if (skip) proofs.set(name, skipped(name, skip, check))
     else if (!check) proofs.set(name, skipped(name, 'the check did not report this test as passed'))
     else if (base) {
@@ -350,15 +364,14 @@ export async function verifySensitivity(
   }
   if (base) {
     for (const [check, tests] of groups) {
-      const attempt = (files: string[]) => trialOnBase(root, base, tree, files, check, options)
+      const attempt = (files: string[]) =>
+        trialOnBase(root, base, tree, files, check, { ...options, tests: source })
       const trial = await attempt(changed)
       // A runner can fail because one criterion test needs the change while still giving
       // reliable results for the guards in the same execution.
       const explained =
         'outcome' in trial &&
-        tests.some(
-          ({ name }) => findTest(testResults(trial.outcome.output ?? ''), name) === 'failed',
-        )
+        tests.some(({ name }) => findTest(testsOf(trial.outcome), name) === 'failed')
       for (const { name, existing } of tests)
         proofs.set(name, proofFromTrial(name, check, trial, existing, explained))
       const silent = (trial: TrialResult, test: TriedTest) => silentFailure(root, tree, trial, test)
