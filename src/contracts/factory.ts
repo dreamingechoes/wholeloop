@@ -22,6 +22,7 @@ import {
   string,
 } from './schema.js'
 import { runLink, strings } from './shared.js'
+import { signalRun } from './signals.js'
 
 /** The last move of the card of a task, and why it did not happen (#547). */
 export const cardMove = object({
@@ -196,6 +197,7 @@ export const factoryReport = object({
       card: optional(cardMove),
       /** The routine that proposed the item, which is not from the queue. */
       maintenance: optional(maintenanceRun),
+      signal: optional(signalRun),
     }),
   ),
   total: factoryCost,

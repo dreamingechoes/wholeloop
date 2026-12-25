@@ -302,6 +302,19 @@ wl maintain start <routine> <id> [--json]
 wl maintain dismiss <routine> <id> --reason "<why>" [--json]
 ```
 
+### wl signals
+
+See what goes wrong in your product, and make tasks of it
+
+```text
+wl signals [<source>] [--json]
+wl signals --explain <id> [--json]
+wl signals show <source> <id> [--json]
+wl signals send <source> <id> [--create] [--json]
+wl signals start <source> <id> [--json]
+wl signals dismiss <source> <id> --reason "<why>" [--until <YYYY-MM-DD>] [--json]
+```
+
 ## Settings
 
 ### wl config
@@ -310,8 +323,9 @@ Declare the checks and set the preferences for this repository
 
 ```text
 wl config add-check <name> "<command>" [--replace] [--shared] [--json]
-wl config set <approvals|branch|verify|limit|research-budget|research-sources|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|build-easy-client|build-easy-model|build-hard-client|build-hard-model|escalate|run-review|review-client|review-model|review-angles|review-parallel|review-minimum|review-rounds|plan-angles|plan-minimum|plan-rounds|decision-against|against-client|against-model|review-refute-client|review-refute-model|verify-research|research-angles|research-parallel|research-required|research-client|research-model|worktrees|workspace|spec-template|prd-template|pr-template|issue-template|attribution|queue-order|queue-priorities|queue-incomplete|queue-states|queue-assigned|factory-interval|factory-parallel|factory-restarts|factory-pause-after|factory-fallback|notify-about|notify-before|notify-quiet|notify-summary|terminal|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user | --shared] [--json]
+wl config set <approvals|branch|verify|limit|research-budget|research-sources|plan-budget|prd-budget|chain|checkpoints|site|preview-header|run-client|run-model|plan-client|plan-model|build-client|build-model|build-easy-client|build-easy-model|build-hard-client|build-hard-model|escalate|run-review|review-client|review-model|review-angles|review-parallel|review-minimum|review-rounds|plan-angles|plan-minimum|plan-rounds|decision-against|against-client|against-model|review-refute-client|review-refute-model|verify-research|research-angles|research-parallel|research-required|research-client|research-model|worktrees|workspace|spec-template|prd-template|pr-template|issue-template|signal-template|attribution|signals-action|signals-details|signals-interval|queue-order|queue-priorities|queue-incomplete|queue-states|queue-assigned|factory-interval|factory-parallel|factory-restarts|factory-pause-after|factory-fallback|notify-about|notify-before|notify-quiet|notify-summary|terminal|setup|format|worktree-links|test-paths|host|app-start|app-ready|app-timeout|test-sensitivity> <value> [--user | --shared] [--json]
 wl config set review.<angle>.<client|model|minimum> <value> [--user | --shared] [--json]
+wl config set signals.<source>.<when|ignore|per-day> <value> [--user | --shared] [--json]
 wl config set client.<id> <path> [--json]
 wl config show [--all] [--json]
 wl config personal [--json]
@@ -331,10 +345,10 @@ wl rules [--step plan|build|commit|pr|release|review] [--for <slug>] [--json]
 
 ### wl template
 
-Show the template a spec, PRD, issue or pull request follows here
+Show the template that a spec, PRD, issue or pull request follows
 
 ```text
-wl template <spec|prd|pull-request|issue> [--default] [--json]
+wl template <spec|prd|pull-request|issue|signal> [--default] [--json]
 ```
 
 ### wl repo

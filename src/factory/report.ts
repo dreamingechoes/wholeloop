@@ -96,6 +96,7 @@ export function factoryReportFor(
           ...(run.trackerComment ? { comment: run.trackerComment } : {}),
           ...(run.card ? { card: run.card } : {}),
           ...(run.maintenance ? { maintenance: run.maintenance } : {}),
+          ...(run.signal ? { signal: run.signal } : {}),
         },
       ]
     },

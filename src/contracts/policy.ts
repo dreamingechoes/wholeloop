@@ -1,4 +1,5 @@
 // A grant and its evidence have the same shape in the event log, status and reports.
+
 import { maintenanceGrant } from './maintenance.js'
 import {
   array,
@@ -12,6 +13,7 @@ import {
   string,
 } from './schema.js'
 import { strings, workType } from './shared.js'
+import { signalGrant } from './signals.js'
 
 export const POLICY_POINTS = ['spec', 'result', 'ready', 'integrate'] as const
 export const POLICY_ENDPOINTS = ['planned', 'built', 'draft', 'ready', 'integrated'] as const
@@ -40,6 +42,8 @@ export const policyGrant = object({
   /** The fingerprint of the command that may move cards. Without it, none moves (#547). */
   move: optional(string),
   maintain: optional(array(maintenanceGrant)),
+  /** The sources that the factory may read, as they were at the grant (#551). */
+  signals: optional(array(signalGrant)),
   /** Who settles a question of a plan. Without it, only the person. */
   questions: optional(literal('model')),
   /** The policy accepts criteria that wl proposed, once the review of the spec reaches this (#546). */

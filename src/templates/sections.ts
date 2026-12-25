@@ -14,7 +14,7 @@ import {
   specTemplate,
 } from '../plan/spec.js'
 
-export const DOCUMENTS = ['spec', 'prd', 'pull-request', 'issue'] as const
+export const DOCUMENTS = ['spec', 'prd', 'pull-request', 'issue', 'signal'] as const
 export type Document = (typeof DOCUMENTS)[number]
 
 /** The name of the copy a plan keeps, next to its spec and in its record. */
@@ -26,6 +26,7 @@ const REQUIRED: Record<Document, readonly string[]> = {
   'pull-request': [],
   // The factory and a plan that starts from the issue look for the criteria by this name.
   issue: ['Acceptance criteria'],
+  signal: ['Acceptance criteria'],
 }
 
 const headings = (template: string) => [...parseSpec(template).sections.keys()]
@@ -99,6 +100,35 @@ const ISSUE = `## Problem
 <!-- The issues that come before it. A part without content is left out of the issue. -->
 `
 
+/** What wl can fill in the task of a signal, in the order of the built-in shape. */
+export const SIGNAL_SECTIONS = [
+  'What happens',
+  'How much it matters',
+  'Where to look',
+  'Details',
+  'It came back',
+  'Acceptance criteria',
+] as const
+
+const SIGNAL = `## What happens
+<!-- The source, its words for the failure and its id. -->
+
+## How much it matters
+<!-- How often it happened, how many people it reached, since when and the rule that chose it. -->
+
+## Where to look
+<!-- The file, the address and the labels that the source gives. -->
+
+## Details
+<!-- Only with signals-details on, because they can hold private data. -->
+
+## It came back
+<!-- The change that corrected it before, when there is one. A part without content is left out. -->
+
+## Acceptance criteria
+<!-- What proves the correction: a test that fails before it and passes after it. -->
+`
+
 const PULL_REQUEST = `## Summary
 <!-- What was wrong or missing, in one to three sentences. -->
 
@@ -123,5 +153,6 @@ export function builtInTemplate(document: Document): string {
   if (document === 'spec') return specTemplate()
   if (document === 'pull-request') return PULL_REQUEST
   if (document === 'issue') return ISSUE
+  if (document === 'signal') return SIGNAL
   return `${['# <A short title>', ...prdSections(null, true)].join('\n\n')}\n`
 }

@@ -16,6 +16,7 @@ import { interruptionLine, interruptionOf } from '../run/interruption.js'
 import { recoverRun } from '../run/recovery.js'
 import { nextUtcDay, systemClock } from '../shared/clock.js'
 import { ownProcess } from '../shared/processes.js'
+import { signalsPass } from '../signals/pass.js'
 import {
   claimFactory,
   type FactoryState,
@@ -397,6 +398,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       jobs.unshift(...interrupted)
       // What the person did since the last pass, such as a merge or a drop, is on the board too.
       await moveCards(factory)
+      await signalsPass(factory, current, io.env, now, notes)
       if (!waiting && binding && now >= silence.queue.until) {
         try {
           queue = await readQueue(root, io.env, binding.source, notes)

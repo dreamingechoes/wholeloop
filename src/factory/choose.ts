@@ -9,10 +9,12 @@ import { isWorkType } from '../plan/naming.js'
 import { writtenCriteria } from '../plan/tracker-criteria.js'
 import type { Policy } from '../policy/policy.js'
 import { andList, oneLine } from '../shared/text.js'
+import { recordedTasks } from '../signals/sources.js'
+import { signalNamed } from '../signals/text.js'
 import type { RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { readUserConfig } from '../state/store.js'
-import { claimOf, type HostReading, isFor, requestState } from './claims.js'
+import { claimOf, type HostReading, isFor, onTracker, requestState } from './claims.js'
 import {
   circles,
   freedBy,
@@ -112,7 +114,7 @@ export function chooseItems({
   const { root, store } = reading
   const rules = queueRules(root, store)
   const runs = listRuns(store, { repo: root })
-  const attached = runs.filter((run) => run.tracker && !run.maintenance)
+  const attached = runs.filter(onTracker)
   const merged = (run: RunState) => {
     if (run.merge) return true
     // On the host its request is merged too, and only into the branch that collects the work.
@@ -179,6 +181,12 @@ export function chooseItems({
   }
 
   const choice: Choice = { free: [], left: [], started: [], merges: [] }
+  const signals = recordedTasks({ root, store })
+  /** Its text came from outside, so being in the queue is not enough for anybody to work on it. */
+  const signalOf = ({ body, url }: Queued) => {
+    const known = signals.find((task) => task.url && task.url === url)
+    return known ? { source: known.source, id: known.id } : signalNamed(body)
+  }
   const claims = new Map(
     queue.map((item) => [item.id, claimOf(item, attached, reading, notes)] as const),
   )
@@ -199,7 +207,11 @@ export function chooseItems({
     const lacking = !writtenCriteria(body).length
     const pending = blockers.get(id) ?? []
     const circle = round.get(id)
+    const signal = signalOf(item)
     const reason =
+      (signal
+        ? `it comes from the signal ${signal.id} of ${signal.source}. Start it with wl signals start ${signal.source} ${signal.id}`
+        : undefined) ??
       (grant && kindProblem(item, grant)) ??
       (item.assignees?.length && !rules.assigned
         ? `${andList(item.assignees)} ${item.assignees.length === 1 ? 'has' : 'have'} it`

@@ -11,6 +11,7 @@ const DOCUMENT = {
   prd: ['prd-template', '## Problem\n## Goal\n## Acceptance\n## Slices\n'],
   'pull-request': ['pr-template', '## Why\n'],
   issue: ['issue-template', '## Acceptance criteria\n'],
+  signal: ['signal-template', '## Acceptance criteria\n'],
 } as const
 type Name = keyof typeof DOCUMENT
 const HOSTS = {
@@ -39,7 +40,7 @@ async function chosen(document: Name, layers: readonly string[], host: keyof typ
 }
 
 describe('the template in force', () => {
-  const every = ['spec', 'prd', 'pull-request', 'issue'] as const
+  const every = ['spec', 'prd', 'pull-request', 'issue', 'signal'] as const
   it.each(
     every.flatMap((document) =>
       (
@@ -108,7 +109,7 @@ it('refuses a file that is missing, lacks a section or is not in every clone', a
   expect(config['spec-template']).toBe('docs/good.md')
 })
 
-it.each(['spec', 'prd', 'pull-request', 'issue'] as const)(
+it.each(['spec', 'prd', 'pull-request', 'issue', 'signal'] as const)(
   'prints a built-in %s template that can be saved and chosen as it is',
   async (document) => {
     const { repo, invoke } = workspace()

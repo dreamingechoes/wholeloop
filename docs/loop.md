@@ -708,7 +708,7 @@ from it: the issue's criteria and wording stay, and any change is listed under
 
 ### Your own templates
 
-A spec, a PRD, a pull request and the issue of a slice each have a built-in shape. To use your team's, or your own,
+A spec, a PRD, a pull request, the issue of a slice and the task of a signal each have a built-in shape. To use your team's, or your own,
 choose a Markdown file for it:
 
 ```text
@@ -716,6 +716,7 @@ wl config set spec-template docs/templates/spec.md --shared
 wl config set prd-template docs/templates/prd.md
 wl config set pr-template ~/templates/pull-request.md --user
 wl config set issue-template docs/templates/issue.md --shared
+wl config set signal-template docs/templates/signal.md
 ```
 
 They follow [the order of every setting](#who-a-setting-applies-to), with one difference: the
@@ -725,14 +726,14 @@ with `.wholeloop/config.json`; a shared setting accepts only files of the reposi
 `built-in` goes back to the built-in shape.
 
 `wl template spec` prints the template in force and who chose it, and works for `prd`,
-`pull-request` and `issue` too. With `--default` it prints the built-in one, ready to save and edit.
+`pull-request`, `issue` and `signal` too. With `--default` it prints the built-in one, ready to save and edit.
 `wl config detect` proposes files whose name says that they are a spec or PRD template, and
 never applies them. `wl doctor` names a chosen template that cannot be used.
 
 A template can add sections, put them in another order and explain each one in an HTML comment on
 lines of its own. The comments guide whoever writes the document and do not count as content. It
 has to keep the sections that `wl` reads, with their names: Goal, Acceptance criteria and Checks
-in a spec, Problem, Goal, Acceptance and Slices in a PRD, and Acceptance criteria in an issue.
+in a spec, Problem, Goal, Acceptance and Slices in a PRD, and Acceptance criteria in an issue or a signal.
 `wl config set` refuses one without them. Every section that the template of a spec or a PRD adds
 needs an answer, or `N/A — <reason>`, before `wl plan approve` accepts the plan.
 
@@ -1544,6 +1545,12 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `factory-restarts` | `5` | How many times in a row [the factory service](autonomy.md#start-the-watch-again-by-itself) starts again after an error, before it gives up and tells you. It can also be a personal setting, with `--user` |
 | `factory-pause-after` | `3` | How many tasks in a row can stop for the same cause before [the factory takes nothing new](autonomy.md#when-the-problem-is-not-the-task) and asks you, or `off`. It can also be a personal setting, with `--user` |
 | `factory-fallback` | None | The clients that a new task uses [while yours cannot work](autonomy.md#when-the-problem-is-not-the-task), in order, as in `codex,opencode:provider/model`. It can also be a personal setting, with `--user` |
+| `signals-action` | `list` | What happens with [a signal that deserves a task](autonomy.md#turn-what-goes-wrong-into-tasks): `list`, `propose` or `create`. It can also be a personal setting, with `--user` |
+| `signals-details` | `off` | Whether the task of a signal has its details, which can hold private data. It can also be a personal setting, with `--user` |
+| `signals-interval` | `15` | The minutes between two readings of a source of signals by the factory. It can also be a personal setting, with `--user` |
+| `signals.<name>.when`, `signals.<name>.ignore` | None | [The rules of a source](autonomy.md#turn-what-goes-wrong-into-tasks), which say what deserves a task. `none` removes one. They can also be personal settings, with `--user` |
+| `signals.<name>.per-day` | `3` | How many tasks `wl` makes for that source in a day. It can also be a personal setting, with `--user` |
+| `signal-template` | `built-in` | The Markdown file whose [sections the task of a signal follows](#your-own-templates). It can also be a personal setting, with `--user` |
 | `issue-template` | `built-in` | The Markdown file whose [sections a published issue follows](#publishing-a-plan). It can also be a personal setting, with `--user` |
 | `pr-template` | `detect` | The Markdown file that a pull request description follows. `detect` uses the one the code host reads, or the built-in shape without one. It can also be a personal setting, with `--user` |
 | `attribution` | `drop` | Whether a commit names the co-authors that the reason of a build adds. Some clients sign the work of their model: `drop` leaves those lines out and says so, and `keep` writes the co-authors as trailers at the end of the commit. It can also be a personal setting, with `--user` |

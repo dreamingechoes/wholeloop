@@ -19,6 +19,8 @@ import { routineNamed } from '../maintenance/routines.js'
 import { isWorkType } from '../plan/naming.js'
 import { buildGate, reviewRounds, specGate } from '../run/clients.js'
 import { defaultBranch, validBranchName } from '../shared/git.js'
+import { grantedSources } from '../signals/pass.js'
+import { signalPreference, sourcesOf } from '../signals/sources.js'
 import { storeRoot } from '../state/location.js'
 import { checkedTree } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
@@ -178,6 +180,7 @@ function show(
         `Tracker comments: ${policy.comment ? 'one per item' : 'off'}.`,
         ...moveLines(policy, root, store),
         ...maintenance.map(useLine),
+        ...signalLines(policy, root, store),
         ...(warning ? [warning] : []),
       ].join('\n'),
     )
@@ -259,6 +262,17 @@ function moveLines(policy: Policy, root: string, store: string): string[] {
   if (!policy.move) return []
   const names = Object.entries(cardNames(root, store)).map(([state, name]) => `${state}: ${name}`)
   return [moveProblem(policy, root, store) ?? `Cards move to ${names.join(', ')}.`]
+}
+
+/** Reading a source runs its command, so a grant shows which ones the factory will run. */
+function signalLines({ signals }: Policy, root: string, store: string): string[] {
+  if (!signals?.length) return []
+  const now = sourcesOf({ root, store })
+  return signals.map(({ source, command }) =>
+    now.find(({ name }) => name === source)?.fingerprint === command
+      ? `Signals of ${source}: the factory reads them every ${signalPreference({ root, store }, 'signals-interval')} minutes and starts none.`
+      : `Signals of ${source}: its command or its rules changed after the grant, so the factory does not read them. Review them and grant a policy again.`,
+  )
 }
 
 function criteriaLines(
@@ -383,6 +397,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
   const expiry = number(values.expires ?? '7', 'expires', 30)
   const { fingerprint: queue } = taskBindings(root, store)
   const maintain = routines(values.maintain, root, store)
+  const signals = grantedSources({ root, store })
   const allPaths = paths(list(values.paths, ['.']))
   if (!kinds.length || !allPaths.length)
     throw usageError('Name at least one work kind and one allowed path.', GRANT)
@@ -409,6 +424,7 @@ function grant(args: string[], io: Io, root: string, store: string) {
     ...(queue ? { queue } : {}),
     ...(move ? { move } : {}),
     ...(maintain?.length ? { maintain } : {}),
+    ...(signals.length ? { signals } : {}),
     ...(review ? { review } : {}),
     ...(questions ? { questions } : {}),
     ...(criteria ? { criteria } : {}),

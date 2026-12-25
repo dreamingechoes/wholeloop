@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/signal@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/signal@1"
+    },
+    "source": {
+      "type": "string"
+    },
+    "standing": {
+      "enum": ["open", "dismissed", "shown", "sent"]
+    },
+    "signal": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "count": {
+          "type": "number"
+        },
+        "people": {
+          "type": "number"
+        },
+        "firstSeen": {
+          "type": "string"
+        },
+        "lastSeen": {
+          "type": "string"
+        },
+        "location": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "task": {
+          "type": "string"
+        },
+        "foundAt": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "pullRequest": {
+          "type": "string"
+        },
+        "returned": {
+          "type": "object",
+          "properties": {
+            "slug": {
+              "type": "string"
+            },
+            "at": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "required": ["slug", "at"],
+          "additionalProperties": false
+        },
+        "uncertain": {
+          "const": true
+        }
+      },
+      "required": ["id", "title", "foundAt"],
+      "additionalProperties": false
+    },
+    "title": {
+      "type": "string"
+    },
+    "body": {
+      "type": "string"
+    },
+    "destination": {
+      "type": "string"
+    },
+    "public": {
+      "type": "boolean"
+    },
+    "url": {
+      "type": "string"
+    }
+  },
+  "required": ["schema", "source", "standing", "signal", "title", "body"],
+  "additionalProperties": false
+}

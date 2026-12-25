@@ -25,6 +25,7 @@ import { type SkillInvoker, skillInvoker } from '../cli/skill.js'
 import type { maintenanceOrigin } from '../contracts/maintenance.js'
 import type { trackerItem } from '../contracts/policy.js'
 import type { Value } from '../contracts/schema.js'
+import type { signalOrigin } from '../contracts/signals.js'
 import { outlookLine } from '../cost/forecast.js'
 import { lookAhead, lookAheadHere } from '../cost/outlook.js'
 import { type BriefOrigin, briefLines, briefOrigin, finishedBrief } from '../discover/from-brief.js'
@@ -165,6 +166,7 @@ export async function startPlan(
     proposes?: boolean
     sliceSlug?: string
     maintenance?: Value<typeof maintenanceOrigin>
+    signal?: Value<typeof signalOrigin>
   } = {},
 ): Promise<number> {
   const { values, positionals } = parse(
@@ -318,6 +320,7 @@ export async function startPlan(
     ...(source.sliceSlug ? { sliceSlug: source.sliceSlug } : {}),
     ...(source.integrationBase ? { integrationBase: source.integrationBase } : {}),
     ...(source.maintenance ? { maintenance: source.maintenance } : {}),
+    ...(source.signal ? { signal: source.signal } : {}),
     ...(earlier ? { after: earlier.after } : {}),
     ...(repairs ? { repairs: { run: repairs.run, slug: repairs.slug, error: repairs.error } } : {}),
     ...(adopted ? { lesson: adopted } : {}),
@@ -434,8 +437,8 @@ export async function startPlan(
       ...rulesLines(rules),
       ...(read && 'text' in read && issueFile
         ? [
-            source.maintenance && issue === null
-              ? `Proposal: ${shownPath(io.cwd, issueFile)} (${read.title})`
+            (source.maintenance || source.signal) && issue === null
+              ? `${source.signal ? 'Signal' : 'Proposal'}: ${shownPath(io.cwd, issueFile)} (${read.title})`
               : `Issue: ${shownPath(io.cwd, issueFile)} (#${issue}, ${read.title})`,
           ]
         : []),

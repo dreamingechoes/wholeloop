@@ -17,6 +17,7 @@ import {
   personCreatesBoard,
   personPublishes,
   personStartsFix,
+  personStartsSignal,
 } from '../policy/policy.js'
 import { ancestorNames } from '../shared/ancestry.js'
 import { repositoryRoots } from '../shared/git.js'
@@ -197,6 +198,8 @@ export function guardHeadless(command: string, args: string[], io: Io) {
       `use only ${allowed}.`,
     )
   }
+  // A turn that builds one thing has no reason to read what strangers wrote about others.
+  if (command === 'signals') return personStartsSignal()
   const scope = scopedRun(io) ?? ask('There is no active headless turn for this repository.')
   const [sub, target, ...options] = args
   const step = io.env[STEP]

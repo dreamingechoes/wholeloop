@@ -55,6 +55,10 @@ if (args[1] === 'graphql') {
     items.map(({ body, ...item }) => ({ ...item, [number ? 'body' : 'description']: body }))
   const page = (list) => ({ nodes: list, pageInfo: { hasNextPage: false, endCursor: null } })
   const { milestones, issues } = load()
+  if (args.some((arg) => arg.startsWith('since='))) {
+    print([{ data: { repository: { issues: page(issues) } } }])
+    process.exit(0)
+  }
   const repository = number
     ? { milestone: { issues: page(nodes(issues.filter(({ milestone }) => milestone === number))) } }
     : { milestones: page(nodes(milestones)) }
@@ -99,9 +103,10 @@ const [kind, id, inside] = path.split('/')
 const body = input && (input.body ?? input.description)
 if (inside === 'issues' || (kind === 'issues' && !id && !input)) {
   const milestone = Number(id ?? /milestone=(\d+)/.exec(args[1])?.[1])
+  const recent = args[1].includes('updated_after=')
   answer(
     'issues',
-    project.issues.filter((issue) => issue.milestone === milestone),
+    project.issues.filter((issue) => recent || issue.milestone === milestone),
   )
 } else if (!id && !input) answer(kind, project[kind])
 else if (!id) {

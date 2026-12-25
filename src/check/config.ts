@@ -11,13 +11,13 @@ import { MAX_RESEARCH_ANGLES } from '../discover/angles.js'
 import { NOTICE_KINDS, quietHours } from '../factory/notice-rules.js'
 import {
   ASSIGNED,
-  CARD_STATES,
   DEFAULT_PRIORITIES,
   INCOMPLETE,
   type Incomplete,
   parseOrder,
   parseStates,
   QUEUE_ORDER,
+  QUEUE_STATES,
 } from '../factory/order.js'
 import { DEFAULT_PLAN_ANGLES, DEFAULT_PLAN_ROUNDS, PLAN_ANGLE_NAMES } from '../plan/angles.js'
 import { checkpointDays } from '../plan/checkpoint-days.js'
@@ -32,6 +32,7 @@ import {
 } from '../review/angles.js'
 import { git, mainRoot } from '../shared/git.js'
 import { webUrl } from '../shared/web-url.js'
+import { parseRule } from '../signals/rules.js'
 import { locationEnv, storeRoot } from '../state/location.js'
 import { readRepositoryState, readUserConfig, writeRepositoryState } from '../state/store.js'
 
@@ -164,6 +165,10 @@ export type Verify = (typeof VERIFY)[number]
 export const TEST_SENSITIVITY = ['required', 'reported', 'off'] as const
 export type TestSensitivity = (typeof TEST_SENSITIVITY)[number]
 export const DEFAULT_TEST_PATHS = '**/test/**,**/tests/**,**/__tests__/**,**/*.test.*,**/*.spec.*'
+
+/** What happens with a signal that deserves a task (#551). */
+export const SIGNALS_ACTIONS = ['list', 'propose', 'create'] as const
+export type SignalsAction = (typeof SIGNALS_ACTIONS)[number]
 
 type Parsed = { value: string | number } | { problem: string }
 
@@ -308,6 +313,33 @@ export const angleSettings = (config: Config | null | undefined) =>
       : [],
   )
 
+const RULE_FIELDS = ['when', 'ignore'] as const
+type SignalField = (typeof RULE_FIELDS)[number] | 'per-day'
+export const DEFAULT_PER_DAY = 3
+/** What one source of failures has of its own, such as signals.app-errors.when (#551). */
+export function signalSetting(key: string): { source: string; field: SignalField } | null {
+  const [, source = '', field] =
+    /^signals\.([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\.(when|ignore|per-day)$/.exec(key) ?? []
+  return field ? { source, field: field as SignalField } : null
+}
+function parseSignalSetting(key: string, field: SignalField, raw: string): Parsed {
+  if (field === 'per-day') return wholeNumber(key, 1)(raw)
+  if (raw === 'none') return { value: raw }
+  const read = parseRule(raw)
+  return 'problem' in read
+    ? { problem: `${key} cannot be used: ${read.problem}.` }
+    : { value: raw.replace(/\s+/g, ' ') }
+}
+/** The settings of single angles and of single sources, which have no place in the fixed list. */
+export const ownSettings = (config: Config | null | undefined) => [
+  ...angleSettings(config),
+  ...Object.entries(config ?? {}).flatMap(([key, value]) =>
+    signalSetting(key) && ((typeof value === 'string' && value.trim()) || typeof value === 'number')
+      ? [{ key, value: String(value) }]
+      : [],
+  ),
+]
+
 /** The settings a person can also keep for every repository, besides branch and approvals. */
 export const RUN_SETTINGS: readonly string[] = [
   'run-client',
@@ -347,7 +379,11 @@ export const RUN_SETTINGS: readonly string[] = [
   'prd-template',
   'pr-template',
   'issue-template',
+  'signal-template',
   'attribution',
+  'signals-action',
+  'signals-details',
+  'signals-interval',
   'queue-order',
   'queue-priorities',
   'queue-incomplete',
@@ -575,6 +611,7 @@ export const SETTINGS = {
   'prd-template': templateSetting('PRDs', 'built-in'),
   'pr-template': templateSetting('pull requests', 'detect'),
   'issue-template': templateSetting('published issues', 'built-in'),
+  'signal-template': templateSetting('the tasks of signals', 'built-in'),
   attribution: {
     default: 'drop',
     help: 'drop or keep: whether commits name the co-authors that the reason of a build adds',
@@ -582,6 +619,27 @@ export const SETTINGS = {
       value === 'drop' || value === 'keep'
         ? { value }
         : { problem: 'attribution must be drop or keep.' },
+  },
+  'signals-action': {
+    default: 'list' as SignalsAction,
+    help: `what happens with a signal that deserves a task: ${SIGNALS_ACTIONS.join(', ')}; propose prepares it for you to send, and create sends it`,
+    parse: (value: string): Parsed =>
+      SIGNALS_ACTIONS.some((known) => known === value)
+        ? { value }
+        : { problem: `signals-action must be one of ${SIGNALS_ACTIONS.join(', ')}.` },
+  },
+  'signals-details': {
+    default: 'off',
+    help: 'on or off: whether the task of a signal has its details, which can hold private data',
+    parse: (value: string): Parsed =>
+      value === 'on' || value === 'off'
+        ? { value }
+        : { problem: 'signals-details must be on or off.' },
+  },
+  'signals-interval': {
+    default: 15,
+    help: 'the minutes between two readings of a source of signals by the factory',
+    parse: wholeNumber('signals-interval', 1),
   },
   'queue-order': {
     default: 'source',
@@ -619,7 +677,7 @@ export const SETTINGS = {
   },
   'queue-states': {
     default: 'none',
-    help: `none, or what your board calls each state, as in review=In review, separated by commas; the states are ${CARD_STATES.join(', ')}`,
+    help: `none, or what your board calls each state, as in review=In review, separated by commas; the states are ${QUEUE_STATES.join(', ')}`,
     parse: (value: string): Parsed => {
       const names = parseStates(value)
       return names
@@ -630,7 +688,7 @@ export const SETTINGS = {
                 .join(',') || 'none',
           }
         : {
-            problem: `queue-states needs none, or a name for each state as in review=In review, separated by commas. The states are ${CARD_STATES.join(', ')}.`,
+            problem: `queue-states needs none, or a name for each state as in review=In review, separated by commas. The states are ${QUEUE_STATES.join(', ')}.`,
           }
     },
   },
@@ -824,6 +882,10 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
     keys: ['queue-order', 'queue-priorities', 'queue-incomplete', 'queue-states', 'queue-assigned'],
   },
   {
+    title: 'Signals',
+    keys: ['signals-action', 'signals-details', 'signals-interval', 'signal-template'],
+  },
+  {
     title: 'Factory',
     keys: [
       'factory-interval',
@@ -928,6 +990,11 @@ export function withSetting(
   const own = angleSetting(key)
   if (own) {
     const parsed = SETTINGS[`review-${own.field}`].parse(raw.trim())
+    return 'problem' in parsed ? parsed : { config: { ...config, [key]: parsed.value } }
+  }
+  const signal = signalSetting(key)
+  if (signal) {
+    const parsed = parseSignalSetting(key, signal.field, raw.trim())
     return 'problem' in parsed ? parsed : { config: { ...config, [key]: parsed.value } }
   }
   if (!(SETTING_KEYS as string[]).includes(key)) {

@@ -163,12 +163,23 @@ const TELL: Tell = {
     text: `Decided ${decision}${heard ? decidedBy({ heard }) : ''}${withCaseAgainst(against)}: ${note}`,
     matters: true,
   }),
-  'plan.started': ({ tracker, idea, kind, requeuedFrom, maintenance, chosen, criteria }) => ({
+  'plan.started': ({
+    tracker,
+    idea,
+    kind,
+    requeuedFrom,
+    maintenance,
+    signal,
+    chosen,
+    criteria,
+  }) => ({
     text: maintenance
       ? `Started from the maintenance routine ${maintenance.routine}${maintenance.policy ? ', under the policy' : ''}: ${quoted(tracker?.title ?? maintenance.item)}`
-      : tracker
-        ? `Taken from the queue${requeuedFrom ? ` again, after ${requeuedFrom.slug}` : ''}: ${quoted(tracker.title)}`
-        : `${kind === 'initiative' ? 'Initiative' : 'Plan'} started${idea ? `: ${idea}` : ''}`,
+      : signal
+        ? `Started from the signal ${signal.item} of ${signal.source}: ${quoted(tracker?.title ?? signal.item)}`
+        : tracker
+          ? `Taken from the queue${requeuedFrom ? ` again, after ${requeuedFrom.slug}` : ''}: ${quoted(tracker.title)}`
+          : `${kind === 'initiative' ? 'Initiative' : 'Plan'} started${idea ? `: ${idea}` : ''}`,
     details: [
       chosen && `Why now: ${chosen}`,
       criteria && 'It has no acceptance criteria, so its plan proposes them.',

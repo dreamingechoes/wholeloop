@@ -53,6 +53,7 @@ import {
   configTarget,
   configuredChecks,
   missingChecks,
+  ownSettings,
   PROJECT_CONFIG,
   RUN_SETTINGS,
   readConfig,
@@ -64,6 +65,7 @@ import {
   SETTINGS,
   settingValues,
   setupCommand,
+  signalSetting,
   targetName,
   unsharedConfig,
   withCheck,
@@ -77,6 +79,8 @@ const SET = `wl config set <${SETTING_KEYS.join('|')}> <value> [--user | --share
 const SET_CLIENT = 'wl config set client.<id> <path> [--json]'
 const SET_ANGLE =
   'wl config set review.<angle>.<client|model|minimum> <value> [--user | --shared] [--json]'
+const SET_SIGNAL =
+  'wl config set signals.<source>.<when|ignore|per-day> <value> [--user | --shared] [--json]'
 const SHOW = 'wl config show [--all] [--json]'
 const COPY = 'wl config copy-checks [--for <slug>] [--json]'
 const BIND = `wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--fields '<json>'] [--change "<template>"] [--about "<what for>"] [--user | --shared] [--json]`
@@ -158,8 +162,8 @@ function show(
       sourceFile: USER_CONFIG,
     })),
   )
-  // Only the angles that somebody chose for have a setting. The rest follow the whole review.
-  const own = angleSettings(config)
+  // Only the angles and the sources that somebody chose for have a setting of their own.
+  const own = ownSettings(config)
   settings.push(
     ...own.map(({ key, value }) => {
       const from = root ? configSource(root, key) : CONFIG_PATH
@@ -170,7 +174,7 @@ function show(
         ...(from === CONFIG_PATH ? {} : { sourceFile: from }),
       }
     }),
-    ...angleSettings(user)
+    ...ownSettings(user)
       .filter(({ key }) => !own.some((setting) => setting.key === key))
       .map((setting) => ({ ...setting, source: 'file' as const, sourceFile: USER_CONFIG })),
   )
@@ -236,7 +240,8 @@ function show(
                     (keys.includes('workspace') && clientKey(key) !== null) ||
                     (keys.includes('run-review') && angleSetting(key)?.kind === 'review') ||
                     (keys.includes('research-angles') && angleSetting(key)?.kind === 'research') ||
-                    (keys.includes('plan-angles') && angleSetting(key)?.kind === 'plan'),
+                    (keys.includes('plan-angles') && angleSetting(key)?.kind === 'plan') ||
+                    (keys.includes('signals-action') && signalSetting(key) !== null),
                 )
                 .map((setting) => line(setting, width)),
             ]),
@@ -413,7 +418,13 @@ async function set(args: string[], io: Io): Promise<number> {
   const root = requireCheckout(io.cwd)
   const repository = current(root)
   const preference = key === 'branch' || key === 'approvals'
-  if (values.user && !preference && !RUN_SETTINGS.includes(key) && !angleSetting(key))
+  if (
+    values.user &&
+    !preference &&
+    !RUN_SETTINGS.includes(key) &&
+    !angleSetting(key) &&
+    !signalSetting(key)
+  )
     throw usageError(
       `--user is available for branch, approvals, ${RUN_SETTINGS.slice(0, -1).join(', ')} and ${RUN_SETTINGS.at(-1)}.`,
       SET,
@@ -433,6 +444,16 @@ async function set(args: string[], io: Io): Promise<number> {
       )
   }
   const store = storeRoot(io.env)
+  const signal = signalSetting(key)
+  if (
+    signal &&
+    !effectiveBindings(store, repository).some(({ point }) => point === `signals.${signal.source}`)
+  )
+    throw new CliError(
+      `There is no source of signals named ${signal.source}.`,
+      EXIT.refused,
+      `bind it first with wl config bind signals.${signal.source} command "<command>".`,
+    )
   const target = configTarget(root, values.shared, key)
   const layer = values.user ? readUserConfig(store) : readTarget(root, target)
   const document = templateDocument(key)
@@ -447,9 +468,11 @@ async function set(args: string[], io: Io): Promise<number> {
     throw new CliError(
       result.problem,
       EXIT.refused,
-      result.meant
-        ? 'run it again with the right name. wl config show --all lists every setting.'
-        : `run it as ${SET}, where ${SETTING_KEYS.map((name) => `${name} is ${SETTINGS[name].help}`).join('; ')}`,
+      signal
+        ? `run it as ${SET_SIGNAL}, with a rule such as "people >= 5 or count >= 50"`
+        : result.meant
+          ? 'run it again with the right name. wl config show --all lists every setting.'
+          : `run it as ${SET}, where ${SETTING_KEYS.map((name) => `${name} is ${SETTINGS[name].help}`).join('; ')}`,
     )
   const named =
     key === 'review-angles' || key === 'plan-angles' ? String(result.config[key]).split(',') : []
@@ -539,7 +562,19 @@ async function copyChecks(args: string[], io: Io): Promise<number> {
 
 export const configCommand: Command = {
   summary: 'Declare the checks and set the preferences for this repository',
-  usage: [ADD_CHECK, SET, SET_ANGLE, SET_CLIENT, SHOW, PERSONAL, COPY, BIND, APPLY, DETECT],
+  usage: [
+    ADD_CHECK,
+    SET,
+    SET_ANGLE,
+    SET_SIGNAL,
+    SET_CLIENT,
+    SHOW,
+    PERSONAL,
+    COPY,
+    BIND,
+    APPLY,
+    DETECT,
+  ],
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub === 'add-check') return addCheck(rest, io)
@@ -556,9 +591,19 @@ export const configCommand: Command = {
     }
     throw usageError(
       'Choose add-check, set, show, personal, copy-checks, bind, apply or detect.',
-      [ADD_CHECK, SET, SET_ANGLE, SET_CLIENT, SHOW, PERSONAL, COPY, BIND, APPLY, DETECT].join(
-        ' | ',
-      ),
+      [
+        ADD_CHECK,
+        SET,
+        SET_ANGLE,
+        SET_SIGNAL,
+        SET_CLIENT,
+        SHOW,
+        PERSONAL,
+        COPY,
+        BIND,
+        APPLY,
+        DETECT,
+      ].join(' | '),
     )
   },
 }

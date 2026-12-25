@@ -731,6 +731,25 @@
             },
             "required": ["routine", "item", "at"],
             "additionalProperties": false
+          },
+          "signal": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "item": {
+                "type": "string"
+              },
+              "task": {
+                "const": true
+              },
+              "at": {
+                "type": "string"
+              }
+            },
+            "required": ["source", "item", "at"],
+            "additionalProperties": false
           }
         },
         "required": [

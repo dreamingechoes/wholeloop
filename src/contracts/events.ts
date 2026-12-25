@@ -94,6 +94,7 @@ import {
   workType,
   worktreeSetup,
 } from './shared.js'
+import { signalOrigin } from './signals.js'
 
 export const eventSchemaName = 'wholeloop/event@2'
 
@@ -168,6 +169,7 @@ export const eventSchema = union(
     sliceSlug: optional(string),
     integrationBase: optional(string),
     maintenance: optional(maintenanceOrigin),
+    signal: optional(signalOrigin),
     slug: string,
     idea: optional(string),
     workType: optional(workType),

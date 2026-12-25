@@ -14,6 +14,7 @@ import {
   usageFor,
 } from '../policy/policy.js'
 import { factoryService, SERVICE, STARTS, startFactory } from '../service/command.js'
+import { signalsPass } from '../signals/pass.js'
 import {
   claimFactory,
   type FactoryState,
@@ -26,6 +27,7 @@ import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { saveHold, serviceStanding } from '../state/service.js'
 import { beforeRoutines, type Choice, chooseItems } from './choose.js'
+import { onTracker } from './claims.js'
 import { dayResumes, letThrough, openRuns, pauseLine } from './escalation.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
 import { moveCards } from './move.js'
@@ -94,8 +96,7 @@ async function intake(
     ...(waits.left.length ? { left: waits.left } : {}),
     ...(waits.merges.length ? { merges: waits.merges } : {}),
   })
-  const attached = () =>
-    listRuns(store, { repo: root }).filter((run) => run.tracker && !run.maintenance)
+  const attached = () => listRuns(store, { repo: root }).filter(onTracker)
   const running = () => readFactory(store, root)?.phase === 'running'
   const authorized = () => {
     const current = activePolicy(store, root)
@@ -110,6 +111,8 @@ async function intake(
   try {
     saveFactory(store, root, state('running'))
     let queue: Queued[]
+    // Before the queue, so that a task made now can already be in it.
+    await signalsPass(factory, grant, io.env, io.clock?.now() ?? Date.now(), notes)
     try {
       const binding = authorized().queue
       queue = binding ? await readQueue(root, io.env, binding.source, notes) : []

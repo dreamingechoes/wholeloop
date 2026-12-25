@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/signal-explained@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/signal-explained@1"
+    },
+    "id": {
+      "type": "string"
+    },
+    "found": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "deserves": {
+            "type": "boolean"
+          },
+          "why": {
+            "type": "string"
+          },
+          "when": {
+            "type": "string"
+          },
+          "ignore": {
+            "type": "string"
+          }
+        },
+        "required": ["source", "title", "deserves", "why"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["schema", "id", "found"],
+  "additionalProperties": false
+}

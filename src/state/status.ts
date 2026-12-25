@@ -39,6 +39,7 @@ import { withInterruption } from '../run/interruption.js'
 import { count } from '../shared/count.js'
 import { mainRoot } from '../shared/git.js'
 import { webUrl } from '../shared/web-url.js'
+import { signalsStanding } from '../signals/sources.js'
 import { type Attention, attentionNotes, attentionOf, GROUPS, type Group } from './attention.js'
 import type { RunEvent } from './events.js'
 import { factoryStanding } from './factory.js'
@@ -382,6 +383,7 @@ export function formatRuns(
         : ''
     const notes = [
       ...(run.maintenance ? [`maintenance ${run.maintenance.routine}`] : []),
+      ...(run.signal ? [`signal ${run.signal.item} of ${run.signal.source}`] : []),
       ...attentionNotes(attention, now),
       ...policyNote(run),
       ...readsNote(run),
@@ -503,6 +505,7 @@ export const statusCommand: Command = {
     const factory = root ? factoryStanding(store, root) : null
     const service = root ? serviceStanding(store, root) : null
     const maintenance = root && !slug ? maintenanceStanding({ root, store }) : undefined
+    const signals = root && !slug ? signalsStanding({ root, store }, io.env, now) : undefined
     const parked = root
       ? escalationsOf(store, openRuns(store, root), now).filter(({ ended }) => !ended)
       : []
@@ -512,6 +515,7 @@ export const statusCommand: Command = {
         ...(factory ? { factory } : {}),
         ...(service ? { factoryService: service } : {}),
         ...(maintenance ? { maintenance } : {}),
+        ...(signals ? { signals } : {}),
         ...(parked.length ? { parked } : {}),
         scope: all ? 'all' : 'repository',
         runs: runs.map((run) => {
@@ -583,6 +587,12 @@ export const statusCommand: Command = {
         maintenance.readAt
           ? `Maintenance: ${maintenance.open} open ${maintenance.open === 1 ? 'proposal' : 'proposals'}, read ${duration(Math.max(0, Math.round((now - Date.parse(maintenance.readAt)) / 1000)))} ago. See wl maintain.`
           : 'Maintenance: a routine was never read. Read it with wl maintain.',
+      )
+    if (signals)
+      io.out(
+        signals.readAt
+          ? `Signals: ${signals.open} ${signals.open === 1 ? 'deserves' : 'deserve'} a task and ${signals.open === 1 ? 'has' : 'have'} none, read ${duration(Math.max(0, Math.round((now - Date.parse(signals.readAt)) / 1000)))} ago. See wl signals.`
+          : 'Signals: a source was never read. Read it with wl signals.',
       )
     for (const { repo, worktree } of leftovers)
       io.out(statusLeftoverLine(worktree, repo === root ? undefined : repo))

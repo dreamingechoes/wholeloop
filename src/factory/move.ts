@@ -14,7 +14,7 @@ import type { RunEvent } from '../state/events.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readUserConfig, takeRepositoryTask } from '../state/store.js'
-import { isFor } from './claims.js'
+import { isFor, onTracker } from './claims.js'
 import { dayResumes, letThrough, standing } from './escalation.js'
 import { type CardState, parseStates } from './order.js'
 
@@ -102,9 +102,7 @@ interface Due {
 /** The cards that are not where the record says. A dropped item can be taken again by another run. */
 function dueCards({ root, store, io }: Where, board: Board): Due[] {
   const events = new Map<string, RunEvent[]>()
-  const all = listRuns(store, { repo: root, events }).filter(
-    (run): run is Due['run'] => Boolean(run.tracker) && !run.maintenance,
-  )
+  const all = listRuns(store, { repo: root, events }).filter(onTracker)
   const followed = new Set(all.flatMap(({ requeuedFrom }) => requeuedFrom?.run ?? []))
   const now = io.clock?.now() ?? Date.now()
   return all.flatMap((run) => {

@@ -70,14 +70,20 @@ const same = (one: string, other: string) => one.trim().toLowerCase() === other.
 /**
  * The blocks in the order of a team's template (#564). What the team adds stays with its own text for
  * whoever takes the issue, and a part that the template does not name goes after it, so the preview
- * never loses one. The last two are the place in the plan and the lines that the factory reads.
+ * never loses one. The last ones are the place in the plan and the lines that the factory reads.
  */
-function issueShape(template: string | null, blocks: readonly string[]): string[] {
+export function issueShape(
+  template: string | null,
+  blocks: readonly string[],
+  known: readonly string[] = ISSUE_SECTIONS,
+  /** How many blocks at the end are not sections. */
+  last = 2,
+): string[] {
   if (template === null) return [...blocks]
   const text = withoutComments(parseSpec(template).body)
   const headings = markdownHeadings(text).filter(({ level }) => level === 2)
   const named = headings.map(({ title }) => title)
-  const own = blocks.slice(0, -2)
+  const own = blocks.slice(0, -last)
   return [
     text.slice(0, headings[0]?.start).trim(),
     ...headings.map(({ title, after }, index) => {
@@ -85,11 +91,11 @@ function issueShape(template: string | null, blocks: readonly string[]): string[
       const written = text.slice(after, headings[index + 1]?.start).trim()
       if (block) return written ? `${block}\n\n${written}` : block
       // A part of wl without content is left out, as it is without a template.
-      if (!written && ISSUE_SECTIONS.some((known) => same(known, title))) return ''
+      if (!written && known.some((name) => same(name, title))) return ''
       return `## ${title}\n${written || 'Not in the plan.'}`
     }),
     ...own.filter((block) => !named.some((title) => same(headingOf(block) ?? '', title))),
-    ...blocks.slice(-2),
+    ...blocks.slice(-last),
   ].filter(Boolean)
 }
 
