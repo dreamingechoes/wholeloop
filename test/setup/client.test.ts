@@ -1,6 +1,6 @@
 // Getting a repository ready from a client (#628): the same settings as in a terminal, and nobody works
 // alone because of something that the person said before they read its limits.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { LOGIN, writeExecutable } from '../../measure/smoke/executable.js'
@@ -42,7 +42,7 @@ it('works alone only after an answer to its limits, and leaves what a terminal l
   const early = await f.apply(repo, ...ALONE)
   expect([early.code, early.err]).toEqual([
     3,
-    expect.stringContaining('Nobody has read the limits'),
+    expect.stringContaining('Nobody has read what this sets'),
   ])
   expect(early.err).toContain('--preview')
 
@@ -74,8 +74,34 @@ it('asks again when the limits are not the ones that were shown', async () => {
   f.says(repo, 'Yes.', 1)
   await f.wl(repo, 'config', 'set', 'review-minimum', '5')
   const { code, err } = await f.apply(repo, ...ALONE)
-  expect([code, err]).toEqual([3, expect.stringContaining('Nobody has read the limits')])
+  expect([code, err]).toEqual([3, expect.stringContaining('Nobody has read what this sets')])
   expect(f.left(repo).policy).toBeNull()
+})
+
+it.each([
+  ['what is recommended', ['work=spec', 'client=claude', 'tasks=github-issues']],
+  ['only where the tasks are', ['tasks=github-issues']],
+  ['how much waits for the person', ['approvals=spec']],
+])('does not take %s from a session as the answer of the person', async (_, answers) => {
+  const f = client()
+  const repo = project(bare)
+  f.says(repo, 'Set this up.', -5)
+  expect(await f.apply(repo, ...answers)).toMatchObject({
+    code: 3,
+    err: expect.stringContaining('Nobody has read what this sets'),
+  })
+  await f.apply(repo, ...answers, '--preview')
+  expect(await f.apply(repo, ...answers)).toMatchObject({
+    code: 3,
+    err: expect.stringContaining('Nothing was written.'),
+  })
+  const shared = join(repo, '.wholeloop', 'config.json')
+  expect(f.left(repo)).toEqual({ settings: null, policy: null })
+  expect(existsSync(shared)).toBe(false)
+  f.says(repo, 'Yes.', 1)
+  const { code, out } = await f.apply(repo, ...answers)
+  expect([code, out]).toEqual([0, expect.stringMatching(/^(?:Set|Applied) /)])
+  expect(f.left(repo).settings !== null || existsSync(shared)).toBe(true)
 })
 
 it('names the skill in a client and the command in a terminal, and starts neither', async () => {

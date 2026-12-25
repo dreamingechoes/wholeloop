@@ -42,38 +42,40 @@ const STATE = 'setup'
 const TERMINAL = 'ask the person to run wl setup in their own terminal, which asks the same.'
 
 /**
- * Remembers which limits a session was given to show, and when. Without it, any earlier message of
- * the person, such as the one that asked for the setup, would count as their yes to limits that they
+ * Remembers what a session was given to show, and when. Without it, any earlier message of the
+ * person, such as the one that asked for the setup, would count as their yes to something that they
  * had not seen.
  */
-export function noteShown(root: string, io: Io, limits: readonly string[]): void {
+export function noteShown(root: string, io: Io, summary: string): void {
   if (detectSession(io.env))
-    writeRepositoryState(storeRoot(io.env), STATE, root, { at: new Date().toISOString(), limits })
+    writeRepositoryState(storeRoot(io.env), STATE, root, { at: new Date().toISOString(), summary })
 }
 
-function shownAt(root: string, io: Io, limits: readonly string[]): number | null {
+function shownAt(root: string, io: Io, summary: string): number | null {
   try {
     const shown = readRepositoryState(storeRoot(io.env), STATE, root) as {
       at: string
-      limits: string[]
+      summary: string
     } | null
-    return shown && shown.limits.join('\n') === limits.join('\n')
-      ? Date.parse(shown.at) || null
-      : null
+    return shown?.summary === summary ? Date.parse(shown.at) || null : null
   } catch {
     // What cannot be read was not shown, and showing it again is one command.
     return null
   }
 }
 
-/** Only the person gives a policy. It is asked before the first write, so a refusal leaves nothing. */
-export function requirePerson(root: string, io: Io, limits: readonly string[]): void {
+/**
+ * Only the person gives a policy, and a session does not answer for them: a client that cannot ask can
+ * take what is recommended as the answer. It is asked before the first write, so a refusal leaves
+ * nothing.
+ */
+export function requirePerson(root: string, io: Io, summary: string): void {
   const previous = storedPolicy(storeRoot(io.env), root)
   const since = Date.parse(previous?.changedAt ?? '') || 0
-  const shown = detectSession(io.env) ? shownAt(root, io, limits) : 0
+  const shown = detectSession(io.env) ? shownAt(root, io, summary) : 0
   if (shown === null)
     throw new CliError(
-      'Nobody has read the limits of working alone yet, so nothing was written.',
+      'Nobody has read what this sets yet, so nothing was written.',
       EXIT.refused,
       'run the same command with --preview, show all of it to the person and wait for their answer.',
     )

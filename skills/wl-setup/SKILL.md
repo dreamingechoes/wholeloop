@@ -28,6 +28,9 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
      model: each answer is a client, or a client and its model as `<client>:<model>`.
    - `needs` is what the option they chose still has to know.
 
+   Then wait. Without a way to ask here, write the questions and stop: what is recommended is not
+   their answer.
+
 3. Show what the answers would write, before writing it. An answer is `<name>=<value>`, a part is
    `<part>=<client>:<model>`, and what an option needs is `<value>.<name>=<text>`:
 
@@ -35,8 +38,8 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
 
    Repeat all of it, with every limit when they chose to work alone. Ask whether to set it, and wait.
 
-4. When they agree, run the same command without `--preview`. Working alone needs their answer after
-   that summary, and `wl` looks for it in the session. When it does not find it, nothing is written:
+4. When they agree, run the same command without `--preview`. It needs their answer after that
+   summary, and `wl` looks for it in the session. When it does not find it, nothing is written:
    ask them to run `wl setup` in their own terminal, which asks the same.
 
 5. Offer `wl setup --try`, which proves in a separate worktree that a build works here.
