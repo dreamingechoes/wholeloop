@@ -146,31 +146,25 @@ it.concurrent('says why a proposal or a routine stays outside', async () => {
   expect(f.taken()).toEqual([])
 }, 20_000)
 
-it.concurrent.each([
-  ['draft', 'spec,result', []],
-  ['ready', 'spec,result,ready', []],
-  ['integrated', 'spec,result,ready,integrate', ['--integration', 'review/queue']],
-])(
-  'ends at the draft when the policy reaches %s',
-  async (until, points, extra) => {
-    const f = await routine([proposed('titles-1')])
-    await f.scripted(
-      ...['policy', 'grant', '--points', points, '--until', until, ...HOURS, ...extra],
-      ...['--maintain', 'dependencies=1'],
-    )
-    const { report } = await f.factory()
-    expect(report.items[0], JSON.stringify(report)).toMatchObject({ endpoint: 'draft' })
-    const run = f.runFor('dependencies/titles-1')
-    expect(run.pr?.url).toBeTruthy()
-    expect(run.ready).toBeFalsy()
-    expect(run.integrated).toBeFalsy()
-    expect(f.pullRequest()).toMatchObject({ isDraft: true, baseRefName: 'main' })
-    expect(await f.scripted('log', run.slug)).toContain(
-      'Started from the maintenance routine dependencies, under the policy',
-    )
-  },
-  20_000,
-)
+// Any other reach goes through the same limit, which test/policy/own-work.test.ts covers.
+it.concurrent('ends at the draft when the policy goes on to the integration branch', async () => {
+  const f = await routine([proposed('titles-1')])
+  await f.scripted(
+    ...['policy', 'grant', '--points', 'spec,result,ready,integrate', '--until', 'integrated'],
+    ...['--integration', 'review/queue', ...HOURS],
+    ...['--maintain', 'dependencies=1'],
+  )
+  const { report } = await f.factory()
+  expect(report.items[0], JSON.stringify(report)).toMatchObject({ endpoint: 'draft' })
+  const run = f.runFor('dependencies/titles-1')
+  expect(run.pr?.url).toBeTruthy()
+  expect(run.ready).toBeFalsy()
+  expect(run.integrated).toBeFalsy()
+  expect(f.pullRequest()).toMatchObject({ isDraft: true, baseRefName: 'main' })
+  expect(await f.scripted('log', run.slug)).toContain(
+    'Started from the maintenance routine dependencies, under the policy',
+  )
+}, 20_000)
 
 it.concurrent('keeps to the daily runs of the policy, and stops when it expires', async () => {
   const f = await routine([1, 2, 3].map((number) => proposed(`titles-${number}`)))

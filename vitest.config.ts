@@ -17,7 +17,7 @@ export default defineConfig({
     include: ['test/**/*.test.ts'],
     environment: 'node',
     // Native fixture subprocesses compete with test workers for the same cores.
-    maxWorkers: Math.min(availableParallelism(), 8),
+    maxWorkers: Math.min(availableParallelism(), 10),
     pool: 'threads',
     // Reading the modules again for each file took a sixth of the time. test/helpers/file-state.ts
     // fails a file that leaves something behind for the next one of its thread.

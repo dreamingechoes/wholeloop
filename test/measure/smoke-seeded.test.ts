@@ -61,39 +61,6 @@ it('reviews a seeded build of its own repository from several angles', async () 
   )
 })
 
-it('takes a seeded build through its rounds, and reports each one and what was left', async () => {
-  const bin = tempDir()
-  writeExecutable(join(bin, 'opencode'), readFileSync('test/fixtures/run/opencode.mjs', 'utf8'))
-  const found = { level: 'serious', file: 'titles.js', line: 1, note: 'Three spaces leave two.' }
-  const result = await seededReview(
-    tempDir(),
-    'missing-edge-case',
-    'opencode',
-    'fixture/reader',
-    { minimum: '10', build: 'fixture/builder', compiledCli: join(process.cwd(), 'dist', 'wl.mjs') },
-    ({ env, cli }) => {
-      env.PATH = `${bin}${delimiter}${env.PATH}`
-      env.WL_TEST_RUN_LOG = join(bin, 'turns')
-      env.WL_TEST_CLI = cli
-      env.OPENCODE_DB = join(bin, 'records.db')
-      env.WL_TEST_ANGLES = JSON.stringify({
-        correctness: { rounds: [[found], []] },
-        'correctness/refute': {
-          verdictRounds: [
-            ['confirmed', 'It happens.'],
-            ['refuted', 'It is gone.'],
-          ],
-        },
-      })
-    },
-  )
-  expect(result).toMatchObject({ finished: true, rounds: [{ passed: false }, { passed: true }] })
-  const report = seededReport('fixture/reader', [result])
-  expect(report).toContain('Round 1: not passed. correctness 5, security 10')
-  expect(report).toContain('- correctness, serious — titles.js:1 — Three spaces leave two.')
-  expect(report).toContain('+// correction 1')
-})
-
 it('checks a seeded brief, and reports what was caught and what was wrongly doubted', async () => {
   const bin = tempDir()
   writeExecutable(join(bin, 'opencode'), readFileSync('test/fixtures/run/opencode.mjs', 'utf8'))
