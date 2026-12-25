@@ -408,6 +408,12 @@ const TELL: Tell = {
     details: [purpose],
     matters: true,
   }),
+  'branch.started': ({ branch, commit, checks }) => ({
+    text: `The checks passed on ${commitName(commit)} of ${branch}. Not built with wl`,
+    details: [checks.map(({ name }) => name).join(', ')],
+    matters: true,
+  }),
+  'branch.checked': ({ commit }) => ({ text: `The checks passed on ${commitName(commit)}` }),
   'outcome.updated': ({ purpose }) => ({ text: `Its purpose: ${purpose}` }),
   'outcome.written': () => ({ text: 'The person agreed what to measure', matters: true }),
   'run.done': ({ note }) => ({ text: `Done${note ? `: ${note}` : ''}`, matters: true }),

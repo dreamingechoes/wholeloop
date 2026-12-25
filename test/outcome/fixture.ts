@@ -40,11 +40,21 @@ export const outcome = (success: string, more = '') =>
   `---\nslug: ${SLUG}\n---\n# Faster search\n\n## Goal\n${PURPOSE}\n\n## Success\n${success}\n${more}`
 
 export function project(
-  options: { host?: 'github' | 'gitlab'; age?: number; bindings?: Record<string, unknown> } = {},
+  options: {
+    host?: 'github' | 'gitlab'
+    age?: number
+    bindings?: Record<string, unknown>
+    checks?: { name: string; command: string }[]
+    files?: Record<string, string>
+  } = {},
 ) {
   const { host = 'github', age = 10 } = options
   const repo = tempRepo({
-    '.wholeloop/config.json': JSON.stringify({ checks: [], bindings: options.bindings }),
+    '.wholeloop/config.json': JSON.stringify({
+      checks: options.checks ?? [],
+      bindings: options.bindings,
+    }),
+    ...options.files,
     'search.js': 'one\n',
   })
   const temp = tempDir()
@@ -108,7 +118,7 @@ export function project(
   }
   const state = (slug = SLUG) => findRun(store, repo, slug)
   return {
-    ...{ repo, store, temp, commit, at, env, files, wl, ok, state },
+    ...{ repo, remote, store, temp, commit, at, env, files, gh, wl, ok, state },
     /** What the host says about the change from now on. */
     says: (view: string, more?: object) => {
       env.FAKE_GH_VIEW = change(view, more)

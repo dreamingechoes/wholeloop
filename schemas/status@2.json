@@ -4778,6 +4778,35 @@
           "outside": {
             "type": "object",
             "properties": {
+              "branch": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "checks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "passed": {
+                          "type": "boolean"
+                        },
+                        "seconds": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["name", "passed", "seconds"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["name", "checks"],
+                "additionalProperties": false
+              },
               "purpose": {
                 "type": "string"
               },

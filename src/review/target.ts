@@ -1,4 +1,5 @@
 // A review compares pinned Git objects and never switches the person's checkout.
+
 import { execFileSync } from 'node:child_process'
 import { CliError, EXIT } from '../cli/errors.js'
 import { hostFor } from '../hosts/index.js'
@@ -6,6 +7,7 @@ import { commitId, type HostPull } from '../hosts/types.js'
 import { readIssue, trackerIssueNumber } from '../plan/issue.js'
 import { defaultBranch, fetchBranch, git } from '../shared/git.js'
 import { program } from '../shared/program.js'
+import { findRun } from '../state/runs.js'
 
 function refuse(message: string): never {
   throw new CliError(
@@ -179,4 +181,11 @@ export function lineInChange(root: string, base: string, head: string, file: str
       return false
     }
   })
+}
+
+/** What a person means when they name a branch by the name of its work. */
+export function branchTarget(store: string, root: string, name: string): string {
+  const run = findRun(store, root, name)
+  if (!run?.outside || run.phase === 'dropped') return name
+  return run.pr?.url ?? run.branch ?? name
 }

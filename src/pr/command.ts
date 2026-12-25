@@ -17,7 +17,6 @@ import { asRefusal, CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
-import { hostSilent, silentHost } from '../hosts/answer.js'
 import { hostFor } from '../hosts/index.js'
 import { metricLines, metricOutput, readMetrics } from '../metrics/read.js'
 import { criterionLines } from '../plan/criteria.js'
@@ -58,6 +57,8 @@ import { appendEvent, readRun, readRunFile, writeRunFile } from '../state/store.
 import { templateFor, templateProblemLine } from '../templates/choice.js'
 import { observeBeforeChange } from './before-change.js'
 import { pullRequestBody } from './body.js'
+import { publishBranch, START, startBranch } from './branch.js'
+import { pushBranch } from './push.js'
 import { printPrStatus } from './status.js'
 import { SUMMARY } from './summary.js'
 import { fillTemplate, noteSection, preserveTemplateEdits, type SectionNote } from './template.js'
@@ -189,25 +190,6 @@ function refreshBody(
   return body
 }
 
-/** Pushes the build branch. Never with force: an unexpected remote state is the person's to see. */
-function pushBranch(root: string, branch: string): void {
-  try {
-    git(root, ['push', '--quiet', '--set-upstream', 'origin', branch])
-  } catch (error) {
-    if (hostSilent(error))
-      throw new CliError(
-        silentHost(`${branch} was not pushed`),
-        EXIT.refused,
-        'try again once it answers. Nothing was published.',
-      )
-    throw new CliError(
-      `The push of ${branch} was rejected, probably because the remote branch has changed. wl never force-pushes.`,
-      EXIT.refused,
-      `ask the person to look at the remote ${branch} before trying again.`,
-    )
-  }
-}
-
 /** The setup commits wl made that are still on the branch, with their subjects. */
 function setupCommits(root: string, shas: string[], head: string) {
   return shas.flatMap((sha) => {
@@ -260,7 +242,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       (!values.update || !values.section?.trim() || !values.note?.trim())
     )
       throw usageError('Give --update, --section and --note together.', USAGE)
-    const context = loadRun(io, positionals[0], USAGE)
+    const context = loadRun(io, positionals[0], USAGE, { allowOutside: true })
     const { root, store, run, work } = context
     const host = hostFor(root, io.env, run.pr?.url)
     if (values.status) {
@@ -275,6 +257,11 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
         throw usageError('Use --status on its own.', STATUS)
       printPrStatus(context, io, values.json)
       return EXIT.ok
+    }
+    if (run.outside) {
+      if (values.section || values.by)
+        throw usageError('This description is edited on the code host, by a person.', USAGE)
+      return publishBranch(context, io, { ready: values.ready, json: values.json })
     }
     if (!run.commit || !run.branch)
       throw new CliError(
@@ -618,10 +605,12 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
 
 export const prCommand: Command = {
   summary: 'Open or update a pull request, mark it ready, or read its feedback',
-  usage: [USAGE, STATUS],
+  usage: [USAGE, STATUS, START],
   async run(args, io) {
     try {
-      return await openPullRequest(args, io)
+      return await (args[0] === 'start'
+        ? startBranch(args.slice(1), io)
+        : openPullRequest(args, io))
     } catch (error) {
       // A git or gh failure wl did not foresee still ends with what to do (#68).
       throw asRefusal(

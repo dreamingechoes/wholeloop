@@ -152,6 +152,8 @@ const DURING_ROLLOUT: { [T in RunEvent['type']]: StepKind | null } = {
   'run.dropped': 'drop',
   'run.done': 'drop',
   'outcome.started': 'learn',
+  'branch.started': 'rollout',
+  'branch.checked': 'rollout',
   'outcome.updated': 'learn',
   'outcome.written': 'learn',
   'scope.approved': 'rollout',

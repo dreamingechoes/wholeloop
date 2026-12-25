@@ -185,6 +185,7 @@ Open or update a pull request, mark it ready, or read its feedback
 ```text
 wl pr <slug> [--ready [--by policy] | --update [--section "<name>" --note "<text>"]] [--no-wait] [--json]
 wl pr <slug> --status [--json]
+wl pr start <branch> [--issue <number>] [--as <slug>] [--json]
 ```
 
 ### wl done

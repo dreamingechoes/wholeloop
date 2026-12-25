@@ -1198,6 +1198,34 @@ slug for a rollout shared by its slices, after the slices merge. Learn records t
 done and directs the session to rollout. The initiative's checkpoint is where the person
 decides whether to keep, iterate or remove.
 
+## Proposing a branch that you wrote
+
+A branch that was written by hand, or with another tool, can have its pull request without a spec:
+
+```text
+$ wl pr start short-links
+Branch: short-links, 3 commits over main, at 9b1c7e2.
+✓ test  npm test  12.1s
+Checks on that commit: PASS.
+Not built with wl: no acceptance criteria or approval were recorded.
+Description: .wholeloop/work/short-links/pr.md
+Next: complete its summary, show it to the person, then run wl pr short-links
+```
+
+The checks run on the commit, in a worktree of their own. What you have not committed is neither
+checked nor proposed, and `wl` names it. When a check fails, nothing is opened and your branch stays as
+it is. `--issue <number>` links the issue, and `--as <slug>` gives the work another name.
+
+`wl pr short-links` pushes the branch and opens a draft with your summary, in the template of the
+repository. At its end, one part says which commit was checked, its commits and the review that `wl`
+made of it. An update replaces that part and nothing else, so what you wrote around it stays, also in a
+pull request that you opened by hand. After a new commit, run `wl pr start short-links` again: without
+its checks, `wl` neither publishes nor updates.
+
+`wl pr short-links --ready`, `wl pr short-links --status` and `wl review run short-links` use the same
+name. Once it is merged, `wl release short-links` writes its notes and `wl learn start short-links
+"<what it was for>"` measures it. `wl clean` never removes a branch that you wrote.
+
 ## Publishing a plan
 
 An approved PRD lives in the files of the person who planned it. `wl plan publish <initiative>`

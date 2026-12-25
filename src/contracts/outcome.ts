@@ -1,5 +1,5 @@
 // A change that wl did not build (#591): what is known about it, and nothing that nobody recorded.
-import { literal, object, optional, string, type Value } from './schema.js'
+import { array, boolean, literal, number, object, optional, string, type Value } from './schema.js'
 
 export const outsideChange = object({
   /** The merge, as the code host or the default branch has it. */
@@ -9,7 +9,10 @@ export const outsideChange = object({
   /** The change request it came from. A commit of the default branch can have none. */
   url: optional(string),
 })
+export const branchCheck = object({ name: string, passed: boolean, seconds: number })
 export const outside = object({
+  /** A branch that somebody wrote, with the checks that passed on its commit (#592). */
+  branch: optional(object({ name: string, checks: array(branchCheck) })),
   /** What it was meant to achieve. Absent while only its release notes were written. */
   purpose: optional(string),
   change: optional(outsideChange),

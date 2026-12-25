@@ -311,9 +311,9 @@ function describeChange(
     case 'committed':
       return run.pr
         ? `follow-up ${run.commit?.slice(0, 7)} ready for ${run.pr.url}: wl pr ${run.slug}${approvalsNote(run)}`
-        : `commit ${run.commit?.slice(0, 7)}, ready for a ${request}: wl pr ${run.slug}${approvalsNote(run)}`
+        : `commit ${run.commit?.slice(0, 7)}, ${run.outside ? 'not built with wl, ' : ''}ready for a ${request}: wl pr ${run.slug}${approvalsNote(run)}`
     case 'in review':
-      return `${run.pr?.url ?? `${request} open`}${pullNote(run)}${approvalsNote(run)}${unrehearsedNote(run)}`
+      return `${run.pr?.url ?? `${request} open`}${pullNote(run)}${approvalsNote(run)}${unrehearsedNote(run)}${run.outside ? ', not built with wl' : ''}`
     case 'released':
       return `${run.merge ? `merged as ${run.merge.commit.slice(0, 7)} on ${run.merge.at.slice(0, 10)}` : `since ${run.outside?.since}, declared by the person`}${run.outside ? ', not built with wl' : ''}`
     case 'closed':

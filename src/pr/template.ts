@@ -27,7 +27,7 @@ const stripComments = (text: string) => text.replace(COMMENTS, '')
 const managed = (text: string) =>
   markdownHeadings(text).find(({ title, level }) => level === 2 && title === 'wholeloop')
 
-function nest(text: string, levels: number): string {
+export function nest(text: string, levels: number): string {
   for (const { start, level } of markdownHeadings(text).reverse()) {
     const next = Math.min(6, Math.max(1, level + levels))
     const indent = /^ */.exec(text.slice(start))?.[0].length ?? 0

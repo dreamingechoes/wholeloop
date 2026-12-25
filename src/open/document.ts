@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { CliError, EXIT } from '../cli/errors.js'
-import { planFile } from '../plan/document.js'
+import { writtenFile } from '../plan/document.js'
 import { parseSpec } from '../plan/spec.js'
 import { briefPath, initiativePath, problemPath, workFolder } from '../plan/workspace.js'
 import { realPath } from '../state/location.js'
@@ -14,6 +14,7 @@ import { readRunFile } from '../state/store.js'
 export function documentOf(store: string, root: string, run: RunState): string {
   const slug = run.scopeOf?.slug ?? run.slug
   const id = run.scopeOf?.run ?? run.id
+  const own = writtenFile(run)
   const [name, path] =
     run.kind === 'question'
       ? ['brief.md', briefPath(root, slug)]
@@ -21,7 +22,7 @@ export function documentOf(store: string, root: string, run: RunState): string {
         ? ['problem.md', problemPath(root, slug)]
         : run.kind === 'initiative'
           ? ['initiative.md', initiativePath(root, slug)]
-          : [planFile(run), join(workFolder(root, slug), planFile(run))]
+          : [own, join(workFolder(root, slug), own)]
   const text =
     readRunFile(store, id, name) ?? (existsSync(path) ? readFileSync(path, 'utf8') : null)
   if (!text?.trim())

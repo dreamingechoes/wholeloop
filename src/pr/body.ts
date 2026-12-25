@@ -219,7 +219,7 @@ export const DIFFERENCES = 'Differences from the issue'
 /** Beside "What changes", the list of files needs a name that says what it is. */
 export const FILES = 'Changed files'
 
-function summaryLines(written: string): string[] {
+export function summaryLines(written: string): string[] {
   const { lead, sections } = parseSummary(withoutTaskBoxes(written))
   return [
     lead,

@@ -22,7 +22,7 @@ import {
   toolMetricDefinition,
   toolMetricReport,
 } from './metrics.js'
-import { outsideChange } from './outcome.js'
+import { branchCheck, outsideChange } from './outcome.js'
 import {
   agreedCriteria,
   policyDecision,
@@ -419,6 +419,16 @@ export const eventSchema = union(
     number: optional(number),
     since: optional(string),
     rollout: optional(literal(true)),
+  }),
+  // A branch that somebody wrote, whose commit passed the checks (#592).
+  event('branch.started', {
+    ...{ slug: string, branch: string, commit: string, base: string },
+    checks: array(branchCheck),
+    issue: optional(number),
+  }),
+  event('branch.checked', {
+    ...{ commit: string, base: string, checks: array(branchCheck) },
+    issue: optional(number),
   }),
   event('outcome.updated', { purpose: string, rollout: optional(literal(true)) }),
   event('outcome.written', { hash: string, heard, replyAt: optional(string) }),

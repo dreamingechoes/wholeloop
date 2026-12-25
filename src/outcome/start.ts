@@ -12,12 +12,13 @@ import { noticeAccess } from '../install/access.js'
 import { slugProblem } from '../plan/naming.js'
 import { openWorkFolder, shownPath, workFolder } from '../plan/workspace.js'
 import { remoteUrl } from '../shared/git.js'
+import type { NewEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { appendEvent, newRunId, registerRepo } from '../state/store.js'
 import { type MergedChange, mergedChange } from './change.js'
-import { draftOutcome, NOT_BUILT, outcomePath } from './document.js'
+import { draftOutcome, notBuilt, outcomePath } from './document.js'
 
 export const startUsage = (command: 'learn' | 'rollout') =>
   `wl ${command} start <slug> --change <pull request|commit> | --since <date> "<what it was for>" [--json]`
@@ -31,18 +32,44 @@ export const followed = (runs: readonly RunState[], change: MergedChange) =>
         (change.url !== undefined && run.pr?.url === change.url)),
   )
 
+interface Where {
+  root: string
+  store: string
+  io: Io
+}
+
+/** The first event of work that wl did not build. */
+export function startWork({ root, store, io }: Where, slug: string, first: NewEvent): RunState {
+  openWorkFolder(root, slug)
+  noticeAccess(io, root)
+  registerRepo(store, root, remoteUrl(root))
+  appendEvent(store, newRunId(slug), root, first)
+  const run = findRun(store, root, slug)
+  if (!run) throw new Error(`The start of ${slug} was not recorded.`)
+  return run
+}
+
+/** A branch that wl proposed is merged on the code host, which only this reading can tell (#592). */
+export function recordMerge(
+  { root, store }: Pick<Where, 'root' | 'store'>,
+  run: RunState,
+  { url, number, commit, at }: MergedChange,
+): RunState {
+  if (run.merge || !url || !number) return run
+  appendEvent(store, run.id, root, {
+    ...{ type: 'pr.merged', url, number, commit, mergedAt: at },
+  })
+  return findRun(store, root, run.slug) ?? run
+}
+
 /** Opens the work of a change that wl did not build. */
 export function openOutside(
-  { root, store, io }: { root: string; store: string; io: Io },
+  where: Where,
   slug: string,
   given: { purpose?: string; change?: MergedChange; since?: string; rollout?: true },
 ): RunState {
-  openWorkFolder(root, slug)
-  noticeAccess(io, root)
-  const id = newRunId(slug)
-  registerRepo(store, root, remoteUrl(root))
   const { change, ...rest } = given
-  appendEvent(store, id, root, {
+  return startWork(where, slug, {
     ...{ type: 'outcome.started', slug, ...rest },
     ...(change
       ? {
@@ -54,9 +81,6 @@ export function openOutside(
         }
       : {}),
   })
-  const run = findRun(store, root, slug)
-  if (!run) throw new Error(`The start of ${slug} was not recorded.`)
-  return run
 }
 
 function sinceDay(text: string, now: number, usage: string): string {
@@ -98,12 +122,19 @@ export function startOutcome(command: 'learn' | 'rollout', args: string[], io: I
   const same = runs.find((run) => run.slug === slug && run.phase !== 'dropped')
   const target = values.change?.trim()
   if (target === '') throw usageError('Name the change after --change.', usage)
-  const change = target === undefined ? undefined : mergedChange(root, io.env, target)
+  // Its branch was proposed with wl, so the change is known and only its merge has to be read.
+  const proposed =
+    target === undefined && values.since === undefined && same?.outside?.branch && !same.merge
+  if (proposed && !same.pr)
+    throw new CliError(`${slug} is not proposed yet.`, EXIT.refused, `wl pr ${slug}`)
+  const named = target ?? (proposed ? same.pr?.url : undefined)
+  const change = named === undefined ? undefined : mergedChange(root, io.env, named)
   const since =
     values.since === undefined
       ? undefined
       : sinceDay(values.since, io.clock?.now() ?? Date.now(), usage)
-  const known = (change && followed(runs, change)) ?? (change || since ? undefined : same)
+  const found = (change && followed(runs, change)) ?? (change || since ? undefined : same)
+  const known = found?.outside && change ? recordMerge({ root, store }, found, change) : found
   if (known && !known.outside)
     throw new CliError(
       `${known.slug} already follows this change, which was built with wl.`,
@@ -159,7 +190,7 @@ export function startOutcome(command: 'learn' | 'rollout', args: string[], io: I
           ? [`This change is already followed as ${known.slug}, which goes on.`]
           : []),
         changeLine(run, hostFor(root, io.env).change),
-        NOT_BUILT,
+        notBuilt(run),
         `Outcome: ${shownPath(io.cwd, path)}`,
         `Next: ${next}`,
       ].join('\n'),

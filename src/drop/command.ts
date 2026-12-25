@@ -121,7 +121,12 @@ export const dropCommand: Command = {
     if (run.merge && !run.outside) throw merged(slug, true)
     const runs = run.kind === 'initiative' ? listRuns(store, { repo: root }) : []
     const leftOut = run.scopeOf ? unstartedSlices(run, runs) : []
-    const cleanup = cleanupCommands(root, run, run.outside ? null : draftToClose(root, io.env, run))
+    const cleanup = cleanupCommands(
+      root,
+      // Its branch is not one that wl made, so nobody is told to delete it.
+      run.outside ? { ...run, branch: null } : run,
+      run.merge ? null : draftToClose(root, io.env, run),
+    )
     const recorded = run.dropReason ?? why
     // Its scopes go first, so a drop that is interrupted can be repeated.
     const scopes = scopeRuns(run, runs).flatMap(({ run: scope }) =>

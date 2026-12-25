@@ -40,7 +40,7 @@ import {
   resultOf,
   standing,
 } from './score.js'
-import { inHunks, lineInChange, lineInHunks, reviewTarget } from './target.js'
+import { branchTarget, inHunks, lineInChange, lineInHunks, reviewTarget } from './target.js'
 
 export const RUN =
   'wl review run <slug|branch|pull request> [--angles <name,name>] [--client <id>] [--model <id>] [--json]'
@@ -109,10 +109,11 @@ export function editedAngles(
 
 function underReview(root: string, store: string, io: Io, name: string): Prepared {
   const run = findRun(store, root, name)
-  if (run?.kind === 'change' && run.phase !== 'dropped' && run.base)
+  if (run?.kind === 'change' && run.phase !== 'dropped' && run.base && !run.outside)
     return buildUnderReview(io, name)
-  const resolved = reviewTarget(root, io.env, name)
-  const { intent, text } = intentOf(root, store, io.env, name, resolved)
+  const named = branchTarget(store, root, name)
+  const resolved = reviewTarget(root, io.env, named)
+  const { intent, text } = intentOf(root, store, io.env, named, resolved)
   const { target, url, head, base } = resolved
   return { target, url, head, base, intent, text }
 }
@@ -278,13 +279,16 @@ export function showReview(args: string[], io: Io): number {
   if (!name || positionals.length !== 1)
     throw usageError('Name one build, branch, pull request or review.', SHOW)
   const root = requireRoot(io.cwd)
-  const record = readReviews(storeRoot(io.env), root)
+  const store = storeRoot(io.env)
+  const named = branchTarget(store, root, name)
+  const record = readReviews(store, root)
     .filter(
       (record) =>
         record.angles &&
         (record.id === name ||
           nameOf(record) === name ||
-          record.url === name ||
+          nameOf(record) === named ||
+          record.url === named ||
           (/^\d+$/.test(name) && record.url?.endsWith(`/${name}`))),
     )
     .at(-1)
