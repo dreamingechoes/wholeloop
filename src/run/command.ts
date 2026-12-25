@@ -24,12 +24,15 @@ import { unmeasuredText } from '../goal/lines.js'
 import { GuideProblem, type PickedGuide, pickGuide } from '../guides/give.js'
 import { hostProblem } from '../hosts/answer.js'
 import { tell } from '../log/story.js'
+import { approvalLines } from '../plan/approval.js'
+import { approvalFor } from '../plan/budget.js'
 import { startPlan } from '../plan/command.js'
 import { sliceRuns, waitingFor } from '../plan/initiative.js'
 import { isWorkType } from '../plan/naming.js'
 import { answerTo, proposalStop, refusedStop } from '../plan/proposal.js'
 import { reviewedLines } from '../plan/review-lines.js'
-import { proposedText, standingOf } from '../plan/standing.js'
+import { planFile, proposedText, readyText, standingOf } from '../plan/standing.js'
+import { shownPath } from '../plan/workspace.js'
 import { angleReview } from '../policy/angle-review.js'
 import { askedFor, decidesAlone, decisionLine } from '../policy/decision.js'
 import { requireIsolation } from '../policy/isolation.js'
@@ -53,6 +56,7 @@ import { heldGate } from '../review/held.js'
 import { standingNow } from '../review/round.js'
 import { patience, systemClock } from '../shared/clock.js'
 import { baseCommit, defaultBranch } from '../shared/git.js'
+import { UNANSWERED } from '../shared/heard.js'
 import { unreproducedText } from '../signals/proof.js'
 import { unownedLock } from '../state/factory.js'
 import { storeRoot } from '../state/location.js'
@@ -99,14 +103,19 @@ import { specWanted, specWantedStop } from './replan.js'
 import {
   AnswerRefused,
   askingTurn,
+  asksForSpec,
   heardSinceStop,
   isQuestion,
+  notReadyText,
+  openProblems,
   RESULT_DECISION,
   RunBusy,
   readyDecision,
+  readySinceReply,
   recordedAnswer,
   replyProblem,
   SPEC_DECISION,
+  SPEC_READY,
   workSinceStop,
 } from './reply.js'
 import {
@@ -167,6 +176,18 @@ const hostStop = ({ message, next }: CliError): Stop => ({
 
 function needsPerson(slug: string, step: HeadlessStep, message: string, next?: string) {
   return stop('person', message, next ?? `wl run ${slug} --reply "<answer>"`, step)
+}
+
+/** What the person is asked to approve, as wl plan check shows it. */
+function shownSpec(
+  context: RunContext,
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+): Pick<HeadlessReport, 'approve'> {
+  const text = readyText(context)
+  if (text === null) return {}
+  const file = shownPath(cwd, planFile(context.root, context.run))
+  return { approve: approvalFor(context, text, file, env) }
 }
 
 /** The person or another reviewer left findings on the committed tree. */
@@ -323,7 +344,11 @@ function nextStep(
         approvalRestriction(root, env, 'spec') ||
         (work !== root && approvalRestriction(work, env, 'spec')))
     )
-      return needsPerson(run.slug, 'plan', SPEC_DECISION)
+      return needsPerson(
+        run.slug,
+        'plan',
+        readySinceReply(readRun(store, run.id)) ? SPEC_READY : SPEC_DECISION,
+      )
     return 'plan'
   }
   if (building(run, person)) {
@@ -615,6 +640,7 @@ async function control(
       ...(run.planReviews?.reviews.length ? { planReviews: run.planReviews } : {}),
       ...(review ? { review } : {}),
       stop: outcome,
+      ...(asksForSpec(outcome) ? shownSpec(state, io.cwd, io.env) : {}),
       decisions: run.policyDecisions ?? [],
       pullRequest: run.pr?.url ?? null,
       ...(warning ? { warning } : {}),
@@ -1082,10 +1108,15 @@ async function control(
           correctedStep = next
           continue
         }
-        if (!review && decisionRefusal && (step === 'plan' || step === 'build')) {
+        // Their words came before the text, so wl was right to refuse and they only have to read it.
+        const early =
+          step === 'plan' &&
+          result.refusal.message.includes(UNANSWERED) &&
+          readySinceReply(readRun(store, run.id))
+        if (!review && (decisionRefusal || early) && (step === 'plan' || step === 'build')) {
           const observed = nextStep(lookup(), current, false, io.env, options.person)
           if (typeof observed !== 'string' && observed.reason === 'person') return finish(observed)
-          return finish(needsPerson(slug, step, result.refusal.message))
+          return finish(needsPerson(slug, step, early ? SPEC_READY : result.refusal.message))
         }
         const { message, next: advice } = result.refusal
         return halt({
@@ -1271,11 +1302,14 @@ async function control(
           correctedStep = next
           continue
         }
+        const problems = step === 'plan' ? openProblems(readRun(store, run.id)) : []
         return finish(
           needsPerson(
             slug,
             step,
-            `The ${step} turn ended without the required recorded progress.`,
+            problems.length
+              ? notReadyText(problems)
+              : `The ${step} turn ended without the required recorded progress.`,
             step !== 'pull request'
               ? undefined
               : `Review the recorded state with wl status, then continue ${slug}.`,
@@ -1300,7 +1334,9 @@ export function reportLines(report: HeadlessReport) {
     ...(report.review ? reviewLines(report.review) : []),
     ...report.decisions.map((decision) => `- ${decisionLine(decision)}`),
     ...(report.pullRequest ? [report.pullRequest] : []),
-    ...(report.stop ? [report.stop.message, `Next: ${report.stop.next}`] : []),
+    ...(report.stop ? [report.stop.message] : []),
+    ...(report.approve ? approvalLines(report.approve) : []),
+    ...(report.stop ? [`Next: ${report.stop.next}`] : []),
     ...(report.warning ? [report.warning] : []),
   ]
 }

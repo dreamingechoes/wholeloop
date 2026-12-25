@@ -3091,6 +3091,12 @@
         "approvalHash": {
           "type": "string"
         },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "personChecks": {
           "type": "array",
           "items": {

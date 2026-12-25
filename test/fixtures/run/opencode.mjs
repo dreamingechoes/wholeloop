@@ -686,6 +686,11 @@ if (mode === 'refusal') {
       readFileSync(spec, 'utf8').replace('\n\n## Checks', `${LOOKS}\n\n## Checks`),
     )
   await hang('plan')
+  // A model can end its turn with the problems that the check found.
+  if (env.WHOLELOOP_TEST_RUN_UNREADY) {
+    const { status } = await call('plan', 'check', slug)
+    process.exit(status === 1 ? 0 : 1)
+  }
   await wl('plan', 'check', slug)
   if (env.WHOLELOOP_TEST_PERSON_CHECK) {
     const { status } = await call('plan', 'approve', slug, '--by', 'policy')
@@ -744,6 +749,16 @@ if (mode === 'refusal') {
 } else if (step === 'plan' && resumed) {
   if (words !== 'I approve the spec as written.')
     throw new Error('Expected the person’s exact reply.')
+  // A model can correct its spec first, and take the words that came before it as an approval.
+  if (env.WHOLELOOP_TEST_RUN_CORRECTED) {
+    const spec = join('.wholeloop', 'work', slug, 'spec.md')
+    writeFileSync(spec, env.WHOLELOOP_TEST_RUN_CORRECTED)
+    await wl('plan', 'check', slug)
+    if (mode === 'corrects-only') process.exit(0)
+    const { status } = await call('plan', 'approve', slug)
+    if (status !== 3) throw new Error('Expected the early approval to be refused.')
+    process.exit(0)
+  }
   await wl('plan', 'approve', slug)
 } else if (step === 'build') {
   const path = join('.wholeloop', 'work', slug, 'spec.md')

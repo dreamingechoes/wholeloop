@@ -146,6 +146,7 @@ function hearing(
     : { heard: 'no', changed: asked?.changed }
 }
 
+export const UNANSWERED = 'The person has not answered since they were asked'
 export const UNHEARD_LINE = "The client's records could not show that the person answered."
 
 /**
@@ -187,7 +188,7 @@ export function requireReply(
   const { heard, reply, changed } = hearing(events, root, env, sinceAt)
   if (heard === 'no')
     throw new CliError(
-      `${changed ? `The state changed: ${changed}. ` : ''}The person has not answered since they were asked, so ${wanted.kept}. A cancelled question, or the session's own reading of an earlier message, is not their answer.`,
+      `${changed ? `The state changed: ${changed}. ` : ''}${UNANSWERED}, so ${wanted.kept}. A cancelled question, or the session's own reading of an earlier message, is not their answer.`,
       EXIT.refused,
       `ask the person for ${wanted.ask} in your reply, and wait for their answer before running this again.`,
     )

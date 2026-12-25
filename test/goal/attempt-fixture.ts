@@ -131,3 +131,13 @@ export const repeatGoal = (...options: Parameters<typeof goalWithAttempts>) =>
     () => goalWithAttempts(...options),
     ({ repo, remote, store, gh }) => [repo, remote, store, gh.bin],
   )
+
+export type Project = Awaited<ReturnType<typeof goalWithAttempts>>
+
+/** One attempt, up to its check. */
+export const tryOnce = async (project: Project, slug: string, weight: number) => {
+  const brief = await project.build(slug, { 'page-weight': `${weight} KB\n` })
+  await project.check(slug)
+  return brief
+}
+export const back = ({ repo }: Project) => run(repo, 'git', ['switch', '--quiet', 'main'])

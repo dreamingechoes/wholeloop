@@ -16,6 +16,9 @@ export class AnswerRefused extends CliError {}
 export class RunBusy extends CliError {}
 
 export const SPEC_DECISION = 'The checked spec needs the person’s approval.'
+/** The same decision, when the person answered before there was a spec to approve (#623). */
+export const SPEC_READY =
+  'The spec was not ready when you answered. It is now: read it, and approve it if it is right.'
 export const RESULT_DECISION = 'The result needs a person’s review or approval.'
 
 /** How the reason begins when only another spec lets the build go on (#569). */
@@ -25,13 +28,42 @@ export const SPEC_CHANGE =
 /** The model recorded why it changed nothing, and its last words only say it again (#552). */
 export const UNREPRODUCED = 'could not be reproduced, so nothing was changed.'
 
+/** The stop asks for the approval of a spec that the person can read now. */
+export const asksForSpec = ({ message }: Pick<Stop, 'message'>) =>
+  message === SPEC_DECISION || message === SPEC_READY
+
+const NOT_READY = 'There is nothing to approve yet'
+/** What keeps a spec from its approval, in the words of its last check (#623). */
+export const notReadyText = (problems: readonly string[]) =>
+  `${NOT_READY}, because the spec still has ${problems.length === 1 ? 'a problem' : `${problems.length} problems`}: ${problems.map((problem) => problem.replace(/\.$/, '')).join('; ')}.`
+
+/** The problems that the last check of the plan found, when it let no text through. */
+export function openProblems(events: readonly RunEvent[]): string[] {
+  const last = events.filter((event) => event.type === 'plan.checked').at(-1)
+  return last?.type === 'plan.checked' ? (last.problems ?? []) : []
+}
+
+/**
+ * The person answered while there was no spec to approve, and there is one since then. Their words
+ * cannot approve it, because they had not seen it.
+ */
+export function readySinceReply(events: readonly RunEvent[]): boolean {
+  const at = events.map(({ type }) => type).lastIndexOf('headless.replied')
+  const reply = events[at]
+  return (
+    reply?.type === 'headless.replied' &&
+    !reply.fingerprint &&
+    events.slice(at).some((event) => event.type === 'plan.checked' && event.approvalHash)
+  )
+}
+
 /** A stop where the client asked something, as opposed to one asking to approve checked work. */
 export const isQuestion = (stop: Pick<Stop, 'reason' | 'step' | 'message' | 'held' | 'criteria'>) =>
   stop.reason === 'person' &&
   !stop.held &&
   !stop.criteria &&
   (stop.step === 'plan' || stop.step === 'build') &&
-  stop.message !== SPEC_DECISION &&
+  !asksForSpec(stop) &&
   stop.message !== RESULT_DECISION
 
 /**
@@ -47,7 +79,10 @@ export const askedWords = (
   !stop.message.startsWith(SPEC_CHANGE) &&
   !stop.message.includes(UNREPRODUCED) &&
   !(stop.step === 'build' && turn?.refused)
-    ? turn?.message
+    ? // The client can say that its spec is ready, so what wl found goes first.
+      stop.message.startsWith(NOT_READY) && turn?.message
+      ? `${stop.message} It said: ${turn.message}`
+      : turn?.message
     : undefined
 
 const sinceStop = (events: readonly RunEvent[]) =>

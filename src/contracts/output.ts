@@ -2,6 +2,7 @@
 // types may evolve internally, but an existing schema keeps the meanings already published.
 
 import { decisionOption, opposingCase } from './against.js'
+import { approvePlan } from './approval.js'
 import { board, boardDestination, boardStanding, recordedBoard } from './board.js'
 import { checkpoints, flagRemoval, impactRow } from './checkpoints.js'
 import { personCheck } from './confirm.js'
@@ -185,30 +186,6 @@ const lesson = object({
 })
 const budgetStanding = oneOf('unknown', 'under', 'near', 'over')
 const writingMedian = object({ median: number, plans: number })
-/** The level of a task and what a headless build of it would run with. */
-const plannedDifficulty = object({
-  ...taskDifficulty.properties,
-  why: optional(string),
-  initiative: optional(string),
-  slug: optional(string),
-  client: string,
-  model: nullable(string),
-})
-const approvePlan = object({
-  file: string,
-  goal: string,
-  criteria: strings,
-  assumptions: strings,
-  questions: strings,
-  baselines: optional(strings),
-  targets: optional(strings),
-  /** Metrics bound to a tool that is not in the settings of the client. */
-  unconnected: optional(strings),
-  /** Each part of the initiative with its metrics and its flag. */
-  scopes: optional(strings),
-  /** One for a change, or one for each slice that has a level. */
-  difficulty: optional(array(plannedDifficulty)),
-})
 const invalidEvent = object({ run: string, line: number })
 
 const tokens = object({ output: number, input: number, cacheWrite: number, cacheRead: number })

@@ -1,5 +1,6 @@
 // The same run record drives the headless report, status and factory summary.
 
+import { approvePlan } from './approval.js'
 import { forecastResult } from './forecast.js'
 import { policyRecord } from './policy.js'
 import { projectProblem } from './project-problem.js'
@@ -224,6 +225,8 @@ export const headlessReport = object({
   /** The rounds of its spec, when they come before the approval (#527). */
   planReviews: optional(planReviews),
   stop: headlessStop,
+  /** The spec that the stop asks the person to approve. */
+  approve: optional(approvePlan),
   decisions: array(policyRecord),
   pullRequest: nullable(string),
   warning: optional(string),
