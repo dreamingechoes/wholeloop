@@ -33,6 +33,12 @@ export function proposedText(context: PlanContext): { text: string; hash: string
   return written?.proposed ? { text: written.text, hash: written.hash } : null
 }
 
+/** The text that waits for the approval, or null when its file changed after its check. */
+export function readyText(context: PlanContext): string | null {
+  const written = writtenText(context)
+  return written && written.checked === written.hash ? written.text : null
+}
+
 /** The text that wl plan check let through last, or why there is none. */
 export function checkedText(context: PlanContext): { text: string; hash: string } {
   const { slug } = context.run

@@ -125,6 +125,11 @@ The reply resumes the native session and is checked against the spec or checked
 result it was asked about. Use `wl run <slug>` again after resolving a stop that
 does not need a reply. For a ready decision, review the named committed tree and reply `approve` from your terminal, or record the finding with `wl policy review`.
 
+A run that stops for the approval of a spec shows what you would approve: its file, goal and criteria. When the
+last check of the spec found problems, the run names them and says that there is nothing to approve yet. Your
+answer can still say how to correct it. It never approves a text that you had not been shown, so the run asks
+once more when the spec is ready.
+
 ### Choose what a turn receives from your environment
 
 A terminal often holds the tokens of its owner: a registry, a cloud account, a code host. A turn that runs without you

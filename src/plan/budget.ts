@@ -35,6 +35,7 @@ import { nextOf } from './review.js'
 import { planStanding } from './review-gate.js'
 import { scoreLine } from './review-lines.js'
 import { bodyHash, parseSpec, type Spec, STILL_OPEN } from './spec.js'
+import type { PlanContext } from './standing.js'
 import {
   changedCriteriaLines,
   trackerCriteria,
@@ -127,6 +128,27 @@ function plannedDifficulty(
   return written || byLevel ? { difficulty: [{ ...difficulty, ...choice }] } : {}
 }
 
+/** What the person reads before they approve this text, in a check and where a run stops for it. */
+export function approvalFor(
+  { root, store, run }: PlanContext,
+  text: string,
+  file: string,
+  env: NodeJS.ProcessEnv,
+  ready = true,
+): Approval {
+  const shown = approvalOf(text, file)
+  // An invalid level or metric is one of the problems, which are said instead of these.
+  if (!ready) return shown
+  const spec = parseSpec(text)
+  const { definitions } = plannedMetrics({ root, store, run }, spec)
+  const unconnected = unconnectedMetrics(definitions, env, root)
+  return {
+    ...shown,
+    ...(unconnected.length ? { unconnected } : {}),
+    ...plannedDifficulty(root, store, run, spec, env),
+  }
+}
+
 /** The line wl plan approve prints first, or nothing when the spend cannot be read. */
 export function plannedLine(
   spent: number | null,
@@ -208,27 +230,17 @@ export function planCheck(args: string[], io: Io): number {
     run.criteria && io.env.WHOLELOOP_HEADLESS && found.length === 1 && found[0] === STILL_OPEN,
   )
   const problems = asks ? [] : found
-  const unconnected =
-    written && text !== null && !problems.length
-      ? unconnectedMetrics(
-          plannedMetrics({ root, store, run }, parseSpec(text)).definitions,
-          io.env,
-          root,
-        )
-      : []
   const approve: Approval | null =
     written && text !== null
-      ? {
-          ...approvalOf(
-            text,
-            run.kind === 'change' && io.env.WHOLELOOP_HEADLESS
-              ? relative(io.cwd, linkedSpec(io.cwd, slug))
-              : shownPath(io.cwd, path),
-          ),
-          ...(unconnected.length ? { unconnected } : {}),
-          // An invalid level is one of the problems, which are said instead of this.
-          ...(problems.length ? {} : plannedDifficulty(root, store, run, parseSpec(text), io.env)),
-        }
+      ? approvalFor(
+          { root, store, run },
+          text,
+          run.kind === 'change' && io.env.WHOLELOOP_HEADLESS
+            ? relative(io.cwd, linkedSpec(io.cwd, slug))
+            : shownPath(io.cwd, path),
+          io.env,
+          !problems.length,
+        )
       : null
   const request =
     approve && text !== null && !found.length ? { approvalHash: approvalHash(text) } : {}
@@ -292,6 +304,7 @@ export function planCheck(args: string[], io: Io): number {
     writeAt: PLAN_WRITE_AT,
     written,
     ...request,
+    ...(problems.length ? { problems } : {}),
     ...(unasked.length ? { personChecks: unasked } : {}),
     ...(proposed.length ? { proposed } : {}),
   })
