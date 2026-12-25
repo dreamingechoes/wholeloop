@@ -1,15 +1,16 @@
 # Two guides, measured
 
 `candidates/` has two guides for planning and building. `short` keeps what changes a decision, and `detailed` adds worked
-examples to the standard one. Neither comes with `wl` until it meets its rule here.
+examples to the standard one. Neither came with `wl` after [the first measurement](results.md), because neither met its rule.
 
 ```sh
 npm run measure:guides -- --client opencode --small <model> --large <model> --review <model> --confirm --out <directory>
 ```
 
-Each run takes an idea to a commit in a disposable project, with nobody typing. The same model plans and builds, with one
-guide for both steps. The script approves every spec that `wl` accepts, because a review would correct what the guide let through. There are 32 runs: four tasks, two models, two guides for each one, twice. A run that
-ended has its own file in the directory, so a stopped measurement goes on where it was.
+Each run takes an idea to a commit in a disposable project, with nobody typing. The same model plans and builds, with
+one guide for both steps. The script approves every spec that `wl` accepts, because a review would correct what the
+guide let through. There are 32 runs: four tasks, two models, two guides for each one, twice. A run that ended has its
+own file in the directory, so a stopped measurement goes on where it was.
 
 ## The tasks
 

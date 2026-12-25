@@ -68,7 +68,7 @@ export const stepLimits = (
   [SECONDS]: String(policy.seconds.run),
 })
 
-const inspect = new Set(['status', 'log', 'rules', 'next', 'cost', 'doctor'])
+const inspect = new Set(['status', 'log', 'rules', 'next', 'cost', 'doctor', 'guides'])
 
 export function isOwnTerminal(env: NodeJS.ProcessEnv) {
   return (
@@ -216,7 +216,8 @@ export function guardHeadless(
       .some(({ type }) => type === 'headless.refused')
   )
     return ask('A command in this run was refused. Stop the turn.')
-  if (inspect.has(command) || (command === 'policy' && sub === 'show')) return
+  if (inspect.has(command)) return
+  if ((command === 'policy' || command === 'config') && sub === 'show') return
   // Looking is free. Applying and trying are for the person, whatever a policy grants (#483).
   if (command === 'setup' && !args.some((arg) => arg === '--apply' || arg === '--try')) return
   if (command === 'plan' && sub === 'publish') return personPublishes()

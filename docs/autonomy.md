@@ -159,6 +159,27 @@ knows which models exist, so an unknown one stops the run at its step with the c
 The reports and `wl cost` add up the tokens of each model. All of them count the same towards the
 policy, and the checks and approvals do not depend on the model.
 
+### Choose a guide for each model
+
+A guide tells the model how to do a step well. `wl` comes with one, `standard`, and every model reads it unless you
+[choose another](loop.md#choose-the-guide-that-each-model-reads). Keep it to start with, also with a small model.
+
+A shorter guide and a longer one were measured against it, with four tasks and checks that the model did not see. Neither did
+better, so `wl` does not come with them:
+
+| Guide | Model | Finished | Hidden checks | Tokens read |
+| --- | --- | --- | --- | --- |
+| Short, at most 50 lines | Small | 0 of 8 | 8 of 36 | 1.3M |
+| `standard` | Small | 6 of 8 | 23 of 36 | 3.4M |
+| Detailed, with worked examples | Large | 7 of 8 | 28 of 36 | 4.4M |
+| `standard` | Large | 8 of 8 | 32 of 36 | 3.7M |
+
+The short guide read less only because its runs stopped early. [The report](../measure/guides/results.md) has every run and
+what limits the result.
+
+Write a guide of your own when your team builds in a way that the repository does not say. Start it with `extends: standard`, so it
+adds to what was measured. Then compare a few tasks: `wl cost <slug>` names the guide of each step, with its tokens.
+
 ### Choose the model by how difficult the task is
 
 Renaming a label and changing how payments are retried need different models. Say once which one
