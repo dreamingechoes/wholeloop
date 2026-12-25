@@ -8,7 +8,7 @@ import type { ProjectRunner } from '../integrations/project-runner.js'
 import { mainRoot, repoRoot, repositoryRoots } from '../shared/git.js'
 import { missingChecks, readConfig } from './config.js'
 import { type Detection, detectChecks } from './detect.js'
-import { type CheckReport, checkPassed, runChecks } from './run.js'
+import { type CheckOutcome, type CheckReport, checkPassed, runChecks } from './run.js'
 
 // The same guidance wherever checks are missing (wl check, wl plan start, wl build start), so the
 // agent always learns the one command that fixes it instead of looking for the config format.
@@ -69,12 +69,25 @@ export function detectOrRefuse(root: string): Detection {
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`
 
+/** The checks that never started, with what each one misses (#593). */
+export const unableChecks = (report: CheckReport) =>
+  report.checks.filter(
+    (check): check is CheckOutcome & { couldNotRun: string } => check.couldNotRun !== undefined,
+  )
+
+export const UNABLE_NEXT =
+  'install what is missing, or correct the command with wl config add-check <name> "<command>" --replace.'
+
 export function formatReport(report: CheckReport): string {
   const width = Math.max(...report.checks.map((check) => check.name.length))
   const lines: string[] = []
   let budget = FAILURE_LINE_BUDGET
   for (const check of report.checks) {
     const ok = checkPassed(check)
+    if (check.couldNotRun) {
+      lines.push(`? ${check.name.padEnd(width)}  could not run: ${check.couldNotRun}`)
+      continue
+    }
     lines.push(`${ok ? '✓' : '✗'} ${check.name.padEnd(width)}  ${seconds(check.durationMs)}`)
     if (ok) continue
     const shown = check.summary.slice(0, Math.max(budget, 0))
@@ -85,11 +98,15 @@ export function formatReport(report: CheckReport): string {
       )
     budget -= shown.length
   }
-  const failed = report.checks.filter((check) => !checkPassed(check)).length
+  const unable = unableChecks(report).length
+  const failed = report.checks.filter((check) => !checkPassed(check)).length - unable
+  const of = `of ${report.checks.length} checks`
   lines.push(
     report.passed
       ? `PASS (${report.checks.length} checks, ${seconds(report.durationMs)})`
-      : `FAIL (${failed} of ${report.checks.length} checks)`,
+      : unable
+        ? `FAIL (${failed ? `${failed} ${of} failed, ${unable} could not run` : `${unable} ${of} could not run`})`
+        : `FAIL (${failed} ${of})`,
   )
   return lines.join('\n')
 }
@@ -99,7 +116,7 @@ export function reportJson(report: CheckReport) {
     passed: report.passed,
     durationMs: report.durationMs,
     checks: report.checks.map(
-      ({ name, command, exitCode, durationMs, timedOut, summary, location }) => ({
+      ({ name, command, exitCode, durationMs, timedOut, summary, location, couldNotRun }) => ({
         name,
         command,
         exitCode,
@@ -107,6 +124,7 @@ export function reportJson(report: CheckReport) {
         timedOut,
         summary,
         location,
+        ...(couldNotRun ? { couldNotRun } : {}),
       }),
     ),
   }
@@ -183,7 +201,13 @@ export const checkCommand: Command = {
       await (await import('../build/attempts.js')).setupCurrentBuild(io, root, work)
     const report = await runRepositoryChecks(work, values, io)
     if (values.json) printJson(io, 'wholeloop/check@2', reportJson(report))
-    else io.out(formatReport(report))
+    else
+      io.out(
+        [
+          formatReport(report),
+          ...(unableChecks(report).length ? [`Next: ${UNABLE_NEXT}`] : []),
+        ].join('\n'),
+      )
     return report.passed ? EXIT.ok : EXIT.negative
   },
 }

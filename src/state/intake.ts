@@ -18,6 +18,8 @@ const checkedBase = object({
   checks: array(baselineCheck),
   /** The command that failed. */
   failing: optional(string),
+  /** What that command misses, when it could not start. */
+  couldNotRun: optional(string),
 })
 const intake = object({
   base: optional(checkedBase),

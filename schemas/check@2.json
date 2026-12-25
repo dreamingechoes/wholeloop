@@ -49,6 +49,9 @@
               },
               "location": {
                 "type": "string"
+              },
+              "couldNotRun": {
+                "type": "string"
               }
             },
             "required": ["name", "command", "exitCode", "durationMs", "timedOut", "summary"],
@@ -105,6 +108,9 @@
                 }
               },
               "location": {
+                "type": "string"
+              },
+              "couldNotRun": {
                 "type": "string"
               }
             },

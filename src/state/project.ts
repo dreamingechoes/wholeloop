@@ -217,6 +217,8 @@ export interface RunState {
     sensitivityProblem?: string
     checksChanged?: string[]
   } | null
+  /** The checks that could not start the last time, until an attempt runs them (#593). */
+  unable?: { name: string; reason: string }[]
   /** Every attempt, oldest first, with the checks that failed in it. */
   history: {
     attempt: number
@@ -757,8 +759,12 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         if (event.setupCommit) state.setupCommits.push(event.setupCommit)
         state.phase = 'building'
         break
+      case 'check.unable':
+        state.unable = event.checks
+        break
       case 'check.recorded':
         delete state.unreproduced
+        delete state.unable
         state.attempts = Math.max(state.attempts, event.attempt)
         state.lastCheck = {
           attempt: event.attempt,

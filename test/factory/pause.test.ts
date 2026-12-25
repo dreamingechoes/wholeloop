@@ -266,6 +266,27 @@ it('stops the intake after enough tasks in a row with one cause, and not with di
   expect((await look()).paused).toBeUndefined()
 }, 30_000)
 
+it('takes nothing new while a check of the base cannot run, and names what is missing', async () => {
+  const f = watchFixture()
+  await configureFactory(f, [first])
+  await f.scripted('config', 'add-check', 'lint', 'absent-linter .')
+  f.git('add', '-A')
+  f.git('commit', '--quiet', '--no-verify', '-m', 'chore: add a check')
+  await f.scripted(...grant, 'built')
+  const io = memoryIo(f.project, f.env)
+  const { paused } = await withLocationEnv(f.env, () =>
+    openIntake({
+      ...{ root: f.project, store: f.store, io, usage: '', notes: [] },
+      options: { client: 'opencode' },
+      authorized: () => ({ current: activePolicy(f.store, f.project) }),
+    }).look(activePolicy(f.store, f.project), Date.now()),
+  )
+  expect(paused).toMatchObject({
+    kind: 'base',
+    message: 'absent-linter . cannot run on main: absent-linter was not found.',
+  })
+}, 30_000)
+
 it('waits longer after each stop in a row, and stops asking when the base is not the reason', () => {
   const now = Date.parse('2026-12-01T10:00:00.000Z')
   const events: RunEvent[] = []

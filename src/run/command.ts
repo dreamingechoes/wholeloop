@@ -146,6 +146,9 @@ function spentStop(
 
 const projectOf = (project: ProjectProblem | undefined) => (project ? { project } : {})
 
+const unableText = (checks: NonNullable<RunState['unable']>) =>
+  checks.map(({ name, reason }) => `${name}, because ${reason}`).join('; ')
+
 const hostStop = ({ message, next }: CliError): Stop => ({
   ...stop('refused', message, next, 'pull request'),
   ...projectOf(hostProblem(message)),
@@ -1164,6 +1167,16 @@ async function control(
         }
       }
       if (!progress) {
+        // Another turn would meet the same, and the person can solve it without reading the change.
+        if (step === 'build' && after.run.unable)
+          return finish(
+            stop(
+              'refused',
+              `The checks could not run: ${unableText(after.run.unable)}. No attempt was used.`,
+              `Install what is missing or correct the command, then continue with wl run ${slug}.`,
+              step,
+            ),
+          )
         const observed = nextStep(
           after,
           current,

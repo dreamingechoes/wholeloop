@@ -238,6 +238,10 @@ const TELL: Tell = {
       matters: !passed,
     }
   },
+  'check.unable': ({ checks }) => ({
+    text: `The checks could not run: ${checks.map(({ name, reason }) => `${name}, ${reason}`).join('; ')}`,
+    matters: true,
+  }),
   'check.baseline': ({ passed }) =>
     passed ? null : { text: 'The base failed its checks', matters: true },
   'build.committed': (event) => ({

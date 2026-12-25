@@ -6,6 +6,7 @@ import {
   runProjectCommand,
 } from '../integrations/project-runner.js'
 import type { Check } from './detect.js'
+import { couldNotRun } from './missing.js'
 import { relevantLines } from './summary.js'
 
 export interface CheckOutcome extends Check {
@@ -14,6 +15,8 @@ export interface CheckOutcome extends Check {
   timedOut: boolean
   summary: string[]
   location: string
+  /** What was missing, when the command could not start (#593). It never counts as passed. */
+  couldNotRun?: string
   /** The bounded output tail, kept in memory for reading test results (#38), never recorded. */
   output?: string
 }
@@ -71,6 +74,8 @@ export async function runChecks(checks: Check[], options: RunOptions): Promise<C
       location: runner.location,
       output: result.output,
     }
+    const missing = result.timedOut ? null : couldNotRun(result.exitCode, result.output)
+    if (missing) outcome.couldNotRun = missing
     if (!passed(outcome)) {
       outcome.summary = result.timedOut
         ? [

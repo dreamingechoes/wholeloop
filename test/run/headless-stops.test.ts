@@ -1,4 +1,5 @@
 // Temporary repositories and a native fixture verify the controller through its ordinary commands.
+import { execFileSync } from 'node:child_process'
 import { readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
@@ -43,6 +44,37 @@ it.each([
     }
   },
 )
+
+it('stops a build whose check cannot run, without an attempt and with what is missing', async () => {
+  const f = await fixture()
+  // The base passes, and the changed file asks for a tool that is not there.
+  await f.invoke([
+    'config',
+    'add-check',
+    'test',
+    'if grep -q fixture/local titles.js; then absent-linter .; else node titles.test.js; fi',
+    '--replace',
+  ])
+  execFileSync('git', ['commit', '--quiet', '-am', 'chore: change the check'], { cwd: f.root })
+  await f.invoke(['policy', 'grant', '--points', 'spec', '--until', 'built', '--hours', '0.02'])
+  const mode = { WL_TEST_RUN_FAILS: 'fixture/local', WL_TEST_RUN_FAILS_TIMES: '1' }
+  const { result: asked } = await f.invoke(idea, mode)
+  expect(await f.text(['plan', 'approve', asked.slug])).toContain('Approved')
+  const built = await f.invoke(['run', asked.slug], mode)
+  expect(built).toMatchObject({
+    code: 3,
+    result: {
+      stop: {
+        reason: 'refused',
+        step: 'build',
+        message:
+          'The checks could not run: test, because absent-linter was not found. No attempt was used.',
+        next: expect.stringContaining('Install what is missing or correct the command'),
+      },
+    },
+  })
+  expect(findRun(f.store, f.root, built.result.slug)?.attempts).toBe(0)
+})
 
 it('says from when a run goes on that the time of the day cut, and wl run goes on with it', async () => {
   const f = await fixture()

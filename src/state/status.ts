@@ -11,7 +11,7 @@ import { CliError, EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { missingSessionAdapter } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
-import { personCheckLines } from '../confirm/evidence.js'
+import { personCheckCount, personCheckLines } from '../confirm/evidence.js'
 import { resultsOf } from '../discover/results.js'
 import { mergeLines } from '../factory/choose.js'
 import { duration, escalationsOf, openRuns, watchLines } from '../factory/escalation.js'
@@ -191,7 +191,7 @@ export function describe(
 ): string {
   const rollout = rolloutLine(run)
   const checkpoint = checkpointStanding(run.checkpoints)
-  const confirmations = personCheckLines(run.confirmations).join(' · ')
+  const confirmations = personCheckCount(run.confirmations)
   if (run.kind === 'initiative' && run.phase !== 'dropped') {
     const initiative = describeInitiative(run, runs)
     const decision =
@@ -282,6 +282,8 @@ function describeChange(
     case 'building': {
       // A build in its own worktree says where its files are (#157).
       const where = run.worktree ? ` in ${run.worktree}` : ''
+      if (run.unable)
+        return `${run.unable.map(({ name, reason }) => `${name} could not run: ${reason}`).join(', ')}${where}${approvalsNote(run)}`
       if (!run.lastCheck) return `implementing${where}, no checks run yet${approvalsNote(run)}`
       return run.lastCheck.passed
         ? `${attempt}, checks passing${where}${approvalsNote(run)}`
@@ -564,6 +566,10 @@ export const statusCommand: Command = {
       if (chosen && tracker) io.out(`Item ${tracker.id} went before the rest for this: ${chosen}.`)
     for (const { criteria } of named)
       if (criteria) for (const line of agreedLines(criteria)) io.out(line)
+    // The list has one short line for each piece of work, so what the person saw is told here (#593).
+    if (slug)
+      for (const { confirmations } of named)
+        for (const line of personCheckLines(confirmations)) io.out(line)
     for (const { publication } of named)
       for (const line of publicationLines(publication)) io.out(line)
     for (const line of boardAddresses(named, runs, everything)) io.out(line)

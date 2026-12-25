@@ -4762,6 +4762,22 @@
             "required": ["tried", "missing"],
             "additionalProperties": false
           },
+          "unable": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": ["name", "reason"],
+              "additionalProperties": false
+            }
+          },
           "trackerComment": {
             "enum": ["attempted", "sent", "unconfirmed"]
           },

@@ -44,6 +44,8 @@ const step = {
   passed: boolean,
   /** The end of its output, only when it failed. */
   output: optional(array(string)),
+  /** What was missing, when the command could not start. */
+  couldNotRun: optional(string),
 }
 export const setupTrial = object({
   passed: boolean,

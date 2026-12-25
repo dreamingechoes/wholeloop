@@ -1529,6 +1529,18 @@ to try a test without the change. The same happens with any other command that `
 terminal is closed. An interrupted check spends no attempt. If a check takes too long to leave, press
 Ctrl-C again to end it at once.
 
+A check whose command does not exist, or has no permission to run, is told apart from one that fails:
+
+```text
+? lint   could not run: linter was not found
+✓ test   3.1s
+FAIL (1 of 2 checks could not run)
+```
+
+The gate still fails, because nothing passes without having run. A build spends no attempt on it: it
+stops and says what to install. A tool that a check starts by itself, and whose absence the check
+reports with an exit code of its own, is an ordinary failure.
+
 A dependency needs only the manifest edit. The next `wl build start` or `wl check` for that
 worktree reruns setup when its dependency files change, before a check attempt. Detected setup
 refreshes the lockfile after a manifest-only dependency edit. Commit the resulting lockfile with
