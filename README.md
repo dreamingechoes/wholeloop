@@ -12,6 +12,27 @@ exactly what passed. The skills work with Claude Code, Codex and OpenCode.
 The full loop also covers discovery, framing, release and learning from the outcome. Every
 phase can be used on its own. See the [philosophy and concepts](docs/philosophy.md) for the design.
 
+## See it work
+
+Once `wl` is [installed](#install), one command takes an invented change from its idea to its result:
+
+```text
+$ wl tour
+An invented project, in a folder of its own. A script plays the model, and another the code host.
+Everything else is the real wl.
+
+1  Spec     Titles keep repeated spaces. 2 criteria, each with its test.
+            Approve it? [Enter]
+2  Build    The model says: "Done, all tests pass."
+            wl ran them: 1 of 2 criteria failed, "Several spaces become one".
+            Nothing was committed.
+3  Build    Corrected. wl ran them again: 2 of 2 criteria passed.
+```
+
+It goes on with the review, the pull request and a number read after the release. It needs Node.js and
+Git, and no client, account or network. It writes only in a temporary folder, which it removes at the
+end. `wl tour --alone` asks nothing: a policy decides, and each decision says so.
+
 ## Install
 
 Requires Node 22.13 or newer and Git. Install from source:

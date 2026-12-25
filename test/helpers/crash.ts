@@ -6,6 +6,7 @@ import { delimiter, dirname, join } from 'node:path'
 import { writeExecutable } from '../../measure/smoke/executable.js'
 import { processStart } from '../../src/shared/processes.js'
 import type { RunEvent } from '../../src/state/events.js'
+import { readReviews } from '../../src/state/reviews.js'
 import { listRuns } from '../../src/state/runs.js'
 
 export const alive = (pid: number) => {
@@ -85,6 +86,15 @@ const heard = (store: string) => {
   })
 }
 
+/**
+ * Whether a review by angles has recorded the client that hangs. The client starts to work before its
+ * process is saved, and a kill in between leaves one that no later command knows how to stop.
+ */
+const readerKnown = (store: string, root: string, pid: number) => {
+  const angles = readReviews(store, root).at(-1)?.angles
+  return !angles || angles.some(({ working }) => working?.pid === pid)
+}
+
 /** Start a controller, wait until its client or its own command hangs in the named step and kill only the controller. */
 export async function crashDuring(
   step: string,
@@ -101,6 +111,9 @@ export async function crashDuring(
   try {
     await eventually(hung)
     await eventually(() => heard(env.WHOLELOOP_HOME ?? ''))
+    // No step of the run hangs here, so it is one of its reviews.
+    if (step === 'none')
+      await eventually(() => readerKnown(env.WHOLELOOP_HOME ?? '', cwd, Number(hung())))
     await during?.()
   } finally {
     child.kill(signal)

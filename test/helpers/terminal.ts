@@ -15,6 +15,8 @@ export function inTerminal(
     cwd: string
     env: NodeJS.ProcessEnv
     seen?(output: string): void
+    /** What the person types after each of these texts appears, in order. */
+    types?: [after: string, keys: string][]
     /** Closes the terminal at once, as when its window is closed. */
     signal?: AbortSignal
   },
@@ -25,16 +27,28 @@ export function inTerminal(
       ? ['-q', '/dev/null', 'sh', '-c', line]
       : ['-qec', line, '/dev/null']
   return new Promise((resolve, reject) => {
-    const child = spawn('script', args, {
+    // Node gives a socket as the input of a program, and the script of macOS only reads a pipe.
+    const [file, given] = options.types
+      ? ['sh', ['-c', 'cat | script "$@"', 'sh', ...args]]
+      : ['script', args]
+    const child = spawn(file, given, {
       cwd: options.cwd,
       env: options.env,
-      stdio: ['ignore', 'pipe', 'inherit'],
+      stdio: [options.types ? 'pipe' : 'ignore', 'pipe', 'inherit'],
       ...(options.signal ? { signal: options.signal, killSignal: 'SIGKILL' } : {}),
     })
     let output = ''
-    child.stdout.setEncoding('utf8').on('data', (text: string) => {
+    let read = 0
+    const typed = [...(options.types ?? [])]
+    child.stdout?.setEncoding('utf8').on('data', (text: string) => {
       output += text
       options.seen?.(output)
+      const [after, keys] = typed[0] ?? []
+      if (!after || !keys || !output.includes(after, read)) return
+      read = output.indexOf(after, read) + after.length
+      typed.shift()
+      child.stdin?.write(keys)
+      if (!typed.length) child.stdin?.end()
     })
     child.on('error', reject)
     child.on('close', (code) => resolve({ code, output }))
