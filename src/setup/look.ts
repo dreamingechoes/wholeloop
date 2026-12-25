@@ -18,7 +18,7 @@ import { detectChecks, formatCommand } from '../check/detect.js'
 import { CliError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { detectSession } from '../cli/session.js'
-import type { SetupChoice, SetupReport } from '../contracts/setup.js'
+import type { SetupChoice, SetupQuestion, SetupReport } from '../contracts/setup.js'
 import { hostFor } from '../hosts/index.js'
 import type { AdapterContext, ClientAdapter } from '../install/adapter.js'
 import { clientReady, englishList } from '../install/client.js'
@@ -26,24 +26,27 @@ import { adapterContext } from '../install/context.js'
 import { resolveBindings } from '../integrations/bindings.js'
 import { detectRecipes } from '../integrations/recipes.js'
 import { LEVELS } from '../plan/difficulty.js'
+import { storedPolicy } from '../policy/policy.js'
 import { repositoryPreferences } from '../rules/inventory.js'
 import { APPROVAL_DEFAULT } from '../rules/order.js'
 import { choiceName, type Resolved, resolveChoices } from '../run/choice.js'
 import { configuredOrigin, defaultBranch, revision } from '../shared/git.js'
 import { findOnPath } from '../shared/path-command.js'
 import { storeRoot } from '../state/location.js'
-import { readUserConfig } from '../state/store.js'
+import { readSetupAnswers, readUserConfig, type SetupAnswers } from '../state/store.js'
 import { templateFor } from '../templates/choice.js'
 import { formatterCommand } from './formatter.js'
 import { ignoredSettings } from './ignored.js'
+import { openQuestions, PART_NAMES, trackerRecipes } from './questions.js'
 
 type Blocker = SetupReport['blocked'][number]
 type Row = SetupReport['ready'][number]
 
-export interface Look extends Omit<SetupReport, 'applied' | 'outside'> {
+export interface Look extends Omit<SetupReport, 'applied' | 'outside' | 'preview'> {
   root: string
   context: AdapterContext
   config: Config | null
+  questions: SetupQuestion[]
 }
 
 const MEANING: Record<Approvals, string> = {
@@ -122,7 +125,8 @@ export function headlessClient(config: Config | null, env: NodeJS.ProcessEnv): R
 function client(
   config: Config | null,
   context: AdapterContext,
-): { choice?: SetupChoice; adapter?: ClientAdapter; blocked?: Blocker } {
+  last?: string,
+): { choice?: SetupChoice; adapter?: ClientAdapter; blocked?: Blocker; open?: string[] } {
   const { env } = context
   const present = Object.values(ADAPTERS).filter(({ id }) => findOnPath(id, env))
   const current = headlessClient(config, env)
@@ -150,6 +154,7 @@ function client(
   const session = detectSession(env)?.client
   const pick =
     present.find(({ id }) => id === chosen) ??
+    present.find(({ id }) => id === last) ??
     present.find(({ id }) => id === session) ??
     present.find((adapter) => clientReady(adapter, context)) ??
     present[0]
@@ -161,10 +166,13 @@ function client(
   const reason =
     pick.id === chosen
       ? 'already chosen'
-      : pick.id === session
-        ? `the client you are in, ${others}`
-        : others
+      : pick.id === last
+        ? `the one of your last repository, ${others}`
+        : pick.id === session
+          ? `the client you are in, ${others}`
+          : others
   return {
+    open: chosen ? [] : [pick.id, ...present.map(({ id }) => id).filter((id) => id !== pick.id)],
     adapter: pick,
     choice: {
       name: 'client',
@@ -174,6 +182,15 @@ function client(
     },
     ...(missing ? { blocked: missing } : {}),
   }
+}
+
+/** Whether somebody already said how much wl decides here, with a setting, a rule or a policy. */
+function worksAlready(root: string, env: NodeJS.ProcessEnv, config: Config | null): boolean {
+  const policy = storedPolicy(storeRoot(env), root)
+  return (
+    repositoryPreferences(root, env, config).approvals.file !== APPROVAL_DEFAULT ||
+    Boolean(policy && !policy.revoked && Date.parse(policy.expiresAt) > Date.now())
+  )
 }
 
 function approvals(root: string, env: NodeJS.ProcessEnv, config: Config | null): SetupChoice {
@@ -187,7 +204,12 @@ function approvals(root: string, env: NodeJS.ProcessEnv, config: Config | null):
   }
 }
 
-function models(config: Config | null, env: NodeJS.ProcessEnv, id: string): SetupChoice[] {
+function models(
+  config: Config | null,
+  env: NodeJS.ProcessEnv,
+  id: string,
+  last: SetupAnswers = {},
+): SetupChoice[] {
   const user = readUserConfig(storeRoot(env))
   const { plan, build } = resolveChoices({
     repository: config,
@@ -196,6 +218,15 @@ function models(config: Config | null, env: NodeJS.ProcessEnv, id: string): Setu
   })
   // A choice made for another client says nothing about this one.
   if ((plan.client === id && plan.model) || (build.client === id && build.model)) return []
+  if (last.client === id && last.models && !PART_NAMES.some((name) => last[name]))
+    return [
+      {
+        name: 'models',
+        value: last.models,
+        reason: 'the ones of your last repository',
+        set: false,
+      },
+    ]
   return [
     {
       name: 'models',
@@ -224,11 +255,16 @@ function links(root: string, config: Config | null): SetupChoice[] {
 }
 
 /** A program on PATH is on every machine of a kind, so only the repository's own files count. */
-function recipes(root: string, context: AdapterContext): SetupChoice[] {
+function recipes(
+  root: string,
+  context: AdapterContext,
+  queues: ReadonlySet<string>,
+): SetupChoice[] {
   let found: { recipe: string; evidence: string[] }[] = []
   try {
     found = detectRecipes(context, resolveBindings(root, storeRoot(context.env)), [])
-      .proposals.map(({ recipe, evidence }) => ({
+      .proposals.filter(({ recipe }) => !queues.has(recipe))
+      .map(({ recipe, evidence }) => ({
         recipe,
         evidence: evidence.filter((line) => !line.endsWith(' on PATH')),
       }))
@@ -308,7 +344,9 @@ export function lookAt(root: string, io: Io): Look {
   ]
   const setup = setupCommand(config, (file) => existsSync(join(root, file)))
   const template = attempt(() => templateFor(root, io.env, 'pull-request').file, undefined)
-  const found = attempt(() => client(config, context), {})
+  const store = storeRoot(io.env)
+  const last = readSetupAnswers(store)
+  const found = attempt(() => client(config, context, last.client?.split(',')[0]), {})
   const [tested, ...others] = rows.filter((row): row is Row => !('next' in row))
   const ready: Row[] = [
     ...(tested ? [tested] : []),
@@ -323,21 +361,41 @@ export function lookAt(root: string, io: Io): Look {
     { name: 'Requests', detail: template ?? 'the built-in template' },
     ...others,
   ]
+  const known = attempt(() => trackerRecipes(root, store), [])
+  const queues = new Set(known.map(({ name }) => name))
   const choices = [
     ...(found.choice ? [found.choice] : []),
     ...attempt(() => [approvals(root, io.env, config)], []),
-    ...(found.adapter ? models(config, io.env, found.adapter.id) : []),
+    ...(found.adapter ? models(config, io.env, found.adapter.id, last) : []),
     ...links(root, config),
-    ...recipes(root, context),
+    ...recipes(root, context, queues),
     ...attempt(() => format(root), []),
   ]
   const blocked = [
     ...rows.filter((row): row is Blocker => 'next' in row),
     ...(found.blocked ? [found.blocked] : []),
   ]
+  const questions = attempt(
+    () =>
+      openQuestions(
+        {
+          work: !worksAlready(root, io.env, config),
+          clients: found.open ?? [],
+          queue: resolveBindings(root, store).some(({ point }) => point === 'tasks.queue'),
+          trackers: detectRecipes(context, [], [])
+            .proposals.map(({ recipe }) => recipe)
+            .filter((name) => queues.has(name)),
+          onGithub: hostFor(root, io.env).id === 'github',
+          recipes: choices.find(({ name }) => name === 'recipes'),
+          last,
+        },
+        known,
+      ),
+    [],
+  )
   const code = createHash('sha256')
-    .update(JSON.stringify({ root, ready, choices, blocked }))
+    .update(JSON.stringify({ root, ready, choices, blocked, questions }))
     .digest('hex')
     .slice(0, 6)
-  return { root, context, config, code, ready, choices, blocked }
+  return { root, context, config, code, ready, choices, blocked, questions }
 }

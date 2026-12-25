@@ -36,15 +36,45 @@ folder is removed at the end, unless you add `--keep`.
 
 In the Git repository where you want to make a change:
 
+```text
+$ wl setup
+Ready
+  Checks     test, from package.json
+  Code host  GitHub, signed in
+
+1 of 3  How do you want to work?
+  1  With me at each decision: the spec, and the result before its commit
+  2  With me on the spec, and the rest alone up to a draft pull request (recommended)
+  3  Alone from the task to a draft pull request, within limits that I see now
+>
+```
+
+It asks four things at most, and only what the repository does not say:
+
+- **How you want to work.** Alone means a [policy](philosophy.md#policy). You read its limits and the day
+  it ends before you give it, and it is only for this repository. Your `approvals` here become `none`, because a
+  decision that is kept for you is also kept from a policy.
+- **Which clients can work in this project.** `wl` starts no other here, whatever your other projects use.
+  One can do everything, or you say who plans, who builds the easy, the normal and the hard
+  [tasks](autonomy.md), and who reviews, each with its model, as in `codex:<model>`.
+- **Where the tasks are**, when you have a tracker that `wl` can read.
+- **Which other tools `wl` should read**, when it finds signs of one.
+
+Then it shows everything that it will write, and writes it when you answer `y`. The next repository
+proposes the same answers, so Enter is enough. A setting that a team shares goes before yours.
+
+`wl setup --page` prints all of it without asking, with the command that applies it, and so does `wl setup`
+where there is nobody to ask:
+
 ```sh
-wl setup                                       # one page, and nothing is written
-wl setup --apply 4f2a91 approvals=spec         # what the page proposed, with one choice changed
+wl setup --page
+wl setup --apply 4f2a91 work=spec client=codex,opencode easy=opencode:<model> tasks=github-issues --preview
 wl setup --try                                 # proves that a build can work here
 ```
 
-The page says what is ready, proposes at most six choices with a reason, and names what is in the way
-of a first change with the command that solves it. It ends with the command that applies it, whose
-code names what you read: if something changed since then, nothing is applied.
+The page says what is ready, proposes a few choices with a reason, and names what is in the way
+of a first change with the command that solves it. The code names what you read: if something changed
+since then, nothing is applied. `--preview` says what the answers would write.
 
 Applying installs the skills in your client, saves your choices as personal settings and names every
 file that it writes outside the repository. It never replaces a value that is already set, and

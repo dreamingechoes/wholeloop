@@ -10,20 +10,27 @@ import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
 import type { SetupReport } from '../contracts/setup.js'
 import { installedLines } from '../install/client.js'
+import { isOwnTerminal } from '../run/guard.js'
+import { grantAlone, requirePerson } from './alone.js'
 import {
   appliedReport,
   applySetup,
   changesNothing,
+  NO_PICKS,
+  type Picks,
   type Plan,
   picksFrom,
+  planReport,
   planSetup,
 } from './apply.js'
 import { stepLines } from './lines.js'
 import { type Look, lookAt } from './look.js'
+import { askAll, type Read } from './talk.js'
 import { type Trial, trySetup } from './trial.js'
 
-const LOOK = 'wl setup [--json]'
-const APPLY = 'wl setup --apply <code> [<choice>=<value>|<choice>=none ...] [--shared] [--json]'
+const LOOK = 'wl setup [--page | --json]'
+const APPLY =
+  'wl setup --apply <code> [<choice>=<value>|<choice>=none ...] [--shared] [--preview] [--json]'
 const TRY = 'wl setup --try [--json]'
 
 const table = (rows: string[][]) => {
@@ -42,9 +49,12 @@ const blockedLines = (blocked: Look['blocked']) =>
 /** Settings that cannot be read are in the way already, and applying says so again. */
 function proposal(look: Look): Plan {
   try {
-    return planSetup(look, new Map(), false)
+    return planSetup(look, NO_PICKS, false)
   } catch {
-    return { client: null, settings: [], recipes: [], configs: {}, outside: [] }
+    return {
+      ...{ clients: [], settings: [], recipes: [], variables: [], configs: {}, outside: [] },
+      ...{ policy: null, answers: null },
+    }
   }
 }
 
@@ -54,7 +64,43 @@ const report = (look: Look): SetupReport => ({
   choices: look.choices,
   blocked: look.blocked,
   outside: proposal(look).outside,
+  ...(look.questions.length ? { questions: look.questions } : {}),
 })
+
+/** A key belongs in the environment, so wl asks for no value and names only the variable. */
+const variableLines = ({ variables }: Pick<Plan, 'variables'>) =>
+  variables.length
+    ? [
+        '',
+        'Missing in this environment. Set them where wl runs, and never in a file of the repository',
+        ...table(variables.map(({ name, help, recipe }) => [name, `${help}, for ${recipe}`])),
+      ]
+    : []
+
+/** Everything that applying writes, in the words that the person reads before they accept it. */
+function summary(plan: Plan, shared: boolean): string {
+  const rows = [
+    ...plan.settings.map(({ key, value, layer }) => [
+      key,
+      `${value}${shared && layer === 'project' ? ', only for you' : ''}`,
+    ]),
+    ...plan.recipes.map((name) => ['recipe', name]),
+    ...plan.clients.map(({ id }) => ['skills', `of wl, for ${id}`]),
+  ]
+  return [
+    shared
+      ? 'This will be set, for everybody who uses this repository'
+      : 'This will be set, only for you',
+    ...(rows.length ? table(rows) : ['  No setting changes.']),
+    ...(plan.policy
+      ? ['', 'You let wl work alone', ...plan.policy.map((line) => `  ${line}`)]
+      : []),
+    ...variableLines(plan),
+    ...(plan.outside.length
+      ? ['', 'Written outside the repository', ...plan.outside.map((file) => `  ${file}`)]
+      : []),
+  ].join('\n')
+}
 
 function page(look: Look): string {
   const { code, ready, choices, blocked } = look
@@ -89,17 +135,33 @@ function look(io: Io, root: string, json: boolean | undefined): number {
   return found.blocked.length ? EXIT.negative : EXIT.ok
 }
 
-function apply(
-  io: Io,
-  root: string,
-  args: string[],
-  { shared = false, json }: { shared?: boolean | undefined; json?: boolean | undefined },
-): number {
+interface Options {
+  shared?: boolean | undefined
+  preview?: boolean | undefined
+  json?: boolean | undefined
+}
+
+async function apply(io: Io, root: string, args: string[], options: Options): Promise<number> {
+  const { shared = false, preview, json } = options
   const [first, ...rest] = args
   const code = first && !first.includes('=') ? first : undefined
   const picks = picksFrom(code ? rest : args, APPLY)
   const found = lookAt(root, io)
   const plan = planSetup(found, picks, shared)
+  if (!changesNothing(plan) && code !== found.code)
+    throw new CliError(
+      code
+        ? 'What wl setup finds has changed since that page, so nothing was applied.'
+        : 'Nothing was applied: the code says which page you read.',
+      EXIT.refused,
+      'read wl setup, then run the command it ends with.',
+    )
+  if (preview) {
+    const planned = { ...planReport(found, plan), ...(plan.policy ? { policy: plan.policy } : {}) }
+    if (json) printJson(io, 'wholeloop/setup@1', { ...report(found), preview: planned })
+    else io.out(`${summary(plan, shared)}\nNothing was written.`)
+    return EXIT.ok
+  }
   if (changesNothing(plan)) {
     if (json)
       printJson(io, 'wholeloop/setup@1', {
@@ -109,38 +171,77 @@ function apply(
     else io.out('Nothing to apply: this repository already has all of it.\nNext: wl setup --try')
     return EXIT.ok
   }
-  if (code !== found.code)
-    throw new CliError(
-      code
-        ? 'What wl setup finds has changed since that page, so nothing was applied.'
-        : 'Nothing was applied: the code says which page you read.',
-      EXIT.refused,
-      'read wl setup, then run the command it ends with.',
-    )
+  return write(io, found, plan, options)
+}
+
+async function write(io: Io, found: Look, plan: Plan, { shared, json }: Options): Promise<number> {
+  const { root } = found
+  // Before the first write: a policy that the person did not give has to leave nothing behind.
+  if (plan.policy) requirePerson(root, io)
   const installed = applySetup(found, plan)
-  const applied = appliedReport(found, plan, installed)
+  const policy = plan.policy ? await grantAlone(root, io) : undefined
+  const applied = appliedReport(found, plan, installed, policy)
   if (json) {
     printJson(io, 'wholeloop/setup@1', { ...report(found), applied })
     return EXIT.ok
   }
-  const adapter = plan.client
-  const { command } = skillInvoker(io.env, root, adapter ?? undefined)('wl-plan', '<idea>')
+  const [main] = plan.clients
+  const { command } = skillInvoker(io.env, root, main)('wl-plan', '<idea>')
   io.out(
     [
       ...applied.settings.map(({ key, value, file }) => `Set ${key} to ${value} in ${file}.`),
       ...applied.recipes.map((name) => `Applied the recipe ${name}.`),
+      ...variableLines(plan),
+      ...(policy ? [`Granted ${policy}. wl policy show has its limits.`] : []),
       ...(applied.outside.length
         ? ['Written outside the repository:', ...applied.outside.map((file) => `  ${file}`)]
         : []),
       ...(shared && plan.configs.shared
         ? [`Review ${CONFIG_PATH} and commit it, so that everyone has it.`]
         : []),
-      ...(installed && adapter ? installedLines(adapter, installed, found.context, command) : []),
+      ...installed.flatMap(({ client }, index) => {
+        const adapter = plan.clients[index]
+        return adapter ? installedLines(adapter, client, found.context, command) : []
+      }),
       ...(found.blocked.length ? ['Still in the way:', ...blockedLines(found.blocked)] : []),
       'Next: wl setup --try',
     ].join('\n'),
   )
   return EXIT.ok
+}
+
+/** Asks what is open, shows what the answers write, and writes it only after a yes. */
+async function talk(io: Io, root: string, read: Read): Promise<number> {
+  const found = lookAt(root, io)
+  const say = (text: string) => io.out(text)
+  say(['Ready', ...table(found.ready.map(({ name, detail }) => [name, detail]))].join('\n'))
+  if (found.blocked.length) say(['\nIn the way', ...blockedLines(found.blocked)].join('\n'))
+  const leave = () => {
+    say('\nNothing was written.')
+    return EXIT.negative
+  }
+  for (;;) {
+    const answers = await askAll(found.questions, say, read)
+    if (!answers) return leave()
+    let plan: Plan
+    try {
+      const picks: Picks = picksFrom(answers, APPLY)
+      plan = planSetup(found, picks, false)
+    } catch (error) {
+      if (!(error instanceof CliError)) throw error
+      say(`\n${error.message}\nAnswer again, or leave with Ctrl+C.`)
+      continue
+    }
+    say(`\n${summary(plan, false)}`)
+    const answer = (await read('\nSet it? y, n, or c to change an answer: '))?.toLowerCase()
+    if (answer === 'c') continue
+    if (answer !== 'y' && answer !== 'yes') return leave()
+    if (changesNothing(plan)) say('Nothing to write: this repository already has all of it.')
+    else await write(io, found, plan, {})
+    const test = await read('\nTry a build in a worktree of its own now? [Y/n] ')
+    if (test === null || /^n/i.test(test)) return EXIT.ok
+    return trial(io, root, false)
+  }
 }
 
 /** What usually solves a failure, from the most specific thing that is known about it. */
@@ -207,6 +308,8 @@ export const setupCommand: Command = {
         apply: { type: 'boolean' },
         try: { type: 'boolean' },
         shared: { type: 'boolean' },
+        preview: { type: 'boolean' },
+        page: { type: 'boolean' },
         json: { type: 'boolean' },
       },
       [LOOK, APPLY, TRY].join(' | '),
@@ -214,10 +317,15 @@ export const setupCommand: Command = {
     )
     if (values.apply && values.try)
       throw usageError('Choose --apply or --try.', `${APPLY} | ${TRY}`)
-    if (!values.apply && (positionals.length || values.shared))
-      throw usageError('Choices and --shared belong to --apply.', APPLY)
+    if (!values.apply && (positionals.length || values.shared || values.preview))
+      throw usageError('Choices, --shared and --preview belong to --apply.', APPLY)
     const root = requireRoot(io.cwd)
     if (values.apply) return apply(io, root, positionals, values)
-    return values.try ? trial(io, root, values.json) : look(io, root, values.json)
+    if (values.try) return trial(io, root, values.json)
+    // A client that runs this has its own way of asking, and nobody at this terminal.
+    const asks = values.page || values.json || !isOwnTerminal(io.env) ? undefined : io.line
+    return asks && lookAt(root, io).questions.length
+      ? talk(io, root, asks)
+      : look(io, root, values.json)
   },
 }

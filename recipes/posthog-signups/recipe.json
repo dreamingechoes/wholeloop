@@ -1,4 +1,9 @@
 {
+  "variables": {
+    "POSTHOG_HOST": "the address of your PostHog, such as https://eu.posthog.com",
+    "POSTHOG_PROJECT_ID": "the number of the project",
+    "POSTHOG_API_KEY": "a personal key that can read queries"
+  },
   "bindings": {
     "metric.signups": {
       "channel": "command",

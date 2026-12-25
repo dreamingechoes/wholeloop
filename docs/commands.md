@@ -21,8 +21,8 @@ wl tour [--alone] [--keep] [--json]
 Get this repository ready for its first change
 
 ```text
-wl setup [--json]
-wl setup --apply <code> [<choice>=<value>|<choice>=none ...] [--shared] [--json]
+wl setup [--page | --json]
+wl setup --apply <code> [<choice>=<value>|<choice>=none ...] [--shared] [--preview] [--json]
 wl setup --try [--json]
 ```
 

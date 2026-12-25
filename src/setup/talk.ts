@@ -1,0 +1,136 @@
+// The questions of wl setup in a terminal (#627). It only collects answers: what they mean, and what
+// they write, is the same as when a client gives them to wl setup --apply.
+import type { SetupQuestion } from '../contracts/setup.js'
+
+export type Say = (text: string) => void
+/** Null is the end of the input, and then nothing is written. */
+export type Read = (question: string) => Promise<string | null>
+/** Each answer as wl setup --apply takes it. */
+export type Answers = string[]
+
+type Option = SetupQuestion['options'][number]
+const recommended = ({ options }: SetupQuestion) => options.filter((option) => option.recommended)
+
+const optionLines = (options: readonly { label: string; recommended?: boolean }[]) =>
+  options.map(
+    ({ label, recommended }, index) =>
+      `  ${index + 1}  ${label}${recommended ? ' (recommended)' : ''}`,
+  )
+
+/** The options with these numbers or names, or null when one of them is neither. */
+function chosenFrom(options: readonly Option[], typed: string): Option[] | null {
+  const words = typed.split(/[\s,]+/).filter(Boolean)
+  const found = words.map((word) =>
+    /^\d+$/.test(word) ? options[Number(word) - 1] : options.find(({ value }) => value === word),
+  )
+  return found.length && found.every((option) => option !== undefined) ? found : null
+}
+
+async function ask(question: SetupQuestion, title: string, say: Say, read: Read) {
+  const { options, several, also } = question
+  const usual = recommended(question)
+  say(
+    [
+      `\n${title}  ${question.ask}`,
+      ...optionLines(options),
+      ...(also ? [`  Or: ${also}`] : []),
+      ...(several ? ['  Several are possible, as in 1,2.'] : []),
+    ].join('\n'),
+  )
+  for (;;) {
+    const typed = await read('> ')
+    if (typed === null) return null
+    if (!typed && usual.length) return usual
+    if (several && typed === 'none') return []
+    const found = chosenFrom(options, typed)
+    if (found && (several || found.length === 1)) return found
+    // A recipe without a sign here is not an option, and it can still be named.
+    if (question.name === 'tasks' && also?.split(/,? (?:and |or )?/).includes(typed))
+      return [{ value: typed, label: typed }]
+    say(`Write ${several ? 'one or more numbers' : 'a number'} from 1 to ${options.length}.`)
+  }
+}
+
+async function partsOf(question: SetupQuestion, clients: string[], say: Say, read: Read) {
+  const { parts = [] } = question
+  const [main = ''] = clients
+  const before = parts.filter(({ value }) => value && clients.includes(value.split(':')[0] ?? ''))
+  const same = before.map(({ name, value }) => `${name}=${value}`)
+  const options = [
+    ...(before.length
+      ? [
+          {
+            label: `As in your last repository: ${before.map(({ label, value }) => `${label.toLowerCase()} with ${value}`).join(', ')}`,
+            answer: same,
+          },
+        ]
+      : []),
+    { label: `${main} does everything, with its default model`, answer: [] },
+    { label: `${main} does everything, with a model that I choose`, answer: 'model' as const },
+    { label: 'I choose for each kind of work', answer: 'parts' as const },
+  ].map((option, index) => ({ ...option, ...(index ? {} : { recommended: true }) }))
+  say(['\nWho does what?', ...optionLines(options)].join('\n'))
+  for (;;) {
+    const typed = await read('> ')
+    if (typed === null) return null
+    const option = options[typed ? Number(typed) - 1 : 0]
+    if (!option) {
+      say(`Write a number from 1 to ${options.length}.`)
+      continue
+    }
+    if (Array.isArray(option.answer)) return option.answer
+    if (option.answer === 'model') {
+      const model = await read(`  Model of ${main}: `)
+      return model === null ? null : model ? [`models=${model}`] : []
+    }
+    say(
+      `Write a client, as in ${main}, or with a model, as in ${main}:<model>. Enter keeps ${main}.`,
+    )
+    const answers: string[] = []
+    const width = Math.max(...parts.map(({ label }) => label.length))
+    for (const { name, label } of parts) {
+      for (;;) {
+        const who = await read(`  ${label.padEnd(width)}  [${main}] > `)
+        if (who === null) return null
+        if (!who) break
+        if (clients.includes(who.split(':')[0]?.trim() ?? '')) {
+          answers.push(`${name}=${who}`)
+          break
+        }
+        say(`  Choose one of ${clients.join(', ')}, or go back to the question of the clients.`)
+      }
+    }
+    return answers
+  }
+}
+
+/** Null when the person leaves. Nothing has been written until then. */
+export async function askAll(
+  questions: readonly SetupQuestion[],
+  say: Say,
+  read: Read,
+): Promise<Answers | null> {
+  const answers: Answers = []
+  for (const [index, question] of questions.entries()) {
+    const chosen = await ask(question, `${index + 1} of ${questions.length}`, say, read)
+    if (!chosen) return null
+    answers.push(`${question.name}=${chosen.map(({ value }) => value).join(',') || 'none'}`)
+    if (question.parts) {
+      const parts = await partsOf(
+        question,
+        chosen.map(({ value }) => value),
+        say,
+        read,
+      )
+      if (!parts) return null
+      answers.push(...parts)
+    }
+    for (const { value, needs = [] } of chosen)
+      for (const { name, help } of needs) {
+        const text = await read(`  ${name}, ${help}: `)
+        if (text === null) return null
+        answers.push(`${value}.${name}=${text}`)
+      }
+  }
+  return answers
+}

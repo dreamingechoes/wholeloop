@@ -289,6 +289,34 @@ export function writeUserConfig(store: string, config: Config): void {
 }
 
 /**
+ * What the person answered in the last repository that they got ready (#627). It is only proposed in the
+ * next one: as a setting of theirs, it would also change the repositories that they already use.
+ */
+const ANSWERS = ['work', 'client', 'models', 'plan', 'easy', 'build', 'hard', 'review'] as const
+export type SetupAnswers = Partial<Record<(typeof ANSWERS)[number], string>>
+const answersFile = (store: string) => join(store, 'setup.json')
+
+export function readSetupAnswers(store: string): SetupAnswers {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(answersFile(store), 'utf8'))
+    if (!parsed || typeof parsed !== 'object') return {}
+    return Object.fromEntries(
+      Object.entries(parsed).filter(
+        ([name, value]) => ANSWERS.some((known) => known === name) && typeof value === 'string',
+      ),
+    )
+  } catch {
+    // A proposal that cannot be read is no reason to stop, because the person is asked anyway.
+    return {}
+  }
+}
+
+export function writeSetupAnswers(store: string, answers: SetupAnswers): void {
+  mkdirSync(store, { recursive: true })
+  writeAtomic(answersFile(store), `${JSON.stringify(answers, null, 2)}\n`)
+}
+
+/**
  * What wl view derives from the records. It joins the work of every project, so it has a folder that
  * only its owner can open.
  */

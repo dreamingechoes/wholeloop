@@ -56,8 +56,8 @@ function computer({ without = [] as string[], person = false } = {}) {
   }
   return {
     ...{ env, home, store, temporary, outside, called },
-    async tour(args: string[] = [], key?: (question: string) => Promise<boolean>) {
-      const io = { ...memoryIo(outside, env), ...(key ? { key } : {}) }
+    async tour(args: string[] = [], line?: (question: string) => Promise<string | null>) {
+      const io = { ...memoryIo(outside, env), ...(line ? { line } : {}) }
       const code = await run(['tour', ...args], io)
       return { code, out: io.stdout.join('\n'), err: io.stderr.join('\n') }
     },
@@ -134,7 +134,7 @@ describe('wl tour', () => {
     const asked: string[] = []
     const { code, out } = await f.tour([], async (question) => {
       asked.push(question.trim())
-      return false
+      return 'no'
     })
     expect(code).toBe(1)
     expect(asked).toEqual(['Approve it? [Enter]'])

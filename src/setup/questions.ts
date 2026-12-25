@@ -1,0 +1,137 @@
+// What wl setup asks (#627): only what nobody has decided and the repository does not say. The terminal
+// and the skill of a client ask the same, so neither has a question or a recommendation of its own.
+import type { SetupChoice, SetupQuestion } from '../contracts/setup.js'
+import { englishList } from '../install/client.js'
+import { recipeCatalog } from '../integrations/recipes.js'
+import type { SetupAnswers } from '../state/store.js'
+
+export const WORK = ['each', 'spec', 'alone'] as const
+export type Work = (typeof WORK)[number]
+export const isWork = (value: string | undefined): value is Work =>
+  WORK.some((known) => known === value)
+
+const QUEUE = 'tasks.queue'
+
+export interface Open {
+  /** Nobody chose here when wl waits for the person, and no policy is in force. */
+  work: boolean
+  /** Clients on the PATH, the proposed one first. Empty when somebody chose one here. */
+  clients: string[]
+  /** Whether a command already reads the tasks. */
+  queue: boolean
+  /** Tracker recipes with a sign of them here, whatever the sign is. */
+  trackers: string[]
+  onGithub: boolean
+  recipes?: SetupChoice | undefined
+  last: SetupAnswers
+}
+
+function work({ last }: Open): SetupQuestion {
+  const recommended = isWork(last.work) ? last.work : 'spec'
+  const labels: Record<Work, string> = {
+    each: 'With me at each decision: the spec, and the result before its commit',
+    spec: 'With me on the spec, and the rest alone up to a draft pull request',
+    alone: 'Alone from the task to a draft pull request, within limits that I see now',
+  }
+  return {
+    name: 'work',
+    ask: 'How do you want to work?',
+    options: WORK.map((value) => ({
+      value,
+      label: labels[value],
+      ...(value === recommended ? { recommended: true } : {}),
+    })),
+  }
+}
+
+/** The kinds of work that can go to different clients and models, with the setting of each one. */
+export const PARTS = {
+  plan: { label: 'Plan', key: 'plan' },
+  easy: { label: 'Easy tasks', key: 'build-easy' },
+  build: { label: 'Normal tasks', key: 'build' },
+  hard: { label: 'Hard tasks', key: 'build-hard' },
+  review: { label: 'Review', key: 'review' },
+} as const
+export type Part = keyof typeof PARTS
+export const PART_NAMES = Object.keys(PARTS) as Part[]
+
+const client = ({ clients, last }: Open): SetupQuestion => ({
+  name: 'client',
+  ask: 'Which clients can work in this project?',
+  ...(clients.length > 1 ? { several: true } : {}),
+  options: clients.map((value, index) => ({
+    value,
+    label: value,
+    ...((last.client?.split(',').includes(value) ?? !index) ? { recommended: true } : {}),
+  })),
+  parts: PART_NAMES.map((name) => ({
+    name,
+    label: PARTS[name].label,
+    // A client that is not on this machine cannot be proposed again.
+    ...(clients.includes(last[name]?.split(':')[0] ?? '') ? { value: last[name] ?? '' } : {}),
+  })),
+})
+
+/** The recipes that read a queue, each with what it needs to know. */
+export function trackerRecipes(root: string, store: string) {
+  return [...recipeCatalog(root, store).loaded]
+    .filter(([, { bindings }]) => bindings.some(({ point }) => point === QUEUE))
+    .map(([name, { values, note }]) => ({ name, values, note }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+function tasks(
+  { trackers, onGithub }: Open,
+  known: ReturnType<typeof trackerRecipes>,
+): SetupQuestion {
+  const shown = known.filter(({ name }) => trackers.includes(name))
+  const others = known.filter(({ name }) => !trackers.includes(name)).map(({ name }) => name)
+  const recommended = onGithub && trackers.includes('github-issues') ? 'github-issues' : 'none'
+  return {
+    name: 'tasks',
+    ask: 'Where are the tasks?',
+    options: [
+      ...shown.map(({ name, values }) => ({
+        value: name,
+        label:
+          name === 'github-issues'
+            ? 'The issues of this repository with the label wl-autonomous'
+            : name.replaceAll('-', ' '),
+        ...(name === recommended ? { recommended: true } : {}),
+        ...(Object.keys(values).length
+          ? { needs: Object.entries(values).map(([value, help]) => ({ name: value, help })) }
+          : {}),
+      })),
+      {
+        value: 'none',
+        label: 'Nowhere yet: I start each change myself',
+        ...(recommended === 'none' ? { recommended: true } : {}),
+      },
+    ],
+    also: `${others.length ? `${englishList(others)}, or ` : ''}a command of yours: wl config bind tasks.queue command "<command>"`,
+  }
+}
+
+const tools = ({ value, reason }: SetupChoice): SetupQuestion => ({
+  name: 'recipes',
+  ask: `Which of these should wl read? Found: ${reason}.`,
+  several: true,
+  options: value.split(',').map((name) => ({
+    value: name,
+    label: name.replaceAll('-', ' '),
+    recommended: true,
+  })),
+})
+
+/** Four at most. The order is the one of the work: who decides, who builds, what, and with what. */
+export function openQuestions(
+  open: Open,
+  known: ReturnType<typeof trackerRecipes>,
+): SetupQuestion[] {
+  return [
+    ...(open.work ? [work(open)] : []),
+    ...(open.clients.length ? [client(open)] : []),
+    ...(open.queue ? [] : [tasks(open, known)]),
+    ...(open.recipes ? [tools(open.recipes)] : []),
+  ]
+}

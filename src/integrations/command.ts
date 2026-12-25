@@ -60,7 +60,7 @@ export function withRecipe(
 }
 
 /** The bindings with what the person gave. A recipe without values takes none. */
-function filled(name: string, recipe: Recipe, given: readonly string[]): Binding[] {
+export function filled(name: string, recipe: Recipe, given: readonly string[]): Binding[] {
   const values: Record<string, string> = {}
   for (const entry of given) {
     const [key = '', ...text] = entry.split('=')

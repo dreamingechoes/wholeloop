@@ -37,6 +37,8 @@ export const recipeSchema = object({
   note: optional(string),
   /** What the person has to give when they apply it, with what each value is. */
   values: optional(record(string)),
+  /** The variables of the environment that its commands read, with what each one is. Never a value. */
+  variables: optional(record(string)),
   bindings: record(
     object({
       channel: oneOf('command', 'person', 'client-tool', 'tool', 'repository-skill', 'none'),

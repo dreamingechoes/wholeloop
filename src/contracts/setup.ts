@@ -18,6 +18,38 @@ export const setupChoice = object({
   /** Whether applying this value would change nothing, because it is already in effect. */
   set: boolean,
 })
+/** What nobody has decided and the repository does not say (#627). */
+export const setupQuestion = object({
+  /** The choice that takes the answer, as in <choice>=<value>. */
+  name: oneOf('work', 'client', 'tasks', 'recipes'),
+  ask: string,
+  options: array(
+    object({
+      value: string,
+      label: string,
+      recommended: optional(boolean),
+      /** What the person has to say too, as in <value>.<name>=<text>. */
+      needs: optional(array(object({ name: string, help: string }))),
+    }),
+  ),
+  /** Whether the answer can be several options, joined by a comma. */
+  several: optional(boolean),
+  /** What can be answered that is not one of the options. */
+  also: optional(string),
+  /** Who does each kind of work, as in <name>=<client>:<model>. Without them, the first client does all. */
+  parts: optional(array(object({ name: string, label: string, value: optional(string) }))),
+})
+/** A variable that a recipe reads and this environment does not have, by its name only. */
+const missingVariable = object({ recipe: string, name: string, help: string })
+/** What a set of answers would write, before it is written. */
+export const setupPlan = object({
+  settings: array(object({ key: string, value: string, file: string })),
+  recipes: array(string),
+  variables: optional(array(missingVariable)),
+  /** The grant to work alone, in the words that the person reads before giving it. */
+  policy: optional(array(string)),
+  outside: array(string),
+})
 export const setupReport = object({
   /** Names what was found, so that applying can refuse once something else is there. */
   code: string,
@@ -26,11 +58,17 @@ export const setupReport = object({
   blocked: array(object({ name: string, detail: string, next: string })),
   /** Files outside the repository that applying the proposal writes. */
   outside: array(string),
+  questions: optional(array(setupQuestion)),
+  /** Only for --preview, with the answers that were given. */
+  preview: optional(setupPlan),
   applied: optional(
     object({
       client: optional(object({ id: string, dir: string, status: string })),
+      clients: optional(array(object({ id: string, dir: string, status: string }))),
       settings: array(object({ key: string, value: string, file: string })),
       recipes: array(string),
+      variables: optional(array(missingVariable)),
+      policy: optional(string),
       outside: array(string),
     }),
   ),
@@ -59,5 +97,7 @@ export const setupTrial = object({
   next: string,
 })
 export type SetupChoice = Value<typeof setupChoice>
+export type SetupQuestion = Value<typeof setupQuestion>
+export type SetupPlan = Value<typeof setupPlan>
 export type SetupReport = Value<typeof setupReport>
 export type SetupTrial = Value<typeof setupTrial>
