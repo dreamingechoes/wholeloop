@@ -6472,6 +6472,149 @@
           "additionalProperties": false
         },
         "type": {
+          "const": "branch.started"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "base": {
+          "type": "string"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "passed": {
+                "type": "boolean"
+              },
+              "seconds": {
+                "type": "number"
+              }
+            },
+            "required": ["name", "passed", "seconds"],
+            "additionalProperties": false
+          }
+        },
+        "issue": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "schema",
+        "at",
+        "run",
+        "repo",
+        "type",
+        "slug",
+        "branch",
+        "commit",
+        "base",
+        "checks"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "branch.checked"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "base": {
+          "type": "string"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "passed": {
+                "type": "boolean"
+              },
+              "seconds": {
+                "type": "number"
+              }
+            },
+            "required": ["name", "passed", "seconds"],
+            "additionalProperties": false
+          }
+        },
+        "issue": {
+          "type": "number"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "commit", "base", "checks"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
           "const": "outcome.updated"
         },
         "purpose": {

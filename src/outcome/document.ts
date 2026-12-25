@@ -16,6 +16,10 @@ import { appendEvent, readRun, writeRunFile } from '../state/store.js'
 
 export const OUTCOME_FILE = 'outcome.md'
 export const NOT_BUILT = 'Not built with wl: no criteria, checks or approval were recorded.'
+/** The checks of a branch did run, so only the rest is missing (#592). */
+export const NO_CRITERIA = 'Not built with wl: no acceptance criteria or approval were recorded.'
+export const notBuilt = ({ outside }: Pick<RunState, 'outside'>) =>
+  outside?.branch ? NO_CRITERIA : NOT_BUILT
 export const outcomePath = (root: string, slug: string) =>
   join(workFolder(root, slug), OUTCOME_FILE)
 
@@ -68,6 +72,12 @@ function outcomeProblems(scope: MetricScope, text: string): string[] {
 export function readOutcome(context: RunContext, env: NodeJS.ProcessEnv): RunState {
   const { root, store, run } = context
   if (!run.outside) return run
+  if (!run.merge && !run.outside.since)
+    throw new CliError(
+      `${run.slug} is not merged yet, so there is nothing to measure.`,
+      EXIT.refused,
+      run.pr ? `wl release ${run.slug}, once it is merged.` : `wl pr ${run.slug}`,
+    )
   const path = outcomePath(root, run.slug)
   // The folder can be gone, and what was agreed is in the record.
   if (!existsSync(path) && run.outside.hash) return run

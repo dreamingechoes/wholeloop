@@ -47,7 +47,7 @@ function ending(run: RunState, runs: readonly RunState[]): string {
   if (run.outside)
     throw refuse(
       `${slug} follows a change until the person decides about it.`,
-      `wl learn ${slug} shows where it is. To stop following it, use ${drop}.`,
+      `${run.outside.branch && !run.merge ? `wl pr ${slug}` : `wl learn ${slug}`} shows where it is. To stop following it, use ${drop}.`,
     )
   if (run.scopeOf || run.partOf)
     throw refuse(

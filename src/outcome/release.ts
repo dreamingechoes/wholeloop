@@ -13,10 +13,10 @@ import { git } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
-import { writeRunFile } from '../state/store.js'
+import { appendEvent, writeRunFile } from '../state/store.js'
 import { type MergedChange, mergedChange, namesPull } from './change.js'
-import { NOT_BUILT } from './document.js'
-import { followed, openOutside } from './start.js'
+import { notBuilt } from './document.js'
+import { followed, openOutside, recordMerge } from './start.js'
 
 /** What went in with a merge. A squash is one commit, and a merge names the ones of its branch. */
 function commitsOf(root: string, commit: string): string[] {
@@ -43,7 +43,7 @@ export function outsideNotes(run: RunState, change: MergedChange, commits: strin
     ...(run.outside?.purpose ? [run.outside.purpose, ''] : []),
     `Merged as ${change.commit.slice(0, 7)} on ${change.at.slice(0, 10)}${change.url ? `: ${change.url}` : '.'}`,
     '',
-    NOT_BUILT,
+    notBuilt(run),
     '',
     ...(change.body.trim() ? ['## Description', '', change.body.trim(), ''] : []),
     ...(commits.length ? ['## Commits', '', ...commits, ''] : []),
@@ -67,7 +67,22 @@ export function releaseOutside(
 ): { slug: string } | { code: number } {
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
-  if (known && !known.merge)
+  if (known?.outside?.branch && !known.merge) {
+    if (!known.pr)
+      throw new CliError(`${known.slug} is not proposed yet.`, EXIT.refused, `wl pr ${known.slug}`)
+    const { url, number } = known.pr
+    if (hostFor(root, io.env, url).merge(known.pr).state === 'CLOSED') {
+      if (known.phase !== 'closed')
+        appendEvent(store, known.id, root, { type: 'pr.closed', url, number })
+      if (json)
+        printJson(io, 'wholeloop/release@1', {
+          ...{ run: known.id, slug: known.slug, url, closed: true },
+        })
+      else io.out(`${url} was closed without being merged. Recorded, so nothing waits for it.`)
+      return { code: EXIT.negative }
+    }
+  }
+  if (known && !known.merge && !known.pr)
     throw new CliError(
       `${known.slug} follows something without a commit, so there is nothing to write notes from.`,
       EXIT.refused,
@@ -81,7 +96,9 @@ export function releaseOutside(
   const base = `${host.change.replaceAll(' ', '-')}-${change.number}`
   const free = (slug: string) => !runs.some((run) => run.slug === slug)
   const slug = free(base) ? base : `${base}-${change.commit.slice(0, 7)}`
-  const run = found ?? openOutside({ root, store, io }, slug, { change })
+  const run = found
+    ? recordMerge({ root, store }, found, change)
+    : openOutside({ root, store, io }, slug, { change })
   const notes = outsideNotes(run, change, commitsOf(root, change.commit))
   writeRunFile(store, run.id, 'release.md', notes)
   const deployment = readDeployment(root, io.env, change.commit, change.url)

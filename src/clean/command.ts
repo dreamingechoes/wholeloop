@@ -66,7 +66,8 @@ export const cleanCommand: Command = {
     const { slug } = run
     const preparation = run.preparing
     const artifacts = { ...run, ...preparation }
-    const { branch } = artifacts
+    // A branch that a person wrote is theirs, also after its merge (#592).
+    const branch = run.outside ? null : artifacts.branch
     if (preparationRunning(preparation?.pid))
       throw new CliError(
         `Setup for ${slug} is still running.`,

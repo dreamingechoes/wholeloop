@@ -113,6 +113,8 @@ export const STEP: { [T in Type]: StepKind | 'around' | 'reading' | 'apart' } = 
   'run.dropped': 'drop',
   'run.done': 'drop',
   'outcome.started': 'learn',
+  'branch.started': 'around',
+  'branch.checked': 'around',
   'outcome.updated': 'learn',
   'outcome.written': 'learn',
   'headless.client': 'apart',

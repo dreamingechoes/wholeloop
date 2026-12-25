@@ -689,6 +689,17 @@ Flag: flag.checkout
     },
   },
   { name: name('outside-release'), args: ['release', 'first-titles'] },
+  {
+    name: name('pr-start'),
+    args: ['pr', 'start', 'by-hand', '--as', 'written-by-hand'],
+    before({ repo }) {
+      // A branch of one commit, made without leaving the branch of the other cases.
+      const commit = gitRun(repo, 'git', [
+        ...['commit-tree', 'main^{tree}', '-p', 'main', '-m', 'docs: say more'],
+      ])
+      gitRun(repo, 'git', ['branch', 'by-hand', commit])
+    },
+  },
   { name: name('drop'), args: ['drop', 'other-change', 'Leave it for later'] },
   { name: name('clean'), args: ['clean', 'other-change'] },
   // An initiative in parts, its revision, and what leaving a part out reports.

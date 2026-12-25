@@ -79,16 +79,20 @@ function doorOf(usage: string, slug: string): string {
     return `for a change that is already in production, wl ${command} start ${slug} --change <pull request or commit> "<what it was for>".`
   if (command === 'release')
     return 'name the merged pull request by its number or its address, such as wl release 128.'
-  if (['build', 'check', 'pr', 'run'].includes(command)) return `wl plan start ${slug} "<idea>"`
+  if (command === 'pr')
+    return `wl plan start ${slug} "<idea>", or wl pr start <branch> for a branch that has the change already.`
+  if (['build', 'check', 'run'].includes(command)) return `wl plan start ${slug} "<idea>"`
   return 'check the name with wl status, which shows the work there is.'
 }
 
-export function requireBuiltHere({ slug, outside }: Pick<RunState, 'slug' | 'outside'>): void {
+export function requireBuiltHere({ slug, outside, merge }: RunState): void {
   if (outside)
     throw new CliError(
       `${slug} follows a change that wl did not build, so it has no plan and no build.`,
       EXIT.refused,
-      `wl learn ${slug} says how it goes. To change it, plan new work.`,
+      outside.branch && !merge
+        ? `wl pr ${slug} goes on with its branch. To change it with wl, plan new work.`
+        : `wl learn ${slug} says how it goes. To change it, plan new work.`,
     )
 }
 

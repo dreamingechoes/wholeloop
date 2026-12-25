@@ -14,7 +14,7 @@ const SECTIONS = [WHAT, TRY, REJECTED]
 /** Two or three sentences. A longer start is the wall of text that this file exists to avoid. */
 const LEAD_LIMIT = 500
 
-const TEMPLATE = `<!-- One to three short sentences: what was wrong or missing, and for whom. -->
+export const SUMMARY_TEMPLATE = `<!-- One to three short sentences: what was wrong or missing, and for whom. -->
 
 ## ${WHAT}
 <!-- One bullet for each change that somebody notices. Put names of code in backticks and the
@@ -41,7 +41,7 @@ export const summaryPath = (root: string, work: string, slug: string) =>
 export function openSummary(file: string): void {
   if (existsSync(file)) return
   mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file, TEMPLATE)
+  writeFileSync(file, SUMMARY_TEMPLATE)
 }
 
 const known = (title: string) =>

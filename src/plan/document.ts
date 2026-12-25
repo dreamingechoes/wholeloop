@@ -4,3 +4,9 @@ import type { RunState } from '../state/project.js'
 
 export const planFile = ({ kind, outside }: Pick<RunState, 'kind' | 'outside'>) =>
   kind === 'initiative' ? 'initiative.md' : outside ? 'outcome.md' : 'spec.md'
+
+/** What a person writes to propose a branch that wl did not build (#592). */
+export const DESCRIPTION = 'pr.md'
+/** What there is to read now: until its merge, such a branch has only its description. */
+export const writtenFile = (run: Pick<RunState, 'kind' | 'outside' | 'merge'>) =>
+  run.outside?.branch && !run.merge ? DESCRIPTION : planFile(run)

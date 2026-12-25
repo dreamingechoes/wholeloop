@@ -345,19 +345,21 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     first?.type !== 'scope.started' &&
     first?.type !== 'frame.started' &&
     first?.type !== 'discover.started' &&
-    first?.type !== 'outcome.started'
+    first?.type !== 'outcome.started' &&
+    first?.type !== 'branch.started'
   )
     return null
   const plan = first.type === 'plan.started' ? first : null
   const question = first.type === 'discover.started' ? first : null
   const scope = first.type === 'scope.started' ? first : null
   const outcome = first.type === 'outcome.started' ? first : null
+  const written = first.type === 'branch.started' ? first : null
   const state: RunState = {
     id: first.run,
     repo: first.repo,
     slug: first.slug,
     workType: plan?.workType ?? 'feat',
-    issue: plan?.issue ?? null,
+    issue: plan?.issue ?? written?.issue ?? null,
     ...(plan?.tracker ? { tracker: plan.tracker } : {}),
     ...(plan?.requeuedFrom ? { requeuedFrom: plan.requeuedFrom } : {}),
     ...(plan?.chosen ? { chosen: plan.chosen } : {}),
@@ -375,7 +377,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         ? 'initiative'
         : question
           ? 'question'
-          : outcome
+          : outcome || written
             ? 'change'
             : 'problem',
     ...(scope ? { scopeOf: scope.initiative } : {}),
@@ -394,7 +396,16 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
     slices: null,
     partOf: plan?.partOf ?? null,
     ...('from' in first && first.from ? { from: first.from } : {}),
-    phase: plan || scope ? 'planning' : question ? 'researching' : outcome ? 'released' : 'framing',
+    phase:
+      plan || scope
+        ? 'planning'
+        : question
+          ? 'researching'
+          : outcome
+            ? 'released'
+            : written
+              ? 'committed'
+              : 'framing',
     specHash: null,
     branch: null,
     worktree: null,
@@ -696,6 +707,18 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       case 'decision.case-settled':
       case 'decision.case-ended':
         state.cases = withCase(state.cases, event)
+        break
+      case 'branch.started':
+      case 'branch.checked':
+        state.base = event.base
+        state.commit = event.commit
+        state.issue = event.issue ?? state.issue
+        if (event.type === 'branch.started') state.branch = event.branch
+        state.outside = {
+          ...state.outside,
+          branch: { name: state.branch ?? '', checks: event.checks },
+        }
+        state.phase = state.pr?.head === event.commit ? 'in review' : 'committed'
         break
       case 'outcome.updated':
         if (state.outside)

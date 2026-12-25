@@ -23,7 +23,7 @@ import { ACCEPT, acceptReview } from './held.js'
 import { intentOf } from './intent.js'
 import { findingLines, prepareReview } from './prepare.js'
 import { holdReviews } from './records.js'
-import { lineInChange, reviewTarget } from './target.js'
+import { branchTarget, lineInChange, reviewTarget } from './target.js'
 
 const START = 'wl review start <target> [--json]'
 const FINDING = 'wl review finding <id> --file <path> --line <n> --note "<finding>" [--json]'
@@ -67,9 +67,10 @@ function start(
   store: string,
   io: Io,
   records: ReviewSession[],
-  target: string,
+  name: string,
   json?: boolean,
 ) {
+  const target = branchTarget(store, root, name)
   const resolved = reviewTarget(root, io.env, target)
   const previous = [...records]
     .reverse()

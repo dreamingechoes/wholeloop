@@ -1081,6 +1081,16 @@ export const outputSchemas = {
     since: optional(string),
     next: string,
   }),
+  'wholeloop/pr-start@1': object({
+    ...{ slug: string, branch: string, base: string, commit: string, commits: number },
+    /** Files of the checkout that were neither checked nor proposed. */
+    uncommitted: strings,
+    passed: boolean,
+    setup: setupTrial.properties.setup,
+    checks: setupTrial.properties.checks,
+    description: optional(string),
+    next: string,
+  }),
   /** The notes of a change that wl did not build. */
   'wholeloop/outside-release@1': object({
     host: oneOf('github', 'gitlab'),

@@ -18,6 +18,7 @@ import {
   picksFrom,
   planSetup,
 } from './apply.js'
+import { stepLines } from './lines.js'
 import { type Look, lookAt } from './look.js'
 import { type Trial, trySetup } from './trial.js'
 
@@ -157,13 +158,6 @@ function nextStep(io: Io, root: string, trial: Trial): string {
     ? 'wl config set setup "<the command that installs what the checks need>", then wl setup --try'
     : `run the check in your checkout. If it fails there too, fix ${trial.base} first, because every build starts from it. If it passes, a new worktree lacks something that Git ignores${trial.checks.some(({ location }) => location) ? ', or the environment of run.project lacks something that the check needs, such as a network' : ''}`
 }
-
-const stepLines = (name: string, step: NonNullable<Trial['setup']>) => [
-  `${step.passed ? '✓' : step.couldNotRun ? '?' : '✗'} ${name}  ${step.command}  ${step.seconds}s${step.location ? `  in ${step.location}` : ''}`,
-  ...(step.couldNotRun
-    ? [`    could not run: ${step.couldNotRun}`]
-    : (step.output ?? []).map((line) => `    ${line}`)),
-]
 
 async function trial(io: Io, root: string, json: boolean | undefined): Promise<number> {
   const stop = new AbortController()
