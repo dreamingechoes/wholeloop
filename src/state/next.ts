@@ -624,7 +624,10 @@ export const nextCommand: Command = {
         : viewHint(store, io.env, skillInvoker(io.env, root))
       if (hint) io.out(hint)
       // With work under way it would only repeat what each step says when it needs it.
-      const missing = next.action.kind === 'idea' ? blockers(root, io, true) : []
+      // A session already has its client, and only a turn that wl starts needs it on the PATH.
+      const missing = (next.action.kind === 'idea' ? blockers(root, io, true) : []).filter(
+        ({ name }) => name !== 'Client' || !detectSession(io.env),
+      )
       if (missing.length)
         io.out(
           `This repository is not ready yet: ${englishList(missing.map(({ name }) => name.toLowerCase()))}. ${setupPrompt(io.env, root)} says how to solve it.`,

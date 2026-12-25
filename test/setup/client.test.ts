@@ -95,7 +95,12 @@ it('names the skill in a client and the command in a terminal, and starts neithe
     '/wl-setup says how to solve it',
   )
   expect(f.left(repo).settings).toBeNull()
-  const ready = f.io(project(), session)
-  await run(['next'], ready)
-  expect(ready.stdout.join('\n')).not.toContain('not ready')
+  // A session needs no client on the PATH, and a terminal does.
+  const ready = async (env: NodeJS.ProcessEnv) => {
+    const io = f.io(project(), { ...env, PATH: '/usr/bin:/bin' })
+    await run(['next'], io)
+    return io.stdout.join('\n')
+  }
+  expect(await ready(session)).not.toContain('not ready')
+  expect(await ready({})).toContain('not ready yet: client. wl setup says how')
 })
