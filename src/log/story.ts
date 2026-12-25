@@ -85,7 +85,7 @@ function stopped({ stop }: Of<'headless.stopped' | 'factory.stopped'>, before: B
   return {
     text: asked
       ? `Asked the person: ${quoted(asked)}`
-      : `${stop.resumes ? 'Stopped at the end of the allowance of the day' : why}: ${stop.message}`,
+      : `${stop.project ? `Stopped by a problem of the project, not of the task (${stop.project.kind})` : stop.resumes ? 'Stopped at the end of the allowance of the day' : why}: ${stop.message}`,
     ...(question?.cut ? { short: `Asked the person: ${quoted(question.line)}` } : {}),
     details: [`Next: ${stop.next}`],
     matters: true,
@@ -297,6 +297,8 @@ const TELL: Tell = {
         : { text: cardLine(card) ?? '' },
   'factory.watch-started': null,
   'factory.passed': null,
+  'factory.paused': null,
+  'factory.unpaused': null,
   'factory.watch-ended': null,
   // The stop before it says the same. Only the notification is new.
   'factory.escalated': null,

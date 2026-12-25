@@ -26,15 +26,17 @@ import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { saveHold, serviceStanding } from '../state/service.js'
 import { beforeRoutines, type Choice, chooseItems } from './choose.js'
-import { dayResumes, letThrough, openRuns } from './escalation.js'
+import { dayResumes, letThrough, openRuns, pauseLine } from './escalation.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
 import { moveCards } from './move.js'
 import { NEXT, showNext } from './next.js'
 import { tellPerson } from './notify.js'
+import { openIntake, type Pause, pausedNow } from './pause.js'
 import { lookAtPulls } from './pulls.js'
 import { grantedBindings, type Queued, readQueue } from './queue.js'
 import { factoryReportFor, printFactory } from './report.js'
-import { factorySetting, stayFactory } from './stay.js'
+import { factorySetting } from './settings.js'
+import { stayFactory } from './stay.js'
 import { WATCH, watchFactory } from './watch.js'
 import {
   advance,
@@ -68,13 +70,15 @@ async function intake(
   const { release: unlock } = claimFactory(store, root)
   const started = new Date().toISOString()
   const notes: string[] = []
-  let integrationPull = readFactory(store, root)?.integrationPullRequest
+  const before = readFactory(store, root)
+  let integrationPull = before?.integrationPullRequest
   let reason: Reason = 'empty'
   let message = grant.queue
     ? 'No untaken items in the queue.'
     : 'No proposals that the policy lets the factory start.'
   let integrationPrepared = false
   let waits: Pick<Choice, 'left' | 'merges'> = { left: [], merges: [] }
+  let paused: Pause | undefined
   const stop = (why: Reason, explanation: string) => {
     reason = why
     message = explanation
@@ -85,6 +89,7 @@ async function intake(
     ...(phase === 'stopped' ? { reason, message } : {}),
     ...(integrationPull ? { integrationPullRequest: integrationPull } : {}),
     ...(notes.length ? { notes: [...new Set(notes)] } : {}),
+    ...(paused ? { paused } : {}),
     ...(waits.left.length ? { left: waits.left } : {}),
     ...(waits.merges.length ? { merges: waits.merges } : {}),
   })
@@ -100,6 +105,7 @@ async function intake(
     return { current, ...grantedBindings(current, root, store) }
   }
   const factory: Factory = { root, store, io, usage: START, options, notes, authorized }
+  const look = openIntake(factory)
   try {
     saveFactory(store, root, state('running'))
     let queue: Queued[]
@@ -157,6 +163,18 @@ async function intake(
         stop('policy', cause(error))
         break
       }
+      let chosen = options
+      if (remaining.some((entry) => !('slug' in entry))) {
+        const now = io.clock?.now() ?? Date.now()
+        const found = await look.look(current, now)
+        if (found.paused) {
+          paused = pausedNow(found.paused, before?.watch?.paused ?? before?.paused, now)
+          stop('queue', pauseLine(paused))
+          remaining = remaining.filter((entry) => 'slug' in entry)
+          continue
+        }
+        chosen = found.options
+      }
       const usage = usageFor(current, store, io.env)
       const today = new Date().toISOString().slice(0, 10)
       // A run that already counts today does not take the place of another one.
@@ -187,7 +205,8 @@ async function intake(
       await Promise.all(
         selected.map(async (entry) => {
           if (!running()) return
-          if (!('slug' in entry)) return await take(factory, entry, current, share)
+          if (!('slug' in entry))
+            return await take({ ...factory, options: chosen }, entry, current, share)
           // It is measured from its first turn, so its share starts at what it has spent.
           const { current: spent } = usageFor(current, store, io.env, entry)
           await advance(factory, entry.slug, {
@@ -199,7 +218,7 @@ async function intake(
         }),
       )
       // What just ended can be what another item waited for.
-      if (waits.left.length) {
+      if (waits.left.length && !paused) {
         const others = remaining.filter((entry) => !isItem(entry))
         remaining = beforeRoutines(others, itemsNow(current), (entry) => !('slug' in entry))
       }

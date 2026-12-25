@@ -15,6 +15,7 @@ import { policySummary } from '../policy/policy.js'
 import { patience, systemClock } from '../shared/clock.js'
 import { runCommand } from '../shared/process.js'
 import { shellWord } from '../shared/shell.js'
+import { saveIntake } from '../state/intake.js'
 import { storeRoot } from '../state/location.js'
 import {
   readHold,
@@ -374,6 +375,8 @@ export async function startFactory(
 ): Promise<number> {
   const { values } = parse(args, { json: OPTIONS.json }, STARTS)
   saveHold(store, root, false)
+  // Going on is also the answer to the tasks that stopped in a row for one cause (#549).
+  saveIntake(store, root, { after: new Date().toISOString() })
   const service = serviceStanding(store, root)
   const alive = service && service.state !== 'ended' && !serviceGone(service)
   const place = alive ? null : placeOf(root, store, io, platform)

@@ -1,9 +1,10 @@
 // A printed turn retains the session that recorded its commands and any permission refusals.
 import { existsSync, realpathSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import type { HeadlessClient, HeadlessTrace } from '../../src/install/adapter.js'
+import type { ClientProblem, HeadlessClient, HeadlessTrace } from '../../src/install/adapter.js'
 import { askProgram } from '../../src/shared/ask-program.js'
 import { fileCommands, message, object, records, refusedCommand, string } from '../headless.js'
+import { problemOfStatus, problemOfText, untilOf } from '../problem.js'
 import { serverFile } from './servers.js'
 
 /**
@@ -29,6 +30,18 @@ const toolName = (server: string, tool: string) =>
 
 /** Nothing listens there. A question about the connections must not reach the person's account. */
 const NOWHERE = 'http://127.0.0.1:9'
+
+/** The names that the client gives to the errors that no task can avoid. */
+const CODES: Record<string, ClientProblem['kind']> = {
+  authentication_failed: 'sign-in',
+  oauth_org_not_allowed: 'sign-in',
+  cloud_credential_error: 'sign-in',
+  account_on_hold: 'sign-in',
+  billing_error: 'limit',
+  rate_limit: 'limit',
+  overloaded: 'service',
+  server_error: 'service',
+}
 
 export const headless: HeadlessClient = {
   signIn: {
@@ -103,6 +116,22 @@ export const headless: HeadlessClient = {
         ...(session ? ['--resume', session] : []),
       ],
     }
+  },
+  problem(error, output) {
+    let until: { until?: string } = {}
+    let named: ClientProblem | undefined
+    for (const event of records(output)) {
+      const limit = object(event.rate_limit_info)
+      if (event.type === 'rate_limit_event' && limit?.status === 'rejected')
+        // In seconds, and absent when only buying more would help.
+        until = typeof limit.resetsAt === 'number' ? untilOf(limit.resetsAt * 1000) : {}
+      const code = event.type === 'assistant' ? string(event.error) : undefined
+      if (code) named = CODES[code] ? { kind: CODES[code] } : undefined
+      if (event.type === 'result' && typeof event.api_error_status === 'number')
+        named ??= problemOfStatus(event.api_error_status)
+    }
+    const found = named ?? problemOfText(error)
+    return found?.kind === 'limit' ? { ...found, ...until } : found
   },
   trace(output, context) {
     const report: HeadlessTrace = { commands: [] }

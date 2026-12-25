@@ -56,7 +56,9 @@ it.concurrent('takes a red draft to green before a new item, and tells the perso
   // One answer that cannot be read says so and leaves the rest of the pass alone.
   f.host({ down: true })
   const unread = await f.pass()
-  expect(unread.factory.notes?.join('\n')).toMatch(/Could not read.+ The next pass tries again\./)
+  expect(unread.factory.notes?.join('\n')).toMatch(
+    /The code host does not answer.+ The next pass tries again\./,
+  )
 }, 60_000)
 
 it.concurrent('keeps the paths and the attempts of the policy, whatever a comment asks for', async () => {

@@ -17,6 +17,7 @@ import { outlookLine, tightLine } from '../cost/forecast.js'
 import { modelCosts, modelLine } from '../cost/models.js'
 import { forecastResults, lookAhead } from '../cost/outlook.js'
 import { moveCards } from '../factory/move.js'
+import { hostProblem } from '../hosts/answer.js'
 import { tell } from '../log/story.js'
 import { startPlan } from '../plan/command.js'
 import { sliceRuns, waitingFor } from '../plan/initiative.js'
@@ -76,6 +77,7 @@ import { buildLevel, escalationOn, movedInThisBuild, movedLine, moveUp } from '.
 import { type HeadlessStep, isOwnTerminal, ownTerminal, type RunStep } from './guard.js'
 import { answerInUse, openAttempt } from './interruption.js'
 import { limitDetails, limitProblem, resumesAt, type SharedPolicy, withShare } from './limit.js'
+import { baseProblem, type ProjectProblem, untilSolved } from './project-problem.js'
 import { publish } from './publish.js'
 import { hostWait, pullRequestStop, waitingStop } from './pull-request.js'
 import { settleRun } from './recovery.js'
@@ -136,6 +138,13 @@ function spentStop(
       : { message: problem, next: 'Review wl policy show and the run cost.' }
   return { ...stop('limit', message, next), ...(resumes ? { resumes } : {}) }
 }
+
+const projectOf = (project: ProjectProblem | undefined) => (project ? { project } : {})
+
+const hostStop = ({ message, next }: CliError): Stop => ({
+  ...stop('refused', message, next, 'pull request'),
+  ...projectOf(hostProblem(message)),
+})
 
 function needsPerson(slug: string, step: HeadlessStep, message: string, next?: string) {
   return stop('person', message, next ?? `wl run ${slug} --reply "<answer>"`, step)
@@ -610,7 +619,9 @@ async function control(
   const unlock = recovered?.unlock ?? holdRun(store, root, run.id)
   const record = (event: Parameters<typeof appendEvent>[3]) =>
     appendEvent(store, run.id, root, event)
-  const finish = (outcome: Stop) => {
+  const finish = (found: Stop) => {
+    const now = (io.clock ?? systemClock).now()
+    const outcome = untilSolved(found, { slug, events: readRun(store, run.id), now })
     record({ type: 'headless.stopped', stop: outcome })
     return format(lookup(), outcome)
   }
@@ -624,8 +635,7 @@ async function control(
     } finally {
       admit()
     }
-    if (inspectionError)
-      return finish(stop('refused', inspectionError.message, inspectionError.next, 'pull request'))
+    if (inspectionError) return finish(hostStop(inspectionError))
     // A session that met a refusal remembers it and tries the same read another way, so a
     // resumed run starts a new session once the person has dealt with the cause.
     let session =
@@ -731,7 +741,7 @@ async function control(
           readPrStatus(context, io)
         } catch (error) {
           if (!(error instanceof CliError)) throw error
-          return finish(stop('refused', error.message, error.next, 'pull request'))
+          return finish(hostStop(error))
         }
         continue
       }
@@ -778,7 +788,10 @@ async function control(
           context = lookup()
         } catch (error) {
           if (!(error instanceof CliError)) throw error
-          return finish(stop('refused', error.message, error.next, step))
+          return finish({
+            ...stop('refused', error.message, error.next, step),
+            ...projectOf(baseProblem(error.message)),
+          })
         }
       }
       // A build whose plan was opened again has its branch, so it does not start here.
@@ -960,7 +973,11 @@ async function control(
           if (typeof observed !== 'string' && observed.reason === 'person') return finish(observed)
           return finish(needsPerson(slug, step, result.refusal.message))
         }
-        return halt(stop('refused', result.refusal.message, result.refusal.next, step))
+        const { message, next: advice } = result.refusal
+        return halt({
+          ...stop('refused', message, advice, step),
+          ...projectOf(step === 'pull request' ? hostProblem(message) : baseProblem(message)),
+        })
       }
       if (result.correction && !result.changedCheckout) {
         if (correctedStep === next)
@@ -1032,23 +1049,25 @@ async function control(
         })
       }
       if (result.error && step === 'pull request')
-        return finish(
-          stop(
+        return finish({
+          ...stop(
             'refused',
             `The pull request step failed: ${result.error}`,
             `Fix the cause, then continue with wl run ${slug}.`,
             step,
           ),
-        )
+          ...projectOf(hostProblem(result.error)),
+        })
       if (result.error)
-        return halt(
-          stop(
+        return halt({
+          ...stop(
             'client',
             result.error,
             'Review the client error and resume when it is resolved.',
             step,
           ),
-        )
+          ...projectOf('project' in result ? result.project : undefined),
+        })
       // The next turn starts the model above, in a conversation of its own.
       if ('movesUp' in result && result.movesUp) continue
       if (review) {
@@ -1085,7 +1104,7 @@ async function control(
           after = lookup()
         } catch (error) {
           if (!(error instanceof CliError)) throw error
-          return finish(stop('refused', error.message, error.next, step))
+          return finish(hostStop(error))
         }
       }
       if (!progress) {

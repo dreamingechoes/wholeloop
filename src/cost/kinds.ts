@@ -127,6 +127,8 @@ export const STEP: { [T in Type]: StepKind | 'around' | 'reading' | 'apart' } = 
   'factory.escalated': 'apart',
   'factory.notified': 'apart',
   'factory.passed': 'apart',
+  'factory.paused': 'apart',
+  'factory.unpaused': 'apart',
   'factory.resumed': 'apart',
   'factory.stopped': 'apart',
   'factory.watch-ended': 'apart',

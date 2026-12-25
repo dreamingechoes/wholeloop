@@ -706,6 +706,40 @@ A scheduler can make one pass each time, which ends by itself:
 */30 * * * * cd "$HOME/code/project" && wl factory
 ```
 
+### When the problem is not the task
+
+A run that cannot go on is parked, and the factory takes the next task. When the base does not pass its checks or a
+sign-in expired, the next one would end in the same way. The factory then takes nothing new, and comes back by itself:
+
+| What happens | What the factory does | It goes on |
+| --- | --- | --- |
+| The checks fail on the base | Takes nothing new, before any turn of a model | When the base changes, and it looks again after an hour |
+| A client has no sign-in that works | Uses `factory-fallback`, or takes nothing new | When the client says that it is signed in, or works again |
+| A client reached the limit of its account | The same | At the time that the client gives, or after longer and longer pauses |
+| The queue, the code host or the service of a client does not answer | Tries again after 1, 2, 4 minutes and so on, up to an hour | When it answers |
+| Several tasks in a row stop for the same cause | Takes nothing new, and asks you | When you answer one of them, or with `wl factory start` |
+| One task fails again and the others do not | Parks that task, and goes on | At once |
+
+`wl status`, `wl factory report` and the log of the service give the cause and since when, and your
+[`notify.person`](#see-what-happened-while-you-were-away) command hears it once, with the kind `paused`:
+
+```text
+Nothing new since 2026-12-01T02:10:00.000Z: npm test fails on main. It goes on when main changes, and looks again at 2026-12-01T03:10:00.000Z.
+```
+
+- Only the intake stops. Answers, follow-ups and what is already open go on when they can.
+- A task that met the problem is not parked. It waits and goes on by itself, with the attempts that it had, and it goes
+  first: it is how the factory finds out that the problem ended.
+- The base is checked in a worktree of its own, once for each commit. A build that starts from it does not repeat the
+  checks.
+- `factory-pause-after` is how many tasks in a row are enough, 3 by default. A question or a decision never counts,
+  because it belongs to its task. `off` parks each task as before.
+- `factory-fallback codex,opencode:provider/model` names the clients that a new task can use while yours cannot
+  work. It uses the first one that can, for all its steps. A task that already started waits for its own.
+
+`wl` never repairs the base by itself, and a build does not start on a base that fails. Correct it yourself, or revert
+what broke it.
+
 ### Get a draft to green
 
 A draft is not the end of an item. At each pass, `wl factory` and `wl factory --watch` read the open

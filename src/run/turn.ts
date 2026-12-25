@@ -43,6 +43,7 @@ import { type HeadlessStep, stepLimits, withoutSessions } from './guard.js'
 import { DELIVERED } from './interruption.js'
 import { plannedLevel } from './planned-model.js'
 import { type ProjectCommands, projectCommands } from './project-commands.js'
+import { clientProblem } from './project-problem.js'
 import { replanBrief, replanning, replanPrompt, repliedPrompt } from './replan.js'
 import {
   followUpPrompt,
@@ -434,10 +435,18 @@ export async function takeTurn(
   const entry = native ? { client: adapter.id, id: native } : undefined
   const inTurn = await turnEntries(adapter, native, clientContext, { from: started, to: ended })
   const measured = inTurn && usedTokens(inTurn)
-  // Counting nothing would let the policy be exceeded unseen, so the turn counts all it had.
+  const failure = observed.error ?? result.error
+  const unable =
+    failure && !cut && result.error !== 'client timed out'
+      ? clientProblem(adapter, failure, result.output)
+      : undefined
+  // Counting nothing would let the policy be exceeded unseen, so the turn counts all it had. A client
+  // that could not work is the exception: it would end the day for every other task (#549).
   const tokens = measured
     ? measure(inTurn, { from: started, to: ended + 1 }).tokens.output
-    : inTurn && reserved.tokens
+    : unable
+      ? 0
+      : inTurn && reserved.tokens
   // A client can name a path before or after resolving its links.
   const places = [work, realpathSync(work)]
   const refused = observed.commands
@@ -511,7 +520,7 @@ export async function takeTurn(
     at: new Date(started).toISOString(),
     seconds: Math.max(1, Math.ceil((ended - started) / 1000)),
     tokens,
-    ...(inTurn && !measured ? { allowance: true as const } : {}),
+    ...(inTurn && !measured && !unable ? { allowance: true as const } : {}),
     inputTokens: inTurn?.find(({ role, usage }) => role === 'agent' && usage)?.usage?.input ?? null,
     recorded: records.filter(({ type }) => !type.startsWith('headless.')).map(({ type }) => type),
     ...(observed.message && !delivered ? { message: shortened(observed.message) } : {}),
@@ -540,6 +549,7 @@ export async function takeTurn(
     // Ending a turn that had reached its step is not a failure of its client.
     error: observed.error ?? (cut && !denied ? undefined : result.error),
     timeout: result.error === 'client timed out',
+    project: unable,
     /** The build goes on with the model of the next level. */
     movesUp: moved && !denied,
     changedCheckout: Boolean(kept?.changed() || rootTree?.changed()),

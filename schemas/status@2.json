@@ -30,6 +30,34 @@
         "integrationPullRequest": {
           "type": "string"
         },
+        "paused": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": ["base", "sign-in", "limit", "service", "repeated"]
+            },
+            "message": {
+              "type": "string"
+            },
+            "next": {
+              "type": "string"
+            },
+            "since": {
+              "type": "string"
+            },
+            "until": {
+              "type": "string"
+            },
+            "client": {
+              "type": "string"
+            },
+            "told": {
+              "enum": ["sent", "failed", "nobody"]
+            }
+          },
+          "required": ["kind", "message", "next", "since"],
+          "additionalProperties": false
+        },
         "left": {
           "type": "array",
           "items": {
@@ -103,6 +131,34 @@
               "items": {
                 "type": "string"
               }
+            },
+            "paused": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": ["base", "sign-in", "limit", "service", "repeated"]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "next": {
+                  "type": "string"
+                },
+                "since": {
+                  "type": "string"
+                },
+                "until": {
+                  "type": "string"
+                },
+                "client": {
+                  "type": "string"
+                },
+                "told": {
+                  "enum": ["sent", "failed", "nobody"]
+                }
+              },
+              "required": ["kind", "message", "next", "since"],
+              "additionalProperties": false
             },
             "left": {
               "type": "array",
@@ -4439,6 +4495,22 @@
                   "resumes": {
                     "type": "string"
                   },
+                  "project": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "enum": ["base", "sign-in", "limit", "service"]
+                      },
+                      "client": {
+                        "type": "string"
+                      },
+                      "until": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["kind"],
+                    "additionalProperties": false
+                  },
                   "waiting": {
                     "const": true
                   }
@@ -4539,6 +4611,22 @@
               },
               "resumes": {
                 "type": "string"
+              },
+              "project": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": ["base", "sign-in", "limit", "service"]
+                  },
+                  "client": {
+                    "type": "string"
+                  },
+                  "until": {
+                    "type": "string"
+                  }
+                },
+                "required": ["kind"],
+                "additionalProperties": false
               },
               "waiting": {
                 "const": true

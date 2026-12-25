@@ -301,6 +301,7 @@ const REPOSITORY_STATES = [
   'watch',
   'service',
   'hold',
+  'intake',
   'runner',
   'reviews',
   'log',

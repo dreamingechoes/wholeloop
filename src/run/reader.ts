@@ -7,6 +7,7 @@ import { runTurn } from '../shared/headless.js'
 import { type ProcessRecord, processStart } from '../shared/processes.js'
 import type { ClientSession } from '../state/events.js'
 import { withoutSessions } from './guard.js'
+import { clientProblem, type ProjectProblem } from './project-problem.js'
 import { turnEntries, usedTokens } from './turn-usage.js'
 
 export interface ReaderTurn {
@@ -38,6 +39,8 @@ export interface Read {
   interrupted: boolean
   /** Why the turn may have ended early. The records say whether it did its work. */
   problem?: string
+  /** That no other turn of this client would have worked either. */
+  project?: ProjectProblem
 }
 
 const short = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 300)
@@ -81,6 +84,8 @@ export async function readOnlyTurn(turn: ReaderTurn): Promise<Read> {
   const entries = await turnEntries(adapter, trace.session, context, { from, to })
   const refused = trace.commands.find((command) => command.refused)
   const error = trace.error ?? result.error
+  const project =
+    error && result.error !== 'client timed out' && clientProblem(adapter, error, result.output)
   const problem =
     result.error === 'client timed out'
       ? `It reached its limit of ${duration(Math.round(limit / 1000))}.`
@@ -95,9 +100,13 @@ export async function readOnlyTurn(turn: ReaderTurn): Promise<Read> {
     tokens:
       entries && usedTokens(entries)
         ? entries.reduce((sum, { usage }) => sum + (usage?.output ?? 0), 0)
-        : null,
+        : // A client that could not work used nothing, and an unknown use would end the day.
+          project
+          ? 0
+          : null,
     ...(trace.session ? { session: { client: adapter.id, id: trace.session } } : {}),
     interrupted: result.error === 'client interrupted',
     ...(problem ? { problem } : {}),
+    ...(project ? { project } : {}),
   }
 }

@@ -2,6 +2,7 @@
 
 import { forecastResult } from './forecast.js'
 import { policyRecord } from './policy.js'
+import { projectProblem } from './project-problem.js'
 import { planReviews, reviewSummary } from './review.js'
 import {
   array,
@@ -165,8 +166,13 @@ export const headlessStop = object({
   criteria: optional(array(object({ criterion: string, met: optional(boolean) }))),
   /** The person is asked about criteria that wl proposed, or refused them (#546). */
   proposal: optional(oneOf('open', 'question', 'refused')),
-  /** Only the allowance of the day ended. The run goes on by itself from this moment (#568). */
+  /**
+   * Nobody is needed. The run goes on by itself from this moment: the allowance of the day ended
+   * (#568), or the problem was not in the task (#549).
+   */
   resumes: optional(string),
+  /** What kept the task from working, when any other task would have met it too. */
+  project: optional(projectProblem),
   /** The draft becomes ready once the checks of its host pass, with nobody typing (#524). */
   waiting: optional(literal(true)),
 })

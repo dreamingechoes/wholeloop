@@ -355,6 +355,8 @@ export const RUN_SETTINGS: readonly string[] = [
   'factory-interval',
   'factory-parallel',
   'factory-restarts',
+  'factory-pause-after',
+  'factory-fallback',
   'terminal',
 ]
 
@@ -655,6 +657,25 @@ export const SETTINGS = {
     help: 'how many times in a row the factory service starts again after an error, before it gives up and tells you',
     parse: wholeNumber('factory-restarts', 0),
   },
+  'factory-pause-after': {
+    default: 3 as number | 'off',
+    help: 'how many tasks in a row can stop for the same cause before the factory takes nothing new and asks you, or off',
+    parse: (raw: string): Parsed =>
+      raw === 'off' ? { value: raw } : wholeNumber('factory-pause-after', 2)(raw),
+  },
+  'factory-fallback': {
+    default: '',
+    help: 'the clients that a new task uses while the one of your settings has no sign-in or reached its limit, in order and separated by commas, each one with its model after a colon if you want',
+    parse: (value: string): Parsed => {
+      const given = value.split(',').map((entry) => entry.trim())
+      return given.every((entry) => /^[a-z][a-z0-9-]*(?::\S+)?$/.test(entry))
+        ? { value: given.join(',') }
+        : {
+            problem:
+              'factory-fallback needs client ids separated by commas, each one with its model after a colon if you want.',
+          }
+    },
+  },
   terminal: {
     default: 'rich',
     help: 'rich or plain: whether your own terminal shows colour, progress and lines of its width',
@@ -765,7 +786,16 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
     title: 'Queue',
     keys: ['queue-order', 'queue-priorities', 'queue-incomplete', 'queue-states', 'queue-assigned'],
   },
-  { title: 'Factory', keys: ['factory-interval', 'factory-parallel', 'factory-restarts'] },
+  {
+    title: 'Factory',
+    keys: [
+      'factory-interval',
+      'factory-parallel',
+      'factory-restarts',
+      'factory-pause-after',
+      'factory-fallback',
+    ],
+  },
   {
     title: 'Plan',
     keys: [

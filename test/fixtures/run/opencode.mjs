@@ -21,6 +21,12 @@ if (argv.includes('--version')) {
   console.log('opencode run fixture')
   process.exit(0)
 }
+if (argv[0] === 'auth') {
+  // Where a test names a file, the client is signed out while that file is there.
+  const out = process.env.WL_TEST_SIGNED_OUT && existsSync(process.env.WL_TEST_SIGNED_OUT)
+  console.log(claude ? JSON.stringify({ loggedIn: !out }) : '{"connections":[]}')
+  process.exit(0)
+}
 if (argv[0] === 'serve' && process.env.WL_TEST_TOOL_CLIENT) {
   // Another fixture answers which servers are connected. wl ends it once it knows.
   await import(pathToFileURL(process.env.WL_TEST_TOOL_CLIENT).href)
@@ -132,9 +138,14 @@ if (step === wave && env.WL_TEST_RUN_WAVE) {
   if (count() < Number(env.WL_TEST_RUN_WAVE)) throw new Error('Expected concurrent plan turns.')
 }
 if (mode === 'timeout') await new Promise((resolve) => setTimeout(resolve, 10_000))
-if (mode === 'client') {
+// Where a test names a file, the client works again once that file is gone.
+if (mode === 'client' && (!env.WL_TEST_RUN_DOWN || existsSync(env.WL_TEST_RUN_DOWN))) {
   console.log(
-    JSON.stringify({ type: 'error', sessionID: session, error: { message: 'Client unavailable' } }),
+    JSON.stringify({
+      type: 'error',
+      sessionID: session,
+      error: { message: env.WL_TEST_RUN_ERROR ?? 'Client unavailable' },
+    }),
   )
   process.exit(1)
 }

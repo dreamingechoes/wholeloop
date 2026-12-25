@@ -1,7 +1,7 @@
 // A run that needs the person is parked once and told once. Its log says which stop is current,
 // whether the person has heard of it and whether their answer is still waiting to be used.
 import { criteriaSettled } from '../confirm/standing.js'
-import type { escalation, escalationKind } from '../contracts/factory.js'
+import type { escalation, escalationKind, intakePause } from '../contracts/factory.js'
 import type { headlessStop } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { askedWords, isQuestion } from '../run/reply.js'
@@ -130,6 +130,9 @@ export function stopText(run: RunState, stop: Stop): string {
   return askedWords(stop, run.headless?.turns.at(-1)) || stop.message
 }
 
+export const pauseLine = ({ since, message, next }: Value<typeof intakePause>) =>
+  `Nothing new since ${since}: ${message} ${next}`
+
 export const answerNext = (slug: string, next: string) =>
   next.replaceAll(`wl run ${slug} --reply`, `wl answer ${slug}`)
 
@@ -191,6 +194,7 @@ export function watchLines(factory: FactoryState | null, active = true): string[
   return [
     `Watching since ${watch.started}, every ${watch.interval} minutes. Pass ${watch.pass}${watch.nextPass ? `, next at ${watch.nextPass}` : ''}.`,
     ...(watch.waiting ? [watch.waiting] : []),
+    ...(watch.paused ? [pauseLine(watch.paused)] : []),
     ...(active && watch.active.length ? [`In progress: ${watch.active.join(', ')}.`] : []),
     ...(watch.notes ?? []),
   ]

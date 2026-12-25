@@ -17,6 +17,7 @@ import { asRefusal, CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
+import { hostSilent, silentHost } from '../hosts/answer.js'
 import { hostFor } from '../hosts/index.js'
 import { metricLines, metricOutput, readMetrics } from '../metrics/read.js'
 import { criterionLines } from '../plan/criteria.js'
@@ -192,7 +193,13 @@ function refreshBody(
 function pushBranch(root: string, branch: string): void {
   try {
     git(root, ['push', '--quiet', '--set-upstream', 'origin', branch])
-  } catch {
+  } catch (error) {
+    if (hostSilent(error))
+      throw new CliError(
+        silentHost(`${branch} was not pushed`),
+        EXIT.refused,
+        'try again once it answers. Nothing was published.',
+      )
     throw new CliError(
       `The push of ${branch} was rejected, probably because the remote branch has changed. wl never force-pushes.`,
       EXIT.refused,

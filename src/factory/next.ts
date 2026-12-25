@@ -8,9 +8,10 @@ import type { factoryNext } from '../contracts/factory.js'
 import type { Value } from '../contracts/schema.js'
 import { ask, budgetProblem, policySummary, usageFor } from '../policy/policy.js'
 import { andList, oneLine } from '../shared/text.js'
+import { factoryStanding } from '../state/factory.js'
 import { readRun } from '../state/store.js'
 import { chooseItems, queueLines, queueRules } from './choose.js'
-import { dayResumes, letThrough, openRuns, standing } from './escalation.js'
+import { dayResumes, letThrough, openRuns, pauseLine, standing } from './escalation.js'
 import { readQueue, taskBindings } from './queue.js'
 
 export const NEXT = 'wl factory next [--json]'
@@ -33,6 +34,9 @@ export async function showNext(args: string[], io: Io, root: string, store: stri
       : ['Without an active policy no pass takes anything, and the kinds of work are not judged.']),
   ]
   const queue = await readQueue(root, io.env, binding.source, notes)
+  const factory = factoryStanding(store, root)
+  if (factory?.phase === 'running' && factory.watch?.paused)
+    notes.push(pauseLine(factory.watch.paused))
   const { free, left, started, merges } = chooseItems({
     queue,
     ...(grant ? { grant } : {}),
