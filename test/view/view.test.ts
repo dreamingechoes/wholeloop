@@ -211,8 +211,8 @@ describe('the work of several projects', () => {
     expect(view.needs).toBe(needing.length)
     for (const { name, needs } of view.projects)
       expect(needs).toBe(needing.filter(({ project }) => project === name).length)
-    const { out } = await f.wl(['view'], { extra: here.extra })
-    expect(out).toMatch(/^\d+ things need you in 2 projects\. Read at \d\d:\d\d\.$/)
+    const { out } = await f.wl(['view', '--no-open'], { extra: here.extra })
+    expect(out).toMatch(/^\d+ things need you in 2 projects\. Read at \d\d:\d\d\.\nPage: /)
   })
 
   it('gives projects with the same name a longer one', async () => {

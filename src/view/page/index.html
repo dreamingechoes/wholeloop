@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>wholeloop: all the work</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M6 17C6 39 11 50.5 20 50.5C33 50.5 42 13.5 32 13.5C22 13.5 31 50.5 44 50.5C53 50.5 58 39 58 17' fill='none' stroke='%237c5cc4' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
+<style></style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 17C6 39 11 50.5 20 50.5C33 50.5 42 13.5 32 13.5C22 13.5 31 50.5 44 50.5C53 50.5 58 39 58 17" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"/></svg>wholeloop</div>
+  <nav aria-label="Views"><button type="button" data-view="work">Work</button><button type="button" data-view="results">Results</button><button type="button" data-view="factory">Factory</button></nav>
+  <div class="end"><span class="muted small readat" id="readat"></span><input id="search" type="search" placeholder="Find work" aria-label="Find work"><button type="button" class="quiet" id="theme">Dark</button></div>
+</header>
+<div id="old" role="status" hidden></div>
+<div class="shell">
+  <aside class="rail" aria-label="Projects"><h2>Projects</h2><div id="projects"></div>
+    <p class="foot">This page only reads the records of wl on this machine. It sends nothing and changes nothing.</p></aside>
+  <main id="main"><noscript><p class="empty">This page needs its own script to show the work. Use wl status in a terminal instead.</p></noscript></main>
+</div>
+<script type="application/json" id="data"></script>
+<script></script>
+</body>
+</html>

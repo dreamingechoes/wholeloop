@@ -57,6 +57,17 @@ export function factoryOf(
         .flatMap(({ run, events }) => tell(events, { slug: run.slug, all: false, since }))
         .map(({ at, slug, text, short }) => ({ at, slug, text: oneLine(short ?? text, 240).line }))
         .sort((a, b) => a.at.localeCompare(b.at)),
+      turns: taken
+        .flatMap(({ run }) =>
+          (run.headless?.turns ?? [])
+            .filter(({ at, seconds }) => Date.parse(at) + seconds * 1000 >= now - DAY)
+            .map(({ at, step, review, seconds }) => ({
+              ...{ at, slug: run.slug, seconds },
+              // No model works on the pull request, so a turn there only follows the build.
+              step: review ? ('review' as const) : step === 'plan' ? step : ('build' as const),
+            })),
+        )
+        .sort((a, b) => a.at.localeCompare(b.at)),
       stopped: escalationsOf(store, openRuns(store, root), now)
         .filter(({ ended }) => !ended)
         .map(({ slug, message, waited, next }) => ({
