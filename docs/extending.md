@@ -220,7 +220,8 @@ everybody who uses the repository:
 - **`bindings`** has the commands. [Tasks](#read-tasks-from-another-place), [cards](#move-the-cards-of-another-tracker),
   [errors](#read-new-errors) and the other points say what each one has to print.
 - **`values`** are what the person says once, such as the name of a list. They go into the command as one quoted
-  word each, so `--` before them keeps one that starts with a dash from being an option.
+  word each, so `--` before them keeps one that starts with a dash from being an option. The name of a point can be
+  one of them too, as in `flag.{{flag}}`, and the recipe then serves for each flag.
 - **`variables`** are what the command reads from the environment. `wl setup`, `wl config detect` and `wl doctor`
   name the ones that are missing. Never write a key in the file.
 - **`detect`** is the sign: a tool that is connected to the client, a command on the PATH, a file at the root of
@@ -244,18 +245,47 @@ A recipe that comes with `wl` also needs its cases in `test/check/service-recipe
 the service there, and the same cases run for every recipe: a missing variable, a key that is refused, a request
 that fails, an answer of another shape, several pages, and a secret that must not appear.
 
-### The services that have a recipe
+### Every part of the work
 
-| Recipe | What it reads | What it needs | Tried with a real account |
+These are the parts of the work that can depend on another tool, with the recipes that exist. For a tool that is not
+here, write yours. A part without a recipe that fits you takes any command.
+
+| Part | Recipe and what it does | What it needs | Tried with a real account |
 | --- | --- | --- | --- |
-| [linear-issues](../recipes/linear-issues/recipe.json) | The issues of a team in one state, and it comments and moves them | `LINEAR_API_KEY` | Not yet |
-| [jira-issues](../recipes/jira-issues/recipe.json) | The issues of a project in one status, and it comments and moves them. Jira Cloud | `JIRA_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` | Not yet |
-| [sentry-errors](../recipes/sentry-errors/recipe.json) | The errors after a release, and the unresolved ones as [signals](#write-a-source-of-signals) | `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` | Not yet |
-| [posthog-signups](../recipes/posthog-signups/recipe.json) | The signups of seven days | `POSTHOG_HOST`, `POSTHOG_PROJECT_ID`, `POSTHOG_API_KEY` | Not yet |
+| Tasks | [linear-issues](../recipes/linear-issues/recipe.json): the issues of a team in one state, and it comments and moves them | `LINEAR_API_KEY` | Not yet |
+| Tasks | [jira-issues](../recipes/jira-issues/recipe.json): the issues of a project in one status, and it comments and moves them. Jira Cloud | `JIRA_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` | Not yet |
+| Tasks | [github-issues](../recipes/github-issues/recipe.json): the issues with a label | `gh` | Uses the sign-in of `gh` |
+| Tasks | [github-milestone](../recipes/github-milestone/recipe.json): the issues of a milestone | `gh` | Uses the sign-in of `gh` |
+| Tasks | [github-column](../recipes/github-column/recipe.json): the cards of a column of a project | `gh` | Uses the sign-in of `gh` |
+| Tasks | [markdown-list](../recipes/markdown-list/recipe.json): a list in a file of the repository | Nothing | Needs no account |
+| Research | [confluence-documents](../recipes/confluence-documents/recipe.json): the pages of a space that have the words of the question. Confluence Cloud | `CONFLUENCE_URL`, `CONFLUENCE_EMAIL`, `CONFLUENCE_API_TOKEN` | Not yet |
+| Research | [notion-documents](../recipes/notion-documents/recipe.json): the pages that you shared with your integration, found by their title | `NOTION_TOKEN` | Not yet |
+| Exposure | [launchdarkly-exposure](../recipes/launchdarkly-exposure/recipe.json): the percentage of a flag of true and false, and the command of each step for you to run | `LAUNCHDARKLY_ACCESS_TOKEN` | Not yet |
+| Exposure | [flipper-exposure](../recipes/flipper-exposure/recipe.json): the same, for a flag that the application keeps | `bundle` | Needs no account |
+| Errors | [sentry-errors](../recipes/sentry-errors/recipe.json): the errors after a release, and the unresolved ones as [signals](#write-a-source-of-signals) | `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` | Not yet |
+| Numbers | [posthog-signups](../recipes/posthog-signups/recipe.json): the signups of seven days | `POSTHOG_HOST`, `POSTHOG_PROJECT_ID`, `POSTHOG_API_KEY` | Not yet |
+| Numbers | [http-page-weight](../recipes/http-page-weight/recipe.json): how much a page weighs | `WHOLELOOP_PAGE_URL` | Needs no account |
+| Notices | [slack-notice](../recipes/slack-notice/recipe.json): a message in a channel, or to one person, when something needs you | `SLACK_WEBHOOK_URL` | Not yet |
+| Notices | [notify-macos](../recipes/notify-macos/recipe.json): a notice on the desktop of macOS | `osascript` | Needs no account |
+| Notices | [notify-linux](../recipes/notify-linux/recipe.json): a notice on the desktop of Linux | `notify-send` | Needs no account |
+| Upkeep | [npm-updates](../recipes/npm-updates/recipe.json): the dependencies that have a new version | `npm` | Needs no account |
+| Isolation | [container-docker](../recipes/container-docker/recipe.json): the checks of the project run in a container | `docker` | Needs no account |
+| Isolation | [agent-docker](../recipes/agent-docker/recipe.json): a turn of the client runs in a container | `docker` | Needs no account |
 
-They follow the public documentation of each service. Linear and Jira order the tasks as their board does, and an
-issue that waits for another one stays in the queue until the other is finished. `sentry-errors` asks `sentry.io`
-unless `SENTRY_URL` names another address.
+Two parts have no recipe, because a command cannot know how your team writes: the
+[documents](#a-step-prepared-by-a-repository-skill) of `prd.import` and `prd.publish`, and the messages of `comms.<audience>`.
+
+The recipes of a service follow its public documentation:
+
+- **Linear and Jira** order the tasks as their board does. An issue that waits for another one stays in the queue until
+  the other is finished.
+- **Sentry** asks `sentry.io` unless `SENTRY_URL` names another address.
+- **Confluence** reads up to five pages that have all the words of the question, and **Notion** up to five whose title fits.
+  Both give the title, the address and the date of each page, so a finding can name its source. They never write.
+- **LaunchDarkly** reads the default rule of the flag. It does not count the people that another rule or a target names.
+  `LAUNCHDARKLY_URL` names another address. You run the command of each step, with a token that can write flags, and
+  `wl rollout` reads the percentage back.
+- **Slack** hears the work, why it stopped, the next command and the link. Whoever reads the channel reads them too.
 
 ## Walk through an exposure recipe
 
@@ -1172,14 +1202,17 @@ environment:
 
 An exit status of 0 records the notification as sent. Any other status records a failure, which
 is tried again at later passes, three times in all. The text can quote the client, so quote each
-variable and never evaluate it. Values of environment variables named like credentials are
+variable and never evaluate it. Values of environment variables named like credentials or webhooks are
 replaced with `<hidden>` before the message is recorded or sent.
 
 `wl config detect` proposes [notify-macos](../recipes/notify-macos/recipe.json) when `osascript` is
 on PATH and [notify-linux](../recipes/notify-linux/recipe.json) when `notify-send` is. Apply one with
 `--user`, since the desktop is yours and not the repository's.
 
-To send the message to a webhook instead, save this script as `notify-webhook.sh` in a directory
+For Slack, set `SLACK_WEBHOOK_URL` where the watch runs and apply
+[slack-notice](../recipes/slack-notice/recipe.json) with `--user`.
+
+To send the message to another webhook, save this script as `notify-webhook.sh` in a directory
 of your own. It needs `jq` and `curl`, and reads the address from the environment of the watch:
 
 ```sh
@@ -1429,6 +1462,8 @@ wl config bind research.decisions tool documents.search --about "Product decisio
 wl config bind research.support person "Ask the support team" --about "What customers complain about"
 wl config bind research.usage command "node bin/usage.mjs" --about "Weekly use of each feature"
 ```
+
+Confluence and Notion have [a recipe](#every-part-of-the-work).
 
 `--about` is what the agent reads to choose where to look, so say what the place knows. Add `--user`
 for a place that only you use. The agent writes each query, so the binding takes no arguments.

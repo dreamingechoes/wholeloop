@@ -1,0 +1,15 @@
+{
+  "note": "The address decides the channel or the person that hears it. Apply it with --user, since the notice is yours.",
+  "variables": {
+    "SLACK_WEBHOOK_URL": "the address of an incoming webhook of Slack"
+  },
+  "bindings": {
+    "notify.person": {
+      "channel": "command",
+      "source": "node -e '\nconst { SLACK_WEBHOOK_URL, WHOLELOOP_NOTIFY_SLUG: slug, WHOLELOOP_NOTIFY_KIND: kind, WHOLELOOP_NOTIFY_TEXT: why, WHOLELOOP_NOTIFY_NEXT: next, WHOLELOOP_NOTIFY_URL: link } = process.env\n// Slack reads these three as a mention or a link, and one can call everybody in the channel.\nconst plain = (text) => text.replaceAll(\"&\", \"&amp;\").replaceAll(\"<\", \"&lt;\").replaceAll(\">\", \"&gt;\")\nconst short = (text) => text.length > 600 ? text.slice(0, 600) + \"...\" : text\nasync function send() {\n  if (!SLACK_WEBHOOK_URL) throw \"SLACK_WEBHOOK_URL is missing\"\n  const text = [slug + \" (\" + kind + \")\", short(why || \"\"), next && \"Next: \" + next, link].filter(Boolean).map(plain).join(\"\\n\")\n  const response = await fetch(SLACK_WEBHOOK_URL, { method: \"POST\", headers: { \"Content-Type\": \"application/json\" }, body: JSON.stringify({ text, mrkdwn: false }), signal: AbortSignal.timeout(8000) })\n  if (!response.ok) throw \"Slack answered \" + response.status\n  if ((await response.text()).trim() !== \"ok\") throw \"Slack did not take the message\"\n}\nsend().catch((why) => {\n  console.error(typeof why === \"string\" ? why : \"Slack could not be reached\")\n  process.exitCode = 1\n})\n'"
+    }
+  },
+  "detect": {
+    "mcp": ["slack"]
+  }
+}

@@ -83,10 +83,23 @@ export function filled(name: string, recipe: Recipe, given: readonly string[]): 
       EXIT.refused,
       `wl config apply ${name}${valueArgs(recipe)}`,
     )
-  return recipe.bindings.map((binding) => ({
-    ...binding,
-    source: withValues(binding.source, values),
-  }))
+  return recipe.bindings.flatMap((binding) => {
+    const { point, source, change, ...rest } = binding
+    const named = point.replace(/\{\{([a-z0-9-]+)\}\}/g, (_, key: string) => values[key] ?? '')
+    try {
+      return bindingsIn({
+        bindings: {
+          [named]: {
+            ...rest,
+            source: withValues(source, values),
+            ...(change === undefined ? {} : { change: withValues(change, values) }),
+          },
+        },
+      })
+    } catch (error) {
+      throw usageError((error as Error).message, APPLY)
+    }
+  })
 }
 
 export function applyRecipe(args: string[], io: Io): number {

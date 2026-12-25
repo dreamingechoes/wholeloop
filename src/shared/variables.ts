@@ -21,7 +21,7 @@ const BASE = [
 /** A network that needs one gives no answer without it. An address with a password is a credential. */
 const PROXIES = ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY']
 const CREDENTIAL =
-  /TOKEN|SECRET|PASS(?:WORD|WD|PHRASE)|API_?KEY|ACCESS_KEY|PRIVATE_KEY|CREDENTIAL|_AUTH(?:_|$)|_PAT$|^SSH_AUTH_SOCK$/i
+  /TOKEN|SECRET|PASS(?:WORD|WD|PHRASE)|API_?KEY|ACCESS_KEY|PRIVATE_KEY|CREDENTIAL|WEBHOOK|_AUTH(?:_|$)|_PAT$|^SSH_AUTH_SOCK$/i
 
 /** Tells every wl of a turn, and wl itself around it, which names the checks of the change receive. */
 export const CHECK_VARIABLES = 'WHOLELOOP_CHECK_VARIABLES'

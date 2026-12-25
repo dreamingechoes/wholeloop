@@ -36,6 +36,9 @@ const PLACEHOLDER = /\{\{([a-z][a-z0-9-]*)\}\}/g
 const placeholders = (source: string) =>
   [...source.matchAll(PLACEHOLDER)].map(([, name = '']) => name)
 
+/** Everything in a binding that a value can complete. */
+const templateOf = ({ point, source, change = '' }: Binding) => `${point}\n${source}\n${change}`
+
 /** A value is a word of the person inside a command, so the shell gets it as one quoted argument. */
 export const withValues = (source: string, values: Record<string, string>) =>
   source.replace(
@@ -58,6 +61,15 @@ export const missingVariables = (
     .filter(([name]) => !env[name])
     .map(([name, help]) => ({ name, help: oneLine(help, 200) }))
 
+/** What a recipe binds. A point can ask for its last name too, such as the flag of flag.{{flag}}. */
+const pointsIn = (raw: Value<typeof recipeSchema>): Binding[] =>
+  Object.entries(raw.bindings).flatMap(([point, entry]) =>
+    bindingsIn({ bindings: { [point.replace(PLACEHOLDER, 'name')]: entry } }).map((binding) => ({
+      ...binding,
+      point,
+    })),
+  )
+
 function indicators(value: unknown): string[] {
   if (value === undefined) return []
   if (
@@ -70,9 +82,9 @@ function indicators(value: unknown): string[] {
 
 function parseRecipe(raw: unknown): Recipe {
   if (!matches(recipeSchema, raw)) throw new Error('The recipe does not match recipe@1.')
-  const bindings = bindingsIn(raw)
+  const bindings = pointsIn(raw)
   const values = raw.values ?? {}
-  const used = new Set(bindings.flatMap(({ source }) => placeholders(source)))
+  const used = new Set(bindings.flatMap((one) => placeholders(templateOf(one))))
   if (
     Object.keys(values).some((name) => !RECIPE.test(name) || !used.has(name)) ||
     [...used].some((name) => !(name in values))
@@ -166,12 +178,12 @@ export function recipeFor(root: string | null, store: string, name: string): Rec
   return loaded.get(name) ?? null
 }
 
-/** Whether a command is the one of a recipe, whatever the person gave as its values. */
-const comesFrom = (template: string, source: string) => {
+/** Whether a text is the one of a recipe, whatever the person gave as its values. */
+const comesFrom = (template: string, text: string, value: string) => {
   const parts = template
     .split(/\{\{[a-z][a-z0-9-]*\}\}/)
     .map((part) => part.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'))
-  return new RegExp(`^${parts.join("'.*'")}$`, 's').test(source)
+  return new RegExp(`^${parts.join(value)}$`, 's').test(text)
 }
 
 /**
@@ -184,7 +196,8 @@ export function recipesInUse(root: string, store: string): { recipe: string; bin
     const [recipe] =
       [...loaded].find(([, { bindings }]) =>
         bindings.some(
-          ({ point, source }) => point === binding.point && comesFrom(source, binding.source),
+          ({ point, source }) =>
+            comesFrom(point, binding.point, '.+') && comesFrom(source, binding.source, "'.*'"),
         ),
       ) ?? []
     return recipe ? [{ recipe, binding }] : []
@@ -223,7 +236,7 @@ export function detectRecipes(
     (adapter.mcpServers?.(context) ?? []).map((server) => ({ client: adapter.id, server })),
   )
   const dependencies = MANIFESTS.map((file) => ({ file, names: dependencyNames(root, file) }))
-  const bound = new Set(configured.map(({ point }) => point))
+  const bound = configured.map(({ point }) => point)
   const foundCommands = new Set<string>()
   const foundDeps = new Map<string, { file: Manifest; name: string }>()
   const proposals: Proposal[] = []
@@ -250,7 +263,11 @@ export function detectRecipes(
         foundDeps.set(`${file}:${dependency}`, { file, name: dependency })
       }
     }
-    const unbound = recipe.bindings.map(({ point }) => point).filter((point) => !bound.has(point))
+    // With a name to give, one that is bound says that the recipe is in use.
+    const unbound = recipe.bindings
+      .map(({ point }) => point)
+      .filter((point) => !bound.some((other) => comesFrom(point, other, '.+')))
+      .map((point) => point.replace(PLACEHOLDER, '<$1>'))
     if (evidence.length && unbound.length)
       proposals.push({
         recipe: name,
