@@ -1,0 +1,1 @@
+The receipt has to show the tax. After the lines, print "Tax 21% 1.05 EUR" and then the total with the tax included. The tax is 21% of what the lines cost after their discounts. Keep receipt(lines) in src/receipt.js as the function that returns the printed lines.

@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process'
 import { expect, it } from 'vitest'
 
-it.concurrent.each(['research', 'specs'])(
+it.concurrent.each(['guides', 'research', 'specs'])(
   'measure:%s loads, and spends nothing without a confirmation',
   (name) => {
     const { status, stderr } = spawnSync(

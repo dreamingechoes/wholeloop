@@ -1,0 +1,1 @@
+Each row of the report has to say who bought. Change rows in src/report.js to rows(orders, store), and add to each row a customer with the name from the store, or "Unknown" when the store does not have that customer. Add also first: true to the first row of each customer in the list, and first: false to the rest.

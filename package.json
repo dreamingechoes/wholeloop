@@ -42,6 +42,7 @@
     "measure": "node scripts/measure.mjs measure/run.ts",
     "measure:tool": "node scripts/measure.mjs measure/tool/run.ts",
     "measure:research": "node scripts/measure.mjs measure/research/run.ts",
+    "measure:guides": "node scripts/measure.mjs measure/guides/run.ts",
     "measure:specs": "node scripts/measure.mjs measure/specs/run.ts",
     "smoke": "node scripts/smoke.mjs",
     "schemas": "node scripts/schemas.mjs && biome format --write schemas"

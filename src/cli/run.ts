@@ -137,7 +137,7 @@ async function dispatch(argv: string[], io: Io, atHome = false): Promise<number>
   return scope(async () => {
     try {
       setEventSession(detectSession(io.env))
-      guardHeadless(first, rest, io)
+      guardHeadless(first, rest, io, command.usage)
       if (!atHome && RECORDING.has(first)) probeWrite(storeRoot(io.env))
       return await command.run(rest, io)
     } catch (error) {
