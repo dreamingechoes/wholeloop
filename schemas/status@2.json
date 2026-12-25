@@ -54,6 +54,9 @@
             "client": {
               "type": "string"
             },
+            "environment": {
+              "type": "string"
+            },
             "told": {
               "enum": ["sent", "failed", "nobody"]
             }
@@ -157,6 +160,9 @@
                   "type": "string"
                 },
                 "client": {
+                  "type": "string"
+                },
+                "environment": {
                   "type": "string"
                 },
                 "told": {
@@ -5030,6 +5036,9 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "environment": {
+                      "type": "string"
                     }
                   },
                   "required": ["step", "at", "seconds", "tokens", "recorded"],
@@ -5156,6 +5165,9 @@
                       "client": {
                         "type": "string"
                       },
+                      "environment": {
+                        "type": "string"
+                      },
                       "until": {
                         "type": "string"
                       }
@@ -5271,6 +5283,9 @@
                     "enum": ["base", "sign-in", "limit", "service"]
                   },
                   "client": {
+                    "type": "string"
+                  },
+                  "environment": {
                     "type": "string"
                   },
                   "until": {

@@ -458,6 +458,11 @@ export interface AdapterContext {
   cwd?: string
   /** The repository root, required for project scope. */
   root: string | null
+  /**
+   * The client ran in an environment that can still have its records open (#609). A database that is
+   * shared with another system has to be copied before it is read.
+   */
+  elsewhere?: true
 }
 
 export interface HeadlessTrace {
@@ -544,6 +549,13 @@ export interface HeadlessClient {
    */
   signIn?: { args: string[]; read(output: string): SignIn }
   /**
+   * The same turn without the sandbox of the client, for one that cannot start it inside another. It is
+   * only used where the wrapper says that its environment is a sandbox (#609).
+   */
+  insideSandbox?(args: readonly string[]): string[]
+  /** The addresses that its turns need, for an environment that lets nothing else through (#609). */
+  hosts?: readonly string[]
+  /**
    * Whether a turn that ended with this error could not work for a reason that every other task would
    * meet too (#549). Optional: without it, each error is one of the task.
    */
@@ -614,6 +626,8 @@ export interface ClientAdapter {
      * a change never receive them.
      */
     signInVariables?: readonly string[]
+    /** Files that a new home needs before its first turn, such as the permission to run wl (#609). */
+    homeFiles?: Readonly<Record<string, string>>
   }
   /** Process names that identify the client among the command's ancestors (#202). */
   processNames: readonly string[]
@@ -1394,7 +1408,8 @@ with `toolsUsed`. Without it, the brief says that its sources were not checked.
 The `run.project` point chooses the environment for the repository's checks, setup,
 criterion commands, formatter and sensitivity trial. The trial uses the same binding with
 its own disposable worktree. Without a binding (or with channel `none`), the commands run
-locally. Git, pull request operations, client turns and metric readers remain on the host.
+locally. Git, pull request operations and metric readers remain on the host. The turns of a client
+have [a point of their own](#turns-in-another-environment).
 A person's binding takes precedence over the repository's binding.
 
 A command binding gives the wrapper the same environment as a local command, with the
@@ -1504,3 +1519,97 @@ exit 1
 
 Run `wl config apply example-remote` to opt in. `wl doctor --all` shows the effective binding
 and its source. Check records and pull request verification name where the checks actually ran.
+
+## Turns in another environment
+
+A turn that `wl` starts without a person runs on your machine with your permissions: it can read any file that you
+can, and reach any address. The `run.agent` point runs each of those turns somewhere else, with only what it needs:
+
+| Of a turn | What the environment gets |
+| --- | --- |
+| Folders | The checkout of the run, a home of its own and the folder of its calls to `wl`. The reader of a review cannot change the checkout |
+| Git | Its data, to read. A turn cannot change a branch, a hook or the configuration |
+| Variables | The sign-in of its client, the language of the terminal and the names in `turn-env`. No value is written into an argument |
+| Network | The addresses that the wrapper lets through. `wl` names the ones of the client |
+| Records, policy and queue | Nothing. `wl` inside is a small script that asks the real one outside |
+
+**The loop is the same.** `wl` outside answers each call, and only the ones of the step that the turn has. Commits, checks
+and the pull request are still its work.
+
+- **The checks need an environment too.** They run the code that the turn wrote, so `wl` starts nothing until
+  `run.project` is bound.
+- **The commit hooks do not run**, because their code can be part of the change. The pull request says so.
+- **A credential in the Git configuration of the repository stops the run**, because the turn would read it. Keep it in a
+  credential helper.
+- **An environment that does not start costs no attempt.** The run waits and tries again, and the factory takes nothing new.
+- **Nothing stays.** What a turn left running is removed when it ends, and by the next start if `wl` was killed.
+- **Its home stays in your records**, so the next turn goes on with the conversation and its usage can be read.
+- `wl run`, `wl log` and the pull request name the environment, and `wl doctor --all` shows it.
+
+Your own session, the research and the commands that you run in that checkout stay on this machine.
+
+### Docker
+
+```console
+$ wl config apply container-docker
+$ wl config apply agent-docker --value image=team/agents:3 --value hosts=none
+```
+
+The image is yours, and Docker has to have it already. It needs the client that you use, Git and Node.js. Each turn has its
+own container, without capabilities, with your user and with a network that has no way out. A second container lets only
+the named addresses through.
+
+- **A model of your own hardware** needs its address in `hosts`, separated by commas:
+  `hosts=host.docker.internal:11434`. The settings of the client in the repository have to use that same address.
+- **The sign-in comes from a variable**, because no file of your home is there: `CLAUDE_CODE_OAUTH_TOKEN` or
+  `ANTHROPIC_API_KEY` for Claude Code, `CODEX_API_KEY` for Codex and `OPENCODE_API_KEY` for OpenCode. The key of another
+  provider needs its host too.
+- **Codex runs without its own sandbox there**, because it cannot start one inside a container. The container takes its
+  place.
+
+`npm run measure:agent -- --image <image>` takes each client through a whole change in real containers. It also cuts turns
+in the middle, and tries to read the records and to reach another address. A stand-in answers for the model, so it needs
+no account.
+
+### Your own wrapper
+
+A command binding receives everything in variables. Lists have one item in each line:
+
+| Variable | What it says |
+| --- | --- |
+| `WHOLELOOP_PURPOSE` | `turn` to run one, or `end` to remove what one left running |
+| `WHOLELOOP_COMMAND` | What to run there with `sh -c`. Its output and its exit code are the ones of the wrapper |
+| `WHOLELOOP_RUN`, `WHOLELOOP_TURN` | The run and a name for this turn that is never used again. For `end`, an empty turn means every one of the run |
+| `WHOLELOOP_WRITE`, `WHOLELOOP_READ` | The folders and files that it needs, to change or only to read. They must have the same paths there, and a path of the second list can be inside one of the first |
+| `WHOLELOOP_WORKTREE` | The checkout, which is also in one of the two lists |
+| `WHOLELOOP_VARIABLES` | The names of the variables to give it. Pass no other, and no value in an argument, because anybody on the machine can read those |
+| `WHOLELOOP_HOSTS` | The addresses that the client needs, separated by commas |
+| `WHOLELOOP_WRAPPER_ERROR` | The file to write the reason in when the environment does not start |
+
+Set `WHOLELOOP_SANDBOX=outer` for the command when a client cannot start its own sandbox there.
+
+This one needs no container. It uses `bubblewrap`, which most Linux distributions have, and it does not limit the network:
+
+```sh
+# .wholeloop/run-agent.sh: runs a turn that sees only its own folders.
+# It ends with wl, so nothing is left to remove.
+[ "$WHOLELOOP_PURPOSE" = end ] && exit 0
+command -v bwrap >/dev/null || { echo 'Install bubblewrap.' > "$WHOLELOOP_WRAPPER_ERROR"; exit 1; }
+set -f
+IFS='
+'
+set -- sh -c "$WHOLELOOP_COMMAND"
+for path in $WHOLELOOP_READ; do set -- --ro-bind "$path" "$path" "$@"; done
+for path in $WHOLELOOP_WRITE; do set -- --bind "$path" "$path" "$@"; done
+keep=" $(printf '%s ' $WHOLELOOP_VARIABLES)"
+for name in $(env | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p'); do
+  case "$keep" in *" $name "*) ;; *) unset "$name" ;; esac
+done
+export PATH=/usr/local/bin:/usr/bin:/bin WHOLELOOP_SANDBOX=outer
+exec bwrap --unshare-all --share-net --die-with-parent --proc /proc --dev /dev --tmpfs /tmp \
+  --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+  --ro-bind /etc /etc "$@"
+```
+
+Bind it with `wl config bind run.agent command "sh .wholeloop/run-agent.sh"`. It starts where the binding was chosen, so a
+change cannot bring its own version of the script.

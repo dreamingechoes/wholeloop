@@ -56,6 +56,9 @@
                 "client": {
                   "type": "string"
                 },
+                "environment": {
+                  "type": "string"
+                },
                 "told": {
                   "enum": ["sent", "failed", "nobody"]
                 }
@@ -159,6 +162,9 @@
                       "type": "string"
                     },
                     "client": {
+                      "type": "string"
+                    },
+                    "environment": {
                       "type": "string"
                     },
                     "told": {
@@ -446,6 +452,9 @@
                     "enum": ["base", "sign-in", "limit", "service"]
                   },
                   "client": {
+                    "type": "string"
+                  },
+                  "environment": {
                     "type": "string"
                   },
                   "until": {

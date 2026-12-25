@@ -1,10 +1,12 @@
 // Runs the reviewers of a review from several angles (#521). wl starts them, so it works the same in
 // every client, and each angle can have its own. Everything is recorded as it ends: a client that
 // limits the time of a command loses nothing, because the same command goes on with what is missing.
+
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { ADAPTERS } from '../../adapters/index.js'
+import { sessionEntries } from '../agent/records.js'
+import { endLeftovers } from '../agent/turn.js'
 import { treeSnapshot } from '../build/tree.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
@@ -101,15 +103,16 @@ export async function settleAngles(
         EXIT.refused,
         'make sure that it has ended, then run the review again.',
       )
+    await endLeftovers(root, store, record.id, io.env)
     const from = Date.parse(working.at)
     const choice = working.refutes ? refuter : { client, model }
     const env = withoutSessions(io.env)
     const entries = working.session
-      ? (ADAPTERS[choice.client]?.readSession?.(working.session, {
+      ? sessionEntries(choice.client, working.session, {
           home: env.HOME || homedir(),
           env,
           root,
-        }) ?? null)
+        })
       : null
     const used = entries?.filter(({ usage, at }) => usage && Date.parse(at) >= from)
     const last = Math.max(from, ...(used ?? []).map(({ at }) => Date.parse(at)))
@@ -224,6 +227,7 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
           root,
           store,
           env: io.env,
+          place: { id, home: `${id}-${name}${refutes ? '-second' : ''}` },
           marks: { [HEADLESS]: id, [STEP]: ANGLE, [CHECK]: refutes ? `${name}/refute` : name },
           limit,
           started: (leader) =>
@@ -251,6 +255,7 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
           seconds: read.seconds,
           tokens: read.tokens,
           ...(read.session ? { session: read.session } : {}),
+          ...(read.environment ? { environment: read.environment } : {}),
           ...(ok
             ? {}
             : {

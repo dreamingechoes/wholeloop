@@ -3,6 +3,8 @@
 import { lstatSync, realpathSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
+import { agentEnvironment } from '../agent/environment.js'
+import { keepSession, openHome } from '../agent/records.js'
 import type { RunContext } from '../build/context.js'
 import { treeSnapshot, workingTree } from '../build/tree.js'
 import type { Io } from '../cli/io.js'
@@ -27,7 +29,6 @@ import { feedbackBrief } from '../pr/status.js'
 import { openSummary, SUMMARY, summaryPath, summaryPrompt } from '../pr/summary.js'
 import { heldGate } from '../review/held.js'
 import { standingNow } from '../review/round.js'
-import { runTurn } from '../shared/headless.js'
 import { processStart } from '../shared/processes.js'
 import { signalBuildLines, signalPlanLines } from '../signals/proof.js'
 import type { ClientSession, NewEvent } from '../state/events.js'
@@ -35,6 +36,7 @@ import { checkedTree } from '../state/project.js'
 import { findRun } from '../state/runs.js'
 import { appendEvent, readRun, readRunFile } from '../state/store.js'
 import { TEMPLATE_FILE } from '../templates/sections.js'
+import { agentTurn } from './agent-turn.js'
 import {
   type Correction,
   correctable,
@@ -44,11 +46,11 @@ import {
   strayRead,
 } from './correction.js'
 import { EARLIER_BUILD } from './earlier-build.js'
-import { type HeadlessStep, stepLimits, turnVariables, withoutSessions } from './guard.js'
+import { type HeadlessStep, stepLimits, withoutSessions } from './guard.js'
 import { DELIVERED } from './interruption.js'
 import { plannedLevel } from './planned-model.js'
 import { type ProjectCommands, projectCommands } from './project-commands.js'
-import { clientProblem } from './project-problem.js'
+import { clientProblem, environmentProblem } from './project-problem.js'
 import { replanBrief, replanning, replanPrompt, repliedPrompt } from './replan.js'
 import {
   followUpPrompt,
@@ -357,7 +359,10 @@ export async function takeTurn(
         : []
   const project = projectCommands(work, step === 'build' && !review ? spec : undefined)
   const env = withoutSessions(io.env)
-  const clientContext = { home: env.HOME || homedir(), env, root, cwd: work }
+  const environment = agentEnvironment(root, env)
+  const clientContext = environment
+    ? openHome(store, run.id, adapter, { root, cwd: work })
+    : { home: env.HOME || homedir(), env, root, cwd: work }
   const traceContext = {
     cwd: work,
     roots: [root, store, ...skillTraceRoots(adapter, clientContext)],
@@ -417,20 +422,19 @@ export async function takeTurn(
     ...(review ? { review: review.record.id } : {}),
     reserved,
   })
-  const result = await runTurn(
-    adapter.id,
-    invocation.args,
-    work,
+  const result = await agentTurn(
+    environment,
     {
-      ...turnVariables(io.env, adapter),
-      ...invocation.env,
-      ...stepLimits(run.id, review ? 'review' : step, policy, reply?.id),
+      ...{ adapter, args: invocation.args, settings: invocation.env, env: io.env },
+      ...{ root, store, work, id: run.id, home: run.id, slug: run.slug },
+      marks: stepLimits(run.id, review ? 'review' : step, policy, reply?.id),
+      limit: Math.max(1, seconds * 1000),
     },
-    Math.max(1, seconds * 1000),
     (line) => {
       const observed = adapter.headless.trace(line, traceContext)
       if (observed.session && observed.session !== conversation) {
         conversation = observed.session
+        if (environment) keepSession(store, adapter.id, conversation, clientContext.home)
         record({
           type: 'headless.conversation',
           conversation: { client: adapter.id, id: conversation },
@@ -465,8 +469,9 @@ export async function takeTurn(
   const inTurn = await turnEntries(adapter, native, clientContext, { from: started, to: ended })
   const measured = inTurn && usedTokens(inTurn)
   const failure = observed.error ?? result.error
-  const unable =
-    failure && !cut && result.error !== 'client timed out'
+  const unable = result.unavailable
+    ? environmentProblem(environment)
+    : failure && !cut && result.error !== 'client timed out'
       ? clientProblem(adapter, failure, result.output)
       : undefined
   // Counting nothing would let the policy be exceeded unseen, so the turn counts all it had. A client
@@ -572,11 +577,13 @@ export async function takeTurn(
     ...(entry ? { session: entry } : {}),
     client: adapter.id,
     model: model ?? null,
+    ...(environment ? { environment: environment.location } : {}),
   }
   return {
     report,
     // Ending a turn that had reached its step is not a failure of its client.
-    error: observed.error ?? (cut && !denied ? undefined : result.error),
+    error:
+      result.unavailable?.message ?? observed.error ?? (cut && !denied ? undefined : result.error),
     timeout: result.error === 'client timed out',
     project: unable,
     /** The build goes on with the model of the next level. */

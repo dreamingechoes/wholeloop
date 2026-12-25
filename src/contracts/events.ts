@@ -354,6 +354,8 @@ export const eventSchema = union(
     reworded: optional(boolean),
     why: optional(string),
     hooks: optional(strings),
+    /** The commit was made for a turn of this environment, so no hook of the repository ran (#609). */
+    environment: optional(string),
     feedback: optional(strings),
     cost: optional(stepCost),
   }),

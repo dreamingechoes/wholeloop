@@ -116,7 +116,7 @@ function requireNewClients({ root, store, io, options, usage }: Clients, grant: 
     neededChoices(steps, choices, { escalate: escalationOn(root, store) }),
     angles({ root, store, io, options }),
   )
-  requireClients(needed, io.env, usage)
+  requireClients(needed, io.env, usage, root)
 }
 
 /**
@@ -135,6 +135,7 @@ export function requireChosenClients({ root, store, io, options, usage }: Client
     needed.filter(({ choice }) => choice.clientFrom !== from),
     io.env,
     usage,
+    root,
   )
 }
 

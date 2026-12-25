@@ -4,7 +4,7 @@
 import { lstatSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { ADAPTERS } from '../../adapters/index.js'
+import { sessionEntries } from '../agent/records.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import { detectSession } from '../cli/session.js'
 import type { startGuide } from '../contracts/guides.js'
@@ -38,7 +38,7 @@ export function sessionReader(root: string, env: NodeJS.ProcessEnv): Reader {
   const session = detectSession(env)
   if (!session) return {}
   const context = { home: env.HOME || homedir(), env, root, cwd: root }
-  const model = (ADAPTERS[session.client]?.readSession?.(session.id, context) ?? [])
+  const model = (sessionEntries(session.client, session.id, context) ?? [])
     .filter((entry) => entry.role === 'agent' && !entry.subagent && entry.model)
     .at(-1)?.model
   return { client: session.client, ...(model ? { model } : {}) }

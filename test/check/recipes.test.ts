@@ -79,6 +79,7 @@ it('keeps repository choices, fills the user layer separately and reads explicit
       'tasks.comment',
       'tasks.move',
       'run.project',
+      'run.agent',
       'notify.person',
       'board.publish',
       'errors.read',
@@ -133,6 +134,7 @@ it('proposes from native MCP settings, a PATH executable and four manifest forma
     ]),
   )
   expect(proposals.map(({ command }: { command: string }) => command)).toEqual([
+    'wl config apply agent-docker --value image="<an image of yours with the client, Git and Node.js>" --value hosts="<other addresses that a turn needs, such as host.docker.internal:11434, or none>"',
     'wl config apply container-docker',
     'wl config apply flipper-exposure',
     'wl config apply github-column --value owner="<the account that has the project>" --value project="<the number of the project>" --value column="<the name of the column>"',

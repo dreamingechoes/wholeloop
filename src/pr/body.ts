@@ -245,6 +245,17 @@ function decidedLine(decisions: NonNullable<RunState['policyDecisions']>): strin
   return alone.length ? [`Decided by a policy, and not by a person: ${alone.join(', ')}.`] : []
 }
 
+/** Where the turns ran, when a person chose an environment for them (#609). */
+function placeLines(run: RunState): string[] {
+  const turns = (run.headless?.turns ?? []).filter(({ client }) => client)
+  const places = [...new Set(turns.map(({ environment }) => environment ?? 'local'))]
+  if (places.every((place) => place === 'local')) return []
+  return [
+    `Turns ran in: ${places.join(', ')}. The commit hooks of the repository did not run, because their code can be part of the change.`,
+    '',
+  ]
+}
+
 export function pullRequestBody({
   spec,
   specText,
@@ -308,6 +319,7 @@ export function pullRequestBody({
           '',
         ]
       : []),
+    ...placeLines(run),
     '| Check | Result |',
     '| --- | --- |',
     ...checks.map((check) => `| ${check.name} | ${check.passed ? 'passed' : 'failed'} |`),

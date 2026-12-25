@@ -79,6 +79,8 @@ export const intakePause = object({
   /** When it looks again without anybody. */
   until: optional(string),
   client: optional(string),
+  /** The environment of the turns that did not start (#609). */
+  environment: optional(string),
   /** Not written any more, since the notices keep it (#550). A state that has it is still valid. */
   told: optional(oneOf('sent', 'failed', 'nobody')),
 })

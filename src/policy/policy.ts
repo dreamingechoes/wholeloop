@@ -118,9 +118,11 @@ export function projectCosts(
     .map((run) => {
       const log = events.get(run.id) ?? []
       const report = costReport(run, context, steps)
+      // A refusal belongs to a turn that is measured on its own, so it leaves no other cost to find.
+      const attended = log.some(({ session, type }) => session && type !== 'headless.refused')
       const stepsMeasured = report.steps.every(({ tokens, sessions }) => tokens || !sessions.length)
       const measuredOutput =
-        stepsMeasured && (report.total.tokens || !log.some(({ session }) => session))
+        stepsMeasured && (report.total.tokens || !attended)
           ? (report.total.tokens?.output ?? 0)
           : null
       const turns = run.headless?.turns ?? []
@@ -128,9 +130,7 @@ export function projectCosts(
       const output = turns.some(({ tokens }) => tokens === null)
         ? null
         : // The step's session is known to hold no usage, and the turn already counts all it had.
-          measuredOutput === null &&
-            log.some(({ session }) => session) &&
-            !turns.some(({ allowance }) => allowance)
+          measuredOutput === null && attended && !turns.some(({ allowance }) => allowance)
           ? null
           : Math.max(measuredOutput ?? 0, turnOutput)
       const turnSeconds = turns.reduce((sum, { seconds }) => sum + seconds, 0)

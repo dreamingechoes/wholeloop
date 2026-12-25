@@ -237,7 +237,7 @@ export async function runReview(args: string[], io: Io): Promise<number> {
     ...(names ? { names: [...new Set(names)] } : {}),
   })
   requireAngles(plan)
-  if (plan.angles.length) requireClients(angleNeeds(plan), io.env, RUN)
+  if (plan.angles.length) requireClients(angleNeeds(plan), io.env, RUN, root)
   const release = takeRepositoryTask(store, root, `review of ${change.target}`)
   if (!release)
     throw new CliError(
@@ -316,7 +316,7 @@ export function showReview(args: string[], io: Io): number {
       ...(record.angles ?? []).flatMap(({ angle, turns }) =>
         turns.map(
           (turn) =>
-            `${angle}${turn.refutes ? ', second look' : ''}: ${turn.client}${turn.model ? ` ${turn.model}` : ''}, ${duration(turn.seconds)}, ${turn.tokens === null ? 'unknown' : count(turn.tokens)} output tokens${turn.problem ? `. ${turn.problem}` : ''}`,
+            `${angle}${turn.refutes ? ', second look' : ''}: ${turn.client}${turn.model ? ` ${turn.model}` : ''}${turn.environment ? ` in ${turn.environment}` : ''}, ${duration(turn.seconds)}, ${turn.tokens === null ? 'unknown' : count(turn.tokens)} output tokens${turn.problem ? `. ${turn.problem}` : ''}`,
         ),
       ),
     ].join('\n'),

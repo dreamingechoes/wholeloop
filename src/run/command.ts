@@ -1,5 +1,8 @@
 // The controller advances from recorded state. Native summaries never stand in for a step.
 
+import { AgentEnvironmentError, agentEnvironment } from '../agent/environment.js'
+import { quietGit } from '../agent/quiet.js'
+import { endLeftovers } from '../agent/turn.js'
 import { buildCommand } from '../build/command.js'
 import { loadRun, type RunContext, requireActiveRun, requireOwnPlan } from '../build/context.js'
 import { workingTree } from '../build/tree.js'
@@ -82,7 +85,12 @@ import { buildLevel, escalationOn, movedInThisBuild, movedLine, moveUp } from '.
 import { type HeadlessStep, isOwnTerminal, ownTerminal, type RunStep } from './guard.js'
 import { answerInUse, openAttempt } from './interruption.js'
 import { limitDetails, limitProblem, resumesAt, type SharedPolicy, withShare } from './limit.js'
-import { baseProblem, type ProjectProblem, untilSolved } from './project-problem.js'
+import {
+  baseProblem,
+  environmentProblem,
+  type ProjectProblem,
+  untilSolved,
+} from './project-problem.js'
 import { publish } from './publish.js'
 import { hostWait, pullRequestStop, waitingStop } from './pull-request.js'
 import { settleRun } from './recovery.js'
@@ -491,15 +499,24 @@ function holdRun(store: string, root: string, run: string): () => void {
 export async function drive(slug: string, io: Io, given: Options): Promise<HeadlessReport> {
   if (given.reply !== undefined) ownTerminal(io.env)
   const { root, store, run } = loadRun(io, slug, USAGE)
-  if (openAttempt(readRun(store, run.id)) < 0) return control(slug, io, given)
+  if (openAttempt(readRun(store, run.id)) < 0) {
+    const restore = quietGit(root, io.env)
+    try {
+      return await control(slug, io, given)
+    } finally {
+      restore()
+    }
+  }
   const grant = activePolicy(store, root)
   // The record of a dead controller reads like that of a live one. Only the lock tells them apart,
   // so it is held from before the recovery until the run stops.
   const unlock = holdRun(store, root, run.id)
+  const restore = quietGit(root, io.env)
   try {
     const parked = await settleRun(slug, io, policyForRun(grant, run))
     return await control(slug, io, given, { unlock, parked })
   } finally {
+    restore()
     unlock()
   }
 }
@@ -659,6 +676,7 @@ async function control(
     [...needed, ...(reviewsSpec ? angleNeeds(reviewsSpec, 'plan') : [])],
     io.env,
     USAGE,
+    root,
   )
   const unlock = recovered?.unlock ?? holdRun(store, root, run.id)
   const record = (event: Parameters<typeof appendEvent>[3]) =>
@@ -680,6 +698,16 @@ async function control(
       admit()
     }
     if (inspectionError) return finish(hostStop(inspectionError))
+    try {
+      // What a turn left when it could not be removed goes before anything else, also when no turn follows.
+      await endLeftovers(root, store, run.id, io.env)
+    } catch (error) {
+      if (!(error instanceof AgentEnvironmentError)) throw error
+      return finish({
+        ...stop('client', error.message, error.next ?? `continue with wl run ${slug}.`),
+        project: environmentProblem(agentEnvironment(root, io.env)),
+      })
+    }
     // A session that met a refusal remembers it and tries the same read another way, so a
     // resumed run starts a new session once the person has dealt with the cause.
     let session =
@@ -1371,6 +1399,7 @@ export const runCommand: Command = {
         ),
         io.env,
         USAGE,
+        root,
       )
     let slug = named ?? ideaSlug(idea ?? '')
     if (idea) {

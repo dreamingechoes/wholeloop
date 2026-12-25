@@ -97,6 +97,8 @@ export const angleTurn = object({
   seconds: number,
   tokens: nullable(number),
   session: optional(clientSession),
+  /** Where its client ran, when it was not on this machine (#609). */
+  environment: optional(string),
   /** Why the turn left nothing that counts. */
   problem: optional(string),
   /** Set when that was not about this review, such as the limit of an account. */

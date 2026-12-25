@@ -1,9 +1,11 @@
 // wl discover verify: another model reads the sources of a finished brief (#456). It gets the claims
 // and never the conversation that made them, because that one has already accepted them. It can only
 // read and record a result, and what it says is advice.
+
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { ADAPTERS } from '../../adapters/index.js'
+import { sessionEntries } from '../agent/records.js'
 import { treeSnapshot } from '../build/tree.js'
 import { requireCheckout } from '../check/command.js'
 import { CliError, EXIT } from '../cli/errors.js'
@@ -141,9 +143,9 @@ function sameModel(
   return [...ids].some((id) =>
     [
       ...named(
-        adapter
-          .readSession?.(id, context)
-          ?.filter(({ at }) => Date.parse(at) >= from && Date.parse(at) <= to),
+        sessionEntries(adapter.id, id, context)?.filter(
+          ({ at }) => Date.parse(at) >= from && Date.parse(at) <= to,
+        ),
       ),
     ].some((model) => models.has(model)),
   )

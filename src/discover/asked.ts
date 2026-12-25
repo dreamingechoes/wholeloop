@@ -1,6 +1,8 @@
 // Whether each place was asked, from the records of the client and not from the word of the agent
 // (#511). Where no record can be read, nobody can tell, and the brief says so.
+
 import { ADAPTERS } from '../../adapters/index.js'
+import { sessionEntries } from '../agent/records.js'
 import { detectSession } from '../cli/session.js'
 import { STEP } from '../cost/kinds.js'
 import type { ClientAdapter } from '../install/adapter.js'
@@ -76,11 +78,9 @@ export function readRecords(
     return {
       used: adapter?.toolsUsed?.(id, since, context) ?? null,
       heard:
-        adapter
-          ?.readSession?.(id, context)
-          ?.filter(
-            ({ at, role, answer }) => Date.parse(at) > since && (role === 'person' || answer),
-          ).length ?? null,
+        sessionEntries(client, id, context)?.filter(
+          ({ at, role, answer }) => Date.parse(at) > since && (role === 'person' || answer),
+        ).length ?? null,
     }
   })
   const readable = records.length > 0 && records.every(({ used }) => used)

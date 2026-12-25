@@ -5148,6 +5148,9 @@
             "type": "string"
           }
         },
+        "environment": {
+          "type": "string"
+        },
         "feedback": {
           "type": "array",
           "items": {
@@ -6291,6 +6294,9 @@
                 "client": {
                   "type": "string"
                 },
+                "environment": {
+                  "type": "string"
+                },
                 "until": {
                   "type": "string"
                 }
@@ -6567,6 +6573,9 @@
               "type": "string"
             },
             "client": {
+              "type": "string"
+            },
+            "environment": {
               "type": "string"
             },
             "told": {
@@ -7391,6 +7400,9 @@
                   "type": "null"
                 }
               ]
+            },
+            "environment": {
+              "type": "string"
             }
           },
           "required": ["step", "at", "seconds", "tokens", "recorded"],
@@ -7680,6 +7692,9 @@
                   "enum": ["base", "sign-in", "limit", "service"]
                 },
                 "client": {
+                  "type": "string"
+                },
+                "environment": {
                   "type": "string"
                 },
                 "until": {

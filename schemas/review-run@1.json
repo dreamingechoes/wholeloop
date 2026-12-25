@@ -324,6 +324,9 @@
                       "required": ["client", "id"],
                       "additionalProperties": false
                     },
+                    "environment": {
+                      "type": "string"
+                    },
                     "problem": {
                       "type": "string"
                     },
@@ -334,6 +337,9 @@
                           "enum": ["base", "sign-in", "limit", "service"]
                         },
                         "client": {
+                          "type": "string"
+                        },
+                        "environment": {
                           "type": "string"
                         },
                         "until": {

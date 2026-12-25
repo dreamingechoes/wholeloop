@@ -87,6 +87,7 @@ import {
   uncommittedPaths,
   validBranchName,
 } from '../shared/git.js'
+import { ISOLATED } from '../shared/isolated.js'
 import { signalBuildLines, unreproducedText } from '../signals/proof.js'
 import type { NewEvent } from '../state/events.js'
 import { checkedTree, type RunState } from '../state/project.js'
@@ -1107,6 +1108,7 @@ function recordCommit(
     tree: treeOf(root, sha),
     ...(why ? { why } : {}),
     ...(hooks.length ? { hooks } : {}),
+    ...(io.env[ISOLATED] ? { environment: io.env[ISOLATED] } : {}),
     ...(run.hostFeedback?.comments.length
       ? { feedback: run.hostFeedback.comments.map(({ id }) => id) }
       : {}),

@@ -1,10 +1,11 @@
 // A project command can run in a chosen environment while the loop's own subprocesses stay local.
 
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { existsSync, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type Config, readConfig } from '../check/config.js'
 import { CliError, EXIT } from '../cli/errors.js'
+import { repositoryRoots } from '../shared/git.js'
 import { untilCleaned } from '../shared/interrupt.js'
 import { type CommandOptions, runCommand } from '../shared/process.js'
 import { checkVariables } from '../shared/variables.js'
@@ -20,24 +21,46 @@ export interface ProjectRunner {
 }
 
 // A malformed declaration for an unrelated integration must not change local check execution.
-function projectBinding(config: Config | null) {
+function commandBinding(config: Config | null, point: string) {
   const bindings = config?.bindings
   if (
     !bindings ||
     typeof bindings !== 'object' ||
     Array.isArray(bindings) ||
-    !Object.hasOwn(bindings, 'run.project')
+    !Object.hasOwn(bindings, point)
   )
     return undefined
   return bindingsIn({
-    bindings: { 'run.project': (bindings as Record<string, unknown>)['run.project'] },
+    bindings: { [point]: (bindings as Record<string, unknown>)[point] },
   })[0]
 }
 
-export function projectRunner(root: string, env: NodeJS.ProcessEnv): ProjectRunner {
+/**
+ * A turn of an environment writes the settings of its own checkout, so it could choose this machine for
+ * its checks. What counts then is what the main checkout says (#609).
+ */
+function trusted(folder: string, own: Config | null): string {
+  // Only a linked checkout has a file here, and it is the only one that such a turn works in.
+  if (!lstatSync(join(folder, '.git'), { throwIfNoEntry: false })?.isFile()) return folder
+  const main = repositoryRoots(folder)?.main ?? folder
+  const agent = commandBinding(own, 'run.agent') ?? commandBinding(readConfig(main), 'run.agent')
+  return agent?.channel === 'command' ? main : folder
+}
+
+export const projectRunner = (root: string, env: NodeJS.ProcessEnv): ProjectRunner =>
+  boundCommand('run.project', root, env)
+
+/** The command of a point that says where something runs, or this machine without one. */
+export function boundCommand(
+  point: 'run.project' | 'run.agent',
+  folder: string,
+  env: NodeJS.ProcessEnv,
+): ProjectRunner {
   try {
-    const user = projectBinding(readUserConfig(storeRoot(env)))
-    const repo = user ? undefined : projectBinding(readConfig(root))
+    const own = readUserConfig(storeRoot(env))
+    const user = commandBinding(own, point)
+    const root = trusted(folder, own)
+    const repo = user ? undefined : commandBinding(readConfig(root), point)
     const binding = user ?? repo
     const scope = user ? 'user' : repo ? 'repository' : 'default'
     return binding?.channel === 'command'
@@ -52,7 +75,7 @@ export function projectRunner(root: string, env: NodeJS.ProcessEnv): ProjectRunn
     throw new CliError(
       String(error instanceof Error ? error.message : error),
       EXIT.refused,
-      'ask the person to fix the run.project binding.',
+      `ask the person to fix the ${point} binding.`,
     )
   }
 }

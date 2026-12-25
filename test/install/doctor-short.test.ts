@@ -108,6 +108,16 @@ it.each<[string, string, (machine: Machine) => unknown, NodeJS.ProcessEnv?, obje
     { '.wholeloop/config.json': '{"bindings":{"run.project":{"channel":"radio"}}}' },
   ],
   [
+    'the turns have an environment and the checks have none',
+    'run.agent',
+    () => {},
+    {},
+    {
+      '.wholeloop/config.json':
+        '{"bindings":{"run.agent":{"channel":"command","source":"fixture-box"}}}',
+    },
+  ],
+  [
     'a template cannot be used',
     'spec template',
     () => {},

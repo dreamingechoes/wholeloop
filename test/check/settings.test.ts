@@ -213,6 +213,7 @@ describe('wl config set and show', () => {
         '  tasks.comment: unbound',
         '  tasks.move: unbound',
         '  run.project: unbound',
+        '  run.agent: unbound',
         '  notify.person: unbound',
         '  board.publish: unbound',
         '  errors.read: unbound',

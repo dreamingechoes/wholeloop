@@ -2,7 +2,7 @@
 // it writes, path overrides, and JSONC rule detection (the generic fixtures cover v2 paths).
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
@@ -87,6 +87,28 @@ setTimeout(() => db.exec('COMMIT'), 150)`,
   await once(writer.stdout, 'data')
   expect(opencode.readSession?.('ses_1', context(h))).toMatchObject([{ usage: { output: 4 } }])
   await ended
+})
+
+it('reads a database that is still open elsewhere, and leaves nothing beside it', () => {
+  const h = home()
+  const folder = join(h.home, '.local', 'share', 'opencode')
+  mkdirSync(folder, { recursive: true })
+  const db = new DatabaseSync(join(folder, 'opencode.db'))
+  try {
+    db.exec(`PRAGMA journal_mode = WAL;
+PRAGMA wal_autocheckpoint = 0;
+CREATE TABLE session_v2 (id TEXT PRIMARY KEY, parent_id TEXT, directory TEXT);
+CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT, type TEXT, seq INTEGER, time_created INTEGER, data TEXT);
+INSERT INTO session_v2 VALUES ('ses_1', NULL, '/work');
+INSERT INTO session_message VALUES ('m1', 'ses_1', 'assistant', 0, ${at(3)}, '{"tokens":{"input":5,"output":4}}');`)
+    // Its locks are not seen from here, so these are the files that a container has now.
+    rmSync(join(folder, 'opencode.db-shm'))
+    const read = opencode.readSession?.('ses_1', { ...context(h), elsewhere: true })
+    expect(read).toMatchObject([{ usage: { output: 4 } }])
+    expect(readdirSync(folder).sort()).toEqual(['opencode.db', 'opencode.db-wal'])
+  } finally {
+    db.close()
+  }
 })
 
 describe('opencode paths', () => {

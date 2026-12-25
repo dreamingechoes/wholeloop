@@ -1,7 +1,9 @@
 // Read the choice of client and model from the settings, and refuse to start work that a later step
 // could not finish because its client is missing.
+
 import { ADAPTERS, DEFAULT_ADAPTER } from '../../adapters/index.js'
 import { clientModules } from '../../adapters/registry.js'
+import { agentEnvironment, requireProjectEnvironment } from '../agent/environment.js'
 import {
   type Config,
   readConfig,
@@ -434,10 +436,16 @@ export function requireClients(
   needed: readonly { name: string; setting: string; choice: Choice }[],
   env: NodeJS.ProcessEnv,
   usage: string,
+  /** The repository, when these turns run where its run.agent says. */
+  root?: string,
 ) {
+  const environment = root === undefined ? null : agentEnvironment(root, env)
+  if (environment && root) requireProjectEnvironment(environment, root, env)
   for (const { name, setting, choice } of needed) {
     if (!choice.client) continue
     clientAdapter(choice.client, usage)
+    // The client is in the environment, and the first turn says it if it is not.
+    if (environment) continue
     if (!findOnPath(choice.client, env))
       throw new CliError(
         `The ${name} needs ${choice.client}, which is not on your PATH.`,

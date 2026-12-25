@@ -1,6 +1,7 @@
 // Keep both generations of the client's SQLite records behind the same read-only interface.
-import { existsSync } from 'node:fs'
-import { relative, sep } from 'node:path'
+import { copyFileSync, existsSync, lstatSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, relative, sep } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type { SessionEntry, TokenUsage, ToolCall } from '../../src/install/adapter.js'
 import { toolResult } from '../tool-result.js'
@@ -344,6 +345,23 @@ export function canReadStore(dbPath: string): boolean {
     return tables.has('session_v2') || tables.has('session')
   } finally {
     db.close()
+  }
+}
+
+/**
+ * A container can still have its database open, and its locks are not seen from this system. What was
+ * not yet written into the file is in the one beside it, so both are copied and read here.
+ */
+export function readElsewhere(dbPath: string, id: string): SessionEntry[] | null {
+  const folder = mkdtempSync(join(tmpdir(), 'wl-records-'))
+  try {
+    const copy = join(folder, 'copy.db')
+    for (const end of ['', '-wal'])
+      if (lstatSync(dbPath + end, { throwIfNoEntry: false })?.isFile())
+        copyFileSync(dbPath + end, copy + end)
+    return readSession(copy, id)
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
   }
 }
 

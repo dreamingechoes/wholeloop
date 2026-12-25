@@ -28,7 +28,7 @@ export const CHECK_VARIABLES = 'WHOLELOOP_CHECK_VARIABLES'
 /** A name, or the start of several with a star. */
 export const VARIABLE = /^[A-Za-z_][A-Za-z0-9_]*\*?$/
 
-const matches = (patterns: readonly string[]) => {
+export const matches = (patterns: readonly string[]) => {
   const exact = new Set(patterns.filter((pattern) => !pattern.includes('*')))
   const loose = patterns
     .filter((pattern) => pattern.includes('*'))

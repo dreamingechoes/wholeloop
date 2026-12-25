@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import { clientModules } from '../../adapters/registry.js'
+import { agentEnvironment, requireProjectEnvironment, secretProblem } from '../agent/environment.js'
 import {
   appSettings,
   CONFIG_PATH,
@@ -530,6 +531,34 @@ export const doctorCommand: Command = {
           ok: false,
           detail: error instanceof Error ? error.message : String(error),
           next: 'choose how commands run with wl config bind run.project',
+        })
+      }
+    }
+    if (checkout) {
+      try {
+        const environment = agentEnvironment(checkout, io.env)
+        if (environment) {
+          requireProjectEnvironment(environment, checkout, io.env)
+          const secret = secretProblem(environment, checkout)
+          if (secret) throw secret
+        }
+        findings.push({
+          name: 'run.agent',
+          ok: true,
+          detail: environment
+            ? `${environment.location}: the turns without a person run there`
+            : 'local (default): the turns without a person run on this machine, with their permissions',
+          ...(environment ? {} : { absent: true }),
+        })
+      } catch (error) {
+        findings.push({
+          name: 'run.agent',
+          ok: false,
+          detail: error instanceof Error ? error.message : String(error),
+          next:
+            error instanceof CliError
+              ? error.next.replace(/^ask the person to (.*)\.$/, '$1')
+              : 'choose where the turns run with wl config bind run.agent',
         })
       }
     }

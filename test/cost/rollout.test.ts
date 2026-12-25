@@ -366,3 +366,20 @@ it('keeps the total, the allowance of a policy and the report by difficulty', as
     inSessions: 1,
   })
 })
+
+it('knows what a turn spent when all that it left is a refusal', () => {
+  const [root, store] = [tempRepo(), tempDir()]
+  const env = { HOME: tempDir(), WHOLELOOP_HOME: store }
+  appendEvent(store, 'one', root, { type: 'plan.started', slug: 'one' })
+  appendEvent(store, 'one', root, example('headless.started') as NewEvent)
+  setEventSession({ client: 'codex', id: 'elsewhere' })
+  try {
+    appendEvent(store, 'one', root, example('headless.refused') as NewEvent)
+  } finally {
+    setEventSession(null)
+  }
+  const { turn } = example('headless.turn')
+  const own = { step: 'plan', at: at(1), seconds: 2, tokens: 9, inputTokens: 1, recorded: [] }
+  appendEvent(store, 'one', root, { type: 'headless.turn', turn: { ...turn, ...own } } as NewEvent)
+  expect(projectCosts(root, store, env)).toMatchObject([{ output: 9 }])
+})

@@ -1,6 +1,7 @@
 // Reads the records for the forecast of a step that starts, and keeps it with the run (#512).
+
 import { homedir } from 'node:os'
-import { ADAPTERS } from '../../adapters/index.js'
+import { sessionEntries } from '../agent/records.js'
 import { detectSession } from '../cli/session.js'
 import type { RunEvent } from '../state/events.js'
 import type { RunState } from '../state/project.js'
@@ -13,8 +14,7 @@ function sessionModel(env: NodeJS.ProcessEnv, root: string) {
   const session = detectSession(env)
   if (!session) return { reason: 'wl does not run inside a client here' }
   const context = { home: env.HOME || homedir(), env, root }
-  const model = ADAPTERS[session.client]
-    ?.readSession?.(session.id, context)
+  const model = sessionEntries(session.client, session.id, context)
     ?.filter((entry) => entry.model && !entry.subagent)
     .at(-1)?.model
   return model

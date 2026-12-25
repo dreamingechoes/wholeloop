@@ -38,6 +38,7 @@ async function connections(url: string, password: string, until: number) {
 }
 
 export const headless: HeadlessClient = {
+  hosts: ['opencode.ai'],
   signIn: {
     args: ['auth', 'list', '--format', 'json'],
     // An empty list says nothing: a model of this machine needs no account.

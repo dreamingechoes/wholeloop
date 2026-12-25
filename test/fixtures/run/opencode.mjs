@@ -189,8 +189,14 @@ if (claude) {
     )
   console.log(JSON.stringify({ type: 'system', session_id: session }))
 } else record()
+function database() {
+  if (env.OPENCODE_DB) return env.OPENCODE_DB
+  const folder = join(env.HOME, '.local', 'share', 'opencode')
+  mkdirSync(folder, { recursive: true })
+  return join(folder, 'opencode.db')
+}
 function record() {
-  const db = new DatabaseSync(env.OPENCODE_DB)
+  const db = new DatabaseSync(database())
   db.exec(`
 PRAGMA busy_timeout = 3000;
 CREATE TABLE IF NOT EXISTS session_v2 (id TEXT PRIMARY KEY, parent_id TEXT, directory TEXT);
@@ -371,7 +377,7 @@ function used(tools) {
     time: { created: Date.now() },
     state: { status: failed ? 'error' : 'completed' },
   }))
-  const db = new DatabaseSync(env.OPENCODE_DB)
+  const db = new DatabaseSync(database())
   db.exec('PRAGMA busy_timeout = 3000')
   db.prepare('INSERT INTO session_message VALUES (?, ?, ?, ?, ?, ?)').run(
     ...[`${session}-tools`, session, 'assistant', 99, Date.now(), JSON.stringify({ content })],
@@ -548,7 +554,9 @@ const hang = async (at) => {
 }
 // The turn's own record already names its work. Asking wl status would start one more process in
 // every turn, only for the fixture.
-const records = join(env.WHOLELOOP_HOME, 'runs', env.WHOLELOOP_HEADLESS, 'events.jsonl')
+// An environment has no records. There a test says where they are, because this client is scripted.
+const store = env.WHOLELOOP_HOME ?? env.WHOLELOOP_TEST_STORE
+const records = join(store, 'runs', env.WHOLELOOP_HEADLESS, 'events.jsonl')
 // The controller can be in the middle of a line, which the readers of wl skip too.
 const recorded = readFileSync(records, 'utf8')
 const run = Object.assign(

@@ -45,6 +45,10 @@ function resetIn(text: string, now = new Date()) {
 }
 
 export const headless: HeadlessClient = {
+  hosts: ['api.openai.com'],
+  // Its sandbox needs a namespace of its own, which a container does not give.
+  insideSandbox: (args) =>
+    args.map((arg, index) => (args[index - 1] === '--sandbox' ? 'danger-full-access' : arg)),
   signIn: {
     args: ['login', 'status'],
     read: (output) =>

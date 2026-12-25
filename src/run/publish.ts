@@ -1,12 +1,14 @@
 // The pull request step needs no model: wl already knows the command. It still runs as a process of
 // its own, with a turn's restrictions, so the guard, the limits and a crash treat it like any other
 // step, and a slow push never holds up the other runs of a factory.
+import { agentEnvironment } from '../agent/environment.js'
 import type { RunContext } from '../build/context.js'
 import type { Io } from '../cli/io.js'
 import type { headlessTurn } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import type { Policy } from '../policy/policy.js'
 import { runTurn } from '../shared/headless.js'
+import { forIsolatedTurn } from '../shared/isolated.js'
 import { processStart } from '../shared/processes.js'
 import type { NewEvent } from '../state/events.js'
 import { appendEvent, readRun } from '../state/store.js'
@@ -27,11 +29,15 @@ export async function publish(
     step: 'pull request',
     reserved: { tokens: 0, seconds },
   })
+  const env = withoutSessions(io.env)
+  const environment = agentEnvironment(root, env)
+  // The push would run the hooks of a checkout that was written somewhere else.
+  const own = environment ? forIsolatedTurn(env, environment.location) : env
   const result = await runTurn(
     'wl',
     ['pr', run.slug, '--no-wait', ...(ready ? ['--ready', '--by', 'policy'] : [])],
     work,
-    { ...withoutSessions(io.env), ...stepLimits(run.id, 'pull request', policy) },
+    { ...own, ...stepLimits(run.id, 'pull request', policy) },
     Math.max(1, seconds * 1000),
     undefined,
     (pid) => {
