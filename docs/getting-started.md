@@ -81,7 +81,8 @@ wl setup --try                                 # proves that a build can work he
 
 The page says what is ready, proposes a few choices with a reason, and names what is in the way
 of a first change with the command that solves it. The code names what you read: if something changed
-since then, nothing is applied. `--preview` says what the answers would write.
+since then, nothing is applied. `--preview` says what the answers would write. In the session of a
+client, `wl` applies them only after you have answered to that.
 
 Applying installs the skills in your client, saves your choices as personal settings and names every
 file that it writes outside the repository. It never replaces a value that is already set, and
