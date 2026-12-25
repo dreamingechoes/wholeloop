@@ -203,7 +203,10 @@ it('says nothing about a spec until every angle answered', async () => {
 it('corrects the spec in a run and asks the person to approve what passed', async () => {
   const f = await gated()
   await grant(f, 'planned', '--hours', '1')
-  const { result, err } = await f.invoke(idea, { ...finds(FOUND, YES, NO), WL_TEST_HASTY: '1' })
+  const { result, err } = await f.invoke(idea, {
+    ...finds(FOUND, YES, NO),
+    WHOLELOOP_TEST_HASTY: '1',
+  })
   expect(result.stop, err).toMatchObject({ reason: 'person', step: 'plan' })
   expect(result.stop.message).toBe('The checked spec needs the person’s approval.')
   expect(result.planReviews.reviews).toMatchObject([

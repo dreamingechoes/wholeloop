@@ -61,7 +61,7 @@ const repoSeeds = new Map<string, string>()
 export function tempRepo(files: Record<string, string> = { 'README.md': '# fixture\n' }): string {
   const dir = tempDir('wl-repo-')
   const key = JSON.stringify(Object.entries(files).sort(([a], [b]) => a.localeCompare(b)))
-  const shared = process.env.WL_TEST_REPO_SEEDS
+  const shared = process.env.WHOLELOOP_TEST_REPO_SEEDS
   const seed = shared
     ? join(shared, createHash('sha256').update(key).digest('hex'))
     : repoSeeds.get(key)

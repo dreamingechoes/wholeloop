@@ -1,5 +1,6 @@
 // What the factory may start for the granted goals in one pass, and what it tells the person when a goal
 // is over (#606). The number is read here, so an attempt starts only while the goal still needs one.
+
 import { existsSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { CliError, EXIT } from '../cli/errors.js'
@@ -8,6 +9,7 @@ import { startPlan } from '../plan/command.js'
 import { taskSlug } from '../plan/naming.js'
 import { specPath } from '../plan/workspace.js'
 import type { Policy } from '../policy/policy.js'
+import { underGrant } from '../policy/variables.js'
 import { oneLine } from '../shared/text.js'
 import { findGoal } from '../state/goals.js'
 import { findRun, listRuns } from '../state/runs.js'
@@ -32,12 +34,14 @@ const attemptNumber = ({ root, store }: Place, goal: string) =>
 
 export async function goalWork(
   place: Place,
-  { goals = [] }: Pick<Policy, 'goals'>,
-  io: Io,
+  { goals = [], variables }: Pick<Policy, 'goals' | 'variables'>,
+  own: Io,
   now: number,
   notes: string[],
 ): Promise<{ free: GoalWork[]; stops: GoalStop[] }> {
   const { root, store } = place
+  // The command of a goal runs the code that the attempts changed.
+  const io = underGrant(own, { variables })
   const free: GoalWork[] = []
   const stops: GoalStop[] = []
   const stop = (goal: string, key: string, text: string) => {

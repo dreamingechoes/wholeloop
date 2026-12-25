@@ -7,7 +7,7 @@ import { CODE, NEXT, NO, readers, started, YES } from './held-rounds-fixture.js'
 it('finds what a correction broke for an angle that waited, also after an interruption', async () => {
   const { f, slug } = await started()
   const env = {
-    WL_TEST_HELD: CODE,
+    WHOLELOOP_TEST_HELD: CODE,
     ...told({
       correctness: { rounds: [[FOUND], []] },
       'correctness/refute': { verdictRounds: [YES, NO] },

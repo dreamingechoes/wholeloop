@@ -1,7 +1,9 @@
 // Whether the clients that the factory needs have an account to work with, as each one says it. No
 // turn starts, and only the answer is kept: what a client prints can name the person's account.
+
 import type { SignIn } from '../install/adapter.js'
 import { clientAdapter } from '../run/clients.js'
+import { turnVariables } from '../run/guard.js'
 import { findOnPath } from '../shared/path-command.js'
 import { runCommand } from '../shared/process.js'
 import { shellWord } from '../shared/shell.js'
@@ -19,11 +21,13 @@ export async function signInOf(
   env: NodeJS.ProcessEnv,
 ): Promise<ClientSignIn> {
   if (!findOnPath(client, env)) return { client, state: 'not found' }
-  const { signIn } = clientAdapter(client, 'wl factory service check').headless
+  const adapter = clientAdapter(client, 'wl factory service check')
+  const { signIn } = adapter.headless
   if (!signIn) return { client, state: 'unknown' }
   const { output, timedOut } = await runCommand([client, ...signIn.args].map(shellWord).join(' '), {
     cwd,
-    env,
+    // What its turns receive, so an account that they would not have does not count.
+    env: turnVariables(env, adapter),
     timeoutMs: LIMIT_MS,
   })
   return { client, state: timedOut ? 'unknown' : signIn.read(output) }

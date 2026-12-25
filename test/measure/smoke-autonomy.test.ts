@@ -13,7 +13,7 @@ it('drives the standalone policy scenario through the shared native turns', asyn
   writeExecutable(join(bin, 'opencode'), readFileSync('test/fixtures/run/opencode.mjs', 'utf8'))
   const fixture = prepareFixture(process.cwd(), tempDir(), 'opencode')
   fixture.env.PATH = `${bin}${delimiter}${fixture.env.PATH}`
-  fixture.env.WL_TEST_RUN_LOG = join(bin, 'turns')
+  fixture.env.WHOLELOOP_TEST_RUN_LOG = join(bin, 'turns')
   const steps: Step[] = []
   await standaloneRun(fixture, 'opencode', 'fixture/local', steps)
   expect(

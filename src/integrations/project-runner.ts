@@ -1,4 +1,5 @@
 // A project command can run in a chosen environment while the loop's own subprocesses stay local.
+
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -6,6 +7,7 @@ import { type Config, readConfig } from '../check/config.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import { untilCleaned } from '../shared/interrupt.js'
 import { type CommandOptions, runCommand } from '../shared/process.js'
+import { checkVariables } from '../shared/variables.js'
 import { storeRoot } from '../state/location.js'
 import { readUserConfig } from '../state/store.js'
 import { bindingsIn } from './bindings.js'
@@ -61,11 +63,13 @@ export class ProjectEnvironmentError extends CliError {}
 
 export async function runProjectCommand(
   command: string,
-  options: CommandOptions,
+  given: CommandOptions,
   runner: ProjectRunner,
   /** Only the setup has to download something, so a wrapper can give a network to it alone (#508). */
   purpose: 'setup' | 'command' = 'command',
 ) {
+  // Here, because everything that runs the code of a change passes through it.
+  const options = given.env ? { ...given, env: checkVariables(given.env) } : given
   const { source } = runner
   if (!source) return runCommand(command, options)
   return untilCleaned(async () => {

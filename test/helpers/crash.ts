@@ -48,20 +48,20 @@ export function controller(args: string[], cwd: string, env: NodeJS.ProcessEnv) 
 
 /** wl itself runs the pull request step, so its command is what waits there and not the client. */
 export function hangPublishing(env: NodeJS.ProcessEnv) {
-  const bin = dirname(env.WL_TEST_RUN_LOG ?? '')
+  const bin = dirname(env.WHOLELOOP_TEST_RUN_LOG ?? '')
   const real = (env.PATH ?? '')
     .split(delimiter)
     .map((folder) => join(folder, 'wl'))
     .find((path) => existsSync(path))
-  env.WL_TEST_RUN_WL = real
+  env.WHOLELOOP_TEST_RUN_WL = real
   writeExecutable(
     join(bin, 'wl'),
     `#!/bin/sh
-if [ "$1" = pr ] && [ "$WL_TEST_RUN_HANG" = "pull request" ] && ! grep -q '"hung"' "$WL_TEST_RUN_LOG"; then
-  printf '{"hung":%s}\\n' "$$" >> "$WL_TEST_RUN_LOG"
+if [ "$1" = pr ] && [ "$WHOLELOOP_TEST_RUN_HANG" = "pull request" ] && ! grep -q '"hung"' "$WHOLELOOP_TEST_RUN_LOG"; then
+  printf '{"hung":%s}\\n' "$$" >> "$WHOLELOOP_TEST_RUN_LOG"
   exec sleep 60
 fi
-exec "$WL_TEST_RUN_WL" "$@"
+exec "$WHOLELOOP_TEST_RUN_WL" "$@"
 `,
   )
 }
@@ -94,9 +94,9 @@ export async function crashDuring(
   during?: () => unknown,
   signal: NodeJS.Signals = 'SIGKILL',
 ): Promise<number> {
-  const log = env.WL_TEST_RUN_LOG ?? ''
+  const log = env.WHOLELOOP_TEST_RUN_LOG ?? ''
   const hung = () => existsSync(log) && /\{"hung":(\d+)\}/.exec(readFileSync(log, 'utf8'))?.[1]
-  const child = controller(args, cwd, { ...env, WL_TEST_RUN_HANG: step })
+  const child = controller(args, cwd, { ...env, WHOLELOOP_TEST_RUN_HANG: step })
   const exited = once(child, 'exit')
   try {
     await eventually(hung)

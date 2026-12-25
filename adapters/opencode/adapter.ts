@@ -97,6 +97,12 @@ export const opencode: ClientAdapter = {
       'XDG_DATA_HOME',
       'OPENCODE_DB',
     ],
+    // It works with many services, and reads the key of each one from its usual name.
+    signInVariables: [
+      ...['OPENCODE_*', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY'],
+      ...['GEMINI_API_KEY', 'GOOGLE_GENERATIVE_AI_API_KEY', 'GROQ_API_KEY', 'MISTRAL_API_KEY'],
+      ...['XAI_API_KEY', 'DEEPSEEK_API_KEY'],
+    ],
   },
   processNames: ['opencode'],
   readSession: (id, context) => readSession(dbPath(context), id),

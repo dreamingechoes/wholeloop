@@ -10,8 +10,11 @@ import { stateOf } from './review-fixture.js'
 it('stops for the person when a round closes nothing, and each choice goes on', async () => {
   const { f, slug } = await found()
   await more(f)
-  const WL_TEST_HELD = JSON.stringify([{ answers: { 1: 'I like it.' } }, { code: '// corrected' }])
-  const env = { ...finds(false, true), WL_TEST_HELD }
+  const WHOLELOOP_TEST_HELD = JSON.stringify([
+    { answers: { 1: 'I like it.' } },
+    { code: '// corrected' },
+  ])
+  const env = { ...finds(false, true), WHOLELOOP_TEST_HELD }
   const stopped = await f.invoke(['run', slug], env)
   expect(stopped.result).toMatchObject({ endpoint: 'planned', stop: { reason: 'person' } })
   expect(stopped.result.stop.message).toBe(
@@ -92,11 +95,11 @@ it('refuses a commit that comes early, and a model that accepts or allows itself
     ['build', 'commit', slug, '--message', 'fix(titles): early'],
     ['review', 'accept', slug, '--note', 'Fine.'],
   ]
-  const WL_TEST_HELD = JSON.stringify([{ calls }])
+  const WHOLELOOP_TEST_HELD = JSON.stringify([{ calls }])
   const { result } = await f.invoke(['run', slug], {
     ...finds(true),
-    WL_TEST_HELD,
-    WL_TEST_HASTY: '1',
+    WHOLELOOP_TEST_HELD,
+    WHOLELOOP_TEST_HASTY: '1',
   })
   const early = heard(f).find((entry) => 'early' in entry)
   expect(early).toMatchObject({ early: 1 })

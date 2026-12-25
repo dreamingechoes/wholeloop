@@ -42,9 +42,12 @@ const started = (...tests: string[]) =>
       const root = tempRepo({
         '.wholeloop/config.json': JSON.stringify({
           approvals: 'spec',
-          setup: 'sh "$WL_TEST_CASE/setup"',
+          setup: 'sh "$WHOLELOOP_TEST_CASE/setup"',
           checks: [
-            { name: 'test', command: 'pwd >> "$WL_TEST_CASE/runs"; . "$WL_TEST_CASE/check"' },
+            {
+              name: 'test',
+              command: 'pwd >> "$WHOLELOOP_TEST_CASE/runs"; . "$WHOLELOOP_TEST_CASE/check"',
+            },
           ],
         }),
         'titles.test.js': TITLES,
@@ -60,7 +63,7 @@ const started = (...tests: string[]) =>
         ...own,
         WHOLELOOP_HOME: store,
         PATH: [gh.bin, own.PATH].join(delimiter),
-        WL_TEST_CASE: folder,
+        WHOLELOOP_TEST_CASE: folder,
       }
       const wl = async (...args: string[]) => {
         const io = memoryIo(root, env)

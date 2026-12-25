@@ -110,7 +110,7 @@ describe('wl discover verify', () => {
   it('keeps what a turn recorded before it ended early', async () => {
     const f = await briefed()
     const { code, result: report } = await verify(f, ALL.slice(0, 1), {
-      WL_TEST_CHECK_HANG: '1',
+      WHOLELOOP_TEST_CHECK_HANG: '1',
       WHOLELOOP_CHECK_MS: '1500',
     })
     expect(code).toBe(0)
@@ -130,7 +130,7 @@ describe('wl discover verify', () => {
     ['ends without a word', {}, /^The model ended the check without this result\.$/],
     [
       'has a client that fails',
-      { WL_TEST_RUN_MODE: 'client' },
+      { WHOLELOOP_TEST_RUN_MODE: 'client' },
       /^The client of the check stopped: Client unavailable$/,
     ],
   ])('leaves everything unchecked when the turn %s', async (_name, extra, problem) => {
@@ -148,8 +148,10 @@ describe('wl discover verify', () => {
 
   it('says when the checkout changed, and when one model did both', async () => {
     const f = await briefed()
-    const names = { WL_TEST_RUN_NAMES: JSON.stringify({ providerID: 'fixture', id: 'local' }) }
-    const { result: first } = await verify(f, ALL, { ...names, WL_TEST_CHECK_EDITS: '1' })
+    const names = {
+      WHOLELOOP_TEST_RUN_NAMES: JSON.stringify({ providerID: 'fixture', id: 'local' }),
+    }
+    const { result: first } = await verify(f, ALL, { ...names, WHOLELOOP_TEST_CHECK_EDITS: '1' })
     expect(first.changedCheckout).toBe(true)
     // Nothing recorded the model of the research.
     expect(first).not.toHaveProperty('sameModel')

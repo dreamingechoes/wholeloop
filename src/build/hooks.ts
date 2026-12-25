@@ -1,11 +1,13 @@
 // The repository's own commit hooks, run the way git commit runs them (#51). wl commits with git
 // commit-tree so that the commit holds exactly the tree that passed the checks, and commit-tree
 // runs no hooks: without this, a project's pre-commit and commit-msg rules would be skipped.
+
 import { spawnSync } from 'node:child_process'
 import { accessSync, constants, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { CliError, EXIT } from '../cli/errors.js'
 import { git, indexFile } from '../shared/git.js'
+import { checkNames, checkVariables, withCheckNames } from '../shared/variables.js'
 import { workingTree } from './tree.js'
 
 export type HookName = 'pre-commit' | 'commit-msg'
@@ -46,6 +48,7 @@ export function runCommitHooks(
   tree: string,
   message: string,
   steps: HookSteps,
+  env: NodeJS.ProcessEnv,
   stagedTree = tree,
 ): { message: string; hooks: HookName[] } {
   const hooks: HookName[] = []
@@ -55,7 +58,7 @@ export function runCommitHooks(
   if (preCommit) {
     if (stagedTree === tree) git(root, ['add', '--all'])
     else git(root, ['read-tree', stagedTree])
-    const ran = runHook(root, preCommit, [])
+    const ran = runHook(root, preCommit, [], env)
     const changed = changedPaths(root, tree, stagedTree)
     if (ran.status !== 0 || changed.length) {
       // Unstage, so the index is not left half-way through a commit that never happened.
@@ -79,7 +82,7 @@ export function runCommitHooks(
     // The file git itself would pass, so a hook that looks for it by name still finds it.
     const file = resolve(root, git(root, ['rev-parse', '--git-path', 'COMMIT_EDITMSG']))
     writeFileSync(file, message)
-    const ran = runHook(root, commitMsg, [file])
+    const ran = runHook(root, commitMsg, [file], env)
     if (ran.status !== 0) {
       if (preCommit) git(root, ['reset', '--quiet'])
       throw new CliError(
@@ -98,7 +101,12 @@ export function runCommitHooks(
   return { message, hooks }
 }
 
-function runHook(root: string, path: string, args: string[]): { status: number; output: string } {
+function runHook(
+  root: string,
+  path: string,
+  args: string[],
+  env: NodeJS.ProcessEnv,
+): { status: number; output: string } {
   const index = indexFile(root)
   const result = spawnSync(path, args, {
     cwd: root,
@@ -106,7 +114,10 @@ function runHook(root: string, path: string, args: string[]): { status: number; 
     stdio: ['ignore', 'pipe', 'pipe'],
     maxBuffer: 16 * 1024 * 1024,
     // git commit names the index for its hooks; some, like lint-staged, read it.
-    env: { ...process.env, GIT_INDEX_FILE: index },
+    env: {
+      ...checkVariables(withCheckNames(process.env, checkNames(env))),
+      GIT_INDEX_FILE: index,
+    },
   })
   if (result.error) return { status: 1, output: result.error.message }
   return { status: result.status ?? 1, output: `${result.stdout}${result.stderr}` }

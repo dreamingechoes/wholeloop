@@ -41,7 +41,7 @@ export function isolatedClientEnv(inherited = process.env): NodeJS.ProcessEnv {
     ...fixtureClients(fixtureHome),
     // A package-manager shim can rely on the real home. Use the running Node installation.
     // Before it comes the one that runs the same small check only once (test/fixtures/node-once.sh).
-    PATH: [process.env.WL_TEST_COMMANDS, dirname(process.execPath), inherited.PATH]
+    PATH: [process.env.WHOLELOOP_TEST_COMMANDS, dirname(process.execPath), inherited.PATH]
       .filter(Boolean)
       .join(delimiter),
   }

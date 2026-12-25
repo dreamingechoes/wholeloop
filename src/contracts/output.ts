@@ -60,6 +60,7 @@ import {
   policySummary,
   policySummaryFields,
   policyUsage,
+  policyVariables,
   reviewEvidence,
   trackerItem,
 } from './policy.js'
@@ -1172,6 +1173,7 @@ export const outputSchemas = {
     maintenance: optional(array(maintenanceUse)),
     signals: optional(array(signalUse)),
     goals: optional(array(goalUse)),
+    variables: optional(policyVariables),
     /** After a grant: how many items a day it is enough for, like the last ones. */
     enough: optional(policyEnough),
   }),

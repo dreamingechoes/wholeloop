@@ -7,6 +7,7 @@ import { detectSession, resolveSession } from '../cli/session.js'
 import { formsOf } from '../cli/suggest.js'
 import type { headlessStep } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
+import type { ClientAdapter } from '../install/adapter.js'
 import { standingOf } from '../plan/standing.js'
 import { checkoutPath, linkedSpec, specPath } from '../plan/workspace.js'
 import {
@@ -23,6 +24,7 @@ import {
 import { ancestorNames } from '../shared/ancestry.js'
 import { repositoryRoots } from '../shared/git.js'
 import { personSpoke } from '../shared/heard.js'
+import { checkNames, pick } from '../shared/variables.js'
 import type { RunEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import { readRunState } from '../state/runs.js'
@@ -52,6 +54,28 @@ export function withoutSessions(own: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   for (const known of Object.values(ADAPTERS))
     for (const variable of known.environment.sessionVariables) delete env[variable]
   return env
+}
+
+/**
+ * What a turn of this client receives: everything where the person is there or gave a grant from before
+ * the list, and else only the names of the list and what the client needs for itself (#608).
+ */
+export function turnVariables(
+  own: NodeJS.ProcessEnv,
+  { environment }: ClientAdapter,
+): NodeJS.ProcessEnv {
+  const env = withoutSessions(own)
+  const names = checkNames(env)
+  if (!names) return env
+  // The wl of a turn also counts what the other clients of its run spent, so it has to find their
+  // records. A variable that holds a whole configuration, instead of its place, can hold a key.
+  const places = Object.values(ADAPTERS)
+    .flatMap((known) => known.environment.configVariables)
+    .filter((name) => !/[{\n]/.test(env[name] ?? ''))
+  return pick(env, [
+    ...[...names, ...places, ...environment.configVariables],
+    ...(environment.signInVariables ?? []),
+  ])
 }
 
 /** What limits the wl commands of one step. Spread it last, so that no client can replace it. */

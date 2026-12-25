@@ -1,6 +1,7 @@
 // Why the factory takes nothing new (#549). A task that stops for a problem of the project would be
 // followed by the next one with the same end, so the intake looks at the project first and waits. What
 // is already open goes on, and wl never repairs the base by itself.
+
 import { sameChecks } from '../build/baseline.js'
 import { detectChecks } from '../check/detect.js'
 import { CliError } from '../cli/errors.js'
@@ -10,12 +11,13 @@ import { GuideProblem, pickGuide } from '../guides/give.js'
 import { sha256 } from '../install/files.js'
 import { projectRunner } from '../integrations/project-runner.js'
 import type { Policy } from '../policy/policy.js'
+import { outside, underGrant } from '../policy/variables.js'
 import { choicesFor } from '../run/choice.js'
 import { currentChoices } from '../run/clients.js'
 import { type ProjectProblem, projectStops } from '../run/project-problem.js'
 import { signInOf } from '../service/signin.js'
 import { trySetup } from '../setup/trial.js'
-import { defaultBranch, revision, treeOf } from '../shared/git.js'
+import { defaultBranch, git, revision, treeOf } from '../shared/git.js'
 import { andList } from '../shared/text.js'
 import { readFactory } from '../state/factory.js'
 import { type CheckedBase, readIntake, saveIntake } from '../state/intake.js'
@@ -76,6 +78,24 @@ function repeated(runs: readonly RunState[], store: string, enough: number, afte
     : undefined
 }
 
+const mentions = (root: string, name: string) => {
+  try {
+    return Boolean(git(root, ['grep', '-l', '--word-regexp', '--fixed-strings', '-e', name]))
+  } catch {
+    return false
+  }
+}
+
+/** The names that a base may miss: those that the project mentions, or all when it mentions none. */
+function leftOutLine(root: string, env: NodeJS.ProcessEnv, names: readonly string[]): string {
+  const { credentials, others } = outside(env, names)
+  const out = [...credentials, ...others]
+  const named = out.filter((name) => mentions(root, name))
+  return named.length
+    ? `The project names ${andList(named)}, which ${named.length === 1 ? 'stays' : 'stay'} out.`
+    : `These stay out: ${out.join(', ')}.`
+}
+
 /** What a client that cannot work leaves the factory waiting for. */
 function clientPause({ kind, client, until }: ProjectProblem, next: string | undefined): Found {
   const again = next ? `It tries again at ${next}.` : 'It goes on once that is solved.'
@@ -102,11 +122,11 @@ export function openIntake(factory: Factory) {
   const { root, store, io, notes } = factory
   const signedIn = new Map<string, { out: boolean; at: number }>()
 
-  const outOf = async (client: string, now: number) => {
+  const outOf = async (client: string, now: number, grant: Policy) => {
     const known = signedIn.get(client)
     // Only a client that had no account is asked again, and once for each pass.
     if (known && (!known.out || known.at === now)) return known.out
-    const { state } = await signInOf(client, root, io.env)
+    const { state } = await signInOf(client, root, underGrant(io, grant).env)
     signedIn.set(client, { out: state === 'signed out', at: now })
     return state === 'signed out'
   }
@@ -131,7 +151,14 @@ export function openIntake(factory: Factory) {
     const { checks } = detectChecks(root)
     if (!checks.length) return undefined
     const runner = projectRunner(root, io.env)
-    const how = sha256(JSON.stringify([checks, runner.location, runner.source]))
+    const { variables } = grant
+    const given = underGrant(io, grant)
+    const how = sha256(
+      JSON.stringify([
+        ...[checks, runner.location, runner.source],
+        ...(variables ? [variables] : []),
+      ]),
+    )
     const tree = treeOf(root, commit)
     const kept = readIntake(store, root).base
     const known = kept?.commit === commit && kept.how === how ? kept : undefined
@@ -140,16 +167,20 @@ export function openIntake(factory: Factory) {
       const next = iso(Date.parse(checked.at) + LOOK_AGAIN_MS)
       return {
         kind: 'base',
-        message: checked.couldNotRun
-          ? `${checked.failing} cannot run on ${name}: ${checked.couldNotRun}.`
-          : `${checked.failing} fails on ${name}.`,
-        next: `It goes on when ${name} changes, and looks again at ${next}.`,
+        message: checked.leftOut
+          ? `${checked.failing} passes on ${name} with every variable, and fails with the ones of the policy. ${checked.leftOut}`
+          : checked.couldNotRun
+            ? `${checked.failing} cannot run on ${name}: ${checked.couldNotRun}.`
+            : `${checked.failing} fails on ${name}.`,
+        next: checked.leftOut
+          ? 'Add the ones that it needs with wl config set turn-env <name>, and grant the policy again.'
+          : `It goes on when ${name} changes, and looks again at ${next}.`,
         until: next,
       }
     }
     if (known && (known.passed || now < again)) return known.passed ? undefined : failed(known)
     const built = latestBaseline(store, root, tree)
-    if (built?.passed && sameChecks(built, checks, runner)) return undefined
+    if (built?.passed && sameChecks(built, checks, runner, given.env)) return undefined
     const stop = new AbortController()
     // The checks can take minutes, and a person who stops the factory does not wait for them.
     const watching = setInterval(() => {
@@ -157,18 +188,26 @@ export function openIntake(factory: Factory) {
     }, 500)
     try {
       io.err(`Checking ${name} before anything new starts.`)
-      const trial = await trySetup(root, io, stop.signal, () => {}, name)
+      const trial = await trySetup(root, given, stop.signal, () => {}, name)
       if (stop.signal.aborted) return undefined
       const failing = [...(trial.setup ? [trial.setup] : []), ...trial.checks].find(
         ({ passed }) => !passed,
       )
+      // With everything, only to tell a base that is broken from one that misses a variable.
+      const whole =
+        variables && !trial.passed ? await trySetup(root, io, stop.signal, () => {}, name) : trial
+      if (stop.signal.aborted) return undefined
       const checked: CheckedBase = {
         ...{ commit, tree, how, passed: trial.passed, at: iso(now) },
         checks: trial.checks.map(({ name, command, passed }) => ({
           ...{ name, command, passed, location: runner.location },
           ...(runner.source ? { bindingSource: runner.source } : {}),
         })),
+        ...(variables ? { variables } : {}),
         ...(trial.passed ? {} : { failing: failing?.command ?? 'The setup' }),
+        ...(whole.passed && !trial.passed
+          ? { leftOut: leftOutLine(root, io.env, variables ?? []) }
+          : {}),
         ...(failing?.couldNotRun ? { couldNotRun: failing.couldNotRun } : {}),
       }
       saveIntake(store, root, { base: checked })
@@ -221,7 +260,7 @@ export function openIntake(factory: Factory) {
     const out = async (client: string): Promise<Found | undefined> => {
       const stop = stops.find(({ project }) => project.client === client)
       if (stop) return clientPause(stop.project, stop.resumes)
-      return (await outOf(client, now))
+      return (await outOf(client, now, grant))
         ? clientPause({ kind: 'sign-in', client }, undefined)
         : undefined
     }

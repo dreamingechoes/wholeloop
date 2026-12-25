@@ -44,7 +44,7 @@ import {
   strayRead,
 } from './correction.js'
 import { EARLIER_BUILD } from './earlier-build.js'
-import { type HeadlessStep, stepLimits, withoutSessions } from './guard.js'
+import { type HeadlessStep, stepLimits, turnVariables, withoutSessions } from './guard.js'
 import { DELIVERED } from './interruption.js'
 import { plannedLevel } from './planned-model.js'
 import { type ProjectCommands, projectCommands } from './project-commands.js'
@@ -422,7 +422,7 @@ export async function takeTurn(
     invocation.args,
     work,
     {
-      ...env,
+      ...turnVariables(io.env, adapter),
       ...invocation.env,
       ...stepLimits(run.id, review ? 'review' : step, policy, reply?.id),
     },

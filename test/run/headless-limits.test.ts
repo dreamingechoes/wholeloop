@@ -8,7 +8,7 @@ import { fixture, idea, slug } from './headless-fixture.js'
 it('reports token limit use by step and refusal, with both next steps', async () => {
   const f = await fixture('spec')
   await f.invoke(['policy', 'grant', '--until', 'draft', '--tokens', '16,100', '--hours', '0.01'])
-  const stopped = await f.invoke(idea, { WL_TEST_RUN_MODE: 'refusal' })
+  const stopped = await f.invoke(idea, { WHOLELOOP_TEST_RUN_MODE: 'refusal' })
   expect(stopped.result.turns[0]).toMatchObject({ refused: true, tokens: 4 })
   await f.invoke(['run', stopped.result.slug])
   const resumed = await f.invoke([
@@ -46,7 +46,7 @@ it.each(['compound', 'compound-once'])(
   async (mode) => {
     const f = await fixture()
     await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.01'])
-    const result = await f.invoke(idea, { WL_TEST_RUN_MODE: mode })
+    const result = await f.invoke(idea, { WHOLELOOP_TEST_RUN_MODE: mode })
     expect(result.result.turns, JSON.stringify(result.result)).toHaveLength(2)
     const turns = readFileSync(f.log, 'utf8')
       .trim()

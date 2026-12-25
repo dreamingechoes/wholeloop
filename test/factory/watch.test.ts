@@ -51,7 +51,7 @@ it.concurrent('takes an item added between passes, finishes active turns and kee
   })
   writeFileSync(queue, JSON.stringify([item(41), item(42), item(43)]))
   writeFileSync(f.log, '')
-  f.env.WL_TEST_RUN_WAVE = '2'
+  f.env.WHOLELOOP_TEST_RUN_WAVE = '2'
   let waiting = ''
   const parallel = await f.watch(
     [

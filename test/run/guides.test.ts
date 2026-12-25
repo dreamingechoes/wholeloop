@@ -37,7 +37,7 @@ it('gives each model of a build its own guide, and records which one', async () 
   const { f, slug } = await planned()
   write(f, { 'short/build.md': page('Be brief.'), 'team/build.md': page('Ours.', 'standard') })
   await set(f, { guides: 'small=short,*=team' })
-  const { code, result } = await f.invoke(['run', slug], { WL_TEST_RUN_FAILS: 'small' })
+  const { code, result } = await f.invoke(['run', slug], { WHOLELOOP_TEST_RUN_FAILS: 'small' })
   expect(code, JSON.stringify(result)).toBe(0)
   expect(names(f).slice(-2)).toEqual(['build: opencode small', 'build: opencode medium'])
   expect(read(f).slice(-2)).toEqual([

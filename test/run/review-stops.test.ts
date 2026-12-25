@@ -14,7 +14,7 @@ describe('a review that goes wrong', () => {
   it('stops at a refused command, and the commit stays', async () => {
     const { f, slug } = await committed()
     const { result } = await f.invoke(['run', slug], {
-      WL_TEST_RUN_REVIEW_CALLS: JSON.stringify([['pr', slug]]),
+      WHOLELOOP_TEST_RUN_REVIEW_CALLS: JSON.stringify([['pr', slug]]),
     })
     expect(result.stop).toMatchObject({
       reason: 'refused',
@@ -71,7 +71,7 @@ describe('a review that goes wrong', () => {
   ])('goes on after a command that does not exist or only reads: %j', async (call, told) => {
     const { f, slug } = await committed()
     const { result } = await f.invoke(['run', slug], {
-      WL_TEST_RUN_REVIEW_CALLS: JSON.stringify([call]),
+      WHOLELOOP_TEST_RUN_REVIEW_CALLS: JSON.stringify([call]),
     })
     expect(result.endpoint).toBe('draft')
     expect(readFileSync(f.log, 'utf8')).toContain(told)
@@ -81,7 +81,7 @@ describe('a review that goes wrong', () => {
   it('may correct a finding that names no line of the change', async () => {
     const { f, slug } = await committed()
     const { result } = await f.invoke(['run', slug], {
-      WL_TEST_RUN_REVIEW_CALLS: JSON.stringify([
+      WHOLELOOP_TEST_RUN_REVIEW_CALLS: JSON.stringify([
         ['review', 'finding', '<id>', '--file', 'README.md', '--line', '1', '--note', 'x'],
       ]),
     })
@@ -91,7 +91,7 @@ describe('a review that goes wrong', () => {
 
   it('stops when it changes a file', async () => {
     const { f, slug } = await committed()
-    const { result } = await f.invoke(['run', slug], { WL_TEST_RUN_REVIEW_EDITS: '1' })
+    const { result } = await f.invoke(['run', slug], { WHOLELOOP_TEST_RUN_REVIEW_EDITS: '1' })
     expect(result.stop).toMatchObject({
       reason: 'refused',
       message: expect.stringContaining('It changed files in the checkout.'),
@@ -101,7 +101,7 @@ describe('a review that goes wrong', () => {
 
   it('gets one corrected turn to finish, then stops, and only the review is repeated', async () => {
     const { f, slug } = await committed()
-    const once = await f.invoke(['run', slug], { WL_TEST_RUN_REVIEW_IDLE: '1' })
+    const once = await f.invoke(['run', slug], { WHOLELOOP_TEST_RUN_REVIEW_IDLE: '1' })
     expect(once.result.stop).toEqual({
       reason: 'refused',
       step: 'build',
@@ -122,7 +122,7 @@ describe('a review that goes wrong', () => {
 
   it('can be turned off to go on without it', async () => {
     const { f, slug } = await committed()
-    await f.invoke(['run', slug], { WL_TEST_RUN_REVIEW_IDLE: '1' })
+    await f.invoke(['run', slug], { WHOLELOOP_TEST_RUN_REVIEW_IDLE: '1' })
     await f.invoke(['config', 'set', 'run-review', 'off', '--user'])
     const { result } = await f.invoke(['run', slug])
     expect(result.endpoint).toBe('draft')

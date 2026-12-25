@@ -31,8 +31,8 @@ it.each([
     const f = await approved()
     const { result } = await f.build({
       ...refused(COMMIT),
-      WL_TEST_RUN_LOOKS_ONCE: '1',
-      WL_TEST_RUN_MODE: mode,
+      WHOLELOOP_TEST_RUN_LOOKS_ONCE: '1',
+      WHOLELOOP_TEST_RUN_MODE: mode,
     })
     expect(result.stop, JSON.stringify(result)).toMatchObject({ reason: 'endpoint' })
     expect(result.turns.slice(-2)).toMatchObject([
@@ -49,7 +49,7 @@ it.each([
 
 it('gives one corrected turn, and then stops', async () => {
   const f = await approved()
-  const { result } = await f.build({ ...refused(COMMIT), WL_TEST_RUN_MODE: 'idle' })
+  const { result } = await f.build({ ...refused(COMMIT), WHOLELOOP_TEST_RUN_MODE: 'idle' })
   expect(result.stop).toMatchObject({ reason: 'person' })
   expect(builds(f.log)).toHaveLength(2)
 })
@@ -69,7 +69,7 @@ it.each([[`${COMMIT} && git push`], ['git commit --amend --no-edit']])(
 it('waits for the person when their approval comes before the commit', async () => {
   const f = await fixture('spec-and-result')
   await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.1'])
-  const { slug } = (await f.invoke(idea, { WL_TEST_RUN_SPEC: SPEC })).result
+  const { slug } = (await f.invoke(idea, { WHOLELOOP_TEST_RUN_SPEC: SPEC })).result
   await f.invoke(['run', slug, '--reply', 'I approve the spec as written.'])
   await f.invoke(['policy', 'grant', '--until', 'built', '--hours', '0.1'])
   const { result } = await f.invoke(['run', slug], refused(COMMIT))
@@ -80,7 +80,7 @@ it('waits for the person when their approval comes before the commit', async () 
 it('says nothing about a commit in a plan', async () => {
   const f = await fixture()
   await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.1'])
-  await f.invoke(idea, { ...refused(COMMIT), WL_TEST_RUN_MODE: 'idle-once' })
+  await f.invoke(idea, { ...refused(COMMIT), WHOLELOOP_TEST_RUN_MODE: 'idle-once' })
   const rule = turnsIn(f.log).at(-1)?.prompt.split('\n').at(-1)
   expect(rule).toContain('only plain wl commands run in this step')
   expect(rule).not.toContain('commit')
@@ -90,7 +90,7 @@ it('says nothing about a commit in a review', async () => {
   const { f, slug } = await ready()
   const { result } = await f.invoke(['run', slug], {
     ...refused(COMMIT),
-    WL_TEST_RUN_REVIEW_IDLE: 'once',
+    WHOLELOOP_TEST_RUN_REVIEW_IDLE: 'once',
   })
   expect(result.endpoint, JSON.stringify(result.stop)).toBe('draft')
   const rule = turnsIn(f.log)

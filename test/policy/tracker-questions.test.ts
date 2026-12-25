@@ -101,7 +101,7 @@ async function hasty() {
   const f = watchFixture()
   await configureFactory(f, [OPEN_QUESTION])
   await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'planned', '--hours', '0.1,1')
-  f.env.WL_TEST_RUN_MODE = 'hasty'
+  f.env.WHOLELOOP_TEST_RUN_MODE = 'hasty'
   const first = await f.watch([f.stop])
   expect(first.report.items).toEqual([
     expect.objectContaining({

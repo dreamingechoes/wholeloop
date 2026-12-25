@@ -16,7 +16,7 @@ it.concurrent('runs a second item while one waits for the person, and honors dai
     { ...secondTask, url: 'https://tracker.invalid/tasks/32' },
     { ...firstTask, number: 34, url: 'https://github.com/example/fixture/issues/34' },
   ])
-  f.env.WL_TEST_RUN_WAVE = '2'
+  f.env.WHOLELOOP_TEST_RUN_WAVE = '2'
   await f.scripted('policy', 'grant', '--points', 'spec', '--runs', '2', '--comment')
   const result = await f.command(['factory', '--parallel', '2', '--client', 'opencode', '--json'])
   const report = JSON.parse(result.output)

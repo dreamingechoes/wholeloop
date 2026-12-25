@@ -16,7 +16,7 @@ describe('a controller killed around a review', () => {
     const { f, slug } = await ready()
     const client = await crashDuring('none', ['run', slug], f.root, {
       ...f.environment(),
-      WL_TEST_RUN_REVIEW_HANG: '1',
+      WHOLELOOP_TEST_RUN_REVIEW_HANG: '1',
     })
     const { commit, headless } = stateOf(f, slug)
     expect(headless?.current).toMatchObject({ step: 'build', review: expect.any(String) })

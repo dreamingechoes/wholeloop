@@ -4,7 +4,7 @@
 # call, and any file that could see more than the other one, goes straight to Node.
 set -uo pipefail
 real='__NODE__'
-seen=${WL_TEST_REPO_SEEDS:-}
+seen=${WHOLELOOP_TEST_REPO_SEEDS:-}
 if [[ $# -ne 1 || $1 != titles.test.js || -z $seen || -n ${NODE_OPTIONS:-} ]] ||
   [[ ! -f titles.js || ! -f titles.test.js ]]; then
   exec "$real" "$@"

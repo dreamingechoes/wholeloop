@@ -10,7 +10,7 @@ import { eventsOf, grant, only } from './recovery-fixture.js'
 it('goes on with the next model after two failures, in a conversation of its own', async () => {
   const { f, slug } = await planned()
   await grant(f, 'draft')
-  const { code, result } = await f.invoke(['run', slug], { WL_TEST_RUN_FAILS: 'small' })
+  const { code, result } = await f.invoke(['run', slug], { WHOLELOOP_TEST_RUN_FAILS: 'small' })
   expect(code, JSON.stringify(result)).toBe(0)
   expect(names(f).slice(-2)).toEqual(['build: opencode small', 'build: opencode medium'])
   const [first, second] = started(f).slice(-2)
@@ -54,7 +54,7 @@ it('moves up once, and never beyond the attempts of the run', async () => {
   await grant(f, 'built', '--attempts', '5')
   expect((await f.invoke(['config', 'set', 'limit', '5'])).code).toBe(0)
   sh(f.root, 'git', ['commit', '-qam', 'chore: allow five attempts'])
-  const { result } = await f.invoke(['run', slug], { WL_TEST_RUN_FAILS: 'small,medium' })
+  const { result } = await f.invoke(['run', slug], { WHOLELOOP_TEST_RUN_FAILS: 'small,medium' })
   expect(names(f).slice(-2)).toEqual(['build: opencode small', 'build: opencode medium'])
   expect(result.stop).toMatchObject({ reason: 'limit' })
   expect(only(f).attempts).toBe(5)
@@ -63,7 +63,7 @@ it('moves up once, and never beyond the attempts of the run', async () => {
 
 it('goes on with the next model when the controller died between both', async () => {
   const { f, slug } = await planned()
-  const env = f.environment({ WL_TEST_RUN_FAILS: 'small' })
+  const env = f.environment({ WHOLELOOP_TEST_RUN_FAILS: 'small' })
   await crashDuring('failure 2', ['run', slug], f.root, env)
   expect(only(f).headless).not.toHaveProperty('movedUp')
   const { code, result } = await f.invoke(['run', slug])
@@ -76,7 +76,7 @@ it('goes on with the next model when the controller died between both', async ()
 
 it('measures a lost turn of the second model as its own, and does not move again', async () => {
   const { f, slug } = await planned()
-  const env = f.environment({ WL_TEST_RUN_FAILS: 'small' })
+  const env = f.environment({ WHOLELOOP_TEST_RUN_FAILS: 'small' })
   await crashDuring('build', ['run', slug], f.root, env)
   const { code, result } = await f.invoke(['run', slug])
   expect(code, JSON.stringify(result)).toBe(0)

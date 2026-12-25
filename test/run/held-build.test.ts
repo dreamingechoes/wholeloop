@@ -51,8 +51,8 @@ it('corrects what the review found, and commits only once it passed', async () =
 it('lets an answer close a finding only when the second reviewer agrees', async () => {
   const { f, slug } = await found()
   await more(f)
-  const WL_TEST_HELD = JSON.stringify([{ answers: { 1: 'The spec leaves tabs out.' } }])
-  const { result } = await f.invoke(['run', slug], { ...finds(true), WL_TEST_HELD })
+  const WHOLELOOP_TEST_HELD = JSON.stringify([{ answers: { 1: 'The spec leaves tabs out.' } }])
+  const { result } = await f.invoke(['run', slug], { ...finds(true), WHOLELOOP_TEST_HELD })
   expect(result.endpoint, JSON.stringify(result.stop)).toBe('draft')
   const judged = heard(f).filter(({ angle }) => angle === 'correctness/refute')[1].prompt
   expect(judged).toContain('The build left the code as it is and says: The spec leaves tabs out.')
@@ -81,11 +81,11 @@ it('is told which files it can edit, first and in a correction', async () => {
 it('goes back to the build when a correction breaks a check, within its attempts', async () => {
   const { f, slug } = await held()
   const broken = { code: "module.exports = () => 'broken'" }
-  const WL_TEST_HELD = JSON.stringify([
+  const WHOLELOOP_TEST_HELD = JSON.stringify([
     broken,
     { code: "module.exports = (value) => value.trim().replace(/ +/g, ' ')" },
   ])
-  const env = { ...finds(true), WL_TEST_HELD }
+  const env = { ...finds(true), WHOLELOOP_TEST_HELD }
   await more(f)
   const { result } = await f.invoke(['run', slug], env)
   expect(result.endpoint, JSON.stringify(result.stop)).toBe('draft')

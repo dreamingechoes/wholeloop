@@ -87,13 +87,13 @@ it('sends findings back once, and the second review sees only what came after', 
 
 it.each([
   ['ends its turn', {}],
-  ['commits nothing', { WL_TEST_RUN_ANSWER_COMMITS: '1' }],
+  ['commits nothing', { WHOLELOOP_TEST_RUN_ANSWER_COMMITS: '1' }],
 ])('keeps the commit when the build answers the finding and %s', async (_name, extra) => {
   const { f, slug } = await committed()
   const { result } = await f.invoke(['run', slug], {
     ...reviews([FINDING], []),
     ...extra,
-    WL_TEST_RUN_ANSWER: 'The spec leaves tabs out.',
+    WHOLELOOP_TEST_RUN_ANSWER: 'The spec leaves tabs out.',
   })
   expect(result, JSON.stringify(result.stop)).toMatchObject({
     endpoint: 'draft',

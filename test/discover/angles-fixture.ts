@@ -23,7 +23,9 @@ export interface Reader {
   silent?: number
   edits?: boolean
 }
-export const readers = (plan: Record<string, Reader>) => ({ WL_TEST_READERS: JSON.stringify(plan) })
+export const readers = (plan: Record<string, Reader>) => ({
+  WHOLELOOP_TEST_READERS: JSON.stringify(plan),
+})
 
 export const CODE: Reader = {
   findings: [

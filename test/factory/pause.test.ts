@@ -127,7 +127,7 @@ it.concurrent('spends no turn on a client without a sign-in, and uses another on
   await f.scripted(...grant, 'planned')
   const out = join(f.project, '..', 'signed-out')
   writeFileSync(out, '')
-  f.env.WL_TEST_SIGNED_OUT = out
+  f.env.WHOLELOOP_TEST_SIGNED_OUT = out
   const bin = join(f.log, '..')
   writeFileSync(join(bin, 'claude'), readFileSync(join(bin, 'opencode')), { mode: 0o755 })
   const seen: string[] = []
@@ -154,9 +154,9 @@ it.concurrent('goes on by itself when the limit of the account ends', async () =
   const down = join(f.project, '..', 'limited')
   writeFileSync(down, '')
   Object.assign(f.env, {
-    WL_TEST_RUN_MODE: 'client',
-    WL_TEST_RUN_DOWN: down,
-    WL_TEST_RUN_ERROR: 'You have hit your usage limit.',
+    WHOLELOOP_TEST_RUN_MODE: 'client',
+    WHOLELOOP_TEST_RUN_DOWN: down,
+    WHOLELOOP_TEST_RUN_ERROR: 'You have hit your usage limit.',
   })
   let shown = ''
   const result = await f.watch([

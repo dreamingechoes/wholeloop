@@ -31,8 +31,8 @@ function fixture(client: string, servers = SERVERS, extra: NodeJS.ProcessEnv = {
     HOME: home,
     WHOLELOOP_HOME: join(home, 'store'),
     PATH: `${bin}${delimiter}${process.env.PATH}`,
-    WL_TEST_TOOL_LOG: log,
-    WL_TEST_SERVERS: JSON.stringify(servers),
+    WHOLELOOP_TEST_TOOL_LOG: log,
+    WHOLELOOP_TEST_SERVERS: JSON.stringify(servers),
     ...extra,
   }
   const declared = Object.fromEntries(Object.keys(servers).map((name) => [name, {}]))
@@ -78,7 +78,7 @@ describe.each(Object.keys(ADAPTERS))('one tool in %s', (client) => {
   it.each(['silent', 'gone'])(
     'gives up on a client that is %s, and leaves nothing',
     async (how) => {
-      const f = fixture(client, SERVERS, { WL_TEST_TOOL: how, WHOLELOOP_TOOL_MS: '700' })
+      const f = fixture(client, SERVERS, { WHOLELOOP_TEST_TOOL: how, WHOLELOOP_TOOL_MS: '700' })
       expect(await f.reach('documents.search')).toEqual({
         problem: expect.stringContaining('did not start or did not answer'),
       })

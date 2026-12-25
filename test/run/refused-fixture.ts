@@ -5,7 +5,9 @@ import { SPEC } from '../helpers/flow.js'
 import { repeatFixture, run } from '../helpers/temp.js'
 import { fixture, idea } from './headless-fixture.js'
 
-export const refused = (...commands: string[]) => ({ WL_TEST_RUN_LOOKS: JSON.stringify(commands) })
+export const refused = (...commands: string[]) => ({
+  WHOLELOOP_TEST_RUN_LOOKS: JSON.stringify(commands),
+})
 const grant = (until: string) => ['policy', 'grant', '--until', until, '--hours', '1']
 export const turnsIn = (log: string) =>
   readFileSync(log, 'utf8')
@@ -25,7 +27,7 @@ async function prepare(spec: string, app?: string) {
   const f = await fixture()
   if (app) await startsWith(f, app)
   await f.invoke(grant('planned'))
-  const { slug } = (await f.invoke(idea, { WL_TEST_RUN_SPEC: spec })).result
+  const { slug } = (await f.invoke(idea, { WHOLELOOP_TEST_RUN_SPEC: spec })).result
   await f.invoke(['run', slug, '--reply', 'I approve the spec as written.'])
   await f.invoke(grant('built'))
   return { ...f, slug, build: (env: NodeJS.ProcessEnv) => f.invoke(['run', slug], env) }

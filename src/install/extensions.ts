@@ -55,6 +55,8 @@ function fields(value: unknown, id: string): value is ClientAdapter {
     strings(adapter.environment?.sessionVariables) &&
     Boolean(adapter.environment?.sessionVariables.length) &&
     strings(adapter.environment?.configVariables) &&
+    (adapter.environment?.signInVariables === undefined ||
+      strings(adapter.environment.signInVariables)) &&
     [
       'settingsFiles',
       'readSession',

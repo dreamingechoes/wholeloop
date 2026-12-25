@@ -46,8 +46,8 @@ export async function goalFactory({
   }
   await f.scripted('goal', 'start', GOAL, 'A lighter home')
   await agree()
-  f.env.WL_TEST_RUN_NUMBERS = numbers
-  f.env.WL_TEST_RUN_SPEC = SPEC.replace(/^slug: .+$/m, 'slug: <slug>').replace(
+  f.env.WHOLELOOP_TEST_RUN_NUMBERS = numbers
+  f.env.WHOLELOOP_TEST_RUN_SPEC = SPEC.replace(/^slug: .+$/m, 'slug: <slug>').replace(
     '## Context',
     '## Expected gain\nSome KB.\n\n## Context',
   )

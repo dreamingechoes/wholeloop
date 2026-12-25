@@ -180,7 +180,7 @@ export async function committedBuild(
     host?: { origin: string; bin: string; env: NodeJS.ProcessEnv }
   } = {},
 ) {
-  const shared = process.env.WL_TEST_REPO_SEEDS
+  const shared = process.env.WHOLELOOP_TEST_REPO_SEEDS
   // A host brings a program and folders of its own. Any other build is the same for the same options.
   const { host, ...described } = options
   const key = JSON.stringify({ ...described, spec: options.spec ?? SPEC })

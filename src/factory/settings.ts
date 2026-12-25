@@ -12,6 +12,7 @@ type Setting =
   | 'notify-before'
   | 'notify-quiet'
   | 'notify-summary'
+  | 'turn-env'
 
 export const factoryPreference = (root: string, store: string, key: Setting) =>
   [readConfig(root), readUserConfig(store)]

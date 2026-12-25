@@ -32,6 +32,7 @@ import {
   MAX_MINIMUM,
 } from '../review/angles.js'
 import { git, mainRoot } from '../shared/git.js'
+import { VARIABLE } from '../shared/variables.js'
 import { webUrl } from '../shared/web-url.js'
 import { parseRule } from '../signals/rules.js'
 import { locationEnv, storeRoot } from '../state/location.js'
@@ -406,6 +407,7 @@ export const RUN_SETTINGS: readonly string[] = [
   'notify-quiet',
   'notify-summary',
   'terminal',
+  'turn-env',
 ]
 
 /**
@@ -864,6 +866,20 @@ export const SETTINGS = {
       return { value: paths.join(' ') }
     },
   },
+  'turn-env': {
+    default: 'none',
+    help: 'none, or the names of the variables that a turn without you and its checks also receive, separated by commas',
+    parse: (value: string): Parsed => {
+      if (value === 'none') return { value }
+      const names = value.split(',').map((name) => name.trim())
+      const bad = names.find((name) => !VARIABLE.test(name))
+      return bad === undefined
+        ? { value: names.join(',') }
+        : {
+            problem: `turn-env takes none or names of variables such as DATABASE_URL,STORYBOOK_*${bad.includes('=') ? ', without their values' : `, not ${bad || 'an empty one'}`}.`,
+          }
+    },
+  },
   'test-paths': {
     default: DEFAULT_TEST_PATHS,
     help: 'comma-separated repository-relative test file glob patterns',
@@ -1009,6 +1025,7 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'worktree-links',
       'setup',
       'format',
+      'turn-env',
       'test-paths',
       'test-sensitivity',
       'app-start',

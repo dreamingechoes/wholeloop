@@ -170,6 +170,12 @@
                 "additionalProperties": false
               }
             },
+            "variables": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
             "questions": {
               "const": "model"
             },
@@ -491,6 +497,40 @@
         "required": ["goal", "limit", "started"],
         "additionalProperties": false
       }
+    },
+    "variables": {
+      "type": "object",
+      "properties": {
+        "all": {
+          "type": "boolean"
+        },
+        "received": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "signIn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "credentials": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["all", "received", "signIn", "credentials", "missing"],
+      "additionalProperties": false
     },
     "enough": {
       "type": "object",

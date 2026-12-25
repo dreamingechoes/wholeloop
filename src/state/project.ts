@@ -255,6 +255,7 @@ export interface RunState {
     tree: string
     passed: boolean
     checks: BaselineCheck[]
+    variables?: string[] | undefined
   } | null
   commit: string | null
   /** Why the build had to fix its own check, one line each, oldest first (#116). */
@@ -896,6 +897,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           tree: event.tree,
           passed: event.passed,
           checks: event.checks,
+          ...(event.variables ? { variables: event.variables } : {}),
         }
         break
       case 'pr.observed':

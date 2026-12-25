@@ -59,7 +59,10 @@ describe('a watch over parked runs', () => {
     const f = watchFixture()
     await configureFactory(f, [firstTask, secondTask])
     await f.scripted(...grant, '--runs', '3', '--tokens', '500,1200')
-    Object.assign(f.env, { WL_TEST_RUN_MODE: 'permission', WL_TEST_RUN_USAGE: 'never' })
+    Object.assign(f.env, {
+      WHOLELOOP_TEST_RUN_MODE: 'permission',
+      WHOLELOOP_TEST_RUN_USAGE: 'never',
+    })
     const { report } = await f.watch([f.stop], { args: ['--parallel', '1'] })
     expect(report.items.map(({ cost }: { cost: { tokens: number } }) => cost.tokens)).toEqual([
       500, 500,

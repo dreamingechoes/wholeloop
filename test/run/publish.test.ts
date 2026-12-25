@@ -127,8 +127,8 @@ it('stops a pull request step that outlives the time left', async () => {
   const limit = used.reduce((sum, { seconds }) => sum + seconds, 0) + 1
   await grantUntil(f, 'draft', '--hours', String(limit / 3600))
   const { result } = await f.invoke(['run', slug], {
-    WL_TEST_RUN_HANG: 'pull request',
-    WL_TEST_RUN_WL: env.WL_TEST_RUN_WL,
+    WHOLELOOP_TEST_RUN_HANG: 'pull request',
+    WHOLELOOP_TEST_RUN_WL: env.WHOLELOOP_TEST_RUN_WL,
   })
   expect(result.stop).toMatchObject({ reason: 'timeout', step: 'pull request' })
   expect(result.stop.message).toContain(`${limit}s time limit: wl pr timed out.`)

@@ -312,6 +312,7 @@ export default {
   environment: {
     sessionVariables: ['EXAMPLE_CLIENT_SESSION_ID'],
     configVariables: [],
+    signInVariables: ['EXAMPLE_CLIENT_API_KEY'],
   },
   processNames: ['example-client'],
 }
@@ -608,6 +609,11 @@ export interface ClientAdapter {
   environment: {
     sessionVariables: readonly string[]
     configVariables: readonly string[]
+    /**
+     * What a turn needs to sign in and to reach its model, with a star for several (#608). The checks of
+     * a change never receive them.
+     */
+    signInVariables?: readonly string[]
   }
   /** Process names that identify the client among the command's ancestors (#202). */
   processNames: readonly string[]

@@ -43,7 +43,7 @@ export async function prepared(
       correctness: { rounds: [[FOUND], []] },
       'correctness/refute': { verdictRounds },
     }),
-    { WL_TEST_HELD: JSON.stringify(turns) },
+    { WHOLELOOP_TEST_HELD: JSON.stringify(turns) },
   )
   return f
 }

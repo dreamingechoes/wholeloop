@@ -42,7 +42,7 @@ export const planned = repeatFixture(
     const f = await fixture()
     await set(f, LEVELS)
     await grant(f, 'planned')
-    const spec = { WL_TEST_RUN_SPEC: written('easy', 'one line in one file') }
+    const spec = { WHOLELOOP_TEST_RUN_SPEC: written('easy', 'one line in one file') }
     const { slug } = (await f.invoke(idea, spec)).result
     expect((await f.invoke(['run', slug, '--reply', APPROVE], spec)).code).toBe(0)
     await grant(f, 'built')

@@ -20,9 +20,9 @@ it('reviews a seeded build without building it again, and reports what was found
     { compiledCli: cli },
     ({ env }) => {
       env.PATH = `${bin}${delimiter}${env.PATH}`
-      env.WL_TEST_RUN_LOG = join(bin, 'turns')
+      env.WHOLELOOP_TEST_RUN_LOG = join(bin, 'turns')
       env.OPENCODE_DB = join(bin, 'records.db')
-      env.WL_TEST_RUN_REVIEW = JSON.stringify([[finding]])
+      env.WHOLELOOP_TEST_RUN_REVIEW = JSON.stringify([[finding]])
     },
   )
   expect(result).toMatchObject({ findings: [finding], tokens: 4, stop: 'Reached built.' })
@@ -45,10 +45,10 @@ it('reviews a seeded build of its own repository from several angles', async () 
     { angles: true, compiledCli: join(process.cwd(), 'dist', 'wl.mjs') },
     ({ env, cli }) => {
       env.PATH = `${bin}${delimiter}${env.PATH}`
-      env.WL_TEST_RUN_LOG = join(bin, 'turns')
-      env.WL_TEST_CLI = cli
+      env.WHOLELOOP_TEST_RUN_LOG = join(bin, 'turns')
+      env.WHOLELOOP_TEST_CLI = cli
       env.OPENCODE_DB = join(bin, 'records.db')
-      env.WL_TEST_ANGLES = JSON.stringify({
+      env.WHOLELOOP_TEST_ANGLES = JSON.stringify({
         security: { findings: [found] },
         tests: { findings: [{ ...found, note: 'No test.' }] },
         'tests/refute': { verdicts: { 1: ['refuted', 'tasks.test.js has one.'] } },
@@ -69,9 +69,9 @@ it('checks a seeded brief, and reports what was caught and what was wrongly doub
     ['discover', 'result', '<slug>', which, 'unsupported'].concat('--note', 'It says less.')
   const checked = await seededBrief(tempDir(), 'opencode', 'fixture/reader', cli, ({ env }) => {
     env.PATH = `${bin}${delimiter}${env.PATH}`
-    env.WL_TEST_RUN_LOG = join(bin, 'turns')
+    env.WHOLELOOP_TEST_RUN_LOG = join(bin, 'turns')
     env.OPENCODE_DB = join(bin, 'records.db')
-    env.WL_TEST_CHECK = JSON.stringify(['1', '3', 'answer'].map(doubt))
+    env.WHOLELOOP_TEST_CHECK = JSON.stringify(['1', '3', 'answer'].map(doubt))
   })
   const report = seededBriefReport('fixture/reader', checked)
   expect(report).toContain('- False findings caught: 3 of 3, 5\n- False alarms: 1\n')

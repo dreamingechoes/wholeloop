@@ -32,7 +32,7 @@ function permitted(path) {
 if (!args.some((arg) => arg.includes('Read the guide at .wholeloop/work/')))
   throw new Error('The prompt does not name the guide.')
 // The work folder is linked into the checkout, and is read through that link.
-const guides = JSON.parse(process.env.WL_TEST_GUIDES).map((path) =>
+const guides = JSON.parse(process.env.WHOLELOOP_TEST_GUIDES).map((path) =>
   inside(path) ? path : realpathSync(path),
 )
 for (const path of guides) {
@@ -40,7 +40,7 @@ for (const path of guides) {
     throw new Error(`Permission refused: ${path}`)
   if (!readFileSync(path, 'utf8').includes('checked by ')) throw new Error(`Wrong guide: ${path}`)
 }
-writeFileSync(process.env.WL_TEST_READS, JSON.stringify(guides))
+writeFileSync(process.env.WHOLELOOP_TEST_READS, JSON.stringify(guides))
 const session = 'fixture-skill-read'
 console.log(
   JSON.stringify(

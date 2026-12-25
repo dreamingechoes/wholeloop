@@ -24,7 +24,7 @@ it('commits in the same turn after a refused start of the app', async () => {
 
 it('names wl check once to a build that ends there, with the same permissions, and then stops', async () => {
   const f = await approved(SPEC, APP)
-  const { result } = await f.build({ ...refused(START), WL_TEST_RUN_MODE: 'idle' })
+  const { result } = await f.build({ ...refused(START), WHOLELOOP_TEST_RUN_MODE: 'idle' })
   expect(result.turns.slice(-2)).toMatchObject([
     { step: 'build', denied: START },
     { step: 'build', corrected: true, looks: { count: 1, starts: 1 } },
@@ -53,7 +53,7 @@ it('lets a review go on, and tells one that ends there that the checks already r
   await startsWith(f, APP)
   const { result } = await f.invoke(['run', slug], {
     ...refused(START),
-    WL_TEST_RUN_REVIEW_IDLE: 'once',
+    WHOLELOOP_TEST_RUN_REVIEW_IDLE: 'once',
   })
   expect(result.endpoint, JSON.stringify(result.stop)).toBe('draft')
   const reviews = result.turns.filter(({ review }: { review?: string }) => review)

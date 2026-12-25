@@ -71,7 +71,7 @@ it('sends what survives back once, and asks each angle again with its own answer
       tests: { rounds: [[{ ...FOUND, note: 'No test for a tab.' }], []] },
       'tests/refute': { verdicts: { 1: ['refuted', 'titles.test.js:3 has one.'] } },
     }),
-    WL_TEST_RUN_ANSWER: 'The spec leaves tabs out.',
+    WHOLELOOP_TEST_RUN_ANSWER: 'The spec leaves tabs out.',
   })
   expect(result, JSON.stringify(result.stop)).toMatchObject({
     endpoint: 'draft',

@@ -389,10 +389,10 @@ it('leaves a tool that a turn cannot reach to the session, and says so before it
         ...SESSION,
         ...readers({ code: CODE, reasons: DECISIONS, 'reasons/refute': { uses: DECISIONS.uses } }),
       },
-      WL_TEST_TOOL_CLIENT: join(import.meta.dirname, '../fixtures/tool/client.mjs'),
-      WL_TEST_TOOL_LOG: f.log,
+      WHOLELOOP_TEST_TOOL_CLIENT: join(import.meta.dirname, '../fixtures/tool/client.mjs'),
+      WHOLELOOP_TEST_TOOL_LOG: f.log,
       OPENCODE_CONFIG: settings,
-      WL_TEST_SERVERS: JSON.stringify(servers),
+      WHOLELOOP_TEST_SERVERS: JSON.stringify(servers),
     })
   const alone = await start({ documents: 'signin' })
   expect(alone.err).toMatch(
