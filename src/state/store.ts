@@ -355,6 +355,7 @@ const REPOSITORY_STATES = [
   'log',
   'settings',
   'isolation',
+  'setup',
 ] as const
 type RepositoryState = (typeof REPOSITORY_STATES)[number]
 

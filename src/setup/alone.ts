@@ -1,10 +1,13 @@
 // The grant behind "work alone" (#627). It is the same policy that wl policy grant gives, with its limits
 // said before the person gives it, and nothing about it is ever written for a team.
+import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
+import { detectSession } from '../cli/session.js'
 import { PRESETS, policyCommand } from '../policy/command.js'
 import { personDecides } from '../policy/decision.js'
 import { storedPolicy } from '../policy/policy.js'
 import { storeRoot } from '../state/location.js'
+import { readRepositoryState, writeRepositoryState } from '../state/store.js'
 
 /** What each angle of the review has to give, when nobody chose another minimum. */
 export const MINIMUM = 8
@@ -35,10 +38,51 @@ export function aloneLines(minimum: number, queue: boolean): string[] {
   ]
 }
 
+const STATE = 'setup'
+const TERMINAL = 'ask the person to run wl setup in their own terminal, which asks the same.'
+
+/**
+ * Remembers which limits a session was given to show, and when. Without it, any earlier message of
+ * the person, such as the one that asked for the setup, would count as their yes to limits that they
+ * had not seen.
+ */
+export function noteShown(root: string, io: Io, limits: readonly string[]): void {
+  if (detectSession(io.env))
+    writeRepositoryState(storeRoot(io.env), STATE, root, { at: new Date().toISOString(), limits })
+}
+
+function shownAt(root: string, io: Io, limits: readonly string[]): number | null {
+  try {
+    const shown = readRepositoryState(storeRoot(io.env), STATE, root) as {
+      at: string
+      limits: string[]
+    } | null
+    return shown && shown.limits.join('\n') === limits.join('\n')
+      ? Date.parse(shown.at) || null
+      : null
+  } catch {
+    // What cannot be read was not shown, and showing it again is one command.
+    return null
+  }
+}
+
 /** Only the person gives a policy. It is asked before the first write, so a refusal leaves nothing. */
-export function requirePerson(root: string, io: Io): void {
+export function requirePerson(root: string, io: Io, limits: readonly string[]): void {
   const previous = storedPolicy(storeRoot(io.env), root)
-  personDecides(root, io, Date.parse(previous?.changedAt ?? '') || 0)
+  const since = Date.parse(previous?.changedAt ?? '') || 0
+  const shown = detectSession(io.env) ? shownAt(root, io, limits) : 0
+  if (shown === null)
+    throw new CliError(
+      'Nobody has read the limits of working alone yet, so nothing was written.',
+      EXIT.refused,
+      'run the same command with --preview, show all of it to the person and wait for their answer.',
+    )
+  try {
+    personDecides(root, io, Math.max(since, shown))
+  } catch (error) {
+    if (!(error instanceof CliError)) throw error
+    throw new CliError(`${error.message} Nothing was written.`, EXIT.refused, TERMINAL)
+  }
 }
 
 /** Gives the policy once its settings are written, and returns its id. */

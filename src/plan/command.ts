@@ -21,7 +21,7 @@ import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { detectSession } from '../cli/session.js'
-import { type SkillInvoker, skillInvoker } from '../cli/skill.js'
+import { type SkillInvoker, setupPrompt, skillInvoker } from '../cli/skill.js'
 import type { maintenanceOrigin } from '../contracts/maintenance.js'
 import type { trackerItem } from '../contracts/policy.js'
 import type { Value } from '../contracts/schema.js'
@@ -151,7 +151,7 @@ function noticeBlockers(io: Io, root: string, runs: readonly RunState[]): void {
   const found = blockers(root, io, runs.some(({ pr }) => pr) || undefined)
   if (found.length)
     io.err(
-      `In the way of this change: ${englishList(found.map(({ name }) => name.toLowerCase()))}. wl setup says how to solve it.`,
+      `In the way of this change: ${englishList(found.map(({ name }) => name.toLowerCase()))}. ${setupPrompt(io.env, root)} says how to solve it.`,
     )
 }
 

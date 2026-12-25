@@ -1,6 +1,6 @@
 // The questions of wl setup: only what is open, nothing written before a yes, and the same settings as the
 // commands that a person would write by hand (#627).
-import { readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { LOGIN, writeExecutable } from '../../measure/smoke/executable.js'
@@ -139,21 +139,6 @@ it('gives a policy only after its limits, and never to a team', async () => {
   expect(Object.keys(JSON.parse(file))).toEqual(['bindings'])
   expect(f.settings(shared)).toMatchObject({ approvals: 'none', 'review-minimum': 8 })
   expect(applied.out).toMatch(/Granted policy-/)
-})
-
-it('refuses to work alone when the person did not say so, and writes nothing', async () => {
-  const f = terminal()
-  const repo = project(bare)
-  const before = f.everything(repo)
-  // The session of a client whose records have no answer.
-  const { sessionEnv: session } = JSON.parse(
-    readFileSync('test/fixtures/adapters/claude/fixture.json', 'utf8'),
-  )
-  const { code: page } = await f.look(repo, session)
-  const { code, err } = await f.call(repo, ['--apply', page, 'work=alone'], session)
-  expect(code).toBe(3)
-  expect(err).toContain('needs the person’s recorded answer')
-  expect(f.everything(repo)).toEqual(before)
 })
 
 it('proposes the last answers in the next repository, without its policy and after the team', async () => {

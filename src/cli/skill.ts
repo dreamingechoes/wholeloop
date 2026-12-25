@@ -20,6 +20,10 @@ const forClient =
 
 export const defaultSkillInvoker = forClient(DEFAULT_ADAPTER)
 
+/** How somebody gets a repository ready from where they are: the skill in a client, wl in a terminal. */
+export const setupPrompt = (env: NodeJS.ProcessEnv, root: string | null) =>
+  detectSession(env) ? skillInvoker(env, root)('wl-setup', '').command.trim() : 'wl setup'
+
 export function skillInvoker(
   env: NodeJS.ProcessEnv,
   root: string | null,
