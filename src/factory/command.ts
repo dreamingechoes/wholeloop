@@ -26,7 +26,7 @@ import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { saveHold, serviceStanding } from '../state/service.js'
-import { beforeRoutines, type Choice, chooseItems } from './choose.js'
+import { beforeOwnWork, type Choice, chooseItems } from './choose.js'
 import { onTracker } from './claims.js'
 import { dayResumes, letThrough, openRuns, pauseLine } from './escalation.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
@@ -47,9 +47,12 @@ import {
   type Candidate,
   cause,
   type Factory,
+  goesLast,
+  ownWork,
   proposalsFor,
   requireChosenClients,
   requireIntake,
+  signalsFor,
   take,
 } from './work.js'
 
@@ -78,7 +81,7 @@ async function intake(
   let reason: Reason = 'empty'
   let message = grant.queue
     ? 'No untaken items in the queue.'
-    : 'No proposals that the policy lets the factory start.'
+    : 'Nothing that the policy lets the factory start.'
   let integrationPrepared = false
   let waits: Pick<Choice, 'left' | 'merges'> = { left: [], merges: [] }
   let paused: Pause | undefined
@@ -146,13 +149,16 @@ async function intake(
       waits = { left, merges }
       return free.filter(({ item }) => !offered.has(item.id))
     }
-    const isItem = (entry: Candidate | RunState) => !('slug' in entry) && !entry.routine
+    const isItem = (entry: Candidate | RunState) => !('slug' in entry) && !ownWork(entry)
+    const signals = signalsFor(factory, grant, io.clock?.now() ?? Date.now())
     let remaining: (Candidate | RunState)[] = [
       ...pulls.due,
       ...openRuns(store, root).filter(
         (run) => letThrough(run) || dayResumes(run, io.clock?.now() ?? Date.now()),
       ),
+      ...signals.filter((entry) => !goesLast(entry)),
       ...itemsNow(grant),
+      ...signals.filter(goesLast),
       ...(await proposalsFor(factory, grant, io.clock?.now() ?? Date.now())),
     ]
     while (remaining.length) {
@@ -224,7 +230,11 @@ async function intake(
       // What just ended can be what another item waited for.
       if (waits.left.length && !paused) {
         const others = remaining.filter((entry) => !isItem(entry))
-        remaining = beforeRoutines(others, itemsNow(current), (entry) => !('slug' in entry))
+        remaining = beforeOwnWork(
+          others,
+          itemsNow(current),
+          (entry) => !('slug' in entry) && goesLast(entry),
+        )
       }
     }
     if (reason === 'empty' && waits.left.length)

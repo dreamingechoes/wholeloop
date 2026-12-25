@@ -170,6 +170,9 @@ export const DEFAULT_TEST_PATHS = '**/test/**,**/tests/**,**/__tests__/**,**/*.t
 export const SIGNALS_ACTIONS = ['list', 'propose', 'create'] as const
 export type SignalsAction = (typeof SIGNALS_ACTIONS)[number]
 
+/** The place of a correction next to the tasks of the queue (#552). */
+export const QUEUE_SIGNALS = ['after', 'before', 'urgent'] as const
+
 type Parsed = { value: string | number } | { problem: string }
 
 /**
@@ -313,13 +316,13 @@ export const angleSettings = (config: Config | null | undefined) =>
       : [],
   )
 
-const RULE_FIELDS = ['when', 'ignore'] as const
+const RULE_FIELDS = ['when', 'ignore', 'urgent'] as const
 type SignalField = (typeof RULE_FIELDS)[number] | 'per-day'
 export const DEFAULT_PER_DAY = 3
 /** What one source of failures has of its own, such as signals.app-errors.when (#551). */
 export function signalSetting(key: string): { source: string; field: SignalField } | null {
   const [, source = '', field] =
-    /^signals\.([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\.(when|ignore|per-day)$/.exec(key) ?? []
+    /^signals\.([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\.(when|ignore|urgent|per-day)$/.exec(key) ?? []
   return field ? { source, field: field as SignalField } : null
 }
 function parseSignalSetting(key: string, field: SignalField, raw: string): Parsed {
@@ -389,6 +392,7 @@ export const RUN_SETTINGS: readonly string[] = [
   'queue-incomplete',
   'queue-states',
   'queue-assigned',
+  'queue-signals',
   'factory-interval',
   'factory-parallel',
   'factory-restarts',
@@ -700,6 +704,14 @@ export const SETTINGS = {
         ? { value }
         : { problem: `queue-assigned must be one of ${ASSIGNED.join(', ')}.` },
   },
+  'queue-signals': {
+    default: 'after',
+    help: `when the factory starts the corrections of signals: ${QUEUE_SIGNALS.join(', ')}; urgent puts before the queue only what the rule signals.<source>.urgent chooses`,
+    parse: (value: string): Parsed =>
+      QUEUE_SIGNALS.some((known) => known === value)
+        ? { value }
+        : { problem: `queue-signals must be one of ${QUEUE_SIGNALS.join(', ')}.` },
+  },
   'factory-interval': {
     default: 5,
     help: 'the minutes between two looks of wl factory --watch at the queue, up to 1440',
@@ -879,7 +891,14 @@ export const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[]
 export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKey[] }[] = [
   {
     title: 'Queue',
-    keys: ['queue-order', 'queue-priorities', 'queue-incomplete', 'queue-states', 'queue-assigned'],
+    keys: [
+      'queue-order',
+      'queue-priorities',
+      'queue-incomplete',
+      'queue-states',
+      'queue-assigned',
+      'queue-signals',
+    ],
   },
   {
     title: 'Signals',

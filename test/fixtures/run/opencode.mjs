@@ -608,9 +608,18 @@ if (mode === 'refusal') {
     !readFileSync(join(spec, '..', 'issue.md'), 'utf8').includes(run.tracker.title)
   )
     throw new Error('Missing local tracker item.')
-  const criteria = run.tracker?.body.split('## Acceptance criteria\n').at(1)
+  // The task of a signal names no test, and its plan has to.
+  const criteria = run.tracker?.body
+    .split(/^## Acceptance criteria\n/m)
+    .at(1)
+    ?.replace(
+      /(passes after it)$/m,
+      `$1 — ${env.WL_TEST_SIGNAL_CHECK ?? 'checked by test "collapses spaces"'}`,
+    )
+  // Like a model, it says in its own words what a stranger wrote.
+  const title = run.signal ? 'Correct a failure' : run.tracker?.title
   const text = criteria
-    ? `# ${run.tracker.title}\n\n## Goal\n${run.tracker.title}.\n\n## Acceptance criteria\n${criteria}\n\n## Checks\nnpm test\n\n## Open questions\n`
+    ? `# ${title}\n\n## Goal\n${title}.\n\n## Acceptance criteria\n${criteria}\n\n## Checks\nnpm test\n\n## Open questions\n`
     : env.WL_TEST_RUN_SPEC?.replaceAll('<slug>', slug)
   // Like a model, it knows only the relative path that its prompt names.
   const template = /Follow (.+?): keep the usual/.exec(prompt)?.[1]
@@ -679,6 +688,13 @@ if (mode === 'refusal') {
   if (relative(process.cwd(), realpathSync(path)).startsWith('..'))
     throw new Error('Build spec outside checkout.')
   const approvedSpec = readFileSync(path, 'utf8')
+  if (env.WL_TEST_UNREPRODUCED) {
+    const said = ['--tried', 'Ran the title code', '--missing', 'The title that fails']
+    await wl('build', 'unreproduced', slug, ...said)
+    const part = { type: 'text', text: 'It is recorded, and nothing was changed.' }
+    console.log(JSON.stringify({ type: 'text', sessionID: session, part }))
+    process.exit(0)
+  }
   // A build with a minimum: the review comes between its checks and its commit.
   if (prompt.includes('go straight to the commit')) {
     const by = prompt.includes('Use --by policy for result approval') ? ['--by', 'policy'] : []

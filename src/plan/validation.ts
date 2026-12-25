@@ -2,6 +2,7 @@
 import { appSettings, readConfig } from '../check/config.js'
 import { detectAppStart, detectChecks } from '../check/detect.js'
 import { plannedMetrics } from '../metrics/plan.js'
+import { signalPlanProblems } from '../signals/proof.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { readRunFile } from '../state/store.js'
@@ -62,6 +63,7 @@ export function changeApprovalProblems(root: string, store: string, run: RunStat
     ...unansweredSections('spec', readRunFile(store, run.id, TEMPLATE_FILE), spec),
     ...appProblems(root, spec),
     ...repairProblems(run, spec),
+    ...signalPlanProblems(run, spec),
   ]
   if (run.partOf) {
     const own = readPrdFields(spec.sections).rollout

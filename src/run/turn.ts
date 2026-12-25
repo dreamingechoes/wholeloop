@@ -25,6 +25,7 @@ import { heldGate } from '../review/held.js'
 import { standingNow } from '../review/round.js'
 import { runTurn } from '../shared/headless.js'
 import { processStart } from '../shared/processes.js'
+import { signalBuildLines, signalPlanLines } from '../signals/proof.js'
 import type { ClientSession, NewEvent } from '../state/events.js'
 import { checkedTree } from '../state/project.js'
 import { findRun } from '../state/runs.js'
@@ -264,6 +265,7 @@ export async function takeTurn(
             decidesAlone(policy, context, io.env),
             Boolean(run.criteria),
           ),
+          ...signalPlanLines(run),
           ...(sentBack && feedback ? [replanPrompt(relative(work, feedback))] : []),
         ].join('\n')
       : [
@@ -271,6 +273,7 @@ export async function takeTurn(
           CHECKOUT,
           `Read the approved spec at ${relative(work, spec)} in the current checkout.`,
           'Complete this build only. Stop after the checked commit or if the person is needed.',
+          ...signalBuildLines(run),
           // The client refuses any other edit and ends the turn, which a small one does not deserve.
           ...(policy.paths.includes('.')
             ? []

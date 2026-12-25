@@ -73,6 +73,32 @@
           "required": ["slug", "at"],
           "additionalProperties": false
         },
+        "ended": {
+          "type": "object",
+          "properties": {
+            "slug": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": ["slug", "reason"],
+          "additionalProperties": false
+        },
+        "unreproduced": {
+          "type": "object",
+          "properties": {
+            "tried": {
+              "type": "string"
+            },
+            "missing": {
+              "type": "string"
+            }
+          },
+          "required": ["tried", "missing"],
+          "additionalProperties": false
+        },
         "uncertain": {
           "const": true
         }

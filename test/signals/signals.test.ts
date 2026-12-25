@@ -209,10 +209,16 @@ it('tells one that stopped after its fix from one that goes on, and one that cam
   expect(f.record()?.fixes).toMatchObject([{ id: 'E-412', slug: 'fix-app-errors-e-412' }])
   expect(f.record()?.fixes[0]).toHaveProperty('seen')
   expect(f.record()?.fixes[0]).not.toHaveProperty('stopped')
+  const on = 'goes on after fix-app-errors-e-412, released on 2027-01-12. Nothing else starts'
+  expect((await f.wl('signals')).out).toContain(on)
   // A whole day without it.
   f.time.now = NOW + 2 * DAY
   await f.wl('signals')
   expect(f.record()?.fixes[0]).toHaveProperty('stopped')
+  const stopped = 'stopped after fix-app-errors-e-412, released on 2027-01-12'
+  expect((await f.wl('signals')).out).toContain(stopped)
+  f.time.now = NOW + 12 * DAY
+  expect((await f.wl('signals')).out).not.toContain(stopped)
   expect((await report(f)).deserve).toMatchObject([{ slug: 'fix-app-errors-e-412' }])
   // Weeks later it is a new failure that names the earlier change.
   f.time.now = NOW + 20 * DAY

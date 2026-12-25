@@ -60,6 +60,7 @@ export const STEP: { [T in Type]: StepKind | 'around' | 'reading' | 'apart' } = 
   'build.kept': 'around',
   'build.replanned': 'around',
   'build.noted': 'around',
+  'build.unreproduced': 'around',
   'build.preparation-cleared': 'around',
   'build.preparing': 'around',
   'build.reviewed': 'around',

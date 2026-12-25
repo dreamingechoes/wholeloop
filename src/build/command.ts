@@ -86,6 +86,7 @@ import {
   uncommittedPaths,
   validBranchName,
 } from '../shared/git.js'
+import { signalBuildLines, unreproducedText } from '../signals/proof.js'
 import type { NewEvent } from '../state/events.js'
 import { checkedTree, type RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
@@ -130,7 +131,9 @@ const START_USAGE =
 const NOTE_USAGE = 'wl build note <slug> "<cause>"'
 const ANSWER_USAGE =
   'wl build answer <slug> <finding> "<reason>" | wl build answer <slug> <finding> --spec "<what it has to decide>"'
-const USAGE = `${START_USAGE} | wl build finish <slug> | wl build commit <slug> --message "<subject>" [--why "<paragraph>"] [--by policy] | ${NOTE_USAGE} | ${ANSWER_USAGE} | ${REMOVE_USAGE}`
+const UNREPRODUCED_USAGE =
+  'wl build unreproduced <slug> --tried "<what you looked at>" --missing "<what is needed>"'
+const USAGE = `${START_USAGE} | wl build finish <slug> | wl build commit <slug> --message "<subject>" [--why "<paragraph>"] [--by policy] | ${NOTE_USAGE} | ${ANSWER_USAGE} | ${UNREPRODUCED_USAGE} | ${REMOVE_USAGE}`
 /** A note is one line a lesson can quote, not a report. */
 const NOTE_LIMIT = 300
 const DEFAULT_LIMIT = 3
@@ -611,6 +614,7 @@ function reportStart(
         `Attempts: ${attemptsUsed} of ${limit} used${reopening ? ' for this follow-up' : ''}. Check with wl check --for ${run.slug}.`,
         `Approvals: ${approvals}`,
         `Verify: ${verify}`,
+        ...signalBuildLines(run),
         ...startLines(payload.lessons),
       ].join('\n'),
     )
@@ -1137,6 +1141,39 @@ async function note(args: string[], io: Io): Promise<number> {
   return EXIT.ok
 }
 
+/** The way out of a correction that would be a guess: what was tried, and what somebody has to find. */
+async function unreproduced(args: string[], io: Io): Promise<number> {
+  const { values, positionals } = parse(
+    args,
+    { json: { type: 'boolean' }, tried: { type: 'string' }, missing: { type: 'string' } },
+    UNREPRODUCED_USAGE,
+    true,
+  )
+  const line = (name: 'tried' | 'missing') => {
+    const text = values[name]?.trim().replace(/\s+/g, ' ') ?? ''
+    if (!text || text.length > NOTE_LIMIT)
+      throw usageError(
+        `Give --${name} one line of at most ${NOTE_LIMIT} characters.`,
+        UNREPRODUCED_USAGE,
+      )
+    return /[.!?]$/.test(text) ? text : `${text}.`
+  }
+  if (positionals.length > 1) throw usageError('Name one slug.', UNREPRODUCED_USAGE)
+  const found = { tried: line('tried'), missing: line('missing') }
+  const { root, store, run } = loadRun(io, positionals[0], UNREPRODUCED_USAGE)
+  if (!run.signal || run.commit || (run.phase !== 'building' && run.phase !== 'blocked'))
+    throw new CliError(
+      'Only the first build of a signal can end because its failure could not be reproduced.',
+      EXIT.refused,
+      `see where the work is with wl status ${run.slug}.`,
+    )
+  appendEvent(store, run.id, root, { type: 'build.unreproduced', found })
+  if (values.json)
+    printJson(io, 'wholeloop/build-unreproduced@1', { run: run.id, slug: run.slug, ...found })
+  else io.out(`${unreproducedText(run, found)} End the turn here.`)
+  return EXIT.ok
+}
+
 /**
  * Records why the build leaves the code as it is for a finding of the model's review (#437). The
  * next review and the person read the reason, so a finding is never dropped in silence.
@@ -1207,7 +1244,8 @@ export const buildCommand: Command = {
     if (sub === 'commit') return commit(rest, io)
     if (sub === 'note') return note(rest, io)
     if (sub === 'answer') return answer(rest, io)
+    if (sub === 'unreproduced') return unreproduced(rest, io)
     if (sub === 'remove') return remove(rest, io)
-    throw usageError('Choose start, finish, commit, note, answer or remove.', USAGE)
+    throw usageError('Choose start, finish, commit, note, answer, unreproduced or remove.', USAGE)
   },
 }

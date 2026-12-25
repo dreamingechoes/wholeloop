@@ -47,16 +47,27 @@ const clock = (at: string) => {
 const deserveWords = (amount: number) =>
   amount === 1 ? '1 deserves a task' : `${amount} deserve a task`
 
-function stateWords({ slug, pullRequest, task, uncertain, returned }: SignalStanding): string {
+function stateWords({
+  slug,
+  pullRequest,
+  task,
+  uncertain,
+  returned,
+  ended,
+  unreproduced,
+}: SignalStanding): string {
   return [
     ...(returned ? [`came back after ${returned.slug}`] : []),
     ...(slug
-      ? [`started as ${slug}${pullRequest ? `: ${pullRequest}` : ''}`]
+      ? [
+          `${unreproduced ? 'could not be reproduced in' : 'started as'} ${slug}${pullRequest ? `: ${pullRequest}` : ''}`,
+        ]
       : uncertain
         ? ['its task could not be confirmed']
         : task
           ? [`already a task${/^https?:/.test(task) ? `: ${task}` : `, ${task}`}`]
           : []),
+    ...(ended ? [`${ended.slug} did not correct it, because ${ended.reason}`] : []),
   ].join(', ')
 }
 
@@ -78,7 +89,18 @@ function rowsOf(list: readonly SignalStanding[]): string[] {
 }
 
 function reportLines(report: SourceReport, command: string): string[] {
-  const { source, channel, readAt, problem, when, deserve, others, ignored, dismissed } = report
+  const {
+    source,
+    channel,
+    readAt,
+    problem,
+    when,
+    deserve,
+    others,
+    ignored,
+    dismissed,
+    fixes = [],
+  } = report
   if (channel !== 'command')
     return [
       `${source}: ${channel === 'person' ? 'look for them in' : 'read it in a conversation with'} ${command}. wl reads only the sources with a command.`,
@@ -98,6 +120,13 @@ function reportLines(report: SourceReport, command: string): string[] {
     `${source}${read}: ${said}${problem ? ', from an earlier reading' : ''}`,
     ...(problem ? [`  ${problem} Nothing changed.`] : []),
     ...rowsOf(when ? deserve : others),
+    ...fixes
+      .filter(({ state }) => state === 'goes on' || state === 'stopped')
+      .map(({ id, slug, at, state }) =>
+        state === 'stopped'
+          ? `  ${id}  stopped after ${slug}, released on ${at.slice(0, 10)}`
+          : `  ${id}  goes on after ${slug}, released on ${at.slice(0, 10)}. Nothing else starts for it by itself`,
+      ),
     ...dismissed.map(
       ({ id, reason, until }) =>
         `  ${id}  left out${until ? ` until ${until.slice(0, 10)}` : ''}: ${reason}`,

@@ -139,6 +139,9 @@
                   },
                   "command": {
                     "type": "string"
+                  },
+                  "limit": {
+                    "type": "number"
                   }
                 },
                 "required": ["source", "command"],

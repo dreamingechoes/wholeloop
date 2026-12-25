@@ -744,6 +744,12 @@
               "task": {
                 "const": true
               },
+              "policy": {
+                "type": "string"
+              },
+              "evidence": {
+                "type": "string"
+              },
               "at": {
                 "type": "string"
               }

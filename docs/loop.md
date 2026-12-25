@@ -1540,6 +1540,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `queue-incomplete` | `ask` | What happens with a [queued task without acceptance criteria](autonomy.md#tasks-without-acceptance-criteria): `skip`, `ask` or `propose`. It can also be a personal setting, with `--user` |
 | `queue-states` | `none` | What your board calls [each state of a task](autonomy.md#show-the-work-on-your-board), as in `taken=In progress,review=In review`. It can also be a personal setting, with `--user` |
 | `queue-assigned` | `skip` | Whether the factory leaves a queued task that has somebody assigned: `skip` or `take`. It can also be a personal setting, with `--user` |
+| `queue-signals` | `after` | When the factory starts [the corrections of signals](autonomy.md#let-the-factory-correct-what-fails): `after` the queue, `before` it, or before it only what is `urgent`. It can also be a personal setting, with `--user` |
 | `factory-interval` | `5` | The minutes between two looks of [`wl factory --watch`](autonomy.md#keep-the-factory-watching) at the queue. It can also be a personal setting, with `--user` |
 | `factory-parallel` | `1` | How many tasks the factory works on at the same time, never more than the runs of the policy. It can also be a personal setting, with `--user` |
 | `factory-restarts` | `5` | How many times in a row [the factory service](autonomy.md#start-the-watch-again-by-itself) starts again after an error, before it gives up and tells you. It can also be a personal setting, with `--user` |
@@ -1549,6 +1550,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `signals-details` | `off` | Whether the task of a signal has its details, which can hold private data. It can also be a personal setting, with `--user` |
 | `signals-interval` | `15` | The minutes between two readings of a source of signals by the factory. It can also be a personal setting, with `--user` |
 | `signals.<name>.when`, `signals.<name>.ignore` | None | [The rules of a source](autonomy.md#turn-what-goes-wrong-into-tasks), which say what deserves a task. `none` removes one. They can also be personal settings, with `--user` |
+| `signals.<name>.urgent` | None | The rule that chooses what goes before the queue, with `queue-signals urgent`. It can also be a personal setting, with `--user` |
 | `signals.<name>.per-day` | `3` | How many tasks `wl` makes for that source in a day. It can also be a personal setting, with `--user` |
 | `signal-template` | `built-in` | The Markdown file whose [sections the task of a signal follows](#your-own-templates). It can also be a personal setting, with `--user` |
 | `issue-template` | `built-in` | The Markdown file whose [sections a published issue follows](#publishing-a-plan). It can also be a personal setting, with `--user` |

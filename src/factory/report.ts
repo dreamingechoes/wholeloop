@@ -137,6 +137,7 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
         ...(item.maintenance
           ? [`  Proposed by the maintenance routine ${item.maintenance.routine}.`]
           : []),
+        ...(item.signal ? [`  Corrects ${item.signal.item} of ${item.signal.source}.`] : []),
         ...(item.cost.models ? [`  ${modelLine(item.cost.models)}`] : []),
         ...(item.looks ? [`  ${looksLine(item.looks)}`] : []),
         ...(item.reads ? [`  ${readsLine(item.reads)}`] : []),

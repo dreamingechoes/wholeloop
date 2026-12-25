@@ -1444,6 +1444,12 @@
             },
             "task": {
               "const": true
+            },
+            "policy": {
+              "type": "string"
+            },
+            "evidence": {
+              "type": "string"
             }
           },
           "required": ["source", "item"],
@@ -3231,6 +3237,54 @@
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "note"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "build.unreproduced"
+        },
+        "found": {
+          "type": "object",
+          "properties": {
+            "tried": {
+              "type": "string"
+            },
+            "missing": {
+              "type": "string"
+            }
+          },
+          "required": ["tried", "missing"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "found"],
       "additionalProperties": false
     },
     {

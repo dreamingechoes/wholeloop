@@ -122,3 +122,4 @@
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"decision.case-settled","case":"case-1","settles":"Read it again at D+30."}
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"decision.case-ended","case":"case-1","seconds":20,"tokens":900,"conversation":{"client":"opencode","id":"case-session"}}
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"learn.recorded","decision":"keep","note":"It works.","success":[],"heard":"yes","against":"keep"}
+{"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"build.unreproduced","found":{"tried":"Ran the title code.","missing":"The title that fails."}}

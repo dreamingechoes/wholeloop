@@ -59,7 +59,7 @@ it('stops reading a source whose command or rules changed after the grant', asyn
   expect(await f.pass()).toEqual([
     'Signals of app-errors: Its command or its rules changed after the grant. Review them and grant a policy again.',
   ])
-  expect((await f.wl('policy', 'show')).out).toContain('so the factory does not read them')
+  expect((await f.wl('policy', 'show')).out).toContain('the factory does not read them')
   // A source that was bound later was never granted.
   await f.bind('other')
   expect(await f.pass()).toHaveLength(1)
@@ -132,4 +132,16 @@ it('runs the source of the extending guide that reads a log file', async () => {
     ],
     others: [{ title: 'No space left', count: 1 }],
   })
+})
+
+it.each([
+  ['app-errors=2', ['--kinds', 'docs'], 2, 'needs fix among the kinds of work'],
+  ['other=2', [], 3, 'There is no source of signals named other'],
+  ['app-errors', [], 2, 'The number for app-errors'],
+  ['app-errors=0', [], 2, 'The number for app-errors'],
+  ['app-errors=1,app-errors=2', [], 2, 'Name each source once'],
+])('refuses a grant of %s with %j', async (signals, more, code, message) => {
+  const f = await granted()
+  const refused = await f.wl('policy', 'grant', '--points', 'spec', '--signals', signals, ...more)
+  expect(refused).toMatchObject({ code, err: expect.stringContaining(message) })
 })

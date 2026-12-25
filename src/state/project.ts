@@ -23,7 +23,7 @@ import type {
   replanned,
 } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
-import type { signalRun } from '../contracts/signals.js'
+import type { signalRun, unreproduced } from '../contracts/signals.js'
 import { type ResearchAngle, withAngle } from '../discover/angles.js'
 import {
   type BriefCheck,
@@ -99,6 +99,8 @@ export interface RunState {
   maintenance?: Value<typeof maintenanceRun>
   /** The signal that it corrects (#551). */
   signal?: Value<typeof signalRun>
+  /** Its failure could not be reproduced, and nobody has said more since then. */
+  unreproduced?: Value<typeof unreproduced>
   planningWorktree?: string
   trackerComment?: 'attempted' | 'sent' | 'unconfirmed'
   /** The last move of its card on the board of the team (#547). */
@@ -548,6 +550,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         break
       case 'headless.replied':
         settleSpecAnswers(state, 'person')
+        delete state.unreproduced
         break
       case 'build.kept':
         closeFollowUp(state)
@@ -747,6 +750,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.phase = 'building'
         break
       case 'check.recorded':
+        delete state.unreproduced
         state.attempts = Math.max(state.attempts, event.attempt)
         state.lastCheck = {
           attempt: event.attempt,
@@ -959,6 +963,9 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         break
       case 'notes.retired':
         state.notesRetired = event.reason
+        break
+      case 'build.unreproduced':
+        state.unreproduced = event.found
         break
       case 'build.noted':
         state.notes.push(event.note)

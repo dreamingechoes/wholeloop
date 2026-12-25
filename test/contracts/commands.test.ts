@@ -746,6 +746,18 @@ Flag: flag.checkout
   },
   { name: name('plan-start'), args: ['signals', 'start', 'errors', 'E-1'] },
   { name: name('signals'), args: ['signals', 'errors'] },
+  {
+    name: name('build-unreproduced'),
+    args: ['build', 'unreproduced', 'fix-errors-e-1', '--tried', 'Ran it', '--missing', 'A title'],
+    before({ repo, env }) {
+      const store = env.WHOLELOOP_HOME ?? ''
+      const run = findRun(store, repo, 'fix-errors-e-1')
+      appendEvent(store, run?.id ?? '', repo, {
+        ...{ type: 'build.started', branch: 'wl/fix', base: 'main', limit: 3 },
+      })
+    },
+  },
+  { name: name('signals'), args: ['signals', 'errors'] },
   { name: name('policy'), args: ['policy', 'grant', '--maintain', 'licenses=1'] },
   { name: 'wholeloop/status@2', args: ['status'] },
   { name: name('clean-folders'), args: ['clean'] },

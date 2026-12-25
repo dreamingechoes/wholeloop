@@ -339,10 +339,10 @@ it('explains a read of the main checkout once in each step, and the step goes on
 }, 20_000)
 
 it.each([
-  ['compound', 'read <root>/titles.js', 2, 'a second command after one correction: read titles.js'],
+  ['compound', 'read <root>/titles.js', 4, 'read outside the checkout 4 times: read titles.js'],
   ['compound', 'edit <root>/titles.js', 1, 'client refused edit titles.js'],
-  ['compound', 'read /etc/hosts', 2, 'a second command after one correction: read '],
-  ['compound', 'grep /etc', 2, 'a second command after one correction: grep '],
+  ['compound', 'read /etc/hosts', 4, 'read outside the checkout 4 times: read '],
+  ['compound', 'grep /etc', 4, 'read outside the checkout 4 times: grep '],
   // What is refused inside the checkout is closed on purpose, and another turn would not open it.
   ['compound', 'read .env', 1, 'client refused read .env'],
 ])(

@@ -6,6 +6,7 @@ import { jsonEntries } from '../shared/json-entries.js'
 import { runCommand } from '../shared/process.js'
 import { oneLine } from '../shared/text.js'
 import { webUrl } from '../shared/web-url.js'
+import { startsOwnWork } from '../signals/grant.js'
 import type { Queued, Task } from './order.js'
 
 export type { Queued, Task } from './order.js'
@@ -27,11 +28,11 @@ export function taskBindings(root: string, store: string) {
 }
 
 /**
- * The commands that a grant covers now. A policy with routines alone has no queue to read, and what
+ * The commands that a grant covers now. A policy with routines or signals alone has no queue to read, and what
  * was bound since then stays unread until the person grants it.
  */
 export function grantedBindings(grant: Policy, root: string, store: string) {
-  if (!grant.queue && grant.maintain?.length) return {}
+  if (!grant.queue && startsOwnWork(grant)) return {}
   const { queue, comment, fingerprint } = taskBindings(root, store)
   return queue && fingerprint && grant.queue === fingerprint
     ? { queue, comment }

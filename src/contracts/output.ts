@@ -118,7 +118,15 @@ import {
   taskDifficulty,
   workType,
 } from './shared.js'
-import { signalExplained, signalItem, signalRun, signalsReport, signalsSummary } from './signals.js'
+import {
+  signalExplained,
+  signalItem,
+  signalRun,
+  signalsReport,
+  signalsSummary,
+  signalUse,
+  unreproduced,
+} from './signals.js'
 
 const run = runLink.properties
 const check = object({ name: string, command: string })
@@ -354,6 +362,7 @@ export const outputSchemas = {
     next: optional(string),
   }),
   'wholeloop/build-note@1': object({ ...run, note: string }),
+  'wholeloop/build-unreproduced@1': object({ ...run, tried: string, missing: string }),
   'wholeloop/build-remove@1': object({
     ...run,
     removed: array(object({ path: string, kept: boolean })),
@@ -1079,6 +1088,7 @@ export const outputSchemas = {
       }),
     ),
     maintenance: optional(array(maintenanceUse)),
+    signals: optional(array(signalUse)),
     /** After a grant: how many items a day it is enough for, like the last ones. */
     enough: optional(policyEnough),
   }),
@@ -1276,6 +1286,7 @@ export const outputSchemas = {
         integrationBase: optional(string),
         maintenance: optional(maintenanceRun),
         signal: optional(signalRun),
+        unreproduced: optional(unreproduced),
         trackerComment: optional(oneOf('attempted', 'sent', 'unconfirmed')),
         card: optional(cardMove),
         updatedAt: string,

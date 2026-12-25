@@ -29,6 +29,7 @@ import {
   type SourceRecord,
   signalPreference,
   sourceStanding,
+  takeInTurn,
 } from './sources.js'
 import { type SignalText, signalText } from './text.js'
 
@@ -162,8 +163,16 @@ export function textOf(
 const utcDay = (at: string) => at.slice(0, 10)
 
 /** Only one command sends for a source, so two passes at once cannot make two tasks or one too many. */
-export async function sending<T>({ root, store }: Place, name: string, work: () => Promise<T>) {
-  const release = takeRepositoryTask(store, root, `signals ${name}`)
+export async function sending<T>(
+  place: Place,
+  name: string,
+  work: () => Promise<T>,
+  /** Two lanes of the factory start work of one source at the same moment. */
+  inTurn = false,
+) {
+  const { root, store } = place
+  const task = `signals ${name}`
+  const release = await (inTurn ? takeInTurn(place, task) : takeRepositoryTask(store, root, task))
   if (!release)
     throw refuse(`Another wl command is sending the tasks of ${name}.`, 'wait until it ends.')
   try {

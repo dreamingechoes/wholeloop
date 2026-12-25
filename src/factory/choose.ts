@@ -210,7 +210,9 @@ export function chooseItems({
     const signal = signalOf(item)
     const reason =
       (signal
-        ? `it comes from the signal ${signal.id} of ${signal.source}. Start it with wl signals start ${signal.source} ${signal.id}`
+        ? grant?.signals?.some(({ source, limit }) => limit && source === signal.source)
+          ? `it comes from the signal ${signal.id}, and the policy counts it with those of ${signal.source}`
+          : `it comes from the signal ${signal.id} of ${signal.source}. Start it with wl signals start ${signal.source} ${signal.id}`
         : undefined) ??
       (grant && kindProblem(item, grant)) ??
       (item.assignees?.length && !rules.assigned
@@ -266,13 +268,13 @@ function awaited(
 
 export const leftLine = ({ id, title, reason }: Left) => `  ${id}  ${oneLine(title, 80)}: ${reason}`
 
-/** Queue items go after the work that is already open and before what a routine proposes. */
-export function beforeRoutines<T>(
+/** Queue items go after the work that is already open and before what the factory finds by itself. */
+export function beforeOwnWork<T>(
   others: readonly T[],
   items: readonly T[],
-  routine: (entry: T) => boolean,
+  own: (entry: T) => boolean,
 ): T[] {
-  const first = others.findIndex(routine)
+  const first = others.findIndex(own)
   const at = first < 0 ? others.length : first
   return [...others.slice(0, at), ...items, ...others.slice(at)]
 }
