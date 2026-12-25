@@ -810,6 +810,7 @@ Flag: flag.checkout
   { name: name('goal-approve'), args: ['goal', 'approve', goal] },
   { name: name('goal'), args: ['goal', goal] },
   { name: name('goals'), args: ['goal'] },
+  { name: name('tour'), args: ['tour'] },
   {
     name: name('goal-allow'),
     args: ['goal', goal, '--allow', 'smaller-page'],

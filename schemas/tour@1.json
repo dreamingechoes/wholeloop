@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/tour@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/tour@1"
+    },
+    "finished": {
+      "type": "boolean"
+    },
+    "alone": {
+      "type": "boolean"
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "enum": ["spec", "refused", "built", "reviewed", "draft", "result"]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["name", "lines"],
+        "additionalProperties": false
+      }
+    },
+    "seconds": {
+      "type": "number"
+    },
+    "folder": {
+      "type": "string"
+    }
+  },
+  "required": ["schema", "finished", "alone", "steps", "seconds"],
+  "additionalProperties": false
+}

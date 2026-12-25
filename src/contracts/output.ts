@@ -145,6 +145,7 @@ import {
   signalUse,
   unreproduced,
 } from './signals.js'
+import { tourReport } from './tour.js'
 import { viewReport } from './view.js'
 
 const run = runLink.properties
@@ -1457,6 +1458,7 @@ export const outputSchemas = {
     text: string,
   }),
   'wholeloop/view@1': viewReport,
+  'wholeloop/tour@1': tourReport,
   'wholeloop/uninstall@1': object({
     removed: optional(strings),
     kept: optional(strings),

@@ -17,6 +17,21 @@ npm link        # puts wl on your PATH
 wl --version
 ```
 
+## See one change first
+
+```sh
+wl tour                                        # an invented change, from its idea to its result
+```
+
+It takes less than a minute and needs only Node.js and Git. A script plays the model and another one the
+code host, and it says so. The commands, the checks, the commit, the records and the page are the ones
+of any other work, so you see `wl` refuse a change that was reported as done and was not. You approve the
+[spec](philosophy.md#spec) with a key. With `--alone`, or without a terminal, a
+[policy](autonomy.md) decides and each decision says so.
+
+Everything is in a temporary folder with records of its own, and nothing of yours is read or changed. The
+folder is removed at the end, unless you add `--keep`.
+
 ## Get a repository ready
 
 In the Git repository where you want to make a change:

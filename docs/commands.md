@@ -8,6 +8,14 @@ From a client, use the skill of a step. For example, `wl view` in a terminal is 
 
 ## Get ready
 
+### wl tour
+
+See one invented change go from its idea to its result, in a minute
+
+```text
+wl tour [--alone] [--keep] [--json]
+```
+
 ### wl setup
 
 Get this repository ready for its first change
