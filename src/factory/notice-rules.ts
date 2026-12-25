@@ -1,6 +1,14 @@
 // What a person can choose to hear, and the hours in which they hear nothing (#550). The settings read it
 // too, so it depends on nothing else.
-export const NOTICE_KINDS = ['parked', 'policy', 'paused', 'review', 'empty', 'summary'] as const
+export const NOTICE_KINDS = [
+  'parked',
+  'policy',
+  'paused',
+  'review',
+  'empty',
+  'summary',
+  'goal',
+] as const
 export type NoticeKind = (typeof NOTICE_KINDS)[number]
 
 const MINUTES = /^([01]\d|2[0-3]):([0-5]\d)$/

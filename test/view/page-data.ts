@@ -390,6 +390,9 @@ export const example: ViewReport = {
         until: 'draft',
         points: ['plan', 'commit'],
         kinds: ['fix', 'feature'],
+        goals: [
+          'Goal lighter-home: 2 of 3 attempts started in seven days. page-weight: 318 KB, from 412. The goal is at most 200. 2 of 5 attempts, until 2027-02-01.',
+        ],
       },
     },
   ],

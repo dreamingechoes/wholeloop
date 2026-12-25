@@ -1,5 +1,6 @@
 // Factory status and reports share the recorded queue, stop and cost shapes.
 
+import { goalAmount } from './goal.js'
 import {
   headlessInterruption,
   headlessStop,
@@ -198,6 +199,15 @@ export const factoryReport = object({
       /** The routine that proposed the item, which is not from the queue. */
       maintenance: optional(maintenanceRun),
       signal: optional(signalRun),
+      /** The goal that it is an attempt of, with what it moved. */
+      goal: optional(
+        object({
+          run: string,
+          slug: string,
+          before: optional(goalAmount),
+          after: optional(goalAmount),
+        }),
+      ),
     }),
   ),
   total: factoryCost,

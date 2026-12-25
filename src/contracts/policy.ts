@@ -1,5 +1,6 @@
 // A grant and its evidence have the same shape in the event log, status and reports.
 
+import { goalGrant } from './goal.js'
 import { maintenanceGrant } from './maintenance.js'
 import {
   array,
@@ -44,6 +45,8 @@ export const policyGrant = object({
   maintain: optional(array(maintenanceGrant)),
   /** The sources that the factory may read, as they were at the grant (#551). */
   signals: optional(array(signalGrant)),
+  /** The goals that the factory may work for, as they were agreed at the grant (#606). */
+  goals: optional(array(goalGrant)),
   /** Who settles a question of a plan. Without it, only the person. */
   questions: optional(literal('model')),
   /** The policy accepts criteria that wl proposed, once the review of the spec reaches this (#546). */

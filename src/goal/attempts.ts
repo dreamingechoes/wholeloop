@@ -2,15 +2,19 @@
 // so an interruption cannot lose an attempt or count it again.
 import type { ImpactRow } from '../learn/impact.js'
 import { meetsTarget } from '../metrics/value.js'
+import { oneLine } from '../shared/text.js'
 import type { GoalAmount, GoalAttempt, GoalNumber, GoalReading, GoalState } from '../state/goals.js'
 import type { RunState } from '../state/project.js'
 import { gainOf } from './gain.js'
 import { type Baseline, baselineFor } from './measure.js'
 import { amountOf, pairText } from './standing.js'
 
-/** A plan that was dropped before its build is an idea, and says nothing about the goal. */
-const tried = ({ phase, buildStartedAt }: RunState) =>
-  phase !== 'dropped' || buildStartedAt !== null
+/**
+ * A plan that the person dropped before its build is an idea, and says nothing about the goal. One of the
+ * factory was paid for, and without counting it a goal that nobody can reach would never end (#606).
+ */
+const tried = ({ phase, buildStartedAt, goalOf }: RunState) =>
+  phase !== 'dropped' || buildStartedAt !== null || goalOf?.policy !== undefined
 
 /** The first numbers that were read after a release. Later ones can be from other changes. */
 export const releasedRows = (run: RunState): readonly ImpactRow[] | undefined =>
@@ -62,17 +66,31 @@ export function notProposed(run: RunState, gain?: string): string {
   return why ? `not proposed: ${why}` : 'not proposed'
 }
 
+/** What the code host last said of its pull request, which the factory asks at each pass. */
+const requestOf = ({ pr, prObservation: seen }: RunState) =>
+  pr && seen?.url === pr.url ? seen : undefined
+
+/** Why a pull request was closed: the last words there of somebody who can write to the repository. */
+function whyClosed(run: RunState): string {
+  const last = requestOf(run)
+    ?.comments.filter(({ writes, body }) => writes && body.trim())
+    .sort((a, b) => a.at.localeCompare(b.at))
+    .at(-1)
+  return last ? `closed without merging: ${oneLine(last.body, 160)}` : 'closed without merging'
+}
+
 function onCommit(run: RunState, gain: string): Outcome {
   const measured = run.lastCheck?.goal
   const numbers = measured
     ? { before: amountOf(measured.before.measure), after: amountOf(measured.after.measure) }
     : {}
-  if (run.merge) return { ...numbers, result: measured ? 'gain' : 'unknown', text: 'merged' }
+  if (run.merge || requestOf(run)?.state === 'MERGED')
+    return { ...numbers, result: measured ? 'gain' : 'unknown', text: 'merged' }
   if (run.integrated) return { ...numbers, result: 'gain', text: 'integrated' }
   // One that is proposed already waits for whoever reviews it, whatever a follow-up measured.
   if (measured && measured.result !== 'gain' && !run.pr && usedUp(run))
     return { ...numbers, result: 'none', text: notProposed(run, gain) }
-  if (run.phase === 'closed') return { ...numbers, result: 'none', text: 'closed without merging' }
+  if (run.phase === 'closed') return { ...numbers, result: 'none', text: whyClosed(run) }
   if (run.phase === 'dropped')
     return { ...numbers, result: 'none', text: `dropped: ${run.dropReason ?? 'no reason given'}` }
   if (run.ended) return { ...numbers, result: 'unknown', text: 'ended before its merge' }
@@ -89,6 +107,8 @@ function afterRelease(goal: GoalState, run: RunState, before: GoalAmount | undef
   const terms = goal.agreed?.terms
   const reading = releasedReading(goal, run)
   const start = before ? { before } : {}
+  if (!run.merge && requestOf(run)?.state === 'MERGED')
+    return { ...start, result: 'open', text: MERGED }
   if (!run.merge) return { ...onCommit(run, ''), ...start }
   if (!reading || !terms || reading.measure.value === null)
     return run.learned
@@ -109,8 +129,12 @@ function afterRelease(goal: GoalState, run: RunState, before: GoalAmount | undef
   }
 }
 
+/** The code host has it, and its release is not recorded. */
+const MERGED = 'merged, and waits for its release'
+
 /** What an attempt needs before the goal can go on. */
 export function openNext({ slug, text }: GoalAttempt): string {
+  if (text === MERGED) return `record its release with wl release ${slug}`
   if (text === 'in review')
     return `once its pull request is merged, record it with wl release ${slug}`
   if (text.startsWith('released')) return `read its number with wl learn ${slug} when it is due`

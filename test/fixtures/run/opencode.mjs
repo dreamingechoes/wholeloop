@@ -35,6 +35,7 @@ if (argv[0] === 'serve' && process.env.WL_TEST_TOOL_CLIENT) {
 const prompt = claude ? argv[argv.indexOf('-p') + 1] : argv.at(-1)
 // A corrected turn repeats the person's answer first, then the rule that was missed.
 const words = prompt?.split('\n\nFrom wl, not the person: ')[0]
+const LOOKS = '\n- [ ] It looks right — checked by the person'
 const QUESTION = 'Which character should mark a shortened title?'
 const asks = (body = '') => /fixture question|Ask which text to use/.test(body)
 /** What a plan writes when nobody will answer. */
@@ -597,9 +598,16 @@ if (mode === 'refusal') {
   // The turn before asked, and this one either settles it or asks again.
   if (env.WL_TEST_STILL_ASKS) process.exit(0)
   const spec = join('.wholeloop', 'work', slug, 'spec.md')
-  writeFileSync(spec, readFileSync(spec, 'utf8').replace('## Checks\n', `${settled()}## Checks\n`))
+  writeFileSync(
+    spec,
+    readFileSync(spec, 'utf8').replace(LOOKS, '').replace('## Checks\n', `${settled()}## Checks\n`),
+  )
   await wl('plan', 'check', slug)
   await wl('plan', 'approve', slug, '--by', 'policy')
+} else if (env.WL_TEST_HOPELESS === step && run.goalOf) {
+  // A model that can show that nothing helps says so, as its prompt tells it to.
+  if (!prompt.includes(`Run wl drop ${slug} `)) throw new Error('The turn has no way to say so.')
+  await wl('drop', slug, 'The text cannot be shorter.')
 } else if (step === 'plan' && (!resumed || prompt.includes('The plan already exists.'))) {
   const spec =
     /Write only (.+?)\. Run wl plan check/.exec(prompt)?.[1] ??
@@ -634,8 +642,18 @@ if (mode === 'refusal') {
     : []
   const alone = env.WL_TEST_SETTLES ? settled() : ''
   writeFileSync(spec, text.replace('## Checks\n', `${alone}## Checks\n`) + added.join(''))
+  if (env.WL_TEST_PERSON_CHECK)
+    writeFileSync(
+      spec,
+      readFileSync(spec, 'utf8').replace('\n\n## Checks', `${LOOKS}\n\n## Checks`),
+    )
   await hang('plan')
   await wl('plan', 'check', slug)
+  if (env.WL_TEST_PERSON_CHECK) {
+    const { status } = await call('plan', 'approve', slug, '--by', 'policy')
+    if (status !== 3) throw new Error('Expected the check of the person to be refused.')
+    process.exit(0)
+  }
   if (prompt.includes('The review of wl comes next')) {
     appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify({ plans: slug, prompt })}\n`)
     if (env.WL_TEST_HASTY)
@@ -659,8 +677,8 @@ if (mode === 'refusal') {
       ),
     )
   if (
-    run.tracker &&
-    (!asks(run.tracker.body) || hasty) &&
+    (run.tracker || run.goalOf) &&
+    (!asks(run.tracker?.body) || hasty) &&
     (prompt.includes('--by policy') || mode === 'force-policy')
   )
     await wl('plan', 'approve', slug, '--by', 'policy')
@@ -818,13 +836,18 @@ if (mode === 'refusal') {
         ? "test('blank title CI', () => assert.equal(titles(' '), 'Untitled'))\n"
         : ''),
   )
+  // Each attempt at a goal leaves the next number of the test, and the last one stays.
+  if (env.WL_TEST_RUN_NUMBERS && run.goalOf) {
+    const numbers = env.WL_TEST_RUN_NUMBERS.split(',')
+    const attempt = Number(/-(\d+)$/.exec(slug)?.[1] ?? 1)
+    writeFileSync('page-weight', `${numbers[attempt - 1] ?? numbers.at(-1)} KB\n`)
+  }
   await hang('build')
   // A model whose check says no, and that has nothing else to try.
-  if (env.WL_TEST_RUN_GIVES_UP) {
-    await call('check', '--for', slug)
-    process.exit(0)
-  }
-  await wl('check', '--for', slug)
+  if (env.WL_TEST_RUN_GIVES_UP || (env.WL_TEST_RUN_NUMBERS && run.goalOf)) {
+    const { status } = await call('check', '--for', slug)
+    if (status || env.WL_TEST_RUN_GIVES_UP) process.exit(0)
+  } else await wl('check', '--for', slug)
   if (prompt.includes('The review of wl comes next')) {
     appendFileSync(env.WL_TEST_RUN_LOG, `${JSON.stringify({ builds: slug, prompt })}\n`)
     if (!env.WL_TEST_HASTY) process.exit(0)

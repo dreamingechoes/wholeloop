@@ -46,10 +46,15 @@ export function treeChanges(
   return { stat: stat.join('\n').trim(), files }
 }
 
-/** Where the branch left the default branch, now; falls back to the base recorded at start. */
+/**
+ * Where the branch left its base, now; falls back to the base recorded at start. Compared with the
+ * default branch, a build that starts from an integration branch would also own what came before it
+ * (#606). Once integrated it is part of that branch, so only the recorded start still tells.
+ */
 function forkPoint(root: string, run: RunState, tip: string): string | null {
+  if (run.integrated && run.base) return run.base
   try {
-    return git(root, ['merge-base', tip, defaultBranch(root)])
+    return git(root, ['merge-base', tip, run.integrationBase ?? defaultBranch(root)])
   } catch {
     return run.base
   }

@@ -170,6 +170,8 @@ export async function startPlan(
     sliceSlug?: string
     maintenance?: Value<typeof maintenanceOrigin>
     signal?: Value<typeof signalOrigin>
+    /** The policy that starts an attempt of a goal. */
+    goalPolicy?: string
   } = {},
 ): Promise<number> {
   const { values, positionals } = parse(
@@ -349,7 +351,14 @@ export async function startPlan(
     ...(adopted ? { lesson: adopted } : {}),
     ...(slice ? { partOf: { run: slice.initiative.id, slug: slice.initiative.slug } } : {}),
     ...(fromRun ? { from: { run: fromRun.id, slug: fromRun.slug } } : {}),
-    ...(aim ? { goalOf: { run: aim.run, slug: aim.slug } } : {}),
+    ...(aim
+      ? {
+          goalOf: {
+            ...{ run: aim.run, slug: aim.slug },
+            ...(source.goalPolicy ? { policy: source.goalPolicy } : {}),
+          },
+        }
+      : {}),
     budget,
     ...(gate ? { gate } : {}),
   })
@@ -1130,11 +1139,12 @@ async function approve(args: string[], io: Io): Promise<number> {
     )
   requireActiveRun(run)
   requireOwnPlan(run)
-  const delegated = run.tracker
-    ? policyDecides(values.by, { root, store, work: root }, io.env, 'spec', () =>
-        Boolean(io.env[REPLY]),
-      )
-    : actor(values.by)
+  const delegated =
+    run.tracker || run.goalOf
+      ? policyDecides(values.by, { root, store, work: root }, io.env, 'spec', () =>
+          Boolean(io.env[REPLY]),
+        )
+      : actor(values.by)
   const accept = values.accept?.trim()
   if (values.accept !== undefined && (!accept || accept.includes('\n') || delegated))
     throw usageError(
@@ -1216,7 +1226,9 @@ async function approve(args: string[], io: Io): Promise<number> {
     else io.out(`${slug} is already approved. ${next}`)
     return EXIT.ok
   }
-  if ((delegated || run.tracker) && (workType !== run.workType || issue !== run.issue))
+  // What an attempt of a goal changes is only known in its plan. The policy still says which kinds.
+  const chosen = Boolean(run.goalOf && !run.tracker) && issue === run.issue
+  if ((delegated || run.tracker) && !chosen && (workType !== run.workType || issue !== run.issue))
     ask('The tracker item and type must stay as recorded.')
   const standing = planStanding(run.planReviews, approvalHash(text))
   if (!accept) requirePassed(run, approvalHash(text))

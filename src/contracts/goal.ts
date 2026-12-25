@@ -66,6 +66,11 @@ export const goalReading = object({
 
 /** The goal that a change works for, and what it moved before its commit (#605). */
 export const goalLink = object({ run: string, slug: string })
+/** The same for the plan that starts it, with the policy that did when it was the factory (#606). */
+const origin = { run: string, slug: string, policy: optional(string) }
+export const goalOrigin = object(origin)
+/** The same in the state of a run, with the moment it started. */
+export const goalRun = object({ ...origin, at: string })
 export const goalResult = oneOf('gain', 'no gain', 'worse', 'guardrail')
 export const goalMeasured = object({
   ...{ goal: goalLink, result: goalResult },
@@ -125,6 +130,23 @@ const summary = {
   spoiled: optional(literal(true)),
 }
 export const goalSummary = object(summary)
+
+/** How many attempts at a goal a policy lets the factory start, for what the person saw then (#606). */
+export const goalGrant = object({
+  ...{ goal: string, run: string },
+  /** Fingerprint of the terms that were agreed. Others need a new grant. */
+  agreed: string,
+  /** In any seven days. */
+  limit: number,
+})
+export const goalUse = object({
+  ...{ goal: string, limit: number, started: number },
+  /** The attempt that has to end first. */
+  waiting: optional(string),
+  /** Why the factory starts nothing else for it. */
+  stopped: optional(string),
+  standing: optional(goalSummary),
+})
 
 export const goalCheck = object({
   ...{ run: string, slug: string },

@@ -10,6 +10,7 @@ import {
   goalAmount,
   goalEnd,
   goalMeasured,
+  goalOrigin,
   goalReading,
   goalTerms,
   goalUnmeasured,
@@ -229,7 +230,7 @@ export const eventSchema = union(
     partOf: optional(runLink),
     from: optional(runLink),
     /** The goal that it is an attempt of (#605). */
-    goalOf: optional(runLink),
+    goalOf: optional(goalOrigin),
     budget: optional(number),
     // What its review has to reach before the approval. Lowering a setting does not change it (#527).
     gate: optional(reviewGate),

@@ -19,7 +19,7 @@ import { mergeLines } from '../factory/choose.js'
 import { duration, escalationsOf, openRuns, watchLines } from '../factory/escalation.js'
 import { policyNotices } from '../factory/tell.js'
 import { attemptsOf } from '../goal/attempts.js'
-import { unmeasuredText } from '../goal/lines.js'
+import { goalNote, unmeasuredText } from '../goal/lines.js'
 import { patienceOf } from '../goal/settings.js'
 import { type GoalSummary, standingText, summaryOf } from '../goal/standing.js'
 import { hostFor } from '../hosts/index.js'
@@ -428,6 +428,7 @@ export function formatRuns(
         : ''
     const notes = [
       ...(run.maintenance ? [`maintenance ${run.maintenance.routine}`] : []),
+      ...(run.goalOf ? [goalNote(run)] : []),
       ...(run.signal ? [`signal ${run.signal.item} of ${run.signal.source}`] : []),
       ...attentionNotes(attention, now),
       ...policyNote(run),

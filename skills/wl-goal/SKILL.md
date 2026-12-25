@@ -65,6 +65,7 @@ With the slug of a goal, start at step 6. Without one, `wl goal` lists them all.
    follow the `wl-plan` skill, and start the plan with
    `wl plan start <attempt> --type <type> --for <slug> "<the idea>"`. Say in `## Expected gain` how much
    the number should move, and why. One attempt at a time: end or merge it before the next one.
+   The factory can make them alone once the person grants it from their terminal, with `wl policy grant --goals`.
 
 ## Do not
 

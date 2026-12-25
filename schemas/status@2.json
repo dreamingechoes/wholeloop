@@ -475,6 +475,28 @@
                     "additionalProperties": false
                   }
                 },
+                "goals": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "goal": {
+                        "type": "string"
+                      },
+                      "run": {
+                        "type": "string"
+                      },
+                      "agreed": {
+                        "type": "string"
+                      },
+                      "limit": {
+                        "type": "number"
+                      }
+                    },
+                    "required": ["goal", "run", "agreed", "limit"],
+                    "additionalProperties": false
+                  }
+                },
                 "questions": {
                   "const": "model"
                 },
@@ -3771,6 +3793,9 @@
                 "type": "string"
               },
               "slug": {
+                "type": "string"
+              },
+              "policy": {
                 "type": "string"
               },
               "at": {

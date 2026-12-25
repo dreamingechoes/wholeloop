@@ -2,6 +2,7 @@
 // (#550). Each cause is told once, by the command that is already bound for parked runs. What the
 // message says is also in wl status and wl factory report, because nobody has to bind a command.
 import type { Io } from '../cli/io.js'
+import type { GoalStop } from '../goal/intake.js'
 import { type Binding, resolveBindings } from '../integrations/bindings.js'
 import { storedPolicy } from '../policy/policy.js'
 import { count } from '../shared/count.js'
@@ -101,6 +102,14 @@ export function reviewNotices(
     }
   })
 }
+
+/** Why the factory starts nothing else for a goal, so that nobody waits for it (#606). */
+export const goalNotices = (stops: readonly GoalStop[]): Notice[] =>
+  stops.map(({ goal, key, text }) => ({
+    key,
+    text: `Goal ${goal}: ${text}`,
+    next: `wl goal ${goal}`,
+  }))
 
 export const emptyNotice: Notice = {
   key: 'empty',

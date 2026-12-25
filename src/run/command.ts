@@ -28,7 +28,7 @@ import { answerTo, proposalStop, refusedStop } from '../plan/proposal.js'
 import { reviewedLines } from '../plan/review-lines.js'
 import { proposedText, standingOf } from '../plan/standing.js'
 import { angleReview } from '../policy/angle-review.js'
-import { decidesAlone, decisionLine } from '../policy/decision.js'
+import { askedFor, decidesAlone, decisionLine } from '../policy/decision.js'
 import {
   activePolicy,
   applyBudget,
@@ -242,7 +242,7 @@ function nextStep(
   if (run.phase === 'dropped' && run.goalOf)
     return stop(
       'limit',
-      `${run.slug} ended: ${run.dropReason ?? 'dropped'}.`,
+      `${run.slug} ended: ${(run.dropReason ?? 'dropped').replace(/\.$/, '')}.`,
       `wl goal ${run.goalOf.slug} shows what is left.`,
     )
   if (run.unmeasured && !reply)
@@ -308,7 +308,7 @@ function nextStep(
       !reply &&
       checked?.type === 'plan.checked' &&
       checked.approvalHash &&
-      (!run.tracker ||
+      (!askedFor(run, grant) ||
         !grant.points.includes('spec') ||
         approvalRestriction(root, env, 'spec') ||
         (work !== root && approvalRestriction(work, env, 'spec')))

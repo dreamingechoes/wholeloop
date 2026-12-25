@@ -4,6 +4,7 @@ import { printJson } from '../cli/output.js'
 import type { factoryReport } from '../contracts/factory.js'
 import type { Value } from '../contracts/schema.js'
 import { modelCosts, modelLine } from '../cost/models.js'
+import { amountOf, pairText } from '../goal/standing.js'
 import { agreedLines } from '../plan/proposal.js'
 import { decisionLine } from '../policy/decision.js'
 import { policySummary, projectCosts } from '../policy/policy.js'
@@ -34,6 +35,27 @@ function reviewIn(run: RunState) {
   const review = reviewSummaryOf(run)
   return review ? { review } : {}
 }
+
+/** An attempt of a goal has no task, so its goal says what it is for. */
+const taskOf = ({ tracker, goalOf, slug }: RunState) =>
+  tracker ?? (goalOf && { id: `goal/${goalOf.slug}`, title: slug, body: '', url: '' })
+
+function goalIn({ goalOf, lastCheck }: RunState) {
+  if (!goalOf) return {}
+  const { run, slug } = goalOf
+  const measured = lastCheck?.goal
+  return {
+    goal: {
+      ...{ run, slug },
+      ...(measured
+        ? { before: amountOf(measured.before.measure), after: amountOf(measured.after.measure) }
+        : {}),
+    },
+  }
+}
+
+const goalLine = ({ slug, before, after }: NonNullable<ReturnType<typeof goalIn>['goal']>) =>
+  `For the goal ${slug}${after ? `: ${pairText(before, after)}` : ''}.`
 
 function looksIn(turns: NonNullable<RunState['headless']>['turns']) {
   const looks = turns.flatMap(({ looks }) => looks ?? [])
@@ -70,13 +92,14 @@ export function factoryReportFor(
   )
   const items = projectCosts(root, store, io.env, new Set(claimed.map(({ id }) => id))).flatMap(
     ({ run, output, seconds }) => {
-      if (!run.tracker) return []
+      const task = taskOf(run)
+      if (!task) return []
       const stop = run.factoryStop ?? run.headless?.stop
       const pull = pullWords(run)
       const { interrupted } = withInterruption(store, run).headless ?? {}
       return [
         {
-          ...run.tracker,
+          ...task,
           run: run.id,
           slug: run.slug,
           ...(run.requeuedFrom ? { requeuedFrom: run.requeuedFrom } : {}),
@@ -97,6 +120,7 @@ export function factoryReportFor(
           ...(run.card ? { card: run.card } : {}),
           ...(run.maintenance ? { maintenance: run.maintenance } : {}),
           ...(run.signal ? { signal: run.signal } : {}),
+          ...goalIn(run),
         },
       ]
     },
@@ -137,6 +161,7 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
         ...(item.maintenance
           ? [`  Proposed by the maintenance routine ${item.maintenance.routine}.`]
           : []),
+        ...(item.goal ? [`  ${goalLine(item.goal)}`] : []),
         ...(item.signal ? [`  Corrects ${item.signal.item} of ${item.signal.source}.`] : []),
         ...(item.cost.models ? [`  ${modelLine(item.cost.models)}`] : []),
         ...(item.looks ? [`  ${looksLine(item.looks)}`] : []),

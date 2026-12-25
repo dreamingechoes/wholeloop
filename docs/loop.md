@@ -1172,7 +1172,7 @@ keeps its last number:
 
 | It ends | When |
 | --- | --- |
-| Met | The number reaches the target on the default branch, with every guardrail in place |
+| Met | The number reaches the target on the default branch, or on the integration branch [of the factory](autonomy.md#let-the-factory-work-towards-a-goal), with every guardrail in place |
 | No more attempts | It used the ones that you agreed |
 | Past its date | The last day is over |
 | No progress | Two attempts in a row brought no gain, or as many as `goal-patience` says |
@@ -1232,6 +1232,8 @@ and the numbers still come from the files that you agreed.
 After `no progress`, or when a later change takes back a goal that was met, you can go on with a new idea:
 `wl goal lighter-home --continue "Load the comments after the first scroll"`. Every other end needs new
 limits, which you agree again.
+
+A policy can let the factory [plan and build the attempts by itself](autonomy.md#let-the-factory-work-towards-a-goal).
 
 ## Recording the person's checks
 
@@ -1883,6 +1885,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `queue-states` | `none` | What your board calls [each state of a task](autonomy.md#show-the-work-on-your-board), as in `taken=In progress,review=In review`. It can also be a personal setting, with `--user` |
 | `queue-assigned` | `skip` | Whether the factory leaves a queued task that has somebody assigned: `skip` or `take`. It can also be a personal setting, with `--user` |
 | `queue-signals` | `after` | When the factory starts [the corrections of signals](autonomy.md#let-the-factory-correct-what-fails): `after` the queue, `before` it, or before it only what is `urgent`. It can also be a personal setting, with `--user` |
+| `queue-goals` | `after` | When the factory starts [the attempts at a goal](autonomy.md#let-the-factory-work-towards-a-goal): `after` the queue or `before` it. It can also be a personal setting, with `--user` |
 | `factory-interval` | `5` | The minutes between two looks of [`wl factory --watch`](autonomy.md#keep-the-factory-watching) at the queue. It can also be a personal setting, with `--user` |
 | `factory-parallel` | `1` | How many tasks the factory works on at the same time, never more than the runs of the policy. It can also be a personal setting, with `--user` |
 | `factory-restarts` | `5` | How many times in a row [the factory service](autonomy.md#start-the-watch-again-by-itself) starts again after an error, before it gives up and tells you. It can also be a personal setting, with `--user` |
