@@ -30,13 +30,14 @@ import { dayResumes, letThrough, openRuns, pauseLine } from './escalation.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
 import { moveCards } from './move.js'
 import { NEXT, showNext } from './next.js'
-import { tellPerson } from './notify.js'
+import { parkedRuns } from './notify.js'
 import { openIntake, type Pause, pausedNow } from './pause.js'
 import { lookAtPulls } from './pulls.js'
 import { grantedBindings, type Queued, readQueue } from './queue.js'
 import { factoryReportFor, printFactory } from './report.js'
 import { factorySetting } from './settings.js'
 import { stayFactory } from './stay.js'
+import { pauseNotices, policyNotices, reviewNotices, tellNotices } from './tell.js'
 import { WATCH, watchFactory } from './watch.js'
 import {
   advance,
@@ -225,13 +226,20 @@ async function intake(
     }
     if (reason === 'empty' && waits.left.length)
       stop('empty', 'Nothing else in the queue can start now.')
-    if (pulls.due.length || pulls.parked.length) {
-      const binding = resolveBindings(root, store).find(
-        ({ point, channel }) => point === 'notify.person' && channel === 'command',
-      )
-      const seen = [...pulls.parked, ...pulls.due]
-      await tellPerson(io, store, root, seen, binding, true, notes)
-    }
+    const seen = [...pulls.parked, ...pulls.due]
+    const { due } = parkedRuns(io, store, root, seen, true, notes)
+    const now = io.clock?.now() ?? Date.now()
+    await tellNotices(
+      { root, store, io },
+      {
+        ...{ now, retry: true, notes, parked: due },
+        known: {
+          policy: policyNotices({ root, store }, now),
+          paused: pauseNotices(paused),
+          review: reviewNotices({ root, store }, waits.merges),
+        },
+      },
+    )
     if (!running()) stop('requested', 'Intake stopped at the person’s request.')
     return EXIT.ok
   } finally {
@@ -308,7 +316,16 @@ export const factoryCommand: Command = {
         ...(chosen === undefined ? {} : { parallel: chosen }),
       })
     }
-    const grant = activePolicy(store, root)
+    let grant: Policy
+    try {
+      grant = activePolicy(store, root)
+    } catch (error) {
+      // A pass that a scheduler starts has nobody to read this.
+      const now = io.clock?.now() ?? Date.now()
+      const policy = policyNotices({ root, store }, now)
+      await tellNotices({ root, store, io }, { now, retry: true, known: { policy } })
+      throw error
+    }
     // A setting is for every policy, so a smaller one only lowers it.
     const parallel = chosen ?? Math.min(factorySetting(root, store, 'factory-parallel'), grant.runs)
     if (!Number.isSafeInteger(parallel) || parallel < 1 || parallel > grant.runs)

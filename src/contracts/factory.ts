@@ -77,10 +77,12 @@ export const intakePause = object({
   /** When it looks again without anybody. */
   until: optional(string),
   client: optional(string),
-  /** Whether the person heard of it. */
+  /** Not written any more, since the notices keep it (#550). A state that has it is still valid. */
   told: optional(oneOf('sent', 'failed', 'nobody')),
 })
 const queueStanding = {
+  /** The queue was read, and nothing in it is left to take. */
+  empty: optional(literal(true)),
   paused: optional(intakePause),
   left: optional(array(leftItem)),
   /** Set when nothing in the queue can start before a merge, the one that frees most first. */

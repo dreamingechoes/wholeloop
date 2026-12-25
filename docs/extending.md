@@ -1000,14 +1000,15 @@ Does the spec say what happens with each piece of personal data that it touches?
 ## Tell the person about a parked run
 
 A [factory watch](autonomy.md#keep-the-factory-watching) runs the `notify.person` command once for
-each stop that needs the person. The point accepts a `command` binding, or `none` to send nothing.
+each stop that needs the person, and for the other things that
+[`notify-about`](autonomy.md#hear-from-the-factory-without-looking) names. The point accepts a `command` binding, or `none` to send nothing.
 The command runs in the repository, has ten seconds to finish, and reads the message from its
 environment:
 
 | Variable | Value |
 | --- | --- |
 | `WHOLELOOP_NOTIFY_SLUG` | The run that is waiting, or `factory` when it is not about one |
-| `WHOLELOOP_NOTIFY_KIND` | `question`, `decision`, `refusal` or `limit`. It is `paused` when [the factory service](autonomy.md#start-the-watch-again-by-itself) gave up |
+| `WHOLELOOP_NOTIFY_KIND` | `question`, `decision`, `refusal` or `limit` for a parked run. `policy`, `paused`, `review`, `empty` or `summary` for the factory. `several` when it joins what waited for the end of the quiet hours |
 | `WHOLELOOP_NOTIFY_TEXT` | The question, or why the run stopped. It starts with the routine when one proposed the work |
 | `WHOLELOOP_NOTIFY_NEXT` | The command or step that continues it |
 | `WHOLELOOP_NOTIFY_URL` | The pull request or tracker item, when there is one |

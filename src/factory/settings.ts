@@ -3,7 +3,14 @@ import { readConfig, SETTINGS, settingIn } from '../check/config.js'
 import { readUserConfig } from '../state/store.js'
 
 type Numeric = 'factory-interval' | 'factory-parallel' | 'factory-restarts'
-type Setting = Numeric | 'factory-pause-after' | 'factory-fallback'
+type Setting =
+  | Numeric
+  | 'factory-pause-after'
+  | 'factory-fallback'
+  | 'notify-about'
+  | 'notify-before'
+  | 'notify-quiet'
+  | 'notify-summary'
 
 export const factoryPreference = (root: string, store: string, key: Setting) =>
   [readConfig(root), readUserConfig(store)]

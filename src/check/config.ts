@@ -8,6 +8,7 @@ import type { Kind } from '../angles/files.js'
 import { didYouMean } from '../cli/suggest.js'
 import { outputTokens } from '../cost/budget.js'
 import { MAX_RESEARCH_ANGLES } from '../discover/angles.js'
+import { NOTICE_KINDS, quietHours } from '../factory/notice-rules.js'
 import {
   ASSIGNED,
   CARD_STATES,
@@ -357,6 +358,10 @@ export const RUN_SETTINGS: readonly string[] = [
   'factory-restarts',
   'factory-pause-after',
   'factory-fallback',
+  'notify-about',
+  'notify-before',
+  'notify-quiet',
+  'notify-summary',
   'terminal',
 ]
 
@@ -676,6 +681,38 @@ export const SETTINGS = {
           }
     },
   },
+  'notify-about': {
+    default: 'parked,policy,paused',
+    help: `what notify.person hears, separated by commas, from ${NOTICE_KINDS.join(', ')}, or none`,
+    parse: (value: string): Parsed => {
+      const given = value.split(',').map((kind) => kind.trim())
+      return value === 'none' ||
+        given.every((kind) => (NOTICE_KINDS as readonly string[]).includes(kind))
+        ? { value: [...new Set(given)].join(',') }
+        : { problem: `notify-about needs names from ${NOTICE_KINDS.join(', ')}, or none.` }
+    },
+  },
+  'notify-before': {
+    default: 24,
+    help: 'how many hours before its end you hear that the policy ends',
+    parse: wholeNumber('notify-before', 1),
+  },
+  'notify-quiet': {
+    default: 'none',
+    help: 'the hours in which nothing is sent, as in 22:00-08:00 in the time of this machine, or none. What waited comes after them in one message',
+    parse: (value: string): Parsed =>
+      value === 'none' || quietHours(value)
+        ? { value: value.replaceAll(' ', '') }
+        : { problem: 'notify-quiet needs two different times, as in 22:00-08:00, or none.' },
+  },
+  'notify-summary': {
+    default: 'day',
+    help: 'day or week: how often the summary comes, when notify-about names it',
+    parse: (value: string): Parsed =>
+      value === 'day' || value === 'week'
+        ? { value }
+        : { problem: 'notify-summary must be day or week.' },
+  },
   terminal: {
     default: 'rich',
     help: 'rich or plain: whether your own terminal shows colour, progress and lines of its width',
@@ -794,6 +831,10 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'factory-restarts',
       'factory-pause-after',
       'factory-fallback',
+      'notify-about',
+      'notify-before',
+      'notify-quiet',
+      'notify-summary',
     ],
   },
   {

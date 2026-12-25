@@ -15,6 +15,7 @@ import { personCheckLines } from '../confirm/evidence.js'
 import { resultsOf } from '../discover/results.js'
 import { mergeLines } from '../factory/choose.js'
 import { duration, escalationsOf, openRuns, watchLines } from '../factory/escalation.js'
+import { policyNotices } from '../factory/tell.js'
 import { hostFor } from '../hosts/index.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
 import { initiativeDecisionDue, successIn } from '../learn/decision-due.js'
@@ -564,7 +565,10 @@ export const statusCommand: Command = {
     for (const line of boardAddresses(named, runs, everything)) io.out(line)
     // The rest is about the repository and not about one piece of work.
     if (slug) return EXIT.ok
-    if (policy?.warning) io.out(policy.warning)
+    // Who never let the factory work has no use for a policy that ended long ago.
+    const [ends] = root && factory ? policyNotices({ root, store }, now) : []
+    if (ends) io.out(`${ends.text} Next: ${ends.next}`)
+    else if (policy?.warning) io.out(policy.warning)
     if (factory) io.out(`Factory ${factory.phase}.${factory.message ? ` ${factory.message}` : ''}`)
     for (const line of watchLines(factory, false)) io.out(line)
     for (const line of serviceLines(service, factory?.phase === 'stopping')) io.out(line)

@@ -18,7 +18,7 @@ import {
 } from './escalation.js'
 import { cause } from './work.js'
 
-const SENDS = 3
+export const SENDS = 3
 const SEND_TIMEOUT_MS = 10_000
 
 export type Told = Omit<Escalation, 'waited'>
@@ -48,12 +48,20 @@ function escalate(io: Io, store: string, root: string, run: RunState, state: Sta
   })
 }
 
+export interface About {
+  slug: string
+  kind: string
+  text: string
+  next: string
+  url?: string | undefined
+}
+
 /** Run the command that the person bound, with one message in its environment. */
 export async function sendAbout(
   io: Io,
   root: string,
   binding: Binding,
-  about: { slug: string; kind: string; text: string; next: string; url?: string },
+  about: About,
 ): Promise<boolean> {
   const { exitCode } = await runCommand(binding.source, {
     cwd: root,
@@ -71,27 +79,24 @@ export async function sendAbout(
   return exitCode === 0
 }
 
-async function send(io: Io, store: string, root: string, binding: Binding, told: Told) {
-  const record = (state: Extract<RunEvent, { type: 'factory.notified' }>['state']) =>
+/** Writes in the log of a parked run how its message went. */
+export const sendParked =
+  (store: string, root: string, told: Told) =>
+  (state: Extract<RunEvent, { type: 'factory.notified' }>['state']) => {
     appendEvent(store, told.run, root, { type: 'factory.notified', state })
-  // A send that was interrupted may have arrived. Reserve it first, so it is never repeated.
-  record('attempted')
-  const { slug, kind, message: text, next, url } = told
-  record((await sendAbout(io, root, binding, { slug, kind, text, next, url })) ? 'sent' : 'failed')
-}
+  }
 
-/** Escalate every stop the person has not heard of. Failed sends are retried once per pass. */
-export async function tellPerson(
+/** Escalate every stop the person has not heard of. Failed sends are due again once per pass. */
+export function parkedRuns(
   io: Io,
   store: string,
   root: string,
   runs: readonly RunState[],
-  binding: Binding | undefined,
   retry: boolean,
   notes: string[],
-): Promise<Told[]> {
+): { escalated: Told[]; due: Told[] } {
   const escalated: Told[] = []
-  const sends: Promise<void>[] = []
+  const due: Told[] = []
   for (const run of runs) {
     const read = () => standing(run, readRun(store, run.id))
     let state = read()
@@ -111,9 +116,8 @@ export async function tellPerson(
     const told = state.escalations.at(-1)
     if (!told || told.ended) continue
     if (isNew) escalated.push(told)
-    if (binding && told.sends < SENDS && (!told.sends || (retry && told.notification === 'failed')))
-      sends.push(send(io, store, root, binding, told))
+    if (told.sends < SENDS && (!told.sends || (retry && told.notification === 'failed')))
+      due.push(told)
   }
-  await Promise.all(sends)
-  return escalated
+  return { escalated, due }
 }

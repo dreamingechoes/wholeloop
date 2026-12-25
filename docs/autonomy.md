@@ -721,7 +721,7 @@ sign-in expired, the next one would end in the same way. The factory then takes 
 | One task fails again and the others do not | Parks that task, and goes on | At once |
 
 `wl status`, `wl factory report` and the log of the service give the cause and since when, and your
-[`notify.person`](#see-what-happened-while-you-were-away) command hears it once, with the kind `paused`:
+[`notify.person`](#hear-from-the-factory-without-looking) command hears it once, with the kind `paused`:
 
 ```text
 Nothing new since 2026-12-01T02:10:00.000Z: npm test fails on main. It goes on when main changes, and looks again at 2026-12-01T03:10:00.000Z.
@@ -844,15 +844,43 @@ you reviewed. If the run moved on after you were asked, the answer is refused an
 again with the reason. A stop that an answer cannot resolve, such as a limit, names its own next
 step. `wl run <slug> --reply "<answer>"` still answers and waits for the turn.
 
-To hear about a parked run without looking, bind `notify.person` to a command. Run
+To hear about it without looking, bind [`notify.person`](#hear-from-the-factory-without-looking) to a command. Each
+stop is sent once.
+
+`wl factory report` lists the escalations with how long each waited and how it ended.
+
+### Hear from the factory without looking
+
+`wl status` has every fact of this section. To get them where you are, bind `notify.person` to a command. Run
 `wl config detect` to see the recipe for your desktop, and apply it if you want it, with
 `wl config apply notify-macos --user` or `wl config apply notify-linux --user`. The
 [extending guide](extending.md#tell-the-person-about-a-parked-run) describes the variables and
-shows a webhook. Each stop is sent once. A failed send is tried again at later passes, three times
-in all. A send that was interrupted is not repeated, because it may have arrived. Without a
-binding nothing is sent.
+shows a webhook.
 
-`wl factory report` lists the escalations with how long each waited and how it ended.
+`notify-about` chooses what you hear, separated by commas, or `none`:
+
+| Kind | When | By default |
+| --- | --- | --- |
+| `parked` | A run needs an answer | Yes |
+| `policy` | The policy ends in less than `notify-before`, 24 hours by default, or it ended | Yes |
+| `paused` | The factory [takes nothing new](#when-the-problem-is-not-the-task), and why | Yes |
+| `review` | A pull request waits for you, with the tasks that wait for its merge | No |
+| `empty` | There are no tasks left to take | No |
+| `summary` | What was done, what waits and what it cost, each `day` or `week` of `notify-summary` | No |
+
+```sh
+wl config set notify-about parked,policy,paused,summary --user
+wl config set notify-quiet 22:00-08:00 --user
+```
+
+- **Once for each cause.** You hear of it again only when it ended and came back, also after a restart.
+- **Nothing is urgent.** In the hours of `notify-quiet`, in the time of the machine, nothing is sent. What waited comes
+  after them in one message, without what was solved by then.
+- **A policy that ends soon** is told with `wl policy extend --expires 7`, which gives it seven days more. Only you can
+  run it. A policy that you granted for less than `notify-before` is told when it ends, and not before.
+- **A failed message** is tried again at later passes, three times in all. One that was interrupted is not repeated,
+  because it may have arrived. A message never stops the work.
+- Messages are sent by `wl factory` and its watch. When neither runs, nothing is sent.
 
 ### Integrate reviewed work
 
