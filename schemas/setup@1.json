@@ -293,6 +293,32 @@
             "additionalProperties": false
           }
         },
+        "readings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "recipe": {
+                "type": "string"
+              },
+              "what": {
+                "enum": ["tasks", "errors"]
+              },
+              "found": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["recipe", "what", "found"],
+            "additionalProperties": false
+          }
+        },
         "policy": {
           "type": "string"
         },

@@ -184,6 +184,79 @@ creates issues in the same repository can print their links, and then a slice cl
 With a client tool, a repository skill or a person as the channel, `wl` writes the files, prints where
 they are and records them as prepared, not as created.
 
+## Write a recipe
+
+A recipe is one JSON file that says how `wl` reads a tool: the commands to bind, what the person has to give, and
+the sign that proposes it. `wl` has no code for any tool, so yours can do the same as the ones that it brings.
+
+Imagine a tracker with an HTTP interface at `https://tracker.example`, whose lists come in pages. Save this as
+`recipes/example-tracker/recipe.json` in your per-user store, or in `.wholeloop/recipes/example-tracker/` for
+everybody who uses the repository:
+
+<!-- example: recipe -->
+
+```json
+{
+  "note": "It reads the cards of a list, from the top.",
+  "values": {
+    "list": "the name of the list"
+  },
+  "variables": {
+    "TRACKER_TOKEN": "a token that can read cards"
+  },
+  "bindings": {
+    "tasks.queue": {
+      "channel": "command",
+      "source": "node -e '\nconst [list] = process.argv.slice(1)\nasync function read() {\n  const cards = []\n  for (let page = 1; page; ) {\n    const query = new URLSearchParams({ list, page })\n    const response = await fetch(\"https://tracker.example/api/cards?\" + query, {\n      headers: { Authorization: \"Bearer \" + process.env.TRACKER_TOKEN },\n    })\n    if (!response.ok) throw \"The tracker answered \" + response.status\n    const answer = await response.json()\n    cards.push(...answer.cards)\n    page = answer.nextPage\n  }\n  console.log(JSON.stringify(cards.map(({ key, name, text, waitsFor }, position) => (\n    { id: key, title: name, body: text, blockedBy: waitsFor, position }\n  ))))\n}\nread().catch((why) => {\n  console.error(typeof why === \"string\" ? why : \"The tracker could not be read\")\n  process.exitCode = 1\n})\n' -- {{list}}"
+    }
+  },
+  "detect": {
+    "mcp": ["example-tracker"],
+    "files": [".tracker.json"]
+  }
+}
+```
+
+- **`bindings`** has the commands. [Tasks](#read-tasks-from-another-place), [cards](#move-the-cards-of-another-tracker),
+  [errors](#read-new-errors) and the other points say what each one has to print.
+- **`values`** are what the person says once, such as the name of a list. They go into the command as one quoted
+  word each, so `--` before them keeps one that starts with a dash from being an option.
+- **`variables`** are what the command reads from the environment. `wl setup`, `wl config detect` and `wl doctor`
+  name the ones that are missing. Never write a key in the file.
+- **`detect`** is the sign: a tool that is connected to the client, a command on the PATH, a file at the root of
+  the repository or a dependency. Without a sign, a person can still apply it by its name.
+
+Four rules keep a recipe honest:
+
+1. **A failed read ends with an error.** An empty list says that there is nothing to do.
+2. **Ask until there are no more pages.**
+3. **Never repeat an answer of the service**, also when it fails, because it can hold private data. Say its status.
+4. **Know who you are.** Some services answer without a sign-in, with less. Ask who the account is first.
+
+Then try it. Both commands only read:
+
+```sh
+wl config apply example-tracker --value list="Ready"
+wl factory next
+```
+
+A recipe that comes with `wl` also needs its cases in `test/check/service-recipes.test.ts`. A stand-in answers for
+the service there, and the same cases run for every recipe: a missing variable, a key that is refused, a request
+that fails, an answer of another shape, several pages, and a secret that must not appear.
+
+### The services that have a recipe
+
+| Recipe | What it reads | What it needs | Tried with a real account |
+| --- | --- | --- | --- |
+| [linear-issues](../recipes/linear-issues/recipe.json) | The issues of a team in one state, and it comments and moves them | `LINEAR_API_KEY` | Not yet |
+| [jira-issues](../recipes/jira-issues/recipe.json) | The issues of a project in one status, and it comments and moves them. Jira Cloud | `JIRA_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` | Not yet |
+| [sentry-errors](../recipes/sentry-errors/recipe.json) | The errors after a release, and the unresolved ones as [signals](#write-a-source-of-signals) | `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` | Not yet |
+| [posthog-signups](../recipes/posthog-signups/recipe.json) | The signups of seven days | `POSTHOG_HOST`, `POSTHOG_PROJECT_ID`, `POSTHOG_API_KEY` | Not yet |
+
+They follow the public documentation of each service. Linear and Jira order the tasks as their board does, and an
+issue that waits for another one stays in the queue until the other is finished. `sentry-errors` asks `sentry.io`
+unless `SENTRY_URL` names another address.
+
 ## Walk through an exposure recipe
 
 The [Flipper exposure recipe](../recipes/flipper-exposure/recipe.json) detects the dependency in

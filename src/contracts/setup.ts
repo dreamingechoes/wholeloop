@@ -68,6 +68,10 @@ export const setupReport = object({
       settings: array(object({ key: string, value: string, file: string })),
       recipes: array(string),
       variables: optional(array(missingVariable)),
+      /** What each recipe read once it was applied. Null when it could not. */
+      readings: optional(
+        array(object({ recipe: string, what: oneOf('tasks', 'errors'), found: nullable(number) })),
+      ),
       policy: optional(string),
       outside: array(string),
     }),

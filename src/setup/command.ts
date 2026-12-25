@@ -25,6 +25,7 @@ import {
 } from './apply.js'
 import { stepLines } from './lines.js'
 import { type Look, lookAt } from './look.js'
+import { readingLine, readOnce } from './reading.js'
 import { askAll, type Read } from './talk.js'
 import { type Trial, trySetup } from './trial.js'
 
@@ -181,7 +182,16 @@ async function write(io: Io, found: Look, plan: Plan, { shared, json }: Options)
   if (plan.policy) requirePerson(root, io, plan.policy)
   const installed = applySetup(found, plan)
   const policy = plan.policy ? await grantAlone(root, io) : undefined
-  const applied = appliedReport(found, plan, installed, policy)
+  const lacking = plan.variables.map(({ recipe }) => recipe)
+  const readings = await readOnce(
+    root,
+    io.env,
+    plan.recipes.filter((name) => !lacking.includes(name)),
+  )
+  const applied = {
+    ...appliedReport(found, plan, installed, policy),
+    ...(readings.length ? { readings } : {}),
+  }
   if (json) {
     printJson(io, 'wholeloop/setup@1', { ...report(found), applied })
     return EXIT.ok
@@ -192,6 +202,7 @@ async function write(io: Io, found: Look, plan: Plan, { shared, json }: Options)
     [
       ...applied.settings.map(({ key, value, file }) => `Set ${key} to ${value} in ${file}.`),
       ...applied.recipes.map((name) => `Applied the recipe ${name}.`),
+      ...readings.map(readingLine),
       ...variableLines(plan),
       ...(policy ? [`Granted ${policy}. wl policy show has its limits.`] : []),
       ...(applied.outside.length

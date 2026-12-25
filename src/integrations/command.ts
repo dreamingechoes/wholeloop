@@ -24,6 +24,7 @@ import { detectedLine, detectTemplates } from '../templates/choice.js'
 import { type Binding, bindingsIn, resolveBindings, withBinding } from './bindings.js'
 import {
   detectRecipes,
+  missingVariables,
   proposalLine,
   type Recipe,
   recipeFor,
@@ -140,6 +141,9 @@ export function applyRecipe(args: string[], io: Io): number {
         ...added.map(({ point, channel }) => `Added ${point} (${channel}).`),
         ...kept.map(({ point, channel }) => `Kept ${point} (${channel}).`),
         ...(recipe.note && added.length ? [recipe.note] : []),
+        ...missingVariables(recipe, io.env).map(
+          (one) => `Missing in this environment: ${one.name}, ${one.help}.`,
+        ),
       ].join('\n'),
     )
   return EXIT.ok

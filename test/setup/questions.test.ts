@@ -71,6 +71,8 @@ it('ends in the same settings as the commands, and in no file of the repository'
   expect(titles(out)).toHaveLength(3)
   expect(out).toMatch(/run-client +opencode\n +run-model +fixture\/one\n/)
   expect(out).toMatch(/recipe +github-issues/)
+  // Its gh answers nothing, and that is not an empty queue.
+  expect(out).toContain('github-issues could not read its tasks.')
   const written = f.settings(repo)
   expect(written).toMatchObject({ 'run-client': 'opencode', 'run-model': 'fixture/one' })
   expect(Object.keys(written?.bindings ?? {})).toContain('tasks.queue')

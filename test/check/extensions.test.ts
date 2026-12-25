@@ -12,7 +12,9 @@ import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 
-const guide = readFileSync(new URL('../../docs/extending.md', import.meta.url), 'utf8')
+const whole = readFileSync(new URL('../../docs/extending.md', import.meta.url), 'utf8')
+// Its examples are taken by their order from here, so one in an earlier section moves none of them.
+const guide = whole.slice(whole.indexOf('\n## A metrics recipe\n'))
 const example = (language: string, index = 0) => {
   const snippets = [
     ...guide.matchAll(new RegExp(`^\x60\x60\x60${language}\\n([\\s\\S]*?)^\x60\x60\x60$`, 'gm')),

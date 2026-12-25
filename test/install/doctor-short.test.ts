@@ -229,3 +229,23 @@ it('says once what several checks share', () => {
   expect(lines).toMatch(/✓ headless +one large for the plan; two small for the build\n/)
   expect(lines).toMatch(/✓ recipes +3 loaded\n/)
 })
+
+it('names the variable that a recipe in use lacks, and only of one in use', async () => {
+  const { wl } = await healthy()
+  const applied = await wl(['config', 'apply', 'sentry-errors'], { SENTRY_ORG: 'example' })
+  expect(applied.out).toContain('Missing in this environment: SENTRY_AUTH_TOKEN, a token')
+  expect(applied.out).not.toContain('SENTRY_ORG')
+  const { code, out } = await wl(['doctor'], { SENTRY_ORG: 'example' })
+  expect(code).toBe(1)
+  expect(out).toContain(
+    'recipe sentry-errors  SENTRY_PROJECT, SENTRY_AUTH_TOKEN are missing in this environment',
+  )
+  expect(out).not.toContain('linear-issues')
+  expect((await wl(['config', 'detect'])).out).toMatch(
+    /^Recipe linear-issues: .*needs LINEAR_API_KEY$/m,
+  )
+  const set = { SENTRY_ORG: 'example', SENTRY_PROJECT: 'web', SENTRY_AUTH_TOKEN: 'a-value-9f2c' }
+  const whole = await wl(['doctor', '--all'], set)
+  expect(whole.out).not.toContain('missing in this environment')
+  expect(whole.out).not.toContain(set.SENTRY_AUTH_TOKEN)
+})
