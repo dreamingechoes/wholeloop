@@ -1,0 +1,88 @@
+// The one comment that a run leaves on its tracker item. An interrupted call may have arrived, so it is
+// sent again only by a command that looks for its key before it writes (#689).
+import { agreedLines } from '../plan/proposal.js'
+import { endpoint } from '../run/command.js'
+import { runCommand } from '../shared/process.js'
+import { findRun, listRuns } from '../state/runs.js'
+import { appendEvent, readRun, takeRepositoryTask } from '../state/store.js'
+import { onTracker } from './claims.js'
+import { cause, type Factory } from './work.js'
+
+/** How many times one comment may be sent. */
+const SENDS = 2
+const ANSWER_MS = 30_000
+
+/** When the comment of a run was sent, each time. */
+const sendsOf = (store: string, run: string) =>
+  readRun(store, run).flatMap((event) =>
+    event.type === 'factory.commented' && event.state === 'attempted' ? [Date.parse(event.at)] : [],
+  )
+
+async function send({ root, store, io, authorized }: Factory, slug: string) {
+  const run = findRun(store, root, slug)
+  // A proposal is not an item of the tracker, so there is nothing to comment on.
+  if (!run || !onTracker(run) || run.trackerComment === 'sent') return
+  // It has one comment, and the end of a day is not where the work ended.
+  if (run.headless?.stop?.resumes && !run.factoryStop) return
+  // What was agreed goes in that comment, so it waits until something is.
+  if (run.criteria && !run.specHash) return
+  const { current, comment } = authorized()
+  if (!current.comment || !comment) return
+  const sends = sendsOf(store, run.id)
+  // One that was lost before this grant is old news on the task by now.
+  const again = comment.repeatable && (sends.at(-1) ?? 0) >= Date.parse(current.grantedAt)
+  if (sends.length && !(again && sends.length < SENDS)) return
+  const next = run.factoryStop?.next ?? run.headless?.stop?.next ?? 'Review the recorded run.'
+  // Reserve the attempt before sending it, so that an interruption still counts.
+  appendEvent(store, run.id, root, { type: 'factory.commented', state: 'attempted' })
+  const text = [
+    `${run.slug}: ${endpoint(run)}.`,
+    ...(run.pr ? [`Pull request: ${run.pr.url}`] : []),
+    `Next: ${next}`,
+    ...(run.criteria ? ['', ...agreedLines(run.criteria)] : []),
+  ].join('\n')
+  const { exitCode } = await runCommand(comment.source, {
+    cwd: root,
+    timeoutMs: ANSWER_MS,
+    env: {
+      ...io.env,
+      WHOLELOOP_TASK_ID: run.tracker.id,
+      WHOLELOOP_TASK_URL: run.tracker.url,
+      WHOLELOOP_TASK_COMMENT: text,
+      WHOLELOOP_TASK_KEY: `${run.id}:comment`,
+    },
+  })
+  appendEvent(store, run.id, root, {
+    type: 'factory.commented',
+    state: exitCode === 0 ? 'sent' : 'unconfirmed',
+  })
+}
+
+/** Leave the run's single comment on its tracker item, when the policy allows one. */
+export async function finishComment(factory: Factory, slug: string) {
+  const { root, store } = factory
+  const run = findRun(store, root, slug)
+  if (!run || run.trackerComment === 'sent') return
+  // An attempt that is still running in another process has not lost its answer.
+  const release = takeRepositoryTask(store, root, `comment ${run.id}`)
+  if (!release) return
+  try {
+    await send(factory, slug)
+  } finally {
+    release()
+  }
+}
+
+/** Send again each comment whose answer was lost, when its command can tell that it is there. */
+export async function repeatComments(factory: Factory) {
+  const { root, store, authorized, notes } = factory
+  try {
+    const { current, comment } = authorized()
+    if (!current.comment || !comment?.repeatable) return
+    for (const { slug, trackerComment } of listRuns(store, { repo: root }))
+      if (trackerComment && trackerComment !== 'sent') await finishComment(factory, slug)
+  } catch (error) {
+    // A comment never stops the work.
+    notes.push(`The comments were not looked at: ${cause(error)}`)
+  }
+}

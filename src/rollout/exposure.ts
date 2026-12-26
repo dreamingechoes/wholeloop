@@ -98,6 +98,9 @@ export async function readExposure(
   return { percent: declared, channel: 'person', evidence: 'declared by the person' }
 }
 
+/** A command that knows where the flag was read can refuse to change it from another place (#689). */
+export const canRefuse = (change: string | undefined) => change?.includes('{from}') === true
+
 export function flagChange(
   flag: string,
   percent: number,

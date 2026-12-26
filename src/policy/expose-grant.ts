@@ -6,7 +6,7 @@ import type { exposeGrant } from '../contracts/policy.js'
 import type { Value } from '../contracts/schema.js'
 import { factoryPreference } from '../factory/settings.js'
 import { resolveBindings } from '../integrations/bindings.js'
-import { flagChange } from '../rollout/exposure.js'
+import { canRefuse, flagChange } from '../rollout/exposure.js'
 import { program } from '../shared/program.js'
 import type { Policy } from './policy.js'
 
@@ -106,6 +106,9 @@ export function exposeFrom(
       ...flags.flatMap(({ flag, limit, read, change }) => [
         `wl moves ${flag} with nobody there, up to ${limit}%.`,
         `  It runs    ${flagChange(flag, limit, { change })}`,
+        canRefuse(change)
+          ? '             It can refuse when somebody moved it'
+          : '             With {from} in it, it could refuse when somebody moved it',
         `  It reads   ${read}`,
       ]),
       `  A step     follows the approved plan, and lasts ${hours(wait)} or the window of its numbers, whichever is longer`,

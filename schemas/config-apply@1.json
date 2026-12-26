@@ -59,6 +59,9 @@
           },
           "about": {
             "type": "string"
+          },
+          "repeatable": {
+            "type": "boolean"
           }
         },
         "required": ["point", "channel", "source"],
@@ -112,6 +115,9 @@
           },
           "about": {
             "type": "string"
+          },
+          "repeatable": {
+            "type": "boolean"
           }
         },
         "required": ["point", "channel", "source"],

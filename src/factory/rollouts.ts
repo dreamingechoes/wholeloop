@@ -28,6 +28,7 @@ import {
 } from '../rollout/state.js'
 import { windowHours } from '../rollout/window.js'
 import { runCommand } from '../shared/process.js'
+import { oneLine } from '../shared/text.js'
 import { readIntake } from '../state/intake.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
@@ -51,12 +52,21 @@ const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const CHANGE_MS = 2 * MINUTE
 const ANSWER_MS = 20_000
+/** The command says with this code that the flag is not where wl read it, as the one of a card does. */
+const ELSEWHERE = 3
 const iso = (at: number) => new Date(at).toISOString()
 const recordedPercent = ({ steps }: RolloutState) => steps.at(-1)?.exposure.percent ?? 0
 
 /** A value or a check that the person gave. The words always and none are of the plan. */
 const declared = ({ evidence, value, note }: Criterion) =>
   evidence === 'declared by the person' && Boolean(value ?? note)
+
+/** Whether the flag was read somewhere above, from where lowering it is right. */
+const above = (
+  exposure: RolloutState['exposure'],
+  { percent }: { percent: number },
+): exposure is RolloutState['exposure'] & { percent: number } =>
+  exposure.percent !== null && exposure.percent > percent
 
 /** A number as the record keeps it, with where it came from. */
 const numberLine = ({ kind, text, value, evidence }: Criterion) =>
@@ -166,25 +176,30 @@ class Follow {
 
   /**
    * Runs the command that the person read, and believes only what the flag says after it. Whoever calls
-   * this has just read the flag where the last recorded step left it, and nothing goes between the two.
+   * this has just read the flag at `from`, and nothing goes between the two.
    */
-  private async apply(pending: PendingRollout): Promise<string | null> {
+  private async apply(pending: PendingRollout, from: number, tries = 2): Promise<string | null> {
     const { root, io } = this.place
     // A new grant can have another command, and only the one that the person read last runs.
-    const from = recordedPercent(this.state)
     const change = flagChange(this.state.flag, pending.percent, this.binding, from)
     const result = await runCommand(change, {
       cwd: root,
       env: { ...io.env, CI: '1', NO_COLOR: '1' },
       timeoutMs: CHANGE_MS,
+      captureStdout: true,
     })
     const after = await this.read(pending.id)
+    if (result.exitCode === ELSEWHERE && after.percent !== from)
+      return this.refused(pending, after, tries)
     if (after.percent === pending.percent) return this.applied(pending, after)
+    const said = oneLine((result.stdout ?? '').trim().split('\n').at(-1) ?? '', 200)
     const ended = result.timedOut
       ? 'did not end in time'
-      : result.exitCode === 0
-        ? 'ended well'
-        : `ended with code ${result.exitCode}`
+      : result.exitCode === ELSEWHERE
+        ? `was refused, because somebody moved it${said ? ` (${said})` : ''}`
+        : result.exitCode === 0
+          ? 'ended well'
+          : `ended with code ${result.exitCode}`
     const reason = `The change of ${this.state.flag} to ${pending.percent}% ${ended}, and the flag says ${after.percent === null ? 'nothing' : `${after.percent}%`}.`
     this.save({
       ...this.state,
@@ -198,6 +213,26 @@ class Follow {
     return null
   }
 
+  /** Somebody moved the flag after the last reading, and the command left it there. */
+  private async refused(
+    pending: PendingRollout,
+    after: RolloutState['exposure'],
+    tries: number,
+  ): Promise<string | null> {
+    if (pending.decision === 'rollback') {
+      if (after.percent === pending.percent) return this.applied(pending, after)
+      // Harm does not wait for the next reading when somebody moved it to another place above.
+      if (above(after, pending) && tries > 1) return this.apply(pending, after.percent, tries - 1)
+      return this.hold(this.moved(after) ?? '')
+    }
+    const { held: _held, ...known } = this.state
+    const free = { ...known, exposure: after, pending: null }
+    const { next } = stepNumbers(this.rollout, after.percent)
+    return this.save({ ...free, due: rolloutDue(free, next) })
+      ? this.hold(this.moved(after) ?? '')
+      : null
+  }
+
   /** Why the flag cannot be moved from here, when it is not where the last recorded step left it. */
   private moved({ percent, detail }: RolloutState['exposure']): string | null {
     const { flag } = this.state
@@ -205,7 +240,7 @@ class Follow {
     const recorded = recordedPercent(this.state)
     return percent === recorded
       ? null
-      : `${flag} is at ${percent}%, and the last recorded step left it at ${recorded}%.`
+      : `${flag} is at ${percent}%, and the last recorded step left it at ${recorded}%. Somebody moved it, so it stays there.`
   }
 
   private applied(pending: PendingRollout, exposure: RolloutState['exposure']): string | null {
@@ -239,7 +274,8 @@ class Follow {
     const { root, store } = this.place
     // Reading the numbers can take minutes, and somebody can have turned the flag off meanwhile.
     const id = newRunId('rollout')
-    const moved = this.moved(await this.read(id))
+    const found = await this.read(id)
+    const moved = this.moved(found)
     // The person can also take the grant away in that time.
     const current = activePolicy(store, root)
     if (
@@ -250,22 +286,24 @@ class Follow {
       return null
     const bindings = resolveBindings(root, store)
     if (moved && decision === 'widen') return this.hold(moved)
+    const from = above(found, { percent }) ? found.percent : recordedPercent(seen)
     const pending: PendingRollout = {
       ...{ id, step, decision, note, percent, evidence: 'prepared' },
-      change: flagChange(this.state.flag, percent, this.binding, recordedPercent(seen)),
+      change: flagChange(this.state.flag, percent, this.binding, from),
       messages: decision === 'widen' ? messagesFor(this.context, this.plan, bindings, percent) : [],
       ...{ policy: this.grant.id, numbers: seen.criteria },
     }
     const { held: _held, ...known } = seen
-    const evidence = `${this.state.flag} from ${recordedPercent(seen)}% to ${percent}%. ${note}`
+    const evidence = `${this.state.flag} from ${from}% to ${percent}%. ${note}`
     const intent = {
       ...known,
       ...{ due: 'apply' as const, pending },
       decision: { decision, note, policy: this.grant.id },
     }
     if (!this.save(intent, evidence)) return null
-    // Harm stops the factory also when the flag cannot go back from here.
-    return moved ? this.hold(moved) : this.apply(pending)
+    // Harm stops the factory also when the flag cannot go back from here. It goes back from any place
+    // above, because turning something off has to work wherever somebody left it.
+    return moved && !above(found, pending) ? this.hold(moved) : this.apply(pending, from)
   }
 
   /** The last percentage under this one that was applied, which is what worked before. */
@@ -304,6 +342,8 @@ class Follow {
     const exposure = await this.read(`policy:${last?.id ?? 'start'}`)
     const { percent } = exposure
     if (pending && percent === pending.percent) return this.applied(pending, exposure)
+    if (pending?.decision === 'rollback' && above(exposure, pending))
+      return this.apply(pending, exposure.percent)
     const moved = this.moved(exposure)
     if (moved || percent === null) return this.hold(moved ?? '')
     if (pending) {
@@ -313,7 +353,7 @@ class Follow {
         )
       // Going back is tried at every reading. Going on that failed waits for the person.
       const again = (readIntake(store, root).after ?? '') > (pending.failed?.at ?? '')
-      if (pending.decision === 'rollback') return this.apply(pending)
+      if (pending.decision === 'rollback') return this.apply(pending, percent)
       if (pending.failed && !again) return null
       // Its numbers can be from days ago, so the step is decided again.
       const { held: _held, ...known } = this.state

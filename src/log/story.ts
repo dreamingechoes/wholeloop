@@ -362,7 +362,11 @@ const TELL: Tell = {
   'factory.worktree': null,
   'factory.stopped': stopped,
   'factory.commented': ({ state }) =>
-    state === 'sent' ? { text: 'Commented on the tracker item' } : null,
+    state === 'sent'
+      ? { text: 'Commented on the tracker item' }
+      : state === 'unconfirmed'
+        ? { text: 'Sent a comment to the tracker item, and nobody knows if it arrived' }
+        : null,
   'factory.moved': ({ card }) =>
     card.outcome === 'attempted'
       ? null

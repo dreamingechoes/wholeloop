@@ -83,6 +83,7 @@ export function bindingFor(
   change?: string,
   value?: string,
   about?: string,
+  repeatable?: boolean,
 ): Binding | string {
   const match = POINT.exec(point)
   if (!(FILE_POINTS as readonly string[]).includes(point) && !NAME.test(match?.[2] ?? '')) {
@@ -101,6 +102,8 @@ export function bindingFor(
     (match?.[1] !== 'flag' || !change.includes('{flag}') || !change.includes('{percent}'))
   )
     return 'A flag change template needs {flag} and {percent}.'
+  if (repeatable && (point !== 'tasks.comment' || channel !== 'command'))
+    return '--repeatable belongs to the command of tasks.comment.'
   if (about !== undefined && match?.[1] !== 'research')
     return '--about belongs to a source of research, such as research.decisions.'
   if (match?.[1] === 'research')
@@ -179,6 +182,7 @@ export function bindingFor(
     source: source.trim(),
     ...template,
     ...(value === undefined ? {} : { value }),
+    ...(repeatable ? { repeatable } : {}),
   }
 }
 
@@ -206,6 +210,7 @@ export function bindingsIn(config: Config | null): Binding[] {
           : '',
       entry?.value === undefined ? undefined : typeof entry.value === 'string' ? entry.value : '',
       typeof entry?.about === 'string' ? entry.about : undefined,
+      entry?.repeatable === true,
     )
     if (typeof binding === 'string') throw new Error(`${point}: ${binding}`)
     const recipe = entry?.recipe

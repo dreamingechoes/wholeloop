@@ -709,12 +709,14 @@ A step lasts at least `expose-wait` hours, 24 by default. When the window of its
 that, because a number of seven days that is read on the second day still speaks of the step before.
 
 **When you move the flag yourself, it stays where you left it.** The last thing before each change is a reading of the
-flag. When it is not where the last recorded step left it, or it cannot be read, the policy changes nothing and tells
-you once. After harm the factory also takes no more work, and it tries to go back again only when the flag is where it was
-recorded, so going back never raises it. After you hold it or go back with `wl rollout <slug>`, only you widen it again.
+flag. When it is not where the last recorded step left it, or it cannot be read, the policy changes nothing, tells
+you once and goes on with the rest of the queue. After harm the factory also takes no more work. It takes the flag back from any
+place above the last percentage that held, also when you raised it meanwhile, and it never raises it. After you hold it or go back with `wl rollout <slug>`, only you widen it again.
 
-Between that reading and the change of another service there is always a moment. Write `{from}` in the command, and `wl`
-puts there the percentage that it read, so that the command can refuse when the flag is somewhere else:
+Between that reading and the change of another service there is always a moment. The reading makes it shorter, and only a
+condition that the service itself checks removes it. Write `{from}` in the command, and `wl` puts there the percentage
+that it read, so that the command can refuse when the flag is somewhere else. It says so with
+[the code 3](extending.md#change-a-flag-only-from-where-it-was-read), and then `wl` leaves the flag there:
 
 ```sh
 wl config bind flag.search command "flags read search" --change "flags set {flag} --percent {percent} --only-from {from}"
@@ -1448,4 +1450,6 @@ Tracker comments need both `--comment` in the grant and a separate
 The comment command reads `WHOLELOOP_TASK_ID`, `WHOLELOOP_TASK_URL` and
 `WHOLELOOP_TASK_COMMENT` from its environment. The factory reserves one
 attempt for each item before sending, so an uncertain response cannot produce
-a second comment.
+a second comment, and the report says that nobody knows if it arrived. A command
+that [looks for the comment before it writes](extending.md#send-a-comment-only-once)
+can be sent once more.

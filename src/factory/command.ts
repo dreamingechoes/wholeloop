@@ -31,6 +31,7 @@ import { keepProofs } from '../view/proof/keep.js'
 import { lookAfterReady } from './after-ready.js'
 import { beforeOwnWork, type Choice, chooseItems } from './choose.js'
 import { onTracker } from './claims.js'
+import { repeatComments } from './comment.js'
 import { dayResumes, letThrough, openRuns, pauseLine, standing } from './escalation.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
 import { moveCards } from './move.js'
@@ -162,6 +163,7 @@ async function intake(
       stop('queue', pauseLine(paused))
     }
     await moveCards(factory)
+    await repeatComments(factory)
     const reading = { root, store, env: io.env, said: new Map() }
     const offered = new Set<string>()
     const itemsNow = (current: Policy): Candidate[] => {

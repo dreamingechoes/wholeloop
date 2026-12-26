@@ -41,28 +41,45 @@ it('names the point after the flag, and refuses a key that cannot name one', asy
 })
 
 it('reads the percentage and leaves each change to the person', async () => {
-  const flag = { on: false, weight: 0 }
+  const flag = { on: false, weight: 0, version: 7 }
+  /** What somebody does after the recipe read the flag and before its change arrives. */
+  const between: (() => void)[] = []
+  const answered = () => {
+    const found = launchDarklyFlag(flag.weight, flag.on)
+    const { production } = found.environments
+    const rollout = { ...production.fallthrough.rollout, bucketBy: 'team' }
+    return {
+      ...found,
+      environments: {
+        production: { ...production, version: flag.version, fallthrough: { rollout } },
+      },
+    }
+  }
   const server = await standIn(({ method, headers, body, url }: Asked): Answer => {
     if (headers.authorization !== SECRET || !url.pathname.endsWith('/web/checkout'))
       return { status: 401, json: { message: SECRET } }
-    if (method !== 'PATCH') return { json: launchDarklyFlag(flag.weight, flag.on) }
-    const { environmentKey, instructions } = body as {
-      environmentKey: string
-      instructions: { kind: string; rolloutWeights?: Record<string, number> }[]
-    }
-    if (
-      environmentKey !== 'production' ||
-      headers['content-type'] !== 'application/json; domain-model=launchdarkly.semanticpatch'
-    )
-      return { status: 400, json: { message: SECRET } }
-    for (const { kind, rolloutWeights } of instructions) {
-      if (kind === 'turnFlagOn') flag.on = true
-      if (rolloutWeights) {
-        expect(rolloutWeights['id-true']).toBe(100_000 - (rolloutWeights['id-false'] ?? 0))
-        flag.weight = rolloutWeights['id-true'] ?? 0
+    if (method !== 'PATCH') return { json: answered() }
+    between.shift()?.()
+    if (headers['content-type'] !== 'application/json') return { status: 400, json: SECRET }
+    const [test, ...changes] = body as { op: string; path: string; value: unknown }[]
+    const place = '/environments/production'
+    expect(test).toMatchObject({ op: 'test', path: `${place}/version` })
+    // The service documents that it changes nothing then, and not with which code.
+    if (test?.value !== flag.version) return { status: 409, json: { message: SECRET } }
+    for (const { op, path, value } of changes) {
+      expect(op).toBe('replace')
+      if (path === `${place}/on`) flag.on = value === true
+      else {
+        expect(path).toBe(`${place}/fallthrough`)
+        const { rollout } = value as { rollout: { bucketBy: string; variations: unknown[] } }
+        const [yes, no] = rollout.variations as { variation: number; weight: number }[]
+        expect([yes?.variation, no?.variation, rollout.bucketBy]).toEqual([0, 1, 'team'])
+        expect(yes?.weight).toBe(100_000 - (no?.weight ?? 0))
+        flag.weight = yes?.weight ?? 0
       }
     }
-    return { json: launchDarklyFlag(flag.weight, flag.on) }
+    flag.version += 1
+    return { json: answered() }
   })
   try {
     const env = { LAUNCHDARKLY_ACCESS_TOKEN: SECRET, ...towards(server.url) }
@@ -90,20 +107,40 @@ it('reads the percentage and leaves each change to the person', async () => {
     // Somebody moved it between the reading and the command, so it does not raise it.
     Object.assign(flag, { on: true, weight: 5_000 })
     expect(await apply(command)).toMatchObject({
-      exitCode: 1,
+      exitCode: 3,
       output: 'The flag is at 5%, and not at 0%\n',
     })
     expect(server.asked.every(({ method }) => method === 'GET')).toBe(true)
     Object.assign(flag, { on: false, weight: 0 })
     const changed = await apply(command)
     expect(changed).toMatchObject({ exitCode: 0, output: 'checkout is at 25% in production\n' })
-    expect(flag).toEqual({ on: true, weight: 25_000 })
+    expect(flag).toMatchObject({ on: true, weight: 25_000 })
     expect((await f.done([...call, '--applied'], env)).out).toContain('25%')
 
     // Lowering it is right from anywhere.
     flag.weight = 60_000
     expect(await apply(command.replace(/25 0$/, '10 25'))).toMatchObject({ exitCode: 0 })
     expect(flag.weight).toBe(10_000)
+
+    // Somebody turns it off after it was read, and the service refuses. The recipe reads it again.
+    const patches = () => server.asked.filter(({ method }) => method === 'PATCH').length
+    const move =
+      (on: boolean, weight = flag.weight) =>
+      () =>
+        Object.assign(flag, { on, weight, version: flag.version + 1 })
+    const before = patches()
+    between.push(move(false))
+    const late = await apply(command.replace(/25 0$/, '50 10'))
+    expect(late).toMatchObject({ exitCode: 3, output: 'The flag is at 0%, and not at 10%\n' })
+    expect([flag.on, patches() - before]).toEqual([false, 1])
+    // What they change can also leave the percentage where it was, and then it goes on.
+    move(true, 10_000)()
+    between.push(move(true))
+    expect(await apply(command.replace(/25 0$/, '50 10'))).toMatchObject({ exitCode: 0 })
+    // Lowering goes on from wherever they left it.
+    between.push(move(true, 90_000))
+    expect(await apply(command.replace(/25 0$/, '10 50'))).toMatchObject({ exitCode: 0 })
+    expect([flag.weight, patches() - before]).toEqual([10_000, 5])
 
     // Somebody changes it there, without wl.
     flag.weight = 60_000

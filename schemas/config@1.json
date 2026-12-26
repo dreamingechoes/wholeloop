@@ -145,6 +145,9 @@
               },
               "about": {
                 "type": "string"
+              },
+              "repeatable": {
+                "type": "boolean"
               }
             },
             "required": ["point", "channel", "source"],
