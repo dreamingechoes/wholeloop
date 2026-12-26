@@ -279,7 +279,14 @@ export const eventSchema = union(
     writing: optional(nullable(number)),
     cost: optional(stepCost),
     accepted: optional(planAccepted),
-    reserved: optional(object({ hash: string, count: number })),
+    reserved: optional(
+      object({
+        hash: string,
+        count: number,
+        /** Rules that sent the change back and are not the same now, or not there. */
+        corrected: optional(array(string)),
+      }),
+    ),
   }),
   // What the person was shown before publishing. The creation refuses anything else (#473).
   event('plan.publication-shown', { digest: string }),
@@ -347,6 +354,8 @@ export const eventSchema = union(
   // The person lets an attempt change what the measure is made of, up to these versions (#605).
   event('goal.allowed', { ids: array(string), replyAt: optional(string) }),
   // A tool was missing, so nothing was learnt about the change and no attempt counts (#593).
+  event('reserved.extended', {}),
+  event('reserved.accepted', { tree: string, note: string }),
   event('check.unable', { checks: array(object({ name: string, reason: string })) }),
   // The original timestamp survives when a check for the same tree is reused.
   event('check.baseline', {

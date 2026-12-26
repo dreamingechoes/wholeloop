@@ -3661,6 +3661,12 @@
             },
             "count": {
               "type": "number"
+            },
+            "corrected": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           },
           "required": ["hash", "count"],
@@ -4897,6 +4903,12 @@
               "items": {
                 "type": "string"
               }
+            },
+            "tested": {
+              "type": "boolean"
+            },
+            "accepted": {
+              "type": "string"
             }
           },
           "required": ["hash", "count", "failed"],
@@ -5009,6 +5021,82 @@
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "ids"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "reserved.extended"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "reserved.accepted"
+        },
+        "tree": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "tree", "note"],
       "additionalProperties": false
     },
     {

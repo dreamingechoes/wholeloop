@@ -375,6 +375,7 @@ export const RUN_SETTINGS: readonly string[] = [
   'review-parallel',
   'review-minimum',
   'review-rounds',
+  'reserved-rounds',
   'review-refute-client',
   'review-refute-model',
   'plan-angles',
@@ -597,6 +598,11 @@ export const SETTINGS = {
   },
   'review-minimum': minimumSetting('review-minimum', 'a build is committed'),
   'review-rounds': roundsSetting('review-rounds', DEFAULT_ROUNDS, 'a build'),
+  'reserved-rounds': {
+    default: 2,
+    help: 'how many times a reserved check sends a change back before the build stops for the person',
+    parse: wholeNumber('reserved-rounds', 1),
+  },
   'plan-angles': anglesSetting(
     'plan-angles',
     DEFAULT_PLAN_ANGLES,
@@ -1130,6 +1136,7 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'review-parallel',
       'review-minimum',
       'review-rounds',
+      'reserved-rounds',
       'review-refute-client',
       'review-refute-model',
       'pr-template',

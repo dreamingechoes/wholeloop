@@ -1,8 +1,9 @@
 // wl plan reserve: a person adds checks to a plan that whoever builds it never receives (#682). It works
 // only in their own terminal, because the session that helps with a plan is often the one that builds it.
 import { join } from 'node:path'
-import { requireActiveRun, requireOwnPlan } from '../build/context.js'
+import { loadRun, type RunContext, requireActiveRun, requireOwnPlan } from '../build/context.js'
 import { lastReserved, type ReservedOutput, runReserved } from '../build/reserved.js'
+import { workingTree } from '../build/tree.js'
 import { checkTimeoutMs, detectOrRefuse, requireRoot } from '../check/command.js'
 import { parse } from '../cli/args.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
@@ -13,11 +14,20 @@ import { boundCommand } from '../integrations/project-runner.js'
 import { isOwnTerminal } from '../run/guard.js'
 import { headCommit } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
+import { checkedTree, type RunState } from '../state/project.js'
 import { openReserved, RESERVED_RULES, reservedFolder } from '../state/reserved.js'
 import { findRun, listRuns, noRunNamed } from '../state/runs.js'
-import { RESERVED_TEMPLATE, readReserved } from './reserved.js'
+import { appendEvent } from '../state/store.js'
+import {
+  RESERVED_TEMPLATE,
+  readReserved,
+  reservedMoved,
+  reservedStands,
+  telling,
+} from './reserved.js'
 
-export const RESERVE_USAGE = 'wl plan reserve <slug> [--check | --last] [--json]'
+export const RESERVE_USAGE =
+  'wl plan reserve <slug> [--check | --last | --more | --accept "<why>"] [--json]'
 
 const TODAY = { passed: 'passes', failed: 'fails', 'no answer': 'no answer' } as const
 const SAYS = {
@@ -41,17 +51,60 @@ function lastLines({ at, tree, results }: ReservedOutput): string[] {
   ]
 }
 
+const refuse = (message: string, next: string): never => {
+  throw new CliError(message, EXIT.refused, next)
+}
+
+function requireSent({ slug, reserved, lastCheck }: RunState): void {
+  if (!lastCheck?.reserved?.failed.length || lastCheck.passed || !reserved)
+    refuse(
+      `No reserved check holds ${slug} back.`,
+      `wl plan reserve ${slug} shows them with what each one did.`,
+    )
+}
+
+/** What the person takes is what they saw: the files that everything else passed on. */
+function requireAcceptable({ store, run, work }: RunContext): void {
+  requireSent(run)
+  const { slug, lastCheck } = run
+  if (!reservedStands(store, run)) {
+    const { message, next } = reservedMoved(slug)
+    refuse(message, next)
+  }
+  if (run.goalOf)
+    refuse(
+      `${slug} is an attempt of a goal, and what it gives is measured only after its reserved checks.`,
+      `correct the rule, or let the builder go on with wl plan reserve ${slug} --more.`,
+    )
+  if (!lastCheck || !checkedTree(lastCheck, workingTree(work)))
+    refuse(
+      `The files of ${slug} changed after the check that you would accept.`,
+      `let the builder go on with wl plan reserve ${slug} --more.`,
+    )
+}
+
 export async function reservePlan(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,
-    { check: { type: 'boolean' }, last: { type: 'boolean' }, json: { type: 'boolean' } },
+    {
+      check: { type: 'boolean' },
+      last: { type: 'boolean' },
+      more: { type: 'boolean' },
+      accept: { type: 'string' },
+      json: { type: 'boolean' },
+    },
     RESERVE_USAGE,
     true,
   )
   const slug = positionals[0]
   if (!slug || positionals.length > 1) throw usageError('Name one plan.', RESERVE_USAGE)
-  if (values.check && values.last)
-    throw usageError('Choose --check or --last, and not both.', RESERVE_USAGE)
+  const accept = values.accept?.trim()
+  if (
+    [values.check, values.last, values.more, values.accept !== undefined].filter(Boolean).length > 1
+  )
+    throw usageError('Choose one of --check, --last, --more and --accept.', RESERVE_USAGE)
+  if (values.accept !== undefined && (!accept || accept.includes('\n')))
+    throw usageError('--accept needs your reason in one quoted line.', RESERVE_USAGE)
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
   const run = findRun(store, root, slug)
@@ -72,6 +125,8 @@ export async function reservePlan(args: string[], io: Io): Promise<number> {
   const created = openReserved(store, run.id, RESERVED_TEMPLATE(slug))
   const folder = reservedFolder(store, run.id)
   const reserved = readReserved(store, run.id)
+  const told = run.reserved?.told ?? []
+  const warnings = telling(store, run.id, reserved)
   const approved = reserved.hash === (run.reserved?.hash ?? null)
   const about = {
     ...{ run: run.id, slug, folder, file: join(folder, RESERVED_RULES) },
@@ -79,6 +134,34 @@ export async function reservePlan(args: string[], io: Io): Promise<number> {
     rules: reserved.rules.map(({ text }) => text),
     problems: reserved.problems,
     approved,
+    ...(told.length ? { told: told.map(({ rule, times }) => ({ rule, times })) } : {}),
+    ...(warnings.length ? { warnings } : {}),
+  }
+  if (values.more || accept) {
+    const context = loadRun(io, slug, RESERVE_USAGE)
+    if (values.more) requireSent(run)
+    else requireAcceptable(context)
+    appendEvent(
+      store,
+      run.id,
+      root,
+      accept
+        ? { type: 'reserved.accepted', tree: workingTree(context.work), note: accept }
+        : { type: 'reserved.extended' },
+    )
+    const next =
+      values.more && run.phase === 'blocked'
+        ? `it has no attempts left. Give it more with wl build start ${slug} --limit ${run.attempts + 2}.`
+        : `wl run ${slug} goes on with it, and so does the session that builds it.`
+    if (values.json)
+      printJson(io, 'wholeloop/plan-reserve@1', {
+        ...{ ...about, ...(accept ? { accepted: accept } : { extended: true as const }), next },
+      })
+    else
+      io.out(
+        `${accept ? `You took the change with what failed: ${run.lastCheck?.reserved?.failed.join('; ')}. The pull request says it with your reason.` : 'The builder can go on with it.'}\nNext: ${next}`,
+      )
+    return EXIT.ok
   }
   if (values.last) {
     const last = lastReserved(store, run.id)
@@ -141,6 +224,9 @@ export async function reservePlan(args: string[], io: Io): Promise<number> {
             const [mark, words] = SAYS[status]
             return `  ${mark} ${rule}: ${words}${reason ? `, because ${reason}` : ''}`
           }),
+          ...warnings.map(
+            (line) => `  ! ${line} The builder reads the rule, so say it without that.`,
+          ),
           `What they printed: wl plan reserve ${slug} --last`,
           ...(next ? [next] : []),
         ].join('\n'),
@@ -155,7 +241,10 @@ export async function reservePlan(args: string[], io: Io): Promise<number> {
       [
         `Reserved checks of ${slug}: ${folder}`,
         `  ${RESERVED_RULES}   the rules, with the command that checks each one`,
-        ...reserved.rules.map(({ text }) => `  - ${text}`),
+        ...reserved.rules.map(({ text }) => {
+          const times = told.find(({ rule }) => rule === text)?.times
+          return `  - ${text}${times ? `   sent the change back ${times === 1 ? 'once' : `${times} times`}` : ''}`
+        }),
         ...reserved.problems.map((line) => `  ! ${line}`),
         ...(next ? [next] : []),
         'Whoever builds this change is never told what they are. It only learns the rule that failed.',

@@ -655,6 +655,12 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "tested": {
+                  "type": "boolean"
+                },
+                "accepted": {
+                  "type": "string"
                 }
               },
               "required": ["hash", "count", "failed"],

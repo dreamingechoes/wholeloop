@@ -141,6 +141,7 @@ describe('reserved checks of a build', () => {
     const f = await reservedPlan()
     await f.reserve()
     await f.approve()
+    await f.wl(['config', 'set', 'reserved-rounds', '3', '--user'])
     const said: string[] = []
     const turn = async (args: string[], cwd = f.worktree) => {
       const result = await f.wl(args, { own: false, cwd })

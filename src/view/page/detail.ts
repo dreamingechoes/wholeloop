@@ -202,13 +202,18 @@ const reserved = (rules: NonNullable<Work['reserved']>) => [
   h(
     'ul',
     { class: 'rows' },
-    rules.map(({ rule, passed }) => {
+    rules.map(({ rule, passed, accepted }) => {
       const [name, mark, label] = MARKS[passed ? 'met' : 'not met']
       return h(
         'li',
         {},
         h('span', { class: name, role: 'img', 'aria-label': label }, mark),
-        h('span', {}, prose(rule), h('small', {}, label)),
+        h(
+          'span',
+          {},
+          prose(rule),
+          h('small', {}, accepted ? `${label}, and you accepted it: ${accepted}` : label),
+        ),
       )
     }),
   ),

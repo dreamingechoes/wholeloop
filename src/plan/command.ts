@@ -119,7 +119,7 @@ import { hasPrd, PRD_DRAFT_HASH, prdDraft, slicePrd, slicePrdLines } from './prd
 import { readPrdFields } from './prd-fields.js'
 import { agreedField, agreedOn } from './proposal.js'
 import { RESERVE_USAGE, reservePlan } from './reserve-command.js'
-import { keepApproved, readReserved, reservedProblems } from './reserved.js'
+import { changesSinceApproval, keepApproved, readReserved, reservedProblems } from './reserved.js'
 import { planReview, REVIEW_USAGE, requirePassed } from './review.js'
 import { planStanding } from './review-gate.js'
 import { scopeChanges, sliceChanges } from './revise-initiative.js'
@@ -1285,6 +1285,11 @@ async function approve(args: string[], io: Io): Promise<number> {
   writeFileSync(file, approvedText)
   if (io.env[HEADLESS] && run.planningWorktree)
     syncPlanFile(file, linkedSpec(checkoutPath(root, run.planningWorktree), slug))
+  // Named only when they told the builder something, which already knows them.
+  const since = changesSinceApproval(store, run.id, reserved)
+  const corrected = (run.reserved?.told ?? []).flatMap(({ rule }) =>
+    [...since.changed, ...since.removed].includes(rule) ? [rule] : [],
+  )
   // Only the first approval closes the plan step; a revision is not measured against it.
   const first = run.phase === 'planning'
   const approval = (spent: number | null, split: Split = null): NewEvent => ({
@@ -1300,7 +1305,14 @@ async function approve(args: string[], io: Io): Promise<number> {
     ...(heard ? { heard } : {}),
     ...(successOnly ? { successOnly } : {}),
     ...(accepted ? { accepted } : {}),
-    ...(reserved.hash ? { reserved: { hash: reserved.hash, count: reserved.rules.length } } : {}),
+    ...(reserved.hash
+      ? {
+          reserved: {
+            ...{ hash: reserved.hash, count: reserved.rules.length },
+            ...(corrected.length ? { corrected } : {}),
+          },
+        }
+      : {}),
     ...(first ? { spent, budget: budgetOf(root, run), ...splitFields(split) } : {}),
   })
   const spend = first ? measurePlan(io, store, root, run, approval(null)) : null

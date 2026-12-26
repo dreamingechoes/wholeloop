@@ -42,7 +42,7 @@ export interface PullRequest {
   /** What the build wrote for the reviewer (#562). Without it, the reason of the commit is shown. */
   summary?: string | null
   /** The rules that the builder did not see (#682). */
-  reserved?: { text: string; passed: boolean }[]
+  reserved?: { text: string; passed: boolean; accepted?: string }[]
 }
 
 const STATUS: Record<string, string> = {
@@ -313,7 +313,10 @@ export function pullRequestBody({
     ...(reserved.length
       ? [
           '### Checks that the builder did not see',
-          ...reserved.map(({ text, passed }) => `- [${passed ? 'x' : ' '}] ${text}`),
+          ...reserved.map(
+            ({ text, passed, accepted }) =>
+              `- [${passed ? 'x' : ' '}] ${text}${accepted ? ` — failed, and the person took the change: ${plain(accepted)}` : ''}`,
+          ),
           '',
         ]
       : []),

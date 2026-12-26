@@ -197,6 +197,9 @@
                 },
                 "passed": {
                   "type": "boolean"
+                },
+                "accepted": {
+                  "type": "string"
                 }
               },
               "required": ["rule", "passed"],

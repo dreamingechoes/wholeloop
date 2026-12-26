@@ -4225,6 +4225,12 @@
                         "items": {
                           "type": "string"
                         }
+                      },
+                      "tested": {
+                        "type": "boolean"
+                      },
+                      "accepted": {
+                        "type": "string"
                       }
                     },
                     "required": ["hash", "count", "failed"],
@@ -4247,6 +4253,25 @@
               },
               "count": {
                 "type": "number"
+              },
+              "told": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "rule": {
+                      "type": "string"
+                    },
+                    "times": {
+                      "type": "number"
+                    },
+                    "since": {
+                      "type": "number"
+                    }
+                  },
+                  "required": ["rule", "times", "since"],
+                  "additionalProperties": false
+                }
               }
             },
             "required": ["hash", "count"],
@@ -5085,6 +5110,12 @@
                   "type": "number"
                 },
                 "failedEvidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "reserved": {
                   "type": "array",
                   "items": {
                     "type": "string"

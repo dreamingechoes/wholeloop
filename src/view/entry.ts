@@ -198,7 +198,7 @@ export function entryOf(input: EntryInput): ViewWork {
     ...(review ? { review } : {}),
     ...(altered?.length ? { altered: altered.map(alteredLine) } : {}),
     ...(input.reserved.length
-      ? { reserved: input.reserved.map(({ text, passed }) => ({ rule: text, passed })) }
+      ? { reserved: input.reserved.map(({ text, ...rest }) => ({ rule: text, ...rest })) }
       : {}),
     story: tell(events, { slug: run.slug, all: false }).map(({ at, text, short }) => ({
       at,
