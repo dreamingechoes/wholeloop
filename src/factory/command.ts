@@ -27,6 +27,7 @@ import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { saveHold, serviceStanding } from '../state/service.js'
 import { readRun } from '../state/store.js'
+import { keepProofs } from '../view/proof/keep.js'
 import { lookAfterReady } from './after-ready.js'
 import { beforeOwnWork, type Choice, chooseItems } from './choose.js'
 import { onTracker } from './claims.js'
@@ -294,6 +295,7 @@ async function intake(
     } catch (error) {
       notes.push(cause(error))
     } finally {
+      keepProofs({ root, store, env: io.env, now: io.clock?.now() ?? Date.now() }, notes)
       saveFactory(store, root, state('stopped'))
       unlock()
       printFactory(io, factoryReportFor(root, store, io, Date.parse(started)), options.json)

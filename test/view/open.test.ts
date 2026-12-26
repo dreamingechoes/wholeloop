@@ -118,11 +118,8 @@ it('starts at the work that is named, in the project of this folder first', asyn
   await expect(view(['nothing'])).rejects.toThrow('No work is named nothing.')
 })
 
-it.each([[['a', 'b']], [['a', '--json']], [['--no-open', '--json']]])(
-  'refuses %j',
-  async (args) => {
-    const { view, file } = here()
-    await expect(view(args)).rejects.toMatchObject({ code: 2 })
-    expect(existsSync(file)).toBe(false)
-  },
-)
+it.each([[['a', 'b']], [['--no-open', '--json']]])('refuses %j', async (args) => {
+  const { view, file } = here()
+  await expect(view(args)).rejects.toMatchObject({ code: 2 })
+  expect(existsSync(file)).toBe(false)
+})

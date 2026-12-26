@@ -21,7 +21,7 @@ import { HEADLESS } from '../shared/headless.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
-import { readRepositoryState, readRun } from '../state/store.js'
+import { readGrant, readRepositoryState, readRun } from '../state/store.js'
 
 export type Policy = Value<typeof policyGrant>
 export type Point = Value<typeof policyPoint>
@@ -71,6 +71,14 @@ export const personStartsSignal = (): never => {
 export function storedPolicy(store: string, root: string): Policy | null {
   const value = readRepositoryState(store, 'policy', root)
   return matches(policyGrant, value) && (value as Policy).root === root ? (value as Policy) : null
+}
+
+/** What a policy allowed, also when another one took its place. Null for one from before it was kept. */
+export function grantNamed(store: string, root: string, id: string): Policy | null {
+  const kept = readGrant(store, id)
+  if (matches(policyGrant, kept)) return kept as Policy
+  const now = storedPolicy(store, root)
+  return now?.id === id ? now : null
 }
 
 export function policySummary(store: string, root: string, now = Date.now()) {

@@ -306,12 +306,60 @@ command again to write it again. It cannot run anything: its buttons copy a comm
 in your terminal or say to your client. It asks no other machine for anything, and only your user can
 read its file, which is in the folder of the records. The browser remembers the filter and the theme.
 
-With `--json` it prints the same data as one object and writes no page, for an app or a script. Its
-sentences can be shown as they are. Reading changes no record, and it does not count as a look at
+With `--json` and no slug it prints the same data as one object and writes no page, for an app or a
+script. Its sentences can be shown as they are. Reading changes no record, and it does not count as a look at
 `wl log`. What cannot be read is named, and the rest is complete. Costs come from the session files of
 the clients, which is slow, so the cost of finished work is kept in your store. One look spends about
 five seconds on costs that were never read. The others say `not ready`, and the next look goes on
 with them.
+
+## Sending the proof of a change
+
+Somebody who reviews a change, or who only wants to know what was done, does not have your records.
+`wl view <slug> --to <file>` writes what they need in one page:
+
+```text
+$ wl view unique-products --to unique-products.html
+Proof of unique-products, commit 3f2a91c: 4 criteria, 1 of them proven, 2 reviews, approved by a policy and not by a person.
+  Left out: 2 paths of this machine, 1 address of the network.
+Written: unique-products.html
+```
+
+![The proof of an invented change: what was asked, and how each of its four criteria is proven, held before, not compared or judged by a person](images/proof.png)
+
+It opens in any browser without `wl` and without a network, and it has seven parts:
+
+1. **What was asked**, and what had to be true for it to be done.
+2. **How each one is proven**: its check, and its result with and without the change. Only a criterion
+   whose check fails without the change says *Proven*. One that held before, that was not tried without
+   the change or that a person judged says that, with another sign.
+3. **What you have to know**: a check that the change altered, a finding that somebody accepted, a new
+   dependency, and what was decided with no person to ask.
+4. **The review**: each angle, its score, what it needed, and whether another model read it.
+5. **Who decided each step**: a person, the settings, or a policy, and then what that policy allowed.
+6. **What happened after** its release, when its record says it.
+7. **The commit, its files and its cost.**
+
+What the record does not say is named, for example in a change of an earlier version.
+
+**What stays out.** The paths of your machine, the names and addresses of people, the addresses of your
+network and the values of secrets are taken out of every text, and the page says how many. What the
+checks printed stays out too. `--with output` puts the end of it in the page: `wl` shows it to you first
+and asks. In a script it needs `--yes`. A name that is not in your Git settings cannot be recognized,
+so read the page before you send it.
+
+The file is never written over one that `wl` did not write, that has another change, or that somebody
+edited. Run the command again to bring the proof of the same change up to date.
+
+`--json` prints its data as `wholeloop/proof@1`, which is also inside the page. To have the proof of
+everything that a policy finishes, choose a folder outside the project:
+
+```sh
+wl config set proof-folder ~/proofs --user
+```
+
+`wl run` and `wl factory` leave one file there for each change, and write it again when something else
+happens to it. A folder that cannot be written is a note of the run, and stops nothing.
 
 ## What a step usually costs
 
@@ -2031,6 +2079,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `prd-budget` | `25000` | The output tokens an initiative may spend on its PRD, measured by `wl plan check` |
 | `worktrees` | `on` | Whether a new build runs in its own worktree, leaving your checkout untouched. `off` builds on your checkout, switching it to the build's branch, and keeps the working files in the repository |
 | `workspace` | `user` | Where [working files and build worktrees](#where-everything-lives) go: `user` is your own folder, `repository` is `.wholeloop/` in the repository. It can also be a personal setting, with `--user` |
+| `proof-folder` | `none` | The folder where `wl run` and `wl factory` leave [the proof of each change](#sending-the-proof-of-a-change) that a policy finished: an absolute path outside the project, or one that starts with `~/`. It can also be a personal setting, with `--user` |
 | `spec-template`, `prd-template` | `built-in` | The Markdown file whose [sections a spec or a PRD follows](#your-own-templates). They can also be personal settings, with `--user` |
 | `queue-order` | `source` | [What decides which queued task goes first](autonomy.md#choose-which-task-goes-first): `source`, or some of `priority`, `position` and `oldest`. It can also be a personal setting, with `--user` |
 | `queue-priorities` | `urgent,high,normal,low` | The names of the priorities in your tracker, the highest first. It can also be a personal setting, with `--user` |

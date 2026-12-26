@@ -29,7 +29,7 @@ import { signalPreference } from '../signals/sources.js'
 import { storeRoot } from '../state/location.js'
 import { checkedTree } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
-import { appendEvent, newRunId, readRun, writeRepositoryState } from '../state/store.js'
+import { appendEvent, keepGrant, newRunId, readRun, writeRepositoryState } from '../state/store.js'
 import { grantProblem } from './angle-review.js'
 import { decisionLine, personDecides } from './decision.js'
 import { EXPOSED, exposeFrom, LEARNED, learnFrom, releaseFrom } from './expose-grant.js'
@@ -768,6 +768,7 @@ async function grant(args: string[], io: Io, root: string, store: string) {
   if (conditions.length) await confirmLater(conditions, { summary, json: values.json }, root, io)
   if (values.isolated) await tryBefore(policy, io, root, store)
   writeRepositoryState(store, 'policy', root, policy)
+  keepGrant(store, policy.id, policy)
   return show(io, root, store, values.json, enoughFor(readSamples(store).items, root, policy))
 }
 

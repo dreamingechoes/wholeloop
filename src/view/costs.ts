@@ -46,10 +46,28 @@ function measured(
 const keyOf = (events: readonly RunEvent[]) =>
   createHash('sha256').update(JSON.stringify(events)).digest('hex')
 
+type Item = { run: RunState; events: readonly RunEvent[] }
+
+/** The cost of one piece of work, however long it takes to read. `items` has the rest of its project. */
+export function costOf(
+  store: string,
+  item: Item,
+  items: readonly Item[],
+  env: NodeJS.ProcessEnv,
+): ViewCost {
+  const known = readKeptCosts(store)[item.run.id]
+  if (known?.key === keyOf(item.events)) return known.cost
+  try {
+    return measured(item.run, items, env)
+  } catch {
+    return { state: 'unknown', steps: [], reason: 'It could not be read.' }
+  }
+}
+
 /** The cost of each run by its id. `items` has the work that matters most first. */
 export function costsOf(
   store: string,
-  items: readonly { run: RunState; events: readonly RunEvent[] }[],
+  items: readonly Item[],
   env: NodeJS.ProcessEnv,
   now: number,
   patience = PATIENCE,

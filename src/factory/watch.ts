@@ -31,6 +31,7 @@ import {
 import type { RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { appendWatchEvent, newRunId, readRun } from '../state/store.js'
+import { keepProofs } from '../view/proof/keep.js'
 import { lookAfterReady } from './after-ready.js'
 import { beforeOwnWork, type Choice, chooseItems } from './choose.js'
 import { dayResumes, letThrough, openRuns, pauseLine, standing } from './escalation.js'
@@ -479,6 +480,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       jobs = []
       notes.push(`${causeOf(error)} The next pass tries again.`)
     }
+    keepProofs({ root, store, env: io.env, now }, notes)
     log({
       type: 'factory.passed',
       pass,
@@ -611,6 +613,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
     }
     waiting = undefined
     publish()
+    keepProofs({ root, store, env: io.env, now: clock.now() }, notes)
     saveFactory(store, root, {
       phase: 'stopped',
       started,

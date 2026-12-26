@@ -10,6 +10,7 @@ import { openInBrowser } from '../shared/browser.js'
 import { mainRoot } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { amount, clock } from './page/model.js'
+import { PROOF_JSON, PROOF_USAGE, proofCommand } from './proof/command.js'
 import { readView } from './read.js'
 import type { ViewReport } from './report.js'
 import { writePage } from './write.js'
@@ -39,18 +40,33 @@ function named({ work, projects }: ViewReport, slug: string, io: Io): string {
 
 export const viewCommand: Command = {
   summary: 'See all the work of every project in a page',
-  usage: [USAGE, JSON_USAGE],
+  usage: [USAGE, JSON_USAGE, PROOF_USAGE, PROOF_JSON],
   async run(args, io) {
     const { values, positionals } = parse(
       args,
-      { json: { type: 'boolean' }, 'no-open': { type: 'boolean' } },
-      [USAGE, JSON_USAGE].join(' | '),
+      {
+        json: { type: 'boolean' },
+        'no-open': { type: 'boolean' },
+        to: { type: 'string' },
+        with: { type: 'string' },
+        yes: { type: 'boolean' },
+      },
+      [USAGE, JSON_USAGE, PROOF_USAGE].join(' | '),
       true,
     )
     const [slug, ...more] = positionals
     if (more.length) throw usageError('Name one piece of work.', USAGE)
-    if (values.json && (slug || values['no-open']))
-      throw usageError('--json prints all the work and opens nothing.', JSON_USAGE)
+    if (values.json && values['no-open'])
+      throw usageError('--json opens nothing.', slug ? PROOF_JSON : JSON_USAGE)
+    const { to, with: extra, yes = false, json = false } = values
+    if (to !== undefined || extra !== undefined || yes || (slug && json)) {
+      if (!slug || values['no-open'] || to === '')
+        throw usageError('Name one change, and the file for its proof.', PROOF_USAGE)
+      if (extra !== undefined && extra !== 'output')
+        throw usageError('--with takes output.', PROOF_USAGE)
+      if (to === undefined && !json) throw usageError('Name the file with --to.', PROOF_USAGE)
+      return proofCommand(io, slug, { to, output: extra === 'output', yes, json })
+    }
     const now = io.clock?.now() ?? Date.now()
     const report = await during(io.live, 'reading the work of every project', () =>
       readView(io.env, now),

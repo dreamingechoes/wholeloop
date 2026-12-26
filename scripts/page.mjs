@@ -7,6 +7,18 @@ import { buildSync, transformSync } from 'esbuild'
 
 const digest = (text) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`
 
+const styleOf = (file) =>
+  transformSync(readFileSync(file, 'utf8'), { loader: 'css', minify: true }).code.trim()
+
+function filled(file, places) {
+  let page = readFileSync(file, 'utf8')
+  for (const [before, text] of places) {
+    if (page.split(before).length !== 2) throw new Error(`The page needs one ${before}`)
+    page = page.replace(before, () => before + text)
+  }
+  return page
+}
+
 /** The page with a place for its data. Its policy allows this style and this script by their hash. */
 export function readPage(root) {
   const dir = join(root, 'src', 'view', 'page')
@@ -20,8 +32,7 @@ export function readPage(root) {
     logLevel: 'warning',
   })
   const script = built.outputFiles[0].text.trim()
-  const css = readFileSync(join(dir, 'page.css'), 'utf8')
-  const style = transformSync(css, { loader: 'css', minify: true }).code.trim()
+  const style = styleOf(join(dir, 'page.css'))
   const policy = [
     "default-src 'none'",
     `style-src ${digest(style)}`,
@@ -30,16 +41,28 @@ export function readPage(root) {
     "base-uri 'none'",
     "form-action 'none'",
   ].join('; ')
-  const fill = [
+  return filled(join(dir, 'index.html'), [
     ['http-equiv="Content-Security-Policy" content="', policy],
     ['<style>', style],
     ['id="data">', '__DATA__'],
     ['<script>', script],
-  ]
-  let page = readFileSync(join(dir, 'index.html'), 'utf8')
-  for (const [before, text] of fill) {
-    if (page.split(before).length !== 2) throw new Error(`The page needs one ${before}`)
-    page = page.replace(before, () => before + text)
-  }
-  return page
+  ])
+}
+
+/** The page of a proof (#685), which has no script: only its style is allowed. */
+export function readProof(root) {
+  const dir = join(root, 'src', 'view', 'proof')
+  const style = styleOf(join(dir, 'proof.css'))
+  const policy = [
+    "default-src 'none'",
+    `style-src ${digest(style)}`,
+    'img-src data:',
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join('; ')
+  return filled(join(dir, 'proof.html'), [
+    ['http-equiv="Content-Security-Policy" content="', policy],
+    ['<style>', style],
+    ['id="proof">', '__DATA__'],
+  ])
 }

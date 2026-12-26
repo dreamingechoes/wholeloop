@@ -114,6 +114,14 @@ released ones helped. It is one file on your machine, which [reads the records a
   <img src="docs/images/view.png" alt="The page of wl view with invented projects: on the left, four pieces of work that need the person, and on the right one of them, with its question, its five phases and its numbers before and after">
 </picture>
 
+`wl view <slug> --to proof.html` writes [the proof of one change](docs/loop.md#sending-the-proof-of-a-change) for somebody who does not have your records: what was asked, how each criterion is proven, what the review said and who decided each step.
+Only what fails without the change is called proven, and the paths, names and addresses of your machine stay out.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/proof-dark.png">
+  <img src="docs/images/proof.png" alt="The proof of an invented change: what was asked, and four criteria. One is proven, one held before the change, one was not tried without it and one was judged by a person">
+</picture>
+
 In your own terminal, `wl` uses colour, lines of its width, and a line that says what a slow command is doing. Run `wl config set terminal plain` to go back to the plain text.
 
 ## Documentation

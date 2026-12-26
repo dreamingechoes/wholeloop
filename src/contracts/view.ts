@@ -110,7 +110,7 @@ const viewMetric = object({
   /** Why something of it is not known. */
   note: optional(string),
 })
-const viewResult = object({
+export const viewResult = object({
   run: string,
   project: string,
   slug: string,
