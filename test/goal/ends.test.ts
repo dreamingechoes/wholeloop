@@ -1,5 +1,6 @@
 // How a goal ends, and what it waits for when its number only means something after a release (#605).
 import { describe, expect, it } from 'vitest'
+import { refusedElsewhere } from '../helpers/elsewhere.js'
 import { run } from '../helpers/temp.js'
 import { back, repeatGoal, tryOnce } from './attempt-fixture.js'
 import { GOAL } from './fixture.js'
@@ -18,7 +19,9 @@ describe('the end of a goal', () => {
     expect(
       (await project.invoke('plan', 'start', 'smaller-fonts', '--for', GOAL, 'Another')).code,
     ).toBe(3)
-    expect(await project.must('goal', GOAL, '--continue', 'Load the comments later')).toContain(
+    const idea = ['goal', GOAL, '--continue', 'Load the comments later']
+    await refusedElsewhere('goal/command 3', idea, { cwd: project.repo, env: project.env })
+    expect(await project.must(...idea)).toContain(
       'The person wants to try: Load the comments later',
     )
     const brief = await project.must('plan', 'start', 'smaller-fonts', '--for', GOAL, 'Another')

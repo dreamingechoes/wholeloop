@@ -14,7 +14,7 @@ import { skillInvoker } from '../cli/skill.js'
 import type { SetupReport } from '../contracts/setup.js'
 import { installedLines } from '../install/client.js'
 import { noteShown } from '../policy/shown.js'
-import { isOwnTerminal } from '../run/guard.js'
+import { confirmed, isOwnTerminal, whereFrom } from '../shared/person.js'
 import { checkAdvice } from './advice.js'
 import { grantAlone, requirePerson } from './alone.js'
 import {
@@ -207,7 +207,9 @@ async function apply(io: Io, root: string, args: string[], options: Options): Pr
     picks.checks.length > 0 ||
     choices.has('approvals') ||
     found.questions.some(({ name }) => choices.has(name as never))
-  return write(io, found, plan, options, theirs && detectSession(io.env) !== null)
+  // A script of the person has nobody to ask, and it can set each of them without this command.
+  const model = ['session', 'client'].includes(whereFrom(io).is)
+  return write(io, found, plan, options, theirs && model)
 }
 
 async function write(
@@ -216,10 +218,16 @@ async function write(
   plan: Plan,
   { shared = false, json }: Options,
   answered = false,
+  asked = false,
 ): Promise<number> {
   const { root } = found
   // Before the first write: what the person did not give has to leave nothing behind.
   if (plan.policy || answered) requirePerson(root, io, summary(plan, shared))
+  // The questions of wl setup already showed all of it and had their yes.
+  if (plan.policy && !asked) {
+    ;(json ? io.err : io.out)(summary(plan, shared))
+    await confirmed(io, 'Set it, and let wl work alone like this?', 'Nothing was written')
+  }
   const installed = applySetup(found, plan)
   const policy = plan.policy ? await grantAlone(root, io) : undefined
   const lacking = plan.variables.map(({ recipe }) => recipe)
@@ -296,7 +304,7 @@ async function talk(io: Io, root: string, read: Read): Promise<number> {
     if (answer === 'c') continue
     if (answer !== 'y' && answer !== 'yes') return leave()
     if (changesNothing(plan)) say('Nothing to write: this repository already has all of it.')
-    else await write(io, found, plan, {})
+    else await write(io, found, plan, {}, false, true)
     const test = await read('\nTry a build in a worktree of its own now? [Y/n] ')
     if (test === null || /^n/i.test(test)) return EXIT.ok
     return tryUntilProven(io, root, read, plan.checks.length > 0)
@@ -325,7 +333,7 @@ async function tryUntilProven(io: Io, root: string, read: Read, asked: boolean):
     const plan = planSetup({ ...found, choices: [] }, picksFrom(answers, APPLY), false, true)
     say(`\n${summary(plan, false)}`)
     if (!/^y/i.test((await read('\nSet it? y or n: ')) ?? '')) return EXIT.negative
-    await write(io, found, plan, {})
+    await write(io, found, plan, {}, false, true)
   }
 }
 

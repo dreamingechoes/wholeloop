@@ -61,6 +61,7 @@ import { reachTool } from '../run/turn-tool.js'
 import { blockers } from '../setup/look.js'
 import { repoRoot } from '../shared/git.js'
 import { findOnPath } from '../shared/path-command.js'
+import { type Place, whereFrom, whoseDecisions } from '../shared/person.js'
 import { andList } from '../shared/text.js'
 import { leftoverLine, leftoverWorktrees } from '../state/leftover-worktrees.js'
 import { projectsRoot, storeRoot } from '../state/location.js'
@@ -664,6 +665,7 @@ export const doctorCommand: Command = {
     if (ctx.root && !selected)
       for (const { name, detail, next } of blockers(ctx.root, io, codeHost?.hostSignedIn))
         findings.push({ name: name.toLowerCase(), ok: false, detail: `${detail} Next: ${next}` })
+    const place = whereFrom(io)
     const ok = findings.every((finding) => finding.ok)
     const width = Math.max(...findings.map((finding) => finding.name.length))
     const rules = checkout ? repositoryRules(checkout, io.env) : []
@@ -690,6 +692,14 @@ export const doctorCommand: Command = {
         ...(modules.length ? { clientModules: modules } : {}),
         ...(invalidEvents.length ? { invalidEvents } : {}),
         ...(session && !selected ? { session } : {}),
+        ...(selected
+          ? {}
+          : {
+              decisions: {
+                from: place.is,
+                ...(place.is === 'client' ? { program: place.program } : {}),
+              },
+            }),
         ...(targeted
           ? {
               client: {
@@ -704,7 +714,10 @@ export const doctorCommand: Command = {
       })
     else if (!selected && !values.all)
       io.out(
-        shortLines(findings, notes({ conflicts, unread, leftovers, policyRestrictions }), {
+        shortLines(findings, notes({ conflicts, unread, leftovers, policyRestrictions, place }), {
+          ...(place.is === 'session' || place.is === 'terminal'
+            ? { decisions: whoseDecisions(place) }
+            : {}),
           version: VERSION,
           store: tilde(store, io.env),
           clients: installed,
@@ -753,6 +766,7 @@ export const doctorCommand: Command = {
                 ),
               ]
             : []),
+          ...(selected ? [] : [`Decisions from here: ${whoseDecisions(place)}`]),
           ...(targeted?.client.permissions.length
             ? ['Permissions', ...targeted.client.permissions]
             : []),
@@ -777,11 +791,15 @@ function notes(found: {
   unread: ReturnType<typeof unreadGuidance>
   leftovers: unknown[]
   policyRestrictions: string[]
+  place: Place
 }): [string, string][] {
   const several = (amount: number, one: string, more: string) =>
     `${amount} ${amount === 1 ? one : more}`
-  const { conflicts, unread, leftovers, policyRestrictions } = found
+  const { conflicts, unread, leftovers, policyRestrictions, place } = found
   return [
+    ...(place.is === 'client' || place.is === 'nowhere'
+      ? [['decisions', whoseDecisions(place)] as [string, string]]
+      : []),
     ...(conflicts.length
       ? [
           [

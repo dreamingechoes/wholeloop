@@ -8,6 +8,7 @@ import { commandValue } from '../integrations/tool-value.js'
 import { type MetricValue, metricValue } from '../metrics/value.js'
 import { withFailureOutput } from '../shared/evidence.js'
 import { requireHeard } from '../shared/heard.js'
+import type { Asked } from '../shared/person.js'
 import { runCommand } from '../shared/process.js'
 import type { RunEvent } from '../state/events.js'
 
@@ -37,11 +38,12 @@ export async function readExposure(
   scope: ReadScope,
   binding: Binding | undefined,
   history: RunEvent[],
-  env: NodeJS.ProcessEnv,
+  io: Asked,
   purpose: string,
   declared?: number,
 ): Promise<Exposure> {
   const { root } = scope
+  const { env } = io
   if (binding?.channel === 'command') {
     if (declared !== undefined)
       throw new CliError(
@@ -94,7 +96,7 @@ export async function readExposure(
   }
   if (declared === undefined)
     return unknownExposure(binding?.channel === 'person' ? binding.source : undefined)
-  requireHeard(history, root, env)
+  requireHeard(history, root, io)
   return { percent: declared, channel: 'person', evidence: 'declared by the person' }
 }
 

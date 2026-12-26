@@ -7,6 +7,7 @@ import { LOGIN, writeExecutable } from '../../measure/smoke/executable.js'
 import { readProjectConfig } from '../../src/check/config.js'
 import { run } from '../../src/cli/run.js'
 import { storedPolicy } from '../../src/policy/policy.js'
+import { refusedElsewhere } from '../helpers/elsewhere.js'
 import { machine, project } from './fixture.js'
 
 const bare = { 'package.json': '{"scripts":{"test":"node --test"}}\n' }
@@ -63,7 +64,9 @@ it('works alone only after an answer to its limits, and leaves what a terminal l
   const other = client()
   const same = project(bare)
   const { code } = await other.look(same)
-  expect((await other.call(same, ['--apply', code, ...ALONE])).code).toBe(0)
+  const args = ['--apply', code, ...ALONE]
+  await refusedElsewhere('setup/command 1', ['setup', ...args], other.io(same))
+  expect((await other.call(same, args)).code).toBe(0)
   expect(other.left(same).settings).toEqual(settings)
 })
 

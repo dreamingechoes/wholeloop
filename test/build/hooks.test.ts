@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
+import { refusedElsewhere } from '../helpers/elsewhere.js'
 import { SLUG, SPEC, titleTests } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
 import { IN_CHECKOUT, repeatFixture, run as sh, tempDir, tempRepo } from '../helpers/temp.js'
@@ -219,7 +220,9 @@ describe('the commit that declares the checks', () => {
       `fs.appendFileSync(${JSON.stringify(subjects)}, fs.readFileSync(args[0], 'utf8').split('\\n')[0] + '\\n')`,
     )
     expect(await run(['build', 'start', SLUG], io())).toBe(3)
-    expect(await run(['build', 'start', SLUG, '--settings', 'commit'], io())).toBe(0)
+    const start = ['build', 'start', SLUG, '--settings', 'commit']
+    await refusedElsewhere('build/settings-choice 1', start, io())
+    expect(await run(start, io())).toBe(0)
     expect(readFileSync(subjects, 'utf8')).toBe(
       'chore(wholeloop): declare the checks for this project\n',
     )

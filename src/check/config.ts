@@ -430,6 +430,7 @@ export const RUN_SETTINGS: readonly string[] = [
   'proof-folder',
   'terminal',
   'turn-env',
+  'agent-programs',
 ]
 
 const REHEARSAL = ['offer', 'require'] as const
@@ -937,6 +938,16 @@ export const SETTINGS = {
         ? { value }
         : { problem: 'terminal must be rich or plain.' },
   },
+  'agent-programs': {
+    default: 'none',
+    help: 'none, or the names of other programs whose commands are never yours, separated by commas, as ps shows them; the clients that wl knows are always among them',
+    parse: (value: string): Parsed => {
+      const names = value.split(',').map((name) => name.trim())
+      return names.some((name) => !name || /[/\s]/.test(name))
+        ? { problem: 'agent-programs takes none or names of programs without their folder.' }
+        : { value: [...new Set(names)].join(',') }
+    },
+  },
   setup: {
     default: 'detect',
     help: 'detect, none, or the command that installs what the checks need in a new worktree',
@@ -1123,6 +1134,7 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'expose-interval',
       'policy-person',
       'policy-rehearsal',
+      'agent-programs',
       'notify-about',
       'notify-before',
       'notify-quiet',
@@ -1486,6 +1498,11 @@ export const settingIn = (config: Config | null, key: SettingKey) => {
   const found = settingValues(config).find((setting) => setting.key === key)
   return found?.source === 'file' ? found.value : undefined
 }
+
+/** What is about the person and not about a repository, so no repository or team can set it. */
+const PERSONAL = ['terminal', 'agent-programs'] as const
+export const isPersonal = (key: string): key is (typeof PERSONAL)[number] =>
+  (PERSONAL as readonly string[]).includes(key)
 
 export interface ReviewLayers {
   shared: Config | null

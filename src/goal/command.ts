@@ -206,7 +206,7 @@ async function check(args: string[], io: Io): Promise<number> {
       `run wl goal check ${slug} without --value.`,
     )
   const history = readRun(store, goal.id)
-  const reply = values.metric === undefined ? undefined : requireReply(history, root, io.env).reply
+  const reply = values.metric === undefined ? undefined : requireReply(history, root, io).reply
   const unconnected = unconnectedMetrics([terms.measure, ...terms.guardrails], io.env, root)
   const hash = termsHash(terms)
   const baseline = baselineOf(goal, terms)
@@ -309,7 +309,7 @@ function approve(args: string[], io: Io): number {
   let heard = agreed?.heard ?? 'unknown'
   if (!same) {
     const seen = Date.parse(checked?.at ?? '')
-    const answer = requireReply(readRun(store, goal.id), root, io.env, undefined, seen)
+    const answer = requireReply(readRun(store, goal.id), root, io, undefined, seen)
     heard = answer.heard
     appendEvent(store, goal.id, root, {
       type: 'goal.agreed',
@@ -364,7 +364,7 @@ function goOn(place: Place, { goal, attempts }: History, idea: string, io: Io): 
       agree,
     )
   const history = readRun(store, goal.id)
-  const { reply } = requireReply(history, root, io.env, undefined, Date.parse(ended.at))
+  const { reply } = requireReply(history, root, io, undefined, Date.parse(ended.at))
   appendEvent(store, goal.id, root, {
     ...{ type: 'goal.continued', idea },
     ...(reply ? { replyAt: reply.at } : {}),
@@ -398,7 +398,7 @@ function allow({ root, store }: Place, goal: GoalState, attempt: string, io: Io)
       EXIT.refused,
       `run wl check --for ${attempt}.`,
     )
-  const { reply } = requireReply(events, root, io.env, undefined, Date.parse(asked.at))
+  const { reply } = requireReply(events, root, io, undefined, Date.parse(asked.at))
   appendEvent(store, run.id, root, {
     ...{ type: 'goal.allowed', ids: touched.ids },
     ...(reply ? { replyAt: reply.at } : {}),

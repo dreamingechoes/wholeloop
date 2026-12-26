@@ -2,7 +2,7 @@
 // gets it as a refusal, with the flag that says that somebody read it.
 import { CliError, EXIT } from '../../cli/errors.js'
 import type { Io } from '../../cli/io.js'
-import { isOwnTerminal } from '../../run/guard.js'
+import { isOwnTerminal } from '../../shared/person.js'
 
 export async function readFirst(
   io: Io,

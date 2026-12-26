@@ -173,7 +173,7 @@ class Follow {
   private read(purpose: string) {
     const { store, run } = this.context
     const history = readRun(store, run.id)
-    return readExposure(this.context, this.binding, history, this.place.io.env, purpose)
+    return readExposure(this.context, this.binding, history, this.place.io, purpose)
   }
 
   /**
@@ -391,7 +391,7 @@ class Follow {
     const { step, next } = stepNumbers(this.rollout, percent)
     const measurements = readPrdFields(this.plan.spec.sections).metrics
     const metrics = await readMetrics(this.context, {
-      ...{ when: 'current', cwd: root, env: io.env },
+      ...{ when: 'current', cwd: root, io },
       period: `rollout:policy:${last?.id ?? 'start'}`,
       personPeriod: rolloutPersonPeriod(run),
     })
@@ -496,7 +496,7 @@ export async function followRollouts(place: Place, grant: Policy, now: number): 
     writeRepositoryState(store, 'rollouts', root, { ...read, [id]: iso(now) })
     try {
       const loaded = loadRun(io, slug, usage, { allowOutside: true })
-      const context = { ...loaded, run: readOutcome(loaded, io.env) }
+      const context = { ...loaded, run: readOutcome(loaded, io) }
       const { run } = context
       const plan = releasePlan(context)
       if (!plan.rollout || plan.inherited || plan.rollout.flag !== given.flag) continue

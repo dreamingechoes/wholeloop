@@ -18,6 +18,10 @@ export interface Io {
   live?: Live
   /** Says this and gives the line that the person writes, or null at the end of the input. */
   line?(question: string): Promise<string | null>
+  /** The same with only the input in a terminal, so that a decision can be asked when wl prints to a file. */
+  confirm?(question: string): Promise<string | null>
+  /** The project was invented and its script stands for the person. No option or variable sets this. */
+  invented?: true
   /** wl runs the command itself, before a turn whose model decides which guide it reads (#583). */
   unattended?: true
   /** Only a command that waits reads it. Absent, waiting uses the system clock. */
@@ -27,7 +31,7 @@ export interface Io {
 }
 
 /** The terminal keeps its own way of reading a line, so Ctrl+C still ends wl as it does anywhere. */
-const readLine = (question: string) =>
+const readLine = (question: string, output: NodeJS.WriteStream = process.stdout) =>
   new Promise<string | null>((resolve) => {
     const { stdin } = process
     const end = (line: string | null) => {
@@ -36,7 +40,7 @@ const readLine = (question: string) =>
     }
     const read = (typed: Buffer) => end(typed.toString().trim())
     const none = () => end(null)
-    process.stdout.write(question)
+    output.write(question)
     stdin.on('data', read).on('end', none).resume()
   })
 
@@ -49,7 +53,15 @@ export function processIo(): Io {
     columns: () => process.stdout.columns,
     ...(process.argv[1] ? { program: process.argv[1] } : {}),
     err: (text) => process.stderr.write(text.endsWith('\n') ? text : `${text}\n`),
-    ...(process.stdin.isTTY && process.stdout.isTTY ? { line: readLine } : {}),
+    ...(process.stdin.isTTY && process.stdout.isTTY
+      ? { line: (question: string) => readLine(question) }
+      : {}),
+    ...(process.stdin.isTTY && (process.stdout.isTTY || process.stderr.isTTY)
+      ? {
+          confirm: (question: string) =>
+            readLine(question, process.stderr.isTTY ? process.stderr : process.stdout),
+        }
+      : {}),
     ...(process.stderr.isTTY ? { draw: (text: string) => void process.stderr.write(text) } : {}),
   }
 }

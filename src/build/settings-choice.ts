@@ -68,7 +68,7 @@ export function chooseSettings(
       `ask the person, then run wl build start ${run.slug} --settings <commit|use|leave>.`,
     )
   }
-  const { heard, reply } = requireReply(events, root, io.env)
+  const { heard, reply } = requireReply(events, root, io)
   const settings = { choice, hash: fingerprint, contentHash: hash(current) }
   appendEvent(store, run.id, root, {
     type: 'build.settings-decided',

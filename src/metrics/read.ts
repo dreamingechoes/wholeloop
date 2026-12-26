@@ -9,6 +9,7 @@ import { ownerOf } from '../plan/initiative.js'
 import { baselineProvenance, baselineValue } from '../plan/prd-fields.js'
 import { withFailureOutput } from '../shared/evidence.js'
 import { requireReply } from '../shared/heard.js'
+import type { Asked } from '../shared/person.js'
 import { runCommand } from '../shared/process.js'
 import type {
   LegacyMetricReport,
@@ -31,7 +32,7 @@ type Observation =
 export interface ReadingOptions {
   when: MetricWhen
   cwd: string
-  env: NodeJS.ProcessEnv
+  io: Asked
   refresh?: boolean
   period?: string
   personPeriod?: string
@@ -195,7 +196,7 @@ export async function observe(
       scope,
       binding,
       key,
-      options.env,
+      options.io.env,
       history,
       options.refresh && previousRead ? Date.parse(previousRead) : 0,
     )
@@ -230,7 +231,7 @@ export async function observe(
     cwd: options.cwd,
     captureStdout: definition.binding.value !== undefined,
     env: {
-      ...options.env,
+      ...options.io.env,
       ...(options.window
         ? {
             WHOLELOOP_CHECKPOINT_FROM: options.window.start,
@@ -390,7 +391,7 @@ export async function readMetrics(
   const selected = chosen ? [requireMetric(fresh, chosen)] : fresh
   const reply =
     options.declaration || options.redefine
-      ? requireReply(history, root, options.env).reply
+      ? requireReply(history, root, options.io).reply
       : undefined
   const recorded = definitionEvents(history)
   const reports: MetricReport[] = []

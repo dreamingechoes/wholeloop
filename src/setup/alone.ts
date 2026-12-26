@@ -49,6 +49,12 @@ export const requirePerson = (root: string, io: Io, summary: string): void =>
 
 /** Gives the policy once its settings are written, and returns its id. */
 export async function grantAlone(root: string, io: Io): Promise<string> {
-  await policyCommand.run(GRANT.slice(1), { ...io, out() {} })
+  await policyCommand.run(GRANT.slice(1), {
+    ...io,
+    out() {},
+    err() {},
+    // Its yes came with the rest of the setup.
+    ...(io.confirm ? { confirm: async () => 'y' } : {}),
+  })
   return storedPolicy(storeRoot(io.env), root)?.id ?? ''
 }

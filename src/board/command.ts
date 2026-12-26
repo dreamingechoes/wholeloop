@@ -46,7 +46,7 @@ function goesTo({ destination: { channel, source } }: Target): string {
 
 function boardScope(io: Io, slug: string | undefined) {
   const loaded = loadRun(io, slug, BOARD_USAGE, { allowOutside: true })
-  const context = { ...loaded, run: readOutcome(loaded, io.env) }
+  const context = { ...loaded, run: readOutcome(loaded, io) }
   const { root, store, run } = context
   requireOneRelease(run, 'wl learn')
   if (run.phase === 'planning')
@@ -145,7 +145,7 @@ export async function boardCommand(
         'A command creates this board and says where it is.',
         `run ${command}, and then ${command} --create.`,
       )
-    const { heard, reply } = requireReply(history, root, io.env)
+    const { heard, reply } = requireReply(history, root, io)
     const record = (
       event:
         | { evidence: 'observed' | 'declared by the person'; url: string }

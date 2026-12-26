@@ -2,6 +2,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { refusedElsewhere } from '../helpers/elsewhere.js'
 import { plan } from '../rollout/fixture.js'
 import { call, decide, entry, fixture, OLD, SLUG, UNFLAGGED } from './fixture.js'
 
@@ -96,6 +97,9 @@ describe('between the answer and the command', () => {
     f.answers(entry('E-1', 900), entry('E-2', 1, { title: 'Timeout' }))
     const refused = await f.invoke(decide('widen', 'E-1 is rare.'), f.session)
     expect(refused.code).toBe(3)
+    await refusedElsewhere('product-errors/command 1', known('E-1'), {
+      ...{ cwd: f.repo, env: f.env() },
+    })
     expect(refused.err).toContain('The person has not seen this new error: E-2 "Timeout".')
     // Running it again is no answer.
     const again = await f.invoke(decide('widen', 'E-1 is rare.'), f.session)

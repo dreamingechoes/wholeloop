@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { learnEvidence } from '../../src/against/evidence.js'
+import { refusedElsewhere } from '../helpers/elsewhere.js'
 import { daysAgo, METRICS, outcome, PURPOSE, project, ROLLOUT, SLUG } from './fixture.js'
 
 const PERIOD = 'test -n "$WHOLELOOP_CHECKPOINT_FROM" && cat "$FOUND"'
@@ -92,6 +93,9 @@ describe('its Success checks', () => {
 
   it('leads to a plan that comes after it', async () => {
     const f = await measured({}, '- [ ] It works — checked by command "false"', '')
+    await refusedElsewhere('outcome/document 1', ['learn', SLUG, '--no-wait'], {
+      ...{ cwd: f.repo, env: f.env },
+    })
     await f.ok('learn', SLUG, '--no-wait')
     await f.ok('learn', SLUG, '--no-wait', '--decision', 'iterate', '--note', 'Too slow')
     const plan = await f.ok('plan', 'start', 'search-again', '--after', SLUG, 'Search again')

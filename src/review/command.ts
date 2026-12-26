@@ -220,7 +220,7 @@ export const reviewCommand: Command = {
       if (values.file || values.line || values.note)
         throw usageError('Use finding to record a file and note.', FINDING)
       if (values.post) {
-        ownTerminal(io.env)
+        ownTerminal(io, 'nothing was posted')
         if (!record.url) return ask('This branch review has no pull request to post to.')
         if (record.posted === 'attempted')
           return ask(

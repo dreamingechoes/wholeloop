@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto'
 import { readConfig, SETTINGS, settingIn } from '../check/config.js'
 import { CliError, EXIT } from '../cli/errors.js'
-import { isOwnTerminal } from '../run/guard.js'
+import { isOwnTerminal } from '../shared/person.js'
 import type { RunState } from '../state/project.js'
 import {
   RESERVED,

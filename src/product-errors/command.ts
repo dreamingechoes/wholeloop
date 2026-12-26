@@ -95,7 +95,7 @@ export async function errorsCommandRun(
   if (error && note) {
     const history = readRun(store, run.id)
     if (!shownError(history, error)) throw unknownError(run.slug, error)
-    const { heard, reply } = requireReply(history, root, io.env)
+    const { heard, reply } = requireReply(history, root, io)
     const marked = { id: error, note }
     appendEvent(store, run.id, root, {
       type: 'errors.known',

@@ -5,6 +5,7 @@ import { expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import type { RunEvent } from '../../src/state/events.js'
 import { readRun } from '../../src/state/store.js'
+import { refusedElsewhere } from '../helpers/elsewhere.js'
 import { memoryIo } from '../helpers/io.js'
 import {
   angle,
@@ -244,6 +245,7 @@ it('holds the brief back until each required source answers, or the person does 
   expect(said(await finish(f, text, without))).toContain('needs the person’s recorded answer')
   const alone = f.environment()
   const io = memoryIo(f.root, alone)
+  await refusedElsewhere('discover/finish 1', ['discover', 'finish', SLUG, ...without], io)
   expect(await run(['discover', 'finish', SLUG, ...without], io)).toBe(0)
   const { brief: done } = await finish(
     f,

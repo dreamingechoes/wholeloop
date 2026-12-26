@@ -295,7 +295,7 @@ export async function startPlan(
   const released = values.after === undefined ? null : releasedRun(store, root, values.after)
   const repairs =
     released && values.error !== undefined
-      ? repairFrom({ root, store, run: released }, values.error, io.env)
+      ? repairFrom({ root, store, run: released }, values.error, io)
       : null
   // A fix cannot wait for a decision, but one that asked for more work is still answered by it.
   const earlier =
@@ -942,10 +942,10 @@ function approveInitiative(store: string, root: string, run: RunState, io: Io, j
       ? null
       : io.env[HEADLESS]
         ? {
-            heard: requireHeadlessReply(history, root, io.env, approvalHash(text)),
-            reply: heardReply(history, root, io.env),
+            heard: requireHeadlessReply(history, root, io, approvalHash(text)),
+            reply: heardReply(history, root, io),
           }
-        : requireReply(history, root, io.env)
+        : requireReply(history, root, io)
   const heard = hearing?.heard
   const approvedText = withFrontMatter(text, {
     status: 'approved',
@@ -1270,7 +1270,7 @@ async function approve(args: string[], io: Io): Promise<number> {
     : null
   const by = policy ? undefined : io.env[HEADLESS] || accepted ? 'person' : approver(root, io.env)
   // Before anything is written, so a refusal leaves the spec as it was (#275).
-  const hearing = by === 'person' ? requireReply(history, root, io.env) : null
+  const hearing = by === 'person' ? requireReply(history, root, io) : null
   const heard = hearing?.heard
   const criteria = agreedOn(
     history,

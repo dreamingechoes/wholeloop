@@ -665,6 +665,19 @@
         }
       ]
     },
+    "decisions": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "enum": ["session", "terminal", "client", "nowhere"]
+        },
+        "program": {
+          "type": "string"
+        }
+      },
+      "required": ["from"],
+      "additionalProperties": false
+    },
     "ok": {
       "type": "boolean"
     },

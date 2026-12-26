@@ -8,6 +8,7 @@ import { decidedAlone } from '../../src/plan/tracker-questions.js'
 import { openWorkFolder, specPath } from '../../src/plan/workspace.js'
 import { budgetProblem } from '../../src/policy/policy.js'
 import { appendEvent, newRunId } from '../../src/state/store.js'
+import { refusedElsewhere } from '../helpers/elsewhere.js'
 import { committedBuild, SLUG } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
@@ -221,7 +222,10 @@ it('records readiness with its proof in the fixture pull request', async () => {
     /## Policy decisions\nDecided by a policy, and not by a person: ready\.\n\n<details>.+\n\n- ready decided by policy .+\. Passing attempt 1/,
   )
   expect((await invoke('policy', 'report', '--json')).text).toContain('"heard": "policy"')
-  expect(repo).toBeTruthy()
+  const override = ['policy', 'override', SLUG, 'ready', '--note', 'It needs another reader.']
+  const { env } = io({ WHOLELOOP_HOME: store })
+  await refusedElsewhere('policy/command 4', override, { cwd: repo, env })
+  expect((await invoke(...override)).code).toBe(0)
 })
 
 it.each([

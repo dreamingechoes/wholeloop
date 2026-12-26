@@ -397,7 +397,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
           "use a unique template heading and the person's text.",
         )
       if (io.env[HEADLESS]) ask(`A ${host.change} section needs the person's words.`)
-      const { heard, reply } = requireReply(readRun(store, run.id), root, io.env)
+      const { heard, reply } = requireReply(readRun(store, run.id), root, io)
       if (heard === 'unknown')
         throw new CliError(
           "The client's records could not show that the person supplied the note.",
@@ -426,7 +426,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
     const metrics =
       values['no-wait'] || values.update || run.merge
         ? []
-        : await readMetrics(context, { when: 'baseline', cwd: work, env: io.env })
+        : await readMetrics(context, { when: 'baseline', cwd: work, io })
     const observation = {
       ...(policy ? { policy } : {}),
       ...(beforeChange ? { beforeChange } : {}),

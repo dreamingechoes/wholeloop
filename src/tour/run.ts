@@ -36,6 +36,7 @@ export function openTour(folder: string, io: Io): Tour {
       const ended = await dispatch(args, {
         cwd: root,
         env,
+        invented: true,
         out: (text) => said.push(text),
         err: (text) => failed.push(text),
       })

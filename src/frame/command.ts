@@ -177,7 +177,7 @@ async function decide(args: string[], io: Io): Promise<number> {
     )
   }
   if (!note) throw usageError('Say why with --note "<why>".', DECIDE_USAGE)
-  const { heard, reply } = requireReply(readRun(store, run.id), root, io.env)
+  const { heard, reply } = requireReply(readRun(store, run.id), root, io)
   const replaces = run.frame ? { decision: run.frame.decision, note: run.frame.note } : null
   appendEvent(store, run.id, root, {
     type: 'frame.decided',

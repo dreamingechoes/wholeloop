@@ -74,6 +74,7 @@ import { standingNow } from '../review/round.js'
 import { patience, systemClock } from '../shared/clock.js'
 import { baseCommit, defaultBranch } from '../shared/git.js'
 import { UNANSWERED } from '../shared/heard.js'
+import { inOwnTerminal } from '../shared/person.js'
 import { unreproducedText } from '../signals/proof.js'
 import { unownedLock } from '../state/factory.js'
 import { storeRoot } from '../state/location.js'
@@ -108,7 +109,7 @@ import {
 import type { Correction } from './correction.js'
 import { earlierBuild } from './earlier-build.js'
 import { buildLevel, escalationOn, movedInThisBuild, movedLine, moveUp } from './escalation.js'
-import { type HeadlessStep, isOwnTerminal, ownTerminal, type RunStep } from './guard.js'
+import { type HeadlessStep, ownTerminal, type RunStep } from './guard.js'
 import { answerInUse, openAttempt } from './interruption.js'
 import { limitDetails, limitProblem, resumesAt, type SharedPolicy, withShare } from './limit.js'
 import {
@@ -566,7 +567,6 @@ function holdRun(store: string, root: string, run: string): () => void {
 }
 
 export async function drive(slug: string, io: Io, given: Options): Promise<HeadlessReport> {
-  if (given.reply !== undefined) ownTerminal(io.env)
   const { root, store, run } = loadRun(io, slug, USAGE)
   if (openAttempt(readRun(store, run.id)) < 0) {
     const restore = quietGit(root, io.env)
@@ -1544,7 +1544,7 @@ export const runCommand: Command = {
       (values.reply !== undefined && !values.reply.trim())
     )
       throw usageError('Name one slug or describe one new idea with its type.', USAGE)
-    if (values.reply !== undefined) ownTerminal(io.env)
+    if (values.reply !== undefined) ownTerminal(io)
     const root = requireRoot(io.cwd)
     const store = storeRoot(io.env)
     const grant = activePolicy(store, root)
@@ -1583,7 +1583,7 @@ export const runCommand: Command = {
     const notes: string[] = []
     const report = await drive(slug, io, {
       ...values,
-      person: Boolean(named && isOwnTerminal(io.env)),
+      person: Boolean(named && inOwnTerminal(io)),
       waits: true,
     }).finally(() => moveCards({ root, store, io, notes }, slug))
     keepProofs({ root, store, env: io.env, now: io.clock?.now() ?? Date.now() }, notes)

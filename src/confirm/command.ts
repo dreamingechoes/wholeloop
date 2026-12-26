@@ -41,7 +41,7 @@ export const confirmCommand: Command = {
     if (!criterion?.trim() || !note || extra.length)
       throw usageError('Give the criterion and what the person saw.', USAGE)
     const loaded = loadRun(io, slug, USAGE, { allowOutside: true })
-    const context = { ...loaded, run: readOutcome(loaded, io.env) }
+    const context = { ...loaded, run: readOutcome(loaded, io) }
     const { root, store, run } = context
     const plan = releasePlan(context)
     const spec = parseSpec(readRunFile(store, run.id, planFile(run)) ?? '')
@@ -91,7 +91,7 @@ export const confirmCommand: Command = {
         'Use --not only to rule out a rollback rule. Use --not-met for other checks.',
         USAGE,
       )
-    const { heard, reply } = requireReply(readRun(store, run.id), root, io.env)
+    const { heard, reply } = requireReply(readRun(store, run.id), root, io)
     const tree = run.lastCheck?.passed ? workingTree(context.work) : null
     const seen = tree && run.lastCheck && checkedTree(run.lastCheck, tree) ? { tree } : {}
     const confirmation = {

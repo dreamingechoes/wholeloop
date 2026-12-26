@@ -3,7 +3,7 @@
 import { ADAPTERS } from '../../adapters/index.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
-import { detectSession, resolveSession } from '../cli/session.js'
+import { detectSession } from '../cli/session.js'
 import { formsOf } from '../cli/suggest.js'
 import type { headlessStep } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
@@ -21,9 +21,9 @@ import {
   personStartsFix,
   personStartsSignal,
 } from '../policy/policy.js'
-import { ancestorNames } from '../shared/ancestry.js'
 import { repositoryRoots } from '../shared/git.js'
 import { personSpoke } from '../shared/heard.js'
+import { type Asked, nobodyHere, whereFrom } from '../shared/person.js'
 import { checkNames, pick } from '../shared/variables.js'
 import type { RunEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
@@ -96,17 +96,22 @@ export const stepLimits = (
 
 const inspect = new Set(['status', 'log', 'rules', 'next', 'cost', 'doctor', 'guides', 'view'])
 
-export function isOwnTerminal(env: NodeJS.ProcessEnv) {
-  return (
-    !env[HEADLESS] &&
-    !resolveSession(env) &&
-    ![...ancestorNames(env)].some((name) =>
-      Object.values(ADAPTERS).some((adapter) => adapter.processNames.includes(name)),
-    )
+/** What only the person says, in a place where they can say it. */
+export function ownTerminal(
+  io: Asked,
+  kept = 'nothing was recorded',
+  {
+    session = `Only you can do this, from your own terminal, so ${kept}.`,
+    next = 'ask the person to run it in their own terminal.',
+  } = {},
+): void {
+  const place = whereFrom(io)
+  if (place.is === 'terminal') return
+  throw new CliError(
+    place.is === 'session' ? session : `${nobodyHere(place)}, so ${kept}.`,
+    EXIT.refused,
+    next,
   )
-}
-export function ownTerminal(env: NodeJS.ProcessEnv) {
-  if (!isOwnTerminal(env)) return ask('Answer a stopped run from your own terminal.')
 }
 
 function scopedRun(io: Io) {
@@ -353,7 +358,7 @@ export function recordHeadlessRefusal(io: Io, error: CliError) {
 export function answeredHeadless(
   events: RunEvent[],
   root: string,
-  env: NodeJS.ProcessEnv,
+  io: Asked,
   fingerprint: string,
   step: 'plan' | 'build' = 'plan',
 ) {
@@ -361,6 +366,7 @@ export function answeredHeadless(
     .slice()
     .reverse()
     .find((event) => event.type === 'headless.replied')
+  const { env } = io
   const session = detectSession(env)
   return (
     recorded?.type === 'headless.replied' &&
@@ -369,7 +375,7 @@ export function answeredHeadless(
     recorded.fingerprint === fingerprint &&
     session?.client === recorded.conversation.client &&
     session?.id === recorded.conversation.id &&
-    personSpoke(events, root, env, step === 'plan' ? 'plan.approved' : undefined) === 'yes'
+    personSpoke(events, root, io, step === 'plan' ? 'plan.approved' : undefined) === 'yes'
   )
 }
 

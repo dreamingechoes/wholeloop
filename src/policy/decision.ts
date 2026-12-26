@@ -17,6 +17,7 @@ import { decidedAlone, unansweredQuestions } from '../plan/tracker-questions.js'
 import { scoresText } from '../review/gate.js'
 import { defaultBranch, git } from '../shared/git.js'
 import { personSpoke } from '../shared/heard.js'
+import { requirePlace } from '../shared/person.js'
 import { checkedTree } from '../state/project.js'
 import { readRun, readRunFile } from '../state/store.js'
 import { angleReview } from './angle-review.js'
@@ -84,8 +85,10 @@ export const decidesAlone = (
   )
 
 /** A decision that no policy, headless turn or silent session can take. */
-export function personDecides(root: string, io: Io, since = 0) {
-  const heard = io.env[HEADLESS] ? 'no' : personSpoke([], root, io.env, undefined, since)
+export function personDecides(root: string, io: Io, since = 0, kept = 'nothing was recorded') {
+  // A headless turn has its own answer below, whatever started it.
+  if (!io.env[HEADLESS]) requirePlace(io, kept)
+  const heard = io.env[HEADLESS] ? 'no' : personSpoke([], root, io, undefined, since)
   if (heard === 'yes' || heard === 'no session') return heard
   return ask('This authorization needs the person’s recorded answer or their own terminal.')
 }

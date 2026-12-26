@@ -5,6 +5,7 @@ import type { Value } from '../contracts/schema.js'
 import type { MetricScope } from '../metrics/plan.js'
 import { HEADLESS, personStartsFix } from '../policy/policy.js'
 import { requireReply } from '../shared/heard.js'
+import type { Asked } from '../shared/person.js'
 import { quotedLine } from '../shared/text.js'
 import { readRun } from '../state/store.js'
 import { shownError, unknownError } from './command.js'
@@ -13,12 +14,12 @@ import { reached } from './reach.js'
 
 export type RepairOrigin = Value<typeof repairOrigin> & { files: string[] }
 
-export function repairFrom(scope: MetricScope, id: string, env: NodeJS.ProcessEnv): RepairOrigin {
+export function repairFrom(scope: MetricScope, id: string, io: Asked): RepairOrigin {
   const { root, store, run } = scope
-  if (env[HEADLESS]) return personStartsFix()
+  if (io.env[HEADLESS]) return personStartsFix()
   const shown = shownError(readRun(store, run.id), id)
   if (!shown) throw unknownError(run.slug, id)
-  requireReply(shown.until, root, env)
+  requireReply(shown.until, root, io)
   const { error } = shown
   return {
     run: run.id,

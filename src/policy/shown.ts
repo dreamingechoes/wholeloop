@@ -3,6 +3,7 @@
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { detectSession } from '../cli/session.js'
+import { requirePlace } from '../shared/person.js'
 import { storeRoot } from '../state/location.js'
 import { readRepositoryState, writeRepositoryState } from '../state/store.js'
 import { personDecides } from './decision.js'
@@ -38,6 +39,7 @@ export function requirePerson(root: string, io: Io, summary: string, terminal: s
   const previous = storedPolicy(storeRoot(io.env), root)
   const since = Date.parse(previous?.changedAt ?? '') || 0
   const shown = detectSession(io.env) ? shownAt(root, io, summary) : 0
+  requirePlace(io, 'nothing was written')
   if (shown === null)
     throw new CliError(
       'Nobody has read what this sets yet, so nothing was written.',

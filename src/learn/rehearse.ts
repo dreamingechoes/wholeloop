@@ -110,7 +110,7 @@ export async function rehearseSuccess(
       {
         when: 'preview',
         cwd,
-        env: io.env,
+        io,
         preview: { site, origin: proxy?.origin ?? origin, toolOrigin: origin },
         period: head,
       },

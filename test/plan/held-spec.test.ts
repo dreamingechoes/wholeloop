@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { approvalHash } from '../../src/plan/approval.js'
 import { initiativePath, specPath } from '../../src/plan/workspace.js'
+import { refusedElsewhere } from '../helpers/elsewhere.js'
 import { SPEC } from '../helpers/flow.js'
 import { WHOLE } from '../helpers/scopes.js'
 import { asked, heard, told } from '../review/angles-fixture.js'
@@ -227,7 +228,9 @@ it('corrects the spec in a run and asks the person to approve what passed', asyn
   )
   const { models } = (await f.invoke(['cost', result.slug])).result
   expect(models.find(({ review }: { review?: true }) => review).turns).toBe(asked(f).length)
-  const approved = await f.invoke(['run', result.slug, '--reply', APPROVE])
+  const reply = ['run', result.slug, '--reply', APPROVE]
+  await refusedElsewhere('run/command 1', reply, { cwd: f.root, env: f.environment() })
+  const approved = await f.invoke(reply)
   expect(approved.result, approved.err).toMatchObject({ endpoint: 'planned' })
 })
 

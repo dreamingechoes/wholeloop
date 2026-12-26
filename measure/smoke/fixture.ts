@@ -6,9 +6,10 @@ import { delimiter, dirname, join } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import { runTurn } from '../../src/shared/headless.js'
 import { findRun } from '../../src/state/runs.js'
-import { writeExecutable } from './executable.js'
+import { LOGIN, writeExecutable } from './executable.js'
 import type { StepModels } from './factory.js'
 import { firstPush, pushMain } from './origin.js'
+import { asPerson } from './person.js'
 import type { SmokeClient } from './run.js'
 
 export const SLUG = 'collapse-repeated-spaces-in-titles'
@@ -82,7 +83,11 @@ export function prepareFixture(
 
   const sh = (command: string, args: string[]) =>
     execFileSync(command, args, { cwd: project, env, encoding: 'utf8', stdio: 'pipe' }).trim()
-  const wl = (...args: string[]) => sh(process.execPath, [cli, ...args])
+  // The script takes the decisions of the person, whatever started it.
+  const wl = (...args: string[]) =>
+    execFileSync(process.execPath, [cli, ...args], {
+      ...{ cwd: project, env: asPerson(env), encoding: 'utf8', stdio: 'pipe' },
+    }).trim()
   const git = (...args: string[]) => sh('git', args)
 
   if (prepared) {
@@ -100,6 +105,7 @@ export function prepareFixture(
     )
     if (!compiledCli)
       execFileSync(process.execPath, ['scripts/build.mjs', '--outfile', cli], { cwd: repo })
+    writeExecutable(join(bin, 'ps'), LOGIN)
     writeExecutable(
       join(bin, 'wl'),
       `#!/usr/bin/env node
@@ -204,7 +210,8 @@ import(require('node:url').pathToFileURL(process.argv[1]).href).catch((error) =>
       return wl(...args)
     },
     async command(args: string[]) {
-      const result = await runTurn(process.execPath, [cli, ...args], project, env, 30 * 60 * 1000)
+      const [node, minutes] = [process.execPath, 30 * 60 * 1000]
+      const result = await runTurn(node, [cli, ...args], project, asPerson(env), minutes)
       return { output: result.output, code: result.code ?? 4 }
     },
     head: () => git('rev-parse', 'main'),

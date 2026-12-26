@@ -705,6 +705,13 @@ export const outputSchemas = {
         }),
       ),
     ),
+    /** Whose a decision made from here is, and the client that stands in the way (#704). */
+    decisions: optional(
+      object({
+        from: oneOf('session', 'terminal', 'client', 'nowhere'),
+        program: optional(string),
+      }),
+    ),
     ok: boolean,
     findings: array(finding),
     invalidEvents: optional(array(invalidEvent)),

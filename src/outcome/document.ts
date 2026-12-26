@@ -10,6 +10,7 @@ import { workFolder } from '../plan/workspace.js'
 import { releasePlan } from '../release/launch.js'
 import { startingRollout } from '../rollout/state.js'
 import { requireReply } from '../shared/heard.js'
+import type { Asked } from '../shared/person.js'
 import type { RunState } from '../state/project.js'
 import { findRun } from '../state/runs.js'
 import { appendEvent, readRun, writeRunFile } from '../state/store.js'
@@ -69,7 +70,7 @@ function outcomeProblems(scope: MetricScope, text: string): string[] {
  * Takes what the person agreed to measure. Its commands run on this machine later with nobody
  * present, so a change of the document needs their word again, as a spec needs an approval.
  */
-export function readOutcome(context: RunContext, env: NodeJS.ProcessEnv): RunState {
+export function readOutcome(context: RunContext, io: Asked): RunState {
   const { root, store, run } = context
   if (!run.outside) return run
   if (!run.merge && !run.outside.since)
@@ -98,7 +99,7 @@ export function readOutcome(context: RunContext, env: NodeJS.ProcessEnv): RunSta
       EXIT.refused,
       `write it with the person, then run ${command}.`,
     )
-  const { heard, reply } = requireReply(readRun(store, run.id), root, env, {
+  const { heard, reply } = requireReply(readRun(store, run.id), root, io, {
     kept: `they have not agreed to what ${OUTCOME_FILE} says and nothing is measured from it`,
     ask: 'their agreement to its Success checks',
   })

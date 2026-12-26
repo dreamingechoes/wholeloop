@@ -15,6 +15,8 @@ import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { parseStream, type TimedEvent } from './parse.js'
+import { LOGIN, writeExecutable } from './smoke/executable.js'
+import { asPerson } from './smoke/person.js'
 
 const TIMEOUT_MS = 15 * 60 * 1000
 const IDEA = 'Collapse repeated spaces in titles'
@@ -104,6 +106,7 @@ export async function main(argv: string[]): Promise<number> {
   // An absolute node path, so the fixture never depends on a version manager's shims.
   writeFileSync(join(bin, 'wl'), `#!/bin/sh\nexec "${process.execPath}" "${cli}" "$@"\n`)
   chmodSync(join(bin, 'wl'), 0o755)
+  writeExecutable(join(bin, 'ps'), LOGIN)
   // A stand-in for gh. It serves a fixture issue whose wording differs from the idea, so the
   // measurement shows whether the spec keeps the issue's terms (#53), and answers what wl pr
   // asks, so a build under a lighter approvals setting can reach its pull request (#56).
@@ -142,7 +145,7 @@ export async function main(argv: string[]): Promise<number> {
   const sh = (command: string, args: string[]) =>
     execFileSync(command, args, {
       cwd: project,
-      env,
+      env: command === 'wl' ? asPerson(env) : env,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     })

@@ -57,6 +57,7 @@ function publish(shared: string, file: string, content: string): void {
   }
 }
 
-/** A `ps` that shows a person's terminal as the parent. When a process started is still real. */
-export const LOGIN =
-  '#!/bin/bash\ncase "$*" in *lstart*) exec /bin/ps "$@" ;; esac\nprintf "1 login\\n"\n'
+/** A `ps` that shows this program as the parent. Everything else that it can say is still real. */
+export const parentIs = (name: string) =>
+  `#!/bin/sh\ncase "$*" in *comm=*) printf "1 ${name}\\n" ;; *) exec /bin/ps "$@" ;; esac\n`
+export const LOGIN = parentIs('login')

@@ -2,6 +2,7 @@
 // so ending one is the same as what a restart does, and several situations can go on at the same time.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { workingTree } from '../build/tree.js'
 import type { Config } from '../check/config.js'
 import { moveBinding } from '../factory/move.js'
 import { taskBindings } from '../factory/queue.js'
@@ -16,7 +17,13 @@ import { standIn, writeProgram } from '../shared/stand-ins.js'
 import { withLocationEnv } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
-import { keepGrant, newRunId, writeRepositoryState, writeUserConfig } from '../state/store.js'
+import {
+  appendEvent,
+  keepGrant,
+  newRunId,
+  writeRepositoryState,
+  writeUserConfig,
+} from '../state/store.js'
 import { type Invented, inventProject } from '../tour/invented.js'
 import { CORRECT, FILES, NEW_TESTS } from '../tour/project.js'
 import type { Carried } from './settings.js'
@@ -337,7 +344,15 @@ export function openWorld(folder: string, { grant, carried, cli, env: own }: Giv
       for (const [name, text] of Object.entries<string>(files))
         writeFileSync(join(work, name), text)
       await wl('check', '--for', slug)
-      await wl('policy', 'review', slug)
+      const reviewed = world.run()
+      if (!reviewed) throw new Error('The work of the trial has no record.')
+      // Only a person records a review, and nobody can be asked here.
+      here(() =>
+        appendEvent(store, reviewed.id, root, {
+          type: 'policy.reviewed',
+          review: { tree: workingTree(work), findings: [], heard: 'no session' },
+        }),
+      )
       await wl('build', 'commit', slug, '--message', subject, ...by)
       await wl('pr', slug, '--no-wait')
       const { commit, branch } = world.run() ?? {}
