@@ -61,6 +61,27 @@ it.each([
     [],
   ],
   ['a link with other capitals', task(), open({ url: 'https://Tracker.example/t-1/' }), []],
+  ...(
+    [
+      // Where the project of the task can be, besides the path before its number.
+      ['a parameter', '/a/T-1?project=one', '/a/T-1?project=two', true],
+      ['a parameter beside the number', '/task?id=T-1&p=one', '/task?id=T-1&p=two', true],
+      ['the part after the #', '/#/one/T-1', '/#/two/T-1', true],
+      ['the capitals of its name', '/One/T-1', '/one/T-1', true],
+      ['the same parameters in another order', '/task?id=T-1&p=one', '/task?p=one&id=T-1', false],
+      ['another title after the #', '/#/one/T-1/trim', '/#/one/T-1/cut', false],
+      ['another part of the page', '/one/T-1#details', '/one/T-1#comments', false],
+      ['a number written in another way', '/one/T-1', '/one/T%2D1', false],
+    ] as const
+  ).map(
+    ([name, one, other, stops]) =>
+      [
+        `a link with ${name}`,
+        task({ url: `https://tracker.example${one}` }),
+        open({ url: `https://tracker.example${other}` }),
+        stops ? [expect.stringContaining(`answers with https://tracker.example${other}, and`)] : [],
+      ] as [string, ReturnType<typeof task>, ReturnType<typeof open>, string[]],
+  ),
   ['no link now', task(), open({ url: '' }), []],
   ['nobody now', task({ assignees: ['ada'] }), open({ assignees: [] }), []],
   // A queue that never said who has a task cannot tell a new person from an old one.

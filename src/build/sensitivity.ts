@@ -193,6 +193,8 @@ function proofFromTrial(
   const base = findTest(results, test)
   if (outcome.timedOut) return skipped(test, 'the base check timed out', check)
   if (!results.size) return skipped(test, 'the base check does not list readable test names', check)
+  if (base === 'unknown')
+    return skipped(test, 'the base check ended this test with a word that wl does not know', check)
   const common = {
     test,
     check: check.name,

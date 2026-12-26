@@ -117,17 +117,31 @@ export interface Change {
 const plain = (text: string) => text.replace(/\s+/g, ' ').trim()
 const quoted = (lines: readonly string[]) => lines.map((line) => `“${line}”`).join(', ')
 
+const decoded = (text: string) => {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return text
+  }
+}
+
 /**
  * Whether both links are of one task. Some trackers write its title after its id, so what follows the id
- * does not count.
+ * does not count. The project can be anywhere else: in the path, in a parameter or after the #.
  */
 function sameLink(id: string, one: string, other: string): boolean {
+  const upTo = (path: string) => {
+    const parts = path.split('/').filter(Boolean).map(decoded)
+    const at = parts.map((part) => part.toLowerCase()).lastIndexOf(id.toLowerCase())
+    return { found: at >= 0, parts: at < 0 ? parts : parts.slice(0, at) }
+  }
   const place = (link: string) => {
     if (!URL.canParse(link)) return link
-    const { host, pathname, search } = new URL(link.toLowerCase())
-    const parts = pathname.split('/').filter(Boolean)
-    const at = parts.lastIndexOf(id.toLowerCase())
-    return at < 0 ? [host, ...parts, search].join('/') : [host, ...parts.slice(0, at + 1)].join('/')
+    const { host, pathname, searchParams, hash } = new URL(link)
+    const path = upTo(pathname)
+    const given = [...searchParams].map((pair) => JSON.stringify(pair)).sort()
+    // With the id in the path, what is after the # is only a part of the page.
+    return JSON.stringify([host, path, given, path.found ? null : upTo(hash.slice(1))])
   }
   return place(one) === place(other)
 }
