@@ -766,6 +766,7 @@ export const outputSchemas = {
     rule: string,
     status: oneOf('installed', 'updated', 'already installed', 'refused'),
     written: strings,
+    removed: optional(strings),
     kept: strings,
     foreign: strings,
     client: string,

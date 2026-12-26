@@ -61,6 +61,12 @@
         "type": "string"
       }
     },
+    "removed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "kept": {
       "type": "array",
       "items": {

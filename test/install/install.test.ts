@@ -1,11 +1,19 @@
 // Exact installation text and ownership cases beyond the common adapter conformance checks.
 import { createHash } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { englishList } from '../../src/install/client.js'
-import { installFiles, readRecord } from '../../src/install/files.js'
+import { installFiles, readRecord, uninstallFiles } from '../../src/install/files.js'
 import { SKILLS } from '../../src/install/skills.js'
 import { VERSION } from '../../src/version.js'
 import { memoryIo } from '../helpers/io.js'
@@ -104,6 +112,76 @@ describe('installation ownership', () => {
     expect(readRecord(dir)?.version).toBe('0.2.0')
   })
 
+  describe('a file that a new version no longer brings', () => {
+    const earlier = { 'a/SKILL.md': 'a1', 'a/references/guide.md': 'guide' }
+    const later = { 'a/SKILL.md': 'a2' }
+    const guide = (dir: string) => join(dir, 'a', 'references', 'guide.md')
+    const recorded = (dir: string) => readRecord(dir)?.files.map(({ path }) => path)
+
+    // The same version too, because a linked clone changes its skills without a new one.
+    it.each(['0.1.0', '0.2.0'])('is removed with its empty folder by %s', (version) => {
+      const dir = tempDir()
+      installFiles(dir, 'claude', '0.1.0', earlier)
+      const removed = { status: 'updated', removed: ['a/references/guide.md'], kept: [] }
+      expect(installFiles(dir, 'claude', version, later)).toMatchObject(removed)
+      expect(readdirSync(join(dir, 'a'))).toEqual(['SKILL.md'])
+      expect(recorded(dir)).toEqual(['a/SKILL.md'])
+      expect(installFiles(dir, 'claude', version, later).status).toBe('already installed')
+    })
+
+    it('stays when the person edited it, and a version that brings it again installs', () => {
+      const dir = tempDir()
+      installFiles(dir, 'claude', '0.1.0', earlier)
+      writeFileSync(guide(dir), 'edited')
+      const kept = { removed: [], kept: ['a/references/guide.md'] }
+      expect(installFiles(dir, 'claude', '0.2.0', later)).toMatchObject(kept)
+      expect(installFiles(dir, 'claude', '0.2.0', later).status).toBe('already installed')
+      expect(installFiles(dir, 'claude', '0.3.0', earlier)).toMatchObject({
+        ...kept,
+        status: 'updated',
+        foreign: [],
+      })
+      expect(readFileSync(guide(dir), 'utf8')).toBe('edited')
+    })
+
+    it('only leaves the record when the person already removed it', () => {
+      const dir = tempDir()
+      installFiles(dir, 'claude', '0.1.0', { ...later, 'b/SKILL.md': 'b1' })
+      rmSync(join(dir, 'b'), { recursive: true })
+      expect(installFiles(dir, 'claude', '0.1.0', later)).toMatchObject({ removed: [], kept: [] })
+      expect(recorded(dir)).toEqual(['a/SKILL.md'])
+    })
+
+    it('stays when the installation is refused', () => {
+      const dir = tempDir()
+      installFiles(dir, 'claude', '0.1.0', earlier)
+      writeFileSync(join(dir, 'mine.md'), 'not ours')
+      const result = installFiles(dir, 'claude', '0.2.0', { ...later, 'mine.md': 'theirs' })
+      expect(result).toMatchObject({ status: 'refused', removed: [] })
+      expect(readFileSync(guide(dir), 'utf8')).toBe('guide')
+    })
+  })
+
+  it('never removes a file outside its folder, whatever the record says', () => {
+    const root = tempDir()
+    const dir = join(root, 'skills')
+    const outside = [join(root, 'near.md'), join(root, 'far.md')]
+    for (const file of outside) writeFileSync(file, 'text')
+    installFiles(dir, 'claude', '0.1.0', { 'a/SKILL.md': 'a1' })
+    const add = () => {
+      const file = join(dir, '.wholeloop-install.json')
+      const record = JSON.parse(readFileSync(file, 'utf8'))
+      const hash = createHash('sha256').update('text').digest('hex')
+      for (const path of ['a/../../near.md', outside[1]]) record.files.push({ path, sha256: hash })
+      writeFileSync(file, JSON.stringify(record))
+    }
+    add()
+    expect(installFiles(dir, 'claude', '0.2.0', { 'a/SKILL.md': 'a2' }).removed).toEqual([])
+    add()
+    expect(uninstallFiles(dir)).toEqual({ removed: ['a/SKILL.md'], kept: [] })
+    expect(outside.map((file) => existsSync(file))).toEqual([true, true])
+  })
+
   it('warns when wl is not on PATH and refuses an unknown client', async () => {
     const { io } = setup()
     const out = io({ PATH: '/nonexistent' })
@@ -171,6 +249,32 @@ describe('wl doctor', () => {
       `different from the skills in wl ${VERSION}; run wl install claude`,
     )
     expect(await run(['install', 'claude'], io())).toBe(0)
+    expect(await run(['doctor'], io())).toBe(0)
+  })
+
+  it('reports a file that wl no longer brings, until reinstalled', async () => {
+    const { home, io } = setup()
+    await run(['install', 'claude'], io())
+    writeFileSync(
+      join(home, '.claude', 'settings.json'),
+      '{"permissions":{"allow":["Bash(wl:*)"]}}',
+    )
+    const dir = join(home, '.claude', 'skills')
+    const old = join(dir, 'wl-old', 'guide.md')
+    mkdirSync(join(dir, 'wl-old'))
+    writeFileSync(old, 'old\n')
+    const recordFile = join(dir, '.wholeloop-install.json')
+    const record = JSON.parse(readFileSync(recordFile, 'utf8'))
+    const hash = createHash('sha256').update('old\n').digest('hex')
+    record.files.push({ path: join('wl-old', 'guide.md'), sha256: hash })
+    writeFileSync(recordFile, JSON.stringify(record))
+    const before = io()
+    expect(await run(['doctor'], before)).toBe(1)
+    expect(before.stdout.join('\n')).toContain('run wl install claude')
+    const out = io()
+    expect(await run(['install', 'claude'], out)).toBe(0)
+    expect(out.stdout.join('\n')).toContain(`Removed ${old}, which this version no longer brings.`)
+    expect(existsSync(join(dir, 'wl-old'))).toBe(false)
     expect(await run(['doctor'], io())).toBe(0)
   })
 

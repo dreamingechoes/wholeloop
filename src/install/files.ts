@@ -11,7 +11,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join, normalize } from 'node:path'
 import type { AccessRecord } from './access.js'
 
 export const RECORD = '.wholeloop-install.json'
@@ -27,11 +27,15 @@ export interface InstallRecord {
 
 export const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
 
+/** A project's record is shared through Git, so it must not decide about files somewhere else. */
+const inside = (path: string) => !isAbsolute(path) && normalize(path).split(/[\\/]/)[0] !== '..'
+
 export function readRecord(dir: string): InstallRecord | null {
   const file = join(dir, RECORD)
   if (!existsSync(file)) return null
   try {
-    return JSON.parse(readFileSync(file, 'utf8')) as InstallRecord
+    const record = JSON.parse(readFileSync(file, 'utf8')) as InstallRecord
+    return { ...record, files: record.files.filter(({ path }) => inside(path)) }
   } catch {
     return null
   }
@@ -45,9 +49,33 @@ export function recordAccess(dir: string, access: AccessRecord): void {
   if (record) writeRecord(dir, { ...record, access })
 }
 
+export type RecordedFile = InstallRecord['files'][number]
+
+/** The recorded files still on disk, apart by whether they have the text that wl wrote. */
+export function onDisk(
+  dir: string,
+  files: RecordedFile[],
+): { same: RecordedFile[]; edited: RecordedFile[] } {
+  const same: RecordedFile[] = []
+  const edited: RecordedFile[] = []
+  for (const file of files) {
+    const target = join(dir, file.path)
+    if (!existsSync(target)) continue
+    if (sha256(readFileSync(target, 'utf8')) === file.sha256) same.push(file)
+    else edited.push(file)
+  }
+  return { same, edited }
+}
+
+/** What the record has and this version no longer brings. */
+export const retiredFiles = (record: InstallRecord | null, files: Record<string, string>) =>
+  (record?.files ?? []).filter(({ path }) => !Object.hasOwn(files, path))
+
 export interface InstallResult {
   status: 'installed' | 'updated' | 'already installed' | 'refused'
   written: string[]
+  /** Written by an earlier version and not part of this one. */
+  removed: string[]
   kept: string[]
   foreign: string[]
 }
@@ -62,6 +90,7 @@ export function installFiles(
   const record = readRecord(dir)
   const owned = new Map(record?.files.map((file) => [file.path, file.sha256]) ?? [])
   const written: string[] = []
+  const removed: string[] = []
   const kept: string[] = []
   const foreign: string[] = []
   const plan: [path: string, content: string][] = []
@@ -78,13 +107,21 @@ export function installFiles(
     else if (current !== sha256(content)) plan.push([path, content])
   }
   // Refuse before writing anything, so a foreign file never leaves a half-done installation.
-  if (foreign.length) return { status: 'refused', written, kept, foreign }
-  if (!plan.length && record?.version === version)
-    return { status: 'already installed', written, kept, foreign }
+  if (foreign.length) return { status: 'refused', written, removed, kept, foreign }
+  const retired = retiredFiles(record, files)
+  const { same, edited } = onDisk(dir, retired)
+  kept.push(...edited.map(({ path }) => path))
+  // A retired file that the person removed is on neither list, and only has to leave the record.
+  if (!plan.length && record?.version === version && edited.length === retired.length)
+    return { status: 'already installed', written, removed, kept, foreign }
   for (const [path, content] of plan) {
     mkdirSync(dirname(join(dir, path)), { recursive: true })
     writeFileSync(join(dir, path), content)
     written.push(path)
+  }
+  for (const { path } of same) {
+    removeOwned(dir, path)
+    removed.push(path)
   }
   const recordFiles = Object.entries(files).map(([path, content]) => ({
     path,
@@ -97,27 +134,26 @@ export function installFiles(
     schema: 'wholeloop/install@1',
     client,
     version,
-    files: recordFiles,
+    // An edited file stays owned too: forgetting it would make a later version that brings it
+    // again refuse to install.
+    files: [...recordFiles, ...edited],
   })
-  return { status: record ? 'updated' : 'installed', written, kept, foreign }
+  return { status: record ? 'updated' : 'installed', written, removed, kept, foreign }
 }
 
 export function uninstallFiles(dir: string): { removed: string[]; kept: string[] } | null {
   const record = readRecord(dir)
   if (!record) return null
-  const removed: string[] = []
-  const kept: string[] = []
-  for (const { path, sha256: hash } of record.files) {
-    const target = join(dir, path)
-    if (!existsSync(target)) continue
-    if (sha256(readFileSync(target, 'utf8')) === hash) {
-      rmSync(target)
-      removed.push(path)
-      removeEmptyParents(dirname(target), dir)
-    } else kept.push(path)
-  }
+  const { same, edited } = onDisk(dir, record.files)
+  for (const { path } of same) removeOwned(dir, path)
   rmSync(join(dir, RECORD), { force: true })
-  return { removed, kept }
+  return { removed: same.map(({ path }) => path), kept: edited.map(({ path }) => path) }
+}
+
+function removeOwned(dir: string, path: string): void {
+  const target = join(dir, path)
+  rmSync(target)
+  removeEmptyParents(dirname(target), dir)
 }
 
 function removeEmptyParents(from: string, stop: string): void {
