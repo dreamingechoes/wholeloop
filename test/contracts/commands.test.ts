@@ -752,6 +752,7 @@ Flag: flag.checkout
   { name: 'wholeloop/status@2', args: ['status', '--all'] },
   { name: name('log'), args: ['log', 'email-signup'] },
   { name: name('view'), args: ['view'] },
+  { name: name('proof'), args: ['view', SLUG, '--json'] },
   { name: name('drop'), args: ['drop', 'weekly-digest', 'Nobody asked for it'] },
   { name: name('drop'), args: ['drop', SCOPED, 'The site closes'] },
   { name: name('log'), args: ['log'] },

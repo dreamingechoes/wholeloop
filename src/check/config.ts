@@ -426,6 +426,7 @@ export const RUN_SETTINGS: readonly string[] = [
   'notify-before',
   'notify-quiet',
   'notify-summary',
+  'proof-folder',
   'terminal',
   'turn-env',
 ]
@@ -877,6 +878,14 @@ export const SETTINGS = {
         : { problem: `policy-person needs names from ${LATER_POINTS.join(', ')}, or none.` }
     },
   },
+  'proof-folder': {
+    default: 'none',
+    help: 'none, or the folder for the proof of each change that a policy finished: an absolute path, or one that starts with ~/',
+    parse: (value: string): Parsed =>
+      value === 'none' || isAbsolute(value) || /^~\/./.test(value)
+        ? { value }
+        : { problem: 'proof-folder must be none, an absolute path or one that starts with ~/.' },
+  },
   'notify-about': {
     default: 'parked,policy,paused,goal',
     help: `what notify.person hears, separated by commas, from ${NOTICE_KINDS.join(', ')}, or none`,
@@ -1185,7 +1194,10 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'against-model',
     ],
   },
-  { title: 'Where things live and how they look', keys: ['workspace', 'terminal'] },
+  {
+    title: 'Where things live and how they look',
+    keys: ['workspace', 'proof-folder', 'terminal'],
+  },
 ]
 
 /** The config with one setting changed, or the reason it cannot be. Pure. */

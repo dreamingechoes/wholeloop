@@ -1,0 +1,542 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/proof@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/proof@1"
+    },
+    "wl": {
+      "type": "string"
+    },
+    "written": {
+      "type": "string"
+    },
+    "recorded": {
+      "type": "string"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": ["feat", "fix", "refactor", "perf", "docs", "test", "build", "ci", "chore"]
+    },
+    "commit": {
+      "type": "string"
+    },
+    "tree": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "checked": {
+      "type": "boolean"
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "number": {
+          "type": "number"
+        }
+      },
+      "required": ["name", "number"],
+      "additionalProperties": false
+    },
+    "asked": {
+      "type": "string"
+    },
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "proven",
+              "held before",
+              "not compared",
+              "met for a person",
+              "not met",
+              "left to a person",
+              "not proven"
+            ]
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": ["test", "command", "app", "person"]
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": ["kind", "name"],
+              "additionalProperties": false
+            }
+          },
+          "result": {
+            "type": "string"
+          },
+          "without": {
+            "type": "string"
+          }
+        },
+        "required": ["text", "state", "checks", "result"],
+        "additionalProperties": false
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "location": {
+            "type": "string"
+          },
+          "output": {
+            "type": "string"
+          }
+        },
+        "required": ["name", "passed"],
+        "additionalProperties": false
+      }
+    },
+    "reserved": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "rule": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "accepted": {
+            "type": "string"
+          }
+        },
+        "required": ["rule", "passed"],
+        "additionalProperties": false
+      }
+    },
+    "reservedNote": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "altered check",
+              "beyond the plan",
+              "other commit",
+              "decided alone",
+              "criteria",
+              "spec changed",
+              "task changed",
+              "accepted finding",
+              "finding kept",
+              "accepted check",
+              "place"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": ["kind", "text"],
+        "additionalProperties": false
+      }
+    },
+    "review": {
+      "type": "object",
+      "properties": {
+        "passed": {
+          "type": "boolean"
+        },
+        "rounds": {
+          "type": "number"
+        },
+        "angles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "angle": {
+                "type": "string"
+              },
+              "score": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "minimum": {
+                "type": "number"
+              },
+              "by": {
+                "type": "string"
+              }
+            },
+            "required": ["angle", "score"],
+            "additionalProperties": false
+          }
+        },
+        "reader": {
+          "enum": ["another model", "the model that built it", "not known"]
+        },
+        "builder": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "person": {
+          "enum": ["nothing to correct", "something to correct"]
+        }
+      },
+      "required": ["rounds", "angles", "reader"],
+      "additionalProperties": false
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "enum": ["spec", "result", "ready", "integrate", "merge", "release", "expose", "learn"]
+          },
+          "by": {
+            "enum": ["person", "policy", "settings", "not known"]
+          },
+          "at": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "allowed": {
+            "type": "string"
+          },
+          "replaced": {
+            "type": "string"
+          }
+        },
+        "required": ["step", "by", "text"],
+        "additionalProperties": false
+      }
+    },
+    "after": {
+      "type": "object",
+      "properties": {
+        "said": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "run": {
+              "type": "string"
+            },
+            "project": {
+              "type": "string"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "helped": {
+              "enum": ["yes", "no", "not known yet"]
+            },
+            "day": {
+              "type": "number"
+            },
+            "next": {
+              "type": "string"
+            },
+            "decision": {
+              "type": "string"
+            },
+            "metrics": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "metric": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": ["adoption", "guardrail"]
+                  },
+                  "before": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "after": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
+                  "target": {
+                    "type": "string"
+                  },
+                  "line": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "limit": {
+                            "enum": ["at least", "at most"]
+                          },
+                          "value": {
+                            "type": "number"
+                          }
+                        },
+                        "required": ["limit", "value"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "met": {
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "evidence": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "required": ["metric", "kind", "before", "after", "target", "line", "met"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["run", "project", "slug", "title", "helped", "metrics"],
+          "additionalProperties": false
+        },
+        "decision": {
+          "type": "string"
+        }
+      },
+      "required": ["said"],
+      "additionalProperties": false
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["added", "modified", "deleted", "type changed"]
+          },
+          "added": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "removed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["path", "status", "added", "removed", "before", "after"],
+        "additionalProperties": false
+      }
+    },
+    "cost": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": ["known", "partly known", "unknown", "not ready"]
+        },
+        "seconds": {
+          "type": "number"
+        },
+        "tokens": {
+          "type": "number"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "step": {
+                "type": "string"
+              },
+              "seconds": {
+                "type": "number"
+              },
+              "tokens": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["step", "seconds", "tokens"],
+            "additionalProperties": false
+          }
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": ["state", "steps"],
+      "additionalProperties": false
+    },
+    "unknown": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "left": {
+      "type": "object",
+      "properties": {
+        "paths": {
+          "type": "number"
+        },
+        "names": {
+          "type": "number"
+        },
+        "addresses": {
+          "type": "number"
+        },
+        "secrets": {
+          "type": "number"
+        },
+        "outputs": {
+          "type": "number"
+        }
+      },
+      "required": ["paths", "names", "addresses", "secrets", "outputs"],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema",
+    "wl",
+    "written",
+    "recorded",
+    "run",
+    "slug",
+    "title",
+    "kind",
+    "commit",
+    "tree",
+    "checked",
+    "criteria",
+    "checks",
+    "notes",
+    "decisions",
+    "files",
+    "cost",
+    "unknown",
+    "left"
+  ],
+  "additionalProperties": false
+}

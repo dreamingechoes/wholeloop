@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { defineConfig } from 'vitest/config'
 import { readConventions } from './scripts/conventions.mjs'
-import { readPage } from './scripts/page.mjs'
+import { readPage, readProof } from './scripts/page.mjs'
 import { readRecipes } from './scripts/recipes.mjs'
 import { readGuides, readSkills } from './scripts/skills.mjs'
 
@@ -16,6 +16,7 @@ export default defineConfig({
     __WL_CONVENTIONS__: JSON.stringify(readConventions('.')),
     __WL_GUIDES__: JSON.stringify(readGuides('.')),
     __WL_PAGE__: JSON.stringify(readPage('.')),
+    __WL_PROOF__: JSON.stringify(readProof('.')),
     __WL_SKILLS__: JSON.stringify(readSkills('.')),
   },
   test: {

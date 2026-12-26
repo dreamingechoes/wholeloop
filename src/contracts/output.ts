@@ -71,6 +71,7 @@ import {
   trackerItem,
 } from './policy.js'
 import { errorReport, knownError, productError, repairOrigin } from './product-errors.js'
+import { proofReport } from './proof.js'
 import { publication, publicationDestination } from './publication.js'
 import {
   angleCost,
@@ -1562,6 +1563,7 @@ export const outputSchemas = {
     text: string,
   }),
   'wholeloop/view@1': viewReport,
+  'wholeloop/proof@1': proofReport,
   'wholeloop/tour@1': tourReport,
   'wholeloop/uninstall@1': object({
     removed: optional(strings),

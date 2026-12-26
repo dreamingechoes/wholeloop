@@ -86,6 +86,7 @@ import {
   repositoryLock,
   takeRepositoryTask,
 } from '../state/store.js'
+import { keepProofs } from '../view/proof/keep.js'
 import { reviewFromAngles, reviewSpecFromAngles, runPlan, specPlan } from './angles.js'
 import { buildChoice, choiceName, choicesFor, type ModelStep } from './choice.js'
 import {
@@ -1575,6 +1576,7 @@ export const runCommand: Command = {
       person: Boolean(named && isOwnTerminal(io.env)),
       waits: true,
     }).finally(() => moveCards({ root, store, io, notes }, slug))
+    keepProofs({ root, store, env: io.env, now: io.clock?.now() ?? Date.now() }, notes)
     for (const note of notes) io.err(note)
     if (values.json) printJson(io, 'wholeloop/run@1', report)
     else io.out(reportLines(report).join('\n'))

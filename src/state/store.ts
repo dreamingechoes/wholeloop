@@ -386,6 +386,26 @@ export function writeRepositoryState(
 }
 
 /**
+ * Each grant by its id. The repository keeps only the last one, and what a change was allowed to do has
+ * to be known after that one is replaced (#685).
+ */
+const grantFile = (store: string, id: string) => join(store, 'grants', `${id}.json`)
+
+export function keepGrant(store: string, id: string, value: unknown): void {
+  mkdirSync(join(store, 'grants'), { recursive: true })
+  writeAtomic(grantFile(store, id), `${JSON.stringify(value, null, 2)}\n`)
+}
+
+export function readGrant(store: string, id: string): unknown {
+  if (!/^[\w-]+$/.test(id) || !existsSync(grantFile(store, id))) return null
+  try {
+    return JSON.parse(readFileSync(grantFile(store, id), 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+/**
  * A watch's passes belong to no run. They have a log of their own because every command reads
  * all run logs, and a week of passes there would slow each one down.
  */
