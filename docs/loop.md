@@ -361,6 +361,46 @@ wl config set proof-folder ~/proofs --user
 `wl run` and `wl factory` leave one file there for each change, and write it again when something else
 happens to it. A folder that cannot be written is a note of the run, and stops nothing.
 
+### Checking a proof that you received
+
+A page is worth what you can check of it. With the file and a clone of the repository, without any
+record of `wl`:
+
+```text
+$ wl view --verify unique-products.html
+unique-products, checked on 2027-01-12.
+  ✓ Commit 3f2a91c has exactly the files that were checked.
+  ✓ Those files are in main, in 9d0c7e4.
+  This says which files were checked. It does not say who wrote the page.
+To run its checks again on that commit: wl view --verify unique-products.html --again
+```
+
+| What it finds | What it says |
+| --- | --- |
+| The commit is here and has the same files | They are the ones that were checked |
+| The default branch has the same change with other files around it | The change is the same, and the rest moved. It names the commits that came before |
+| The merge has something else in the files of the change | It is not what was checked, and which files are different |
+| The commit is not in this clone | It cannot be known here, and how to bring it |
+| Somebody changed the page after `wl` wrote it | The page is refused |
+
+It finds a squash, a rebase and a merge commit, because Git gives the same id to the same content. It
+ends with 0 when the page speaks of these files, with 1 when it does not, and with 3 when it cannot be
+known here or the page is refused, so a script can use it. `--json` prints `wholeloop/proof-check@1`.
+
+`--again` runs the checks that the repository itself declares at that commit, in a copy that is removed
+afterwards. It shows them first and asks, and a script needs `--yes`. **No command of the page ever
+runs**, so a criterion whose command is not one of those checks says that it cannot be repeated here.
+
+What it does not prove:
+
+- **Who wrote the page.** It has no signature. Somebody who writes a whole page again can say anything in
+  it, except files that the commit does not have, and a result that `--again` does not repeat. Who wants a
+  signature can sign the file with what they already use.
+- **That a check failed without the change.** `--again` repeats only what was seen with the change.
+- **What the review said and who decided.** The page says it, and Git does not know it.
+- **The text of a page from another version of `wl`.** That version can draw it in another way, and
+  `--verify` says that it could not compare them.
+
 ## What a step usually costs
 
 Before a step starts, `wl` says what steps like it have cost, from its own records:

@@ -116,6 +116,7 @@ released ones helped. It is one file on your machine, which [reads the records a
 
 `wl view <slug> --to proof.html` writes [the proof of one change](docs/loop.md#sending-the-proof-of-a-change) for somebody who does not have your records: what was asked, how each criterion is proven, what the review said and who decided each step.
 Only what fails without the change is called proven, and the paths, names and addresses of your machine stay out.
+Whoever receives it runs `wl view --verify proof.html` in their own clone to see whether [it speaks of the files that they have](docs/loop.md#checking-a-proof-that-you-received).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/proof-dark.png">

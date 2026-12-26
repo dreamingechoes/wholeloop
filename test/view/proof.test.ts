@@ -54,7 +54,7 @@ describe('the page', () => {
       'What happened after',
       'The commit, its files and its cost',
     ])
-    expect(parseProof(page)).toEqual({ proof: example, whole: true, same: null })
+    expect(parseProof(page)).toEqual({ proof: example, whole: true, same: true })
     expect(page.match(/<script/g)).toHaveLength(1)
     expect(page).toContain('<script type="application/json" id="proof">')
     const style = /<style>([\s\S]*?)<\/style>/.exec(page)?.[1] ?? ''
@@ -82,12 +82,14 @@ describe('the page', () => {
   })
 
   it('tells a page whose text or data somebody changed', () => {
-    const mine = { ...example, wl: read(recordedAs(finished(change))).wl }
-    const page = proofPage(mine)
+    const page = proofPage(example)
     expect(parseProof(page)).toMatchObject({ whole: true, same: true })
     expect(parseProof(page.replace('>Proven<', '>Proven twice<'))).toMatchObject({
       ...{ whole: false, same: false },
     })
+    // Another version can draw the same data in another way, so nobody can tell.
+    const drawn = page.replace(/(name="wholeloop-page" content=")[\da-f]+/, '$1abc')
+    expect(parseProof(drawn)).toMatchObject({ whole: false, same: null })
     expect(parseProof('<!doctype html><title>Notes</title>')).toBeNull()
   })
 })

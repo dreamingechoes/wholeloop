@@ -74,3 +74,17 @@ export const reservedPlan = repeatFixture(prepareReserved, ({ repo, remote, stor
   gh.bin,
   bin,
 ])
+
+/** A build that one rule sent back as many times as it may. */
+export async function spent(limit = '4') {
+  const f = await reservedPlan()
+  await f.reserve()
+  await f.approve()
+  await f.wl(['build', 'start', SLUG, '--limit', limit], { own: false })
+  f.solve(SOLUTIONS.pairs)
+  expect((await f.check()).out).toContain('Nobody can show you the command or its data.')
+  f.solve(`${SOLUTIONS.pairs}// again\n`)
+  const last = await f.check()
+  expect(last.out).toContain('the person decides now')
+  return f
+}

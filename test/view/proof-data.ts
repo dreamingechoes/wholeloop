@@ -9,6 +9,7 @@ export const proof: Proof = {
   ...{ wl: '1.0.0', written: '2027-01-14T10:20:00.000Z', recorded: '2027-01-13T09:00:00.000Z' },
   ...{ run: 'unique-products-a1b2c3', slug: 'unique-products', kind: 'fix', checked: true },
   title: 'Count each product once in an order',
+  ...{ checkedAt: '2027-01-12T09:41:00.000Z', merged: `88c01fe${'0'.repeat(33)}` },
   commit: '3f2a91c07d5be46880a1f39c2d7e64b9510cafe2',
   tree: '91bd6e02f8a74c35d0be8f126a7793cc40e51d8b',
   request: { name: 'pull request', number: 412 },

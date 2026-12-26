@@ -6,11 +6,11 @@ import { printJson } from '../../cli/output.js'
 import { during } from '../../cli/progress.js'
 import { didYouMean } from '../../cli/suggest.js'
 import { HEADLESS } from '../../policy/policy.js'
-import { isOwnTerminal } from '../../run/guard.js'
 import { mainRoot } from '../../shared/git.js'
 import { storeRoot } from '../../state/location.js'
 import type { RunState } from '../../state/project.js'
 import { listRuns } from '../../state/runs.js'
+import { readFirst } from './ask.js'
 import { leftLine } from './clean.js'
 import { PROOF, requireFree, writeProof } from './file.js'
 import { summaryOf } from './page.js'
@@ -44,22 +44,12 @@ const printed = ({ checks }: Proof) =>
 /** What a check printed can say anything, so the person sees it before it is in a file for others. */
 async function agree(proof: Proof, io: Io, given: { yes: boolean; json: boolean }) {
   const shown = printed(proof)
-  if (!shown.length || given.yes) return
-  ;(given.json ? io.err : io.out)(['The file would also have this:', ...shown].join('\n'))
-  if (io.line && isOwnTerminal(io.env)) {
-    const answer = await io.line('Write it? [y/N] ')
-    if (/^y(?:es)?$/i.test(answer?.trim() ?? '')) return
-    throw new CliError(
-      'Nothing was written.',
-      EXIT.refused,
-      'leave out --with output, or run it again.',
-    )
-  }
-  throw new CliError(
-    'Nothing was written, because somebody has to read that first.',
-    EXIT.refused,
-    'show it to the person, and run it again with --yes when they agree.',
-  )
+  if (shown.length)
+    await readFirst(io, given, {
+      shown: ['The file would also have this:', ...shown].join('\n'),
+      question: 'Write it?',
+      not: 'Nothing was written',
+    })
 }
 
 export async function proofCommand(

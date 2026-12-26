@@ -6,7 +6,6 @@ import { basename, dirname, join } from 'node:path'
 import { CliError, EXIT } from '../../cli/errors.js'
 import { proofReport } from '../../contracts/proof.js'
 import { matches } from '../../contracts/validate.js'
-import { VERSION } from '../../version.js'
 import { bodyOf, escaped } from './page.js'
 import type { Proof } from './report.js'
 
@@ -32,11 +31,14 @@ export function proofPage(proof: Proof): string {
   )
 }
 
+/** How the page is drawn, as scripts/page.mjs names it. */
+const formOf = (page: string) => /<meta name="wholeloop-page" content="([\da-f]+)">/.exec(page)?.[1]
+
 export interface ReadProof {
   proof: Proof
   /** Every character is as it was written. */
   whole: boolean
-  /** The text says what the data says. Null when another version wrote it, which can say it in another way. */
+  /** The text says what the data says. Null when the page of another version says it in another way. */
   same: boolean | null
 }
 
@@ -52,7 +54,7 @@ export function parseProof(page: string): ReadProof | null {
     return {
       proof,
       whole: withDigest(page.replace(digest, DIGEST)) === page,
-      same: proof.wl === VERSION ? proofPage(proof) === page : null,
+      same: formOf(page) === formOf(__WL_PROOF__) ? proofPage(proof) === page : null,
     }
   } catch {
     return null

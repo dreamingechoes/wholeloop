@@ -190,7 +190,8 @@ export async function runAppCommand(
   }
 }
 
-function verifyOne(
+/** A check that starts nothing: a person, or a test that the checks of the project already ran. */
+export function verifyOne(
   check: Exclude<CriterionCheck, { kind: 'command' } | { kind: 'app' }>,
   outputs: { name: string; results: ReturnType<typeof testsOf>; problem: string | undefined }[],
   namesPassing: boolean,

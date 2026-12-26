@@ -102,6 +102,7 @@ const ADDRESSES = new RegExp(
 /** These say what something is, and a name inside them is no name. */
 const KEPT = new Set([
   ...['wl', 'written', 'recorded', 'run', 'slug', 'kind', 'commit', 'tree', 'before', 'after'],
+  ...['checkedAt', 'merged'],
   ...['state', 'status', 'step', 'reader', 'at', 'helped', 'limit'],
 ])
 

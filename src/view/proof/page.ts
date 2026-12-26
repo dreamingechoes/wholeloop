@@ -73,7 +73,8 @@ function criterion({ text, state, checks, result, without }: ProofCriterion): st
 <p><b>With the change:</b> ${inline(result)}</p>${without ? `\n<p><b>Without it:</b> ${inline(without)}</p>` : ''}</div></div></li>`
 }
 
-function proven({ criteria, checks, reserved, reservedNote, checked }: Proof): string {
+function proven(proof: Proof): string {
+  const { criteria, checks, reserved, reservedNote, checked, checkedAt } = proof
   const ran = checks.map(
     ({ name, passed, location, output }) =>
       `<li><b>${escaped(name)}</b> ${passed ? 'passed' : 'failed'}${location && location !== 'local' ? ` in ${escaped(location)}` : ''}${output ? `<details><summary>The end of what it printed</summary><pre tabindex="0">${escaped(output)}</pre></details>` : ''}</li>`,
@@ -94,7 +95,7 @@ function proven({ criteria, checks, reserved, reservedNote, checked }: Proof): s
     ...(ran.length
       ? [
           '<h3>Checks of the project</h3>',
-          `<p class="how">${checked ? 'They ran on exactly the files of this commit.' : 'Nothing says that they ran on the files of this commit.'}</p>`,
+          `<p class="how">${checked ? `They ran on exactly the files of this commit${checkedAt ? `, on ${day(checkedAt)}` : ''}.` : 'Nothing says that they ran on the files of this commit.'}</p>`,
           rows(ran),
         ]
       : []),
