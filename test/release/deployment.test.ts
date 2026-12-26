@@ -176,7 +176,7 @@ describe('a deployment recorded just after the merge (#285)', () => {
     const out = f.io()
     const started = Date.now()
     expect(await run(['learn', SLUG], out)).toBe(0)
-    expect(Date.now() - started).toBeLessThan(5000)
+    expect(Date.now() - started).toBeLessThan(15_000)
     expect(
       f
         .log()

@@ -94,4 +94,4 @@ it.concurrent('requeues dropped and closed items, leaves open and merged items t
   expect(
     JSON.parse((await f.command(['factory', '--client', 'opencode', '--json'])).output).items,
   ).toEqual([])
-}, 30_000)
+})

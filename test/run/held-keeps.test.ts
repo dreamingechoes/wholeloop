@@ -28,7 +28,7 @@ it('goes on from the round where its controller was killed', async () => {
   expect(asked(f).sort()).toEqual(['correctness', 'tests', 'tests'])
   expect(rounds(f)).toHaveLength(1)
   expect(commits(f)).toBe(1)
-}, 20_000)
+})
 
 it('shows the person only a result that passed, when they approve it', async () => {
   const f = await fixture('spec-and-result')

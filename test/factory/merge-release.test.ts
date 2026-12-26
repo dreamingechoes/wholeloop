@@ -22,7 +22,7 @@ it.concurrent('records the release of what it merged after the pipeline of main'
   await f.pass()
   expect(f.types().filter((type) => type === 'policy.released')).toHaveLength(1)
   expect(await f.scripted('policy', 'report')).toContain('release decided by policy')
-}, 60_000)
+})
 
 it.concurrent('leaves a deployment that failed after the merge of a person, and says it once', async () => {
   const f = await release('spec,result,ready,release')
@@ -45,4 +45,4 @@ it.concurrent('leaves a deployment that failed after the merge of a person, and 
   f.host({ commits: { default: 'success' } })
   await f.pass()
   expect(f.run().phase).toBe('released')
-}, 60_000)
+})

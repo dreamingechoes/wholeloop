@@ -35,7 +35,7 @@ it('corrects the spec, goes on with the same build and tells the reviewer of the
   expect(body).toContain('## The spec changed during the build')
   expect(body).toContain('- Does a tab count as a space? Yes, because it looks like one.')
   expect(f.sent()).toEqual([])
-}, 30_000)
+})
 
 it('reviews the changed spec again before the build goes on', async () => {
   const { run, types, stop } = await sentBack([SPEC, { code: '// a tab too' }], [YES, NO], {
@@ -46,4 +46,4 @@ it('reviews the changed spec again before the build goes on', async () => {
     ...['plan.reviewed', 'plan.approved', 'build.replanned'],
     ...['plan.reviewed', 'plan.approved', 'build.committed'],
   ])
-}, 30_000)
+})

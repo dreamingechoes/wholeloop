@@ -157,7 +157,7 @@ describe('npm run measure', () => {
     )
     const exited = new Promise<number | null>((done) => child.once('exit', (code) => done(code)))
     try {
-      const deadline = Date.now() + 30000
+      const deadline = Date.now() + 120_000
       while (!existsSync(pids) && Date.now() < deadline)
         await new Promise((done) => setTimeout(done, 50))
       expect(existsSync(pids)).toBe(true)
@@ -170,7 +170,7 @@ describe('npm run measure', () => {
     } finally {
       child.kill('SIGKILL')
     }
-  }, 60000)
+  })
 })
 
 describe('the build scenario', () => {

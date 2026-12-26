@@ -69,34 +69,34 @@ it.concurrent('settles a question of the review and lists the choice in the draf
   ).body
   expect(pull).toContain('## Decided without the person')
   expect(pull).toContain(`- ${CHOICE}`)
-}, 30_000)
+})
 
 it.concurrent('gives one more turn to a plan that asked by itself', async () => {
   const { run, plans } = await watched(ASKING)
   expect(run.pr, JSON.stringify(run.headless?.stop)).toBeTruthy()
   expect(plans).toMatchObject([{}, { corrected: true }])
   expect(plans).toHaveLength(2)
-}, 30_000)
+})
 
 it.concurrent('gives one more turn to a plan whose check for the person was refused', async () => {
   const { run, types, plans } = await watched(first, { env: { WHOLELOOP_TEST_PERSON_CHECK: '1' } })
   expect(run.pr, JSON.stringify(run.headless?.stop)).toBeTruthy()
   expect(types.filter((type) => type === 'headless.refused')).toHaveLength(1)
   expect(plans).toMatchObject([{ refused: true }, { corrected: true }])
-}, 30_000)
+})
 
 it.concurrent('waits for the person when the second turn asks again', async () => {
   const { f, run, plans } = await watched(ASKING, { env: { WHOLELOOP_TEST_STILL_ASKS: '1' } })
   expect(run.headless?.stop).toMatchObject({ reason: 'person', step: 'plan' })
   expect(plans).toHaveLength(2)
   expect(f.sent()).toHaveLength(1)
-}, 30_000)
+})
 
 it.concurrent('leaves to the person what the task says that is theirs', async () => {
   const { run } = await watched(OPEN_QUESTION)
   expect(run.headless?.stop).toMatchObject({ reason: 'person', step: 'plan' })
   expect(run.specHash).toBeNull()
-}, 30_000)
+})
 
 it.concurrent('gives one more turn to a build that asked, and no other', async () => {
   const [once, always] = await Promise.all(
@@ -108,7 +108,7 @@ it.concurrent('gives one more turn to a build that asked, and no other', async (
   expect(once?.builds?.slice(0, 2)).toMatchObject([{}, { corrected: true }])
   expect(always?.run.headless?.stop).toMatchObject({ reason: 'person', step: 'build' })
   expect(always?.builds).toHaveLength(2)
-}, 30_000)
+})
 
 it.concurrent('refuses a plan that settles a question without the grant', async () => {
   const { run, types } = await watched(first as object, {
@@ -119,4 +119,4 @@ it.concurrent('refuses a plan that settles a question without the grant', async 
   expect(types).not.toContain('plan.approved')
   expect(run.headless?.stop?.message).toContain('settles them without the person')
   expect(run.headless?.stop?.message).toContain(CHOICE)
-}, 30_000)
+})

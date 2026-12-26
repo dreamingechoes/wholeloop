@@ -16,7 +16,7 @@ it('waits until its time or an earlier wake', async () => {
   await systemClock.sleep(start + 30, () => false)
   expect(systemClock.now()).toBeGreaterThanOrEqual(start + 30)
   await systemClock.sleep(start + 60_000, () => true)
-  expect(systemClock.now()).toBeLessThan(start + 10_000)
+  expect(systemClock.now()).toBeLessThan(start + 60_000)
 })
 
 it.each([

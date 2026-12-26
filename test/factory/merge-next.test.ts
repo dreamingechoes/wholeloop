@@ -18,4 +18,4 @@ it.concurrent('starts the next change from what was merged, without moving the b
   expect(f.asked()).toHaveLength(2)
   expect(f.onMain('titles.js')).toMatch(/replace[\s\S]*Untitled|Untitled[\s\S]*replace/)
   expect(f.git('rev-parse', 'main')).toBe(mine)
-}, 60_000)
+})

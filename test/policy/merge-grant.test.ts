@@ -84,7 +84,7 @@ it.concurrent('shows what a merge needs before it asks, and grants only after a 
   expect((await f.invoke(['show'])).out).toContain('leave merge with a person')
   const kept = await f.grant(args, 'y')
   expect([kept.code, kept.err]).toEqual([3, expect.stringContaining('policy-person')])
-}, 30_000)
+})
 
 it.concurrent('takes a merge only by its name, with a review by angles and a way that the host accepts', async () => {
   const f = await project({ methods: ['merge'] })
@@ -110,7 +110,7 @@ it.concurrent('takes a merge only by its name, with a review by angles and a way
   // Every other way to give a policy stops before the merge.
   await f.scripted('policy', 'grant', '--preset', 'overnight')
   expect(f.stored()?.merge).toBeUndefined()
-}, 30_000)
+})
 
 it.concurrent('takes no grant from a session until the person read it and answered', async () => {
   const f = await project()
@@ -136,4 +136,4 @@ it.concurrent('takes no grant from a session until the person read it and answer
   const given = await f.grant(MERGED, undefined, session)
   expect(given.code, given.err).toBe(0)
   expect(f.stored()?.merge?.conditions.length).toBeGreaterThan(5)
-}, 30_000)
+})

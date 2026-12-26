@@ -17,7 +17,7 @@ it.concurrent('brings the last main into a change, checks it again and only then
   expect(f.types().filter((type) => type === 'build.reviewed')).toHaveLength(1)
   expect(f.onMain('NOTES.md')).toBe('Notes.')
   expect(f.onMain('titles.js')).toContain('replace')
-}, 60_000)
+})
 
 it.concurrent('leaves a change that conflicts with the one merged before it', async () => {
   const f = await merging([QUEUE[0], QUEUE[1]])
@@ -27,4 +27,4 @@ it.concurrent('leaves a change that conflicts with the one merged before it', as
   expect(left).toHaveLength(1)
   expect(f.stopped(left[0])).toContain('It conflicts with main.')
   expect(f.sent()).toHaveLength(1)
-}, 60_000)
+})

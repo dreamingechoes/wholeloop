@@ -72,7 +72,7 @@ it.concurrent('waits for a policy, goes on with a new one, and keeps a stop afte
     },
   ])
   expect(again.code).toBe(0)
-}, 30_000)
+})
 
 it.concurrent('leaves its work when the system ends it, and goes on with it at the next start', async () => {
   const f = watchFixture()
@@ -97,7 +97,7 @@ it.concurrent('leaves its work when the system ends it, and goes on with it at t
   const log = readFileSync(serviceLog(f.store, f.project), 'utf8')
   expect(log).toContain('Recovering')
   expect(readService(f.store, f.project)).toMatchObject({ state: 'ended', failures: 0 })
-}, 30_000)
+})
 
 /** Each entry of `works` is a start of the watch: how long it worked before its error. */
 async function failing(
@@ -178,42 +178,38 @@ it.concurrent('starts again later each time after an error, and gives up with on
     ],
   )
   expect(service()).toMatchObject({ state: 'pausing', failures: 1 })
-}, 30_000)
+})
 
 it.concurrent.each([
   ['a killed one', 'watching', 0, { state: 'pausing', failures: 1 }],
   ['one that ended with the machine', 'watching', MINUTE, { state: 'waiting', failures: 0 }],
   ['one that was only waiting', 'waiting', 0, { state: 'waiting', failures: 0 }],
-] as const)(
-  'knows %s from a failure',
-  async (_name, state, booted, expected) => {
-    const f = watchFixture()
-    const at = Date.now()
-    const since = new Date(at - 1000).toISOString()
-    const record: FactoryService = {
-      pid: await endedProcess(),
-      started: since,
-      since,
-      state,
-      failures: 0,
-    }
-    saveService(f.store, f.project, record)
-    expect(await f.scripted('status')).toContain('The factory service is not running')
-    await f.stay(
-      [
-        (_now, leave) => {
-          expect(readService(f.store, f.project)).toMatchObject({
-            ...expected,
-            pid: ownProcess().pid,
-          })
-          leave()
-        },
-      ],
-      { start: at, booted: at - MINUTE + booted },
-    )
-  },
-  30_000,
-)
+] as const)('knows %s from a failure', async (_name, state, booted, expected) => {
+  const f = watchFixture()
+  const at = Date.now()
+  const since = new Date(at - 1000).toISOString()
+  const record: FactoryService = {
+    pid: await endedProcess(),
+    started: since,
+    since,
+    state,
+    failures: 0,
+  }
+  saveService(f.store, f.project, record)
+  expect(await f.scripted('status')).toContain('The factory service is not running')
+  await f.stay(
+    [
+      (_now, leave) => {
+        expect(readService(f.store, f.project)).toMatchObject({
+          ...expected,
+          pid: ownProcess().pid,
+        })
+        leave()
+      },
+    ],
+    { start: at, booted: at - MINUTE + booted },
+  )
+})
 
 it('makes the pauses grow up to an hour', () => {
   expect([1, 2, 3, 6, 7, 40].map((failures) => pauseAfter(failures) / MINUTE)).toEqual([

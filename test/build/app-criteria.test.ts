@@ -9,6 +9,7 @@ import { verifyCriteria } from '../../src/build/criteria.js'
 import type { AppSettings } from '../../src/check/config.js'
 import type { CheckReport } from '../../src/check/run.js'
 import { PROBE, SERVER } from '../helpers/app.js'
+import { eventually } from '../helpers/crash.js'
 import { tempDir } from '../helpers/temp.js'
 
 const TRIMMED = 'module.exports = (value) => value.trim()\n'
@@ -28,7 +29,7 @@ const spec = (criteria: string[]) =>
 const settings = (overrides: Partial<AppSettings> = {}): AppSettings => ({
   start: 'node server.js',
   ready: ['/health'],
-  timeoutMs: 5000,
+  timeoutMs: 120_000,
   ...overrides,
 })
 
@@ -36,7 +37,7 @@ async function verify(dir: string, criteria: string[], app: AppSettings | null, 
   return verifyCriteria(spec(criteria), passed, {
     cwd: dir,
     env: { ...process.env, APP_LOG: join(dir, 'app.log') },
-    timeoutMs: 10_000,
+    timeoutMs: 120_000,
     project: { location: 'local', source: null, scope: 'default' },
     app,
     ...extra,
@@ -54,9 +55,8 @@ const alive = (pid: number) => {
 
 /** Killed processes are reaped by init a moment later; a test must not race that. */
 async function gone(pid: number) {
-  for (let tries = 0; tries < 50 && alive(pid); tries++)
-    await new Promise((resolve) => setTimeout(resolve, 20))
-  return !alive(pid)
+  await eventually(() => !alive(pid))
+  return true
 }
 
 const portFree = (port: number) =>
@@ -207,7 +207,7 @@ process.exit(list.length === 1 && detail === 'Buy milk' ? 0 : 1)
       {
         cwd: dir,
         env: { ...process.env, APP_LOG: join(dir, 'app.log') },
-        timeoutMs: 10_000,
+        timeoutMs: 120_000,
         project: { location: 'local', source: null, scope: 'default' },
         app: settings(),
         ...extra,

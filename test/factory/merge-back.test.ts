@@ -12,7 +12,7 @@ it.concurrent('says so when later commits do not let the change be taken back', 
   expect(report.factory.message).toContain('The change could not be taken back')
   await f.pass()
   expect(f.types().filter((type) => type === 'policy.not-reverted')).toHaveLength(1)
-}, 60_000)
+})
 
 it.concurrent('merges the way back when the person granted that too', async () => {
   const f = await broken('success', '--revert')
@@ -28,4 +28,4 @@ it.concurrent('merges the way back when the person granted that too', async () =
   expect(f.onMain('titles.js')).toBe(f.git('show', `${merge?.base}:titles.js`))
   await f.pass()
   expect(f.run().policyMerge?.over).toBe('pipeline')
-}, 60_000)
+})

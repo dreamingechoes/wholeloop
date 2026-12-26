@@ -14,7 +14,7 @@ it.concurrent('starts nothing that the policy does not name', async () => {
   const { report } = await f.factory()
   expect(report.items.map(({ id }: { id: string }) => id)).toEqual(['31'])
   expect(f.taken()).toEqual([])
-}, 20_000)
+})
 
 it.concurrent('keeps the weekly number in parallel, after a restart and with a new grant', async () => {
   const f = await source([1, 2, 3].map((number) => failure(`E-${number}`)))
@@ -36,7 +36,7 @@ it.concurrent('keeps the weekly number in parallel, after a restart and with a n
   await f.command(['factory', '--client', 'opencode', '--json'])
   expect(f.taken()).toHaveLength(2)
   expect(await f.scripted('policy', 'show')).toContain('rules changed after the grant')
-}, 20_000)
+})
 
 // Which ones go first with each setting is in test/signals/order.test.ts.
 it.concurrent('puts the urgent corrections before the queue and the others after it', async () => {
@@ -51,7 +51,7 @@ it.concurrent('puts the urgent corrections before the queue and the others after
     .sort((a, b) => a.at.localeCompare(b.at))
     .map(({ signal, tracker }) => signal?.item ?? tracker?.id)
   expect(started).toEqual(['E-2', '31', 'E-1'])
-}, 20_000)
+})
 
 // Any other reach goes through the same limit, which test/policy/own-work.test.ts covers.
 it.concurrent('ends at the draft when the policy goes on to the integration branch', async () => {
@@ -70,7 +70,7 @@ it.concurrent('ends at the draft when the policy goes on to the integration bran
     false,
   ])
   expect(f.pullRequest()).toMatchObject({ isDraft: true, baseRefName: 'main' })
-}, 20_000)
+})
 
 it.concurrent('does not start again what the person dropped', async () => {
   const f = await source([failure('E-1')])
@@ -81,4 +81,4 @@ it.concurrent('does not start again what the person dropped', async () => {
   await f.factory()
   expect(f.runs()).toHaveLength(1)
   expect(await f.scripted('signals')).toContain('its work was dropped: Not worth it')
-}, 20_000)
+})

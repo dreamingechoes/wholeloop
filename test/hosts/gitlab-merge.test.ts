@@ -112,4 +112,4 @@ it('merges a change on GitLab with nobody there', async () => {
   expect(sent.map(({ body }) => body)).toEqual([{ sha: commit, squash: true }])
   const notes = lab.calls().filter(({ args, body }) => args[1]?.endsWith('/notes') && body)
   expect(notes.at(-1)?.body?.body).toContain('Merged into main by the policy')
-}, 60_000)
+})

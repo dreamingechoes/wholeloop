@@ -8,6 +8,7 @@ import { openIntake } from '../../src/factory/pause.js'
 import { activePolicy } from '../../src/policy/policy.js'
 import { projectStops, untilSolved } from '../../src/run/project-problem.js'
 import type { RunEvent } from '../../src/state/events.js'
+import { saveFactory } from '../../src/state/factory.js'
 import { saveIntake } from '../../src/state/intake.js'
 import { withLocationEnv } from '../../src/state/location.js'
 import { appendEvent } from '../../src/state/store.js'
@@ -86,7 +87,7 @@ it.concurrent('waits for a base that fails, and then goes on with the task that 
   expect(f.sent()).toHaveLength(1)
   expect(run.attempts).toBe(1)
   expect(f.events(run.slug).filter(({ type }) => type === 'factory.answered')).toEqual([])
-}, 60_000)
+})
 
 it.concurrent('takes no task while the guide of a step cannot be used', async () => {
   const f = watchFixture()
@@ -119,7 +120,7 @@ it.concurrent('takes no task while the guide of a step cannot be used', async ()
   expect(result.report.items.map(({ endpoint }: { endpoint: string }) => endpoint)).toEqual([
     'built',
   ])
-}, 60_000)
+})
 
 it.concurrent('spends no turn on a client without a sign-in, and uses another one that is allowed', async () => {
   const f = watchFixture()
@@ -144,7 +145,7 @@ it.concurrent('spends no turn on a client without a sign-in, and uses another on
   )
   expect(seen[0]).toContain('claude has no sign-in that works. Sign in to claude.')
   expect(steps(f).map(({ client }) => client)).toEqual(['opencode'])
-}, 60_000)
+})
 
 it.concurrent('goes on by itself when the limit of the account ends', async () => {
   const f = watchFixture()
@@ -177,7 +178,7 @@ it.concurrent('goes on by itself when the limit of the account ends', async () =
     'planned',
   ])
   expect(f.sent()).toHaveLength(1)
-}, 60_000)
+})
 
 it.concurrent('asks a queue that does not answer later each time', async () => {
   const f = watchFixture()
@@ -202,7 +203,7 @@ it.concurrent('asks a queue that does not answer later each time', async () => {
   expect(shown[1]).toContain('Nothing new since')
   expect(shown.at(-1)).not.toContain('Nothing new since')
   expect(paused(f)).toHaveLength(1)
-}, 60_000)
+})
 
 it('stops the intake after enough tasks in a row with one cause, and not with different ones', async () => {
   const f = watchFixture()
@@ -264,15 +265,18 @@ it('stops the intake after enough tasks in a row with one cause, and not with di
   // What the person does about it also counts: they said that the factory goes on.
   saveIntake(f.store, f.project, { after: later().toISOString() })
   expect((await look()).paused).toBeUndefined()
-}, 30_000)
+})
 
 it('takes nothing new while a check of the base cannot run, and names what is missing', async () => {
   const f = watchFixture()
   await configureFactory(f, [first])
-  await f.scripted('config', 'add-check', 'lint', 'absent-linter .')
+  // Slower than the first time that the watch looks at whether the factory still runs.
+  await f.scripted('config', 'add-check', 'lint', 'sleep 0.6; absent-linter .')
   f.git('add', '-A')
   f.git('commit', '--quiet', '--no-verify', '-m', 'chore: add a check')
   await f.scripted(...grant, 'built')
+  // Nobody checks the base for a factory that is not running.
+  saveFactory(f.store, f.project, { phase: 'running', started: new Date().toISOString() })
   const io = memoryIo(f.project, f.env)
   const { paused } = await withLocationEnv(f.env, () =>
     openIntake({
@@ -283,9 +287,9 @@ it('takes nothing new while a check of the base cannot run, and names what is mi
   )
   expect(paused).toMatchObject({
     kind: 'base',
-    message: 'absent-linter . cannot run on main: absent-linter was not found.',
+    message: 'sleep 0.6; absent-linter . cannot run on main: absent-linter was not found.',
   })
-}, 30_000)
+})
 
 it('waits longer after each stop in a row, and stops asking when the base is not the reason', () => {
   const now = Date.parse('2026-12-01T10:00:00.000Z')

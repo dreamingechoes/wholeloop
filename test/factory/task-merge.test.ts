@@ -47,7 +47,7 @@ it.concurrent('merges nothing whose task changed, and merges it once the person 
   await f.scripted('answer', f.run().slug, 'go on')
   await f.pass()
   expect(f.asked()).toHaveLength(1)
-}, 60_000)
+})
 
 it.concurrent('merges a card that left the queue, and not without a way to read it', async () => {
   const f = await waiting()
@@ -70,4 +70,4 @@ it.concurrent('merges a card that left the queue, and not without a way to read 
   const { factory } = await f.pass()
   expect(factory.notes.join(' ')).toContain('The text of its task changed after it was taken.')
   expect(f.asked()).toHaveLength(1)
-}, 60_000)
+})

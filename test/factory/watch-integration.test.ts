@@ -66,4 +66,4 @@ it('integrates a pull request once the person answers its ready decision', async
   expect(result.report.factory.integrationPullRequest).toContain('/pull/')
   expect(f.git('rev-parse', 'review/queue')).toBe(run.commit)
   expect(f.head()).toBe(base)
-}, 30_000)
+})

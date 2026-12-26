@@ -192,4 +192,4 @@ it('runs the review smoke, then answers reviewer changes and stops for questions
   })
   expect(f.status(slug)?.commit).toBe(current?.commit)
   expect(existsSync(`${f.env.WL_SMOKE_PR}.review-comments`)).toBe(false)
-}, 30_000)
+})

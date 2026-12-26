@@ -68,7 +68,7 @@ it.concurrent('parks the build, goes on with the next item and resumes it once a
   })
   expect(committed(f, parked)).toBe(1)
   expect(f.sent()).toHaveLength(1)
-}, 30_000)
+})
 
 it.concurrent('leaves a parked build alone until the person chooses', async () => {
   const f = await held()
@@ -85,4 +85,4 @@ it.concurrent('leaves a parked build alone until the person chooses', async () =
     [1, false],
     [2, true],
   ])
-}, 30_000)
+})

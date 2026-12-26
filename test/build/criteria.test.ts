@@ -156,7 +156,7 @@ describe('verifying each criterion', () => {
       status: 'failed',
       evidence: 'command "sleep 30" timed out after 1s',
     })
-  }, 20_000)
+  })
 
   it('runs a script from the spec folder, which never reaches the commit', async () => {
     const script = `.wholeloop/work/${SLUG}/verify.js`

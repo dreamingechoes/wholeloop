@@ -277,7 +277,7 @@ case "$4" in *'Flipper[:checkout].percentage_of_actors_value'*) printf '25%%\\n'
           POSTHOG_PROJECT_ID: '7',
           POSTHOG_API_KEY: token,
         },
-        timeoutMs: 2000,
+        timeoutMs: 120_000,
       })
       expect(result.exitCode, result.output).toBe(0)
       expect(commandValue(result.output, binding?.value)).toEqual(expected)
@@ -349,7 +349,7 @@ it.each([
       WHOLELOOP_NOTIFY_KIND: 'question',
       WHOLELOOP_NOTIFY_TEXT: text,
     },
-    timeoutMs: 2000,
+    timeoutMs: 120_000,
   })
   expect(result.exitCode, result.output).toBe(0)
   expect(readFileSync(log, 'utf8').trimEnd().split('\n').slice(-2)).toEqual([

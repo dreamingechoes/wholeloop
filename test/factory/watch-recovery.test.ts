@@ -53,7 +53,7 @@ it.concurrent('uses the answer the dead watch was using, and asks nothing twice'
   expect(spec.match(/Use an ellipsis\./g)).toHaveLength(1)
   expect(f.events(slug).filter(({ type }) => type === 'headless.replied')).toHaveLength(1)
   expect(f.sent()).toHaveLength(1)
-}, 20_000)
+})
 
 it.concurrent('counts the lost turn, parks a second interruption and tells the person once', async () => {
   const f = watchFixture()
@@ -88,7 +88,7 @@ it.concurrent('counts the lost turn, parks a second interruption and tells the p
   ])
   expect(await f.scripted('policy', 'show')).toContain('704')
   expect(() => readFileSync(f.log, 'utf8')).toThrow()
-}, 20_000)
+})
 
 it.concurrent('carries on an item that the dead watch had claimed and never begun', async () => {
   const f = watchFixture()
@@ -106,4 +106,4 @@ it.concurrent('carries on an item that the dead watch had claimed and never begu
     expect.objectContaining({ id: '32', endpoint: 'planned' }),
   ])
   expect(f.runFor('32').id).toBe(id)
-}, 20_000)
+})

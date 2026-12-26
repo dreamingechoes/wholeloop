@@ -36,7 +36,7 @@ it('goes back at once when a guardrail is crossed, stops the factory and tells t
   expect((await f.invoke([...call, '--applied'])).code).toBe(0)
   await f.pass(30)
   expect(f.exposed()).toBe('100%')
-}, 60_000)
+})
 
 it('goes back again at each pass until the flag says that it is there', async () => {
   const f = await project()
@@ -59,7 +59,7 @@ it('goes back again at each pass until the flag says that it is there', async ()
   writeFileSync(stuck.EXPOSURE_FILE, '0%')
   await f.pass(1, stuck)
   expect(f.run().rollout).toMatchObject({ pending: null, exposure: { percent: 0 } })
-}, 60_000)
+})
 
 it.each(['no data', 'a source that fails', 'a failed deployment'])(
   'takes no step with %s',
@@ -79,7 +79,6 @@ it.each(['no data', 'a source that fails', 'a failed deployment'])(
     expect(f.run().rollout.held?.reason).toContain(reason)
     expect(f.told().filter((line) => line.includes(reason))).toHaveLength(1)
   },
-  60_000,
 )
 
 it('takes no step with a value that the person gave', async () => {
@@ -95,7 +94,7 @@ it('takes no step with a value that the person gave', async () => {
     [],
     expect.stringContaining('needs a person'),
   ])
-}, 60_000)
+})
 
 it('waits for a whole window of the numbers when it is longer than the time of a step', async () => {
   const f = await weekly()
@@ -104,4 +103,4 @@ it('waits for a whole window of the numbers when it is longer than the time of a
   expect(f.exposed()).toBe('10%')
   await f.pass(25)
   expect(f.exposed()).toBe('50%')
-}, 60_000)
+})

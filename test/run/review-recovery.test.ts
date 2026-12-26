@@ -36,7 +36,7 @@ describe('a controller killed around a review', () => {
         found: expect.arrayContaining(['The review turn had no recorded end.']),
       }),
     )
-  }, 20_000)
+  })
 
   it('takes up a review that was finished and not recorded', async () => {
     const { f, slug } = await ready()

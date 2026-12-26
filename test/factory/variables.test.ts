@@ -32,4 +32,4 @@ it('takes nothing while the checks miss a variable, and goes on once it is grant
   await grant()
   await pass()
   expect(listRuns(f.store)).toMatchObject([{ phase: 'committed' }])
-}, 60_000)
+})

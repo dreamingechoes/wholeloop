@@ -59,7 +59,7 @@ process.exit(answer ? 0 : 1)
     async one(id: string) {
       const source = resolveBindings(repo, store).find(({ point }) => point === 'tasks.item')
       const { exitCode, stdout } = await runCommand(source?.source ?? '', {
-        ...{ cwd: repo, timeoutMs: 10_000, captureStdout: true },
+        ...{ cwd: repo, timeoutMs: 120_000, captureStdout: true },
         env: { ...env, WHOLELOOP_TASK_ID: id, WHOLELOOP_TASK_URL: '' },
       })
       return exitCode === 0 ? parseItem(stdout ?? '', { id, url: '' }) : null
@@ -227,7 +227,7 @@ it('refuses a recipe whose values and sources do not agree', async () => {
 it('gives a value to the shell as one word', async () => {
   const value = `a'b "c" $HOME \`d\``
   const source = withValues('printf %s {{text}}', { text: value })
-  const result = await runCommand(source, { cwd: tempDir(), env: process.env, timeoutMs: 2000 })
+  const result = await runCommand(source, { cwd: tempDir(), env: process.env, timeoutMs: 120_000 })
   expect(result.output).toBe(value)
 })
 
@@ -262,7 +262,7 @@ console.log(typeof answer === 'string' ? answer : JSON.stringify(answer))
   expect(await run(['config', 'apply', ...recipe], io), io.stderr.join('\n')).toBe(0)
   const source = resolveBindings(root, store).find(({ point }) => point === 'tasks.move')?.source
   const { exitCode, output } = await runCommand(source ?? '', {
-    ...{ cwd: root, timeoutMs: 10_000 },
+    ...{ cwd: root, timeoutMs: 120_000 },
     env: {
       ...env,
       ...{ WHOLELOOP_TASK_ID: '7', WHOLELOOP_TASK_STATE: 'review' },

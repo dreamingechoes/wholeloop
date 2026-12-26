@@ -39,7 +39,7 @@ it('leaves a content angle waiting, and holds nothing back for what comes late',
   expect(body).toContain('1 finding about the change that came late, for whoever reviews it')
   expect(body).toContain(LATE.note)
   expect(body).not.toContain(SMALL.note)
-}, 15_000)
+})
 
 it('still holds a build back for what the correction causes, and for a serious problem', async () => {
   const { f, slug } = await started()
@@ -65,4 +65,4 @@ it('still holds a build back for what the correction causes, and for a serious p
   const judged = readers(f, 'correctness/refute')[2].prompt
   expect(judged).toContain(`the finding says that the correction causes it: ${because}`)
   expect(readers(f, 'tests')).toHaveLength(1)
-}, 15_000)
+})

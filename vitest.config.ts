@@ -61,6 +61,10 @@ export default defineConfig({
       // The same for a usage that a finished turn may still record (#428).
       WHOLELOOP_LATE_USAGE_MS: '0',
     },
-    testTimeout: 15000,
+    // Only for what never ends. Whether a test is slow is measured for its file, by the gate, and a
+    // computer that does something else must not turn a good change into a failure (#678).
+    testTimeout: 180_000,
+    hookTimeout: 180_000,
+    expect: { poll: { timeout: 120_000 } },
   },
 })

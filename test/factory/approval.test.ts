@@ -41,4 +41,4 @@ it.concurrent('answers the repository approval stop from the terminal', async ()
     endpoint: 'planned',
     stop: { reason: 'endpoint' },
   })
-}, 30_000)
+})

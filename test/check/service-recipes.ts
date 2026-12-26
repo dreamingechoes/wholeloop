@@ -144,7 +144,7 @@ export async function runRecipe(
       ...towards(url),
       ...env,
     },
-    timeoutMs: 10_000,
+    timeoutMs: 120_000,
   })
   return { code: result.exitCode, output: result.output }
 }

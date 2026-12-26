@@ -71,4 +71,4 @@ it.concurrent('runs a second item while one waits for the person, and honors dai
   )
   expect(await f.scripted('factory', 'report')).toContain('spec decided by policy')
   expect(JSON.parse(await f.scripted('status', '--json')).factory.phase).toBe('stopped')
-}, 30_000)
+})

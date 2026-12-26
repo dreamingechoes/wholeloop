@@ -27,7 +27,7 @@ it.concurrent('prepares a draft that takes the change back, and starts nothing u
   const after = await f.pass()
   expect(f.run().policyMerge?.over).toBe('pipeline')
   expect(after.factory.message).not.toContain('failed after')
-}, 60_000)
+})
 
 it.concurrent('takes nothing back when main was broken before, and goes on at the word of the person', async () => {
   const f = await broken('failure')
@@ -37,4 +37,4 @@ it.concurrent('takes nothing back when main was broken before, and goes on at th
   await f.command(['factory', 'start'])
   await f.pass()
   expect(f.run().policyMerge?.over).toBe('person')
-}, 60_000)
+})

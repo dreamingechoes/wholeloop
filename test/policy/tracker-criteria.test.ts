@@ -161,29 +161,16 @@ it.each([
       }),
     },
   ],
-])(
-  'ends the turn of a client that %s a criterion it rewrote',
-  async (_name, mode, item) => {
-    const f = watchFixture()
-    await configureFactory(f, [OPEN_QUESTION])
-    await f.scripted(
-      'policy',
-      'grant',
-      '--points',
-      'spec',
-      '--until',
-      'planned',
-      '--hours',
-      '0.1,1',
-    )
-    await f.watch([f.stop])
-    const { slug: name } = f.runFor('32')
-    await f.scripted('answer', name, 'Use Untitled.')
-    f.env.WHOLELOOP_TEST_RUN_MODE = mode
-    const { report } = await f.watch([f.stop])
-    expect(report.items).toEqual([expect.objectContaining({ id: '32', ...item })])
-    // One turn asked and one used the answer.
-    expect(f.runFor('32').headless?.turns).toHaveLength(2)
-  },
-  20_000,
-)
+])('ends the turn of a client that %s a criterion it rewrote', async (_name, mode, item) => {
+  const f = watchFixture()
+  await configureFactory(f, [OPEN_QUESTION])
+  await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'planned', '--hours', '0.1,1')
+  await f.watch([f.stop])
+  const { slug: name } = f.runFor('32')
+  await f.scripted('answer', name, 'Use Untitled.')
+  f.env.WHOLELOOP_TEST_RUN_MODE = mode
+  const { report } = await f.watch([f.stop])
+  expect(report.items).toEqual([expect.objectContaining({ id: '32', ...item })])
+  // One turn asked and one used the answer.
+  expect(f.runFor('32').headless?.turns).toHaveLength(2)
+})

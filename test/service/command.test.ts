@@ -156,7 +156,6 @@ it.concurrent.each([
     })
     await expect(f.invoke(platform, 'start')).rejects.toThrow('Nothing keeps a factory alive')
   },
-  30_000,
 )
 
 it.concurrent('finds what would only work in this terminal', async () => {
@@ -174,7 +173,7 @@ it.concurrent('finds what would only work in this terminal', async () => {
   expect(await refused('')).toContain('wl did not answer from your login shell')
   expect(await refused(f.profile.replace(f.store, `${f.store}-other`))).toContain('another store')
   expect(existsSync(join(f.home, 'Library'))).toBe(false)
-}, 30_000)
+})
 
 it('knows its own file from the one of another repository with the same name', () => {
   const shell = userInfo().shell ?? '/bin/sh'

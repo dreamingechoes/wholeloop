@@ -104,7 +104,7 @@ if (args[0] === 'inspect') console.log('exited:125:')
   expect(calls().at(-1)).toEqual(['rm', '-f', 'fixture-id'])
   expect(JSON.stringify(calls())).not.toContain('fixture-value')
   // The setup alone downloads something, so it alone has a network.
-  const options = { cwd: f.root, env: f.env, timeoutMs: 5000 }
+  const options = { cwd: f.root, env: f.env, timeoutMs: 120_000 }
   await runProjectCommand('npm ci', options, runner, 'setup')
   expect(created().at(-1)?.slice(3, 7)).toEqual(['--network', 'bridge', ...user])
   await runProjectCommand('npm test', options, runner)
@@ -158,7 +158,7 @@ it('gives the token of a private registry to the setup alone, as the guide says'
   const run = (command: string, purpose?: 'setup', NPM_TOKEN = 'fixture-value') =>
     runProjectCommand(
       command,
-      { cwd: f.root, env: { ...f.env, NPM_TOKEN }, timeoutMs: 5000 },
+      { cwd: f.root, env: { ...f.env, NPM_TOKEN }, timeoutMs: 120_000 },
       runner,
       purpose,
     )
@@ -203,7 +203,7 @@ process.exit(child.status ?? 255)
   )
   expect((await f.invoke('config', 'apply', 'example-remote')).code).toBe(0)
   const runner = projectRunner(f.root, f.env)
-  const options = { cwd: f.root, env: f.env, timeoutMs: 2000 }
+  const options = { cwd: f.root, env: f.env, timeoutMs: 120_000 }
   const result = await runProjectCommand(
     `printf '%s' "$FIXTURE_HOST:$(pwd):a'b"; exit 255`,
     options,

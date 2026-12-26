@@ -36,7 +36,7 @@ it.concurrent('leaves its draft for the person, tells them once, and goes on aft
   await f.pass()
   await f.pass()
   expect(f.asked()).toHaveLength(1)
-}, 60_000)
+})
 
 it.concurrent('goes on when the grant says so, and stops at ready and at the merge when it no longer does', async () => {
   const f = await altering('--check-changes')
@@ -69,4 +69,4 @@ it.concurrent('goes on when the grant says so, and stops at ready and at the mer
   await f.scripted(...GRANT, ...MERGE, '--check-changes')
   await f.pass()
   expect(f.asked()).toHaveLength(1)
-}, 60_000)
+})

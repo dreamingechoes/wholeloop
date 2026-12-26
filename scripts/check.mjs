@@ -31,10 +31,10 @@ const quietly = ([command, ...args]) =>
     child.on('close', (status) => resolve({ status, output: Buffer.concat(output) }))
   })
 /** The tests write to the terminal as they go. */
-function startTests(report) {
+function startTests(report, ...only) {
   const child = spawn(
     tool('vitest'),
-    ['run', '--reporter', 'default', '--reporter', 'json', '--outputFile.json', report],
+    ['run', '--reporter', 'default', '--reporter', 'json', '--outputFile.json', report, ...only],
     { stdio: 'inherit', env: { ...process.env, WHOLELOOP_TEST_CLI_BUILT: '1' } },
   )
   const ended = new Promise((resolve) => {
@@ -71,14 +71,23 @@ async function run() {
     // Printed after the tests, so that a failure stays next to the final line.
     for (const { output } of await Promise.all(reading)) process.stdout.write(output)
     if (broken) return failed(broken.step)
+    const elapsed = Date.now() - started
+    // With one worker, so that what is measured is the file and not the ones beside it.
+    const alone = async (names) => {
+      console.log(`Measuring again, alone: ${names.join(', ')}`)
+      const own = join(folder, 'alone.json')
+      const again = await startTests(own, '--maxWorkers', '1', ...names).ended
+      return again === 0 ? JSON.parse(readFileSync(own, 'utf8')) : undefined
+    }
     let budget
     try {
-      budget = fileBudget(JSON.parse(readFileSync(report, 'utf8')), process.cwd(), enforce)
+      const all = JSON.parse(readFileSync(report, 'utf8'))
+      // A run that already failed says which test, and measuring it again would only delay that.
+      budget = await fileBudget(all, process.cwd(), enforce && status === 0, alone)
     } catch {
       console.log('Test file timings could not be read. Inspect the Vitest report.')
       return failed('test')
     }
-    const elapsed = Date.now() - started
     const slowGate = enforce && elapsed >= GATE_LIMIT_MS
     if (slowGate)
       console.log(`The gate took ${(elapsed / 1000).toFixed(1)}s. Reduce the work in the gate.`)

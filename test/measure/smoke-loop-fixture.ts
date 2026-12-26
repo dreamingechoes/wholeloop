@@ -6,10 +6,6 @@ import { delimiter, join } from 'node:path'
 import { writeExecutable } from '../../measure/smoke/executable.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 
-// Hosted runners take longer to launch the native fixture processes for a complete flow.
-// The local gate still enforces the much tighter file budget.
-export const timeout = process.env.CI ? 90_000 : 35_000
-
 export function runFlow(flow: 'change' | 'initiative') {
   const bin = tempDir()
   const out = tempDir()

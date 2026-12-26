@@ -62,4 +62,4 @@ it('takes nothing new once a limit stops working, and tells it', async () => {
       WHOLELOOP_NOTIFY_TEXT: expect.stringContaining('example.com answered'),
     }),
   ])
-}, 60_000)
+})

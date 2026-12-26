@@ -144,66 +144,62 @@ const TRACKERS = {
   },
 } as const
 
-it.each(Object.entries(TRACKERS))(
-  'takes a task of %s to its draft',
-  async (recipe, tracker) => {
-    // The first one waits for another issue, and somebody has the third one already.
-    const board: Board = {
-      cards: { 'ENG-1': 'Ready', 'ENG-2': 'Ready', 'ENG-3': 'In Review' },
-      comments: [],
-    }
-    const server = await standIn(tracker.answer(board))
-    try {
-      const f = fixture()
-      isolatePath(f)
-      Object.assign(f.env, tracker.env, towards(server.url), { HOME: tempDir() })
-      const { code } = JSON.parse((await f.command(['setup', '--json'])).output)
-      const values = Object.entries(tracker.values).map(
-        ([name, value]) => `${recipe}.${name}=${value}`,
-      )
-      const applied = JSON.parse(
-        await f.scripted(
-          ...['setup', '--apply', code, 'work=alone', 'client=opencode', `tasks=${recipe}`],
-          ...[...values, '--json'],
-        ),
-      )
-      expect(applied.applied.readings).toEqual([{ recipe, what: 'tasks', found: 2 }])
+it.each(Object.entries(TRACKERS))('takes a task of %s to its draft', async (recipe, tracker) => {
+  // The first one waits for another issue, and somebody has the third one already.
+  const board: Board = {
+    cards: { 'ENG-1': 'Ready', 'ENG-2': 'Ready', 'ENG-3': 'In Review' },
+    comments: [],
+  }
+  const server = await standIn(tracker.answer(board))
+  try {
+    const f = fixture()
+    isolatePath(f)
+    Object.assign(f.env, tracker.env, towards(server.url), { HOME: tempDir() })
+    const { code } = JSON.parse((await f.command(['setup', '--json'])).output)
+    const values = Object.entries(tracker.values).map(
+      ([name, value]) => `${recipe}.${name}=${value}`,
+    )
+    const applied = JSON.parse(
       await f.scripted(
-        ...['config', 'set', 'queue-states', 'taken=In Progress,review=In Review', '--user'],
-      )
-      // Writing on a board is a grant of its own, which working alone does not include.
-      await f.scripted(
-        ...[
-          'policy',
-          'grant',
-          '--points',
-          'spec,result',
-          '--review',
-          'angles',
-          '--runs',
-          '2',
-          '--hours',
-          '1,2',
-        ],
-        ...['--paths', 'titles.js,titles.test.js', '--comment', '--move'],
-      )
-      const { code: ended, output } = await f.command(['factory', '--json'])
-      expect(ended, output).toBe(0)
-      expect(board.cards).toEqual({ 'ENG-1': 'Ready', 'ENG-2': 'In Review', 'ENG-3': 'In Review' })
-      expect(board.comments.join('\n')).toMatch(/^ENG-2: .*pull/s)
-      expect(output + board.comments.join('\n')).not.toContain(SECRET)
+        ...['setup', '--apply', code, 'work=alone', 'client=opencode', `tasks=${recipe}`],
+        ...[...values, '--json'],
+      ),
+    )
+    expect(applied.applied.readings).toEqual([{ recipe, what: 'tasks', found: 2 }])
+    await f.scripted(
+      ...['config', 'set', 'queue-states', 'taken=In Progress,review=In Review', '--user'],
+    )
+    // Writing on a board is a grant of its own, which working alone does not include.
+    await f.scripted(
+      ...[
+        'policy',
+        'grant',
+        '--points',
+        'spec,result',
+        '--review',
+        'angles',
+        '--runs',
+        '2',
+        '--hours',
+        '1,2',
+      ],
+      ...['--paths', 'titles.js,titles.test.js', '--comment', '--move'],
+    )
+    const { code: ended, output } = await f.command(['factory', '--json'])
+    expect(ended, output).toBe(0)
+    expect(board.cards).toEqual({ 'ENG-1': 'Ready', 'ENG-2': 'In Review', 'ENG-3': 'In Review' })
+    expect(board.comments.join('\n')).toMatch(/^ENG-2: .*pull/s)
+    expect(output + board.comments.join('\n')).not.toContain(SECRET)
 
-      // A person took it back, so wl leaves it where it is and says so.
-      board.cards['ENG-2'] = 'Ready'
-      const moved = await runRecipe(recipe, 'tasks.move', tracker, server.url, {
-        ...{ WHOLELOOP_TASK_ID: 'ENG-2', WHOLELOOP_TASK_TO: 'Done' },
-        WHOLELOOP_TASK_FROM: 'In Review',
-      })
-      expect(moved).toEqual({ code: 3, output: expect.stringContaining('it is in Ready') })
-      expect(board.cards['ENG-2']).toBe('Ready')
-    } finally {
-      server.close()
-    }
-  },
-  20_000,
-)
+    // A person took it back, so wl leaves it where it is and says so.
+    board.cards['ENG-2'] = 'Ready'
+    const moved = await runRecipe(recipe, 'tasks.move', tracker, server.url, {
+      ...{ WHOLELOOP_TASK_ID: 'ENG-2', WHOLELOOP_TASK_TO: 'Done' },
+      WHOLELOOP_TASK_FROM: 'In Review',
+    })
+    expect(moved).toEqual({ code: 3, output: expect.stringContaining('it is in Ready') })
+    expect(board.cards['ENG-2']).toBe('Ready')
+  } finally {
+    server.close()
+  }
+})

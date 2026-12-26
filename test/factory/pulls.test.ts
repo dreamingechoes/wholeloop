@@ -51,4 +51,4 @@ it.concurrent('takes a red draft to green before a new item, and tells the perso
   expect(unread.factory.notes?.join('\n')).toMatch(
     /The code host does not answer.+ The next pass tries again\./,
   )
-}, 60_000)
+})

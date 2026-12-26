@@ -16,4 +16,4 @@ it.concurrent('takes its place in the merge queue, and follows it', async () => 
   await f.pass()
   expect(f.stopped()).toContain('The merge queue of the code host let it out.')
   expect(f.asked()).toEqual([])
-}, 60_000)
+})

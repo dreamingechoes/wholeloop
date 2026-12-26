@@ -100,4 +100,4 @@ it.concurrent('fast-forwards the reviewed integration branch and unblocks its de
   expect(waiting[0]).toMatchObject({ baseRefName: 'main', isDraft: true })
   expect(waiting[0]?.body).toContain('Collapse repeated spaces')
   expect(f.git('rev-parse', 'origin/main')).toBe(base)
-}, 40_000)
+})

@@ -336,7 +336,7 @@ it('explains a read of the main checkout once in each step, and the step goes on
   // The main checkout stays closed to the step.
   expect(turns[1]?.config).toBe(turns[0]?.config)
   expect(turns[3]?.config).toBe(turns[2]?.config)
-}, 20_000)
+})
 
 it.each([
   ['compound', 'read <root>/titles.js', 4, 'read outside the checkout 4 times: read titles.js'],
@@ -476,7 +476,7 @@ it('repeats a recorded answer when the watch resumes the run', async () => {
   expect(refused?.prompt).toBe(words)
   expect(corrected?.prompt.startsWith(`${words}\n\n`)).toBe(true)
   expect(corrected?.config).toBe(refused?.config)
-}, 30_000)
+})
 
 it.each([
   // The end of an expression is not a path, and shortening it would change the expression.

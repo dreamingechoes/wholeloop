@@ -57,7 +57,7 @@ it('loads and applies the guide recipe from the fixture repository', async () =>
   const reading = await runCommand(binding?.source ?? '', {
     cwd: f.repo,
     env: f.env,
-    timeoutMs: 2000,
+    timeoutMs: 120_000,
   })
   expect(reading.exitCode).toBe(0)
   expect(reading.output.trim()).toBe('7')

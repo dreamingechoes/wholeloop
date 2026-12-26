@@ -120,11 +120,11 @@ it.concurrent('waits in the factory for the answer to a model that did not ask',
   await f.scripted('answer', name, 'Use Untitled.')
   const { report } = await f.watch([f.stop])
   expect(report.items).toEqual([expect.objectContaining({ id: '32', endpoint: 'planned' })])
-}, 20_000)
+})
 
 it.concurrent('waits for the answer in wl run', async () => {
   const { f, name } = await hasty()
   const { code, output } = await f.command(['run', name, '--reply', 'Use Untitled.', '--json'])
   expect(code, output).toBe(0)
   expect(JSON.parse(output)).toMatchObject({ endpoint: 'planned', stop: { reason: 'endpoint' } })
-}, 20_000)
+})

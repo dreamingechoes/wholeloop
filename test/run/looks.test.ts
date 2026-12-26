@@ -107,7 +107,7 @@ it('takes a factory item to its endpoint, and the report shows what was refused'
     '  2 refused looks at the repository, first ls -la.',
   )
   onlyWl(f.log)
-}, 20_000)
+})
 
 it('stops at once when a look is followed by anything else', async () => {
   const f = await fixture()

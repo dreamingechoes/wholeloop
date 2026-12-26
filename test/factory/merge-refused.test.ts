@@ -11,7 +11,7 @@ it.concurrent('keeps to the merges of the day, also when it starts again', async
   expect(f.asked()).toHaveLength(1)
   expect(third.factory.notes.join(' ')).toContain('the policy merges 1 a day, and goes on at')
   expect(f.sent()).toHaveLength(0)
-}, 60_000)
+})
 
 it.concurrent('leaves to the person what the host refuses', async () => {
   const f = await merging()
@@ -21,4 +21,4 @@ it.concurrent('leaves to the person what the host refuses', async () => {
   expect(f.asked()).toHaveLength(1)
   expect(f.stopped()).toContain('Repository rule violations found')
   expect(f.sent()).toHaveLength(1)
-}, 60_000)
+})

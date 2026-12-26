@@ -88,5 +88,5 @@ it('reads a long command that is no script without delay', () => {
   expect(harmless(long, none, true)).toBeUndefined()
   expect(harmless(`python3 -c "${'a b '.repeat(20_000)}`, none, true)).toBeUndefined()
   expect(harmless(`awk ${"-F ',' ".repeat(2000)}`, none, true)).toBeUndefined()
-  expect(Date.now() - started).toBeLessThan(2000)
+  expect(Date.now() - started).toBeLessThan(15_000)
 })

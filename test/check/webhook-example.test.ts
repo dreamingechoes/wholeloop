@@ -22,7 +22,7 @@ it.skipIf(!findOnPath('jq', process.env))('posts the question as one JSON string
   const text = 'Use "quotes", a \\ or $(touch injected)?'
   const result = await runCommand('sh ./notify-webhook.sh', {
     cwd: dir,
-    timeoutMs: 5000,
+    timeoutMs: 120_000,
     env: {
       ...process.env,
       PATH: `${dir}${delimiter}${process.env.PATH}`,

@@ -28,4 +28,4 @@ it('finds what a correction broke for an angle that waited, also after an interr
   ])
   // The others had answered, so only the one without an answer was asked again.
   expect(readers(f, 'correctness')).toHaveLength(3)
-}, 15_000)
+})

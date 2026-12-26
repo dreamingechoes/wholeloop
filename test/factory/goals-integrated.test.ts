@@ -42,4 +42,4 @@ it('reaches the goal with nobody there, on the integration branch, and stops', a
   expect(f.sent().map(({ WHOLELOOP_NOTIFY_TEXT }) => WHOLELOOP_NOTIFY_TEXT)).toEqual([
     `Goal ${GOAL}: Met. page-weight: 190 KB, from 412. The goal was at most 200. 2 of 5 attempts.`,
   ])
-}, 60_000)
+})
