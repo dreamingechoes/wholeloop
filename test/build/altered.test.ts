@@ -298,6 +298,29 @@ describe('tests that ran before', () => {
     )
   })
 
+  it.each<[string, number[], number[], boolean]>([
+    ['one total became two, and one is lower', [4], [6, 2], true],
+    ['one total became two, and none is lower', [4], [6, 5], false],
+    ['one is the same and another is new', [4], [4, 2], false],
+    ['a test was added in both', [4, 4], [5, 5], false],
+    ['a test was added in both, from different totals', [4, 2], [5, 3], false],
+    ['one went down and the other went up', [4, 4], [6, 2], true],
+    ['one of the two is not there', [2, 2], [3], true],
+    ['one of the two different ones is not there', [4, 2], [4], true],
+  ])('says the same in any order when %s', (_name, before, now, reported) => {
+    const lines = (totals: number[]) => totals.map((total) => `a.test.js (${total} tests)`)
+    for (const base of [before, [...before].reverse()])
+      for (const after of [now, [...now].reverse()])
+        expect(
+          gone(
+            lines(base),
+            lines(after).map((line): [string, 'passed'] => [line, 'passed']),
+            edited,
+          ),
+          `${base} and then ${after}`,
+        ).toHaveLength(reported ? 1 : 0)
+  })
+
   it('says nothing of a name that changes by itself', () => {
     expect(
       gone(['at 10:31'], { 'at 10:32': 'passed' }, [{ 'x.js': 'a' }, { 'x.js': 'b' }]),

@@ -179,6 +179,16 @@ it.each<[string, Case, string[]]>([
     ['this check did not write the report out/*.xml'],
   ],
   [
+    'a report with a word that nobody knows',
+    {
+      files: added,
+      set: [REPORT],
+      check:
+        "mkdir -p out; echo \"<testcase name='test_trims_titles'/><testcase name='codes a title' status='odd'/>\" > out/report.xml",
+    },
+    ['test "codes a title" ended as "odd" in prove', 'check the criterion by a command'],
+  ],
+  [
     'lines that nobody described',
     { files: added },
     ['cannot be confirmed', 'set test-report or test-format, or check the criterion by a command'],

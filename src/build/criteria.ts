@@ -5,7 +5,7 @@
 
 import { type AppSettings, appSettings, readConfig } from '../check/config.js'
 import { type CheckReport, testsOf } from '../check/run.js'
-import { findTest } from '../check/tests.js'
+import { findTest, namesTest } from '../check/tests.js'
 import {
   type ProjectRunner,
   projectRunner,
@@ -209,6 +209,15 @@ function verifyOne(
       return { status: 'failed', evidence: `test "${check.name}" failed in ${name}` }
     if (status === 'skipped')
       return { status: 'failed', evidence: `test "${check.name}" was skipped in ${name}` }
+    if (status === 'unknown') {
+      const [, word] =
+        [...results.words].find(([full]) => full === check.name || namesTest(full, check.name)) ??
+        []
+      return {
+        status: 'unverified',
+        evidence: `test "${check.name}" ended as "${word}" in ${name}, which wl does not know as a result; check the criterion by a command`,
+      }
+    }
   }
   return namesPassing
     ? { status: 'failed', evidence: `no test named "${check.name}" ran in the checks` }

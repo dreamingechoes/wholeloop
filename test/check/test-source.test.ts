@@ -43,6 +43,36 @@ it('reads the names and the results of a report', () => {
   expect(junitResults('not a report').size).toBe(0)
 })
 
+it.each([
+  ['failed', 'status="failed"', 'status="FAIL"', 'result="Failure"', 'status="error" result="run"'],
+  ['failed', 'status="timedout"', 'status="TimedOut"', 'status="TIMED_OUT"', 'result="aborted"'],
+  ['skipped', 'status="notrun"', 'status="run" result="suppressed"', 'result="Skipped"'],
+  ['skipped', 'status="NotRunnable"', 'status="pending"', 'status="ignored"'],
+  ['passed', 'status="run" result="completed"', 'result="Pass"', 'status="Success"', 'status=""'],
+  [
+    'unknown',
+    'status="strange"',
+    'status="run" result="strange"',
+    'status="passed" result="strange"',
+  ],
+])('reads a result that is only a word as %s', (status, ...attributes) => {
+  for (const attribute of attributes) {
+    const results = junitResults(`<testcase name="x" ${attribute}/>`)
+    expect([...results], attribute).toEqual([['x', status]])
+    expect(results.words.get('x'), attribute).toBe(status === 'unknown' ? 'strange' : undefined)
+  }
+})
+
+it('lets an element say what an unknown word does not', () => {
+  const read = (inside: string) =>
+    junitResults(`<testcase name="x" status="strange">${inside}</testcase>`).get('x')
+  expect([read('<failure/>'), read('<skipped/>'), read('')]).toEqual([
+    'failed',
+    'skipped',
+    'unknown',
+  ])
+})
+
 it('gives a name with several results the same one in any order', () => {
   const format = testLines('passed=[+] {name};failed=[x] {name};skipped=[ ] {name}')
   if ('problem' in format) throw new Error(format.problem)

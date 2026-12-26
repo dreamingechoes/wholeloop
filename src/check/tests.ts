@@ -4,11 +4,13 @@
 // and the criterion is then reported as not verifiable, never as passed.
 import { ANSI } from '../shared/text.js'
 
-export type TestStatus = 'passed' | 'failed' | 'skipped'
+/** A test is unknown when its result is a word that wl does not know, so nobody can say that it passed. */
+export type TestStatus = 'passed' | 'failed' | 'skipped' | 'unknown'
 
 type Times = Record<TestStatus, number>
+const NEVER: Times = { passed: 0, failed: 0, skipped: 0, unknown: 0 }
 // A failure anywhere stays. A test that passed in one place ran, although another place skipped it.
-const FIRST: readonly TestStatus[] = ['failed', 'passed', 'skipped']
+const FIRST: readonly TestStatus[] = ['failed', 'unknown', 'passed', 'skipped']
 
 /**
  * The status of each name, in any order of its lines, and how many times it ended each way. Two tests can
@@ -16,9 +18,11 @@ const FIRST: readonly TestStatus[] = ['failed', 'passed', 'skipped']
  */
 export class TestResults extends Map<string, TestStatus> {
   readonly times = new Map<string, Times>()
+  /** The word of each result that is unknown, for whoever has to look at it. */
+  readonly words = new Map<string, string>()
 
   say(name: string, status: TestStatus, more = 1): void {
-    const times = this.times.get(name) ?? { passed: 0, failed: 0, skipped: 0 }
+    const times = this.times.get(name) ?? { ...NEVER }
     times[status] += more
     this.record(name, times)
   }
@@ -27,15 +31,21 @@ export class TestResults extends Map<string, TestStatus> {
   add(other: TestResults): void {
     for (const [name, times] of other.times)
       for (const status of FIRST) if (times[status]) this.say(name, status, times[status])
+    this.keepWords(other)
   }
 
   /** The same output, read in another way: a line that both know is one test. */
   join(other: TestResults): void {
     for (const [name, times] of other.times) {
-      const own = this.times.get(name) ?? { passed: 0, failed: 0, skipped: 0 }
+      const own = this.times.get(name) ?? { ...NEVER }
       for (const status of FIRST) own[status] = Math.max(own[status], times[status])
       this.record(name, own)
     }
+    this.keepWords(other)
+  }
+
+  private keepWords(other: TestResults): void {
+    for (const [name, word] of other.words) this.words.set(name, this.words.get(name) ?? word)
   }
 
   private record(name: string, times: Times): void {
@@ -158,12 +168,8 @@ export function findTest(
   const exact = results.get(name)
   if (exact) return exact
   for (const same of [named, asFunction]) {
-    let found: TestStatus | null = null
-    for (const [full, status] of results) {
-      if (!same(full, name)) continue
-      if (status === 'failed') return status
-      found = found === 'passed' ? found : status
-    }
+    const all = [...results].flatMap(([full, status]) => (same(full, name) ? [status] : []))
+    const found = FIRST.find((status) => all.includes(status))
     if (found) return found
   }
   return null

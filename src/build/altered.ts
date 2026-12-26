@@ -314,9 +314,9 @@ const last = (name: string) =>
  */
 function unpaired(names: readonly string[], results: TestResults) {
   const left = new Map(
-    [...results.times].map(([name, { passed, failed, skipped }]) => [
+    [...results.times].map(([name, { passed, failed, unknown, skipped }]) => [
       name,
-      { ran: passed + failed, skipped },
+      { ran: passed + failed + unknown, skipped },
     ]),
   )
   const pair = (from: typeof left, name: string): 'ran' | 'skipped' | null => {
@@ -336,18 +336,28 @@ function unpaired(names: readonly string[], results: TestResults) {
     const own = moved.get(last(name)) ?? { ran: 0, skipped: 0 }
     moved.set(last(name), { ran: own.ran + ran, skipped: own.skipped + skipped })
   }
-  const files = new Map(
-    [...left.keys()].flatMap((name) => {
-      const now = fileCount(name)
-      return now ? [[now.file, now]] : []
-    }),
+  // A file can run several times, as with two configurations, and no name says which total is which. The
+  // lowest ones are paired first, so that a total that went down is seen in any order.
+  type Total = NonNullable<ReturnType<typeof fileCount>>
+  const totals = (of: readonly string[]) => {
+    const files = new Map<string, Total[]>()
+    for (const name of of) {
+      const total = fileCount(name)
+      if (total) files.set(total.file, [...(files.get(total.file) ?? []), total])
+    }
+    for (const all of files.values()) all.sort((a, b) => a.ran - b.ran || a.skipped - b.skipped)
+    return files
+  }
+  const now = totals(
+    [...left].flatMap(([name, how]) => Array<string>(how.ran + how.skipped).fill(name)),
   )
-  const gone = rest.filter((name) => {
+  const lowestFirst = [...rest].sort((a, b) => (fileCount(a)?.ran ?? 0) - (fileCount(b)?.ran ?? 0))
+  const gone = lowestFirst.filter((name) => {
     const was = fileCount(name)
-    const now = was && files.get(was.file)
-    if (was && now) {
-      if (now.ran >= was.ran) return false
-      if (now.ran + now.skipped < was.ran + was.skipped) return true
+    const total = was && now.get(was.file)?.shift()
+    if (was && total) {
+      if (total.ran >= was.ran) return false
+      if (total.ran + total.skipped < was.ran + was.skipped) return true
       skipped.push(name)
       return false
     }

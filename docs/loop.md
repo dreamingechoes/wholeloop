@@ -775,6 +775,10 @@ after it has read a test with it. A tool that prints `DONE trims titles in 3 tic
 wl setup --try "test-format=passed=DONE {name} in {any};failed=BROKEN {name} in {any}"
 ```
 
+In a report, a test failed when it has a failure or an error inside, or when its `status` or its `result` says so. `wl`
+knows the usual words, such as `failed`, `timedout` or `notrun`. With another word the criterion stays unproven and shows
+it.
+
 `{name}` is where the name is, `{any}` is what changes, and the rest of the line is as it is printed. Add
 `skipped=<line>` when the tool can leave a test out. A result with several lines has one entry for each. `wl config set` writes the same setting without
 trying it. What nothing reads stays unproven, and it never counts as passed.
@@ -807,9 +811,10 @@ This change alters how it is checked:
 
 Each test of the base needs one of its own now. One that went to another file or group is paired with a new one that has the
 same last name, so moving a test is not reported, and a second test with the name of one that was deleted does not hide it.
-When a tool only says how many tests a file has, their number is compared.
-A name that has several results in a report failed if any of them failed. If not, it passed when any of them passed, and
-the ones that are skipped now are reported too.
+When a tool only says how many tests a file has, their number is compared. A file that ran several times has several
+totals, and each one of the base needs one of its own that is not lower, in any order.
+A name that has several results in a report failed if any of them failed. If not, one with a word that `wl` does not know
+leaves it unproven. After that it passed when any of them passed, and the ones that are skipped now are reported too.
 
 Another part of the same file, such as a new dependency, is not reported. Many of these changes are right, so nothing is
 refused. But a test that runs in another way on the base cannot say that it fails without the change, so its criterion says

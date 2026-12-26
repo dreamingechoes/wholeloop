@@ -44,9 +44,11 @@ it.each([
 
 it.each([
   ['0%', 'is at 0%, and the last recorded step left it at 50%'],
+  ['2%', 'is at 2%, and the last recorded step left it at 50%'],
+  ['100%', 'is at 100%, and the last recorded step left it at 50%'],
   ['nothing', 'could not be read'],
 ])(
-  'never raises a flag at %s to go back, and stops for the harm',
+  'does not go back from a flag that somebody left at %s, and stops for the harm',
   async (exposure, reason) => {
     const f = await project()
     await f.pass()
@@ -67,7 +69,8 @@ it.each([
       expect([f.exposed(), f.asked().at(-1)]).toEqual(['10%', 'checkout 10'])
       return
     }
-    // The person says that it stays off, and it does.
+    // The person turns it off and says that it stays off, and it does.
+    f.expose('0%')
     expect((await f.invoke(decide('rollback', 'It stays off.'))).code).toBe(0)
     expect((await f.invoke([...call, '--applied'])).code).toBe(0)
     f.errors('1%')
