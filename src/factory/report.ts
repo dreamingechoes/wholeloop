@@ -7,6 +7,8 @@ import { modelCosts, modelLine } from '../cost/models.js'
 import { amountOf, pairText } from '../goal/standing.js'
 import { agreedLines } from '../plan/proposal.js'
 import { decisionLine } from '../policy/decision.js'
+import { laterLine } from '../policy/later.js'
+import { mergeWords } from '../policy/merge-words.js'
 import { policySummary, projectCosts } from '../policy/policy.js'
 import { pullWords } from '../pr/status.js'
 import { endpoint } from '../run/command.js'
@@ -95,7 +97,7 @@ export function factoryReportFor(
       const task = taskOf(run)
       if (!task) return []
       const stop = run.factoryStop ?? run.headless?.stop
-      const pull = pullWords(run)
+      const pull = mergeWords(run.policyMerge) ?? pullWords(run)
       const { interrupted } = withInterruption(store, run).headless ?? {}
       return [
         {
@@ -105,11 +107,12 @@ export function factoryReportFor(
           ...(run.requeuedFrom ? { requeuedFrom: run.requeuedFrom } : {}),
           ...(run.chosen ? { chosen: run.chosen } : {}),
           ...(run.criteria ? { criteria: run.criteria } : {}),
-          endpoint: endpoint(run),
+          endpoint: run.policyMerge?.commit ? 'merged' : endpoint(run),
           pullRequest: run.pr?.url ?? null,
           ...(pull ? { pullStatus: pull } : {}),
           ...(run.followUps ? { followUps: run.followUps } : {}),
           decisions: run.policyDecisions ?? [],
+          ...(run.laterDecisions?.length ? { later: run.laterDecisions } : {}),
           ...(stop ? { stop } : {}),
           ...(interrupted ? { interrupted } : {}),
           cost: { tokens: output, seconds, ...spentOn(run.headless?.turns ?? []) },
@@ -180,6 +183,7 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
           (record) =>
             `  ${decisionLine(record)}${record.replaced ? ` Replaced by the person: ${record.replaced}` : ''}`,
         ),
+        ...(item.later ?? []).map((record) => `  ${laterLine(record)}`),
         ...(item.stop && item.stop.reason !== 'endpoint'
           ? item.stop.proposal
             ? [...item.stop.message.split('\n'), `Next: ${item.stop.next}`].map(

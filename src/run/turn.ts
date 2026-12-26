@@ -327,6 +327,11 @@ export async function takeTurn(
                 `Another model started this build and its checks failed. Read ${relative(work, handover)} first: it has the change so far and the last failure. That change is in this checkout: keep what is right, and correct or remove the rest. ${(run.limit ?? run.attempts + 1) - run.attempts} of ${run.limit ?? run.attempts + 1} attempts are left.`,
               ]
             : []),
+          ...(run.merging && !run.hostFeedback && !correcting
+            ? [
+                `The last commits of the base were merged into this branch, and that merge is not committed yet. The change itself is done: edit only what a failed check needs.`,
+              ]
+            : []),
           ...(feedback && findings && !run.hostFeedback
             ? [followUpPrompt(run.slug, relative(work, feedback))]
             : []),

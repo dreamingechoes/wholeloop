@@ -104,6 +104,15 @@ function standingOf(run: Shown, events: RunEvent[]): Omit<Attention, 'spent'> {
   if (due) return { group: 'waiting', since: due }
   if (OVER.includes(run.phase)) return other
   const headless = run.headless
+  const merged = run.policyMerge
+  if (merged?.commit) {
+    const broke = merged.pipeline === 'failed' && !merged.over
+    return {
+      ...other,
+      since: merged.checkedAt ?? merged.mergedAt ?? run.updatedAt,
+      ...(broke ? { group: 'stopped' as const } : {}),
+    }
+  }
   if (headless?.lock) {
     const next = unownedLock(headless.lock)
     const says = 'run with a lock that shows no owner'

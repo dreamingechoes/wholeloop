@@ -41,10 +41,19 @@ export async function trySetup(
   signal: AbortSignal,
   progress: (line: string) => void,
   base = defaultBranch(root),
-  { tests, seen }: { tests?: TestSource; seen?: (output: string) => void } = {},
+  {
+    tests,
+    seen,
+    commit: given,
+  }: {
+    tests?: TestSource
+    seen?: (output: string) => void
+    /** The commit to try, when it is not the one that the branch has here. */
+    commit?: string
+  } = {},
 ): Promise<Trial> {
   const commit =
-    revision(root, `refs/heads/${base}`) ?? revision(root, `refs/remotes/origin/${base}`)
+    given ?? revision(root, `refs/heads/${base}`) ?? revision(root, `refs/remotes/origin/${base}`)
   if (!commit)
     throw new CliError(
       `The branch ${base} has no commit to try.`,

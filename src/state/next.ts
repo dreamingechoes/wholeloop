@@ -306,7 +306,7 @@ function actionLevels(
             run,
             current,
             // A pull request that conflicts with its base cannot be merged until the base is in.
-            conflicting(run)
+            !run.policyMerge?.commit && conflicting(run)
               ? {
                   kind: 'build',
                   slug: run.slug,
@@ -317,7 +317,9 @@ function actionLevels(
               : {
                   kind: 'release',
                   slug: run.slug,
-                  text: `${run.slug} is in review at ${run.pr?.url ?? `its ${change}`}: ${unrehearsedStep(run)}once the person merges it, record the merge.`,
+                  text: run.policyMerge?.commit
+                    ? `${run.slug} was merged by the policy at ${run.pr?.url}: ${unrehearsedStep(run)}record the merge.`
+                    : `${run.slug} is in review at ${run.pr?.url ?? `its ${change}`}: ${unrehearsedStep(run)}once the person merges it, record the merge.`,
                   command: `wl release ${run.slug}`,
                   ready: false,
                 },

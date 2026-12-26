@@ -64,7 +64,7 @@ export function moveProblem({ move }: Pick<Policy, 'move'>, root: string, store:
 
 /** Where the work of a run is, for somebody who only sees the board. */
 export function cardState(run: RunState, events: RunEvent[], now: number): CardState {
-  if (run.merge || run.prObservation?.state === 'MERGED') return 'done'
+  if (run.merge || run.policyMerge?.commit || run.prObservation?.state === 'MERGED') return 'done'
   if (run.phase === 'dropped' || run.phase === 'closed' || run.ended) return 'returned'
   if (run.pr) return 'review'
   const { stop, running, answer } = standing(run, events)

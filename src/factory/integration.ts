@@ -11,22 +11,20 @@ import { trackerReference } from '../plan/issue.js'
 import { authorize, checkedDiff, proof, reviewedTree } from '../policy/decision.js'
 import { activePolicy, ask, type Policy } from '../policy/policy.js'
 import { readPrStatus } from '../pr/status.js'
-import { fetchBranch, git, gitWorktrees, revision, validBranchName } from '../shared/git.js'
+import {
+  contains,
+  fetchBranch,
+  git,
+  gitWorktrees,
+  revision,
+  validBranchName,
+} from '../shared/git.js'
 import { program } from '../shared/program.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent } from '../state/store.js'
 
 const branchRef = (name: string) => `refs/heads/${name}`
 const originRef = (name: string) => `refs/remotes/origin/${name}`
-
-function contains(root: string, base: string, tip: string) {
-  try {
-    git(root, ['merge-base', '--is-ancestor', base, tip])
-    return true
-  } catch {
-    return false
-  }
-}
 
 function remoteDefault(root: string, env: NodeJS.ProcessEnv) {
   const declaration = execFileSync(program('git'), ['ls-remote', '--symref', 'origin', 'HEAD'], {

@@ -25,7 +25,7 @@ if (
 if (
   args[0] !== 'api' ||
   args[args.indexOf('--hostname') + 1] !== 'gitlab.invalid' ||
-  !args[1].startsWith(endpoint)
+  !`${args[1]}/`.startsWith(endpoint)
 )
   process.exit(2)
 const path = args[1].slice(endpoint.length)
@@ -38,7 +38,15 @@ const update = (data) => {
 // What the host answers about the merge request: its pipeline, jobs, notes and members.
 const observed = process.env.GLAB_OBSERVED
 const answers = observed && existsSync(observed) ? JSON.parse(readFileSync(observed, 'utf8')) : {}
-const head = () => execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+const git = (...values) => execFileSync('git', values, { encoding: 'utf8' }).trim()
+const head = (branch) => {
+  try {
+    return git('rev-parse', '--verify', '--quiet', `refs/heads/${branch}`)
+  } catch {
+    return git('rev-parse', 'HEAD')
+  }
+}
+const merging = answers.merging ?? {}
 if (path === 'issues/42') {
   console.log(
     JSON.stringify({
@@ -60,18 +68,51 @@ if (path === 'issues/42') {
     description: body.description,
     source_branch: body.source_branch,
     target_branch: body.target_branch,
-    sha: head(),
+    sha: head(body.source_branch),
     merged_at: null,
     merge_commit_sha: null,
     draft: body.title.startsWith('Draft:'),
   })
 } else if (path === 'merge_requests/7') {
   if (body)
-    update({ ...mr, sha: head(), ...body, draft: (body.title ?? mr.title).startsWith('Draft:') })
+    update({
+      ...mr,
+      sha: head(mr.source_branch),
+      ...body,
+      draft: (body.title ?? mr.title).startsWith('Draft:'),
+    })
   else
     console.log(
-      JSON.stringify({ ...mr, ...(answers.pipeline ? { head_pipeline: answers.pipeline } : {}) }),
+      JSON.stringify({
+        ...mr,
+        ...(merging.status ? { detailed_merge_status: merging.status } : {}),
+        ...(answers.pipeline
+          ? { head_pipeline: { ...answers.pipeline, sha: answers.pipeline.sha ?? mr.sha } }
+          : {}),
+      }),
     )
+} else if (path === '') {
+  console.log(JSON.stringify(merging.project ?? {}))
+} else if (path === 'merge_requests/7/merge' && body) {
+  if (body.sha !== mr.sha) {
+    console.error('glab: SHA does not match HEAD of source branch (HTTP 409)')
+    process.exit(1)
+  }
+  const target = git('ls-remote', 'origin', `refs/heads/${mr.target_branch}`).split(/\s/)[0]
+  const commit = git(
+    ...['commit-tree', `${mr.sha}^{tree}`, '-p', target],
+    ...(body.squash ? [] : ['-p', mr.sha]),
+    ...['-m', mr.title],
+  )
+  git('push', '--quiet', 'origin', `${commit}:refs/heads/${mr.target_branch}`)
+  update({
+    ...{ ...mr, state: 'merged', merged_at: new Date().toISOString() },
+    [body.squash ? 'squash_commit_sha' : 'merge_commit_sha']: commit,
+  })
+} else if (path === 'merge_trains/merge_requests/7') {
+  if (body) update({ ...mr, train: 'idle' })
+  else if (mr.train) console.log(JSON.stringify({ status: mr.train }))
+  else process.exit(1)
 } else if (path.startsWith('repository/commits/')) {
   console.log(JSON.stringify({ parent_ids: answers.parents ?? [] }))
 } else if (/^pipelines\/\d+\/jobs/.test(path)) {

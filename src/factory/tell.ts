@@ -125,7 +125,7 @@ function periodStart(every: string, now: number) {
   return date.getTime()
 }
 
-const DONE = ['pr.merged', 'policy.integrated']
+const DONE = ['pr.merged', 'policy.integrated', 'policy.merged']
 
 /** What the factory did from one moment to now, or nothing when there is nothing to tell. */
 export function summaryNotice(

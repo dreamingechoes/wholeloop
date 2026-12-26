@@ -31,6 +31,7 @@ import {
 import type { RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { appendWatchEvent, newRunId, readRun } from '../state/store.js'
+import { brokenPause, lookAtMerges, mergedLine } from './after-merge.js'
 import { beforeOwnWork, type Choice, chooseItems } from './choose.js'
 import { dayResumes, letThrough, openRuns, pauseLine, standing } from './escalation.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
@@ -43,6 +44,7 @@ import { factoryReportFor, printFactory } from './report.js'
 import {
   emptyNotice,
   goalNotices,
+  type Notice,
   pauseNotices,
   policyNotices,
   reviewNotices,
@@ -130,6 +132,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
   let announcedPause = paused
   let empty: boolean | undefined
   let goalStops: GoalStop[] | undefined
+  let mergeNotices: Notice[] = []
   /** What did not answer, and when it is asked again. */
   const silence = { queue: { times: 0, until: 0 }, host: { times: 0, until: 0 } }
 
@@ -406,11 +409,22 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       }
       // What is already open goes before anything new.
       if (now >= silence.host.until) {
-        const { due, silent } = lookAtPulls(factory, current, busy)
+        const pulls = lookAtPulls(factory, current, busy)
+        const due = [...pulls.due]
+        if (pulls.silent) unanswered('host', now)
+        else {
+          silence.host = { times: 0, until: 0 }
+          const merges = await lookAtMerges(factory, current, pulls, {
+            ...{ busy, spent: Boolean(waiting), now },
+          })
+          due.push(...merges.due)
+          mergeNotices = merges.notices
+          if (merges.merged) say(mergedLine(merges.merged))
+          const broke = brokenPause(listRuns(store, { repo: root }))
+          if (broke) pause(broke, now)
+        }
         for (const run of due)
           if (!jobs.some(({ key }) => key === run.id)) jobs.push({ key: run.id, run })
-        if (silent) unanswered('host', now)
-        else silence.host = { times: 0, until: 0 }
       }
       jobs.unshift(...interrupted)
       // What the person did since the last pass, such as a merge or a drop, is on the board too.
@@ -512,7 +526,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
         ...{ now, retry, notes, parked: due },
         known: {
           policy: policyNotices({ root, store }, now),
-          paused: brief ? [] : pauseNotices(paused),
+          paused: [...(brief ? [] : pauseNotices(paused)), ...mergeNotices],
           review: reviewNotices({ root, store }, waits.merges),
           // Without a look at the queue nobody knows, so what was known stays.
           ...(empty === undefined ? {} : { empty: empty ? [emptyNotice] : [] }),

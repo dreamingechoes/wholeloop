@@ -1,4 +1,5 @@
 // The loop speaks in recorded change requests and evidence, independent of the host CLI.
+import type { mergeMethod } from '../contracts/policy.js'
 import type { hostCheck, hostComment, prObservation } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
 import type { PlanHost } from './plan-host.js'
@@ -65,6 +66,31 @@ export type Preview =
   | { state: 'pending'; checks?: string[] }
   | { state: 'absent' | 'unknown' }
 
+export type MergeMethod = Value<typeof mergeMethod>
+/** How a repository merges, as far as somebody who can read it is told. */
+export interface MergeRules {
+  /** The names of the checks that the branch requires. */
+  checks: string[]
+  /** What the host accepts, and the one that it offers first. */
+  methods: MergeMethod[]
+  usual: MergeMethod | null
+  /** Changes enter a queue of the host, which merges them. */
+  queue: boolean
+}
+/** What the host says now of the merge of a change request. */
+export interface MergeStanding {
+  state: string
+  head: string
+  base: string
+  draft: boolean
+  /** Waiting is a host that has not worked it out, and blocked is a rule of the repository. */
+  gate: 'clear' | 'waiting' | 'conflict' | 'behind' | 'blocked'
+  /** The rule that blocks it, in words. */
+  rule?: string
+  /** It has a place in the queue of the host. */
+  queued: boolean
+}
+
 export interface CodeHost {
   id: HostId
   cli: string
@@ -92,6 +118,13 @@ export interface CodeHost {
     ChangeView,
     'state' | 'title' | 'url' | 'mergedAt' | 'mergeCommit' | 'body' | 'headRefOid'
   >
+  mergeRules(branch: string): MergeRules
+  mergeStanding(url: string): MergeStanding
+  /**
+   * Merges one head, or gives it a place in the queue, and nothing else: the host refuses when the head
+   * has moved. It never asks for the rights of an administrator.
+   */
+  mergeChange(request: { url: string; head: string; method: MergeMethod; queue: boolean }): void
   closeDraftCommand(url: string): string
   comment(url: string, body: { text: string } | { file: string }): void
   commitChecks(commit: string, url: string, deadline: number): Deployment

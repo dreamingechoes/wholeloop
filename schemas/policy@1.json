@@ -104,6 +104,25 @@
             "comment": {
               "type": "boolean"
             },
+            "merge": {
+              "type": "object",
+              "properties": {
+                "limit": {
+                  "type": "number"
+                },
+                "conditions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "revert": {
+                  "const": true
+                }
+              },
+              "required": ["limit", "conditions"],
+              "additionalProperties": false
+            },
             "queue": {
               "type": "string"
             },
@@ -273,6 +292,9 @@
     },
     "warning": {
       "type": "string"
+    },
+    "preview": {
+      "const": true
     },
     "usage": {
       "type": "object",

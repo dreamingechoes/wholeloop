@@ -180,7 +180,8 @@ export function specEvidence(
 
 export function checkedDiff(context: RunContext, io: Io, policy: Policy, tree: string) {
   const { root, work, run } = context
-  const base = run.base ?? defaultBranch(root)
+  // Files that an update brought from the base are not part of the change, nor the policy's to allow.
+  const base = run.gate?.base ?? run.base ?? defaultBranch(root)
   const rows = git(work, ['diff', '--no-renames', '--numstat', '-z', base, tree])
     .split('\0')
     .filter(Boolean)

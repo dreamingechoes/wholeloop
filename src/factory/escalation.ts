@@ -34,6 +34,7 @@ export interface Standing {
 
 const ENDINGS: Partial<Record<RunEvent['type'], Ended>> = {
   'policy.integrated': 'integrated',
+  'policy.merged': 'merged',
   'pr.merged': 'merged',
   'pr.closed': 'closed',
   'run.dropped': 'dropped',
@@ -150,7 +151,11 @@ export const takenByFactory = (
 /** The factory's own runs that can still move. */
 export const openRuns = (store: string, root: string) =>
   listRuns(store, { repo: root }).filter(
-    (run) => takenByFactory(run) && !run.integrated && !FINISHED.includes(run.phase),
+    (run) =>
+      takenByFactory(run) &&
+      !run.integrated &&
+      !run.policyMerge?.commit &&
+      !FINISHED.includes(run.phase),
   )
 
 /**

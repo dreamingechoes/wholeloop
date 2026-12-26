@@ -537,7 +537,7 @@ of yours on the same files always goes first.
 the repository or by you, the review stops counting until you grant the policy again, and `wl policy show` says so.
 Raising them needs nothing.
 
-**What stays with you.** Merging into the default branch, a PRD, a release, a step of a rollout, a message, the checks that
+**What stays with you.** Merging into the default branch, unless you [grant that too](#merge-with-nobody-there), a PRD, a release, a step of a rollout, a message, the checks that
 only a person can do, and the decision after a release. Maintenance still ends at a draft. The repository can also ask for
 a person with its approval rules or forbid paths, and that narrows any grant.
 
@@ -545,6 +545,74 @@ a person with its approval rules or forbid paths, and that narrows any grant.
 person read the change. `wl policy override <slug> ready --note "<why>"` replaces the decision with yours.
 
 Without `--review`, or with `--review person`, these points wait for your review.
+
+### Merge with nobody there
+
+A policy can also merge what it left ready. No preset includes it and `wl setup` does not offer it: you name the end and
+the point, and you read what it needs before you give it.
+
+```sh
+wl policy grant --until merged --points spec,result,ready,merge --review angles --kinds fix --merges 3
+```
+
+```text
+wl merges into main with nobody there, up to 3 changes a day.
+  It needs   the 2 checks that the repository requires, passed on the exact commit
+             a review from 4 angles, 8 or more in each
+             a branch that has the last main
+  It never   goes around a protected branch, or merges without a check
+  It uses    squash
+  After it   it waits for the pipeline of main. If that fails, it stops and prepares the way back
+  To end it  wl policy revoke, or wl factory stop
+Grant it? [y/N]
+```
+
+`--preview` shows the same and grants nothing. A client that asks for you has to show it first, and only your answer after
+that gives the policy.
+
+At each pass, the factory looks at the pull requests that it left ready, the oldest first, and merges at most one:
+
+| What it asks | When it is not there |
+| --- | --- |
+| The checks that count ended and passed on the reviewed commit | It waits. A check that failed gets [a follow-up](#get-a-draft-to-green) |
+| At least one check passed | It is yours. A policy never merges without one |
+| The branch has the last commits of the default branch | It brings them in and checks again, and reviews again when that changed the files of the change |
+| The review reached its minimum on those files, and nothing is open | It is yours |
+| The code host lets it merge: approvals, code owners, rules, no conflict | It is yours, and `wl` says which rule |
+| The day has a merge left | It goes on the next day, in UTC |
+
+The rules of the repository always win. `wl` never asks for the merge of an administrator, and never changes a
+protection. It names the exact commit, so one that arrives in between is not merged. With a merge queue on GitHub or a
+merge train on GitLab, the change takes its place there, and `wl` follows it.
+
+**After the merge.** Nothing else merges until the pipeline of the default branch ends:
+
+| What the pipeline says | What the factory does |
+| --- | --- |
+| It passes, or the branch has none | Goes on |
+| It has not ended after `merge-wait` minutes, 60 by default | Tells you, and goes on waiting |
+| It fails, and the commit before had passed | Takes nothing new, opens a draft that takes the change back, and tells you |
+| It fails, and the commit before had not passed | Takes nothing new and tells you. It takes nothing back |
+
+It goes on when the branch passes again, or when you say so with `wl factory start`. Merging the draft that goes back is
+yours. With `--revert` in the grant, the policy merges it too, when its checks pass and it leaves exactly the files that
+passed before.
+
+**How it merges.** `merge-method` is `detect`, which uses what the code host has as the usual way, or `squash`, `merge` or
+`rebase`. New work starts from what was merged. Your own checkout is never moved, so run `git pull` when you come back.
+
+**What you can see.** A comment on the pull request, `wl status`, `wl view`, `wl factory report` and `wl policy report` say
+which policy merged it and with what evidence, and that no person read the change. `wl release <slug>` records the merge
+when you want to go on with the release.
+
+**How to stop it.** `wl factory stop` ends the factory, and `wl policy revoke` takes the grant away. Both also stop a merge
+that was not asked for yet. A repository can forbid it for everybody, whatever a policy says:
+
+```sh
+wl config set policy-person merge --shared
+```
+
+This never covers a pull request that `wl` did not build, the proposals of maintenance and of signals, or a deployment.
 
 ### Take work from a tracker
 
@@ -1003,6 +1071,7 @@ sign-in expired, the next one would end in the same way. The factory then takes 
 | A client reached the limit of its account | The same | At the time that the client gives, or after longer and longer pauses |
 | The queue, the code host or the service of a client does not answer | Tries again after 1, 2, 4 minutes and so on, up to an hour | When it answers |
 | Several tasks in a row stop for the same cause | Takes nothing new, and asks you | When you answer one of them, or with `wl factory start` |
+| The pipeline of the default branch fails after [a merge of the policy](#merge-with-nobody-there) | Takes nothing new, merges nothing, and prepares the way back | When that branch passes, or with `wl factory start` |
 | One task fails again and the others do not | Parks that task, and goes on | At once |
 
 `wl status`, `wl factory report` and the log of the service give the cause and since when, and your
@@ -1023,7 +1092,7 @@ Nothing new since 2026-12-01T02:10:00.000Z: npm test fails on main. It goes on w
   work. It uses the first one that can, for all its steps. A task that already started waits for its own.
 
 `wl` never repairs the base by itself, and a build does not start on a base that fails. Correct it yourself, or revert
-what broke it.
+what broke it. Only what a policy merged comes with a draft that takes it back.
 
 ### Get a draft to green
 
@@ -1033,7 +1102,7 @@ pull requests that the factory opened, before they take anything new:
 | What the code host says | What the pass does |
 | --- | --- |
 | Some check is still running | Nothing. The next pass reads it again |
-| All green, and nothing was asked | Nothing. A comment can still come later. With [`--review angles`](#go-to-ready-with-nobody-there) and the ready point, it marks the pull request ready |
+| All green, and nothing was asked | Nothing. A comment can still come later. With [`--review angles`](#go-to-ready-with-nobody-there) and the ready point, it marks the pull request ready. With `--until merged`, it [merges it](#merge-with-nobody-there) |
 | A check failed, or a change was asked for in a line of a file | One follow-up on the same branch, which updates the pull request |
 | A check was cancelled, or failed without any output | Leaves it to you |
 | A check that failed also fails on the base commit | Leaves it to you, because the change did not break it |

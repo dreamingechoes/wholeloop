@@ -54,7 +54,15 @@ export function pullRequestStop(
   person: boolean,
 ): Stop | null {
   const { pr, prObservation: seen, slug } = run
-  if (!pr || pr.head !== run.commit || !seen || run.merge || run.integrated) return null
+  if (
+    !pr ||
+    pr.head !== run.commit ||
+    !seen ||
+    run.merge ||
+    run.integrated ||
+    run.policyMerge?.commit
+  )
+    return null
   if (seen.head !== run.commit)
     return ask(
       `The host reports a different head ${seen.head}.`,
@@ -125,7 +133,7 @@ export function pullRequestStop(
 }
 
 /** A host starts its checks a moment after a push. Until then, none does not mean that there is none. */
-const SETTLES_MS = 60_000
+export const SETTLES_MS = 60_000
 
 /**
  * What a draft that nobody read still waits for on its host, or null when nothing keeps it (#524). A

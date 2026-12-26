@@ -1,6 +1,7 @@
 // A queued plan reads code on a detached worktree. Only an approved plan opens its build branch.
 import { existsSync } from 'node:fs'
 import type { RunContext } from '../build/context.js'
+import { startPoint } from '../build/start-point.js'
 import { openWorktree } from '../build/worktree.js'
 import { asRefusal } from '../cli/errors.js'
 import { checkoutPath, worktreePath } from '../plan/workspace.js'
@@ -15,7 +16,8 @@ export function openPlanWorktree(context: RunContext): string {
   if (run.planningWorktree && existsSync(directory)) return directory
   if (existsSync(directory)) return ask(`Inspect the existing planning worktree for ${run.slug}.`)
   try {
-    openWorktree(root, run.slug, null, run.integrationBase ?? defaultBranch(root), path)
+    const base = startPoint(root, store, run.integrationBase ?? defaultBranch(root))
+    openWorktree(root, run.slug, null, base, path)
   } catch (error) {
     throw asRefusal(error, `inspect the worktree for ${run.slug} before continuing.`)
   }

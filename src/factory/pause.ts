@@ -4,6 +4,7 @@
 
 import { AgentEnvironmentError, agentEnvironment } from '../agent/environment.js'
 import { sameChecks } from '../build/baseline.js'
+import { startPoint } from '../build/start-point.js'
 import { detectChecks } from '../check/detect.js'
 import { CliError } from '../cli/errors.js'
 import type { intakePause } from '../contracts/factory.js'
@@ -19,13 +20,14 @@ import { currentChoices } from '../run/clients.js'
 import { type ProjectProblem, projectStops } from '../run/project-problem.js'
 import { signInOf } from '../service/signin.js'
 import { trySetup } from '../setup/trial.js'
-import { defaultBranch, git, revision, treeOf } from '../shared/git.js'
+import { defaultBranch, fetchBranch, git, revision, treeOf } from '../shared/git.js'
 import { andList } from '../shared/text.js'
 import { readFactory } from '../state/factory.js'
 import { type CheckedBase, readIntake, saveIntake } from '../state/intake.js'
 import type { RunState } from '../state/project.js'
 import { latestBaseline, listRuns } from '../state/runs.js'
 import { readRun } from '../state/store.js'
+import { brokenPause } from './after-merge.js'
 import { takenByFactory } from './escalation.js'
 import { factoryPreference } from './settings.js'
 import { type Factory, factoryClients } from './work.js'
@@ -135,6 +137,8 @@ export function openIntake(factory: Factory) {
 
   const headOf = (grant: Policy) => {
     const name = grant.integration ?? defaultBranch(root)
+    const start = startPoint(root, store, name, false)
+    if (start !== name) return revision(root, start)
     return revision(root, `refs/heads/${name}`) ?? revision(root, `refs/remotes/origin/${name}`)
   }
 
@@ -148,6 +152,8 @@ export function openIntake(factory: Factory) {
   async function base(grant: Policy, now: number): Promise<Found | undefined> {
     if (grant.until === 'planned') return undefined
     const name = grant.integration ?? defaultBranch(root)
+    // What a merge of the policy left on origin is where the next build starts.
+    if (grant.merge) fetchBranch(root, name)
     const commit = headOf(grant)
     if (!commit) return undefined
     const { checks } = detectChecks(root)
@@ -190,14 +196,16 @@ export function openIntake(factory: Factory) {
     }, 500)
     try {
       io.err(`Checking ${name} before anything new starts.`)
-      const trial = await trySetup(root, given, stop.signal, () => {}, name)
+      const trial = await trySetup(root, given, stop.signal, () => {}, name, { commit })
       if (stop.signal.aborted) return undefined
       const failing = [...(trial.setup ? [trial.setup] : []), ...trial.checks].find(
         ({ passed }) => !passed,
       )
       // With everything, only to tell a base that is broken from one that misses a variable.
       const whole =
-        variables && !trial.passed ? await trySetup(root, io, stop.signal, () => {}, name) : trial
+        variables && !trial.passed
+          ? await trySetup(root, io, stop.signal, () => {}, name, { commit })
+          : trial
       if (stop.signal.aborted) return undefined
       const checked: CheckedBase = {
         ...{ commit, tree, how, passed: trial.passed, at: iso(now) },
@@ -245,9 +253,10 @@ export function openIntake(factory: Factory) {
     grant: Policy,
     now: number,
   ): Promise<{ paused: Found } | { paused?: undefined; options: Factory['options'] }> {
-    const runs = listRuns(store, { repo: root }).filter(
-      (run) => takenByFactory(run) && !OVER.includes(run.phase),
-    )
+    const all = listRuns(store, { repo: root })
+    const broke = brokenPause(all)
+    if (broke) return { paused: broke }
+    const runs = all.filter((run) => takenByFactory(run) && !OVER.includes(run.phase))
     const stops = waiting(runs)
     const host = stops.find(({ project }) => !project.client)
     if (host)

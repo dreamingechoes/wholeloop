@@ -437,6 +437,25 @@
                 "comment": {
                   "type": "boolean"
                 },
+                "merge": {
+                  "type": "object",
+                  "properties": {
+                    "limit": {
+                      "type": "number"
+                    },
+                    "conditions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "revert": {
+                      "const": true
+                    }
+                  },
+                  "required": ["limit", "conditions"],
+                  "additionalProperties": false
+                },
                 "queue": {
                   "type": "string"
                 },
@@ -2082,6 +2101,124 @@
               "required": ["id", "point", "heard", "evidence", "at"],
               "additionalProperties": false
             }
+          },
+          "laterDecisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "point": {
+                  "enum": ["merge", "release", "expose", "learn"]
+                },
+                "heard": {
+                  "const": "policy"
+                },
+                "evidence": {
+                  "type": "string"
+                },
+                "angles": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "at": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "point", "heard", "evidence", "at"],
+              "additionalProperties": false
+            }
+          },
+          "policyMerge": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "number": {
+                "type": "number"
+              },
+              "branch": {
+                "type": "string"
+              },
+              "head": {
+                "type": "string"
+              },
+              "base": {
+                "type": "string"
+              },
+              "method": {
+                "enum": ["squash", "merge", "rebase"]
+              },
+              "at": {
+                "type": "string"
+              },
+              "queued": {
+                "const": true
+              },
+              "refused": {
+                "type": "string"
+              },
+              "commit": {
+                "type": "string"
+              },
+              "mergedAt": {
+                "type": "string"
+              },
+              "pipeline": {
+                "enum": ["passed", "failed", "absent"]
+              },
+              "checks": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "broke": {
+                "const": true
+              },
+              "checkedAt": {
+                "type": "string"
+              },
+              "revert": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string"
+                  },
+                  "number": {
+                    "type": "number"
+                  },
+                  "head": {
+                    "type": "string"
+                  },
+                  "commit": {
+                    "type": "string"
+                  }
+                },
+                "required": ["url", "number", "head"],
+                "additionalProperties": false
+              },
+              "notReverted": {
+                "type": "string"
+              },
+              "over": {
+                "enum": ["pipeline", "person"]
+              }
+            },
+            "required": ["url", "number", "branch", "head", "base", "method", "at"],
+            "additionalProperties": false
           },
           "review": {
             "type": "object",

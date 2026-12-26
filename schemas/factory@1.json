@@ -393,6 +393,44 @@
               "additionalProperties": false
             }
           },
+          "later": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "point": {
+                  "enum": ["merge", "release", "expose", "learn"]
+                },
+                "heard": {
+                  "const": "policy"
+                },
+                "evidence": {
+                  "type": "string"
+                },
+                "angles": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "at": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "point", "heard", "evidence", "at"],
+              "additionalProperties": false
+            }
+          },
           "stop": {
             "type": "object",
             "properties": {
