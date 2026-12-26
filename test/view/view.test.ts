@@ -345,6 +345,21 @@ describe('the cost', () => {
     expect(Object.keys(kept(here.store).costs)).toHaveLength(1)
   })
 
+  it('is read again when it was kept with an earlier way to count', async () => {
+    const here = place()
+    record(here, { events: proposed })
+    await here.view()
+    const earlier = kept(here.store)
+    const [id = ''] = Object.keys(earlier.costs)
+    earlier.costs[id].cost = { state: 'known', tokens: 4_505_319, seconds: 1, steps: [] }
+    writeFileSync(
+      join(here.store, 'view', 'costs.json'),
+      JSON.stringify({ ...earlier, version: '1' }),
+    )
+    expect((await here.view()).work[0]?.cost.tokens).toBeUndefined()
+    expect(kept(here.store).version).not.toBe('1')
+  })
+
   it('says that it is not ready when a look has no time left for it', async () => {
     const { readView } = await import('../../src/view/read.js')
     const here = place()

@@ -89,8 +89,13 @@ export function moment(at: string, readAt: string): string {
   return `${date.getDate()} ${MONTHS[date.getMonth()]}${year}${year ? '' : ` ${clock(at)}`}`
 }
 
-export const tokensText = (tokens: number) =>
-  tokens < 1000 ? `${tokens}` : `${(tokens / 1000).toFixed(tokens < 100_000 ? 1 : 0)}k`
+export function tokensText(tokens: number): string {
+  if (tokens < 1000) return `${tokens}`
+  const thousands = (tokens / 1000).toFixed(tokens < 100_000 ? 1 : 0)
+  return thousands === '1000' || tokens >= 1_000_000
+    ? `${(tokens / 1_000_000).toFixed(1)}M`
+    : `${thousands}k`
+}
 
 export function duration(seconds: number): string {
   if (seconds < 60) return `${Math.round(seconds)} s`

@@ -11,7 +11,7 @@ const keptCosts = object({ version: string, costs: record(keptCost) })
 export type KeptCost = Value<typeof keptCost>
 
 /** Changes when a cost is counted in another way, so nothing counted before is shown as new. */
-const VERSION = '1'
+const VERSION = '2'
 const FILE = 'costs.json'
 
 export function readKeptCosts(store: string): Record<string, KeptCost> {

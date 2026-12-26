@@ -119,6 +119,8 @@ describe('its words', () => {
     [999, '999'],
     [4100, '4.1k'],
     [212_000, '212k'],
+    [999_700, '1.0M'],
+    [4_505_319, '4.5M'],
   ])('says %i tokens as "%s"', (tokens, text) => {
     expect(tokensText(tokens)).toBe(text)
   })
