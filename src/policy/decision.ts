@@ -6,7 +6,13 @@ import { criteriaStop, personCriteria } from '../confirm/standing.js'
 import { goalGrantProblem } from '../goal/grant.js'
 import { unaccepted } from '../plan/proposal.js'
 import type { Spec } from '../plan/spec.js'
-import { trackerCriteria, UNASKED_NEXT, unaskedChecks } from '../plan/tracker-criteria.js'
+import {
+  changedMeasures,
+  MEASURES_NEXT,
+  trackerCriteria,
+  UNASKED_NEXT,
+  unaskedChecks,
+} from '../plan/tracker-criteria.js'
 import { decidedAlone, unansweredQuestions } from '../plan/tracker-questions.js'
 import { scoresText } from '../review/gate.js'
 import { defaultBranch, git } from '../shared/git.js'
@@ -151,6 +157,13 @@ export function specEvidence(
   if ((!written.length && !run.criteria && run.tracker) || changed.length)
     ask(
       `The spec does not preserve the tracker item’s written acceptance criteria${changed.length ? `: ${changed.map((line) => `“${line}”`).join(', ')}` : ''}.`,
+    )
+  const measures = changedMeasures(item, spec)
+  if (measures.length)
+    throw new CliError(
+      `The spec does not keep how the tracker item says that it will be measured: ${measures.map((line) => `“${line}”`).join(', ')}.`,
+      EXIT.refused,
+      MEASURES_NEXT,
     )
   const chosen = policy.questions ? [] : decidedAlone(spec)
   if (chosen.length)

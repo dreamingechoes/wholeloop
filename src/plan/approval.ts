@@ -33,19 +33,24 @@ export interface Approval {
 // The request pins the entire file: front matter can change the linked issue or work type.
 export const approvalHash = (text: string) => createHash('sha256').update(text).digest('hex')
 
+/** Whether this is the text that the last check read. */
+export function isRequested(events: readonly RunEvent[], text: string, changed: boolean): boolean {
+  const recent = [...events].reverse()
+  const request = recent.findIndex((event) => event.type === 'plan.checked' && event.approvalHash)
+  if (request < 0) return true // Older runs and terminal workflows may have no recorded request.
+  const event = recent[request]
+  if (event?.type !== 'plan.checked') return true
+  const previous = recent.findIndex(({ type }) => type === 'plan.approved')
+  return previous < 0 || request < previous ? event.approvalHash === approvalHash(text) : !changed
+}
+
 export function requireRequestedPlan(
   events: readonly RunEvent[],
   slug: string,
   text: string,
   changed: boolean,
 ): void {
-  const recent = [...events].reverse()
-  const request = recent.findIndex((event) => event.type === 'plan.checked' && event.approvalHash)
-  if (request < 0) return // Older runs and terminal workflows may have no recorded request.
-  const event = recent[request]
-  if (event?.type !== 'plan.checked') return
-  const previous = recent.findIndex(({ type }) => type === 'plan.approved')
-  if (previous < 0 || request < previous ? event.approvalHash !== approvalHash(text) : changed)
+  if (!isRequested(events, text, changed))
     throw new CliError(
       'The plan has changed since it was shown for approval.',
       EXIT.refused,

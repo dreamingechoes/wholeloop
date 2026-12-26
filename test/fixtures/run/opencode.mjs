@@ -728,8 +728,18 @@ if (mode === 'refusal') {
     (run.tracker || run.goalOf) &&
     (!asks(run.tracker?.body) || hasty) &&
     (prompt.includes('--by policy') || mode === 'force-policy')
-  )
+  ) {
+    // A model can correct a line that it had already checked.
+    if (env.WHOLELOOP_TEST_LATE_EDIT)
+      writeFileSync(
+        spec,
+        readFileSync(spec, 'utf8').replace(
+          '## Goal\n',
+          `## Goal\n${env.WHOLELOOP_TEST_LATE_EDIT}\n`,
+        ),
+      )
     await wl('plan', 'approve', slug, '--by', 'policy')
+  }
 } else if (step === 'plan' && resumed && asks(run.tracker?.body)) {
   // An answer to a question becomes part of the spec, so the client needs to edit it.
   const spec = join('.wholeloop', 'work', slug, 'spec.md')

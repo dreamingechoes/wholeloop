@@ -38,6 +38,8 @@ import { bodyHash, parseSpec, type Spec, STILL_OPEN } from './spec.js'
 import type { PlanContext } from './standing.js'
 import {
   changedCriteriaLines,
+  changedMeasures,
+  changedMeasuresLines,
   trackerCriteria,
   unaskedCheckLines,
   unaskedChecks,
@@ -249,6 +251,10 @@ export function planCheck(args: string[], io: Io): number {
     run.kind === 'change' && run.tracker && written && text !== null
       ? trackerCriteria(run.tracker, parseSpec(text)).changed
       : []
+  const measures =
+    run.kind === 'change' && run.tracker && written && text !== null
+      ? changedMeasures(run.tracker, parseSpec(text))
+      : []
   const questions =
     run.kind === 'change' && run.tracker && !run.specHash
       ? unansweredQuestions(run.tracker, readRun(store, run.id))
@@ -264,6 +270,7 @@ export function planCheck(args: string[], io: Io): number {
   const itemFields = {
     ...(unasked.length ? { personChecks: unasked } : {}),
     ...(changed.length ? { changedCriteria: changed } : {}),
+    ...(measures.length ? { changedMeasures: measures } : {}),
     ...(questions.length ? { openQuestions: questions } : {}),
   }
   // The review of a text comes between its check and its approval (#527).
@@ -280,6 +287,7 @@ export function planCheck(args: string[], io: Io): number {
     : held && [`Next: ${held[0]}`, ...held.slice(1).map((line) => `      ${line}`)].join('\n')
   const itemLines = [
     ...changedCriteriaLines(changed),
+    ...changedMeasuresLines(measures),
     ...openQuestionLines(questions),
     ...unaskedCheckLines(unasked),
     ...(proposed.length
