@@ -32,6 +32,7 @@ import {
   MAX_ANGLES,
   MAX_MINIMUM,
 } from '../review/angles.js'
+import { fileAt } from '../shared/commit-files.js'
 import { git, mainRoot } from '../shared/git.js'
 import { VARIABLE } from '../shared/variables.js'
 import { webUrl } from '../shared/web-url.js'
@@ -1373,7 +1374,7 @@ export const reviewKeys = (config: Config | null): Config =>
 /** The shared settings as a commit has them. One that cannot be read there chose nothing. */
 export function sharedConfigAt(root: string, commit: string): Config | null {
   try {
-    const parsed: unknown = JSON.parse(git(root, ['show', `${commit}:${CONFIG_PATH}`]))
+    const parsed: unknown = JSON.parse(fileAt(root, commit, CONFIG_PATH) ?? 'null')
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
       ? (parsed as Config)
       : null

@@ -69,6 +69,10 @@ export function chooseGuide(
   return { name: STANDARD, from: null, ...(unknown ? { unknown } : {}) }
 }
 
+/** The shared settings of the base. What nobody committed yet still counts for who wrote it. */
+const configFor = (root: string, base: string) =>
+  sharedConfigAt(root, base) ?? (unsharedConfig(root) ? readSharedConfig(root) : null)
+
 /** The rules in force, in the order in which they are tried. With a base, the shared ones it had. */
 export function guideRules(root: string | null, store: string, base?: string): FromRule[] {
   const of = (config: Config | null, from: string) =>
@@ -76,11 +80,7 @@ export function guideRules(root: string | null, store: string, base?: string): F
   return [
     ...(root
       ? [
-          // Settings that nobody committed yet are in no base, and still count for who wrote them.
-          ...of(
-            base && !unsharedConfig(root) ? sharedConfigAt(root, base) : readSharedConfig(root),
-            REPOSITORY,
-          ),
+          ...of(base ? configFor(root, base) : readSharedConfig(root), REPOSITORY),
           ...of(readProjectConfig(root), REPOSITORY),
         ]
       : []),

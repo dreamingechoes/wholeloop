@@ -146,9 +146,15 @@ import(require('node:url').pathToFileURL(process.argv[1]).href).catch((error) =>
     )
     writeExecutable(
       join(bin, 'gh-slow'),
-      `#!/usr/bin/env node\n${readFileSync(join(repo, 'measure/smoke/gh.mjs'), 'utf8')}`,
+      `#!/bin/sh\nexec "${process.execPath}" "${join(repo, 'measure/smoke/gh-command.mjs')}" "$@"\n`,
     )
-    writeExecutable(join(bin, 'gh'), readFileSync(join(repo, 'measure/smoke/gh-fast.sh'), 'utf8'))
+    writeExecutable(
+      join(bin, 'gh'),
+      readFileSync(join(repo, 'measure/smoke/gh-fast.sh'), 'utf8').replace(
+        '__PORT__',
+        process.env.WHOLELOOP_TEST_HOST_PORT ?? '__PORT__',
+      ),
+    )
 
     git('init', '--quiet', '--template=', '--initial-branch=main')
     configureClient(client, project, work, env, model, models)
