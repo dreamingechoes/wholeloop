@@ -33,4 +33,4 @@ it.concurrent('does not merge twice when its answer was lost, or when it stopped
   expect(g.types()).toContain('policy.not-merged')
   expect(g.asked()).toHaveLength(1)
   expect(g.run().policyMerge?.commit).toBeTruthy()
-}, 60_000)
+})

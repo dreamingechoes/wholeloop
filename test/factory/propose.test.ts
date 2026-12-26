@@ -107,7 +107,7 @@ it.concurrent('asks the person, corrects what they say and builds what they acce
     `${said}\n- Repeated spaces collapse, and tabs too (from an answer of the person)`,
   )
   expect(f.pullRequests()[0]?.body).toContain(`## Acceptance criteria\n${said}`)
-}, 30_000)
+})
 
 it.concurrent('builds nothing after a no, and does not propose again once it is dropped', async () => {
   const f = await board()
@@ -138,7 +138,7 @@ it.concurrent('builds nothing after a no, and does not propose again once it is 
       },
     ],
   })
-}, 30_000)
+})
 
 it.concurrent('lets a granted policy accept them after a review that reaches its minimum', async () => {
   const f = await board({ minimum: true, grant: ['--criteria', 'proposed'] })
@@ -152,7 +152,7 @@ it.concurrent('lets a granted policy accept them after a review that reaches its
   )
   expect(f.spec()).toContain('A policy accepted them after their review, and no person did')
   expect(await f.scripted('status', slug)).toContain('and no person did.')
-}, 30_000)
+})
 
 it.concurrent.each([
   ['nobody granted it', { minimum: true }, { proposal: 'open' }],
@@ -177,22 +177,18 @@ it.concurrent.each([
     { minimum: true, granted: true, angles: { criteria: { silent: 9 } } },
     { reason: 'client', message: expect.stringContaining('No answer from criteria') },
   ],
-] as const)(
-  'stops the run when %s',
-  async (_name, given, stop) => {
-    const { granted = false, ...options } = { granted: false, ...given }
-    const f = await board({
-      ...(options as object),
-      grant: granted ? ['--criteria', 'proposed'] : [],
-    })
-    const { code, text } = await f.watch([f.stop], every)
-    expect(code, text).toBe(0)
-    const taken = f.runFor('31')
-    expect(taken.headless?.stop).toMatchObject({ reason: 'person', ...stop, step: 'plan' })
-    expect(taken.specHash).toBeNull()
-  },
-  30_000,
-)
+] as const)('stops the run when %s', async (_name, given, stop) => {
+  const { granted = false, ...options } = { granted: false, ...given }
+  const f = await board({
+    ...(options as object),
+    grant: granted ? ['--criteria', 'proposed'] : [],
+  })
+  const { code, text } = await f.watch([f.stop], every)
+  expect(code, text).toBe(0)
+  const taken = f.runFor('31')
+  expect(taken.headless?.stop).toMatchObject({ reason: 'person', ...stop, step: 'plan' })
+  expect(taken.specHash).toBeNull()
+})
 
 it.concurrent('leaves a task alone that has criteria, and one that nobody lets wl complete', async () => {
   const f = await board({ incomplete: 'ask' }, [SHORT, QUEUE[1]])
@@ -207,7 +203,7 @@ it.concurrent('leaves a task alone that has criteria, and one that nobody lets w
     expect(prompt).toContain('Keep its acceptance criteria verbatim and use the recorded type')
   expect(written.join('\n')).not.toContain('propose them')
   expect(readRunFile(f.store, whole.id, 'spec.md')).not.toContain('criteria:')
-}, 30_000)
+})
 
 it.concurrent('refuses the grant without a minimum, and says what to set', async () => {
   const f = watchFixture()

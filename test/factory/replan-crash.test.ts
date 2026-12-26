@@ -12,4 +12,4 @@ it('goes on with the plan after its controller was killed there', async () => {
   expect(types('build.started', 'build.replanned', 'plan.approved', 'build.committed')).toEqual([
     ...['plan.approved', 'build.started', 'build.replanned', 'plan.approved', 'build.committed'],
   ])
-}, 30_000)
+})

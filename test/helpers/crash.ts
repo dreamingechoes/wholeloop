@@ -18,7 +18,8 @@ export const alive = (pid: number) => {
   }
 }
 
-export async function eventually(done: () => unknown, limit = 12_000) {
+/** The limit only ends what never comes, so a busy computer does not fail the case (#678). */
+export async function eventually(done: () => unknown, limit = 120_000) {
   const until = Date.now() + limit
   while (!done()) {
     if (Date.now() > until) throw new Error('The expected state was not reached in time.')

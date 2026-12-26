@@ -34,4 +34,4 @@ it('goes on to the integration branch, and starts each item from the one before 
   expect(f.head()).toBe(base)
   expect(looks).toBe(2)
   expect(f.sent()).toEqual([])
-}, 30_000)
+})

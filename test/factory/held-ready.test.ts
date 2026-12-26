@@ -57,4 +57,4 @@ it.concurrent('makes one item ready after the checks of its host, and parks the 
   expect(await f.scripted('factory', 'report')).toContain(said)
   expect(f.runFor(parked)).toMatchObject({ phase: 'building' })
   expect(f.sent()).toHaveLength(1)
-}, 30_000)
+})

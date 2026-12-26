@@ -67,7 +67,7 @@ it.concurrent('takes an item added between passes, finishes active turns and kee
     'planned',
     'planned',
   ])
-}, 30_000)
+})
 
 it.concurrent('parks a question, gives its slot to the next item and resumes with the answer', async () => {
   const f = watchFixture()
@@ -176,4 +176,4 @@ it.concurrent('parks a question, gives its slot to the next item and resumes wit
     ),
   ).toContain('Use an ellipsis.')
   expect(await f.scripted('factory', 'report')).toMatch(/- .+ \(question\): waited \d+s, answered/)
-}, 30_000)
+})

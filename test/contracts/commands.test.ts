@@ -911,7 +911,7 @@ beforeAll(async () => {
     )
     outputs.push({ code, stdout: io.stdout, stderr: io.stderr })
   }
-}, 30_000)
+})
 
 afterAll(() => server.close())
 

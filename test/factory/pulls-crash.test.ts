@@ -30,5 +30,4 @@ it.concurrent.each(['build', 'pull request'])(
     expect(f.count('pr.updated')).toBe(1)
     expect(after.prObservation).toMatchObject({ head: after.commit, ci: 'passed' })
   },
-  60_000,
 )

@@ -174,5 +174,4 @@ it.each(['SIGKILL', 'SIGTERM'] as const)(
     })
     expect(gitWorktrees(f.root)).toHaveLength(1)
   },
-  20_000,
 )

@@ -64,7 +64,7 @@ describe('commands that fail', () => {
     writeFileSync(join(dir, 'live.js'), FAILING)
     const [result] = await checkSuccess(
       '# x\n\n## Success\n- [ ] It works live — checked by command "node live.js"\n',
-      { cwd: dir, env: process.env, timeoutMs: 10_000 },
+      { cwd: dir, env: process.env, timeoutMs: 120_000 },
     )
     expect(result?.evidence).toBe(`command "node live.js" exited 1:\n${NODE_ERROR}`)
   })

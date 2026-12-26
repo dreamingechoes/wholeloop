@@ -91,7 +91,7 @@ it.concurrent('takes the queue in the order that it gave before, and tells each 
   expect(await f.scripted('status')).toContain(
     '1 queued item stays for now. See why with wl factory next.',
   )
-}, 30_000)
+})
 
 const started = (f: ReturnType<typeof watchFixture>, id: string) =>
   JSON.parse(readFileSync(join(f.store, 'runs', id, 'events.jsonl'), 'utf8').split('\n')[0] ?? '{}')
@@ -108,7 +108,7 @@ it.concurrent('takes each item once in a single pass, and keeps what stays in it
   expect(factory.left).toEqual([
     { id: '44', title: 'Collapse spaces 44', reason: 'waits for 99 (not in the queue)' },
   ])
-}, 30_000)
+})
 
 it('asks for a queue when none is bound', async () => {
   const f = watchFixture()

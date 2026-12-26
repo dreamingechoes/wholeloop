@@ -49,7 +49,7 @@ it('goes through the steps up to what was granted, each one after its time and i
   const shown = await f.invoke(['rollout', SLUG])
   expect(shown.out).toContain('Checkout will reach 50% of readers.')
   expect(shown.out).toContain(`--sent support --note`)
-}, 60_000)
+})
 
 it('does not count a command that ended well and changed nothing', async () => {
   const f = await project()
@@ -71,7 +71,7 @@ it('does not count a command that ended well and changed nothing', async () => {
   await f.start()
   await f.pass()
   expect(f.asked()).toHaveLength(2)
-}, 60_000)
+})
 
 it('needs a new grant for another command, and moves no other flag', async () => {
   const f = await project()
@@ -88,7 +88,7 @@ it('needs a new grant for another command, and moves no other flag', async () =>
   ])
   await other.pass()
   expect(other.asked()).toEqual([])
-}, 60_000)
+})
 
 it('reads the flag first after an interruption, and takes a step only once', async () => {
   for (const applied of [true, false]) {
@@ -114,7 +114,7 @@ it('reads the flag first after an interruption, and takes a step only once', asy
       steps: [{ id: applied ? 'rollout-cut' : expect.any(String), policy: policy.id }],
     })
   }
-}, 60_000)
+})
 
 it('leaves the decision with a person when the repository says so', async () => {
   const f = await project()
@@ -123,4 +123,4 @@ it('leaves the decision with a person when the repository says so', async () => 
   expect(f.asked()).toEqual([])
   expect(JSON.stringify(report)).toContain('leave each step of a rollout with a person')
   expect(readFileSync(join(f.repo, '.wholeloop', 'config.json'), 'utf8')).toContain('expose')
-}, 60_000)
+})

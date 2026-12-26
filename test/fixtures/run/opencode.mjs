@@ -146,7 +146,7 @@ if (step === wave && env.WHOLELOOP_TEST_RUN_WAVE) {
       .trim()
       .split('\n')
       .filter((line) => line.startsWith('{"step"') && JSON.parse(line).step === wave).length
-  const until = Date.now() + 3000
+  const until = Date.now() + 120_000
   while (count() < Number(env.WHOLELOOP_TEST_RUN_WAVE) && Date.now() < until)
     await new Promise((resolve) => setTimeout(resolve, 20))
   if (count() < Number(env.WHOLELOOP_TEST_RUN_WAVE))

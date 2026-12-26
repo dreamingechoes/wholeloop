@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { configureFactory } from '../../measure/smoke/factory.js'
 import { readFactory } from '../../src/state/factory.js'
+import { eventually } from '../helpers/crash.js'
 import { watchFixture } from './watch-fixture.js'
 
 it('refuses a second watch, reports a stale one and lets a new one replace it', async () => {
@@ -19,13 +20,11 @@ it('refuses a second watch, reports a stale one and lets a new one replace it', 
       { cwd: f.project, env: f.env, stdio: 'ignore' },
     )
     children.push(child)
-    const until = Date.now() + 8000
     const ready = () => {
       const state = readFactory(f.store, f.project)
       return state?.phase === 'running' && state.watch?.pid === child.pid && state.watch?.nextPass
     }
-    while (!ready() && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(ready()).toBeTruthy()
+    await eventually(ready)
     return child
   }
   try {
@@ -59,4 +58,4 @@ it('refuses a second watch, reports a stale one and lets a new one replace it', 
   } finally {
     for (const child of children) child.kill('SIGKILL')
   }
-}, 20_000)
+})

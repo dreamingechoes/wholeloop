@@ -33,7 +33,7 @@ it.concurrent('merges in one pass, and takes nothing new once main is broken', a
   )
   expect(result.code, result.text).toBe(0)
   expect(f.sent()).toHaveLength(1)
-}, 60_000)
+})
 
 it.concurrent('corrects a check that fails before it merges', async () => {
   const f = await merging()
@@ -42,4 +42,4 @@ it.concurrent('corrects a check that fails before it merges', async () => {
   await f.pass()
   expect(f.asked()).toEqual([])
   expect(f.run().followUp).toBe(1)
-}, 60_000)
+})

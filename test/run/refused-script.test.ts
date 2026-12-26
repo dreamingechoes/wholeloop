@@ -30,7 +30,7 @@ it('reaches the end of the task in the same turns, and the report counts them', 
   expect(await f.scripted('factory', 'report')).toContain(
     '2 refused looks at the repository and 2 refused scripts, first ls.',
   )
-}, 20_000)
+})
 
 it('gives each step that ends there one more turn, with the same permissions', async () => {
   const { f, turns } = await alone({ ...refused(SCRIPT), WHOLELOOP_TEST_RUN_MODE: 'idle-once' })
@@ -48,7 +48,7 @@ it('gives each step that ends there one more turn, with the same permissions', a
     expect(turn?.prompt).toContain('Go on without it, and do not look for another way to run it.')
   expect(planAgain?.prompt).toContain(`The spec is at .wholeloop/work/${slug}/spec.md`)
   expect(buildAgain?.prompt).toContain(`run wl check --for ${slug}, which runs every check`)
-}, 20_000)
+})
 
 it('stops for the person when the next turn ends there too', async () => {
   const { turns, f } = await alone({ ...refused(SCRIPT), WHOLELOOP_TEST_RUN_MODE: 'idle' })
@@ -57,7 +57,7 @@ it('stops for the person when the next turn ends there too', async () => {
     { step: 'plan', corrected: true, looks: { count: 1, scripts: 1 } },
   ])
   expect(f.runFor('31').headless?.stop).toMatchObject({ reason: 'person', step: 'plan' })
-}, 20_000)
+})
 
 it('stops at the script when the person did not say that nobody is there', async () => {
   const f = await approved()

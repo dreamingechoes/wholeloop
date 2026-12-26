@@ -116,7 +116,7 @@ it('sends each kind that was chosen once for each cause, with its next step', as
   await f.scripted('config', 'set', 'notify-about', 'none')
   await tell(all('2026-12-01T18:00:00.000Z'))
   expect(f.sent()).toHaveLength(7)
-}, 30_000)
+})
 
 it('joins in one message what waited for the morning, across midnight and a restart', async () => {
   const f = watchFixture()
@@ -159,7 +159,7 @@ it('joins in one message what waited for the morning, across midnight and a rest
   expect(again.due).toEqual([])
   await morning.tell({ paused: pause('late'), policy: ended }, local(2, 9))
   expect(f.sent()).toHaveLength(1)
-}, 30_000)
+})
 
 it('tries a message three times, once for each pass, and never stops the work for it', async () => {
   const f = watchFixture()
@@ -184,7 +184,7 @@ it('tries a message three times, once for each pass, and never stops the work fo
     }),
   )
   expect(notes).toEqual([expect.stringMatching(/^The person was not told: /)])
-}, 30_000)
+})
 
 it('sums up each day or each week, and says nothing about one without work', async () => {
   const f = watchFixture()
@@ -219,7 +219,7 @@ it('sums up each day or each week, and says nothing about one without work', asy
   const monday = 14 - ((today.getDay() + 6) % 7)
   for (const later of [monday, monday + 1, monday + 6]) await tell({}, day(later))
   expect(f.sent()).toHaveLength(2)
-}, 30_000)
+})
 
 it('says from the watch that the policy ends, that it ended and that nothing is left', async () => {
   const f = watchFixture()
@@ -245,4 +245,4 @@ it('says from the watch that the policy ends, that it ended and that nothing is 
   expect(shown[1]).toMatch(/The policy ends at \S+\..* Next: wl policy extend --expires 7/)
   expect(shown.at(-1)).toContain('The policy ended at ')
   expect(f.sent().map((sent) => sent.WHOLELOOP_NOTIFY_KIND)).toEqual(['empty', 'policy', 'policy'])
-}, 30_000)
+})

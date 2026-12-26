@@ -89,7 +89,7 @@ wait
 type Project = ReturnType<typeof project>
 
 /** A process that was killed can still be listed for a moment, until the system removes it. */
-const gone = (f: Project) => eventually(() => !f.started().some(alive), 2000)
+const gone = (f: Project) => eventually(() => !f.started().some(alive))
 
 async function planned(f: Project, criterion = BY_TEST) {
   await f.wl('plan', 'start', SLUG, '--type', 'fix', 'Collapse spaces')

@@ -29,7 +29,7 @@ it.concurrent('waits in wl run for the checks of the host', async () => {
   expect(report.endpoint).toBe('ready')
   expect(waits).toEqual([15_000, 15_000])
   expect(io.stderr.join('\n')).toContain('The draft waits for a check of its host: test-linux.')
-}, 30_000)
+})
 
 it.concurrent('leaves a draft until the person said that what only they can see is met', async () => {
   const seen = 'The titles read well — checked by the person'
@@ -59,4 +59,4 @@ it.concurrent('leaves a draft until the person said that what only they can see 
   const run = f.runFor(id)
   expect(run.ready, JSON.stringify(run.headless?.stop)).toBeTruthy()
   expect(run.policyDecisions?.at(-1)).toMatchObject({ point: 'ready', angles: [10, 10] })
-}, 30_000)
+})

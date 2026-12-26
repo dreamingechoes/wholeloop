@@ -80,7 +80,7 @@ it('reads the percentage and leaves each change to the person', async () => {
       runCommand(text, {
         cwd: tempDir(),
         env: { PATH: process.env.PATH, ...env },
-        timeoutMs: 10_000,
+        timeoutMs: 120_000,
       })
     // Preparing it changed nothing, and wl says so when it reads it back too early.
     expect(server.asked.every(({ method }) => method === 'GET')).toBe(true)

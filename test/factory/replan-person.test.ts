@@ -9,7 +9,7 @@ it('asks the person the second time', async () => {
   expect(stop?.message).toContain('The spec already changed once during this build.')
   expect(f.sent()[0]?.WHOLELOOP_NOTIFY_TEXT).toContain(WHY)
   expect(run.specHash).toBeTruthy()
-}, 30_000)
+})
 
 it('asks the person without a grant that settles questions', async () => {
   const { f, types, stop } = await sentBack([SPEC], [YES], { settles: false })
@@ -17,4 +17,4 @@ it('asks the person without a grant that settles questions', async () => {
   expect(stop?.message).toContain(`- titles.js:1 ${FOUND.note} Why: ${WHY}`)
   expect(stop?.next).toContain('wl plan approve')
   expect(f.sent()[0]?.WHOLELOOP_NOTIFY_TEXT).toContain(FOUND.note)
-}, 30_000)
+})

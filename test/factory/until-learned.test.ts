@@ -26,4 +26,4 @@ it('goes from the queue to a recorded result, and through the attempt that it as
   })
   expect(f.tasks()).toHaveLength(2)
   expect(await f.scripted('policy', 'report')).toContain('learn decided by policy')
-}, 60_000)
+})

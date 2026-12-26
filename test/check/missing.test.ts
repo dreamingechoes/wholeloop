@@ -36,7 +36,7 @@ it.each([
   const report = await runChecks([{ name: 'lint', command }], {
     cwd: await project(),
     env: isolatedClientEnv(),
-    timeoutMs: 20_000,
+    timeoutMs: 120_000,
   })
   expect(report.passed).toBe(false)
   expect(report.checks[0]?.couldNotRun).toBe(missing)

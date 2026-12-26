@@ -40,7 +40,7 @@ it.concurrent('starts nothing from a routine that the policy does not name', asy
   const { report } = await f.factory()
   expect(report.items.map(({ id }: { id: string }) => id)).toEqual(['31'])
   expect(f.taken()).toEqual([])
-}, 20_000)
+})
 
 it.concurrent('keeps the weekly number in parallel and after a restart, behind the queue', async () => {
   const f = await routine([1, 2, 3].map((number) => proposed(`titles-${number}`)))
@@ -63,7 +63,7 @@ it.concurrent('keeps the weekly number in parallel and after a restart, behind t
   expect(await f.scripted('policy', 'show')).toContain(
     'Maintenance dependencies: 2 of 2 started in seven days, 2 of 2 unfinished or in a draft.',
   )
-}, 20_000)
+})
 
 it.concurrent('waits for a free place, also when the week is over', async () => {
   const f = await routine()
@@ -89,7 +89,7 @@ it.concurrent('waits for a free place, also when the week is over', async () => 
   expect(result.code, result.text).toBe(0)
   // The first draft still waits after seven days. The next one starts once it is dropped.
   expect(days).toEqual([...Array(9).fill(1), 2])
-}, 20_000)
+})
 
 it.concurrent('reads a routine once a day, however often it passes', async () => {
   const f = await routine([])
@@ -110,7 +110,7 @@ it.concurrent('reads a routine once a day, however often it passes', async () =>
   )
   expect(result.code, result.text).toBe(0)
   expect(seen).toEqual([1, 1, 1, 2])
-}, 20_000)
+})
 
 it.concurrent('stops a routine whose command changed, and goes on with the queue', async () => {
   const f = await routine()
@@ -126,7 +126,7 @@ it.concurrent('stops a routine whose command changed, and goes on with the queue
   await f.scripted('policy', 'revoke')
   expect((await f.factory()).code).toBe(3)
   expect(f.taken()).toEqual([])
-}, 20_000)
+})
 
 it.concurrent('says why a proposal or a routine stays outside', async () => {
   const f = await routine([
@@ -144,7 +144,7 @@ it.concurrent('says why a proposal or a routine stays outside', async () => {
   expect(told).toContain('b was not started. The policy does not cover perf work.')
   expect(told).toContain('c was not started. It needs written acceptance criteria.')
   expect(f.taken()).toEqual([])
-}, 20_000)
+})
 
 // Any other reach goes through the same limit, which test/policy/own-work.test.ts covers.
 it.concurrent('ends at the draft when the policy goes on to the integration branch', async () => {
@@ -164,7 +164,7 @@ it.concurrent('ends at the draft when the policy goes on to the integration bran
   expect(await f.scripted('log', run.slug)).toContain(
     'Started from the maintenance routine dependencies, under the policy',
   )
-}, 20_000)
+})
 
 it.concurrent('keeps to the daily runs of the policy, and stops when it expires', async () => {
   const f = await routine([1, 2, 3].map((number) => proposed(`titles-${number}`)))
@@ -179,7 +179,7 @@ it.concurrent('keeps to the daily runs of the policy, and stops when it expires'
   })
   expect((await f.factory()).code).toBe(3)
   expect(f.taken()).toHaveLength(2)
-}, 20_000)
+})
 
 it.concurrent('parks a proposal that asks, names the routine and goes on with the answer', async () => {
   const f = await routine([{ ...proposed('empty-title'), body: OPEN_QUESTION.body }])
@@ -203,4 +203,4 @@ it.concurrent('parks a proposal that asks, names the routine and goes on with th
   expect(result.report.items).toMatchObject([
     { endpoint: 'planned', maintenance: { routine: 'dependencies', item: 'empty-title' } },
   ])
-}, 20_000)
+})

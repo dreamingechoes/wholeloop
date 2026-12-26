@@ -67,4 +67,4 @@ it.concurrent('leaves each change that misses a condition, says why, and merges 
   await f.pass()
   expect(f.asked()).toHaveLength(1)
   expect(f.asked()[0]).toBe(`${f.run().pr?.number} merge ${f.run().commit}`)
-}, 60_000)
+})

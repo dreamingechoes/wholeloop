@@ -27,20 +27,16 @@ it.each([
   ['2%', 'is at 2%, and the last recorded step left it at 10%'],
   ['100%', 'is at 100%, and the last recorded step left it at 10%'],
   ['nothing', 'could not be read'],
-])(
-  'does not go on when somebody leaves the flag at %s',
-  async (exposure, reason) => {
-    const f = await project()
-    await f.pass()
-    f.meanwhile(exposure)
-    await f.pass(30)
-    await f.pass(30)
-    expect([f.exposed(), f.asked()]).toEqual([exposure, ['checkout 10']])
-    expect(f.run().rollout).toMatchObject({ pending: null, held: { reason: expect.any(String) } })
-    expect(f.told().filter((line) => line.includes(reason))).toHaveLength(1)
-  },
-  60_000,
-)
+])('does not go on when somebody leaves the flag at %s', async (exposure, reason) => {
+  const f = await project()
+  await f.pass()
+  f.meanwhile(exposure)
+  await f.pass(30)
+  await f.pass(30)
+  expect([f.exposed(), f.asked()]).toEqual([exposure, ['checkout 10']])
+  expect(f.run().rollout).toMatchObject({ pending: null, held: { reason: expect.any(String) } })
+  expect(f.told().filter((line) => line.includes(reason))).toHaveLength(1)
+})
 
 it.each([
   ['0%', 'is at 0%, and the last recorded step left it at 50%'],
@@ -80,7 +76,6 @@ it.each([
     await f.pass(48)
     expect([f.exposed(), f.asked()]).toEqual(['0%', ['checkout 10', 'checkout 50']])
   },
-  60_000,
 )
 
 it('reads the numbers again before a step that was interrupted', async () => {
@@ -100,7 +95,7 @@ it('reads the numbers again before a step that was interrupted', async () => {
   f.errors('9%')
   await f.pass(30)
   expect([f.exposed(), f.asked()]).toEqual(['0%', ['checkout 10', 'checkout 0']])
-}, 60_000)
+})
 
 it('tells the command where the flag was, for the factory and for the person', async () => {
   const f = await project()
@@ -112,4 +107,4 @@ it('tells the command where the flag was, for the factory and for the person', a
   expect(f.asked()).toEqual(['checkout 0 to 10', 'checkout 10 to 50'])
   const { out } = await f.invoke(['rollout', SLUG, '--decision', 'rollback', '--note', 'Back.'])
   expect(out).toContain('echo "checkout 50 to 0"')
-}, 60_000)
+})

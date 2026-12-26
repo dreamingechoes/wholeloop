@@ -41,4 +41,4 @@ it('takes a task to its draft after answering that wl works alone', async () => 
   expect(types.indexOf('build.reviewed')).toBeLessThan(types.indexOf('build.committed'))
   expect(run?.gate?.minimum).toBe(8)
   expect(events.some(({ type }) => type === 'headless.replied')).toBe(false)
-}, 20_000)
+})

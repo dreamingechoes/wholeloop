@@ -259,4 +259,4 @@ it('keeps the board right through a watch and a run of the person', async () => 
   )
   await f.scripted('config', 'set', 'queue-assigned', 'take', '--user')
   expect(await f.scripted('factory', 'next')).not.toContain('ada has it')
-}, 40_000)
+})

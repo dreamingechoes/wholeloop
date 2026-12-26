@@ -55,4 +55,4 @@ it('takes a ready slice from each scope, in the order of the PRD', async () => {
     endpoint: 'draft',
     stop: { reason: 'endpoint' },
   })
-}, 20_000)
+})

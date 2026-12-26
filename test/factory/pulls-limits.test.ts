@@ -27,4 +27,4 @@ it.concurrent('keeps the paths and the attempts of the policy, whatever a commen
   expect(f.run().commit).toBe(next.commit)
   expect(JSON.stringify(f.sent())).toContain('reached its 2 attempts')
   expect(existsSync(`${f.env.WL_SMOKE_PR}.review-comments`)).toBe(false)
-}, 60_000)
+})

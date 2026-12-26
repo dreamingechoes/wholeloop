@@ -1,22 +1,34 @@
 // Exercise the real gate with a fixture runner's recorded timings, without adding a 20s sleep.
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { writeExecutable } from '../../measure/smoke/executable.js'
 import { tempDir } from '../helpers/temp.js'
 
-it.each([
+interface Case {
+  ci: boolean
+  duration: number
+  /** How long the slow file takes by itself, or null when it fails. Nothing when nobody measures it. */
+  alone?: number | null
+  elapsed: number
+  verdict: string
+}
+
+it.each<Case>([
   { ci: false, duration: 20_000, elapsed: 179_000, verdict: 'PASS' },
-  { ci: false, duration: 20_001, elapsed: 179_000, verdict: 'FAIL (test budget)' },
+  { ci: false, duration: 20_001, alone: 20_001, elapsed: 179_000, verdict: 'FAIL (test budget)' },
+  // A busy computer made it slow, and by itself it fits.
+  { ci: false, duration: 90_000, alone: 20_000, elapsed: 179_000, verdict: 'PASS' },
+  { ci: false, duration: 20_001, alone: null, elapsed: 179_000, verdict: 'FAIL (test budget)' },
   { ci: true, duration: 20_001, elapsed: 190_000, verdict: 'PASS' },
   { ci: false, duration: 20_000, elapsed: 180_000, verdict: 'PASS' },
   { ci: false, duration: 20_000, elapsed: 181_000, verdict: 'PASS' },
-  { ci: false, duration: 20_001, elapsed: 181_000, verdict: 'FAIL (test budget)' },
+  { ci: false, duration: 20_001, alone: 20_001, elapsed: 181_000, verdict: 'FAIL (test budget)' },
   { ci: true, duration: 20_000, elapsed: 180_000, verdict: 'PASS' },
 ])(
-  'checks file $duration ms and total $elapsed ms with CI=$ci',
-  ({ ci, duration, elapsed, verdict }) => {
+  'checks file $duration ms, $alone ms alone, and total $elapsed ms with CI=$ci',
+  ({ ci, duration, elapsed, verdict, alone }) => {
     const repo = tempDir()
     mkdirSync(join(repo, 'scripts'))
     mkdirSync(join(repo, 'test'))
@@ -55,8 +67,14 @@ it.each([
       join(tools, 'vitest'),
       `#!/usr/bin/env node
 const args = process.argv.slice(2)
-const { writeFileSync } = require('node:fs')
-writeFileSync(args[args.indexOf('--outputFile.json') + 1], ${JSON.stringify(JSON.stringify({ testResults }))})
+const { appendFileSync, writeFileSync } = require('node:fs')
+const report = args[args.indexOf('--outputFile.json') + 1]
+if (args.includes('--maxWorkers')) {
+  appendFileSync('alone', args.slice(args.indexOf('--maxWorkers')).join(' '))
+  writeFileSync(report, ${JSON.stringify(JSON.stringify({ testResults: [{ ...testResults[0], endTime: 1000 + (alone ?? 0) }] }))})
+  process.exit(${alone === null ? 1 : 0})
+}
+writeFileSync(report, ${JSON.stringify(JSON.stringify({ testResults }))})
 writeFileSync('finished', '')
 `,
     )
@@ -80,10 +98,21 @@ writeFileSync('finished', '')
     )
     expect(text).toContain('test/pr/fifth.test.ts')
     expect(text).not.toContain('test/cli/sixth.test.ts')
-    const message =
-      'Test file test/run/slow.test.ts took 20.001s, over 20s. Split it into smaller scenario files.'
-    if (!ci && duration > 20_000) expect(text).toContain(message)
-    else expect(text).not.toContain(message)
+    if (alone === undefined) {
+      expect(text).not.toContain('Test file test/')
+      expect(existsSync(join(repo, 'alone'))).toBe(false)
+    } else {
+      const ended =
+        alone === null
+          ? ', over 20s, and did not pass when it ran alone.'
+          : alone > 20_000
+            ? ', and 20.001s alone, over 20s. Split it into smaller scenario files.'
+            : ', and 20.000s alone. The computer was busy.'
+      expect(text).toContain(
+        `Test file test/run/slow.test.ts took ${(duration / 1000).toFixed(3)}s${ended}`,
+      )
+      expect(readFileSync(join(repo, 'alone'), 'utf8')).toBe('--maxWorkers 1 test/run/slow.test.ts')
+    }
     const warning = `The gate took ${(elapsed / 1000).toFixed(1)}s. Reduce the work in the gate.`
     if (!ci && elapsed >= 180_000) expect(text).toContain(warning)
     else expect(text).not.toContain('Reduce the work in the gate.')

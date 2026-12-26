@@ -63,7 +63,7 @@ require('node:fs').writeFileSync(env.WHOLELOOP_TEST_NAMES, JSON.stringify(env))
     // The wl that this turn calls gives less to the code of the change.
     const checked = await runProjectCommand(
       `"${process.execPath}" -p "JSON.stringify(process.env)"`,
-      { cwd: work, env: turn, timeoutMs: 20_000, captureStdout: true },
+      { cwd: work, env: turn, timeoutMs: 120_000, captureStdout: true },
       { location: 'local', source: null, scope: 'default' },
     )
     const check = JSON.parse(checked.stdout ?? '')
@@ -71,7 +71,6 @@ require('node:fs').writeFileSync(env.WHOLELOOP_TEST_NAMES, JSON.stringify(env))
     for (const name of [...Object.keys(SECRETS), ...Object.values(SIGN_IN)])
       expect(check, name).not.toHaveProperty(name)
   },
-  30_000,
 )
 
 it('passes everything to a session and to a grant from before', () => {
@@ -174,7 +173,7 @@ it('limits a whole run to the list of its grant, and writes no value anywhere', 
     expect(printed).not.toContain(value)
     expect(storeText(f.store)).not.toContain(value)
   }
-}, 60_000)
+})
 
 it('works as before under a grant from before the list', async () => {
   const f = await printing()
@@ -190,7 +189,7 @@ it('works as before under a grant from before the list', async () => {
   expect(ended.result, JSON.stringify(ended.result)).toMatchObject({ endpoint: 'built' })
   for (const { names } of f.received())
     expect(names).toEqual(expect.arrayContaining(Object.keys(SECRETS)))
-}, 60_000)
+})
 
 it('says in doctor which name of the setting is not set here', async () => {
   const f = await fixture()

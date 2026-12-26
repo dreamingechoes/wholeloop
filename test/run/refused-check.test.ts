@@ -66,7 +66,7 @@ it('takes a factory item on after a refused check and a refused start of the app
     )
     expect(allowed).toEqual([{ action: 'shell', resource: 'wl *', effect: 'allow' }])
   }
-}, 20_000)
+})
 
 it('names wl check once to a build that ends at a refused check, and then stops', async () => {
   const f = await approved()

@@ -176,7 +176,7 @@ it('releases, measures and decides one scope while the other is in progress', as
   ])
   expect(story.out).not.toMatch(/digest/)
   expect(readFileSync(join(f.dir, 'weekly-digest'), 'utf8')).toBe('100%\n')
-}, 20_000)
+})
 
 it('leaves out the unstarted slices of a dropped scope', async () => {
   const f = await scoped()
@@ -213,7 +213,7 @@ it('leaves out the unstarted slices of a dropped scope', async () => {
     ]),
   )
   expect(JSON.parse((await wl('next', '--json')).out).kind).toBe('idea')
-}, 20_000)
+})
 
 it('drops the open scopes with their initiative', async () => {
   const { wl, store, repo } = await scoped()

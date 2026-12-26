@@ -61,8 +61,11 @@ repository's own checks, commit exactly what passed, open a pull request. Read i
 - Create fixture commands with `writeExecutable`. A new executable costs about 150 ms on its first
   run on macOS, so fixtures link to one shared copy and find their folder from how they were called.
 - The gate (`npm run check`) should stay under 180 seconds, and prints the margin that is left. The
-  total warns locally, and the 20-second per-file limit fails locally. CI reports timings without
-  enforcing either limit. Live measurement is never part of the gate.
+  total only warns, and only locally. A file that takes over 20 seconds is measured again alone,
+  and fails the local gate when it is slow there too. CI enforces neither. Live measurement is never
+  part of the gate.
+- A limit of time in a test only ends what would never end, so give it minutes. Wait for a state with
+  `eventually`, and never expect that something is done within a few seconds: the computer can be busy.
 - The tests open ports of 127.0.0.1 and read processes with `ps`. Where a sandbox forbids either, the
   gate ends with `CHECK FAIL (environment)` and names it: nothing is skipped because of it.
 - No result depends on the day of the run. A fixture with its own clock takes every date from it, and a

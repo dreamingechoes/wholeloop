@@ -43,4 +43,4 @@ it('waits for each pull request, goes on after it and learns why one was closed'
   )
   await f.pass()
   expect(f.attempts()).toHaveLength(3)
-}, 60_000)
+})

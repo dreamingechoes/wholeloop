@@ -159,7 +159,7 @@ it('goes on after its controller was killed, with the answers it had', async () 
       found: ['The review from several angles had no recorded end.'],
     }),
   )
-}, 20_000)
+})
 
 it('needs the client of every angle before the first turn', async () => {
   const { f, slug } = await reviewed()

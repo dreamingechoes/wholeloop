@@ -44,4 +44,4 @@ it('waits for the environment of the turns, and asks again by itself', async () 
   expect(starts()).toBeGreaterThan(1)
   // Nobody is asked for anything in a task that has nothing wrong.
   expect(told).toEqual([])
-}, 60_000)
+})

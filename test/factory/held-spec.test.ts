@@ -61,7 +61,7 @@ it.concurrent('approves a corrected spec by policy and goes on to the draft', as
   const decision = item.policyDecisions?.find(({ point }) => point === 'spec')
   expect(JSON.stringify(decision)).toContain('review by angles 10, 10')
   expect(f.sent()).toEqual([])
-}, 30_000)
+})
 
 it.concurrent('parks one item with its question, goes on with the other, and takes the answer', async () => {
   const f = await granted([first, second] as never, {
@@ -96,7 +96,7 @@ it.concurrent('parks one item with its question, goes on with the other, and tak
     ...['plan.checked', 'plan.reviewed', 'plan.checked', 'plan.reviewed'],
     ...['plan.approved', 'build.committed'],
   ])
-}, 30_000)
+})
 
 it.concurrent('parks a spec that used its rounds, with nothing approved', async () => {
   const f = await granted([first] as never, {
@@ -109,4 +109,4 @@ it.concurrent('parks a spec that used its rounds, with nothing approved', async 
   expect(item.headless?.stop).toMatchObject({ reason: 'person', step: 'plan', held: true })
   expect(item.specHash).toBeNull()
   expect(f.sent()).toHaveLength(1)
-}, 30_000)
+})

@@ -59,7 +59,7 @@ it('plans in one client and builds in another, and an answer goes back to the fi
   expect(await f.scripted('factory', 'report')).toContain(
     '  Models: claude large (plan) 12 output tokens in 2 turns; opencode small (build) 4 output tokens in 1 turn.',
   )
-}, 20_000)
+})
 
 it('reviews each build with a third model, and shows it in the report', async () => {
   const f = fixture()
@@ -88,7 +88,7 @@ it('reviews each build with a third model, and shows it in the report', async ()
   expect(report).toContain('Model reviews: 2, with 1 open finding. They are advice')
   expect(report).toContain(`    Open: titles.js:1 — ${note}`)
   expect(report).toContain('opencode reader (review)')
-}, 20_000)
+})
 
 it('builds two slices of different levels at the same time, each with its own client', async () => {
   const f = fixture()
@@ -160,7 +160,7 @@ it('builds two slices of different levels at the same time, each with its own cl
       .sort(),
   ).toEqual(['build: claude large', 'build: opencode small'])
   expect(readFileSync(f.log, 'utf8')).toContain('The difficulty is hard, as title-cleanup says')
-}, 20_000)
+})
 
 it('needs the default client only for an item to take', async () => {
   const f = fixture()

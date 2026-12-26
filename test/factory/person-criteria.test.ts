@@ -75,7 +75,7 @@ it.concurrent('says what to look at, and goes on after the last confirmation', a
   expect(f.events(slug).some(({ type }) => type === 'factory.answered')).toBe(false)
   // Nobody is told again for what they already did.
   expect(f.sent()).toHaveLength(1)
-}, 30_000)
+})
 
 it.concurrent('stops with the reason of a criterion that is not met', async () => {
   const { run } = await parked(
@@ -97,7 +97,7 @@ it.concurrent('stops with the reason of a criterion that is not met', async () =
     criteria: [{ criterion: ABOVE, met: false }],
   })
   expect(run.headless?.turns.filter(({ review }) => !review)).toHaveLength(3)
-}, 30_000)
+})
 
 it.concurrent('asks again when the files changed after the person saw them', async () => {
   const { run } = await parked(
@@ -113,4 +113,4 @@ it.concurrent('asks again when the files changed after the person saw them', asy
     () => {},
   )
   expect(run.commit).toBeFalsy()
-}, 30_000)
+})

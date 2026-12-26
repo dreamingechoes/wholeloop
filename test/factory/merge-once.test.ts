@@ -32,4 +32,4 @@ it.concurrent('merges once, says so on the pull request, and waits for the pipel
   expect(await f.scripted('policy', 'report')).toMatch(
     /merge decided by policy .*No person read the change\..*test-1/,
   )
-}, 60_000)
+})

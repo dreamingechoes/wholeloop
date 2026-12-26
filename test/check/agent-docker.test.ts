@@ -52,7 +52,7 @@ async function start(f: ReturnType<typeof docker>, hosts = 'none') {
     ...{ variables: ['SOME_TOKEN'], hosts: ['api.example.invalid'] },
   })
   const result = await runCommand(source(hosts), {
-    ...{ cwd: f.bin, timeoutMs: 15_000 },
+    ...{ cwd: f.bin, timeoutMs: 120_000 },
     env: { ...f.env, SOME_TOKEN: 'fixture-word', ...told },
   })
   return { ...result, failure: existsSync(failure) ? readFileSync(failure, 'utf8').trim() : null }

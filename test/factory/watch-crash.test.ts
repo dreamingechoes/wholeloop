@@ -82,7 +82,6 @@ it.concurrent.each(['plan', 'build', 'pull request'])(
     const comments = readFileSync(`${f.env.WL_SMOKE_TASKS}.comments`, 'utf8')
     expect(comments.match(new RegExp(`${slug}: draft`, 'g'))).toHaveLength(1)
   },
-  30_000,
 )
 
 it.concurrent('has the smoke kill its watch while the client builds', async () => {
@@ -96,4 +95,4 @@ it.concurrent('has the smoke kill its watch while the client builds', async () =
   expect(line).toMatch(new RegExp(`^Killed the watch .+ during the build turn of ${slug}\\.$`))
   const next = await f.watch([f.stop])
   expect(next.report.items).toEqual([expect.objectContaining({ slug, endpoint: 'built' })])
-}, 30_000)
+})

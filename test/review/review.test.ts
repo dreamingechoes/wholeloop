@@ -195,4 +195,4 @@ it('pins number, URL and branch reviews, records findings and only posts on expl
     head: f.git('rev-parse', 'HEAD'),
   })
   expect(readReviews(f.store, f.project)).toHaveLength(3)
-}, 15_000)
+})

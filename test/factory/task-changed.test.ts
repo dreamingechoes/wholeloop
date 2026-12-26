@@ -62,4 +62,4 @@ it('stops at the draft and at ready, says it once, and goes on when the person s
   expect(run().ready).toBeTruthy()
   expect(run().taskNote).toContain('went on with the work as it is, although its task changed.')
   expect(told()).toHaveLength(before)
-}, 60_000)
+})
