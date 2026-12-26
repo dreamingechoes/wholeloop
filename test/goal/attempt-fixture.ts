@@ -108,7 +108,8 @@ export async function goalWithAttempts(
     check: (slug: string, ...more: string[]) => invoke('check', '--for', slug, ...more),
     commitBuild: (slug: string) =>
       must('build', 'commit', slug, '--message', `feat(page): try ${slug}`),
-    async merge(slug: string, at = new Date()) {
+    /** On the clock of the project: with the real one, a number is due or not by the day of the run. */
+    async merge(slug: string, daysAgo = 0) {
       const branch = run(repo, 'git', ['branch', '--show-current'])
       await must('pr', slug)
       run(repo, 'git', ['switch', '--quiet', 'main'])
@@ -116,7 +117,7 @@ export async function goalWithAttempts(
       run(repo, 'git', ['push', '--quiet', 'origin', 'main'])
       env.FAKE_GH_VIEW = JSON.stringify({
         ...{ state: 'MERGED', title: 'x', url: 'https://github.com/example/fixture/pull/7' },
-        mergedAt: at.toISOString(),
+        mergedAt: new Date(project.now() - daysAgo * 864e5).toISOString(),
         mergeCommit: { oid: run(repo, 'git', ['rev-parse', 'HEAD']) },
       })
       const out = await must('release', slug)

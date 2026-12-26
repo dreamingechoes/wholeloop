@@ -12,10 +12,9 @@ import { agreedGoal, GOAL } from './fixture.js'
 // The store writes the real time in its events, so the passes of these cases follow it.
 const NOW = Date.now()
 const DAY = 86_400_000
-const PARTS = { until: 'Until: 2030-01-01' }
 
 async function granted(limit = 2) {
-  const f = await agreedGoal(PARTS)
+  const f = await agreedGoal()
   const goal = f.goal()
   const policy = async (...given: string[]) => {
     const { code, err } = await f.invoke(
@@ -106,15 +105,11 @@ describe('the room of a grant', () => {
 describe('what stops a goal, said once with its reason', () => {
   type Given = Awaited<ReturnType<typeof granted>>
   it.each<[string, (f: Given) => unknown, string]>([
-    [
-      'its document changed',
-      (f) => f.write({ ...PARTS, gain: 'Smallest gain: 1' }),
-      'Somebody changed',
-    ],
+    ['its document changed', (f) => f.write({ gain: 'Smallest gain: 1' }), 'Somebody changed'],
     [
       'it was agreed again',
       async (f) => {
-        f.write({ ...PARTS, gain: 'Smallest gain: 1' })
+        f.write({ gain: 'Smallest gain: 1' })
         await f.invoke('goal', 'check', GOAL)
         const { code, err } = await f.invoke('goal', 'approve', GOAL)
         expect(code, err).toBe(0)
@@ -154,7 +149,7 @@ describe('a grant', () => {
     ['no number', ['--goals', GOAL], 'must be a positive whole number'],
     ['no point for the plan', ['--goals', `${GOAL}=1`, '--points', 'result'], 'spec'],
   ])('refuses %s', async (_, more, said) => {
-    const f = await agreedGoal(PARTS)
+    const f = await agreedGoal()
     const { code, err } = await f.invoke(
       ...['policy', 'grant', '--points', 'spec', '--until', 'planned', ...more],
     )
@@ -164,7 +159,7 @@ describe('a grant', () => {
   })
 
   it('refuses one that nobody agreed, and one that is over', async () => {
-    const f = await agreedGoal(PARTS)
+    const f = await agreedGoal()
     const grant = (name: string) =>
       f.invoke('policy', 'grant', '--points', 'spec', '--until', 'planned', '--goals', `${name}=1`)
     await f.invoke('goal', 'start', 'fewer-errors', 'Fewer errors')

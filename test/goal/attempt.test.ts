@@ -69,7 +69,7 @@ describe('an attempt read on each commit', () => {
     run(repo, 'git', ['switch', '--quiet', 'main'])
     const lines = (await must('goal', GOAL)).split('\n')
     expect(lines[0]).toBe(
-      'page-weight: 412 KB. The goal is at most 200. 1 of 5 attempts, until 2027-02-01.',
+      'page-weight: 412 KB. The goal is at most 200. 1 of 5 attempts, until 2099-12-31.',
     )
     expect(lines).toContain(
       '  1  compress-images  412 → 409 KB  not proposed: less than the smallest gain of 5',

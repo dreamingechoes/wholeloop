@@ -17,7 +17,8 @@ export const goalText = ({
   gain = 'Smallest gain: 5',
   guardrails = '- [ ] Nothing breaks — checked by metric "page-errors" at most 0',
   attempts = 'Attempts: 5',
-  until = 'Until: 2027-02-01',
+  // Some of the tests that agree this goal run with the real clock, so this day never arrives (#670).
+  until = 'Until: 2099-12-31',
 }: GoalParts = {}): string => `## Goal
 ${goal}
 

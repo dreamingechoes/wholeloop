@@ -49,6 +49,7 @@ export function goalProject(files: Record<string, string> = {}) {
       run(repo, 'git', ['add', ...Object.keys(changed)])
       run(repo, 'git', ['commit', '--quiet', '-m', 'change'])
     },
+    now: () => now,
     later(days: number) {
       now += days * DAY
     },

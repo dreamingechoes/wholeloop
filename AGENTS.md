@@ -65,6 +65,9 @@ repository's own checks, commit exactly what passed, open a pull request. Read i
   enforcing either limit. Live measurement is never part of the gate.
 - The tests open ports of 127.0.0.1 and read processes with `ps`. Where a sandbox forbids either, the
   gate ends with `CHECK FAIL (environment)` and names it: nothing is skipped because of it.
+- No result depends on the day of the run. A fixture with its own clock takes every date from it, and a
+  test with the real clock has no date that arrives. `npm run test:later` runs the tests 400 days
+  ahead. Run it after adding a date to a test. The pipeline runs it too, and the gate does not.
 - The oldest Git the gate has passed with is 2.39.5, from Debian 12. A case that needs a newer one
   skips itself with the reason, and only when Git says that it lacks the feature.
 

@@ -51,7 +51,7 @@ describe('wl goal check', () => {
     expect(out.split('\n')).toEqual([
       'page-weight: 412 KB now, read 3 times between 412 and 412. The goal is at most 200.',
       'page-errors: 0 now, and it has to stay at most 0.',
-      'A gain of less than 5 does not count. At most 5 attempts, until 2027-02-01.',
+      'A gain of less than 5 does not count. At most 5 attempts, until 2099-12-31.',
       'An attempt can change page-errors and page-weight, which the commands read. Name in goal-files what it should not.',
       `Next: show it to the person. When they agree, run wl goal approve ${GOAL}`,
     ])
@@ -155,7 +155,7 @@ describe('wl goal approve', () => {
     const { code, out } = await invoke('goal', 'approve', GOAL)
     expect(code).toBe(0)
     expect(out).toContain(
-      `Agreed: ${GOAL}, from 412 KB to at most 200, in at most 5 attempts until 2027-02-01.`,
+      `Agreed: ${GOAL}, from 412 KB to at most 200, in at most 5 attempts until 2099-12-31.`,
     )
     expect((await json('goal', 'approve', GOAL)).already).toBe(true)
     expect(events().filter(({ type }) => type === 'goal.agreed')).toHaveLength(1)
@@ -199,7 +199,7 @@ describe('wl goal', () => {
     const { invoke, commit, events } = await agreedGoal()
     const reads = () => events().filter(({ type }) => type === 'goal.read').length
     expect((await invoke('goal', GOAL)).out).toContain(
-      'page-weight: 412 KB. The goal is at most 200. 0 of 5 attempts, until 2027-02-01.',
+      'page-weight: 412 KB. The goal is at most 200. 0 of 5 attempts, until 2099-12-31.',
     )
     expect(reads()).toBe(0)
     commit({ 'page-weight': '318 KB\n' })
@@ -227,7 +227,7 @@ describe('wl goal', () => {
   })
 
   it('ends past its date, and can be agreed again with another one', async () => {
-    const { invoke, json, later, write } = await agreedGoal()
+    const { invoke, json, later, write } = await agreedGoal({ until: 'Until: 2027-02-01' })
     later(60)
     expect((await json('goal')).goals[0]).toMatchObject({ ended: 'past its date' })
     const { out } = await invoke('goal', GOAL)

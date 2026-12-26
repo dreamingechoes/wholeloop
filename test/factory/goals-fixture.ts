@@ -38,7 +38,7 @@ export async function goalFactory({
       openWorkFolder(f.project, GOAL)
       writeFileSync(
         goalPath(f.project, GOAL),
-        goalText({ guardrails: 'None', until: 'Until: 2030-01-01', ...parts, ...changed }),
+        goalText({ guardrails: 'None', ...parts, ...changed }),
       )
     })
     await f.scripted('goal', 'check', GOAL)
