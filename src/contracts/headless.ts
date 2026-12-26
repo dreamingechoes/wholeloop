@@ -94,6 +94,8 @@ export const refusedLooks = object({
   starts: optional(number),
   /** Attempts to commit, which only wl does. */
   commits: optional(number),
+  /** Scripts that the model wrote in the command, when nobody was there to decide. */
+  scripts: optional(number),
 })
 /** Refused reads and searches of files, which changed nothing. The run went on after them. */
 export const refusedReads = object({ count: number, first: string })

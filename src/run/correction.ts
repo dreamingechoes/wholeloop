@@ -3,9 +3,10 @@
 // once, and only what is left needs a person.
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import type { ProjectCommands } from './project-commands.js'
+import { markScripts, SCRIPT } from './scripts.js'
 import { SETTLE } from './spec-review.js'
 
-/** Refused looks, checks, starts of the app and commits a turn may have before it is ended: by then the model is not learning the rule. */
+/** What a turn may be refused and go on. At this number it is ended: the model is not learning the rule. */
 export const MAX_LOOKS = 5
 
 // Git has commands that only read, and others that also write or open a program with some options. A
@@ -40,6 +41,8 @@ const COMMITS = [
   new RegExp(String.raw`${GIT}commit(?=\s|$)(?!.*\s(?:--am\w*|--no-v\w*|-[aeiopqsvz]*n))`),
 ]
 const WL = /^wl\s/
+// Models go to a folder before they run a script. On its own it is not worth a turn.
+const FOLDER = /^cd\s+[^\s-]\S*$/
 // Discarding output is harmless. Any other redirection or a substitution is not.
 const DISCARDED = /\s*(?:2>&1|[12&]?>\s*\/dev\/null)(?=[\s;|&]|$)/g
 const WRITES = /[<>`]|\$\(/
@@ -118,21 +121,33 @@ const commits = (call: string) => COMMITS.some((commit) => commit.test(call.repl
 /**
  * What a refused command that changes nothing asked for: a commit, a project check, a start of the
  * app, or a look from a closed list. Each may be alone, chained with the others or chained with wl.
- * No permission changes, so a wrong answer here never runs anything.
+ * No permission changes, so a wrong answer here never runs anything. With nobody there it can also be
+ * a script that the model wrote in the command.
  */
 export function harmless(
   command: string,
   project: ProjectCommands = { checks: [] },
-): 'look' | 'check' | 'app' | 'commit' | undefined {
+  alone = false,
+): 'look' | 'check' | 'app' | 'commit' | 'script' | undefined {
   // Only a commit may take a heredoc: anything else would do something with its text.
   const looks = (call: string) => !call.includes(MESSAGE) && LOOKS.some((look) => look.test(call))
-  const calls = callsIn(markProject(markMessages(command), project)) ?? []
+  // A check of the project can be a script too, and wl check is what runs it.
+  const own = markProject(command, project)
+  const marked = alone ? markScripts(own) : own
+  const calls = callsIn(markMessages(marked)) ?? []
+  const script = calls.includes(SCRIPT)
   const known = (call: string) =>
-    call === CHECK || call === APP || commits(call) || looks(call) || WL.test(call)
+    call === CHECK ||
+    call === APP ||
+    commits(call) ||
+    looks(call) ||
+    WL.test(call) ||
+    (script && (call === SCRIPT || FOLDER.test(call)))
   if (!calls.every(known)) return
   if (calls.some(commits)) return 'commit'
   if (calls.includes(CHECK)) return 'check'
   if (calls.includes(APP)) return 'app'
+  if (script) return 'script'
   return calls.some(looks) ? 'look' : undefined
 }
 
@@ -162,6 +177,8 @@ export type Correction =
   | 'check'
   | 'app'
   | 'commit'
+  | 'script'
+  | 'build script'
   | 'question'
   | 'build question'
   | 'checked commit'
@@ -177,6 +194,10 @@ export function correctionText(kind: Correction, spec: string, slug: string) {
     return `The client refused a project check: only plain wl commands run in this step. Run wl check --for ${slug} instead. It runs every check of the project and every criterion command, and records the result. ${alone}`
   if (kind === 'app')
     return `The client refused to start the app: only plain wl commands run in this step. Run wl check --for ${slug} instead. It starts the app for the criteria that need it, stops it afterwards and records the result. ${alone}`
+  if (kind === 'script')
+    return `The client refused a script: only plain wl commands run in this step, and nobody will allow it. Go on without it, and do not look for another way to run it. The spec is at ${spec} and the source files are in the current directory; read them with your file tools. ${alone}`
+  if (kind === 'build script')
+    return `The client refused a script: only plain wl commands run in this step, and nobody will allow it. Go on without it, and do not look for another way to run it. Read and edit the files with your file tools, and run wl check --for ${slug}, which runs every check of the project and every criterion command. ${alone}`
   if (kind === 'question')
     return `Nobody will answer a question in this run, and no criterion can wait for the person. ${SETTLE} Then run wl plan check ${slug} and go on with the instructions. ${alone}`
   if (kind === 'build question')

@@ -103,14 +103,16 @@ happens next depends on what was refused:
 | A project check: the exact text of a check that `wl check` runs, or of a command that a criterion of the approved spec names. Alone, or chained with looks and with `wl`, as in `npm test 2>&1 \| tail -20` | The turn goes on, and the model runs `wl check` |
 | A start of the app: the exact text of the `app-start` setting, with values for environment variables before it or without them, as in `PORT=3117 npm start`. Alone, or chained as a check can be | The turn goes on. `wl check` starts the app for the criteria that need it |
 | A commit of its own: `git add` or `git commit`, also with a message of several lines. Alone, or chained with each other and with the ones above | The turn goes on. Only `wl` commits, with what passed the checks |
-| A fifth look, check, start or commit in the same turn, or a look after which the model ends its turn with nothing recorded | One more turn, which repeats the instructions with the rule |
+| A script that the model wrote in the command, when [nobody answers its questions](#when-nobody-will-answer): code after an option such as `-c`, `-e` or `--eval`, as the program of `awk` or `sed`, or in a heredoc, in any language. Alone, or chained with the ones above | The turn goes on without it |
+| A fifth look, check, start, commit or script in the same turn, or a look after which the model ends its turn with nothing recorded | One more turn, which repeats the instructions with the rule |
 | A project check in a build, after which the model ends its turn without having run `wl check` | One more turn, which names `wl check --for <slug>` |
 | A start of the app in a build, after which the model ends its turn without a commit | One more turn, which names `wl check --for <slug>` |
 | A commit in a build, after which the model ends its turn without a commit of `wl` | One more turn, which names `wl check --for <slug>`, or `wl build finish <slug>` when those files already passed |
+| A script, after which the model ends its turn without the result of the step | One more turn, which says to go on without it |
 | Any other chain around a `wl` command | One more turn, which repeats the instructions with the rule |
 | A read or a search of files outside the checkout of the step, before the step has its result | One more turn, which repeats the instructions with the rule |
 | Any read or search of files, once the step has its result | The run goes on, and the report, `wl log` and `wl status` name it |
-| Anything else, such as `git push`, `git reset`, a commit with `--amend` or `--no-verify`, a command that only begins like a check, any other server, a start chained with `curl` or `kill`, an edit outside the allowed paths, or a look that writes to a file or runs something, as `git grep -O` does | The run stops for you |
+| Anything else, such as `git push`, `git reset`, a commit with `--amend` or `--no-verify`, a command that only begins like a check, any other server, a start chained with `curl` or `kill`, a script in any other run, a script that names Git, writes its output to a file, edits files in place or runs on another machine, an edit outside the allowed paths, or a look that writes to a file or runs something, as `git grep -O` does | The run stops for you |
 
 A refused command never runs, and the client's permissions stay the same. Only `wl check` records a
 result. For npm, pnpm and yarn, `npm test` and `npm run test` are the same check. The extra turn is given
@@ -441,7 +443,8 @@ writes it under Assumptions, where the next review reads it:
 
 The pull request lists these lines under **Decided without the person**, so you can change a choice before you merge. They are
 never recorded as your answer. A plan or a build that ends its turn with a question gets one more turn, and stops for you if
-it asks again.
+it asks again. A script that the client refuses does not stop the run either: see
+[what a refusal does](#run-while-away).
 
 The review of a build can also find something that the approved spec does not let anybody correct. The build then says what
 the spec has to decide, instead of defending its code:
