@@ -94,7 +94,7 @@ export async function prepare(
   writeExecutable(join(bin, 'ps'), LOGIN)
   writeExecutable(
     join(bin, 'gh'),
-    `#!/usr/bin/env node\n${readFileSync('measure/smoke/gh.mjs', 'utf8')}`,
+    `#!/bin/sh\nexec "${process.execPath}" "${resolve('measure/smoke/gh-command.mjs')}" "$@"\n`,
   )
   if (client === 'opencode')
     writeFileSync(

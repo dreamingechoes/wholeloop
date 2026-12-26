@@ -4,7 +4,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ANGLE_NAME, MAX_CHARACTERS, readFields } from '../angles/files.js'
 import { repositoryEntries, repositoryFile } from '../rules/files.js'
-import { git } from '../shared/git.js'
+import { fileAt, filesAt } from '../shared/commit-files.js'
 import { guidesRoot } from '../state/location.js'
 
 declare const __WL_GUIDES__: Record<string, Partial<Record<GuideStep, string>>>
@@ -106,12 +106,11 @@ const hidden = (name: string) => name.startsWith('.')
 function shared(root: string, base?: string): Folders {
   const found: Folders = new Map()
   if (base) {
-    const listed = git(root, ['ls-tree', '-r', '-z', '--name-only', base, '--', GUIDES_FOLDER])
-    for (const file of listed.split('\0').filter(Boolean)) {
+    for (const file of filesAt(root, base, GUIDES_FOLDER)) {
       const [name = '', ...rest] = file.slice(GUIDES_FOLDER.length + 1).split('/')
       // A file next to the folders, such as a README, belongs to no guide.
       if (!rest.length || rest.some(hidden) || hidden(name)) continue
-      const text = git(root, ['show', `${base}:${file}`])
+      const text = fileAt(root, base, file)
       found.set(name, [...(found.get(name) ?? []), { file, name: rest.join('/'), text }])
     }
     return found

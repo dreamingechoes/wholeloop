@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import { didYouMean } from '../cli/suggest.js'
 import { repositoryEntries, repositoryFile } from '../rules/files.js'
-import { git } from '../shared/git.js'
+import { fileAt, filesAt } from '../shared/commit-files.js'
 import { anglesRoot } from '../state/location.js'
 
 export type Kind = 'review' | 'research' | 'plan'
@@ -87,11 +87,8 @@ function shared(kind: Kind, root: string, base?: string): AngleFile[] {
       const file = `${folder}/${name}`
       return { file, text: repositoryFile(root, file) }
     })
-  const listed = git(root, ['ls-tree', '-z', '--name-only', base, '--', `${folder}/`])
-  return markdown(listed.split('\0')).map((file) => ({
-    file,
-    text: git(root, ['show', `${base}:${file}`]),
-  }))
+  const listed = filesAt(root, base, folder).filter((file) => posix.dirname(file) === folder)
+  return markdown(listed).map((file) => ({ file, text: fileAt(root, base, file) }))
 }
 
 function personal(kind: Kind, env: NodeJS.ProcessEnv): AngleFile[] {

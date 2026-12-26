@@ -51,4 +51,19 @@ if [[ -z ${WL_SMOKE_FEEDBACK:-} || ! -f $WL_SMOKE_FEEDBACK ]]; then
       printf '%s\n' '[{"statuses":[],"check_runs":[]}]'; exit 0 ;;
   esac
 fi
-exec "$folder/gh-slow" "$@"
+# A test run has one process for the rest. A comment comes through the input, and a signal waits, so
+# those two have a process of their own.
+port='__PORT__'
+if [[ $port == __* || ${1:-}:${2:-} == issue:comment || -n ${WL_SMOKE_TASK_SIGNAL:-} ]] ||
+  ! { exec 3<>"/dev/tcp/127.0.0.1/$port"; } 2>/dev/null; then
+  exec "$folder/gh-slow" "$@"
+fi
+{
+  printf '%s\x1f' "$PWD" "${WL_SMOKE_PR:-}" "${WL_SMOKE_TASKS:-}" "${WL_SMOKE_FEEDBACK:-}" "${WL_SMOKE_PREVIEW:-}" "$@"
+  printf '\x1e'
+} >&3
+read -r code stream <&3
+if [[ $stream == err ]]; then exec 1>&2; fi
+if [[ $code == 0 ]]; then exec cat <&3; fi
+cat <&3
+exit "$code"
