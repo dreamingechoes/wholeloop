@@ -34,6 +34,7 @@ import { appendWatchEvent, newRunId, readRun } from '../state/store.js'
 import { keepProofs } from '../view/proof/keep.js'
 import { lookAfterReady } from './after-ready.js'
 import { beforeOwnWork, type Choice, chooseItems } from './choose.js'
+import { finishComment, repeatComments } from './comment.js'
 import { dayResumes, letThrough, openRuns, pauseLine, standing } from './escalation.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
 import { moveCards } from './move.js'
@@ -58,7 +59,6 @@ import {
   type Candidate,
   cause as causeOf,
   type Factory,
-  finishComment,
   goalsFor,
   goesLast,
   inPlace,
@@ -424,6 +424,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       jobs.unshift(...interrupted)
       // What the person did since the last pass, such as a merge or a drop, is on the board too.
       await moveCards(factory)
+      await repeatComments(factory)
       await signalsPass(factory, current, io.env, now, notes)
       // Its number costs no turn, so a goal that is over is said on a day without allowance too.
       const goals = await goalsFor(factory, current, now)

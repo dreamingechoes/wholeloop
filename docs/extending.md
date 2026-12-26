@@ -194,6 +194,60 @@ fi
 example-tracker move "$WHOLELOOP_TASK_ID" "$WHOLELOOP_TASK_TO"
 ```
 
+## Change a flag only from where it was read
+
+The command that changes a flag ends with the same codes as the one of a card:
+
+| Code | What it means |
+| --- | --- |
+| 0 | The flag was changed. `wl` reads it again, and counts the step only when it is there |
+| 3 | The flag is not where `{from}` says, so nothing was changed. Its last line can say where it is |
+| Another one | It failed. `wl` tells the person what to correct |
+
+For example, for a service that accepts the condition in the same request, whose command line ends with 9 when it is
+not met:
+
+```sh
+#!/bin/sh
+# change-flag <flag> <percent> <from>
+example-flags set "$1" --percent "$2" --only-from "$3"
+code=$?
+[ "$code" = 9 ] || exit "$code"
+example-flags read "$1"
+exit 3
+```
+
+```text
+wl config bind flag.search command "example-flags read search" --change "./scripts/change-flag {flag} {percent} {from}"
+```
+
+When the service has no condition, read the flag in the command just before you change it. That leaves a moment between
+the two, much shorter than the one without it. Let the command go down from any place, because turning something off has
+to work wherever somebody left it. `wl policy grant --preview` and `wl doctor --all` say which commands can refuse. A
+command without `{from}` works as well, and nobody can refuse there.
+
+## Send a comment only once
+
+The command of `tasks.comment` gets the text in `WHOLELOOP_TASK_COMMENT`, the task in `WHOLELOOP_TASK_ID` and
+`WHOLELOOP_TASK_URL`, and in `WHOLELOOP_TASK_KEY` a word that is the same each time for the same comment. When `wl` is
+interrupted while it sends one, nobody knows if it arrived, so it does not send it again.
+
+A command that looks for the key first can do better. It ends with 0 when the comment is there already:
+
+```sh
+#!/bin/sh
+example-tracker comments "$WHOLELOOP_TASK_ID" | grep -qF "$WHOLELOOP_TASK_KEY" && exit 0
+example-tracker comment "$WHOLELOOP_TASK_ID" --text "$WHOLELOOP_TASK_COMMENT
+
+$WHOLELOOP_TASK_KEY"
+```
+
+Say that it does with `--repeatable`, and grant the policy again. Then a comment whose answer was lost is sent once more:
+
+```text
+wl config bind tasks.comment command "./scripts/comment" --repeatable
+```
+
 Here `Ready` is the state of the tasks in the queue. Compare before you move, because a card that somebody moved
 says something that `wl` does not know.
 
@@ -376,8 +430,8 @@ project in `test/check/conventions.test.ts`.
 The [Flipper exposure recipe](../recipes/flipper-exposure/recipe.json) detects the dependency in
 `Gemfile`. Its `flag.checkout` command reads the percentage of actors; the `re:` selector extracts
 the numeric value and unit. Its `change` template has `{flag}` and `{percent}` placeholders, and `{from}`, which is
-optional: the percentage that `wl` read last. The recipe uses it to refuse a rise when somebody moved the flag in between.
-Lowering it is never refused, because turning something off has to work from anywhere.
+optional: the percentage that `wl` read last. The recipe uses it to refuse a rise when somebody moved the flag in between,
+and [ends with 3](#change-a-flag-only-from-where-it-was-read) then. Lowering it is never refused, because turning something off has to work from anywhere.
 `wl rollout` substitutes the approved flag and step values and prepares the command for the person.
 The next observation reads exposure through the bound command, and the recorded response carries
 its [evidence label](philosophy.md#evidence-label). See [Releasing in steps](loop.md#releasing-in-steps).

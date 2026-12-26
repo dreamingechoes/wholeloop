@@ -34,6 +34,7 @@ import { lastTrial, leaks } from '../policy/isolation.js'
 import { restrictionLines } from '../policy/policy.js'
 import { absent, turnEnv } from '../policy/variables.js'
 import { angleFiles } from '../review/angle-files.js'
+import { canRefuse } from '../rollout/exposure.js'
 import { repositoryConflicts, repositoryPreferences, repositoryRules } from '../rules/inventory.js'
 import { conflictLine } from '../rules/order.js'
 import { unreadGuidance, unreadLines } from '../rules/unread.js'
@@ -553,6 +554,20 @@ export const doctorCommand: Command = {
       }
     }
     if (checkout) {
+      try {
+        for (const { point, change } of resolveBindings(checkout, store))
+          if (point.startsWith('flag.') && change?.includes('{percent}'))
+            findings.push({
+              name: point,
+              ok: true,
+              detail: canRefuse(change)
+                ? 'its change can refuse when somebody moved it'
+                : 'its change goes on when somebody moved it. With {from} in the command, it could refuse',
+              ...(canRefuse(change) ? {} : { absent: true as const }),
+            })
+      } catch {
+        // Settings that cannot be read have a finding of their own.
+      }
       try {
         const environment = agentEnvironment(checkout, io.env)
         if (environment) {

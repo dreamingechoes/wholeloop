@@ -203,7 +203,11 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
               )
             : [`  ${item.stop.message} Next: ${item.stop.next}`]
           : []),
-        ...(item.comment ? [`  Tracker comment: ${item.comment}.`] : []),
+        ...(item.comment
+          ? [
+              `  Tracker comment: ${item.comment === 'sent' ? 'sent' : 'sent, and nobody knows if it arrived'}.`,
+            ]
+          : []),
         ...(item.card ? [`  ${cardLine(item.card)}`] : []),
       ]),
       ...(escalations.length ? ['Escalations:', ...escalationLines(escalations)] : []),

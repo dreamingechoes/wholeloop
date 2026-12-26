@@ -84,7 +84,7 @@ const SET_SIGNAL =
   'wl config set signals.<source>.<when|ignore|urgent|per-day> <value> [--user | --shared] [--json]'
 const SHOW = 'wl config show [--all] [--json]'
 const COPY = 'wl config copy-checks [--for <slug>] [--json]'
-const BIND = `wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--fields '<json>'] [--change "<template>"] [--about "<what for>"] [--user | --shared] [--json]`
+const BIND = `wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--fields '<json>'] [--change "<template>"] [--about "<what for>"] [--repeatable] [--user | --shared] [--json]`
 const PERSONAL = 'wl config personal [--json]'
 
 function current(root: string, read = readConfig): Config | null {
@@ -271,8 +271,8 @@ function show(
         ? [
             'Bindings:',
             ...bindings.map(
-              ({ point, channel, source, change, value, about }) =>
-                `  ${point}: ${channel}${source ? ` · ${source}` : ''}${value ? ` · selects ${value}` : ''}${change ? ` · prepares ${change}` : ''}${about ? ` · for ${about}` : ''}`,
+              ({ point, channel, source, change, value, about, repeatable }) =>
+                `  ${point}: ${channel}${source ? ` · ${source}` : ''}${value ? ` · selects ${value}` : ''}${change ? ` · prepares ${change}` : ''}${about ? ` · for ${about}` : ''}${repeatable ? ' · can run again' : ''}`,
             ),
             ...(all ? unbound.map((point) => `  ${point}: unbound`) : []),
           ]
@@ -297,6 +297,7 @@ function bind(args: string[], io: Io): number {
       change: { type: 'string' },
       fields: { type: 'string' },
       about: { type: 'string' },
+      repeatable: { type: 'boolean' },
     },
     BIND,
     true,
@@ -318,7 +319,10 @@ function bind(args: string[], io: Io): number {
             : { fields: (toolArguments(values.fields) ?? { '': '' }) as Record<string, string> }),
         }
       : undefined
-  const binding = bindingFor(point, channel, source, tool, values.change, value, values.about)
+  const binding = bindingFor(
+    ...([point, channel, source, tool, values.change, value, values.about] as const),
+    values.repeatable,
+  )
   if (typeof binding === 'string') throw usageError(binding, BIND)
   if (values.user && values.shared) throw usageError('Choose --user or --shared.', BIND)
   if (values.user) {

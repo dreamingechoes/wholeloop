@@ -383,7 +383,7 @@ wl config set client.<id> <path> [--json]
 wl config show [--all] [--json]
 wl config personal [--json]
 wl config copy-checks [--for <slug>] [--json]
-wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--fields '<json>'] [--change "<template>"] [--about "<what for>"] [--user | --shared] [--json]
+wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--fields '<json>'] [--change "<template>"] [--about "<what for>"] [--repeatable] [--user | --shared] [--json]
 wl config apply <recipe> [--value <name>=<text>]... [--user | --shared] [--json]
 wl config detect [--json]
 ```

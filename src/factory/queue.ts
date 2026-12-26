@@ -21,7 +21,14 @@ export function taskBindings(root: string, store: string) {
   )
   const fingerprint = queue
     ? createHash('sha256')
-        .update(JSON.stringify([queue.source, comment?.source ?? null]))
+        .update(
+          JSON.stringify([
+            queue.source,
+            comment?.source ?? null,
+            // Sending twice is part of what the person agrees to. Without it, older grants go on.
+            ...(comment?.repeatable ? ['repeatable'] : []),
+          ]),
+        )
         .digest('hex')
     : undefined
   return { queue, comment, fingerprint }
@@ -170,24 +177,4 @@ export async function readQueue(
   if (result.exitCode !== 0 || result.truncated)
     return ask('The bound task queue command failed or returned too much data.')
   return parseQueue(result.stdout ?? '', problems)
-}
-
-export async function commentOnTask(
-  root: string,
-  env: NodeJS.ProcessEnv,
-  source: string,
-  item: Task,
-  text: string,
-) {
-  const result = await runCommand(source, {
-    cwd: root,
-    timeoutMs: 30_000,
-    env: {
-      ...env,
-      WHOLELOOP_TASK_ID: item.id,
-      WHOLELOOP_TASK_URL: item.url,
-      WHOLELOOP_TASK_COMMENT: text,
-    },
-  })
-  return result.exitCode === 0
 }

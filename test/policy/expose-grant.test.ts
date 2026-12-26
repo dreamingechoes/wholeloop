@@ -47,6 +47,20 @@ it('shows each command and its most before it asks, and keeps them', async () =>
   expect((await f.invoke(args)).err).toContain('policy-person')
 })
 
+it('says which commands can refuse a change that comes too late', async () => {
+  const f = await project()
+  await f.bind('echo {flag} {percent}')
+  await f.bind('echo {flag} {percent} --only-from {from}', 'cart')
+  const shown = await f.invoke([...EXPOSED, '--expose', 'search=50,cart=50', '--preview'])
+  expect(shown.out).toMatch(/echo search 50\n +With \{from\} in it, it could refuse/)
+  expect(shown.out).toMatch(/--only-from \{from\}\n +It can refuse when somebody moved it/)
+  const doctor = (await f.invoke(['doctor', '--all'])).out
+  expect(doctor).toMatch(/flag\.cart +its change can refuse when somebody moved it/)
+  expect(doctor).toMatch(
+    /· flag\.search +its change goes on when somebody moved it\. With \{from\}/,
+  )
+})
+
 it('refuses what it could not do, or what nobody named', async () => {
   const f = await project()
   await f.bind('Set {flag} to {percent}% in the dashboard')

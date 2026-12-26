@@ -44,9 +44,10 @@ import { findRun } from '../state/runs.js'
 import { appendEvent, readRun } from '../state/store.js'
 import { type Chosen, sliceNamed } from './choose.js'
 import { onTracker } from './claims.js'
+import { finishComment } from './comment.js'
 import { integrateRun } from './integration.js'
 import { moveCards } from './move.js'
-import { commentOnTask, type Task } from './queue.js'
+import type { Task } from './queue.js'
 import { factoryPreference } from './settings.js'
 import { taskNow } from './task-now.js'
 
@@ -217,38 +218,6 @@ function trackStop({ root, store }: Factory, slug: string, error: unknown) {
       message: cause(error),
       next: error instanceof CliError ? error.next : 'Inspect the recorded work.',
     },
-  })
-}
-
-/** Leave the run's single comment on its tracker item, when the policy allows one. */
-export async function finishComment({ root, store, io, authorized }: Factory, slug: string) {
-  const run = findRun(store, root, slug)
-  // A proposal is not an item of the tracker, so there is nothing to comment on.
-  if (!run || !onTracker(run) || run.trackerComment) return
-  // It has one comment, and the end of a day is not where the work ended.
-  if (run.headless?.stop?.resumes && !run.factoryStop) return
-  // What was agreed goes in that comment, so it waits until something is.
-  if (run.criteria && !run.specHash) return
-  const { current, comment } = authorized()
-  if (!current.comment || !comment) return
-  const next = run.factoryStop?.next ?? run.headless?.stop?.next ?? 'Review the recorded run.'
-  // An interrupted tracker call may have succeeded. Reserve the attempt before sending it.
-  appendEvent(store, run.id, root, { type: 'factory.commented', state: 'attempted' })
-  const sent = await commentOnTask(
-    root,
-    io.env,
-    comment.source,
-    run.tracker,
-    [
-      `${run.slug}: ${endpoint(run)}.`,
-      ...(run.pr ? [`Pull request: ${run.pr.url}`] : []),
-      `Next: ${next}`,
-      ...(run.criteria ? ['', ...agreedLines(run.criteria)] : []),
-    ].join('\n'),
-  )
-  appendEvent(store, run.id, root, {
-    type: 'factory.commented',
-    state: sent ? 'sent' : 'unconfirmed',
   })
 }
 

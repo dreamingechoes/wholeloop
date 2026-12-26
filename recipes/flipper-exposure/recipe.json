@@ -1,10 +1,11 @@
 {
+  "note": "Its change reads the flag just before it raises it, because Flipper documents no condition for that. A moment is left between the two.",
   "bindings": {
     "flag.checkout": {
       "channel": "command",
       "source": "bundle exec rails runner 'puts \"#{Flipper[:checkout].percentage_of_actors_value}%\"'",
       "value": "re:(\\d+(?:\\.\\d+)?%)",
-      "change": "bundle exec rails runner 'flag = Flipper[\"{flag}\"]; now = flag.percentage_of_actors_value; abort \"The flag is at #{now}%, and not at {from}%\" if {percent} > now && now != {from}; flag.enable_percentage_of_actors({percent})'"
+      "change": "bundle exec rails runner 'flag = Flipper[\"{flag}\"]; now = flag.percentage_of_actors_value; (puts \"The flag is at #{now}%, and not at {from}%\"; exit 3) if {percent} > now && now != {from}; flag.enable_percentage_of_actors({percent})'"
     }
   },
   "detect": {

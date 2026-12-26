@@ -23,6 +23,8 @@ export const integrationBinding = object({
   recipe: optional(string),
   /** What a place of research.<name> is for. */
   about: optional(string),
+  /** The command of tasks.comment looks for its key, so running it again leaves one comment (#689). */
+  repeatable: optional(boolean),
 })
 export const recipeProposal = object({
   recipe: string,
