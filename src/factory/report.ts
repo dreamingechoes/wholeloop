@@ -190,7 +190,10 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
           (record) =>
             `  ${decisionLine(record)}${record.replaced ? ` Replaced by the person: ${record.replaced}` : ''}`,
         ),
-        ...(item.later ?? []).map((record) => `  ${laterLine(record)}`),
+        ...(item.later ?? []).map(
+          (record) =>
+            `  ${laterLine(record)}${record.replaced ? ` Replaced by the person: ${record.replaced}` : ''}`,
+        ),
         ...(item.stop && item.stop.reason !== 'endpoint'
           ? item.stop.proposal
             ? [...item.stop.message.split('\n'), `Next: ${item.stop.next}`].map(

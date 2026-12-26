@@ -40,3 +40,16 @@ export const flagRemoval = object({
   call: optional(object({ session: clientSession, id: string })),
   detail: optional(string),
 })
+/** The work that a decision asks for, as a task of the team. */
+const nextTaskFields = {
+  title: string,
+  to: string,
+  /** What the person read before they sent it. */
+  digest: optional(string),
+  mark: optional(string),
+  url: optional(string),
+  /** Why it is not in the queue. */
+  note: optional(string),
+}
+export const nextTask = object(nextTaskFields)
+export const nextTaskRecord = object({ ...nextTaskFields, at: string })

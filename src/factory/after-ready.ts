@@ -1,9 +1,11 @@
 // What a policy does with a change after its pull request is ready, in the order that lets harm stop the
-// rest: first what users already see, then what merges, and last what is released (#647).
+// rest: first what users already see, then what merges, and last what is
+// released and what its numbers said (#647, #648).
 import type { Policy } from '../policy/policy.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { brokenPause, lookAtMerges, mergedLine } from './after-merge.js'
+import { learnPass } from './learn-pass.js'
 import type { Pulls } from './pulls.js'
 import { followRollouts, rolloutPause } from './rollouts.js'
 import { releasePass } from './settle-release.js'
@@ -41,9 +43,11 @@ export async function lookAfterReady(
   if (merges.merged) said.push(mergedLine(merges.merged))
   const releases = await releasePass(place, grant, given.now)
   said.push(...releases.released.map((slug) => `Released ${slug}, by the policy.`))
+  const learned = await learnPass(place, grant, given.now)
+  said.push(...learned.said)
   return {
     ...{ due: merges.due, parked: merges.parked, said },
-    notices: [...merges.notices, ...releases.notices],
+    notices: [...merges.notices, ...releases.notices, ...learned.notices],
     harm: harm(),
   }
 }

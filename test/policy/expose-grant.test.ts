@@ -70,6 +70,34 @@ it('refuses what it could not do, or what nobody named', async () => {
   expect(f.stored()).toBeNull()
 })
 
+it('says how it decides after a release, and grants it only by its name', async () => {
+  const f = await project()
+  const learned = ['policy', 'grant', '--until', 'learned', '--points', 'release,learn']
+  const needs = 'Deciding after a release needs --until learned'
+  for (const [args, message] of [
+    [['policy', 'grant', '--until', 'released', '--points', 'release,learn'], needs],
+    [['policy', 'grant', '--until', 'released', '--points', 'release', '--follow-ups'], needs],
+    [
+      ['policy', 'grant', '--until', 'learned', '--points', 'learn'],
+      'the points release and learn',
+    ],
+    [[...learned, '--iterations', '0'], 'iterations'],
+  ] as const) {
+    const { code, err } = await f.invoke([...args])
+    expect(code, args.join(' ')).toBe(2)
+    expect(err, args.join(' ')).toContain(message)
+  }
+  const shown = await f.invoke([...learned, '--preview'])
+  expect(shown.out).toContain('Remove     when a guardrail is crossed')
+  expect(shown.out).toContain('Next task  stays as a proposal')
+  expect(f.stored()).toBeNull()
+  expect((await f.invoke([...learned, '--follow-ups'])).code).toBe(0)
+  expect(f.stored()?.learn).toMatchObject({ iterations: 2, followUps: true })
+  expect((await f.invoke(['policy', 'show'])).out).toContain(
+    'Endpoint: learned. Points: release, learn.',
+  )
+})
+
 it.each([
   ['one day', 24],
   ['7 days', 168],

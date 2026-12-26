@@ -127,7 +127,8 @@ function release({ run, runs }: PhaseInput): Phase {
 }
 
 function learn({ run, decisionDue, hasSuccess }: PhaseInput, released: boolean): Phase {
-  if (run.learned) return done(`Decided to ${run.learned.decision}`)
+  if (run.learned)
+    return done(`Decided to ${run.learned.decision}${run.learned.policy ? ', by the policy' : ''}`)
   if (run.partOf && !hasSuccess && !run.checkpoints)
     return phase('not needed', `Measured with ${run.partOf.slug}`)
   if (!released) return NOT_YET

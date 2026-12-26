@@ -507,6 +507,25 @@
                   "required": ["flags", "wait", "conditions"],
                   "additionalProperties": false
                 },
+                "learn": {
+                  "type": "object",
+                  "properties": {
+                    "iterations": {
+                      "type": "number"
+                    },
+                    "followUps": {
+                      "const": true
+                    },
+                    "conditions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": ["iterations", "conditions"],
+                  "additionalProperties": false
+                },
                 "queue": {
                   "type": "string"
                 },
@@ -2057,6 +2076,9 @@
                   },
                   "against": {
                     "enum": ["go", "hold", "drop", "keep", "iterate", "remove"]
+                  },
+                  "policy": {
+                    "type": "string"
                   }
                 },
                 "required": ["decision", "note"],
@@ -2066,6 +2088,34 @@
                 "type": "null"
               }
             ]
+          },
+          "nextTask": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "digest": {
+                "type": "string"
+              },
+              "mark": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              }
+            },
+            "required": ["title", "to", "at"],
+            "additionalProperties": false
           },
           "cases": {
             "type": "array",
@@ -2319,6 +2369,9 @@
                   }
                 },
                 "at": {
+                  "type": "string"
+                },
+                "replaced": {
                   "type": "string"
                 }
               },

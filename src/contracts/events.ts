@@ -2,7 +2,7 @@
 
 import { caseEnded, casePoint, caseSettles, caseStarted, decisionOption } from './against.js'
 import { boardContent } from './board.js'
-import { checkpoint, flagRemoval, impactRow } from './checkpoints.js'
+import { checkpoint, flagRemoval, impactRow, nextTask } from './checkpoints.js'
 import { personCheck } from './confirm.js'
 import { cardMove, escalationKind, intakePause, leftItem, notificationState } from './factory.js'
 import { keptForecast, stepCost } from './forecast.js'
@@ -539,6 +539,8 @@ export const eventSchema = union(
     inputChange: optional(string),
   }),
   event('learn.flag-removal', { followUp: flagRemoval }),
+  // Written before the task is made, with a mark that finds it when the answer is lost (#648).
+  event('learn.next-task', { task: nextTask }),
   // What the person was shown before creating the board. The creation refuses anything else (#496).
   event('learn.board-shown', { digest: string }),
   event('learn.board', {
@@ -608,5 +610,6 @@ export const eventSchema = union(
     heard: optional(heard),
     against: optional(decisionOption),
     impact: optional(array(impactRow)),
+    policy: optional(laterDecision),
   }),
 )

@@ -405,6 +405,8 @@ function actionLevels(
         const decision = run.learned?.decision
         if (
           (decision !== 'iterate' && decision !== 'remove') ||
+          // Its task is in the tracker, and the queue takes it from there.
+          run.nextTask?.url ||
           sorted.some((other) => other.after?.run === run.id && other.phase !== 'dropped')
         )
           return []
@@ -412,7 +414,7 @@ function actionLevels(
           forRun(run, current, {
             kind: 'plan',
             slug: run.slug,
-            text: `The person chose to ${decision} ${run.slug}. Its recorded evidence is ready for the next plan.`,
+            text: `${run.learned?.policy ? 'The policy' : 'The person'} chose to ${decision} ${run.slug}. Its recorded evidence is ready for the next plan.`,
             ...planAfter(run, decision, invoke),
             ready: true,
           }),

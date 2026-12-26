@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/learn-task@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/learn-task@1"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "decision": {
+      "enum": ["keep", "iterate", "remove"]
+    },
+    "title": {
+      "type": "string"
+    },
+    "body": {
+      "type": "string"
+    },
+    "destination": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string"
+    }
+  },
+  "required": ["schema", "slug", "decision", "title", "body", "destination"],
+  "additionalProperties": false
+}

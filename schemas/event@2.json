@@ -9603,6 +9603,66 @@
           "additionalProperties": false
         },
         "type": {
+          "const": "learn.next-task"
+        },
+        "task": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            },
+            "digest": {
+              "type": "string"
+            },
+            "mark": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": ["title", "to"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "task"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
           "const": "learn.board-shown"
         },
         "digest": {
@@ -11653,6 +11713,38 @@
             ],
             "additionalProperties": false
           }
+        },
+        "policy": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "point": {
+              "enum": ["merge", "release", "expose", "learn"]
+            },
+            "heard": {
+              "const": "policy"
+            },
+            "evidence": {
+              "type": "string"
+            },
+            "angles": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "required": ["id", "point", "heard", "evidence"],
+          "additionalProperties": false
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "decision", "success"],

@@ -9,6 +9,7 @@ import type { Io } from '../cli/io.js'
 import { type GoalStop, goalWork, startGoalAttempt } from '../goal/intake.js'
 import { hostFor } from '../hosts/index.js'
 import type { Binding } from '../integrations/bindings.js'
+import { followedBy, sentBackBy } from '../learn/next-task.js'
 import { maintenanceWork } from '../maintenance/intake.js'
 import { writtenType } from '../maintenance/items.js'
 import { startProposal, trackerId } from '../maintenance/start.js'
@@ -307,11 +308,16 @@ export async function take(
     }
     const work = workFrom(item, current, root, store, Boolean(earlier), type)
     slug = work.slug
+    // Anybody can write this line, so it only links to a change that was sent back here.
+    const named = followedBy(item.body)
+    const sent = named && !earlier && !work.initiative ? findRun(store, root, named) : null
+    const followed = sent && sentBackBy(sent) ? sent.slug : null
     await startPlan(
       [
         '--type',
         work.kind,
         ...(work.initiative ? ['--in', work.initiative] : []),
+        ...(followed ? ['--after', followed] : []),
         '--',
         slug,
         item.title,

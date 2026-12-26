@@ -537,8 +537,8 @@ of yours on the same files always goes first.
 the repository or by you, the review stops counting until you grant the policy again, and `wl policy show` says so.
 Raising them needs nothing.
 
-**What stays with you.** Merging into the default branch, unless you [grant that too](#merge-with-nobody-there), a PRD, a release, a step of a rollout, a message, the checks that
-only a person can do, and the decision after a release. Maintenance still ends at a draft. The repository can also ask for
+**What stays with you.** Merging into the default branch, unless you [grant that too](#merge-with-nobody-there), a PRD, a [release or a step of a rollout](#release-and-widen-with-nobody-there), a message, the checks that
+only a person can do, and the [decision after a release](#decide-what-its-numbers-already-say). Maintenance still ends at a draft. The repository can also ask for
 a person with its approval rules or forbid paths, and that narrows any grant.
 
 **What you can see.** The pull request, `wl status` and `wl policy report` name the policy and the scores, and say that no
@@ -660,6 +660,44 @@ again. After it went back, only you widen it again, with `wl rollout <slug>`. Th
 ```sh
 wl config set policy-person release,expose --shared
 ```
+
+### Decide what its numbers already say
+
+The last point closes the loop. Each plan says what its change is for, how that is measured and
+[when](loop.md). With `learn`, `wl` decides when those numbers leave no doubt:
+
+```sh
+wl policy grant --until learned --points spec,result,ready,merge,release,learn --review angles --follow-ups
+```
+
+It is a rule, and no model has a part in it. The same numbers always give the same decision:
+
+| What the last reading says | What is decided |
+| --- | --- |
+| Every measure reached its target, and every guardrail held | Keep |
+| A measure or a check did not reach it, and every guardrail held | Iterate |
+| A guardrail is crossed | Remove |
+| A number has no data or no baseline, a person gave it, a check needs a person, or there are new errors | Yours. It tells you once, and looks again each day |
+
+An earlier date of the plan is only a reading. An initiative and its slices are always yours to decide. With a rollout, the dates count from the step that reached everybody. Add
+`expose` and `--expose <flag>=100` to the grant, and the policy takes it there too.
+
+**The next task.** With `--follow-ups`, a decision to iterate or to remove becomes a task in the place where your tasks
+are, `tasks.track` or the issues of the code host. It has the numbers, what the change was for and the change that it
+follows. It goes to your queue when `tasks.move` is bound and `queue-states` names the state `queued`, and then the same
+policy takes it. The issues of a public project are public, and so are these numbers. Without `--follow-ups`, the
+proposal waits for you:
+
+```sh
+wl learn <slug> --next-task            # shows the task, and creates nothing
+wl learn <slug> --next-task --create   # creates what you read
+```
+
+**Its limits.** `--iterations` is how many attempts in a row it can ask for, 2 by default. After that, a change that does
+not reach its target is yours. The runs, tokens and days of the grant count for every attempt.
+
+**How to change it.** `wl learn <slug> --decision <keep|iterate|remove> --note "<why>"` replaces the decision with yours,
+at any moment. The record keeps both. A task that exists already stays open, and `wl` says where it is.
 
 ### Take work from a tracker
 

@@ -269,6 +269,7 @@ wl learn <slug> --rehearse [--json]
 wl learn <slug> [--baseline] [--metric <name> --value "<number or no data>" | --redefine <name> --note "<why>"] [--json]
 wl learn <slug> --board [--create | --at <url>] [--json]
 wl learn <slug> --errors [--json] | wl learn <slug> --error <id> --known --note "<why>" [--json]
+wl learn <slug> --next-task [--create] [--json]
 ```
 
 ### wl lessons
@@ -296,7 +297,7 @@ wl clean [--old-folders] [--json]
 Grant, inspect or revoke a repository policy
 
 ```text
-wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated|merged|released|exposed] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--signals <source>=<n>,...] [--goals <goal>=<n>,...] [--merges <n>] [--revert] [--expose <flag>=<percent>,...] [--isolated] [--preview] [--json]
+wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated|merged|released|exposed|learned] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--signals <source>=<n>,...] [--goals <goal>=<n>,...] [--merges <n>] [--revert] [--expose <flag>=<percent>,...] [--follow-ups] [--iterations <n>] [--isolated] [--preview] [--json]
 wl policy show|revoke [--json]
 wl policy extend [--expires <days>] [--json]
 wl policy report [--since <date>] [--json]

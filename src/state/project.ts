@@ -3,6 +3,7 @@
 
 import { afterDecision, type OpposingCase, type Option, withCase } from '../against/case.js'
 import type { recordedBoard } from '../contracts/board.js'
+import type { nextTaskRecord } from '../contracts/checkpoints.js'
 import type { cardMove } from '../contracts/factory.js'
 import type { goalMeasured, goalRun, goalUnmeasured } from '../contracts/goal.js'
 import type { headlessState, headlessStop } from '../contracts/headless.js'
@@ -277,7 +278,9 @@ export interface RunState {
   merge: { commit: string; at: string; confirmed?: string[]; head?: string } | null
   deploymentPending?: true
   /** The person's decision after release, once wl learn recorded it (#90). */
-  learned: { decision: string; note: string | null; against?: Option } | null
+  learned: { decision: string; note: string | null; against?: Option; policy?: string } | null
+  /** The task of the work that the decision asked for (#648). */
+  nextTask?: Value<typeof nextTaskRecord>
   /** The cases that another reader made against an option, the oldest first (#528). */
   cases?: OpposingCase[]
   /** Latest measurement and comparable baseline, when a metric was read (#305). */
@@ -475,7 +478,11 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       event.type !== 'decision.case-settled'
     )
       state.lastSession = event.session ?? null
-    if (event.type === 'policy.released' || event.type === 'rollout.updated') {
+    if (
+      event.type === 'policy.released' ||
+      event.type === 'rollout.updated' ||
+      event.type === 'learn.recorded'
+    ) {
       if (event.policy)
         state.laterDecisions = [...(state.laterDecisions ?? []), { ...event.policy, at: event.at }]
     } else if ('policy' in event && event.policy && event.type !== 'policy.merging')
@@ -1133,9 +1140,23 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           state.decisionState = { ...state.decisionState, learn: event.decisionState }
         if (event.impact) state.impact = event.impact
         heardFrom(state, event.heard)
-        state.learned = { decision: event.decision, note: event.note ?? null, ...seenCase(event) }
+        // The person can always change it, and the record keeps both.
+        if (!event.policy && state.laterDecisions)
+          state.laterDecisions = state.laterDecisions.map((made) =>
+            made.point === 'learn' && !made.replaced
+              ? { ...made, replaced: `${event.decision}${event.note ? `: ${event.note}` : ''}` }
+              : made,
+          )
+        if (state.learned?.decision !== event.decision) delete state.nextTask
+        state.learned = {
+          ...{ decision: event.decision, note: event.note ?? null, ...seenCase(event) },
+          ...(event.policy ? { policy: event.policy.id } : {}),
+        }
         if (state.cases) state.cases = afterDecision(state.cases)
         state.phase = 'learned'
+        break
+      case 'learn.next-task':
+        state.nextTask = { ...event.task, at: event.at }
         break
       case 'notes.retired':
         state.notesRetired = event.reason

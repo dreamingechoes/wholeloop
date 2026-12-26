@@ -96,7 +96,7 @@ it.concurrent('takes a merge only by its name, with a review by angles and a way
     [['--until', 'merged', '--points', 'merge'], whole],
     [['--until', 'ready', '--points', 'ready', '--merges', '2'], 'belong to the point merge'],
     [['--until', 'ready', '--points', 'ready', '--revert'], 'belong to the point merge'],
-    [['--points', 'learn'], 'learn stays with the person'],
+    [['--points', 'rollout'], 'rollout stays with the person'],
   ] as const) {
     const { code, err } = await f.grant([...args], 'y')
     expect(code, args.join(' ')).not.toBe(0)

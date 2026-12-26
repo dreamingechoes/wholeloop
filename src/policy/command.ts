@@ -31,7 +31,7 @@ import { listRuns } from '../state/runs.js'
 import { appendEvent, newRunId, readRun, writeRepositoryState } from '../state/store.js'
 import { grantProblem } from './angle-review.js'
 import { decisionLine, personDecides } from './decision.js'
-import { EXPOSED, exposeFrom, releaseFrom } from './expose-grant.js'
+import { EXPOSED, exposeFrom, LEARNED, learnFrom, releaseFrom } from './expose-grant.js'
 import { isolationLines, lastTrial, trialLines, tryLimits } from './isolation.js'
 import {
   keptLine,
@@ -47,6 +47,7 @@ import {
   costDefaults,
   DAY,
   endOf,
+  LATER_ENDS,
   laterPoints,
   type Policy,
   policyReach,
@@ -60,7 +61,7 @@ import { noteShown, requirePerson } from './shown.js'
 import { turnEnv, underGrant, variableLines, variablesOf } from './variables.js'
 
 const GRANT =
-  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated|merged|released|exposed] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--signals <source>=<n>,...] [--goals <goal>=<n>,...] [--merges <n>] [--revert] [--expose <flag>=<percent>,...] [--isolated] [--preview] [--json]'
+  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated|merged|released|exposed|learned] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--signals <source>=<n>,...] [--goals <goal>=<n>,...] [--merges <n>] [--revert] [--expose <flag>=<percent>,...] [--follow-ups] [--iterations <n>] [--isolated] [--preview] [--json]'
 const REVIEW = 'wl policy review <slug> [--finding "<open finding>"] [--json]'
 const OVERRIDE = 'wl policy override <slug> <point> --note "<why>" [--json]'
 export const PRESETS = {
@@ -80,8 +81,8 @@ export const PRESETS = {
   },
 }
 /** The ends after a ready pull request, which a published `until` does not have. */
-const LATER_ENDS = ['merged', 'released', 'exposed'] as const
-const GRANTED_LATER: readonly string[] = ['merge', 'release', 'expose']
+const ENDS = Object.values(LATER_ENDS)
+const NAMED_LATER: readonly string[] = LATER_POINTS
 const text = { type: 'string' } as const
 const bool = { type: 'boolean' } as const
 const list = (raw: string | undefined, fallback: string[] = []) =>
@@ -154,6 +155,7 @@ const NEEDS = {
     'Requires the checks of the exact commit, a review by angles at its minimum, and what the repository asks for.',
   release: 'Requires a deployment that ended well.',
   expose: 'Requires every number of the step, read by a command, and every guardrail held.',
+  learn: 'Requires every measure of the plan, read by a command at its last date.',
 }
 
 /** How far a policy goes here, with the points that come after a ready pull request. */
@@ -470,16 +472,35 @@ function mergeFrom(
 
 /** The points after the merge. Each one is named, and the end says that nobody forgot one. */
 function afterMergeFrom(
-  given: { end: string | undefined; points: readonly string[]; expose: string | undefined },
+  given: {
+    end: string | undefined
+    points: readonly string[]
+    expose: string | undefined
+    followUps: boolean
+    iterations: string | undefined
+  },
   merges: boolean,
   root: string,
   store: string,
   io: Io,
-): Pick<Policy, 'release' | 'expose'> {
-  const { end, points, expose } = given
-  const wanted = end === 'exposed' ? ['release', 'expose'] : end === 'released' ? ['release'] : []
-  const named = ['release', 'expose'].filter((point) => points.includes(point))
-  if (named.join() !== wanted.join() || (expose !== undefined && end !== 'exposed'))
+): Pick<Policy, 'release' | 'expose' | 'learn'> {
+  const { end, points, expose, followUps, iterations } = given
+  const moves = points.includes('expose')
+  const wanted = [
+    ...(end === 'released' || end === 'exposed' || end === 'learned' ? ['release'] : []),
+    // A change can be measured without a rollout, or after one that the person takes further.
+    ...(end === 'exposed' || (end === 'learned' && moves) ? ['expose'] : []),
+    ...(end === 'learned' ? ['learn'] : []),
+  ]
+  const named = ['release', 'expose', 'learn'].filter((point) => points.includes(point))
+  if (end !== 'learned' && (points.includes('learn') || followUps || iterations !== undefined))
+    throw usageError(
+      'Deciding after a release needs --until learned with the points release and learn. --follow-ups and --iterations belong to it.',
+      LEARNED,
+    )
+  if (end === 'learned' && named.join() !== wanted.join())
+    throw usageError('--until learned needs the points release and learn by their names.', LEARNED)
+  if (named.join() !== wanted.join() || (expose !== undefined && !moves))
     throw usageError(
       'Releasing needs --until released with the point release. Moving a rollout needs --until exposed with release, expose and --expose <flag>=<percent>.',
       EXPOSED,
@@ -490,6 +511,9 @@ function afterMergeFrom(
   return {
     ...(wanted.includes('release') ? { release: releaseFrom(merges) } : {}),
     ...(wanted.includes('expose') ? { expose: exposeFrom(expose, root, store, io.env) } : {}),
+    ...(wanted.includes('learn')
+      ? { learn: learnFrom(number(iterations ?? '2', 'iterations'), followUps) }
+      : {}),
   }
 }
 
@@ -557,6 +581,8 @@ async function grant(args: string[], io: Io, root: string, store: string) {
       merges: text,
       revert: bool,
       expose: text,
+      'follow-ups': bool,
+      iterations: text,
       isolated: bool,
       preview: bool,
       json: bool,
@@ -567,23 +593,20 @@ async function grant(args: string[], io: Io, root: string, store: string) {
   if (presetName !== 'week' && presetName !== 'overnight')
     throw usageError('Choose overnight or week.', GRANT)
   const preset = PRESETS[presetName]
-  const end = LATER_ENDS.find((name) => name === values.until)
+  const end = ENDS.find((name) => name === values.until)
   const until = POLICY_ENDPOINTS.find(
     (item) => item === (end ? 'ready' : (values.until ?? 'draft')),
   )
   if (!until)
-    throw usageError(
-      `Choose an endpoint from ${[...POLICY_ENDPOINTS, ...LATER_ENDS].join(', ')}.`,
-      GRANT,
-    )
+    throw usageError(`Choose an endpoint from ${[...POLICY_ENDPOINTS, ...ENDS].join(', ')}.`, GRANT)
   const named = list(values.points)
   const points = named
-    .filter((value) => !GRANTED_LATER.includes(value))
+    .filter((value) => !NAMED_LATER.includes(value))
     .map(
       (value) =>
         POLICY_POINTS.find((point) => point === value) ??
         ask(
-          `${value} stays with the person. The policy points are ${[...POLICY_POINTS, ...GRANTED_LATER].join(', ')}.`,
+          `${value} stays with the person. The policy points are ${[...POLICY_POINTS, ...LATER_POINTS].join(', ')}.`,
         ),
     )
   const kinds = list(values.kinds, ['fix']).map((kind) => {
@@ -638,7 +661,10 @@ async function grant(args: string[], io: Io, root: string, store: string) {
   const later = {
     ...(merge ? { merge } : {}),
     ...afterMergeFrom(
-      { end, points: named, expose: values.expose },
+      {
+        ...{ end, points: named, expose: values.expose, iterations: values.iterations },
+        followUps: values['follow-ups'] === true,
+      },
       Boolean(merge),
       ...([root, store, io] as const),
     ),
@@ -781,7 +807,10 @@ export const policyCommand: Command = {
               (record) =>
                 `${record.slug}: ${decisionLine(record)}${record.replaced ? ` Replaced by the person: ${record.replaced}` : ''}`,
             ),
-            ...later.map((record) => `${record.slug}: ${laterLine(record)}`),
+            ...later.map(
+              (record) =>
+                `${record.slug}: ${laterLine(record)}${record.replaced ? ` Replaced by the person: ${record.replaced}` : ''}`,
+            ),
             ...(!decisions.length && !later.length ? ['No decisions recorded by a policy.'] : []),
             ...(summary.warning ? [summary.warning] : []),
           ].join('\n'),

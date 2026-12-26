@@ -53,6 +53,14 @@ export const exposeGrant = object({
   wait: number,
   conditions: strings,
 })
+/** Deciding about each change once its last date to measure came (#648). */
+export const learnGrant = object({
+  /** How many attempts in a row it may ask for the same result. */
+  iterations: number,
+  /** Whether it writes the next task where the team has its tasks. */
+  followUps: optional(literal(true)),
+  conditions: strings,
+})
 export const policyGrant = object({
   id: string,
   root: string,
@@ -75,6 +83,7 @@ export const policyGrant = object({
   merge: optional(mergeGrant),
   release: optional(releaseGrant),
   expose: optional(exposeGrant),
+  learn: optional(learnGrant),
   queue: optional(string),
   /** The fingerprint of the command that may move cards. Without it, none moves (#547). */
   move: optional(string),
@@ -138,7 +147,12 @@ const laterFields = {
   angles: optional(array(nullable(number))),
 }
 export const laterDecision = object(laterFields)
-export const laterRecordFields = { ...laterFields, at: string }
+export const laterRecordFields = {
+  ...laterFields,
+  at: string,
+  /** What the person decided instead. */
+  replaced: optional(string),
+}
 export const laterRecord = object(laterRecordFields)
 export const pipelineState = oneOf('passed', 'failed', 'absent')
 /** A merge that the policy decided, from the moment before the host was asked. */

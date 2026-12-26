@@ -24,6 +24,28 @@ export const releaseFrom = (merges: boolean): NonNullable<Policy['release']> => 
   conditions: releaseConditions(merges),
 })
 
+export const LEARNED =
+  'wl policy grant --until learned --points spec,result,ready,merge,release,learn --review angles --follow-ups'
+
+/** What the numbers decide. The rule is in learn/verdict.ts, and no model has a part in it. */
+export function learnFrom(iterations: number, followUps: boolean): NonNullable<Policy['learn']> {
+  return {
+    iterations,
+    ...(followUps ? { followUps: true as const } : {}),
+    conditions: [
+      'wl decides about each change that it built, once its last date to measure came.',
+      '  Keep       when every measure reached its target and every guardrail held',
+      `  Iterate    when a measure did not, up to ${iterations} ${iterations === 1 ? 'attempt' : 'attempts'} in a row`,
+      '  Remove     when a guardrail is crossed',
+      '  It leaves  what has no data, no baseline or needs a person, with you',
+      followUps
+        ? '  Next task  goes where your tasks are, and then follows this same policy'
+        : '  Next task  stays as a proposal, and you send it',
+      '  To end it  wl policy revoke, or wl learn <slug> --decision to change one',
+    ],
+  }
+}
+
 /** A template can be words for the person, and those cannot be run. */
 function startsProgram(command: string, env: NodeJS.ProcessEnv): boolean {
   const [first = ''] = command.trim().split(/\s+/)

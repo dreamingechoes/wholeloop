@@ -681,6 +681,18 @@ Flag: flag.checkout
   { name: name('cost'), args: ['cost', SLUG] },
   { name: name('cost'), args: ['cost'] },
   { name: name('cost-difficulty'), args: ['cost', '--by', 'difficulty'] },
+  {
+    name: name('learn-task'),
+    args: ['learn', SLUG, '--next-task'],
+    async before({ repo, env }) {
+      const store = env.WHOLELOOP_HOME ?? ''
+      appendEvent(store, findRun(store, repo, SLUG)?.id ?? '', repo, {
+        type: 'learn.recorded',
+        ...{ decision: 'iterate', note: 'Nobody used it.', success: [] },
+      })
+      await run(['config', 'bind', 'tasks.track', 'command', 'echo'], memoryIo(repo, env))
+    },
+  },
   { name: name('plan-start'), args: ['plan', 'start', 'other-change', 'Try another change'] },
   { name: name('open'), args: ['open', SLUG, '--to', 'docs/spec-of-the-titles.md'] },
   // A change that was in the repository before wl.

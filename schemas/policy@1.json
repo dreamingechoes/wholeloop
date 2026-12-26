@@ -174,6 +174,25 @@
               "required": ["flags", "wait", "conditions"],
               "additionalProperties": false
             },
+            "learn": {
+              "type": "object",
+              "properties": {
+                "iterations": {
+                  "type": "number"
+                },
+                "followUps": {
+                  "const": true
+                },
+                "conditions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": ["iterations", "conditions"],
+              "additionalProperties": false
+            },
             "queue": {
               "type": "string"
             },

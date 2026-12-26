@@ -8,7 +8,7 @@ import { basename } from 'node:path'
 import { boardNotes } from '../board/standing.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
+import { EXIT, usageError } from '../cli/errors.js'
 import { printJson } from '../cli/output.js'
 import { missingSessionAdapter } from '../cli/session.js'
 import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
@@ -376,8 +376,8 @@ function policyNote(run: StatusRun): string[] {
     // A rollout has one for each step, and its line already says where it is.
     ...new Set(
       (run.laterDecisions ?? []).map(
-        ({ id, point }) =>
-          `${point} decided by policy ${id}${point === 'merge' ? ', and no person read it' : ''}`,
+        ({ id, point, replaced }) =>
+          `${point} decided by policy ${id}${point === 'merge' ? ', and no person read it' : ''}${replaced ? ', and replaced by the person' : ''}`,
       ),
     ),
   ]

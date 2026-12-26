@@ -425,6 +425,9 @@
                 },
                 "at": {
                   "type": "string"
+                },
+                "replaced": {
+                  "type": "string"
                 }
               },
               "required": ["id", "point", "heard", "evidence", "at"],
