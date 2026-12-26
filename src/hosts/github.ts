@@ -25,8 +25,8 @@ import {
   type HostComment,
   type HostIssue,
   type HostPull,
+  type Observed,
   type Preview,
-  type PrObservation,
   pullRequestRepo,
 } from './types.js'
 
@@ -79,7 +79,7 @@ interface RawComment {
 }
 
 const FIELDS =
-  'number,url,title,body,state,headRefOid,baseRefOid,baseRefName,headRefName,reviewDecision,closingIssuesReferences'
+  'number,url,title,body,state,isDraft,headRefOid,baseRefOid,baseRefName,headRefName,reviewDecision,closingIssuesReferences'
 
 function refused(message: string) {
   return new CliError(
@@ -258,7 +258,7 @@ function failureOutput(root: string, env: NodeJS.ProcessEnv, view: HostPull, che
   }
 }
 
-function observeHost(root: string, env: NodeJS.ProcessEnv, url: string): PrObservation {
+function observeHost(root: string, env: NodeJS.ProcessEnv, url: string): Observed {
   const view = readHostPull(root, env, url)
   if (view.url !== url) throw refused('The host returned a different pull request.')
   const all = checks(root, env, url, false)
@@ -292,6 +292,7 @@ function observeHost(root: string, env: NodeJS.ProcessEnv, url: string): PrObser
     url,
     head: view.headRefOid,
     state: view.state,
+    ...(view.isDraft === undefined ? {} : { draft: view.isDraft }),
     ci: ciOf(observed),
     checks: observed,
     comments,

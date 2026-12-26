@@ -137,6 +137,7 @@ the fields of the queue and one more:
 | Field | Needed | What it says |
 | --- | --- | --- |
 | `state` | Yes | `open` or `closed`. A task that somebody discarded is closed too |
+| `card` | No | Where its card is: the name of its column, or a list with the names of its labels |
 
 With the tracker of the example above, whose cards say if they are finished:
 
@@ -148,12 +149,18 @@ console.log(JSON.stringify({
   title: card.NAME,
   body: card.TEXT,
   state: card.FINISHED ? "closed" : "open",
+  card: card.COLUMN,
 }))
 '
 ```
 
 Print the text and the link in the same way as the queue does, because `wl` compares both. The command ends with another code than 0
-when the task cannot be read. Every recipe that has a queue brings this command, and a policy keeps the one that you had
+when the task cannot be read, and with 0 and no output when there is no such task.
+
+`wl` also reads the task after it made it or moved its card, to
+[see that it is as it was asked](autonomy.md#see-that-each-action-had-its-effect). Without `card`, it cannot see where a card is, and says so.
+
+Every recipe that has a queue brings this command, and a policy keeps the one that you had
 when you granted it.
 
 ## Move the cards of another tracker

@@ -1,6 +1,8 @@
 // Who decided each step of a change, from the events that recorded it (#685). A record that does not say
 // who it was is told as it is, because a reader could take a guess for a signature.
 import { grantNamed } from '../../policy/policy.js'
+import { lastSeen } from '../../seen/record.js'
+import { type Action, seenWords } from '../../seen/words.js'
 import type { RunEvent } from '../../state/events.js'
 import type { RunState } from '../../state/project.js'
 import { allowedText } from './allowed.js'
@@ -14,6 +16,13 @@ interface Said {
   heard?: string | undefined
 }
 
+/** What wl does in each step that others see. */
+const SEEN: readonly [Step, readonly Action[]][] = [
+  ['ready', ['ready', 'draft']],
+  ['merge', ['merge']],
+  ['release', ['release']],
+  ['expose', ['flag']],
+]
 const UNHEARD = 'Nothing could check that they said it.'
 
 export function decisionsOf(
@@ -116,6 +125,11 @@ export function decisionsOf(
         { policy: event.policy, by: 'person', heard: event.heard },
         { person: `A person decided to ${event.decision}${event.note ? `: ${event.note}` : '.'}` },
       )
+  }
+  for (const [step, actions] of SEEN) {
+    const made = decided.get(step)
+    const seen = actions.flatMap((action) => lastSeen(run, action) ?? [])[0]
+    if (made && seen) decided.set(step, { ...made, seen: `${seenWords(seen)}.` })
   }
   for (const id of lost) unknown.push(`What the policy ${id} allowed was not kept.`)
   return [...decided.values()]

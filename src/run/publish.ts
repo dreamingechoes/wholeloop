@@ -13,6 +13,7 @@ import { processStart } from '../shared/processes.js'
 import type { NewEvent } from '../state/events.js'
 import { appendEvent, readRun } from '../state/store.js'
 import { stepLimits, withoutSessions } from './guard.js'
+import { recordedBy } from './turn-line.js'
 
 /** Open or update the pull request, and mark it ready when the policy covers that. */
 export async function publish(
@@ -51,7 +52,7 @@ export async function publish(
     at: new Date(started).toISOString(),
     seconds: Math.max(1, Math.ceil((Date.now() - started) / 1000)),
     tokens: 0,
-    recorded: records.filter(({ type }) => !type.startsWith('headless.')).map(({ type }) => type),
+    recorded: recordedBy(records),
   }
   return {
     report,

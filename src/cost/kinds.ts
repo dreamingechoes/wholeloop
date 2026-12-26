@@ -156,6 +156,7 @@ export const STEP: { [T in Type]: StepKind | 'around' | 'reading' | 'apart' } = 
   'factory.answered': 'apart',
   'factory.commented': 'apart',
   'factory.moved': 'apart',
+  'factory.seen': 'apart',
   'factory.escalated': 'apart',
   'factory.notified': 'apart',
   'factory.passed': 'apart',

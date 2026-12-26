@@ -14,6 +14,7 @@ import {
   type PrObservation,
 } from '../hosts/types.js'
 import { ask, relativePolicyPath } from '../policy/policy.js'
+import { settlePull } from '../seen/record.js'
 import { git } from '../shared/git.js'
 import type { RunState } from '../state/project.js'
 import { appendEvent, readRun } from '../state/store.js'
@@ -23,7 +24,7 @@ export type HostFeedback = Value<typeof hostFeedback>
 export function readPrStatus({ root, store, run }: RunContext, io: Io) {
   if (!run.pr) return ask('This run has no pull request yet.')
   const host = hostFor(root, io.env, run.pr.url)
-  const observation = host.observe(run.pr.url)
+  const { draft, ...observation } = host.observe(run.pr.url)
   const committed = readRun(store, run.id)
     .slice()
     .reverse()
@@ -53,6 +54,10 @@ export function readPrStatus({ root, store, run }: RunContext, io: Io) {
   }
   if (JSON.stringify(run.prObservation) !== JSON.stringify(status))
     appendEvent(store, run.id, root, { type: 'pr.observed', observation: status })
+  settlePull({ root, store, run: run.id }, run, {
+    ...{ state: status.state, headRefOid: status.head },
+    ...(draft === undefined ? {} : { isDraft: draft }),
+  })
   return status
 }
 

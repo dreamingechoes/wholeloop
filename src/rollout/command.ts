@@ -28,6 +28,7 @@ import { type ErrorView, errorObservation, readErrors } from '../product-errors/
 import { ERRORS_NEXT, errorLines } from '../product-errors/text.js'
 import { releasePlan } from '../release/launch.js'
 import { writeReleaseSection } from '../release/sections.js'
+import { flagSeen, record as keepSeen } from '../seen/record.js'
 import {
   decisionFingerprint,
   observationChange,
@@ -421,7 +422,20 @@ export const rolloutCommand: Command = {
       ]
       const step = pending.step
       const next = { ...state, exposure, pending: null, step, steps, criteria: [] }
-      return finish({ ...next, due: rolloutDue(next, stepNumbers(rollout, exposure.percent).next) })
+      const ended = finish({
+        ...next,
+        due: rolloutDue(next, stepNumbers(rollout, exposure.percent).next),
+      })
+      keepSeen(
+        { root, store, run: run.id },
+        flagSeen(
+          pending.percent,
+          exposure.channel === 'person'
+            ? { result: 'not seen', reason: 'a person said it, and nothing read the flag' }
+            : { result: 'seen' },
+        ),
+      )
+      return ended
     }
 
     if (decision === 'widen' && state.pending)

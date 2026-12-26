@@ -120,6 +120,7 @@ import {
   union,
   type Value,
 } from './schema.js'
+import { actionSeen, actionSeenRecord } from './seen.js'
 import { setupReport, setupTrial } from './setup.js'
 import {
   adoptedLesson,
@@ -835,6 +836,7 @@ export const outputSchemas = {
     destination: string,
     url: optional(string),
     note: optional(string),
+    seen: optional(actionSeen),
   }),
   'wholeloop/board@1': object({
     ...run,
@@ -1107,6 +1109,8 @@ export const outputSchemas = {
       reviewers: optional(strings),
       url: string,
       number: number,
+      /** What the code host showed after it was asked. */
+      seen: optional(actionSeen),
       draft: nullable(boolean),
       existing: literal(true),
       updated: boolean,
@@ -1123,6 +1127,8 @@ export const outputSchemas = {
       reviewers: optional(strings),
       url: string,
       number: number,
+      /** What the code host showed after it was asked. */
+      seen: optional(actionSeen),
       draft: boolean,
       existing: literal(false),
       rehearse: nullable(string),
@@ -1260,6 +1266,8 @@ export const outputSchemas = {
     decisions: array(object({ slug: string, ...policyRecordFields })),
     /** What it decided once a pull request was ready. */
     later: optional(array(object({ slug: string, ...laterRecordFields }))),
+    /** What each change of the policy did that others see, and what was seen after it. */
+    seen: optional(array(object({ slug: string, seen: actionSeenRecord }))),
   }),
   'wholeloop/review@1': object({
     review: reviewSession,
@@ -1474,6 +1482,7 @@ export const outputSchemas = {
         unable: optional(array(object({ name: string, reason: string }))),
         trackerComment: optional(oneOf('attempted', 'sent', 'unconfirmed')),
         card: optional(cardMove),
+        seen: optional(array(actionSeenRecord)),
         updatedAt: string,
         phase: oneOf(
           'go',
@@ -1530,6 +1539,8 @@ export const outputSchemas = {
         short: optional(string),
         /** The rest of what was recorded, such as each finding of a review. */
         details: optional(strings),
+        /** What was seen after an action that others see. */
+        seen: optional(string),
         /** What the turn took, for an entry that is a turn. */
         seconds: optional(number),
         tokens: optional(nullable(number)),

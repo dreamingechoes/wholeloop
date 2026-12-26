@@ -8,6 +8,8 @@ import type { cardMove } from '../contracts/factory.js'
 import type { Value } from '../contracts/schema.js'
 import { resolveBindings } from '../integrations/bindings.js'
 import { type Policy, policySummary } from '../policy/policy.js'
+import { countsFrom, holdsBack, record as keep, lastSeen } from '../seen/record.js'
+import { seeCard } from '../seen/task.js'
 import { runCommand } from '../shared/process.js'
 import { oneLine } from '../shared/text.js'
 import type { RunEvent } from '../state/events.js'
@@ -92,6 +94,12 @@ function boardOf({ root, store, io, notes }: Where): Board | null {
   }
 }
 
+/** How a tracker shows a card is read with the command that the person granted for it. */
+const readerOf = ({ root, store, io }: Where) => ({
+  ...{ root, store, env: io.env },
+  grant: policySummary(store, root, io.clock?.now()).policy ?? {},
+})
+
 interface Due {
   run: RunState & { tracker: NonNullable<RunState['tracker']> }
   state: CardState
@@ -106,8 +114,9 @@ function dueCards({ root, store, io }: Where, board: Board): Due[] {
   const all = listRuns(store, { repo: root, events }).filter(onTracker)
   const followed = new Set(all.flatMap(({ requeuedFrom }) => requeuedFrom?.run ?? []))
   const now = io.clock?.now() ?? Date.now()
+  const since = countsFrom(store, root)
   return all.flatMap((run) => {
-    if (followed.has(run.id)) return []
+    if (followed.has(run.id) || holdsBack(run, ['card'], since)) return []
     const state = cardState(run, events.get(run.id) ?? [], now)
     const name = board.names[state]
     const last = run.card
@@ -140,6 +149,17 @@ async function moveOne(where: Where, board: Board, id: string) {
         type: 'factory.moved',
         card: { state, name, outcome, ...(detail ? { detail } : {}) },
       })
+    const of = { root, store, run: id }
+    // The answer of the last time was lost, so the card can be there already.
+    const lost = run.card?.name === name && ['attempted', 'failed'].includes(run.card.outcome)
+    if (lost) {
+      const found = await seeCard(readerOf(where), run.tracker, name, true)
+      if (found.result === 'seen') {
+        record('moved')
+        keep(of, found)
+        return
+      }
+    }
     // The command can have moved it when wl dies here, and it finds the card in its new place then.
     record('attempted')
     const result = await runCommand(board.source, {
@@ -156,7 +176,20 @@ async function moveOne(where: Where, board: Board, id: string) {
       },
     })
     const said = (text = '') => oneLine(text.trim().split('\n').at(-1) ?? '', 200)
-    if (result.exitCode === 0) return record('moved')
+    if (result.exitCode === 0) {
+      record('moved')
+      // A pass reads each card once, so this one is looked at in the next.
+      keep(
+        of,
+        lost
+          ? {
+              ...{ action: 'card', asked: name, result: 'not known' },
+              reason: 'it is looked at in the next pass',
+            }
+          : await seeCard(readerOf(where), run.tracker, name, false),
+      )
+      return
+    }
     if (result.exitCode === ELSEWHERE) return record('left', said(result.stdout))
     record(
       'failed',
@@ -168,11 +201,34 @@ async function moveOne(where: Where, board: Board, id: string) {
   }
 }
 
+/** Looks once more at each card that was not where wl had just put it. */
+async function settleCards(where: Where) {
+  const { root, store } = where
+  for (const { id, card } of listRuns(store, { repo: root }).filter(onTracker)) {
+    if (card?.outcome !== 'moved') continue
+    const release = takeRepositoryTask(store, root, `card ${id}`)
+    if (!release) continue
+    try {
+      const run = listRuns(store, { repo: root })
+        .filter(onTracker)
+        .find((one) => one.id === id)
+      if (run?.card && lastSeen(run, 'card')?.result === 'not known')
+        keep(
+          { root, store, run: id },
+          await seeCard(readerOf(where), run.tracker, run.card.name, true),
+        )
+    } finally {
+      release()
+    }
+  }
+}
+
 /** Bring the cards up to date: that of one run after a step, or all of them on each pass. */
 export async function moveCards(where: Where, slug?: string): Promise<void> {
   try {
     const board = boardOf(where)
     if (!board) return
+    if (!slug) await settleCards(where)
     for (const { run } of dueCards(where, board))
       if (!slug || run.slug === slug) await moveOne(where, board, run.id)
   } catch {

@@ -245,6 +245,10 @@ describe('wl pr', () => {
     expect(JSON.parse(out.stdout.join(''))).toEqual({
       schema: 'wholeloop/pr@1',
       host: 'github',
+      seen: {
+        ...{ action: 'draft', result: 'seen' },
+        ...{ asked: 'ready for review', where: 'on the code host' },
+      },
       url: 'https://github.com/example/fixture/pull/7',
       number: 7,
       draft: false,

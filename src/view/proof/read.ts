@@ -9,6 +9,7 @@ import { reservedResults, UNREAD } from '../../plan/reserved.js'
 import { parseSpec } from '../../plan/spec.js'
 import { rolloutLine } from '../../rollout/state.js'
 import { choiceName, sameModel } from '../../run/choice.js'
+import { differences, seenLine } from '../../seen/words.js'
 import { git, treeOf } from '../../shared/git.js'
 import type { RunEvent } from '../../state/events.js'
 import { checkedTree, type RunState } from '../../state/project.js'
@@ -225,6 +226,7 @@ export function readProof(id: string, { store, env, now, output = false }: Proof
     },
   )
   const decisions = decisionsOf({ root, store, run, events: log }, unknown)
+  const different = differences([run]).map(({ seen }) => seenLine(seen))
   const notes = notesOf({ root, run, spec, text }, range, unknown)
   const clean = cleaner(ownNames(root, run.worktree, env), env)
   const proof = clean.walk({
@@ -243,6 +245,7 @@ export function readProof(id: string, { store, env, now, output = false }: Proof
         }
       : {}),
     notes,
+    ...(different.length ? { different } : {}),
     ...(review ? { review } : {}),
     decisions,
     ...(after ? { after } : {}),

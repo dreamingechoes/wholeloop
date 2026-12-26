@@ -4,8 +4,13 @@ import { randomBytes } from 'node:crypto'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import { cardNames } from '../factory/move.js'
 import { planFile } from '../plan/document.js'
 import { parseSpec } from '../plan/spec.js'
+import type { Policy } from '../policy/policy.js'
+import { record } from '../seen/record.js'
+import { seeTask } from '../seen/task.js'
+import { type ActionSeen, unusual } from '../seen/words.js'
 import { destinationOf, digestOf, PUBLIC, queueTask, sending } from '../signals/send.js'
 import { ownTask, type Place } from '../signals/sources.js'
 import type { RunState } from '../state/project.js'
@@ -88,7 +93,9 @@ export async function sendNextTask(
   slug: string,
   env: NodeJS.ProcessEnv,
   now: number,
-): Promise<{ url: string; note: string | null }> {
+  /** The policy that sends it, when no person does. */
+  grant?: Pick<Policy, 'task'>,
+): Promise<{ url: string; note: string | null; seen?: ActionSeen }> {
   const { root, store } = place
   return sending(place, `after ${slug}`, async () => {
     const run = findRun(store, root, slug)
@@ -115,7 +122,10 @@ export async function sendNextTask(
     )
     if (note)
       appendEvent(store, run.id, root, { type: 'learn.next-task', task: { ...task, url, note } })
-    return { url, note }
+    const card = note ? undefined : cardNames(root, store).queued
+    const seen = await seeTask({ root, store, env, grant }, { url, title: text.title, card }, false)
+    record({ root, store, run: run.id }, seen)
+    return { url, note, seen }
   })
 }
 
@@ -130,9 +140,9 @@ export async function nextTaskCommand(
   const place = { root, store }
   const decision = sentBackBy(run) ?? 'iterate'
   const { text, destination, digest } = proposal(place, run, io.env)
-  const seen = run.nextTask?.url || run.nextTask?.mark || run.nextTask?.digest === digest
-  const sent = create && seen
-  const made = sent
+  const read = run.nextTask?.url || run.nextTask?.mark || run.nextTask?.digest === digest
+  const sent = create && read
+  const made: Awaited<ReturnType<typeof sendNextTask>> | null = sent
     ? await sendNextTask(place, run.slug, io.env, io.clock?.now() ?? Date.now())
     : run.nextTask?.url
       ? { url: run.nextTask.url, note: run.nextTask.note ?? null }
@@ -142,18 +152,19 @@ export async function nextTaskCommand(
       type: 'learn.next-task',
       task: { title: text.title, to: destination.name, digest },
     })
-  const note = made?.note ?? null
+  const { note = null, seen } = made ?? {}
   const again = `wl learn ${run.slug} --next-task --create`
   if (json)
     printJson(io, 'wholeloop/learn-task@1', {
       ...{ slug: run.slug, decision, ...text, destination: destination.name },
       ...(made ? { url: made.url } : {}),
       ...(note ? { note } : {}),
+      ...(seen ? { seen } : {}),
     })
   else
     io.out(
       made
-        ? [`Its task is ${made.url}.`, ...(note ? [note] : [])].join('\n')
+        ? [`Its task is ${made.url}.`, ...unusual(seen), ...(note ? [note] : [])].join('\n')
         : [
             `It goes to ${destination.name}.`,
             ...(destination.public ? [PUBLIC] : []),

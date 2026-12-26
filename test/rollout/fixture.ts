@@ -60,8 +60,8 @@ export async function prepareFixture(channel: 'command' | 'person' | 'client-too
   let body: string | null = null
   let mergedAt: string | null = null
   const head = git(repo, 'git', ['rev-parse', 'HEAD'])
-  const invoke = async (args: string[], extra: NodeJS.ProcessEnv = {}, over: Partial<Io> = {}) => {
-    const input = io({
+  const given = (extra: NodeJS.ProcessEnv = {}) =>
+    io({
       EXPOSURE_FILE: exposureFile,
       ERROR_FILE: errorFile,
       TEMPLATE_RAN: touched,
@@ -75,6 +75,8 @@ export async function prepareFixture(channel: 'command' | 'person' | 'client-too
       }),
       ...extra,
     })
+  const invoke = async (args: string[], extra: NodeJS.ProcessEnv = {}, over: Partial<Io> = {}) => {
+    const input = given(extra)
     const code = await run(args, { ...input, ...over })
     return { code, out: input.stdout.join('\n'), err: input.stderr.join('\n') }
   }
@@ -88,6 +90,8 @@ export async function prepareFixture(channel: 'command' | 'person' | 'client-too
     errorFile,
     touched,
     invoke,
+    /** What a command in a process of its own needs, so that a case can end it. */
+    env: () => given().env,
     reset() {
       body = null
       mergedAt = null

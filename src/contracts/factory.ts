@@ -22,6 +22,7 @@ import {
   optional,
   string,
 } from './schema.js'
+import { actionSeenRecord } from './seen.js'
 import { runLink, strings } from './shared.js'
 import { signalRun } from './signals.js'
 
@@ -199,6 +200,7 @@ export const factoryReport = object({
       review: optional(reviewSummary),
       comment: optional(oneOf('attempted', 'sent', 'unconfirmed')),
       card: optional(cardMove),
+      seen: optional(array(actionSeenRecord)),
       /** The routine that proposed the item, which is not from the queue. */
       maintenance: optional(maintenanceRun),
       signal: optional(signalRun),

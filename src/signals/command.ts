@@ -6,6 +6,7 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
+import { unusual } from '../seen/words.js'
 import { storeRoot } from '../state/location.js'
 import { PUBLIC, type Sent, sendDeserving, sendOne, textOf } from './send.js'
 import {
@@ -248,7 +249,7 @@ async function send(
   { create = false, json: asJson = false }: { create?: boolean | string; json?: boolean },
 ): Promise<number> {
   const { name } = source
-  const { shown, text, destination, url, refused } = await sendOne(
+  const { shown, text, destination, url, seen, refused } = await sendOne(
     place,
     source,
     id,
@@ -266,7 +267,7 @@ async function send(
       public: destination.public,
       ...(url ? { url } : {}),
     })
-  else if (url) io.out(sentLine({ source: name, id, url }))
+  else if (url) io.out([sentLine({ source: name, id, url }), ...unusual(seen)].join('\n'))
   else
     io.out(
       [

@@ -15,6 +15,7 @@ import type { Of } from '../run/interruption.js'
 import { askedWords } from '../run/reply.js'
 import { scoresText } from '../run/review.js'
 import { turnLine } from '../run/turn-line.js'
+import { type Action, seenLine, seenWords } from '../seen/words.js'
 import { quotedLine } from '../shared/text.js'
 import { askedLine } from '../state/attention.js'
 import type { RunEvent } from '../state/events.js'
@@ -28,6 +29,8 @@ export interface Entry {
   /** The question itself, when the message around it is long. */
   short?: string
   details?: string[]
+  /** What was seen after an action that others see. */
+  seen?: string
   seconds?: number
   tokens?: number | null
 }
@@ -367,6 +370,8 @@ const TELL: Tell = {
       : state === 'unconfirmed'
         ? { text: 'Sent a comment to the tracker item, and nobody knows if it arrived' }
         : null,
+  // What was seen goes next to what was done.
+  'factory.seen': null,
   'factory.moved': ({ card }) =>
     card.outcome === 'attempted'
       ? null
@@ -603,30 +608,52 @@ const isCaseEvent = (event: RunEvent): event is Parameters<typeof withCase>[1] =
 const withCaseAgainst = (option: Option | undefined) =>
   option ? `, after the case against ${DOING[option]}` : ''
 
+/** The events that say that wl did each thing. */
+const DONE_BY: Record<Action, readonly string[]> = {
+  draft: ['pr.opened'],
+  ready: ['pr.ready'],
+  merge: ['policy.merging', 'policy.merged', 'policy.not-merged'],
+  release: ['policy.released'],
+  flag: ['rollout.updated'],
+  card: ['factory.moved'],
+  task: ['learn.next-task'],
+  comment: ['factory.commented'],
+  notice: ['factory.notified'],
+}
+
 /** The recorded events of one run as entries, in the order they were recorded. */
 export function tell(
   events: readonly RunEvent[],
   { slug, all, since }: { slug: string; all: boolean; since?: string },
 ): Entry[] {
-  return events.flatMap((event, index) => {
-    if (since && event.at < since) return []
+  const entries: Entry[] = []
+  events.forEach((event, index) => {
+    if (since && event.at < since) return
+    if (event.type === 'factory.seen') {
+      const { seen } = event
+      const done = entries.filter(({ type }) => DONE_BY[seen.action].includes(type)).at(-1)
+      // Next to what was done. A later look at the same thing is news of its own.
+      if (done && !done.seen) done.seen = seenWords(seen)
+      else if (all || seen.result === 'different')
+        entries.push({ at: event.at, run: event.run, slug, type: event.type, text: seenLine(seen) })
+      return
+    }
     const say = TELL[event.type] as ((event: RunEvent, before: Before) => Told | null) | null
     const told = say?.(event, events.slice(0, index))
-    if (!told || !(all || told.matters)) return []
+    if (!told || !(all || told.matters)) return
     const details = (told.details ?? []).filter((line) => line !== undefined)
-    return [
-      {
-        at: event.at,
-        run: event.run,
-        slug,
-        type: event.type,
-        text: told.text,
-        ...(told.short ? { short: told.short } : {}),
-        ...(details.length ? { details } : {}),
-        ...(event.type === 'headless.turn'
-          ? { seconds: event.turn.seconds, tokens: event.turn.tokens }
-          : {}),
-      },
-    ]
+    entries.push({
+      at: event.at,
+      run: event.run,
+      slug,
+      type: event.type,
+      text: told.text,
+      ...(told.short ? { short: told.short } : {}),
+      ...(details.length ? { details } : {}),
+      ...(event.type === 'headless.turn'
+        ? { seconds: event.turn.seconds, tokens: event.turn.tokens }
+        : {}),
+    })
   })
+  return entries
 }

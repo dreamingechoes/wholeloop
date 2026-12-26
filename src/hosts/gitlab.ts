@@ -22,7 +22,7 @@ import {
   type HostCheck,
   type HostComment,
   type HostIssue,
-  type PrObservation,
+  type Observed,
 } from './types.js'
 
 interface MergeRequest {
@@ -490,7 +490,7 @@ export function gitlab(
         throw unreadable(`the comments on ${url}`)
       }
     },
-    observe(url): PrObservation {
+    observe(url): Observed {
       let mr: MergeRequest
       let observed: HostCheck[]
       let notes: Note[]
@@ -511,6 +511,7 @@ export function gitlab(
         url,
         head: view.headRefOid,
         state: view.state,
+        ...(view.isDraft === undefined ? {} : { draft: view.isDraft }),
         ci: ciOf(observed),
         checks: observed,
         comments: notes

@@ -64,6 +64,9 @@
               "type": "string"
             }
           },
+          "seen": {
+            "type": "string"
+          },
           "seconds": {
             "type": "number"
           },

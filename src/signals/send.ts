@@ -10,7 +10,9 @@ import { hostFor } from '../hosts/index.js'
 import { hostFailure } from '../hosts/plan-host.js'
 import { sha256 } from '../install/files.js'
 import { resolveBindings } from '../integrations/bindings.js'
+import type { Policy } from '../policy/policy.js'
 import { trackTask } from '../publication/target.js'
+import { seeCard, seeTask } from '../seen/task.js'
 import { remoteUrl } from '../shared/git.js'
 import { runCommand } from '../shared/process.js'
 import { takeRepositoryTask } from '../state/store.js'
@@ -24,6 +26,7 @@ import {
   ownTask,
   type Place,
   readingOf,
+  recordedTasks,
   recordOf,
   type Source,
   type SourceRecord,
@@ -196,6 +199,7 @@ async function make(
   destination: Destination,
   env: NodeJS.ProcessEnv,
   now: number,
+  grant?: Pick<Policy, 'task'>,
 ): Promise<string> {
   const { shown, record, text } = textOf(place, source, id, env, now)
   const { name } = source
@@ -228,7 +232,10 @@ async function make(
       mark: task.mark,
       name: `${name}:${id}${shown.returned && again ? `:${again + 1}` : ''}`,
     }))
-  await keep({ ...task, state: 'done', url })
+  const made: Task = { ...task, state: 'done', url }
+  await keep(made)
+  const seen = await seeTask({ ...place, env, grant }, { url, title: task.title }, false)
+  await keep({ ...made, seen })
   return url
 }
 
@@ -249,6 +256,8 @@ export async function sendDeserving(
   env: NodeJS.ProcessEnv,
   now: number,
   notes: string[],
+  /** The policy that sends them, when no person does. */
+  grant?: Pick<Policy, 'task'>,
 ): Promise<Sent[]> {
   const { name, rules } = source
   const sent: Sent[] = []
@@ -291,6 +300,10 @@ export async function sendDeserving(
             continue
           }
           const at = new Date(now).toISOString()
+          const reader = { ...place, env, grant }
+          const queued = cardNames(place.root, place.store).queued ?? ''
+          // Without its address, no later pass can look again.
+          const seen = await seeCard(reader, { id: own.id, url: own.url ?? '' }, queued, !own.url)
           await changeRecord(place, name, (record) => ({
             ...record,
             tasks: [
@@ -299,6 +312,7 @@ export async function sendDeserving(
                 ...{ id: shown.id, kind: 'queued' as const, state: 'done' as const, at },
                 ...{ mark: randomBytes(8).toString('hex'), created: at, title: shown.title },
                 ...(own.url ? { url: own.url } : {}),
+                seen,
               },
             ],
           }))
@@ -315,7 +329,7 @@ export async function sendDeserving(
           say(`${destination.none} Its signals stay in wl signals.`)
           break
         }
-        const url = await make(place, source, shown.id, destination, env, now)
+        const url = await make(place, source, shown.id, destination, env, now, grant)
         if (destination.public && !sent.some(({ queued }) => !queued)) say(PUBLIC)
         sent.push({ source: name, id: shown.id, url })
       }
@@ -357,5 +371,8 @@ export async function sendOne(
     return { shown, text, destination, refused: create }
   }
   const url = await sending(place, name, () => make(place, source, id, destination, env, now))
-  return { shown, text, destination, url }
+  const after = recordedTasks(place)
+    .filter((task) => task.source === name && task.id === id)
+    .at(-1)?.seen
+  return { shown, text, destination, url, seen: after }
 }

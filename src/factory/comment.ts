@@ -2,6 +2,7 @@
 // sent again only by a command that looks for its key before it writes (#689).
 import { agreedLines } from '../plan/proposal.js'
 import { endpoint } from '../run/command.js'
+import { lastSeen, lostAnswer, notLookedAt, record } from '../seen/record.js'
 import { runCommand } from '../shared/process.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { appendEvent, readRun, takeRepositoryTask } from '../state/store.js'
@@ -11,6 +12,7 @@ import { cause, type Factory } from './work.js'
 /** How many times one comment may be sent. */
 const SENDS = 2
 const ANSWER_MS = 30_000
+const CUT = 'wl ended before its command did'
 
 /** When the comment of a run was sent, each time. */
 const sendsOf = (store: string, run: string) =>
@@ -56,6 +58,7 @@ async function send({ root, store, io, authorized }: Factory, slug: string) {
     type: 'factory.commented',
     state: exitCode === 0 ? 'sent' : 'unconfirmed',
   })
+  record({ root, store, run: run.id }, notLookedAt('comment', run.tracker.id, exitCode === 0))
 }
 
 /** Leave the run's single comment on its tracker item, when the policy allows one. */
@@ -73,14 +76,33 @@ export async function finishComment(factory: Factory, slug: string) {
   }
 }
 
+/** A comment whose answer was lost with the process, and that nothing will send again. */
+function lostComment({ root, store }: Factory, id: string, since: string) {
+  const release = takeRepositoryTask(store, root, `comment ${id}`)
+  if (!release) return
+  try {
+    const run = listRuns(store, { repo: root })
+      .filter(onTracker)
+      .find((one) => one.id === id)
+    if (run?.trackerComment !== 'attempted' || lastSeen(run, 'comment')) return
+    if ((sendsOf(store, id).at(-1) ?? 0) < Date.parse(since)) return
+    lostAnswer({ root, store, run: id }, { action: 'comment', asked: run.tracker.id }, CUT)
+  } finally {
+    release()
+  }
+}
+
 /** Send again each comment whose answer was lost, when its command can tell that it is there. */
 export async function repeatComments(factory: Factory) {
   const { root, store, authorized, notes } = factory
   try {
     const { current, comment } = authorized()
-    if (!current.comment || !comment?.repeatable) return
-    for (const { slug, trackerComment } of listRuns(store, { repo: root }))
-      if (trackerComment && trackerComment !== 'sent') await finishComment(factory, slug)
+    if (!current.comment || !comment) return
+    for (const { id, slug, trackerComment } of listRuns(store, { repo: root })) {
+      if (!trackerComment || trackerComment === 'sent') continue
+      if (comment.repeatable) await finishComment(factory, slug)
+      lostComment(factory, id, current.grantedAt)
+    }
   } catch (error) {
     // A comment never stops the work.
     notes.push(`The comments were not looked at: ${cause(error)}`)

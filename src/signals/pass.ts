@@ -19,7 +19,7 @@ export const grantedSources = (place: Place): NonNullable<Policy['signals']> =>
 
 export async function signalsPass(
   place: Place,
-  { signals = [] }: Pick<Policy, 'signals'>,
+  { signals = [], task }: Pick<Policy, 'signals' | 'task'>,
   env: NodeJS.ProcessEnv,
   now: number,
   notes: string[],
@@ -47,7 +47,8 @@ export async function signalsPass(
         }
         const problem = await readSource(place, source, env, now)
         if (problem) return note(problem)
-        if (creates) await sendDeserving(place, source, env, now, notes)
+        if (creates)
+          await sendDeserving(place, source, env, now, notes, { ...(task ? { task } : {}) })
       }),
     )
   } catch {

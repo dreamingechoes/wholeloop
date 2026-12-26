@@ -12,6 +12,7 @@ import {
   record,
   string,
 } from './schema.js'
+import { actionSeen } from './seen.js'
 import { strings } from './shared.js'
 
 const origin = {
@@ -60,6 +61,8 @@ export const signalTask = object({
   at: string,
   title: string,
   url: optional(string),
+  /** What was seen after it was made. */
+  seen: optional(actionSeen),
 })
 /** A change that corrected a signal, from its release on. */
 export const signalFix = object({

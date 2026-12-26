@@ -43,16 +43,17 @@ export function entryLines(entries: readonly Entry[], story: boolean): string[] 
     const heading = day(at) === shown ? [] : [...(shown ? [''] : []), day(at)]
     shown = day(at)
     const start = `  ${time(at)}  `
+    const seen = entry.seen ? ` · ${entry.seen}` : ''
     if (!story)
       return [
         ...heading,
-        `${start}${entry.slug.padEnd(width)}  ${entry.short ?? oneLine(entry.text).line}`,
+        `${start}${entry.slug.padEnd(width)}  ${entry.short ?? oneLine(entry.text).line}${seen}`,
       ]
     const indent = ' '.repeat(start.length)
     const [first, ...rest] = entry.text.split('\n')
     return [
       ...heading,
-      `${start}${first}`,
+      `${start}${first}${seen}`,
       ...rest.map((line) => `${indent}${line}`.trimEnd()),
       ...(entry.details ?? []).flatMap((detail) =>
         detail.split('\n').map((line) => `${indent}  ${line}`.trimEnd()),

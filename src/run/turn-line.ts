@@ -1,7 +1,14 @@
 // How a finished turn reads. The report of a run, the factory report and wl log tell it the same way.
 import type { headlessTurn, refusedLooks, refusedReads } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
+import type { RunEvent } from '../state/events.js'
 import { choiceName } from './choice.js'
+
+/** What a turn did. What it cost, and what was seen after what it did, are not work of its own. */
+export const recordedBy = (records: readonly RunEvent[]) =>
+  records
+    .map(({ type }) => type)
+    .filter((type) => !type.startsWith('headless.') && type !== 'factory.seen')
 
 /** The turn went on after these, so they say what it cost and ask nothing of the person. */
 export function looksLine({

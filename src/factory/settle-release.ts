@@ -5,8 +5,9 @@ import { hostFor } from '../hosts/index.js'
 import { keptPoints, laterProof } from '../policy/later.js'
 import { type Policy, policyForRun } from '../policy/policy.js'
 import { releaseCommand } from '../release/command.js'
+import { countsFrom, holdsBack, onHost, record } from '../seen/record.js'
 import type { RunState } from '../state/project.js'
-import { listRuns } from '../state/runs.js'
+import { findRun, listRuns } from '../state/runs.js'
 import { appendEvent } from '../state/store.js'
 import { takenByFactory } from './escalation.js'
 import { hostWords } from './merge.js'
@@ -34,9 +35,10 @@ export async function releasePass(place: Place, grant: Policy, now: number) {
   const { root, store, io, notes } = place
   const found = { released: [] as string[], notices: [] as Notice[] }
   if (!grant.release || keptPoints(root, store).includes('release')) return found
+  const since = countsFrom(store, root)
   for (const run of listRuns(store, { repo: root })) {
     if (run.phase !== 'in review' || !run.pr || !takenByFactory(run)) continue
-    if (!policyForRun(grant, run).release) continue
+    if (!policyForRun(grant, run).release || holdsBack(run, ['merge'], since)) continue
     const { policyMerge: own } = run
     // What broke the branch, or was taken back, is not out.
     if (own && (!own.commit || !own.pipeline || own.pipeline === 'failed' || own.revert)) {
@@ -72,8 +74,21 @@ export async function releasePass(place: Place, grant: Policy, now: number) {
             evidence: `Every check and deployment of ${short} ended well.`,
           }),
         })
-      if ((await releaseCommand.run([run.slug, '--json'], quiet(io))) === 0)
+      if ((await releaseCommand.run([run.slug, '--json'], quiet(io))) === 0) {
         found.released.push(run.slug)
+        // The release reads the host again, so it can find another commit than the one looked at here.
+        const out = findRun(store, root, run.slug)?.merge?.commit
+        record(
+          { root, store, run: run.id },
+          onHost(
+            'release',
+            short,
+            out && out !== merge.commit
+              ? `the host has ${out.slice(0, 7)}, and not ${short}`
+              : undefined,
+          ),
+        )
+      }
     } catch (error) {
       notes.push(`${run.slug}: ${hostWords(error)} The next pass tries again.`)
     }

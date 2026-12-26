@@ -37,10 +37,11 @@ it.concurrent.each(['plan', 'build', 'pull request'])(
     const next = controller(watch, f.project, f.env)
     const exited = once(next, 'exit')
     try {
-      await eventually(() => {
-        const last = f.events(slug).at(-1)
-        return last?.type === 'factory.commented' && last.state === 'sent'
-      })
+      await eventually(() =>
+        f
+          .events(slug)
+          .some((event) => event.type === 'factory.commented' && event.state === 'sent'),
+      )
       next.kill('SIGINT')
       expect((await exited)[0]).toBe(0)
     } finally {
