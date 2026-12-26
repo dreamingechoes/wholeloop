@@ -44,6 +44,8 @@ it('names the tests that the base ran and the change does not', async () => {
       'package.json': pkg(TEST),
       'titles.test.js': titleTests("test('keeps accents', () => assert.equal(title(' á '), 'á'))"),
       'old.test.js': "require('node:test').test('an old rule', () => {})\n",
+      // It stays, and does not hide that the other one with its name went.
+      'more.test.js': "require('node:test').test('an old rule', () => {})\n",
     },
     {
       ...RIGHT,

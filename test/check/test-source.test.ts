@@ -5,8 +5,14 @@ import { expect, it } from 'vitest'
 import { junitResults } from '../../src/check/junit.js'
 import { formatResults, testLines } from '../../src/check/test-format.js'
 import { readTests, reportStamps } from '../../src/check/test-source.js'
-import { findTest } from '../../src/check/tests.js'
+import { findTest, TestResults, testResults } from '../../src/check/tests.js'
 import { tempDir } from '../helpers/temp.js'
+
+const named = (name: string) => {
+  const results = new TestResults()
+  results.say(name, 'passed')
+  return results
+}
 
 it('reads the names and the results of a report', () => {
   const xml = `<?xml version="1.0"?>
@@ -35,6 +41,49 @@ it('reads the names and the results of a report', () => {
   ])
   expect(findTest(junitResults(xml), 'a > b')).toBe('passed')
   expect(junitResults('not a report').size).toBe(0)
+})
+
+it('gives a name with several results the same one in any order', () => {
+  const format = testLines('passed=[+] {name};failed=[x] {name};skipped=[ ] {name}')
+  if ('problem' in format) throw new Error(format.problem)
+  const entry = { passed: '', failed: '<failure/>', skipped: '<skipped/>' }
+  const [own, mark] = [
+    { passed: '[+]', failed: '[x]', skipped: '[ ]' },
+    { passed: '✓', failed: '✗', skipped: '﹣' },
+  ]
+  type Result = keyof typeof entry
+  const readers: ((all: Result[]) => TestResults)[] = [
+    (all) => junitResults(all.map((s) => `<testcase name="x">${entry[s]}</testcase>`).join('')),
+    (all) =>
+      formatResults(
+        all.map((s) => `${own[s]} x`),
+        format,
+      ),
+    (all) => testResults(all.map((s) => `${mark[s]} x`).join('\n')),
+    // One file of the report for each.
+    (all) => {
+      const root = tempDir()
+      const source = { report: ['*.xml'], format: null }
+      const before = reportStamps(root, source)
+      for (const [at, s] of all.entries())
+        writeFileSync(join(root, `${at}.xml`), `<testcase name="x">${entry[s]}</testcase>`)
+      return readTests('', root, source, before).results
+    },
+  ]
+  for (const read of readers)
+    for (const [one, other, both] of [
+      ['passed', 'skipped', 'passed'],
+      ['failed', 'skipped', 'failed'],
+      ['passed', 'failed', 'failed'],
+    ] as const)
+      for (const all of [
+        [one, other],
+        [other, one],
+      ]) {
+        const results = read(all)
+        expect([...results]).toEqual([['x', both]])
+        expect(results.times.get('x')).toMatchObject({ [one]: 1, [other]: 1 })
+      }
 })
 
 it('reads the lines that a project describes, and never a failure as a pass', () => {
@@ -68,17 +117,17 @@ it('prefers what the project chose, and takes the known lines when that gives no
   writeFileSync(join(root, 'report.xml'), '<testcase name="by report"/>')
   expect(readTests(output, root, source, before)).toMatchObject({
     from: 'report',
-    results: new Map([['by report', 'passed']]),
+    results: named('by report'),
   })
   const later = reportStamps(root, source)
   expect(readTests(output, root, source, later)).toMatchObject({
     from: 'format',
-    results: new Map([['by line', 'passed']]),
+    results: named('by line'),
     problem: 'the report report.xml is from an earlier run',
   })
   expect(readTests('✓ by mark\n', root, { ...source, report: [] }, later)).toMatchObject({
     from: 'known',
-    results: new Map([['by mark', 'passed']]),
+    results: named('by mark'),
     problem: 'no line of the output is like the ones in test-format',
   })
   expect(readTests('all proven', root, source, later).results.size).toBe(0)

@@ -6,6 +6,44 @@ import { ANSI } from '../shared/text.js'
 
 export type TestStatus = 'passed' | 'failed' | 'skipped'
 
+type Times = Record<TestStatus, number>
+// A failure anywhere stays. A test that passed in one place ran, although another place skipped it.
+const FIRST: readonly TestStatus[] = ['failed', 'passed', 'skipped']
+
+/**
+ * The status of each name, in any order of its lines, and how many times it ended each way. Two tests can
+ * have the same name, and then one of them can go without the name going (#672).
+ */
+export class TestResults extends Map<string, TestStatus> {
+  readonly times = new Map<string, Times>()
+
+  say(name: string, status: TestStatus, more = 1): void {
+    const times = this.times.get(name) ?? { passed: 0, failed: 0, skipped: 0 }
+    times[status] += more
+    this.record(name, times)
+  }
+
+  /** Other tests of the same check, as another file of its report has them. */
+  add(other: TestResults): void {
+    for (const [name, times] of other.times)
+      for (const status of FIRST) if (times[status]) this.say(name, status, times[status])
+  }
+
+  /** The same output, read in another way: a line that both know is one test. */
+  join(other: TestResults): void {
+    for (const [name, times] of other.times) {
+      const own = this.times.get(name) ?? { passed: 0, failed: 0, skipped: 0 }
+      for (const status of FIRST) own[status] = Math.max(own[status], times[status])
+      this.record(name, own)
+    }
+  }
+
+  private record(name: string, times: Times): void {
+    this.times.set(name, times)
+    this.set(name, FIRST.find((status) => times[status] > 0) ?? 'skipped')
+  }
+}
+
 // A trailing duration, as each runner prints it: "(0.37ms)", "(3 ms)", " 12ms".
 const DURATION = /\s+\(?\d+(?:\.\d+)?\s?m?s\)?$/
 interface LineFormat {
@@ -47,9 +85,9 @@ const LINE_FORMATS: LineFormat[] = [
   },
 ]
 
-/** Every test name the output reports, with its status; a failure anywhere wins over a pass. */
-export function testResults(output: string): Map<string, TestStatus> {
-  const results = new Map<string, TestStatus>()
+/** Every test name the output reports, with its status. */
+export function testResults(output: string): TestResults {
+  const results = new TestResults()
   for (const raw of output.replace(ANSI, '').split(/\r?\n/)) {
     const line = raw.trimEnd()
     for (const format of LINE_FORMATS) {
@@ -61,13 +99,22 @@ export function testResults(output: string): Map<string, TestStatus> {
         .replace(format.timed ? DURATION : /$^/, '')
         .trim()
       if (!name) break
-      const status = format.status(mark, line)
-      // The same name can appear twice, as in node's closing list of failures: a failure stays.
-      if (results.get(name) !== 'failed') results.set(name, status)
+      results.say(name, format.status(mark, line))
       break
     }
   }
   return results
+}
+
+/**
+ * What a line about a whole file says, as in "titles.test.ts (12 tests | 2 skipped)", or null when it is
+ * about a test. The number is part of the reported name, so the name changes with each test that is added.
+ */
+export function fileCount(name: string): { file: string; ran: number; skipped: number } | null {
+  const [, file, all, rest = ''] = /^(.+) \((\d+) tests?((?: \| [^|()]+)*)\)$/.exec(name) ?? []
+  if (!file) return null
+  const skipped = Number(/ (\d+) skipped/.exec(rest)?.[1] ?? 0)
+  return { file, ran: Number(all) - skipped, skipped }
 }
 
 /** The name of a test without its file and suites. */
@@ -104,7 +151,10 @@ export const namesTest = (full: string, name: string) => named(full, name) || as
  * "file > suite > name" or "tests/test_x.py::test_name", so the name also matches its last
  * segment; it never matches a mere substring, which could confirm the wrong test.
  */
-export function findTest(results: Map<string, TestStatus>, name: string): TestStatus | null {
+export function findTest(
+  results: ReadonlyMap<string, TestStatus>,
+  name: string,
+): TestStatus | null {
   const exact = results.get(name)
   if (exact) return exact
   for (const same of [named, asFunction]) {

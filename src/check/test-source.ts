@@ -7,7 +7,7 @@ import type { Conventions } from './conventions.js'
 import { junitResults } from './junit.js'
 import { formatResults, outputLines, testLines } from './test-format.js'
 import { matchesTestPath } from './test-paths.js'
-import { type TestStatus, testResults } from './tests.js'
+import { TestResults, testResults } from './tests.js'
 
 export interface TestSource {
   /** The files of the report, relative to where the checks run. */
@@ -17,7 +17,7 @@ export interface TestSource {
   found?: Pick<Conventions, 'lines' | 'report'>
 }
 export interface TestNames {
-  results: Map<string, TestStatus>
+  results: TestResults
   from?: 'report' | 'format' | 'known'
   /** Why the source that the project chose gave nothing. */
   problem?: string
@@ -80,15 +80,14 @@ export function reportStamps(root: string, source: TestSource): Stamps {
 }
 
 function reported(root: string, source: TestSource, before: Stamps): TestNames {
-  const results = new Map<string, TestStatus>()
+  const results = new TestResults()
   const now = reportStamps(root, { report: source.report, format: null })
   const written = [...now].filter(([path, stamp]) => before.get(path) !== stamp)
   for (const [path] of written) {
     const file = join(root, path)
     const stat = lstatSync(file)
     if (!stat.isFile() || stat.size > LARGEST) continue
-    for (const [name, status] of junitResults(readFileSync(file, 'utf8')))
-      if (results.get(name) !== 'failed') results.set(name, status)
+    results.add(junitResults(readFileSync(file, 'utf8')))
   }
   if (results.size) return { results, from: 'report' }
   const named = source.report.join(', ')
@@ -130,8 +129,7 @@ export function readTests(
       return 'problem' in format ? [] : [formatResults(outputLines(output), format)]
     }),
   ]
-  for (const one of more)
-    for (const [name, status] of one) if (results.get(name) !== 'failed') results.set(name, status)
+  for (const one of more) results.join(one)
   return {
     results,
     ...(results.size ? { from: 'known' as const } : {}),
