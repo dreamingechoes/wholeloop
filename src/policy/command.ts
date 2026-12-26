@@ -14,6 +14,7 @@ import { readSamples } from '../cost/samples.js'
 import { queueRules } from '../factory/choose.js'
 import { cardNames, moveBinding, moveProblem } from '../factory/move.js'
 import { taskBindings } from '../factory/queue.js'
+import { itemBinding, itemProblem } from '../factory/task-now.js'
 import { factoryClients } from '../factory/work.js'
 import { goalUseLine, goalUseOf, grantGoal } from '../goal/grant.js'
 import { routineUse, useLine } from '../maintenance/grant.js'
@@ -251,6 +252,7 @@ function show(
         ...(variables ? variableLines(variables) : []),
         ...(enough ? [enoughLine(enough)] : []),
         `Tracker comments: ${policy.comment ? 'one per item' : 'off'}.`,
+        ...[itemProblem(policy, root, store) ?? []].flat(),
         ...moveLines(policy, root, store),
         ...goals.map(goalUseLine),
         ...maintenance.map(useLine),
@@ -471,13 +473,21 @@ function mergeFrom(
   if (keptPoints(root, store).includes('merge')) return ask(keptLine('merge'))
   const branch = defaultBranch(root)
   const rules = mergeRulesOf(root, io.env, branch)
+  const readsTask = taskBindings(root, store).queue ? itemBinding(root, store) !== null : null
   const merge = {
     limit: number(given.merges ?? String(given.runs), 'merges'),
     ...(given.revert ? { revert: true as const } : {}),
   }
   return {
     ...merge,
-    conditions: mergeConditions(branch, merge, review, rules, mergeMethodFor(root, store, rules)),
+    conditions: mergeConditions(
+      branch,
+      merge,
+      review,
+      rules,
+      mergeMethodFor(root, store, rules),
+      readsTask,
+    ),
   }
 }
 
@@ -693,6 +703,7 @@ async function grant(args: string[], io: Io, root: string, store: string) {
   const now = new Date()
   const expiry = number(values.expires ?? '7', 'expires', 30)
   const { fingerprint: queue } = taskBindings(root, store)
+  const task = itemBinding(root, store)?.fingerprint
   const maintain = routines(values.maintain, root, store)
   const signals = signalsFrom(values.signals, kinds, root, store)
   const goals = pairs(values.goals, 'goal', 'lighter-home=3').map(({ name, limit }) =>
@@ -725,6 +736,7 @@ async function grant(args: string[], io: Io, root: string, store: string) {
     comment: values.comment === true,
     variables: turnEnv(root, store),
     ...(queue ? { queue } : {}),
+    ...(queue && task ? { task } : {}),
     ...(move ? { move } : {}),
     ...(maintain?.length ? { maintain } : {}),
     ...(signals.length ? { signals } : {}),

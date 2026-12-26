@@ -234,7 +234,7 @@ export function chooseItems({
     }
     const done = [...new Set(item.blockedBy ?? [])]
     choice.free.push({
-      item: { id, title, body, url },
+      item: { id, title, body, url, ...(item.assignees ? { assignees: item.assignees } : {}) },
       why: [
         whyFirst(item, queue, rules),
         ...(done.length ? [`what it waited for is done: ${done.join(', ')}`] : []),

@@ -400,7 +400,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
         if (state.answer) {
           answered += 1
           jobs.push({ key: run.id, run, answer: state.answer.id })
-        } else if (letThrough(run)) jobs.push({ key: run.id, run })
+        } else if (letThrough(run, state)) jobs.push({ key: run.id, run })
         else if (
           current.until === 'integrated' &&
           awaitsIntegration(run, current) &&

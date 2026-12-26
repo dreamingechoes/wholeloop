@@ -29,6 +29,12 @@
           "url": {
             "type": "string"
           },
+          "assignees": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "why": {
             "type": "string"
           },

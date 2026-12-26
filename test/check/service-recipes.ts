@@ -37,6 +37,8 @@ export interface Service {
   values?: Record<string, string>
   /** What the person sets. Every variable that the recipe declares has to be here. */
   env: Record<string, string>
+  /** What wl gives to this command alone. */
+  given?: Record<string, string>
   /** What the service says when all is well. The recipe asks again until there is nothing more. */
   answer: (asked: Asked) => Answer
   /** What the command prints then. */

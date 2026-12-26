@@ -85,6 +85,8 @@ export const policyGrant = object({
   expose: optional(exposeGrant),
   learn: optional(learnGrant),
   queue: optional(string),
+  /** The fingerprint of the command that reads one task. Without it, only the queue is read (#665). */
+  task: optional(string),
   /** The fingerprint of the command that may move cards. Without it, none moves (#547). */
   move: optional(string),
   maintain: optional(array(maintenanceGrant)),
@@ -206,4 +208,13 @@ export const reviewEvidence = object({
   findings: strings,
   heard: oneOf('yes', 'no session'),
 })
-export const trackerItem = object({ id: string, title: string, body: string, url: string })
+/** The fields of a task, for what adds more of them. */
+export const trackerFields = {
+  id: string,
+  title: string,
+  body: string,
+  url: string,
+  /** Who had it when it was taken. A queue that does not say it leaves it out. */
+  assignees: optional(strings),
+}
+export const trackerItem = object(trackerFields)

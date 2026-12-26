@@ -307,6 +307,7 @@ export function pullRequestBody({
       : []),
     ...proposedLines(run),
     ...criteria(spec, run),
+    ...(run.taskNote ? [`**Task:** ${run.taskNote}`, ''] : []),
     ...(altered.length
       ? ['### How it is checked', ALTERS, ...altered.map((item) => `- ${alteredLine(item)}`), '']
       : []),

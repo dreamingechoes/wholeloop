@@ -51,6 +51,7 @@ it.concurrent('shows what a merge needs before it asks, and grants only after a 
   const conditions = `wl merges into main with nobody there, up to 3 changes a day.
   It needs   the 2 checks that the repository requires, passed on the exact commit
              a review from 4 angles, 8 or more in each
+             its task still open, asking for the same
              a branch that has the last main
   It never   goes around a protected branch, or merges without a check
   It uses    squash

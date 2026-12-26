@@ -585,6 +585,7 @@ wl policy grant --until merged --points spec,result,ready,merge --review angles 
 wl merges into main with nobody there, up to 3 changes a day.
   It needs   the 2 checks that the repository requires, passed on the exact commit
              a review from 4 angles, 8 or more in each
+             its task still open, asking for the same
              a branch that has the last main
   It never   goes around a protected branch, or merges without a check
   It uses    squash
@@ -604,6 +605,7 @@ At each pass, the factory looks at the pull requests that it left ready, the old
 | At least one check passed | It is yours. A policy never merges without one |
 | The branch has the last commits of the default branch | It brings them in and checks again, and reviews again when that changed the files of the change |
 | The review reached its minimum on those files, and nothing is open | It is yours |
+| Its task is still open and [asks for the same](#look-at-the-task-again-before-others-see-the-work) | It is yours, with what changed. If the task cannot be read now, it waits |
 | It does not [alter its own checks](#a-change-that-alters-its-own-checks), or you allowed that | It is yours, with what it alters |
 | The code host lets it merge: approvals, code owners, rules, no conflict | It is yours, and `wl` says which rule |
 | The day has a merge left | It goes on the next day, in UTC |
@@ -725,6 +727,41 @@ not reach its target is yours. The runs, tokens and days of the grant count for 
 
 **How to change it.** `wl learn <slug> --decision <keep|iterate|remove> --note "<why>"` replaces the decision with yours,
 at any moment. The record keeps both. A task that exists already stays open, and `wl` says where it is.
+
+### Look at the task again before others see the work
+
+Hours can pass between the moment when the factory takes a task and the one when its change is merged. `wl` reads the task
+again before it opens or updates the draft, before it marks it ready, and at the moment of the merge:
+
+| What it finds | What it does |
+| --- | --- |
+| The task is open and asks for the same | Goes on |
+| It was closed | Stops and tells you. The work stays where it is |
+| Somebody has it now who did not have it before, unless `queue-assigned` is `take` | Stops and names that person |
+| Its acceptance criteria, or how it is measured, changed | Stops and shows the difference |
+| Another part of its text changed | Goes on, and the pull request has a note |
+| It cannot be read now | Opens the draft with a note. It is not marked ready or merged, and the next pass tries again |
+
+When it stops, you have two ways:
+
+```text
+trim-titles  Its task 31 changed after the factory took it. It was closed. Its pull request stays a draft.
+    To go on with the work as it is, run wl answer trim-titles "go on".
+    To leave it, run wl drop trim-titles "<why>": a task that is still in the queue is then taken again and planned from its new text.
+```
+
+After `go on`, it does not ask again about the same change, and the pull request says that you went on. If the task is as it was again, `wl run <slug>` goes on
+without an answer, and a merge goes on at the next pass.
+
+**A card that left the queue is not a closed task.** `wl` moves cards itself, and many queues list only what is ready to
+start. The command of [`tasks.item`](extending.md#read-one-task-again) reads one task wherever it is, and every recipe
+with a queue brings it. Without that command, a task that is still in the queue counts as open. Of one that is not there,
+nothing is known, so the policy does not merge it and tells you.
+
+The grant keeps the command, like the one of the queue. A policy from before you bound it is still valid and reads only
+the queue. Grant it again to use the command. If you use a recipe from an earlier version, apply it again first.
+
+An attempt of a goal, the upkeep and a signal without a task have no text in a tracker, so nothing changes for them.
 
 ### Take work from a tracker
 

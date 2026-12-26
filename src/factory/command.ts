@@ -26,10 +26,11 @@ import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { saveHold, serviceStanding } from '../state/service.js'
+import { readRun } from '../state/store.js'
 import { lookAfterReady } from './after-ready.js'
 import { beforeOwnWork, type Choice, chooseItems } from './choose.js'
 import { onTracker } from './claims.js'
-import { dayResumes, letThrough, openRuns, pauseLine } from './escalation.js'
+import { dayResumes, letThrough, openRuns, pauseLine, standing } from './escalation.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
 import { moveCards } from './move.js'
 import { NEXT, showNext } from './next.js'
@@ -178,7 +179,9 @@ async function intake(
       ...pulls.due,
       ...after.due,
       ...openRuns(store, root).filter(
-        (run) => letThrough(run) || dayResumes(run, io.clock?.now() ?? Date.now()),
+        (run) =>
+          letThrough(run, standing(run, readRun(store, run.id))) ||
+          dayResumes(run, io.clock?.now() ?? Date.now()),
       ),
       ...own.filter((entry) => !goesLast(entry)),
       ...itemsNow(grant),

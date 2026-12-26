@@ -44,6 +44,7 @@ import { integrateRun } from './integration.js'
 import { moveCards } from './move.js'
 import { commentOnTask, type Task } from './queue.js'
 import { factoryPreference } from './settings.js'
+import { taskNow } from './task-now.js'
 
 export interface Candidate extends Partial<Omit<Chosen, 'item'>> {
   item: Task
@@ -258,8 +259,20 @@ export async function advance(
       checked?.ready &&
       !checked.integrated &&
       !checked.maintenance
-    )
-      integrateRun(io, slug, current)
+    ) {
+      // Out of the queue is not known to be closed, and a person still merges the branch.
+      const task = await taskNow({ root, store, env: io.env }, checked, current)
+      if (task.is === 'changed')
+        appendEvent(store, checked.id, root, {
+          type: 'factory.stopped',
+          stop: {
+            ...{ reason: 'person', step: 'pull request', task: task.task, next: task.next },
+            message: `${task.message} It is not in ${current.integration}.`,
+          },
+        })
+      else if (task.is === 'unread') notes.push(`${slug}: ${task.note} The next pass tries again.`)
+      else integrateRun(io, slug, current)
+    }
   } catch (error) {
     if (answer && keepsStop(factory, slug, answer, error)) return
     trackStop(factory, slug, error)

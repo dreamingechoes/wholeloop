@@ -19,7 +19,9 @@ import type { Value } from '../contracts/schema.js'
 import { outlookLine, tightLine } from '../cost/forecast.js'
 import { modelCosts, modelLine } from '../cost/models.js'
 import { forecastResults, lookAhead } from '../cost/outlook.js'
+import { standing } from '../factory/escalation.js'
 import { moveCards } from '../factory/move.js'
+import { GO_ON, goesOn, taskStop } from '../factory/task-now.js'
 import { unmeasuredText } from '../goal/lines.js'
 import { GuideProblem, type PickedGuide, pickGuide } from '../guides/give.js'
 import { hostProblem } from '../hosts/answer.js'
@@ -578,6 +580,19 @@ async function control(
       inspectionError = error
     }
   }
+  const changed =
+    given.reply === undefined
+      ? undefined
+      : standing(initial.run, readRun(store, initial.run.id)).stop?.task
+  if (changed && given.reply !== undefined) {
+    if (!goesOn(given.reply))
+      return ask(
+        `Its task changed. Answer ${GO_ON} to go on with the work as it is, or leave it with wl drop ${slug} "<why>".`,
+      )
+    appendEvent(store, initial.run.id, root, { type: 'task.accepted', task: changed })
+    given = { ...given, reply: undefined }
+    initial = loadRun(io, slug, USAGE)
+  }
   const { run } = initial
   if (run.kind !== 'change' || !grant.kinds.includes(run.workType))
     return ask(`The policy does not cover ${run.workType} ${run.kind} work.`)
@@ -681,6 +696,8 @@ async function control(
   if (
     !options.reply &&
     priorStop?.reason === 'person' &&
+    // The task can be as it was again, so it is read once more.
+    !priorStop.task &&
     !workSinceStop(events) &&
     !heardSinceStop(events) &&
     !inspectionError &&
@@ -847,6 +864,17 @@ async function control(
           return finish(hostStop(error))
         }
         continue
+      }
+      if (next === 'pull request') {
+        const { pr, commit, taskNote } = context.run
+        const marksReady = pr?.head === commit && current.points.includes('ready')
+        const task = await taskStop({ root, store, env: io.env }, context.run, current, marksReady)
+        if (task.stop) return finish(task.stop)
+        if (task.note !== taskNote) {
+          record({ type: 'task.noted', ...(task.note ? { note: task.note } : {}) })
+          if (task.note) io.err(`${slug}: ${task.note}`)
+          context = lookup()
+        }
       }
       const wanted = next === 'plan' ? specWanted(context.run) : null
       if (wanted) {

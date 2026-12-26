@@ -8,6 +8,7 @@ import {
   standing,
   stopText,
   takenByFactory,
+  taskAccepted,
 } from '../factory/escalation.js'
 import { countedCi } from '../hosts/types.js'
 import { forCurrentHead } from '../pr/status.js'
@@ -151,7 +152,9 @@ function standingOf(run: Shown, events: RunEvent[]): Omit<Attention, 'spent'> {
   )
   // Work that the person went on with by hand is no longer where it stopped.
   const by = ({ type }: RunEvent) =>
-    !unattended(type) && !(type === 'criterion.confirmed' && state?.stop?.criteria)
+    !unattended(type) &&
+    !(type === 'criterion.confirmed' && state?.stop?.criteria) &&
+    !(type === 'task.accepted' && state?.stop?.task)
   if (state?.stop && !events.slice(stoppedAt + 1).some(by)) {
     const { answer } = state
     // With several criteria to look at, only those that are left still wait.
@@ -160,7 +163,10 @@ function standingOf(run: Shown, events: RunEvent[]): Omit<Attention, 'spent'> {
     const since = events[stoppedAt]?.at ?? run.updatedAt
     if (answer)
       return { ...other, since, text: 'answered, goes on at the next pass of wl factory --watch' }
-    if (state.stop.criteria && letThrough(run as RunState))
+    if (
+      (state.stop.criteria && letThrough(run as RunState, state)) ||
+      taskAccepted(run as RunState, state.stop)
+    )
       return {
         ...other,
         since,

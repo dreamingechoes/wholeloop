@@ -21,6 +21,9 @@ const published = (run: RunState) =>
 
 /** A controller already worked from this answer of the host and stopped. */
 function tried(events: readonly RunEvent[]) {
+  // What it waited for is not in the answer of the host, so it is tried again.
+  const stop = events.filter((event) => event.type === 'headless.stopped').at(-1)
+  if (stop?.type === 'headless.stopped' && stop.stop.waiting) return false
   const last = (type: RunEvent['type']) => events.map((event) => event.type).lastIndexOf(type)
   return last('headless.started') > last('pr.observed')
 }

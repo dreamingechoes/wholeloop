@@ -11,6 +11,7 @@ import { replyProblem } from '../run/reply.js'
 import { factoryStanding } from '../state/factory.js'
 import { appendEvent, newRunId, readRun } from '../state/store.js'
 import { answerNext, standing, stopText, takenByFactory } from './escalation.js'
+import { GO_ON, goesOn } from './task-now.js'
 
 const USAGE = 'wl answer <slug> "<answer>" [--json]'
 
@@ -31,6 +32,27 @@ export function recordAnswer(io: Io, slug: string, text: string) {
       EXIT.refused,
       'look at it with wl status.',
     )
+  const watched = () => {
+    const factory = factoryStanding(store, root)
+    const watching = Boolean(factory?.phase === 'running' && factory.watch && !factory.watch.stale)
+    return {
+      watching,
+      next: watching
+        ? `The watch resumes ${slug} at its next pass${factory?.watch?.nextPass ? `, at ${factory.watch.nextPass}` : ''}.`
+        : 'No watch is running. Start one with wl factory --watch to resume it.',
+    }
+  }
+  const id = newRunId('answer')
+  if (stop.task) {
+    if (!goesOn(text))
+      throw new CliError(
+        `Its task changed, so the answer is ${GO_ON} or nothing.`,
+        EXIT.refused,
+        answerNext(slug, stop.next),
+      )
+    appendEvent(store, run.id, root, { type: 'task.accepted', task: stop.task })
+    return { run: run.id, slug, answer: id, question: stop.message, ...watched() }
+  }
   const problem = replyProblem(run, events, text, work)
   if (problem)
     throw new CliError(
@@ -40,19 +62,13 @@ export function recordAnswer(io: Io, slug: string, text: string) {
       EXIT.refused,
       answerNext(slug, stop.next),
     )
-  const id = newRunId('answer')
   appendEvent(store, run.id, root, { type: 'factory.answered', id, text })
-  const factory = factoryStanding(store, root)
-  const watching = Boolean(factory?.phase === 'running' && factory.watch && !factory.watch.stale)
   return {
     run: run.id,
     slug,
     answer: id,
     question: stopText(run, stop),
-    watching,
-    next: watching
-      ? `The watch resumes ${slug} at its next pass${factory?.watch?.nextPass ? `, at ${factory.watch.nextPass}` : ''}.`
-      : 'No watch is running. Start one with wl factory --watch to resume it.',
+    ...watched(),
   }
 }
 

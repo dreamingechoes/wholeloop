@@ -2788,6 +2788,12 @@
             },
             "url": {
               "type": "string"
+            },
+            "assignees": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           },
           "required": ["id", "title", "body", "url"],
@@ -6314,6 +6320,9 @@
                 "additionalProperties": false
               }
             },
+            "task": {
+              "type": "string"
+            },
             "proposal": {
               "enum": ["open", "question", "refused"]
             },
@@ -7717,6 +7726,9 @@
                 "additionalProperties": false
               }
             },
+            "task": {
+              "type": "string"
+            },
             "proposal": {
               "enum": ["open", "question", "refused"]
             },
@@ -7852,6 +7864,82 @@
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "id", "conversation"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "task.noted"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "task.accepted"
+        },
+        "task": {
+          "type": "string"
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "task"],
       "additionalProperties": false
     },
     {
