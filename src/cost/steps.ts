@@ -89,12 +89,13 @@ export function runSteps(events: readonly RunEvent[]): Step[] {
 }
 
 /** The skill a person runs to start each kind of step; release is a plain command. */
-const SKILL: Partial<Record<StepKind, string>> = {
+export const SKILL: Partial<Record<StepKind, string>> = {
   discover: 'wl-discover',
   frame: 'wl-frame',
   plan: 'wl-plan',
   build: 'wl-build',
   'follow-up': 'wl-build',
+  rollout: 'wl-rollout',
   learn: 'wl-learn',
 }
 
@@ -340,7 +341,20 @@ function elapsed(from: number, to: number, excluded: readonly Window[]): number 
   return Math.max(0, to - from - skipped)
 }
 
-/** Clip the active spans of complete turns to the step, keeping pauses between turns out. */
+/** Whether the model goes on after this entry, before the person writes again. */
+function goesOn(entries: readonly SessionEntry[], index: number): boolean {
+  for (let next = index + 1; next < entries.length; next += 1) {
+    const role = entries[next]?.role
+    if (role !== 'other') return role === 'agent'
+  }
+  return false
+}
+
+/**
+ * Clip the active spans of complete turns to the step, keeping pauses between turns out. A turn ends
+ * with the last answer of the model: a client can write an entry of its own just before the next
+ * message, and a night between both would count as work.
+ */
 function workingTime(
   entries: readonly SessionEntry[],
   window: Window,
@@ -349,16 +363,20 @@ function workingTime(
   let start = Math.min(window.from, entries[0] ? time(entries[0]) : window.from)
   let last = start
   let total = 0
+  let answered = false
   const part = () => elapsed(Math.max(window.from, start), Math.min(window.to, last), excluded)
-  for (const entry of entries) {
+  for (const [index, entry] of entries.entries()) {
     const at = time(entry)
     if (entry.role === 'person') {
       total += part()
       if (at >= window.to) return total
       start = at
     }
-    last = at
-    if (last >= window.to) break
+    if (entry.role === 'person') answered = false
+    if (entry.role === 'agent') answered = true
+    // Without any answer it is a command that the person ran, and this is its output.
+    if (entry.role !== 'other' || !answered || goesOn(entries, index)) last = at
+    if (at >= window.to) break
   }
   return total + part()
 }

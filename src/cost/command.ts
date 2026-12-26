@@ -45,6 +45,7 @@ import {
   turnSpan,
   type Window,
 } from './steps.js'
+import { ownTurns, type SessionRead, waits } from './turns.js'
 
 const USAGE = 'wl cost [<slug>] [--json]'
 const BY_USAGE = 'wl cost --by <difficulty|angle> [--json]'
@@ -56,6 +57,8 @@ interface Located {
   source: Source
   sessions: ClientSession[]
   entries: SessionEntry[] | null
+  /** The same entries, by the session that has them. */
+  reads?: SessionRead[]
   reason: string | null
 }
 
@@ -65,19 +68,21 @@ interface Located {
  */
 function locate(span: Span, root: string, context: AdapterContext): Located {
   if (span.sessions.length) {
-    const entries: SessionEntry[] = []
+    const reads: SessionRead[] = []
     const missing: string[] = []
     for (const session of span.sessions) {
       const reason = missingSessionAdapter(session)
       if (reason) return { source: 'recorded', sessions: span.sessions, entries: null, reason }
       const read = sessionEntries(session.client, session.id, context)
-      if (read) entries.push(...read)
+      if (read) reads.push({ id: session.id, entries: read })
       else missing.push(session.id)
     }
+    const entries = reads.flatMap((read) => read.entries)
     if (entries.length)
       return {
         source: 'recorded',
         sessions: span.sessions,
+        reads,
         entries: entries.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
         reason: null,
       }
@@ -93,7 +98,10 @@ function locate(span: Span, root: string, context: AdapterContext): Located {
       adapter.findSessions?.(root, new Date(span.first), new Date(span.last), context) ?? []
     const entries = id ? (adapter.readSession?.(id, context) ?? null) : null
     if (id && entries)
-      return { source: 'found', sessions: [{ client: adapter.id, id }], entries, reason: null }
+      return {
+        ...{ source: 'found', sessions: [{ client: adapter.id, id }], entries, reason: null },
+        reads: [{ id: null, entries }],
+      }
   }
   return {
     source: 'none',
@@ -148,14 +156,19 @@ function othersFor(found: Located, others: readonly OtherEvent[]): OtherEvent[] 
     .sort((a, b) => a.at - b.at)
 }
 
-function otherSpans(entries: readonly SessionEntry[], events: readonly OtherEvent[]) {
-  const groups = new Map<string, number[]>()
-  for (const event of events) {
-    if (event.step === undefined) continue
-    const key = `${event.session ?? ''}:${event.step}`
-    groups.set(key, [...(groups.get(key) ?? []), event.at])
+/** The times of each step of another run, by the session where they were recorded. */
+function otherSteps(events: readonly OtherEvent[]) {
+  const groups = new Map<string, { session: string | null; times: number[] }>()
+  for (const { at, session, step } of events) {
+    if (step === undefined) continue
+    const key = `${session ?? ''}:${step}`
+    groups.set(key, { session, times: [...(groups.get(key)?.times ?? []), at] })
   }
-  return [...groups.values()].map((times) => ({
+  return [...groups.values()]
+}
+
+function otherSpans(entries: readonly SessionEntry[], events: readonly OtherEvent[]) {
+  return otherSteps(events).map(({ times }) => ({
     ...turnSpan(entries, times[0] ?? 0, times.at(-1) ?? 0),
     times,
   }))
@@ -215,17 +228,33 @@ export function costSteps(
   located: readonly Located[],
   others: readonly OtherEvent[] = [],
 ): { costs: StepCost[]; between: Between } {
-  const shared = located.map((item) => othersFor(item, others))
+  // What waits for days counts its own turns. The parts of a span share the turns that bound it.
+  const spans = new Map(
+    steps.map(({ span }, index) => {
+      const parts = steps.filter((step) => step.span === span)
+      const { reads } = located[index] ?? {}
+      return [span, reads && parts.every(({ kind }) => waits(kind)) ? ownTurns(parts, reads) : null]
+    }),
+  )
+  const read = located.map((item, index) => {
+    const own = spans.get(steps[index]?.span as Span)
+    return own ? { ...item, entries: own.entries } : item
+  })
+  const shared = located.map((item, index) => {
+    const own = spans.get(steps[index]?.span as Span)
+    const events = othersFor(item, others)
+    return own ? events.filter((event) => own.holds(event)) : events
+  })
   const windows = stepWindows(
     steps,
-    located.map((item) => item.entries),
+    read.map((item) => item.entries),
     shared.map((events) => events.map((event) => event.at)),
     (previous, current) =>
       located[previous]?.sessions.some((a) =>
         located[current]?.sessions.some((b) => a.id === b.id && a.client === b.client),
       ) ?? false,
   )
-  const occupied = located.map((item, index) => otherSpans(item.entries ?? [], shared[index] ?? []))
+  const occupied = read.map((item, index) => otherSpans(item.entries ?? [], shared[index] ?? []))
   // Only a gap read from one session is counted: between two sessions there is nothing to read.
   const between: Between = { turns: 0, outputTokens: 0 }
   windows.forEach((window, index) => {
@@ -242,14 +271,25 @@ export function costSteps(
   const costs = steps.map((step, index) => {
     const found = located[index] as Located
     const window = windows[index]
+    const entries = read[index]?.entries
+    const own = waits(step.kind) && found.reads ? ownTurns([step], found.reads) : null
     const measured: Measure | null =
-      found.entries && window
+      entries && window
         ? measure(
-            found.entries,
+            own?.entries ?? entries,
             window,
-            excludedTurns(found.entries, step.span, occupied[index] ?? [], window.whole ?? window),
+            excludedTurns(entries, step.span, occupied[index] ?? [], window.whole ?? window),
           )
         : null
+    if (own && window) {
+      // They belong to other work, or to nothing that says which change it was about.
+      const busy = otherSteps(othersFor(found, others)).map(({ session, times }) => ({
+        ...{ session, first: times[0] ?? 0, last: times.at(-1) ?? 0 },
+      }))
+      const left = measure(own.rest(busy), window)
+      between.turns += left.messages
+      between.outputTokens += left.tokens.output
+    }
     return {
       step: step.number === undefined ? step.name : step.kind,
       ...(step.number === undefined ? {} : { number: step.number }),

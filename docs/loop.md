@@ -257,11 +257,13 @@ for the current session, or for the only client installed when you run them from
    records names the client session it ran in; for runs recorded before that, the session is
    found by repository and time, and the report says so. A step whose session cannot be read
    shows its time from the record and the rest as unknown, with the reason. A rollout and its
-   checkpoints can alternate for days, and each has one row that adds up its parts. A reading of a
+   checkpoints can alternate for days, and each has one row that adds up its parts. Only the turns
+   that recorded something for them count, or that started with `/wl-rollout` or `/wl-learn`, because
+   the same session does other work meanwhile. A reading of a
    metric counts in the step that asked for it. The `Steps` row adds up the steps. When subagents contribute, a line shows their thread count and share of the
    totals, and JSON includes the breakdown per step and in the total. Another line counts
    the turns that fall between steps in no row, such as cleaning
-   up branches after a release. Shared turns split at recorded events, and intervening turns
+   up branches after a release, or other work in the days of a rollout. Shared turns split at recorded events, and intervening turns
    that belong to another run stay with that run. Time is the client's working time without
    pauses between turns, and a shared turn is marked. JSON adds `activeSeconds` alongside the
    original times. Dropped runs report their cost and the reason.

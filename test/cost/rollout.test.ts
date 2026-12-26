@@ -1,5 +1,5 @@
 // What happens after a release is a rollout or a checkpoint, and never another build (#502).
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { projectFolder } from '../../adapters/claude/sessions.js'
@@ -12,18 +12,10 @@ import { repoRoot } from '../../src/shared/git.js'
 import type { NewEvent, RunEvent } from '../../src/state/events.js'
 import { appendEvent, setEventSession } from '../../src/state/store.js'
 import { memoryIo } from '../helpers/io.js'
+import { example } from '../helpers/recorded.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 import { agent, at, lines, person } from './session-lines.js'
 
-const recorded = readFileSync('test/fixtures/events/recorded.jsonl', 'utf8')
-  .trimEnd()
-  .split('\n')
-  .map((line) => JSON.parse(line) as RunEvent)
-const example = <T extends RunEvent['type']>(type: T) => {
-  const found = recorded.find((event) => event.type === type)
-  if (!found) throw new Error(`No recorded example of ${type}.`)
-  return found as Extract<RunEvent, { type: T }>
-}
 const moment = (event: object, seconds: number) => ({ ...event, at: at(seconds) }) as RunEvent
 const MERGED = { type: 'pr.merged', url: 'u', number: 1, commit: 'c', mergedAt: at(3) } as const
 const BUILT = [
