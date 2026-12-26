@@ -63,6 +63,8 @@ repository's own checks, commit exactly what passed, open a pull request. Read i
 - The gate (`npm run check`) should stay under 180 seconds, and prints the margin that is left. The
   total warns locally, and the 20-second per-file limit fails locally. CI reports timings without
   enforcing either limit. Live measurement is never part of the gate.
+- The tests open ports of 127.0.0.1 and read processes with `ps`. Where a sandbox forbids either, the
+  gate ends with `CHECK FAIL (environment)` and names it: nothing is skipped because of it.
 - The oldest Git the gate has passed with is 2.39.5, from Debian 12. A case that needs a newer one
   skips itself with the reason, and only when Git says that it lacks the feature.
 

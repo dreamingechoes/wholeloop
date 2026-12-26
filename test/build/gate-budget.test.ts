@@ -39,8 +39,8 @@ it.each([
         endTime: 1000 + (index === 0 ? duration : 1000 - index),
       }
     })
-    copyFileSync('scripts/check.mjs', join(repo, 'scripts/check.mjs'))
-    copyFileSync('scripts/test-budget.mjs', join(repo, 'scripts/test-budget.mjs'))
+    for (const name of ['check.mjs', 'test-budget.mjs', 'test-environment.mjs'])
+      copyFileSync(join('scripts', name), join(repo, 'scripts', name))
     writeFileSync(join(repo, 'scripts/build.mjs'), '')
     // The runner marks completion, so the real gate can measure either side of the total
     // limit without sleeping for that long in a test of the gate's own policy.
