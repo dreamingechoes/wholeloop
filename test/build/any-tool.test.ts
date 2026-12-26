@@ -142,9 +142,10 @@ it.each([
   [
     'the end of its group',
     'a title|codes.zz|first letters\n',
-    PRINTS.replace('"DONE $1', '"DONE ${1/#a title/codes a title}').replace(
-      '"BROKEN $1',
-      '"BROKEN ${1/#a title/codes a title}',
+    // The tool puts the group before the name of this one.
+    PRINTS.replaceAll(' $1 in', ' ${group}$1 in').replace(
+      'if grep',
+      'group=; [ "$name" != "a title" ] || group="codes "\n    if grep',
     ),
   ],
 ])('proves a test that its file writes as %s', async (_, proofs, check) => {
