@@ -61,6 +61,18 @@ export const reservedStanding = object({
       }),
     ),
   ),
+  /** A policy took what a model wrote, and no person read them (#684). */
+  by: optional(literal('model')),
+})
+/** What a model wrote of them, without a word of it (#684). */
+export const reservedWritten = object({
+  at: string,
+  count: number,
+  /** Those that wl or the second reader took away. */
+  left: number,
+  writer: object({ client: string, model: nullable(string) }),
+  sameModel: optional(literal(true)),
+  grant: optional(string),
 })
 /** What the reserved checks printed, which only the person reads. */
 export const reservedOutput = object({

@@ -44,6 +44,8 @@ export const ANGLE = 'angle'
 export const RESEARCH = 'research'
 /** The case against a decision, whose reader the same variable names (#528). */
 export const AGAINST = 'against'
+/** What writes the checks that a builder does not see, or reads them after it (#684). */
+export const RESERVE = 'reserve'
 export const REPLY = 'WHOLELOOP_HEADLESS_REPLY'
 export const TOKENS = 'WHOLELOOP_HEADLESS_TOKENS'
 export const SECONDS = 'WHOLELOOP_HEADLESS_SECONDS'
@@ -209,6 +211,12 @@ export function guardHeadless(
       'use the two commands that you were given, with --point or --settles right after the name.',
     )
   }
+  if (io.env[STEP] === RESERVE)
+    throw new CliError(
+      'This turn can only read files. Its last message is its answer.',
+      EXIT.refused,
+      'write the answer in the last message, and end the turn.',
+    )
   if (io.env[STEP] === ANGLE) {
     const turn = angleTurn(io.env)
     const [sub, id] = args

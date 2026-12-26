@@ -29,14 +29,16 @@ export const readsLine = ({ count, first }: Value<typeof refusedReads>) =>
 export const turnName = (
   turn: Pick<
     Value<typeof headlessTurn>,
-    'step' | 'review' | 'angle' | 'refutes' | 'corrected' | 'interrupted'
+    'step' | 'review' | 'reserves' | 'angle' | 'refutes' | 'corrected' | 'interrupted'
   >,
 ) =>
-  `${turn.review ? 'review' : turn.step}${turn.angle ? `, ${turn.refutes ? 'second look at ' : ''}${turn.angle}` : ''}${turn.corrected ? ', corrected' : ''}${turn.interrupted ? ', interrupted' : ''}`
+  `${turn.reserves ? `reserved checks${turn.reserves === 'rules' ? '' : ', second look'}` : turn.review ? 'review' : turn.step}${turn.angle ? `, ${turn.refutes ? 'second look at ' : ''}${turn.angle}` : ''}${turn.corrected ? ', corrected' : ''}${turn.interrupted ? ', interrupted' : ''}`
 
 /** What the turn left recorded, what it ran with and what it cost. */
 export function turnLine(turn: Value<typeof headlessTurn>) {
-  const recorded = turn.recorded.join(', ') || (turn.review ? 'read the build' : 'no recorded step')
+  const recorded =
+    turn.recorded.join(', ') ||
+    (turn.reserves ? 'read the plan' : turn.review ? 'read the build' : 'no recorded step')
   const client = turn.client
     ? `${choiceName({ client: turn.client, model: turn.model ?? null })}${turn.environment ? ` in ${turn.environment}` : ''}, `
     : ''

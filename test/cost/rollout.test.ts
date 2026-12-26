@@ -81,6 +81,7 @@ const DURING_ROLLOUT: { [T in RunEvent['type']]: StepKind | null } = {
   'check.baseline': 'rollout',
   'check.recorded': 'rollout',
   'check.unable': 'rollout',
+  'reserved.written': 'rollout',
   'reserved.extended': 'rollout',
   'reserved.accepted': 'rollout',
   'criterion.confirmed': 'rollout',

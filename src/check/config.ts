@@ -23,6 +23,7 @@ import {
 import { parseRules } from '../guides/rules.js'
 import { DEFAULT_PLAN_ANGLES, DEFAULT_PLAN_ROUNDS, PLAN_ANGLE_NAMES } from '../plan/angles.js'
 import { checkpointDays } from '../plan/checkpoint-days.js'
+import { isLevel, LEVELS } from '../plan/difficulty.js'
 import { DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
 import type { Reviewed } from '../review/angle-files.js'
 import {
@@ -376,6 +377,10 @@ export const RUN_SETTINGS: readonly string[] = [
   'review-minimum',
   'review-rounds',
   'reserved-rounds',
+  'reserve-client',
+  'reserve-model',
+  'reserved-limit',
+  'reserved-for',
   'review-refute-client',
   'review-refute-model',
   'plan-angles',
@@ -602,6 +607,28 @@ export const SETTINGS = {
     default: 2,
     help: 'how many times a reserved check sends a change back before the build stops for the person',
     parse: wholeNumber('reserved-rounds', 1),
+  },
+  'reserve-client': clientSetting('writing the checks that a builder does not see'),
+  'reserve-model': modelSetting('writing the checks that a builder does not see'),
+  'reserved-limit': {
+    default: 3,
+    help: 'how many reserved checks a model writes for a change at most, 1 to 10',
+    parse: (raw: string): Parsed => {
+      const value = Number(raw)
+      return Number.isInteger(value) && value >= 1 && value <= 10
+        ? { value }
+        : { problem: 'reserved-limit must be a whole number, 1 to 10.' }
+    },
+  },
+  'reserved-for': {
+    default: LEVELS.join(','),
+    help: `the difficulties of a task that get reserved checks from a model, separated by commas, from ${LEVELS.join(', ')}`,
+    parse: (raw: string): Parsed => {
+      const names = raw.split(',').map((name) => name.trim())
+      return names.every(isLevel)
+        ? { value: LEVELS.filter((level) => names.includes(level)).join(',') }
+        : { problem: `reserved-for takes some of ${LEVELS.join(', ')}, separated by commas.` }
+    },
   },
   'plan-angles': anglesSetting(
     'plan-angles',
@@ -1137,6 +1164,10 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'review-minimum',
       'review-rounds',
       'reserved-rounds',
+      'reserve-client',
+      'reserve-model',
+      'reserved-limit',
+      'reserved-for',
       'review-refute-client',
       'review-refute-model',
       'pr-template',

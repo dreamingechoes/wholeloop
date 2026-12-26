@@ -89,7 +89,12 @@ const sinceStop = (events: readonly RunEvent[]) =>
   events.slice(events.map(({ type }) => type).lastIndexOf('headless.stopped') + 1)
 
 export const workSinceStop = (events: readonly RunEvent[]) =>
-  sinceStop(events).some(({ type }) => !unattended(type))
+  sinceStop(events).some(
+    (event) =>
+      !unattended(event.type) &&
+      // Checks that a model wrote for the person wait for the same answer as the plan (#684).
+      !(event.type === 'reserved.written' && !event.grant),
+  )
 
 /** The code host said something new, which can answer what the run stopped at. */
 export const heardSinceStop = (events: readonly RunEvent[]) =>

@@ -119,6 +119,19 @@ function orElse(levels: Source[][], whole: Resolved): Resolved {
 export const resolveAgainst = (repository: Settings, user: Settings, review: Resolved) =>
   orElse([level('against', repository, user)], review)
 
+/** What writes the checks that a builder does not see (#684). Without its own settings, what reviews. */
+export const resolveReserve = (repository: Settings, user: Settings, review: Resolved) =>
+  orElse([level('reserve', repository, user)], review)
+
+/**
+ * Whether two choices can be one model. A client can name the provider before it, and one without a
+ * name is the default of its client, which nobody can tell from a named one.
+ */
+export function sameModel(one: Choice, other: Choice): boolean {
+  const bare = ({ model }: Choice) => model?.split('/').at(-1)?.toLowerCase()
+  return one.model && other.model ? bare(one) === bare(other) : one.client === other.client
+}
+
 /** What each angle of a review runs with, and what looks a second time at its findings (#521). */
 export function resolveAngles({
   angles,

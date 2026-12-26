@@ -33,6 +33,7 @@ import {
   restrictions,
 } from './policy.js'
 import { proposalProblem } from './proposal.js'
+import { reservedProblem, reservedProof } from './reserved.js'
 
 const MINIMUM: Record<Point, number> = { spec: 0, result: 1, ready: 3, integrate: 4 }
 export function actor(value: string | undefined) {
@@ -247,16 +248,20 @@ export function reviewedTree(
   )
     ask('The current result needs passing checks and verified criteria.')
   const attempt = `Passing attempt ${run.lastCheck?.attempt}`
+  const reserved = reservedProof(run)
   if (run.review?.tree === tree) {
     if (!run.review.findings.length)
-      return { evidence: `${attempt} and clear review for tree ${tree}.` }
+      return { evidence: `${attempt} and clear review for tree ${tree}.${reserved}` }
     // The person read these files, so what they found counts more than any score.
     return ask('The checked tree needs a recorded review with no open finding.')
   }
   const angles = angleReview(context, policy, tree, env)
+  // The person who read these files needs no other proof. With nobody there, the grant can ask for it.
+  const unproved = reservedProblem(context, policy)
+  if (unproved) return ask(unproved)
   if ('evidence' in angles)
     return {
-      evidence: `${angles.evidence} ${attempt} for tree ${tree}.${angles.accepted ?? ''}`,
+      evidence: `${angles.evidence} ${attempt} for tree ${tree}.${reserved}${angles.accepted ?? ''}`,
       angles: angles.angles,
     }
   return ask(

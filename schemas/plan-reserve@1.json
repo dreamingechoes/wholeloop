@@ -131,6 +131,49 @@
     "extended": {
       "const": true
     },
+    "written": {
+      "type": "object",
+      "properties": {
+        "writer": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": ["client", "model"],
+          "additionalProperties": false
+        },
+        "left": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "rule": {
+                "type": "string"
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": ["rule", "why"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["writer", "left"],
+      "additionalProperties": false
+    },
     "next": {
       "type": "string"
     }

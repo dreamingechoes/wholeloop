@@ -78,6 +78,8 @@ const viewWork = object({
   /** The rules that the builder did not see, and whether they hold (#682). */
   /** `accepted` is why the person took the change with one that failed. */
   reserved: optional(array(object({ rule: string, passed: boolean, accepted: optional(string) }))),
+  /** What says how much they are worth, when no person read them (#684). */
+  reservedNote: optional(string),
   /** What wl log tells of it, the oldest first. */
   story: array(object({ at: string, text: string })),
   cost: viewCost,

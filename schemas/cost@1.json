@@ -448,6 +448,9 @@
                   "enum": ["plan", "build", "pull request"]
                 }
               },
+              "reserved": {
+                "const": true
+              },
               "review": {
                 "const": true
               },
@@ -1004,6 +1007,9 @@
                         "enum": ["plan", "build", "pull request"]
                       }
                     },
+                    "reserved": {
+                      "const": true
+                    },
                     "review": {
                       "const": true
                     },
@@ -1228,6 +1234,9 @@
                 "items": {
                   "enum": ["plan", "build", "pull request"]
                 }
+              },
+              "reserved": {
+                "const": true
               },
               "review": {
                 "const": true

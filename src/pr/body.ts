@@ -10,6 +10,7 @@ import { formatCriteria } from '../build/criteria.js'
 import { proposedLines } from '../goal/lines.js'
 import { checkedByPerson, criterionLines, parseCriterion } from '../plan/criteria.js'
 import { agreedLine, plain } from '../plan/proposal.js'
+import { UNREAD } from '../plan/reserved.js'
 import { type Spec, SUCCESS } from '../plan/spec.js'
 import { decidedAlone } from '../plan/tracker-questions.js'
 import { decisionLine } from '../policy/decision.js'
@@ -43,6 +44,17 @@ export interface PullRequest {
   summary?: string | null
   /** The rules that the builder did not see (#682). */
   reserved?: { text: string; passed: boolean; accepted?: string }[]
+}
+
+/** Who wrote the reserved checks, when that says how much they are worth (#684). */
+const reservedNotes = ({ reserved, reservedWritten }: RunState): string[] => {
+  const notes = [
+    ...(reserved?.by ? [UNREAD] : []),
+    ...(reservedWritten?.count && reservedWritten.sameModel
+      ? ['The model that wrote them could also build this change.']
+      : []),
+  ]
+  return notes.length ? ['', notes.join(' ')] : []
 }
 
 const STATUS: Record<string, string> = {
@@ -317,9 +329,16 @@ export function pullRequestBody({
             ({ text, passed, accepted }) =>
               `- [${passed ? 'x' : ' '}] ${text}${accepted ? ` — failed, and the person took the change: ${plain(accepted)}` : ''}`,
           ),
+          ...reservedNotes(run),
           '',
         ]
-      : []),
+      : run.reservedWritten && !run.reserved
+        ? [
+            '### Checks that the builder did not see',
+            'There are none. A model looked for them, and none of what it wrote could be used.',
+            '',
+          ]
+        : []),
     ...(run.taskNote ? [`**Task:** ${run.taskNote}`, ''] : []),
     ...(altered.length
       ? ['### How it is checked', ALTERS, ...altered.map((item) => `- ${alteredLine(item)}`), '']

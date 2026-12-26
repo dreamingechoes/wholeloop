@@ -21,6 +21,8 @@ export const DELIVERED: Record<Value<typeof headlessStep>, readonly string[]> = 
 
 /** The event that shows a review finished. */
 export const REVIEWED: readonly string[] = ['headless.reviewed']
+/** The event that shows that a model wrote the reserved checks (#684). */
+export const WRITTEN: readonly string[] = ['reserved.written']
 
 export const latest = <T extends RunEvent['type']>(events: readonly RunEvent[], type: T) =>
   events
@@ -55,8 +57,8 @@ export function interruptionOf(
   return { interrupted: interrupted ?? current ?? { at: start.at } }
 }
 
-export const interruptionLine = ({ at, step, review }: Interruption, slug: string) =>
-  `${review ? 'review' : (step ?? 'run')} interrupted at ${at}, which wl run ${slug} or the next watch continues`
+export const interruptionLine = ({ at, step, review, reserves }: Interruption, slug: string) =>
+  `${reserves ? 'reserved checks' : review ? 'review' : (step ?? 'run')} interrupted at ${at}, which wl run ${slug} or the next watch continues`
 
 /** Add what only the locks know to a run that is about to be shown. */
 export function withInterruption<T extends Shown>(store: string, run: T): T {

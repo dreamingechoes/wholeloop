@@ -23,6 +23,9 @@
               "enum": ["plan", "build", "frame", "discover"]
             }
           },
+          "reserve": {
+            "const": true
+          },
           "folder": {
             "type": "string"
           },

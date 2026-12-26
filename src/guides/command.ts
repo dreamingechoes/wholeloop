@@ -19,6 +19,7 @@ import {
   type Guides,
   guideFor,
   guideNamed,
+  isStep,
   type OwnGuide,
   readGuides,
   STANDARD,
@@ -91,6 +92,11 @@ function printText(io: Io, guides: Guides, name: string, step: string | undefine
   return EXIT.ok
 }
 
+const pagesOf = (pages: readonly GuideStep[]) => ({
+  steps: pages.filter(isStep),
+  ...(pages.every(isStep) ? {} : { reserve: true as const }),
+})
+
 function listed(guides: Guides, rules: ReturnType<typeof guideRules>) {
   const own = [
     ...guides.repository.values(),
@@ -102,13 +108,13 @@ function listed(guides: Guides, rules: ReturnType<typeof guideRules>) {
       ...Object.entries(BUILT_IN).map(([name, texts]) => ({
         name,
         source: 'built-in' as const,
-        steps: GUIDE_STEPS.filter((step) => texts[step] !== undefined),
+        ...pagesOf(GUIDE_STEPS.filter((step) => texts[step] !== undefined)),
       })),
       ...own.map((guide) => {
         const pages = GUIDE_STEPS.filter((step) => guide.pages[step])
         const about = pages.map((step) => guide.pages[step]?.about)[0]
         return {
-          ...{ name: guide.name, source: guide.source, steps: pages, folder: guide.folder },
+          ...{ name: guide.name, source: guide.source, ...pagesOf(pages), folder: guide.folder },
           ...(adds(guide).length ? { extends: adds(guide) } : {}),
           ...(about ? { about } : {}),
         }
@@ -162,7 +168,7 @@ export const guidesCommand: Command = {
         ...table(
           found.guides.map((guide) => [
             guide.name,
-            guide.steps.join(', ') || 'no step',
+            [...guide.steps, ...(guide.reserve ? ['reserve'] : [])].join(', ') || 'no step',
             'folder' in guide
               ? `${guide.source === 'user' ? 'yours, in ' : ''}${guide.folder}, ${guide.extends ? `adds to ${guide.extends.join(' and ')}` : `replaces ${STANDARD}`}`
               : 'comes with wl',

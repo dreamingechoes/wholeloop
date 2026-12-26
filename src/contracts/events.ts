@@ -22,6 +22,8 @@ import {
   headlessStep,
   headlessStop,
   headlessTurn,
+  reservesTurn,
+  stepChoice,
   stepChoices,
 } from './headless.js'
 import { maintenanceOrigin } from './maintenance.js'
@@ -53,6 +55,7 @@ import {
   angleTurnEnded,
   briefCount,
   briefResults,
+  checkCost,
   checkEnded,
   checkResultFields,
   checkStarted,
@@ -355,6 +358,22 @@ export const eventSchema = union(
   event('goal.allowed', { ids: array(string), replyAt: optional(string) }),
   // A tool was missing, so nothing was learnt about the change and no attempt counts (#593).
   event('reserved.extended', {}),
+  // What a model wrote, without a word of it: the turn that builds can read the record.
+  event('reserved.written', {
+    count: number,
+    left: number,
+    hash: optional(string),
+    writer: stepChoice,
+    reader: stepChoice,
+    /** The model that wrote them is the one that builds. */
+    sameModel: optional(literal(true)),
+    /** The policy that takes them. Without it, they wait for the approval of the person. */
+    grant: optional(string),
+    /** Why there are none, when its turns could not end. Nothing was decided about the task then. */
+    problem: optional(string),
+    /** Its turns, when no headless run has them. */
+    turns: optional(array(checkCost)),
+  }),
   event('reserved.accepted', { tree: string, note: string }),
   event('check.unable', { checks: array(object({ name: string, reason: string })) }),
   // The original timestamp survives when a check for the same tree is reused.
@@ -439,6 +458,9 @@ export const eventSchema = union(
     review: optional(string),
     /** How many questions the review still asks. Their turns end one by one after this. */
     angles: optional(number),
+    /** It works for the checks that the builder does not see, with a choice of its own. */
+    reserves: optional(reservesTurn),
+    using: optional(stepChoice),
     reserved: object({ tokens: number, seconds: number }),
   }),
   event('headless.client', { pid: number, process: optional(string) }),

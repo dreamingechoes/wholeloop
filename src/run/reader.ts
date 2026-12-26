@@ -41,6 +41,8 @@ export interface Read {
   seconds: number
   tokens: number | null
   session?: ClientSession
+  /** The last thing that it said, for a turn whose answer is a message. */
+  message?: string
   /** wl was asked to stop, so nothing that follows from this turn should start. */
   interrupted: boolean
   /** Why the turn may have ended early. The records say whether it did its work. */
@@ -130,6 +132,7 @@ export async function readOnlyTurn(turn: ReaderTurn): Promise<Read> {
           ? 0
           : null,
     ...(trace.session ? { session: { client: adapter.id, id: trace.session } } : {}),
+    ...(trace.message ? { message: trace.message } : {}),
     interrupted: result.error === 'client interrupted',
     ...(problem ? { problem } : {}),
     ...(project ? { project } : {}),

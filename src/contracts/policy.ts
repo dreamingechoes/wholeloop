@@ -13,7 +13,7 @@ import {
   optional,
   string,
 } from './schema.js'
-import { strings, workType } from './shared.js'
+import { difficultyLevel, strings, workType } from './shared.js'
 import { signalGrant } from './signals.js'
 
 export const POLICY_POINTS = ['spec', 'result', 'ready', 'integrate'] as const
@@ -113,6 +113,8 @@ export const policyGrant = object({
       angles: array(object({ angle: string, minimum: number })),
     }),
   ),
+  /** A change of these difficulties needs checks that its builder does not see (#684). */
+  reserved: optional(object({ for: array(difficultyLevel) })),
   /** Whose review counts. Without it, only the person's. The angles are those that they saw. */
   review: optional(
     object({

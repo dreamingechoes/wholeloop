@@ -206,6 +206,9 @@
               "additionalProperties": false
             }
           },
+          "reservedNote": {
+            "type": "string"
+          },
           "story": {
             "type": "array",
             "items": {

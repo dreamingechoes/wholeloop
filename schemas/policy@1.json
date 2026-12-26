@@ -306,6 +306,19 @@
               "required": ["by", "minimum", "angles"],
               "additionalProperties": false
             },
+            "reserved": {
+              "type": "object",
+              "properties": {
+                "for": {
+                  "type": "array",
+                  "items": {
+                    "enum": ["easy", "normal", "hard"]
+                  }
+                }
+              },
+              "required": ["for"],
+              "additionalProperties": false
+            },
             "review": {
               "type": "object",
               "properties": {
@@ -715,6 +728,71 @@
         }
       },
       "required": ["at", "environment", "checks", "clients", "how", "passed", "lines"],
+      "additionalProperties": false
+    },
+    "reserving": {
+      "type": "object",
+      "properties": {
+        "required": {
+          "type": "boolean"
+        },
+        "for": {
+          "type": "array",
+          "items": {
+            "enum": ["easy", "normal", "hard"]
+          }
+        },
+        "limit": {
+          "type": "number"
+        },
+        "writer": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": ["client", "model"],
+          "additionalProperties": false
+        },
+        "reader": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": ["client", "model"],
+          "additionalProperties": false
+        },
+        "sameModel": {
+          "const": true
+        },
+        "usually": {
+          "type": "string"
+        }
+      },
+      "required": ["required", "for", "limit", "writer", "reader", "usually"],
       "additionalProperties": false
     }
   },

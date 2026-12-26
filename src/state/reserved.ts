@@ -1,13 +1,48 @@
 // The checks that a person reserves for a plan live with its record (#682). A turn in an environment of
 // its own never receives that folder, and nothing of it is ever in the repository or beside the spec.
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { dirname, join } from 'node:path'
 
 export const RESERVED = 'reserved'
 export const RESERVED_RULES = 'reserved.md'
 
 export const reservedFolder = (store: string, run: string) => join(store, 'runs', run, RESERVED)
+
+/**
+ * Where a model leaves what it wrote until wl has tried it (#684). It is read as a run of its own, so
+ * nothing of it can be taken for the folder that the person or a policy approved.
+ */
+export const draftOf = (run: string) => `${run}/reserved-draft`
+
+export const clearDraft = (store: string, run: string): void =>
+  rmSync(join(store, 'runs', draftOf(run)), { recursive: true, force: true })
+
+/** Writes the rules last, so that a folder with rules always has their files. */
+export function writeReservedFiles(
+  store: string,
+  run: string,
+  text: string,
+  files: readonly { path: string; content: string }[],
+): void {
+  const folder = reservedFolder(store, run)
+  // A draft is written again from the start. What a person has there is theirs, and it stays.
+  if (run.endsWith('/reserved-draft')) rmSync(folder, { recursive: true, force: true })
+  mkdirSync(folder, { recursive: true })
+  for (const { path, content } of files) {
+    mkdirSync(dirname(join(folder, path)), { recursive: true })
+    writeFileSync(join(folder, path), content)
+  }
+  writeFileSync(join(folder, RESERVED_RULES), text)
+}
 
 /** Creates the folder with its first file. Says whether it did. */
 export function openReserved(store: string, run: string, text: string): boolean {

@@ -14,7 +14,14 @@ import { workFolder } from '../plan/workspace.js'
 import type { RunEvent } from '../state/events.js'
 import { appendEvent, readRun, readRunFile, writeRunFile } from '../state/store.js'
 import { chooseGuide, guideRules, knownClients, type Reader } from './choose.js'
-import { GUIDES_FOLDER, type GuideStep, guideFor, readGuides, type StepGuide } from './files.js'
+import {
+  GUIDES_FOLDER,
+  type GuideStep,
+  guideFor,
+  isStep,
+  readGuides,
+  type StepGuide,
+} from './files.js'
 
 export const GUIDE_FILE = 'guide.md'
 type Given = Extract<RunEvent, { type: 'guide.given' }>
@@ -135,7 +142,7 @@ export function handGuide(
       `remove ${path} and run the command again.`,
     )
   writeFileSync(path, `${text}\n`)
-  if (kept) return path
+  if (kept || !isStep(step)) return path
   writeRunFile(store, id, textFile(step), text)
   appendEvent(store, id, root, {
     type: 'guide.given',

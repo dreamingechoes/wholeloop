@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { loadRun } from '../build/context.js'
 import { readConfig, worktreesOn } from '../check/config.js'
-import { CliError } from '../cli/errors.js'
+import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { type GoalStop, goalWork, startGoalAttempt } from '../goal/intake.js'
 import { hostFor } from '../hosts/index.js'
@@ -18,12 +18,16 @@ import { isWorkType, slugProblem, taskSlug } from '../plan/naming.js'
 import { agreedLines } from '../plan/proposal.js'
 import { specPath } from '../plan/workspace.js'
 import { ask, type Policy } from '../policy/policy.js'
+import { reservesHere, sameModelStop } from '../policy/reserved.js'
 import {
   anglePlan,
+  buildersOf,
   currentChoices,
   fallbackClient,
   neededChoices,
   requireClients,
+  reserveChoices,
+  reserveNeeds,
   reviewModeOf,
   reviewsOn,
   withAngles,
@@ -94,19 +98,31 @@ type Clients = Pick<Factory, 'root' | 'store' | 'io' | 'options' | 'usage'>
 const angles = ({ root, store, io, options }: Omit<Clients, 'usage'>) =>
   reviewModeOf(root, store) === 'angles' ? anglePlan(root, store, io.env, { given: options }) : null
 
+/** The turns that write the checks which a builder does not see, when some work can get them. */
+const reserving = (
+  { root, store, io, options }: Omit<Clients, 'usage'>,
+  grant: Pick<Policy, 'until' | 'reserved'>,
+) =>
+  grant.until !== 'planned' && reservesHere(root, store, grant)
+    ? reserveNeeds(reserveChoices(root, store, io.env, options))
+    : []
+
 /** The clients that new work can come to use, each one once. */
 export const factoryClients = (
   { root, store, io, options }: Omit<Clients, 'usage'>,
-  until: Policy['until'],
+  grant: Pick<Policy, 'until' | 'reserved'>,
 ): string[] => {
-  const needed = withAngles(
-    neededChoices(
-      modelSteps(null, until, reviewsOn(root, store)),
-      currentChoices(root, store, io.env, options),
-      { escalate: escalationOn(root, store) },
+  const needed = [
+    ...withAngles(
+      neededChoices(
+        modelSteps(null, grant.until, reviewsOn(root, store)),
+        currentChoices(root, store, io.env, options),
+        { escalate: escalationOn(root, store) },
+      ),
+      angles({ root, store, io, options }),
     ),
-    angles({ root, store, io, options }),
-  )
+    ...reserving({ root, store, io, options }, grant),
+  ]
   return [...new Set(needed.flatMap(({ choice }) => choice.client ?? []))]
 }
 
@@ -118,7 +134,12 @@ function requireNewClients({ root, store, io, options, usage }: Clients, grant: 
     neededChoices(steps, choices, { escalate: escalationOn(root, store) }),
     angles({ root, store, io, options }),
   )
-  requireClients(needed, io.env, usage, root)
+  requireClients(
+    [...needed, ...reserving({ root, store, io, options }, grant)],
+    io.env,
+    usage,
+    root,
+  )
 }
 
 /**
@@ -127,6 +148,14 @@ function requireNewClients({ root, store, io, options, usage }: Clients, grant: 
  */
 export function requireChosenClients({ root, store, io, options, usage }: Clients, grant: Policy) {
   const choices = currentChoices(root, store, io.env, options)
+  // A model named in the command can be the one that writes the checks, and each task would stop for it.
+  const same = grant.reserved
+    ? sameModelStop(
+        reserveChoices(root, store, io.env, options).writer,
+        buildersOf(choices, grant.reserved.for),
+      )
+    : null
+  if (same) throw new CliError(same.message, EXIT.refused, same.next)
   const { from } = fallbackClient(io.env)
   const steps = modelSteps(null, grant.until, reviewsOn(root, store))
   const needed = withAngles(
@@ -134,7 +163,9 @@ export function requireChosenClients({ root, store, io, options, usage }: Client
     angles({ root, store, io, options }),
   )
   requireClients(
-    needed.filter(({ choice }) => choice.clientFrom !== from),
+    [...needed, ...reserving({ root, store, io, options }, grant)].filter(
+      ({ choice }) => choice.clientFrom !== from,
+    ),
     io.env,
     usage,
     root,

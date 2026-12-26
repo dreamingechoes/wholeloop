@@ -7,6 +7,7 @@ import { confirmed } from '../confirm/standing.js'
 import { tell } from '../log/story.js'
 import { checkedByPerson, criterionLines, parseCriterion } from '../plan/criteria.js'
 import { ownerOf } from '../plan/initiative.js'
+import { UNREAD } from '../plan/reserved.js'
 import { parseSpec } from '../plan/spec.js'
 import { choiceName } from '../run/choice.js'
 import { type Attention, oneLine } from '../state/attention.js'
@@ -198,7 +199,10 @@ export function entryOf(input: EntryInput): ViewWork {
     ...(review ? { review } : {}),
     ...(altered?.length ? { altered: altered.map(alteredLine) } : {}),
     ...(input.reserved.length
-      ? { reserved: input.reserved.map(({ text, ...rest }) => ({ rule: text, ...rest })) }
+      ? {
+          reserved: input.reserved.map(({ text, ...rest }) => ({ rule: text, ...rest })),
+          ...(run.reserved?.by ? { reservedNote: UNREAD } : {}),
+        }
       : {}),
     story: tell(events, { slug: run.slug, all: false }).map(({ at, text, short }) => ({
       at,

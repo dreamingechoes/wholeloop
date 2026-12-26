@@ -204,6 +204,8 @@ export function requireReserved(store: string, run: Approved): void {
   throw new CliError(message, EXIT.refused, next)
 }
 
+export const UNREAD = 'A model wrote them, and no person read them.'
+
 /** The rule and its result, for whoever reads the change. A command or a file of one is never here. */
 export function reservedResults(store: string, run: Pick<RunState, 'id' | 'lastCheck'>) {
   const seen = run.lastCheck?.reserved

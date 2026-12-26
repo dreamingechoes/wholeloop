@@ -34,6 +34,8 @@ export const guideList = object({
       name: string,
       source: guideSource,
       steps: array(guideStep),
+      /** It also has a page for the model that writes reserved checks, which is no step (#684). */
+      reserve: optional(literal(true)),
       folder: optional(string),
       extends: optional(strings),
       about: optional(string),

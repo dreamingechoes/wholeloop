@@ -75,7 +75,7 @@ const reviewedFile = (review: string) => `reviewed-${review}.md`
 const REVIEWED = 'reviewed.md'
 
 /** What a review holds the text against. Nothing in it comes from who wrote the plan. */
-function askedText({ store, run }: PlanContext, events: readonly RunEvent[]): string {
+export function askedText({ store, run }: PlanContext, events: readonly RunEvent[]): string {
   const first = events[0]
   const idea = first?.type === 'plan.started' ? first.idea : undefined
   const part = (title: string, text: string | null | undefined) =>

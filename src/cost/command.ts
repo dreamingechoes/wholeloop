@@ -473,6 +473,7 @@ export function costReport(
     run.research?.checkCosts,
     readerTurns(run.research?.angles),
     run.cases,
+    run.reserveCosts,
   )
   const angles = angleCosts(run.research?.angles)
   // Reading a session can take longer than everything else, and the parts of a span share theirs.

@@ -237,6 +237,9 @@
           "refutes": {
             "const": true
           },
+          "reserves": {
+            "enum": ["rules", "second look"]
+          },
           "at": {
             "type": "string"
           },
@@ -382,6 +385,9 @@
             "items": {
               "enum": ["plan", "build", "pull request"]
             }
+          },
+          "reserved": {
+            "const": true
           },
           "review": {
             "const": true

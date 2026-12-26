@@ -58,11 +58,12 @@ import {
   usageFor,
 } from './policy.js'
 import { specGrantProblem } from './proposal.js'
+import { reservedFrom, reservedLines, reservingOf } from './reserved-grant.js'
 import { noteShown, requirePerson } from './shown.js'
 import { turnEnv, underGrant, variableLines, variablesOf } from './variables.js'
 
 const GRANT =
-  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated|merged|released|exposed|learned] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--check-changes] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--signals <source>=<n>,...] [--goals <goal>=<n>,...] [--merges <n>] [--revert] [--expose <flag>=<percent>,...] [--follow-ups] [--iterations <n>] [--isolated] [--preview] [--json]'
+  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated|merged|released|exposed|learned] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--check-changes] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--signals <source>=<n>,...] [--goals <goal>=<n>,...] [--merges <n>] [--revert] [--expose <flag>=<percent>,...] [--follow-ups] [--iterations <n>] [--isolated] [--reserved] [--preview] [--json]'
 const REVIEW = 'wl policy review <slug> [--finding "<open finding>"] [--json]'
 const OVERRIDE = 'wl policy override <slug> <point> --note "<why>" [--json]'
 export const PRESETS = {
@@ -198,11 +199,12 @@ function show(
     goalUseOf({ root, store }, entry, io.clock?.now() ?? Date.now()),
   )
   const variables = policy
-    ? variablesOf(policy, io.env, factoryClients({ root, store, io, options: {} }, policy.until))
+    ? variablesOf(policy, io.env, factoryClients({ root, store, io, options: {} }, policy))
     : undefined
   const maintenance = (policy?.maintain ?? []).map((entry) =>
     routineUse({ root, store }, entry, io.clock?.now() ?? Date.now()),
   )
+  const reserving = policy ? reservingOf({ root, store, env: io.env }, policy) : null
   const trial = lastTrial(store, root)
   if (json)
     printJson(io, 'wholeloop/policy@1', {
@@ -215,6 +217,7 @@ function show(
       ...(variables ? { variables } : {}),
       ...(enough ? { enough } : {}),
       ...(policy?.isolated && trial ? { isolation: trial } : {}),
+      ...(reserving ? { reserving } : {}),
     })
   else if (!policy) io.out('No policy for this repository. Grant one with wl policy grant.')
   else
@@ -241,6 +244,7 @@ function show(
         `Today: ${usage.runs}/${policy.runs} runs, ${usage.tokens ?? 'unknown'}/${policy.tokens.day} output tokens and ${usage.seconds}/${policy.seconds.day}s.`,
         ...reviewLines(policy, root, store, io.env),
         ...checkChangeLines(policy),
+        ...reservedLines(policy, { root, store, env: io.env }),
         ...laterLines(policy, root, store, io.clock?.now() ?? Date.now()),
         ...(policy.questions
           ? [
@@ -560,7 +564,7 @@ async function confirmLater(
 
 /** Before the policy is written, so that nothing starts with one whose limits do not hold. */
 async function tryBefore(policy: Policy, io: Io, root: string, store: string) {
-  const clients = factoryClients({ root, store, io, options: {} }, policy.until)
+  const clients = factoryClients({ root, store, io, options: {} }, policy)
   const { env } = underGrant(io, policy)
   const trial = await tryLimits({ root, store, env, clients }, io.clock?.now() ?? Date.now())
   if (trial.passed) return
@@ -606,6 +610,7 @@ async function grant(args: string[], io: Io, root: string, store: string) {
       iterations: text,
       isolated: bool,
       'check-changes': bool,
+      reserved: bool,
       preview: bool,
       json: bool,
     },
@@ -646,6 +651,12 @@ async function grant(args: string[], io: Io, root: string, store: string) {
       '--check-changes needs --review angles: somebody has to look at how the change is checked.',
       GRANT,
     )
+  const reserved = reservedFrom(
+    values.reserved === true,
+    { points, until },
+    { root, store, env: io.env },
+    GRANT,
+  )
   const questions = questionsFrom(values.questions, points)
   const criteria = criteriaFrom(values.criteria, points, root, store, io)
   const move = values.move ? moveFrom(root, store) : undefined
@@ -743,6 +754,7 @@ async function grant(args: string[], io: Io, root: string, store: string) {
     ...(goals.length ? { goals } : {}),
     ...later,
     ...(review ? { review } : {}),
+    ...(reserved ? { reserved } : {}),
     ...(questions ? { questions } : {}),
     ...(criteria ? { criteria } : {}),
     ...(values.isolated ? { isolated: true } : {}),
@@ -762,9 +774,11 @@ async function grant(args: string[], io: Io, root: string, store: string) {
 /** What a grant would let wl do. It writes no policy, so the person can read it first. */
 function preview(policy: Policy, io: Io, root: string, store: string, json?: boolean) {
   const reach = reachOf(policy, root, store, io.env)
+  const reserving = reservingOf({ root, store, env: io.env }, policy)
   if (json)
     printJson(io, 'wholeloop/policy@1', {
       ...{ policy, active: false, preview: true as const, reach },
+      ...(reserving ? { reserving } : {}),
       usage: usageFor(policy, store, io.env).day,
     })
   else
@@ -777,6 +791,7 @@ function preview(policy: Policy, io: Io, root: string, store: string, json?: boo
         `For each day: ${policy.runs} runs, ${policy.tokens.day} output tokens and ${policy.seconds.day}s.`,
         ...reviewLines(policy, root, store, io.env),
         ...checkChangeLines(policy),
+        ...reservedLines(policy, { root, store, env: io.env }),
         ...conditionsOf(policy),
         'To give it, run the same command without --preview.',
       ].join('\n'),

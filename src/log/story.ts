@@ -277,6 +277,12 @@ const TELL: Tell = {
     text: `Goal goes on with a new idea: ${idea}`,
     matters: true,
   }),
+  'reserved.written': ({ count, left, writer, grant, problem }) => ({
+    text: problem
+      ? `No reserved check was written: ${problem}`
+      : `${choiceName(writer)} wrote ${count || 'no'} reserved ${count === 1 ? 'check' : 'checks'}${left ? `, and ${left} more ${left === 1 ? 'was' : 'were'} taken away` : ''}${grant || !count ? '' : ', for the person to approve'}`,
+    matters: true,
+  }),
   'reserved.extended': () => ({
     text: 'The person let the builder go on after a reserved check',
     matters: true,
