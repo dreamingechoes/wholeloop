@@ -9,6 +9,9 @@ export type HostComment = Value<typeof hostComment>
 export type HostCheck = Value<typeof hostCheck>
 export type PrObservation = Value<typeof prObservation>
 
+/** Whether it is a draft is only read, because a record that kept it would change with each mark. */
+export type Observed = PrObservation & { draft?: boolean }
+
 export interface HostPull {
   number: number
   url: string
@@ -16,6 +19,7 @@ export interface HostPull {
   body: string
   state: string
   headRefOid: string
+  isDraft?: boolean
   baseRefOid?: string
   baseRefName?: string
   headRefName?: string
@@ -24,7 +28,6 @@ export interface HostPull {
 }
 
 export interface ChangeView extends HostPull {
-  isDraft?: boolean
   mergedAt: string | null
   mergeCommit: { oid: string } | null
   mergeable?: string
@@ -136,7 +139,7 @@ export interface CodeHost {
   /** Where the host publishes the head of a change request, also one from a fork. */
   pullRef(number: number): string
   reviewComments(pull: HostPull): HostComment[]
-  observe(url: string): PrObservation
+  observe(url: string): Observed
   /** Whether an account can write to the repository. Bots and unknown accounts cannot. */
   canWrite(account: string, url: string): boolean
   /** The names of the checks that failed on a commit, or none when the host has no answer. */

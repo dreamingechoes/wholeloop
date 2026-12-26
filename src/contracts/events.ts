@@ -90,6 +90,7 @@ import {
   string,
   union,
 } from './schema.js'
+import { actionSeen } from './seen.js'
 import {
   adoptedLesson,
   afterRun,
@@ -422,6 +423,7 @@ export const eventSchema = union(
   event('factory.stopped', { stop: headlessStop }),
   event('factory.commented', { state: oneOf('attempted', 'sent', 'unconfirmed') }),
   event('factory.moved', { card: cardMove }),
+  event('factory.seen', { seen: actionSeen }),
   // A watch keeps its own log. These have no run: `run` carries the watch's id.
   event('factory.watch-started', { interval: number, parallel: number, pid: number }),
   event('factory.passed', {

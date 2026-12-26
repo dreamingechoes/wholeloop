@@ -27,6 +27,8 @@ import {
   wentBack,
 } from '../rollout/state.js'
 import { windowHours } from '../rollout/window.js'
+import { countsFrom, flagSeen, holdsBack, lastSeen, record } from '../seen/record.js'
+import { type ActionSeen, seenLine } from '../seen/words.js'
 import { runCommand } from '../shared/process.js'
 import { oneLine } from '../shared/text.js'
 import { readIntake } from '../state/intake.js'
@@ -200,6 +202,14 @@ class Follow {
         : result.exitCode === 0
           ? 'ended well'
           : `ended with code ${result.exitCode}`
+    this.saw(
+      pending.percent,
+      result.timedOut
+        ? { result: 'not known', reason: 'its command did not end in time' }
+        : after.percent === null
+          ? { result: 'not known', reason: 'the flag could not be read' }
+          : { result: 'different', found: `it is at ${after.percent}%` },
+    )
     const reason = `The change of ${this.state.flag} to ${pending.percent}% ${ended}, and the flag says ${after.percent === null ? 'nothing' : `${after.percent}%`}.`
     this.save({
       ...this.state,
@@ -211,6 +221,11 @@ class Follow {
       },
     })
     return null
+  }
+
+  private saw(percent: number, seen: Pick<ActionSeen, 'result' | 'found' | 'reason'>) {
+    const { root, store, run } = this.context
+    record({ root, store, run: run.id }, flagSeen(percent, seen))
   }
 
   /** Somebody moved the flag after the last reading, and the command left it there. */
@@ -225,6 +240,10 @@ class Follow {
       if (above(after, pending) && tries > 1) return this.apply(pending, after.percent, tries - 1)
       return this.hold(this.moved(after) ?? '')
     }
+    this.saw(pending.percent, {
+      result: 'different',
+      found: `somebody moved it${after.percent === null ? '' : ` to ${after.percent}%`}`,
+    })
     const { held: _held, ...known } = this.state
     const free = { ...known, exposure: after, pending: null }
     const { next } = stepNumbers(this.rollout, after.percent)
@@ -257,6 +276,7 @@ class Follow {
     const next = { ...known, exposure, pending: null, step, steps, criteria: [] }
     const { next: upcoming } = stepNumbers(this.rollout, exposure.percent)
     if (!this.save({ ...next, due: rolloutDue(next, upcoming) })) return null
+    this.saw(pending.percent, { result: 'seen' })
     return `${this.state.flag} is at ${exposure.percent}%, by the policy.`
   }
 
@@ -354,7 +374,11 @@ class Follow {
       // Going back is tried at every reading. Going on that failed waits for the person.
       const again = (readIntake(store, root).after ?? '') > (pending.failed?.at ?? '')
       if (pending.decision === 'rollback') return this.apply(pending, percent)
-      if (pending.failed && !again) return null
+      if (pending.failed && !again) {
+        if (lastSeen(run, 'flag')?.result === 'not known')
+          this.saw(pending.percent, { result: 'different', found: `it is at ${percent}%` })
+        return null
+      }
       // Its numbers can be from days ago, so the step is decided again.
       const { held: _held, ...known } = this.state
       const free = { ...known, exposure, pending: null }
@@ -437,6 +461,12 @@ class Follow {
       return this.hold(
         `${flag} is at ${percent}%. The next step is ${target.exposure}%, and the policy may give up to ${this.given.limit}%.`,
       )
+    const wrong = holdsBack(run, ['merge', 'release'], countsFrom(store, root))
+    if (wrong) {
+      // The person has a message about it already, and a hold would send another.
+      this.place.notes.push(`${flag} stays at ${percent}%. ${seenLine(wrong)}`)
+      return null
+    }
     const read = criteria.filter(({ value, note }) => value || note)
     const numbers = read.map(numberLine).join('; ') || 'The plan asks for no number'
     const steps = seen.steps.map((item, index) =>

@@ -6732,6 +6732,76 @@
           "additionalProperties": false
         },
         "type": {
+          "const": "factory.seen"
+        },
+        "seen": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "enum": [
+                "draft",
+                "ready",
+                "merge",
+                "release",
+                "flag",
+                "card",
+                "task",
+                "comment",
+                "notice"
+              ]
+            },
+            "result": {
+              "enum": ["seen", "different", "not seen", "not known"]
+            },
+            "asked": {
+              "type": "string"
+            },
+            "where": {
+              "type": "string"
+            },
+            "found": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": ["action", "result", "asked"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "seen"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
           "const": "factory.watch-started"
         },
         "interval": {

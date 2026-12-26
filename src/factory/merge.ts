@@ -22,6 +22,7 @@ import {
 import { activePolicy, type Policy, policyForRun } from '../policy/policy.js'
 import { feedbackFor, readPrStatus } from '../pr/status.js'
 import { pullRequestStop, SETTLES_MS } from '../run/pull-request.js'
+import { lostAnswer, onHost, record } from '../seen/record.js'
 import { nextUtcDay } from '../shared/clock.js'
 import { contains, defaultBranch, fetchBranch, revision, treeOf } from '../shared/git.js'
 import type { RunState } from '../state/project.js'
@@ -86,6 +87,14 @@ export function recordMerge({ root, store, io, usage, notes }: Place, run: RunSt
       head: merge.head,
       reason: `Somebody merged another commit, ${short(view.headRefOid)}.`,
     })
+    record(
+      { root, store, run: run.id },
+      onHost(
+        'merge',
+        merge.branch,
+        `it was merged with the commit ${short(view.headRefOid)}, and not ${short(merge.head)}`,
+      ),
+    )
     return true
   }
   const decision = run.laterDecisions?.find(({ point }) => point === 'merge')
@@ -101,6 +110,7 @@ export function recordMerge({ root, store, io, usage, notes }: Place, run: RunSt
   // A queue can merge others in between, so the parent says more than what was read before.
   const parent = merge.method === 'rebase' ? null : revision(root, `${commit}^1`)
   add({ type: 'policy.merged', commit, base: parent ?? merge.base, mergedAt: view.mergedAt })
+  record({ root, store, run: run.id }, onHost('merge', merge.branch))
   try {
     // From here every reader of the pull request knows that it is no longer open.
     readPrStatus(loadRun(io, run.slug, usage), io)
@@ -256,7 +266,10 @@ function perform(
     host.mergeChange({ url: pr.url, head, method, queue: rules.queue })
   } catch (error) {
     // Without an answer it may have merged, so the next pass asks before it does anything else.
-    if (hostSilent(error)) return null
+    if (hostSilent(error)) {
+      lostAnswer({ root, store, run: run.id }, { action: 'merge', asked: branch })
+      return null
+    }
     const words = hostWords(error)
     let merged = false
     try {

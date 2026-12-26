@@ -186,6 +186,12 @@
         "additionalProperties": false
       }
     },
+    "different": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "review": {
       "type": "object",
       "properties": {
@@ -261,6 +267,9 @@
             "type": "string"
           },
           "replaced": {
+            "type": "string"
+          },
+          "seen": {
             "type": "string"
           }
         },

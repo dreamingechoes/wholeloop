@@ -79,6 +79,8 @@ export const proofDecision = object({
   allowed: optional(string),
   /** Why a person took back what the policy had decided. */
   replaced: optional(string),
+  /** What was seen after it, for a step that others see. */
+  seen: optional(string),
 })
 /** How many things of each kind are not in the object. */
 export const proofLeft = object({
@@ -123,6 +125,8 @@ export const proofReport = object({
   reserved: optional(array(object({ rule: string, passed: boolean, accepted: optional(string) }))),
   reservedNote: optional(string),
   notes: array(proofNote),
+  /** What was seen after something that wl did, when it was not what it asked for. */
+  different: optional(strings),
   review: optional(proofReview),
   decisions: array(proofDecision),
   /** What is known after its merge, the oldest first, and what its numbers say. */

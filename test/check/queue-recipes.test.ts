@@ -355,6 +355,10 @@ it('reads one task with every recipe of GitHub and of a list, also when it is cl
       ...{ state: 'closed', item: { id: '1', title: 'Task 1', assignees: ['ada'] } },
     })
     expect(f.asked().slice(0, 3), name).toEqual(['issue', 'view', '1'])
+    // It says where the card is, in a column of a project or in the labels that stand for one.
+    expect(f.asked().at(-1), name).toContain(
+      name === 'github-column' ? 'projectItems[].status.name' : 'labels[].name',
+    )
   }
   const list =
     '- [x] Trim titles\n\n  ## Acceptance criteria\n  - [ ] It is trimmed\n- [ ] Export\n'

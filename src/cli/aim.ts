@@ -15,7 +15,8 @@ const AIM_USAGE = 'wl [--in <project>] [--seen <moment>] <command> [options]'
 
 /** These tell somebody about the work, and the work stays where it was. */
 const ONLY_TOLD: readonly RunEvent['type'][] = [
-  ...(['factory.escalated', 'factory.notified', 'factory.commented', 'factory.moved'] as const),
+  ...(['factory.escalated', 'factory.notified', 'factory.commented'] as const),
+  ...(['factory.moved', 'factory.seen'] as const),
 ]
 
 /** What the record of a change had when somebody looked. It only grows, so its length says it. */

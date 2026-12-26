@@ -116,7 +116,7 @@ const NOTES: Record<ProofNote['kind'], string> = {
   place: 'Where it was made',
 }
 
-function know({ notes, unknown }: Proof): string {
+function know({ notes, different = [], unknown }: Proof): string {
   const kinds = (Object.keys(NOTES) as ProofNote['kind'][]).filter((kind) =>
     notes.some((note) => note.kind === kind),
   )
@@ -130,6 +130,10 @@ function know({ notes, unknown }: Proof): string {
         )
         .join('')}</ul></div>`,
   )
+  if (different.length)
+    boxes.unshift(
+      `<div class="tell"><h3>What was seen afterwards is not what was asked</h3><ul>${different.map((line) => `<li>${inline(line)}</li>`).join('')}</ul></div>`,
+    )
   return [
     ...(boxes.length ? boxes : ['<p>Nothing of its record stands out.</p>']),
     ...(unknown.length
@@ -217,9 +221,9 @@ const decisions = ({ decisions: made }: Proof): string =>
   made.length
     ? rows(
         made.map(
-          ({ step, by, at, text, allowed, replaced }) =>
+          ({ step, by, at, text, allowed, replaced, seen }) =>
             `<li class="who"><b>${STEPS[step]}</b><div><span class="by ${by.replace(' ', '-')}">${WHO[by]}</span>${at ? ` <span class="how">on ${day(at)}</span>` : ''}
-<p class="how">${inline(text)}</p>${allowed ? `<p class="how"><b>The policy allowed:</b> ${inline(allowed)}</p>` : ''}${replaced ? `<p class="how"><b>A person changed it later:</b> ${inline(replaced)}</p>` : ''}</div></li>`,
+<p class="how">${inline(text)}</p>${seen ? `<p class="how"><b>Afterwards:</b> ${inline(seen)}</p>` : ''}${allowed ? `<p class="how"><b>The policy allowed:</b> ${inline(allowed)}</p>` : ''}${replaced ? `<p class="how"><b>A person changed it later:</b> ${inline(replaced)}</p>` : ''}</div></li>`,
         ),
       )
     : '<p>Its record has no decision.</p>'

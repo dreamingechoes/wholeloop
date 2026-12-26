@@ -13,6 +13,7 @@ import { type Verdict, verdictOf } from '../learn/verdict.js'
 import { keptPoints, laterProof } from '../policy/later.js'
 import { activePolicy, type Policy, policyForRun } from '../policy/policy.js'
 import { writeReleaseSection } from '../release/sections.js'
+import { countsFrom, holdsBack } from '../seen/record.js'
 import type { RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { appendEvent, readRepositoryState, writeRepositoryState } from '../state/store.js'
@@ -128,11 +129,11 @@ async function decide(place: Place, grant: Policy, run: RunState, now: number): 
 class Doubt extends Error {}
 
 /** The task that a decision of the policy asks for, in the same pass or in the next one that can. */
-async function follow({ root, store, io, notes }: Place, slug: string, now: number) {
+async function follow({ root, store, io, notes }: Place, grant: Policy, slug: string, now: number) {
   const run = findRun(store, root, slug)
   if (!run?.learned?.policy || run.learned.decision === 'keep' || run.nextTask?.url) return []
   try {
-    const { url, note } = await sendNextTask({ root, store }, slug, io.env, now)
+    const { url, note } = await sendNextTask({ root, store }, slug, io.env, now, grant)
     if (note) notes.push(`${slug}: ${note}`)
     return [`The next task of ${slug} is ${url}.`]
   } catch (error) {
@@ -148,11 +149,12 @@ export async function learnPass(place: Place, grant: Policy, now: number) {
   const runs = listRuns(store, { repo: root })
   const hasSuccess = successIn(store)
   const kept = seenIn(store, root)
+  const since = countsFrom(store, root)
   const next: Seen = {}
   for (const run of runs) {
     const mine = run.kind === 'change' && !run.partOf && takenByFactory(run)
     if (!mine || !policyForRun(grant, run).learn) continue
-    if (run.phase === 'released') {
+    if (run.phase === 'released' && !holdsBack(run, ['merge', 'release'], since)) {
       const progress = checkpointProgress(store, run, runs, now)
       const due = progress ? progress.next?.ready : decisionDue(run, runs, hasSuccess)
       if (!due) continue
@@ -174,7 +176,7 @@ export async function learnPass(place: Place, grant: Policy, now: number) {
           next: `wl learn ${run.slug}`,
         })
     }
-    if (grant.learn.followUps) found.said.push(...(await follow(place, run.slug, now)))
+    if (grant.learn.followUps) found.said.push(...(await follow(place, grant, run.slug, now)))
   }
   if (JSON.stringify(next) !== JSON.stringify(kept))
     writeRepositoryState(store, 'learning', root, next)

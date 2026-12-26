@@ -8,6 +8,7 @@ import { sliceRuns, waitingFor } from '../plan/initiative.js'
 import { isWorkType } from '../plan/naming.js'
 import { writtenCriteria } from '../plan/tracker-criteria.js'
 import type { Policy } from '../policy/policy.js'
+import { wrongTasks } from '../seen/tasks.js'
 import { andList, oneLine } from '../shared/text.js'
 import { recordedTasks } from '../signals/sources.js'
 import { signalNamed } from '../signals/text.js'
@@ -182,6 +183,7 @@ export function chooseItems({
 
   const choice: Choice = { free: [], left: [], started: [], merges: [] }
   const signals = recordedTasks({ root, store })
+  const wrong = wrongTasks(root, store)
   /** Its text came from outside, so being in the queue is not enough for anybody to work on it. */
   const signalOf = ({ body, url }: Queued) => {
     const known = signals.find((task) => task.url && task.url === url)
@@ -213,6 +215,9 @@ export function chooseItems({
         ? grant?.signals?.some(({ source, limit }) => limit && source === signal.source)
           ? `it comes from the signal ${signal.id}, and the policy counts it with those of ${signal.source}`
           : `it comes from the signal ${signal.id} of ${signal.source}. Start it with wl signals start ${signal.source} ${signal.id}`
+        : undefined) ??
+      (url && wrong.has(url)
+        ? 'it is not as wl made it. Look at it before anybody works on it'
         : undefined) ??
       (grant && kindProblem(item, grant)) ??
       (item.assignees?.length && !rules.assigned

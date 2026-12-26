@@ -8,6 +8,7 @@ import { changedRequest } from '../plan/tracker-criteria.js'
 import type { Policy } from '../policy/policy.js'
 import { jsonEntries } from '../shared/json-entries.js'
 import { runCommand } from '../shared/process.js'
+import { oneLine } from '../shared/text.js'
 import type { RunState } from '../state/project.js'
 import { queueRules } from './choose.js'
 import { isFor, onTracker } from './claims.js'
@@ -53,6 +54,16 @@ function entriesOf(text: string): unknown[] {
   }
 }
 
+/** The names of the places where a card is: its column, or the labels that stand for one. */
+function cardIn(entry: unknown): string[] | null {
+  const { card } = entry as { card?: unknown }
+  if (card === undefined || card === null) return null
+  const names = Array.isArray(card) ? card : [card]
+  return names.every((name) => typeof name === 'string')
+    ? names.flatMap((name) => oneLine(name, 80) || [])
+    : null
+}
+
 /** One task as the tracker has it now. Null when what the command printed is something else. */
 export function parseItem(text: string, wanted: Pick<Task, 'id' | 'url'>) {
   const [entry, another] = entriesOf(text)
@@ -62,10 +73,32 @@ export function parseItem(text: string, wanted: Pick<Task, 'id' | 'url'>) {
   try {
     const [item] = parseQueue(JSON.stringify([entry]))
     const same = item && (item.id === wanted.id || (item.url && item.url === wanted.url))
-    return same ? { item, state: state as 'open' | 'closed' } : null
+    if (!same) return null
+    const card = cardIn(entry)
+    return { item, state: state as 'open' | 'closed', ...(card ? { card } : {}) }
   } catch {
     return null
   }
+}
+
+/**
+ * Runs the command that reads one task. An answer without any task says that it is not there, and null
+ * is an answer that says nothing.
+ */
+export async function readItem(
+  { root, env }: { root: string; env: NodeJS.ProcessEnv },
+  source: string,
+  task: Pick<Task, 'id' | 'url'>,
+) {
+  const result = await runCommand(source, {
+    cwd: root,
+    timeoutMs: 30_000,
+    captureStdout: true,
+    env: { ...env, WHOLELOOP_TASK_ID: task.id, WHOLELOOP_TASK_URL: task.url },
+  })
+  if (result.exitCode !== 0 || result.truncated) return null
+  const text = (result.stdout ?? '').trim()
+  return ['', '[]', 'null'].includes(text) ? 'absent' : parseItem(text, task)
 }
 
 export type Seen =
@@ -82,15 +115,10 @@ async function look(
 ): Promise<Seen> {
   const own = itemBinding(root, store)
   if (own && own.fingerprint === grant.task) {
-    const result = await runCommand(own.source, {
-      cwd: root,
-      timeoutMs: 30_000,
-      captureStdout: true,
-      env: { ...env, WHOLELOOP_TASK_ID: tracker.id, WHOLELOOP_TASK_URL: tracker.url },
-    })
-    const found =
-      result.exitCode === 0 && !result.truncated ? parseItem(result.stdout ?? '', tracker) : null
-    return found ? { is: 'known', ...found } : { is: 'unread' }
+    const found = await readItem({ root, env }, own.source, tracker)
+    return found && found !== 'absent'
+      ? { is: 'known', item: found.item, state: found.state }
+      : { is: 'unread' }
   }
   if (!grant.queue) return { is: 'unlisted' }
   try {

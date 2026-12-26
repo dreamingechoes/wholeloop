@@ -922,6 +922,8 @@ another column of its project, and `github-issues` and `github-milestone` change
 - **It has its own permission.** `--comment` does not cover it, and a changed command needs a new grant.
 - **It never moves a card that you moved.** The report says where it is. Put it back, and it follows the work again.
 - **A failed move does not stop the work.** The report names it, and the next pass sends the latest state only.
+- **It looks at the card afterwards.** A command that ends well and moves nothing
+  [is told to you once](#see-that-each-action-had-its-effect).
 - `wl` does not close the task. The pull request says `Closes`, or your tracker has its own rules.
 
 An item that has somebody assigned stays in the queue, because that person has it. To take those too:
@@ -1379,6 +1381,39 @@ default-titles: Default empty titles
 
 `wl factory report` still gives the totals of the queue. The [loop guide](loop.md) explains how `wl`
 knows when you last looked.
+
+### See that each action had its effect
+
+A command can end well and change nothing, and an answer can be lost on the way. So `wl` reads again what it changed,
+and records what it saw. `wl factory report`, `wl policy report`, `wl log <slug>` and
+[the proof of the change](loop.md#sending-the-proof-of-a-change) show it.
+
+| After `wl` | It looks at |
+| --- | --- |
+| Opened a draft or marked it ready | The pull request: its state, whether it is a draft, and its commit |
+| Merged or recorded a release | The pull request that it reads anyway: whether it is merged, and with which commit |
+| Changed a flag | What the flag says |
+| Moved a card | The card, with [`tasks.item`](extending.md#read-one-task-again) |
+| Made a task | The task: its title, whether it is open, and its card |
+| Left a comment, or sent you a message | Nothing, because no command reads them |
+
+There are four answers:
+
+| It says | What it means | What `wl` does |
+| --- | --- | --- |
+| Seen | It is as it was asked | Goes on |
+| Seen, and what it is instead | It is not as it was asked, also at a second look | Tells you once, and what depends on it waits |
+| Not known yet | It could not be read, or the first look found something else, because some services take a moment | Looks again at its next pass, before it does anything more with it |
+| Not seen | Nothing reads it, and the line says why | Goes on |
+
+- **A lost answer is not a failure.** When `wl` ended or the connection fell before the answer, it looks first. What is
+  already done is not done again.
+- **Only what depends on it waits.** A release waits for its merge, the next step of a flag waits for the one before, and
+  a card stays where it is. The rest of the queue goes on. Taking a flag back because of its numbers never waits.
+- **It looks once for each action in a pass.** A merge and a release need no reading of their own.
+
+After you correct it, `wl factory start` tells the factory to go on with cards, tasks, merges and flags. A pull request that is not
+as it was asked stops its own run, and the message has the command that goes on with it.
 
 ### Answer a parked run
 

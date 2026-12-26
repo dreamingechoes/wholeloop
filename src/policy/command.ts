@@ -22,6 +22,7 @@ import { routineNamed } from '../maintenance/routines.js'
 import { isWorkType } from '../plan/naming.js'
 import { buildGate, reviewRounds, specGate } from '../run/clients.js'
 import { isOwnTerminal } from '../run/guard.js'
+import { differenceLines, seenLines } from '../seen/words.js'
 import { defaultBranch, validBranchName } from '../shared/git.js'
 import { signalUseLine, signalUseOf } from '../signals/grant.js'
 import { grantedSources } from '../signals/pass.js'
@@ -747,7 +748,8 @@ async function grant(args: string[], io: Io, root: string, store: string) {
     comment: values.comment === true,
     variables: turnEnv(root, store),
     ...(queue ? { queue } : {}),
-    ...(queue && task ? { task } : {}),
+    // Also without a queue, because wl looks at the tasks that it makes and at the cards that it moves.
+    ...(task ? { task } : {}),
     ...(move ? { move } : {}),
     ...(maintain?.length ? { maintain } : {}),
     ...(signals.length ? { signals } : {}),
@@ -842,14 +844,23 @@ export const policyCommand: Command = {
             .map((item) => ({ slug, ...item })),
         )
         .sort((a, b) => a.at.localeCompare(b.at))
+      // What a person did by themselves is not something that a policy answers for.
+      const changed = runs.flatMap(({ slug, seen = [], policyDecisions, laterDecisions }) => {
+        const own = policyDecisions || laterDecisions
+        const recent = seen.filter(({ at }) => Date.parse(at) >= since)
+        return own && recent.length ? [{ slug, seen: recent }] : []
+      })
+      const seen = changed.flatMap(({ slug, seen }) => seen.map((one) => ({ slug, seen: one })))
       if (values.json)
         printJson(io, 'wholeloop/policy-report@1', {
           ...{ ...summary, decisions },
           ...(later.length ? { later } : {}),
+          ...(seen.length ? { seen } : {}),
         })
       else
         io.out(
           [
+            ...differenceLines(changed),
             ...decisions.map(
               (record) =>
                 `${record.slug}: ${decisionLine(record)}${record.replaced ? ` Replaced by the person: ${record.replaced}` : ''}`,
@@ -857,6 +868,9 @@ export const policyCommand: Command = {
             ...later.map(
               (record) =>
                 `${record.slug}: ${laterLine(record)}${record.replaced ? ` Replaced by the person: ${record.replaced}` : ''}`,
+            ),
+            ...changed.flatMap(({ slug, seen }) =>
+              seenLines(seen).map((line) => `${slug}: ${line}`),
             ),
             ...(!decisions.length && !later.length ? ['No decisions recorded by a policy.'] : []),
             ...(summary.warning ? [summary.warning] : []),

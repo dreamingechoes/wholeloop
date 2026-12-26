@@ -13,6 +13,7 @@ import {
   type Policy,
   usageFor,
 } from '../policy/policy.js'
+import { differentNotices, settleTasks } from '../seen/tasks.js'
 import { factoryService, SERVICE, STARTS, startFactory } from '../service/command.js'
 import { signalsPass } from '../signals/pass.js'
 import {
@@ -154,6 +155,7 @@ async function intake(
     // What is already open goes before anything new.
     const pulls = lookAtPulls(factory, grant)
     const at = io.clock?.now() ?? Date.now()
+    await settleTasks(factory, grant)
     const after = await lookAfterReady(factory, grant, pulls, {
       spent: Boolean(budgetProblem(grant, usageFor(grant, store, io.env), false)),
       now: at,
@@ -282,6 +284,7 @@ async function intake(
             ...pauseNotices(paused),
             ...(after.notices ?? []),
             ...heldNotices(listRuns(store, { repo: root })),
+            ...differentNotices(root, store),
           ],
           review: reviewNotices({ root, store }, waits.merges),
           goal: goalNotices(goalStops),

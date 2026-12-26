@@ -16,6 +16,7 @@ import { endpoint } from '../run/command.js'
 import { interruptionLine, withInterruption } from '../run/interruption.js'
 import { reviewLines, reviewSummaryOf } from '../run/review.js'
 import { looksLine, readsLine } from '../run/turn-line.js'
+import { differenceLines, seenLines } from '../seen/words.js'
 import { factoryStanding } from '../state/factory.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
@@ -124,6 +125,7 @@ export function factoryReportFor(
           ...reviewIn(run),
           ...(run.trackerComment ? { comment: run.trackerComment } : {}),
           ...(run.card ? { card: run.card } : {}),
+          ...(run.seen ? { seen: run.seen } : {}),
           ...(run.maintenance ? { maintenance: run.maintenance } : {}),
           ...(run.signal ? { signal: run.signal } : {}),
           ...goalIn(run),
@@ -168,6 +170,7 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
         : 'No factory run recorded.',
       ...watchLines(factory),
       ...serviceLines(service ?? null, factory?.phase === 'stopping'),
+      ...differenceLines(items),
       ...items.flatMap((item) => [
         `- ${item.id} ${item.title}: ${item.endpoint} (${item.cost.seconds}s, ${item.cost.tokens ?? 'unknown'} output tokens).`,
         ...(item.maintenance
@@ -209,6 +212,7 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
             ]
           : []),
         ...(item.card ? [`  ${cardLine(item.card)}`] : []),
+        ...seenLines(item.seen).map((line) => `  ${line}`),
       ]),
       ...(escalations.length ? ['Escalations:', ...escalationLines(escalations)] : []),
       ...messages.map(

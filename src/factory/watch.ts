@@ -15,6 +15,7 @@ import {
 } from '../policy/policy.js'
 import { interruptionLine, interruptionOf } from '../run/interruption.js'
 import { recoverRun } from '../run/recovery.js'
+import { differentNotices, settleTasks } from '../seen/tasks.js'
 import { nextUtcDay, systemClock } from '../shared/clock.js'
 import { ownProcess } from '../shared/processes.js'
 import { startsOwnWork } from '../signals/grant.js'
@@ -413,6 +414,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       const pulls = now >= silence.host.until ? lookAtPulls(factory, current, busy) : undefined
       if (pulls?.silent) unanswered('host', now)
       else if (pulls) silence.host = { times: 0, until: 0 }
+      await settleTasks(factory, current)
       const after = await lookAfterReady(factory, current, pulls, {
         ...{ busy, spent: Boolean(waiting), now },
       })
@@ -527,6 +529,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
             ...(brief ? [] : pauseNotices(paused)),
             ...hostNotices,
             ...heldNotices(listRuns(store, { repo: root })),
+            ...differentNotices(root, store),
           ],
           review: reviewNotices({ root, store }, waits.merges),
           // Without a look at the queue nobody knows, so what was known stays.

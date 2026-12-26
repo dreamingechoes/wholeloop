@@ -349,13 +349,14 @@ SERVICES[`linear-issues, ${ONE}`] = {
     const issue = {
       ...{ identifier: 'ENG-1', title: 'Task 1', description: 'Its text' },
       ...{ url: 'https://linear.app/example/issue/ENG-1', assignee: { name: 'Ada' } },
-      state: { type: 'canceled' },
+      state: { type: 'canceled', name: 'Canceled' },
     }
     return { json: { data: { issue } } }
   },
   pages: 'It is one task.',
   prints: {
     ...{ id: 'ENG-1', title: 'Task 1', body: 'Its text', state: 'closed', assignees: ['Ada'] },
+    card: 'Canceled',
     url: 'https://linear.app/example/issue/ENG-1',
   },
 }
@@ -373,11 +374,13 @@ SERVICES[`jira-issues, ${ONE}`] = {
     if (headers.authorization !== signed) return { status: 401, json: { message: SECRET } }
     if (url.pathname.endsWith('/myself')) return { json: { accountId: 'ada' } }
     if (url.pathname !== '/rest/api/2/issue/ABC-1') return { status: 404, json: {} }
-    return { json: jiraIssue(1, { status: { statusCategory: { key: 'indeterminate' } } }) }
+    return {
+      json: jiraIssue(1, { status: { name: 'Doing', statusCategory: { key: 'indeterminate' } } }),
+    }
   },
   pages: 'It is one task.',
   prints: {
-    ...{ id: 'ABC-1', title: 'Task 1', body: '', state: 'open', assignees: [] },
+    ...{ id: 'ABC-1', title: 'Task 1', body: '', state: 'open', assignees: [], card: 'Doing' },
     url: 'https://example.atlassian.net/browse/ABC-1',
   },
 }

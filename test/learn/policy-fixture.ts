@@ -22,7 +22,7 @@ const measured = (
 Checkpoints: ${days}
 `
 /** Prints the task of a key, and makes it only the first time. */
-const TRACK = `grep -q "^$WHOLELOOP_TASK_KEY$" "$TRACKED" 2>/dev/null || { echo "$WHOLELOOP_TASK_KEY" >> "$TRACKED"; cat "$WHOLELOOP_TASK_FILE" >> "$TRACKED.text"; }
+export const TRACK = `grep -q "^$WHOLELOOP_TASK_KEY$" "$TRACKED" 2>/dev/null || { echo "$WHOLELOOP_TASK_KEY" >> "$TRACKED"; cat "$WHOLELOOP_TASK_FILE" >> "$TRACKED.text"; }
 [ -z "$TRACK_LOST" ] || exit 1
 echo "https://tasks.example/T-$(grep -n "^$WHOLELOOP_TASK_KEY$" "$TRACKED" | cut -d: -f1)"`
 

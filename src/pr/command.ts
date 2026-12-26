@@ -17,6 +17,7 @@ import { asRefusal, CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { skillInvoker } from '../cli/skill.js'
+import { hostSilent } from '../hosts/answer.js'
 import { hostFor } from '../hosts/index.js'
 import { metricLines, metricOutput, readMetrics } from '../metrics/read.js'
 import { criterionLines } from '../plan/criteria.js'
@@ -40,6 +41,8 @@ import { rulesFor, rulesLines, rulesPayload } from '../rules/inventory.js'
 import { changedRulePaths } from '../rules/matching.js'
 import { suggestedReviewers } from '../rules/ownership.js'
 import { hostWait } from '../run/pull-request.js'
+import { judgePull, lookAtPull, lostAnswer, record } from '../seen/record.js'
+import { type ActionSeen, unusual } from '../seen/words.js'
 import {
   defaultBranch,
   git,
@@ -432,9 +435,14 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       ...(reviewers.length ? { reviewers } : {}),
       ...(templateProblem ? { templateProblem } : {}),
     }
+    const of = { root, store, run: run.id }
+    let seen: ActionSeen | undefined
     if (open) {
-      if (!run.pr)
+      if (!run.pr) {
         appendEvent(store, run.id, root, { type: 'pr.opened', url: open.url, number: open.number })
+        // Its answer was lost, and the host has just listed it.
+        record(of, judgePull(open, { action: 'draft', draft: open.isDraft !== false }))
+      }
       if (followUp) {
         appendEvent(store, run.id, root, {
           type: 'pr.updated',
@@ -476,6 +484,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
           assertGrant()
           if (marked) host.ready(open.number)
         } catch (error) {
+          if (hostSilent(error)) lostAnswer(of, { action: 'ready', asked: 'ready for review' })
           const detail = String((error as { stderr?: unknown }).stderr ?? '').trim()
           throw new CliError(
             `${host.cli} could not mark ${open.url} ready for review${detail ? `: ${detail}` : '.'}`,
@@ -491,6 +500,8 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
         })
         if (policy)
           refreshBody(root, store, withDecision, head, open, io, beforeChange, launch, template)
+        if (marked) seen = lookAtPull(of, host, open.url, { action: 'ready', draft: false, head })
+        else record(of, judgePull(open, { action: 'ready', draft: false }))
       }
       const draft = marked ? false : (open.isDraft ?? null)
       if (values.json)
@@ -499,6 +510,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
           url: open.url,
           number: open.number,
           draft,
+          ...(seen ? { seen } : {}),
           existing: true,
           updated: followUp || values.update === true,
           rehearse: rehearsalLine(store, run),
@@ -514,6 +526,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
                 : marked
                   ? `Marked the ${host.change} ready for review: ${open.url}`
                   : `A ${host.change} is already open${draft === false ? ' and ready for review' : draft ? ' as a draft' : ''}: ${open.url}${draft ? `\nTo mark it ready, run wl pr ${run.slug} --ready.` : ''}`,
+            ...unusual(seen),
             ...(templateProblem ? [templateProblem] : []),
             ...beforeChangeLines(beforeChange),
             ...rulesLines(rules),
@@ -555,6 +568,11 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
           bodyFile,
         })
       } catch (error) {
+        if (hostSilent(error))
+          lostAnswer(of, {
+            action: 'draft',
+            asked: values.ready ? 'ready for review' : 'as a draft',
+          })
         // The branch is already pushed. Running wl pr again pushes nothing new and retries only
         // the creation, so a failure here never leaves the person with work to undo.
         const detail = String((error as { stderr?: unknown }).stderr ?? '').trim()
@@ -574,11 +592,13 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
         number,
         ...(policy ? { policy } : {}),
       })
+      seen = lookAtPull(of, host, url, { action: 'draft', draft: !values.ready, head })
       if (values.json)
         printJson(io, 'wholeloop/pr@1', {
           host: host.id,
           url,
           number,
+          seen,
           draft: !values.ready,
           existing: false,
           rehearse: rehearsalLine(store, run),
@@ -588,6 +608,7 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
         io.out(
           [
             `Opened ${values.ready ? 'a' : 'a draft'} ${host.change}: ${url}`,
+            ...unusual(seen),
             ...(templateProblem ? [templateProblem] : []),
             ...rulesLines(rules),
             ...(policy ? [decisionLine(policy)] : []),

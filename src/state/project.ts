@@ -28,6 +28,7 @@ import type {
   replanned,
 } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
+import type { actionSeenRecord } from '../contracts/seen.js'
 import type { reservedCheck, reservedStanding, reservedWritten } from '../contracts/shared.js'
 import type { signalRun, unreproduced } from '../contracts/signals.js'
 import { type ResearchAngle, withAngle } from '../discover/angles.js'
@@ -115,6 +116,8 @@ export interface RunState {
   trackerComment?: 'attempted' | 'sent' | 'unconfirmed'
   /** The last move of its card on the board of the team (#547). */
   card?: Value<typeof cardMove>
+  /** What was seen after each action that others see, the last time (#690). */
+  seen?: Value<typeof actionSeenRecord>[]
   policyDecisions?: Value<typeof policyRecord>[]
   /** What a policy decided once the pull request was ready (#645). */
   laterDecisions?: Value<typeof laterRecord>[]
@@ -513,6 +516,12 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       case 'factory.moved':
         state.card = event.card
         break
+      case 'factory.seen':
+        state.seen = [
+          ...(state.seen ?? []).filter(({ action }) => action !== event.seen.action),
+          { ...event.seen, at: event.at },
+        ]
+        break
       case 'factory.commented':
         state.trackerComment = event.state
         break
@@ -690,6 +699,11 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       }
       case 'policy.not-merged':
         if (state.policyMerge) state.policyMerge.refused = event.reason
+        // The answer that was lost is known by now.
+        if (state.seen)
+          state.seen = state.seen.filter(
+            ({ action, result }) => action !== 'merge' || result !== 'not known',
+          )
         state.laterDecisions = state.laterDecisions?.filter(({ point }) => point !== 'merge')
         break
       case 'policy.merged':

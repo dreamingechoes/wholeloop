@@ -62,6 +62,7 @@ import {
   roundBrief,
 } from './review.js'
 import { answeredPrompt, SETTLE, specBrief, specPrompt } from './spec-review.js'
+import { recordedBy } from './turn-line.js'
 import { turnEntries, usedTokens } from './turn-usage.js'
 import { projectWorkFiles } from './work-files.js'
 
@@ -572,7 +573,7 @@ export async function takeTurn(
     tokens,
     ...(inTurn && !measured && !unable ? { allowance: true as const } : {}),
     inputTokens: inTurn?.find(({ role, usage }) => role === 'agent' && usage)?.usage?.input ?? null,
-    recorded: records.filter(({ type }) => !type.startsWith('headless.')).map(({ type }) => type),
+    recorded: recordedBy(records),
     ...(observed.message && !delivered ? { message: shortened(observed.message) } : {}),
     ...(denied ? { denied: shortened(denied, 300) } : {}),
     ...(looked[0]

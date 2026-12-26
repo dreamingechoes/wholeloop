@@ -6,7 +6,7 @@
     },
     "tasks.item": {
       "channel": "command",
-      "source": "gh issue view \"$WHOLELOOP_TASK_ID\" --json number,title,body,url,state,assignees"
+      "source": "gh issue view \"$WHOLELOOP_TASK_ID\" --json number,title,body,url,state,assignees,labels --jq '. + {card: [.labels[].name]}'"
     },
     "tasks.comment": {
       "channel": "command",

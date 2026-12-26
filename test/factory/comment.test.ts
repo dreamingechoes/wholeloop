@@ -68,6 +68,13 @@ it.concurrent.each([
     // The key is the same, so the task has one comment.
     expect(t.there()).toEqual([`${t.f.runFor('31').id}:comment`])
     expect(await t.f.scripted('factory', 'report')).toContain(`Tracker comment: ${said}`)
+    // Nothing reads the comments of a task, so the record says that and no more.
+    const seen = t.f.runFor('31').seen?.find(({ action }) => action === 'comment')
+    expect([seen?.result, seen?.reason]).toEqual(
+      repeatable
+        ? ['not seen', 'nothing reads the comments of a task']
+        : ['not known', 'wl ended before its command did'],
+    )
   },
 )
 

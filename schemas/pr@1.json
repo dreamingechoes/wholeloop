@@ -106,6 +106,41 @@
         "number": {
           "type": "number"
         },
+        "seen": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "enum": [
+                "draft",
+                "ready",
+                "merge",
+                "release",
+                "flag",
+                "card",
+                "task",
+                "comment",
+                "notice"
+              ]
+            },
+            "result": {
+              "enum": ["seen", "different", "not seen", "not known"]
+            },
+            "asked": {
+              "type": "string"
+            },
+            "where": {
+              "type": "string"
+            },
+            "found": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": ["action", "result", "asked"],
+          "additionalProperties": false
+        },
         "draft": {
           "anyOf": [
             {
@@ -500,6 +535,41 @@
         },
         "number": {
           "type": "number"
+        },
+        "seen": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "enum": [
+                "draft",
+                "ready",
+                "merge",
+                "release",
+                "flag",
+                "card",
+                "task",
+                "comment",
+                "notice"
+              ]
+            },
+            "result": {
+              "enum": ["seen", "different", "not seen", "not known"]
+            },
+            "asked": {
+              "type": "string"
+            },
+            "where": {
+              "type": "string"
+            },
+            "found": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": ["action", "result", "asked"],
+          "additionalProperties": false
         },
         "draft": {
           "type": "boolean"

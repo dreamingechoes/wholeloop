@@ -3,6 +3,7 @@ import { loadRun } from '../build/context.js'
 import type { Io } from '../cli/io.js'
 import type { Binding } from '../integrations/bindings.js'
 import { replyProblem } from '../run/reply.js'
+import { lastSeen, lostAnswer, notLookedAt, record } from '../seen/record.js'
 import { runCommand } from '../shared/process.js'
 import { withoutSecrets } from '../shared/secrets.js'
 import type { RunEvent } from '../state/events.js'
@@ -84,6 +85,8 @@ export const sendParked =
   (store: string, root: string, told: Told) =>
   (state: Extract<RunEvent, { type: 'factory.notified' }>['state']) => {
     appendEvent(store, told.run, root, { type: 'factory.notified', state })
+    if (state !== 'attempted')
+      record({ root, store, run: told.run }, notLookedAt('notice', told.kind, state === 'sent'))
   }
 
 /** Escalate every stop the person has not heard of. Failed sends are due again once per pass. */
@@ -115,6 +118,17 @@ export function parkedRuns(
     }
     const told = state.escalations.at(-1)
     if (!told || told.ended) continue
+    // The watch that was sending it is gone, and one that may have arrived is not repeated.
+    if (
+      retry &&
+      told.notification === 'attempted' &&
+      lastSeen(run, 'notice')?.result !== 'not known'
+    )
+      lostAnswer(
+        { root, store, run: run.id },
+        { action: 'notice', asked: told.kind },
+        'wl ended before its command did',
+      )
     if (isNew) escalated.push(told)
     if (told.sends < SENDS && (!told.sends || (retry && told.notification === 'failed')))
       due.push(told)

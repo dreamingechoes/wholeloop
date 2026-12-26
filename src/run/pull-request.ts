@@ -12,6 +12,7 @@ import {
   unplacedFeedback,
   waitingComments,
 } from '../pr/status.js'
+import { seenLine } from '../seen/words.js'
 import type { RunEvent } from '../state/events.js'
 import type { RunState } from '../state/project.js'
 
@@ -72,6 +73,20 @@ export function pullRequestStop(
     return ask(
       `The host reports the pull request is ${seen.state}.`,
       `Record the result with wl release ${slug}.`,
+    )
+  const wrong = run.seen?.find(
+    ({ action, result }) => (action === 'draft' || action === 'ready') && result === 'different',
+  )
+  // Once the person said something about it, the work goes on with the pull request as it is.
+  const said = (at: string) =>
+    events.some(
+      ({ type, at: when }) =>
+        when > at && (type === 'factory.answered' || type === 'headless.replied'),
+    )
+  if (wrong && !person && !said(wrong.at))
+    return ask(
+      seenLine(wrong),
+      `Look at ${pr.url}. Correct it there, or say how to go on with wl run ${slug} --reply "<what to do>".`,
     )
   // The rest was judged when this follow-up started, also when it continues after a crash.
   if (run.hostFeedback) return null
