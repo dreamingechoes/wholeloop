@@ -185,7 +185,8 @@ function show(
     (point) => !bindings.some((binding) => binding.point === point),
   )
   // Shown next to the settings, as detected checks are: what a new worktree would run (#158).
-  const setup = setupCommand(config, (file) => root !== null && existsSync(join(root, file)))
+  const found = setupCommand(config, root)
+  const setup = found && { command: found.command, source: found.source }
   const choices = resolveChoices({
     repository: config,
     user,

@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/convention@1",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string"
+    },
+    "detect": {
+      "type": "object",
+      "properties": {
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "has": {
+          "type": "string"
+        }
+      },
+      "required": ["files"],
+      "additionalProperties": false
+    },
+    "runner": {
+      "type": "boolean"
+    },
+    "launcher": {
+      "type": "object",
+      "properties": {
+        "default": {
+          "type": "string"
+        },
+        "files": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": {
+            "type": "string"
+          },
+          "minProperties": 0
+        }
+      },
+      "required": ["files"],
+      "additionalProperties": false
+    },
+    "targets": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "not": {
+          "type": "string"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "run": {
+      "type": "string"
+    },
+    "everything": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "command": {
+            "type": "string"
+          },
+          "when": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "has": {
+                  "type": "string"
+                }
+              },
+              "required": ["files"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    "format": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "prepare": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "command": {
+            "type": "string"
+          }
+        },
+        "required": ["file", "command"],
+        "additionalProperties": false
+      }
+    },
+    "tests": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "lines": {
+      "type": "string"
+    },
+    "report": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "pattern": {
+            "type": "string"
+          }
+        },
+        "required": ["file"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["title", "detect", "checks"],
+  "additionalProperties": false
+}

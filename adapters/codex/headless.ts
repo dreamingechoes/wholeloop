@@ -127,7 +127,8 @@ export const headless: HeadlessClient = {
       if (event.type === 'item.completed' && item?.type === 'agent_message')
         report.message = string(item.text)?.trim() || report.message
       if (event.type === 'item.completed' && command) {
-        const refused = permissionRefused(item?.aggregated_output)
+        // What a command that worked printed can have those words, as a guide or the code of a project does.
+        const refused = item?.exit_code !== 0 && permissionRefused(item?.aggregated_output)
         report.commands.push({
           command: refused ? refusedCommand(command, context) : command,
           refused,

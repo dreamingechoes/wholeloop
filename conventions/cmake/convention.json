@@ -1,0 +1,23 @@
+{
+  "title": "C and C++ with CMake",
+  "detect": {
+    "files": ["CMakeLists.txt"]
+  },
+  "checks": [
+    {
+      "name": "test",
+      "command": "cmake -S . -B build && cmake --build build && ctest --test-dir build --output-on-failure",
+      "when": [
+        {
+          "files": ["CMakeLists.txt"],
+          "has": "enable_testing|include\\(\\s*CTest"
+        },
+        {
+          "files": [".gitignore"],
+          "has": "^/?build\\b"
+        }
+      ]
+    }
+  ],
+  "lines": "passed={any}Test {any}: {name} .{any}Passed{any};failed={any}Test {any}: {name} .{any}***{any}"
+}

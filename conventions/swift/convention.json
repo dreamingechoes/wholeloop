@@ -1,0 +1,13 @@
+{
+  "title": "Swift",
+  "detect": {
+    "files": ["Package.swift"]
+  },
+  "checks": [
+    {
+      "name": "test",
+      "command": "swift test"
+    }
+  ],
+  "lines": "passed=Test Case '-[{any} {name}]' passed {any};passed=Test Case '{name}' passed {any};passed={any} Test {name} passed after {any};failed=Test Case '-[{any} {name}]' failed {any};failed=Test Case '{name}' failed {any};failed={any} Test {name} failed after {any};skipped=Test Case '-[{any} {name}]' skipped {any};skipped=Test Case '{name}' skipped {any}"
+}

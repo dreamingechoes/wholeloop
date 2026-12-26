@@ -1,10 +1,9 @@
 // Whether wl can read which tests ran, asked once the checks of a project pass (#640). A way of reading them
 // is kept only after it has read what those checks printed or wrote.
 import { configTarget, readTarget, targetName, withSetting, writeTarget } from '../check/config.js'
-import { formatResults, testLines } from '../check/test-format.js'
+import { formatResults, outputLines, testLines } from '../check/test-format.js'
 import type { TestSource } from '../check/test-source.js'
 import { CliError, EXIT } from '../cli/errors.js'
-import { ANSI } from '../shared/text.js'
 import type { Trial } from './trial.js'
 
 export type TestSetting = { key: 'test-report' | 'test-format'; value: string }
@@ -38,9 +37,7 @@ export function keep(root: string, { key, value }: TestSetting, shared: boolean)
 const LIKELY = /\b(?:pass(?:ed)?|ok|done|success|succeeded|proven|fail(?:ed)?)\b|[✓✔√]/i
 /** Some lines of the output, the ones that can be about a test first. */
 export function sample(output: string, most = 8): string[] {
-  const lines = output
-    .replace(ANSI, '')
-    .split(/\r?\n/)
+  const lines = outputLines(output)
     .map((line) => line.trimEnd().slice(0, 160))
     .filter((line) => line.trim())
   const likely = lines.filter((line) => LIKELY.test(line))
@@ -98,7 +95,7 @@ export async function askTests(
       }
       const lines = testLines(setting.value)
       if ('problem' in lines) say(`Nothing was set: ${lines.problem}`)
-      else if (formatResults(output.replace(ANSI, '').split(/\r?\n/), lines).size)
+      else if (formatResults(outputLines(output), lines).size)
         return say(keep(root, setting, false))
       else say('Nothing was set: no line of that output is like these.')
     }

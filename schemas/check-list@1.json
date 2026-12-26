@@ -27,6 +27,25 @@
             "additionalProperties": false
           }
         },
+        "conventions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "check": {
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              },
+              "convention": {
+                "type": "string"
+              }
+            },
+            "required": ["check", "file", "convention"],
+            "additionalProperties": false
+          }
+        },
         "timeoutSeconds": {
           "anyOf": [
             {

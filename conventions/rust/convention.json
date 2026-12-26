@@ -1,0 +1,22 @@
+{
+  "title": "Rust",
+  "detect": {
+    "files": ["Cargo.toml"]
+  },
+  "checks": [
+    {
+      "name": "lint",
+      "command": "cargo clippy --workspace --all-targets -- -D warnings",
+      "when": [
+        {
+          "files": ["clippy.toml", ".clippy.toml"]
+        }
+      ]
+    },
+    {
+      "name": "test",
+      "command": "cargo test --workspace"
+    }
+  ],
+  "lines": "passed=test {name} ... ok;failed=test {name} ... FAILED;skipped=test {name} ... ignored{any}"
+}

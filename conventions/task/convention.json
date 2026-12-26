@@ -1,0 +1,26 @@
+{
+  "title": "Task",
+  "detect": {
+    "files": ["Taskfile.yml", "Taskfile.yaml", "taskfile.yml", "taskfile.yaml"]
+  },
+  "runner": true,
+  "run": "task {name}",
+  "targets": {
+    "pattern": "^ {2}([A-Za-z][\\w-]*):"
+  },
+  "everything": ["check", "ci", "verify", "validate"],
+  "checks": [
+    {
+      "name": "typecheck",
+      "targets": ["typecheck", "types", "tsc"]
+    },
+    {
+      "name": "lint",
+      "targets": ["lint"]
+    },
+    {
+      "name": "test",
+      "targets": ["test", "tests"]
+    }
+  ]
+}

@@ -80,7 +80,7 @@ export async function trySetup(
         output,
         ignoredFiles(root).filter((path) => !existsSync(join(checkout, path))),
       )
-    const setup = setupCommand(config, (file) => existsSync(join(checkout, file)))
+    const setup = setupCommand(config, checkout)
     if (setup) {
       progress(`Setup: ${setup.command}`)
       const options = { cwd: checkout, env, timeoutMs: SETUP_TIMEOUT, signal }

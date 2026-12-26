@@ -7,7 +7,7 @@ import { printJson } from '../cli/output.js'
 import type { ProjectRunner } from '../integrations/project-runner.js'
 import { mainRoot, repoRoot, repositoryRoots } from '../shared/git.js'
 import { missingChecks, readConfig } from './config.js'
-import { type Detection, detectChecks } from './detect.js'
+import { checkOrigin, type Detection, detectChecks } from './detect.js'
 import { type CheckOutcome, type CheckReport, checkPassed, runChecks } from './run.js'
 
 // The same guidance wherever checks are missing (wl check, wl plan start, wl build start), so the
@@ -130,6 +130,17 @@ export function reportJson(report: CheckReport) {
   }
 }
 
+/** The published source has no value for the other conventions, so each check says its own next to it. */
+const listJson = ({ found, source, ...detection }: Detection) => ({
+  ...detection,
+  source: source === 'convention' ? ('none' as const) : source,
+  ...(found
+    ? {
+        conventions: found.map(({ name, file, convention }) => ({ check: name, file, convention })),
+      }
+    : {}),
+})
+
 export interface CheckFlags {
   bail?: boolean | undefined
   timeout?: string | undefined
@@ -192,8 +203,14 @@ export const checkCommand: Command = {
     warnMissingChecks(io, root, work)
     if (values.list) {
       const detection = detectOrRefuse(work)
-      if (values.json) printJson(io, 'wholeloop/check-list@1', { ...detection })
-      else io.out(detection.checks.map((check) => `${check.name}: ${check.command}`).join('\n'))
+      if (values.json) printJson(io, 'wholeloop/check-list@1', listJson(detection))
+      else
+        io.out(
+          [
+            ...detection.checks.map((check) => `${check.name}: ${check.command}`),
+            ...(detection.found ? [`From ${checkOrigin(detection)}.`] : []),
+          ].join('\n'),
+        )
       return EXIT.ok
     }
     // Plain wl check runs where it is called: a build's worktree is checked as it stands.

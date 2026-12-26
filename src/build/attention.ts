@@ -38,6 +38,8 @@ const CONFIG = [
   /^\.circleci\//,
   /^\.husky\//,
   /(^|\/)Jenkinsfile$/,
+  /^\.wholeloop\/conventions\//,
+  /(^|\/)(\.?[Jj]ustfile|[Tt]askfile\.ya?ml)$/,
   /(^|\/)(Dockerfile|docker-compose[\w.-]*\.ya?ml|compose\.ya?ml|Makefile)$/,
   /(^|\/)tsconfig[\w.-]*\.json$/,
   /(^|\/)\.?(eslint|prettier|biome|babel|jest|vitest|vite|webpack|rollup|esbuild|tsup|lint-staged|commitlint)[\w.-]*\.(c?js|mjs|ts|cts|mts|json|jsonc|ya?ml)$/,

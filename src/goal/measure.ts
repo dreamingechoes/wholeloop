@@ -125,7 +125,7 @@ export function readCommit(
     prepareWorktreeLinks(root, checkout, config)
     const project = projectRunner(checkout, io.env)
     const env = { ...io.env, PWD: checkout, INIT_CWD: checkout }
-    const setup = setupCommand(config, (file) => existsSync(join(checkout, file)))
+    const setup = setupCommand(config, checkout)
     if (setup) {
       const options = { cwd: checkout, env, timeoutMs: SETUP_TIMEOUT }
       const installed = await during(

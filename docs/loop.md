@@ -101,7 +101,7 @@ for the current session, or for the only client installed when you run them from
    the spec and the worktree are, and `--editor` opens them. A new worktree holds only what
    git tracks, so `wl` first links the ignored files listed in `worktree-links`, such as `.env`,
    and runs the setup command: the one in `setup`, or the one the lockfile implies (`npm ci` for
-   `package-lock.json`, and likewise for pnpm, yarn, Bundler and Mix). A failed setup cleans up
+   `package-lock.json`, and likewise for the other [conventions](#checks)). A failed setup cleans up
    the worktree and branch it created. Repeat `wl build start` after an interruption. If there are
    changes or new commits, review them before discarding them with `wl clean <slug> --discard`.
    `wl config set worktrees off` builds on your checkout instead. When a check the agent wrote fails because of the check
@@ -761,8 +761,11 @@ Two things prove a criterion that names a test, and none depends on a tool that 
 | --- | --- |
 | A report in the JUnit format | `test-report` names it. Most tools can write one. It has to be from this run: an earlier one is refused |
 | The lines of the project | `test-format` says how a line looks when a test passed and when it failed |
-| The lines that `wl` knows | TAP, and the marks of some common tools, without any setting |
+| The lines that `wl` knows | TAP, the marks of some common tools, and what the [convention](extending.md#write-a-convention) of the project says, without any setting |
 | A command | The criterion says `checked by command`, so no name is needed |
+
+A criterion names a test by its words. Where a test is a function, `test_trims_the_ends`, `TestTrimsTheEnds` and
+`trimsTheEnds()` are "trims the ends" too. All of the name has to be there, never a part of it.
 
 `wl setup --try` says whether it can read the names, shows some lines when it cannot, and keeps a new way only
 after it has read a test with it. A tool that prints `DONE trims titles in 3 ticks` and `BROKEN trims titles in
@@ -773,7 +776,7 @@ wl setup --try "test-format=passed=DONE {name} in {any};failed=BROKEN {name} in 
 ```
 
 `{name}` is where the name is, `{any}` is what changes, and the rest of the line is as it is printed. Add
-`skipped=<line>` when the tool can leave a test out. `wl config set` writes the same setting without
+`skipped=<line>` when the tool can leave a test out. A result with several lines has one entry for each. `wl config set` writes the same setting without
 trying it. What nothing reads stays unproven, and it never counts as passed.
 
 **It fails without the change.** `wl` runs the check on the base with only the test files in place, so it has to
@@ -1820,11 +1823,18 @@ wl config set branch "{type}/{issue}-{slug}"
 command is a check: it proves a change when it ends with 0. `wl setup` asks which ones they are, and what
 has to run before them in a new copy of the project, when it does not find them on its own:
 
-- One script that runs everything, if `package.json` has one: `check`, `ci`, `verify` or `validate`,
-  in that order. It runs alone, because it usually already includes the others.
-- Otherwise `typecheck` (or `types`, `tsc`), `lint` and `test`. npm's placeholder test script is
-  ignored.
-- Scripts run with the package manager your lockfile names (npm, pnpm, yarn or bun).
+- **A task runner goes first** (Make, just, Task), because it has what the developers of the project use. A
+  target that runs everything, `check`, `ci`, `verify` or `validate`, runs alone. Otherwise `typecheck`, `lint` and
+  `test`, and the languages add only what it does not name.
+- **The scripts of `package.json`** follow the same rule and run with the package manager of the lockfile (npm,
+  pnpm, yarn or bun). npm's placeholder test script is ignored.
+- **The usual tools of a language**, when a file of the project says that it uses them: Python, Go, Rust, Java and
+  Kotlin with Gradle or Maven, .NET, Ruby, PHP, Elixir, Swift, and C or C++ with CMake.
+- **The packages of a workspace**, when its root has no check of its own.
+
+Each of these is a [convention](extending.md#write-a-convention): one file with data that you can replace, or add
+for a tool that is not here. `wl check --list` says which file and which convention each check comes from. It reads
+the files of the project and runs nothing. In any other project, `wl setup` asks.
 
 To choose the checks yourself, declare them, which overrides detection. They are yours
 for this repository. Add `--shared` to write them to `.wholeloop/config.json` for your team:

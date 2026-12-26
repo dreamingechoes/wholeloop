@@ -1,0 +1,60 @@
+{
+  "title": "JavaScript",
+  "detect": {
+    "files": ["package.json"]
+  },
+  "run": "{launcher} run {name}",
+  "targets": {
+    "key": "scripts",
+    "not": "no test specified"
+  },
+  "everything": ["check", "ci", "verify", "validate"],
+  "checks": [
+    {
+      "name": "typecheck",
+      "targets": ["typecheck", "types", "tsc"]
+    },
+    {
+      "name": "lint",
+      "targets": ["lint"]
+    },
+    {
+      "name": "test",
+      "targets": ["test"]
+    }
+  ],
+  "format": ["format"],
+  "prepare": [
+    {
+      "file": "package-lock.json",
+      "command": "npm ci"
+    },
+    {
+      "file": "pnpm-lock.yaml",
+      "command": "pnpm install --frozen-lockfile"
+    },
+    {
+      "file": "yarn.lock",
+      "command": "yarn install --immutable"
+    }
+  ],
+  "members": [
+    {
+      "file": "package.json",
+      "key": "workspaces"
+    },
+    {
+      "file": "pnpm-workspace.yaml",
+      "pattern": "^\\s+-\\s*['\"]?([^'\"#\\s!]+)"
+    }
+  ],
+  "launcher": {
+    "default": "npm",
+    "files": {
+      "pnpm-lock.yaml": "pnpm",
+      "yarn.lock": "yarn",
+      "bun.lock": "bun",
+      "bun.lockb": "bun"
+    }
+  }
+}

@@ -6,6 +6,7 @@ import {
   runProjectCommand,
 } from '../integrations/project-runner.js'
 import { readConfig } from './config.js'
+import { conventionsIn } from './conventions.js'
 import type { Check } from './detect.js'
 import { couldNotRun } from './missing.js'
 import { relevantLines } from './summary.js'
@@ -61,7 +62,7 @@ const passed = (outcome: CheckOutcome) => outcome.exitCode === 0 && !outcome.tim
 /** Settings that cannot be read are said by who needs them, and never stop a check. */
 function sourceOf(cwd: string): TestSource {
   try {
-    return testSource(readConfig(cwd))
+    return testSource(readConfig(cwd), conventionsIn(cwd))
   } catch {
     return testSource(null)
   }

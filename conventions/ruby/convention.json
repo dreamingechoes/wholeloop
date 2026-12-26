@@ -1,0 +1,63 @@
+{
+  "title": "Ruby",
+  "detect": {
+    "files": ["Gemfile"]
+  },
+  "checks": [
+    {
+      "name": "lint",
+      "command": "bundle exec rubocop",
+      "when": [
+        {
+          "files": [".rubocop.yml"]
+        }
+      ]
+    },
+    {
+      "name": "test",
+      "command": "bundle exec rspec",
+      "when": [
+        {
+          "files": [".rspec"]
+        }
+      ]
+    },
+    {
+      "name": "test",
+      "command": "bundle exec rspec",
+      "when": [
+        {
+          "files": ["Gemfile", "Gemfile.lock"],
+          "has": "\\brspec\\b"
+        }
+      ]
+    },
+    {
+      "name": "test",
+      "command": "bundle exec rake test TESTOPTS=-v",
+      "when": [
+        {
+          "files": ["Rakefile"],
+          "has": "TestTask"
+        }
+      ]
+    },
+    {
+      "name": "test",
+      "command": "bundle exec rails test -v",
+      "when": [
+        {
+          "files": ["Gemfile"],
+          "has": "['\"]rails['\"]"
+        }
+      ]
+    }
+  ],
+  "prepare": [
+    {
+      "file": "Gemfile.lock",
+      "command": "bundle install"
+    }
+  ],
+  "lines": "passed={any}#{name} = {any} s = .;failed={any}#{name} = {any} s = F;failed={any}#{name} = {any} s = E;skipped={any}#{name} = {any} s = S"
+}

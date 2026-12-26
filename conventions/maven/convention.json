@@ -1,0 +1,19 @@
+{
+  "title": "Maven",
+  "detect": {
+    "files": ["pom.xml"]
+  },
+  "checks": [
+    {
+      "name": "verify",
+      "command": "{launcher} --batch-mode verify"
+    }
+  ],
+  "report": ["target/surefire-reports/*.xml", "**/target/surefire-reports/*.xml"],
+  "launcher": {
+    "default": "mvn",
+    "files": {
+      "mvnw": "./mvnw"
+    }
+  }
+}

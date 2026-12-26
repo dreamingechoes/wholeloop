@@ -25,11 +25,18 @@ export function changedTestFiles(root: string, base: string, tree: string): stri
 }
 
 /** A name without a runner-reported path can only be attributed to an unambiguous file. */
-export function filesNamingTest(root: string, tree: string, test: string): string[] {
+export function filesNamingTest(root: string, tree: string, tests: readonly string[]): string[] {
   try {
     return execFileSync(
       program('git'),
-      ['grep', '--fixed-strings', '--files-with-matches', '-z', '-e', test, tree],
+      [
+        'grep',
+        '--fixed-strings',
+        '--files-with-matches',
+        '-z',
+        ...tests.flatMap((test) => ['-e', test]),
+        tree,
+      ],
       {
         cwd: root,
         encoding: 'utf8',
@@ -132,7 +139,7 @@ export async function onBase<T>(
       }
       // Install only what the base declares. Linking dependencies or ignored files from the build
       // would let the trial depend on the very change it is meant to remove.
-      const setup = setupCommand(readConfig(checkout), (file) => existsSync(join(checkout, file)))
+      const setup = setupCommand(readConfig(checkout), checkout)
       if (setup) {
         const prepared = await runProjectCommand(
           setup.command,

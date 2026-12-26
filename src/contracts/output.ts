@@ -403,6 +403,8 @@ export const outputSchemas = {
     object({
       source: oneOf('none', 'config', 'package.json'),
       checks: array(check),
+      /** The file and the convention of each check that nobody declared (#641). */
+      conventions: optional(array(object({ check: string, file: string, convention: string }))),
       timeoutSeconds: nullable(number),
     }),
     object({

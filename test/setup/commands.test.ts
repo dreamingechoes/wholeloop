@@ -130,6 +130,18 @@ it('proposes what proves a change and what prepares it, each with its file', () 
   expect(commandsIn(files({ 'run-tests.sh': '#!/bin/sh\n' })).proof).toEqual([
     { command: './run-tests.sh', file: 'run-tests.sh' },
   ])
+  // Their names say nothing, and nothing else does, so the person is who knows.
+  const unsaid = [
+    { command: './collect', file: 'README.md' },
+    { command: './prove', file: 'README.md' },
+  ]
+  const named = {
+    'README.md': 'Run `./collect` once, then `./prove`. It reads `./rules` and `./rules/a`.\n',
+    collect: '#!/bin/sh\n',
+    prove: '#!/bin/sh\n',
+    'rules/a': '',
+  }
+  expect(commandsIn(files(named))).toEqual({ proof: unsaid, prepare: unsaid })
   expect(commandsIn(files({ 'notes.txt': 'Nothing.\n' }))).toEqual({ proof: [], prepare: [] })
 })
 

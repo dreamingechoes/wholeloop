@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { requireRoot } from '../check/command.js'
 import { CONFIG_PATH, setupCommand as preparation, worktreeLinks } from '../check/config.js'
+import { detectChecks } from '../check/detect.js'
 import type { TestSource } from '../check/test-source.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
@@ -307,15 +308,16 @@ async function talk(io: Io, root: string, read: Read): Promise<number> {
 async function tryUntilProven(io: Io, root: string, read: Read, asked: boolean): Promise<number> {
   const say = (text: string) => io.out(text)
   // A lockfile already says it, and Nothing would take that away.
-  const unprepared = !preparation(null, (file) => existsSync(join(root, file)))
+  const unprepared = !preparation(null, root)
   for (;;) {
-    const tried = await trial(io, root, false)
+    const tried = await trial(io, root, false, undefined, undefined, true)
     if (tried.trial.passed) {
       if (!tried.trial.tests?.read)
         await askTests(root, tried.output, say, read, (tests) => trial(io, root, false, tests))
       return EXIT.ok
     }
-    if (!asked) return EXIT.negative
+    // A convention is only a proposal until its trial passes.
+    if (!asked && detectChecks(root).source === 'config') return EXIT.negative
     const change = await read('\nChange the command, or what runs before it? [Y/n] ')
     if (change === null || /^n/i.test(change)) return EXIT.negative
     const answers = await askAll(projectQuestions(commandsIn(root), unprepared), say, read)
@@ -350,6 +352,8 @@ async function trial(
   json: boolean | undefined,
   tests?: TestSource,
   after?: (tried: Trial) => string | null,
+  /** Whether a person is asked next about tests that nobody could read. */
+  asks = false,
 ): Promise<Tried> {
   const stop = new AbortController()
   const interrupted = () => stop.abort()
@@ -389,7 +393,10 @@ async function trial(
             ]
           : []),
         ...(result.passed
-          ? ['A build can work here.', ...testLines(result, !after && !tests)]
+          ? [
+              'A build can work here.',
+              ...(asks && !result.tests?.read ? [] : testLines(result, !after && !tests)),
+            ]
           : []),
         ...(kept ? [kept] : []),
         `Next: ${next}`,
