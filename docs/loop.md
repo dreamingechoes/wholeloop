@@ -313,6 +313,37 @@ the clients, which is slow, so the cost of finished work is kept in your store. 
 five seconds on costs that were never read. The others say `not ready`, and the next look goes on
 with them.
 
+### Deciding about a change that stopped
+
+A change that stopped or waits for you starts with what you need to decide about it:
+
+- **One reason**, with its own words and its own mark. *Not met* and *failed* are about the change. A
+  check that *could not run* and a question say nothing about it, so they never look like a failure.
+  What else was wrong is below, closed.
+- **Now** is what was seen, in which check and which attempt. **Before** is what the same check said in
+  the attempt before, or before the change.
+- **Where** has the lines that a finding or the output of the check names, up to 40. An output that
+  names a test and the code gives the code. When nothing names a place there is no guess: it has the
+  list of files of the change.
+- **Left** is what the settings and the policy still allow, and when a day is counted again.
+- **You can** has what `wl` accepts now, each with its command to copy.
+
+What the record or the repository cannot say is left out, and a sentence says that it is missing. The
+page has no secret that `wl` hides, and writes your home folder as `~`.
+
+Each command that you copy says where it acts and what the page had seen:
+
+```text
+wl --in ~/work/orders --seen unique-products-a1b2c3:14 build start unique-products --limit 5
+```
+
+`--in` is the folder of its project, so it acts there from any other folder. `--seen` is the moment of
+the change that you saw. When its record has gone on since then, `wl` says so, changes nothing and ends
+with 3. Both go before any command of `wl`. A turn that `wl` started cannot use them.
+
+With `--json`, `ask` has the same parts as optional fields. A policy never waits for this page: it has
+the changes that the policy left to you.
+
 ## Sending the proof of a change
 
 Somebody who reviews a change, or who only wants to know what was done, does not have your records.

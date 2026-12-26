@@ -1,5 +1,6 @@
 // One piece of work, in the order of the questions of a person who opens it: what is asked, how far it
 // is, whether it helped, how it is proven, what happened and what it cost.
+import { AIMED, decide } from './decide.js'
 import { type Child, command, h, prose, svg, wide } from './dom.js'
 import { goalChart } from './goal.js'
 import {
@@ -110,7 +111,8 @@ const LONG = 200
 /** A model can say a lot before its question, so a long one comes after the line that sums it up. */
 function ask(item: Work, path: string) {
   if (!item.ask) return null
-  const { question, why, next, commands } = item.ask
+  if (item.ask.reason) return decide(item.ask, item.says, !needsYou(item), path)
+  const { question, why, next, commands, can } = item.ask
   const long = question.length > LONG || question.includes('\n')
   const said = commands.join(' ') === next
   return h(
@@ -120,14 +122,14 @@ function ask(item: Work, path: string) {
     long && h('p', { class: 'whole' }, prose(question)),
     why && h('p', {}, prose(why)),
     !said && h('p', {}, next),
-    commands.map(command),
+    (can?.map((one) => one.command) ?? commands).map(command),
     commands.length > 0 &&
       h(
         'p',
         { class: 'small' },
-        'Run it in ',
+        can ? [AIMED, ' Or say it to your coding client in '] : 'Run it in ',
         h('span', { class: 'mono' }, path),
-        ', or say it to your coding client there.',
+        '.',
       ),
   )
 }

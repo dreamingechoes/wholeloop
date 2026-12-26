@@ -27,6 +27,8 @@ const angles = (...scores: [string, number][]) => ({
   passed: true,
   angles: scores.map(([angle, score]) => ({ angle, score, minimum: 8 })),
 })
+const aimed = (command: string) =>
+  command.replace('wl ', 'wl --in ~/work/payments-api --seen split-ledger-4c1d2e:27 ')
 const work = (item: Omit<Work, 'run' | 'criteria' | 'story'> & Partial<Work>): Work => ({
   ...{ run: `run-${item.slug}`, criteria: [], story: [] },
   ...item,
@@ -148,6 +150,44 @@ export const example: ViewReport = {
         why: '"rounds half a cent" expects 10.01 and gets 10.00.',
         next: 'wl build start split-ledger --limit 5',
         commands: ['wl build start split-ledger --limit 5'],
+        reason: {
+          ...{ kind: 'criterion', state: 'not met', text: 'Totals round once, at the end' },
+          now: 'test "rounds half a cent" failed in test',
+          lines: ['✖ rounds half a cent', 'expected 10.01, got 10.00', 'at src/ledger/total.js:21'],
+          check: 'test "rounds half a cent"',
+          attempt: { number: 3, of: 3 },
+        },
+        before: 'The attempt before failed too, for the same reason.',
+        where: {
+          ...{ file: 'src/ledger/total.js', from: 18, to: 24, line: 21 },
+          lines: [
+            { line: 18, mark: 'same', text: 'export function total(entries, currency) {' },
+            { line: null, mark: 'removed', text: '  let sum = 0' },
+            {
+              ...{ line: 19, mark: 'added' },
+              text: '  const own = entries.filter((entry) => entry.currency === currency)',
+            },
+            { line: 20, mark: 'added', text: '  return own.reduce(' },
+            {
+              ...{ line: 21, mark: 'added' },
+              text: '    (sum, { amount }) => Math.round((sum + amount) * 100) / 100,',
+            },
+            { line: 22, mark: 'added', text: '    0,' },
+            { line: 23, mark: 'added', text: '  )' },
+            { line: 24, mark: 'same', text: '}' },
+          ],
+        },
+        left: [
+          'No attempts of 3',
+          'This change: 41.0k of 120.0k output tokens, and 1h 10m of 3h 0m',
+          'Today: 180.0k of 400.0k output tokens, and 5h 0m of 8h 0m. It is counted again at 00:00 UTC',
+        ],
+        can: [
+          { text: 'Let it try again', command: aimed('wl build start split-ledger --limit 5') },
+          { text: 'Read the plan', command: aimed('wl open split-ledger') },
+          { text: 'Leave it', command: aimed('wl drop split-ledger "<why>"') },
+        ],
+        others: ['The check lint failed.'],
       },
       phases: phases(
         ['done', '2 findings'],

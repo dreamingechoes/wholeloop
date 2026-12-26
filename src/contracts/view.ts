@@ -13,6 +13,37 @@ import {
 } from './schema.js'
 import { strings } from './shared.js'
 
+/** The one thing to look at first. What is not known never says that something is not met. */
+const viewReason = object({
+  kind: oneOf(
+    ...(['criterion', 'check', 'rule', 'finding', 'cannot run'] as const),
+    ...(['question', 'decision', 'limit', 'error'] as const),
+  ),
+  state: oneOf(
+    ...(['not met', 'failed', 'to correct', 'could not run'] as const),
+    ...(['asks you', 'used up'] as const),
+  ),
+  text: string,
+  /** What was seen instead, in one line. */
+  now: optional(string),
+  /** The part of what the check printed that says it. */
+  lines: optional(strings),
+  check: optional(string),
+  attempt: optional(object({ number, of: optional(number) })),
+})
+/** The lines that a finding or the output of a check names. */
+const viewWhere = object({
+  file: string,
+  from: optional(number),
+  to: optional(number),
+  /** The one that was named. */
+  line: optional(number),
+  lines: array(
+    object({ line: nullable(number), mark: oneOf('added', 'removed', 'same'), text: string }),
+  ),
+  /** There are more, and only these are here. */
+  cut: optional(literal(true)),
+})
 /** What the person is asked, or can do now, with commands that can be copied as they are. */
 const viewAsk = object({
   question: string,
@@ -20,6 +51,23 @@ const viewAsk = object({
   /** What to do, as the terminal says it. It can name more than the commands. */
   next: string,
   commands: strings,
+  /** The rest is what a person needs to decide about a change (#687). */
+  reason: optional(viewReason),
+  before: optional(string),
+  where: optional(viewWhere),
+  /** The files of the change, when nothing names a place in them. */
+  files: optional(strings),
+  /** What the settings and the policy still allow. */
+  left: optional(strings),
+  /**
+   * What wl accepts now. Each command says its project and the moment that this was read, so it does
+   * nothing in another project or once the change went on.
+   */
+  can: optional(array(object({ text: string, command: string }))),
+  /** The other reasons, one line each. */
+  others: optional(strings),
+  /** What could not be known, in sentences. */
+  unknown: optional(strings),
 })
 export const viewPhase = object({
   name: oneOf('Discover', 'Define', 'Build', 'Release', 'Learn'),
