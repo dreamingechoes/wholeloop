@@ -4,7 +4,7 @@
 import { decisionOption, opposingCase } from './against.js'
 import { approvePlan } from './approval.js'
 import { board, boardDestination, boardStanding, recordedBoard } from './board.js'
-import { checkpoints, flagRemoval, impactRow } from './checkpoints.js'
+import { checkpoints, flagRemoval, impactRow, nextTaskRecord } from './checkpoints.js'
 import { personCheck } from './confirm.js'
 import {
   answerReport,
@@ -130,6 +130,7 @@ import {
   difficultyLevel,
   frameDecision,
   heard,
+  learnDecision,
   rehearsalGap,
   rehearsalResult,
   runLink,
@@ -807,6 +808,16 @@ export const outputSchemas = {
       note: nullable(string),
     }),
   ),
+  // The task that follows a decision, shown before it is made (#648).
+  'wholeloop/learn-task@1': object({
+    slug: string,
+    decision: learnDecision,
+    title: string,
+    body: string,
+    destination: string,
+    url: optional(string),
+    note: optional(string),
+  }),
   'wholeloop/board@1': object({
     ...run,
     board,
@@ -1245,8 +1256,14 @@ export const outputSchemas = {
         rollout: optional(rollout),
         deploymentPending: optional(literal(true)),
         learned: nullable(
-          object({ decision: string, note: nullable(string), against: optional(decisionOption) }),
+          object({
+            decision: string,
+            note: nullable(string),
+            against: optional(decisionOption),
+            policy: optional(string),
+          }),
         ),
+        nextTask: optional(nextTaskRecord),
         cases: optional(array(opposingCase)),
         tracker: optional(trackerItem),
         chosen: optional(string),

@@ -20,15 +20,18 @@ export async function granted(queue: (typeof QUEUE)[number][], ...policy: string
     ['review-angles', 'correctness,tests'],
   ] as const)
     await f.scripted('config', 'set', key, value, '--user')
-  await f.scripted(
-    ...['policy', 'grant', '--review', 'angles', '--runs', '4', '--hours', '1,2'],
-    ...['--paths', 'titles.js,titles.test.js', ...policy],
-  )
+  /** Again, for a case that changes what a grant keeps. */
+  const grant = () =>
+    f.scripted(
+      ...['policy', 'grant', '--review', 'angles', '--runs', '4', '--hours', '1,2'],
+      ...['--paths', 'titles.js,titles.test.js', ...policy],
+    )
+  await grant()
   const file = join(f.project, '..', 'feedback.json')
   f.env.WL_SMOKE_FEEDBACK = file
   const host = (bucket: 'pending' | 'pass') =>
     writeFileSync(file, JSON.stringify({ nextChecks: [check(bucket)] }))
   host('pending')
-  return { ...f, host }
+  return { ...f, host, grant }
 }
 export const READY = ['--until', 'ready', '--points', 'spec,result,ready']

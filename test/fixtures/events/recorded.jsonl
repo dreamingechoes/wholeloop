@@ -149,3 +149,4 @@
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"policy.reverted","commit":"c40e11a"}
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"policy.merge-over","by":"pipeline"}
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"policy.released","policy":{"id":"policy-fixture","point":"release","heard":"policy","evidence":"Every check and deployment of abc1234 ended well."}}
+{"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"learn.next-task","task":{"mark":"00aa11bb22cc33dd","title":"Try again: Trim titles","to":"https://github.com/example/fixture","url":"https://github.com/example/fixture/issues/32"}}

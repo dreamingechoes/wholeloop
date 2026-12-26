@@ -126,6 +126,7 @@ export const STEP: { [T in Type]: StepKind | 'around' | 'reading' | 'apart' } = 
   'learn.checked': 'learn',
   'learn.checkpoint': 'learn',
   'learn.recorded': 'learn',
+  'learn.next-task': 'learn',
   'learn.flag-removal': 'learn',
   'learn.slice-completed': 'learn',
   'run.dropped': 'drop',

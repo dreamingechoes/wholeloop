@@ -4,7 +4,12 @@ import { normalize, sep } from 'node:path'
 import { CONFIG_PATH, configSource, PROJECT_CONFIG, readConfig } from '../check/config.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
-import { type policyDecision, policyGrant, type policyPoint } from '../contracts/policy.js'
+import {
+  LATER_POINTS,
+  type policyDecision,
+  policyGrant,
+  type policyPoint,
+} from '../contracts/policy.js'
 import type { Value } from '../contracts/schema.js'
 import { matches } from '../contracts/validate.js'
 import { costReport } from '../cost/command.js'
@@ -89,13 +94,23 @@ export function activePolicy(store: string, root: string, now = Date.now()): Pol
   return policy
 }
 
+/** The end of a policy whose last point is each of these. */
+export const LATER_ENDS = {
+  merge: 'merged',
+  release: 'released',
+  expose: 'exposed',
+  learn: 'learned',
+} as const
+type Later = Pick<Policy, (typeof LATER_POINTS)[number]>
+
 /** The points after a ready pull request that this grant has, in their order. */
-export const laterPoints = (policy: Pick<Policy, 'merge' | 'release' | 'expose'>) =>
-  (['merge', 'release', 'expose'] as const).filter((point) => policy[point])
+export const laterPoints = (policy: Later) => LATER_POINTS.filter((point) => policy[point])
 
 /** Where a policy ends, with the names of the later points, which `until` does not know. */
-export const endOf = (policy: Pick<Policy, 'until' | 'merge' | 'release' | 'expose'>): string =>
-  policy.expose ? 'exposed' : policy.release ? 'released' : policy.merge ? 'merged' : policy.until
+export const endOf = (policy: Later & Pick<Policy, 'until'>): string => {
+  const last = laterPoints(policy).at(-1)
+  return last ? LATER_ENDS[last] : policy.until
+}
 
 /** What no person wrote ends at a draft, however far the policy reaches for the work of the queue. */
 export const policyForRun = (
@@ -107,7 +122,7 @@ export const policyForRun = (
     (policy.until !== 'ready' && policy.until !== 'integrated')
   )
     return policy
-  const { merge: _merge, release: _release, expose: _expose, ...rest } = policy
+  const { merge: _merge, release: _release, expose: _expose, learn: _learn, ...rest } = policy
   return {
     ...rest,
     until: 'draft',

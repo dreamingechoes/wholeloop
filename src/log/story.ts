@@ -504,6 +504,8 @@ const TELL: Tell = {
   'learn.slice-completed': () => ({ text: 'Slice complete', matters: true }),
   'learn.checkpoint': ({ checkpoint: { day } }) => ({ text: `Measured at D+${day}` }),
   'learn.flag-removal': null,
+  'learn.next-task': ({ task: { title, url } }) =>
+    url ? { text: `Made the task of what follows: ${title} (${url})`, matters: true } : null,
   'learn.board-shown': null,
   'errors.read': ({ reading: { errors } }, before) => {
     const seen = before.flatMap((event) =>
@@ -565,8 +567,8 @@ const TELL: Tell = {
     text: `Success rehearsed: ${success.filter(({ status }) => status === 'passed').length} of ${success.length} passed`,
   }),
   'rehearse.refused': null,
-  'learn.recorded': ({ decision, note, against }) => ({
-    text: `Decided to ${decision}${withCaseAgainst(against)}${note ? `: ${note}` : ''}`,
+  'learn.recorded': ({ decision, note, against, policy }) => ({
+    text: `Decided to ${decision}${policy ? ', by policy' : ''}${withCaseAgainst(against)}${note ? `: ${note}` : ''}`,
     matters: true,
   }),
 }

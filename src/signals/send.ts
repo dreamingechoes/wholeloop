@@ -46,13 +46,15 @@ export interface Destination {
 }
 
 export const PUBLIC = 'The project is public: anyone can read what this task says.'
-const markOf = (mark: string) => `<!-- wholeloop signal ${mark} -->`
 
 /** Where the tasks of the team go. Null without a tracker that wl can write in. */
 export function destinationOf(
   { root, store }: Place,
   env: NodeJS.ProcessEnv,
+  /** What the task is for, so that the two kinds never find each other's. */
+  kind: 'signal' | 'follow-up' = 'signal',
 ): Destination | { none: string } {
+  const markOf = (mark: string) => `<!-- wholeloop ${kind} ${mark} -->`
   const binding = resolveBindings(root, store).find(({ point }) => point === 'tasks.track')
   if (binding?.channel === 'command')
     return {
@@ -61,11 +63,11 @@ export function destinationOf(
       // The command has the same key each time, so it can find what it already made.
       find: () => null,
       async create({ title, body }, { name }) {
-        const folder = mkdtempSync(join(tmpdir(), 'wl-signal-'))
+        const folder = mkdtempSync(join(tmpdir(), `wl-${kind}-`))
         try {
           const file = join(folder, 'task.md')
           writeFileSync(file, `# ${title}\n\n${body}\n`)
-          const made = await trackTask(binding.source, { root, env, file, key: `signal:${name}` })
+          const made = await trackTask(binding.source, { root, env, file, key: `${kind}:${name}` })
           if ('problem' in made)
             throw refuse(`The tasks.track command ${made.problem}.`, 'check it.')
           return made.url
@@ -115,15 +117,19 @@ export function destinationOf(
 }
 
 /** Put a task that exists in the queue, with the name that the team gave to that state. */
-async function queueTask(
+export async function queueTask(
   { root, store }: Place,
   env: NodeJS.ProcessEnv,
   task: { id: string; url?: string },
+  texts = {
+    unbound: 'It has a task already.',
+    failed: 'The next reading tries again.',
+  },
 ): Promise<string | null> {
   const name = cardNames(root, store).queued
   const command = moveBinding(root, store)
   if (!name || !command)
-    return 'It has a task already. To put it in the queue, bind tasks.move and name the state with wl config set queue-states "queued=Ready".'
+    return `${texts.unbound} To put it in the queue, bind tasks.move and name the state with wl config set queue-states "queued=Ready".`
   const { exitCode, timedOut } = await runCommand(command.source, {
     cwd: root,
     timeoutMs: 30_000,
@@ -138,7 +144,7 @@ async function queueTask(
   })
   return exitCode === 0
     ? null
-    : `Its task did not move to ${name}${timedOut ? ' in 30 seconds' : ''}. The next reading tries again.`
+    : `Its task did not move to ${name}${timedOut ? ' in 30 seconds' : ''}. ${texts.failed}`
 }
 
 export function textOf(
@@ -321,7 +327,7 @@ export async function sendDeserving(
   return sent
 }
 
-const digestOf = ({ name }: Destination, { title, body }: SignalText) =>
+export const digestOf = ({ name }: Destination, { title, body }: SignalText) =>
   sha256(JSON.stringify([name, title, body]))
 
 /** What the person reads before they send a task, and whether they have read this same text. */

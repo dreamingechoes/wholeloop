@@ -54,7 +54,7 @@ export async function prepareFlagRemoval(
       [
         `# Remove ${flag}`,
         '',
-        `Follow-up to ${run.slug}. The person decided to keep the released behavior.`,
+        `Follow-up to ${run.slug}. ${run.learned?.policy ? 'It did what it was for, so the released behavior stays.' : 'The person decided to keep the released behavior.'}`,
         '',
         '## Goal',
         `Make the kept behavior permanent and remove the ${flag} check and its configuration.`,

@@ -51,6 +51,7 @@ import { learnCheckpoint } from './checkpoint-command.js'
 import { activeWindow, checkpointPlan, checkpointProgress, pastWindow } from './checkpoints.js'
 import { planAfter, prepareFlagRemoval, rolloutReachedFull } from './follow-up.js'
 import { type CheckpointDecision, impactRows, notCompared, notComparedLines } from './impact.js'
+import { leftTaskLine, NEXT_USAGE, nextTaskCommand } from './next-task.js'
 import { pendingSuccessChecks, requireSuccessChecks, successCheckLines } from './person-checks.js'
 import { rehearseSuccess } from './rehearse.js'
 import { openScopesLine } from './scope-standing.js'
@@ -77,6 +78,7 @@ export const learnCommand: Command = {
     METRIC_USAGE,
     BOARD_USAGE,
     ERRORS_USAGE,
+    NEXT_USAGE,
   ],
   async run(args, io) {
     if (args[0] === 'start') return startOutcome('learn', args.slice(1), io)
@@ -94,6 +96,7 @@ export const learnCommand: Command = {
         redefine: { type: 'string' },
         board: { type: 'boolean' },
         create: { type: 'boolean' },
+        'next-task': { type: 'boolean' },
         at: { type: 'string' },
         errors: { type: 'boolean' },
         error: { type: 'string' },
@@ -118,6 +121,13 @@ export const learnCommand: Command = {
     const against = FINAL.find((option) => option === values.against)
     if (values.against !== undefined && !against)
       throw usageError(`Choose one of ${FINAL.join(', ')}.`, AGAINST_USAGE)
+    if (values['next-task']) {
+      const { 'next-task': _next, create, json, ...others } = values
+      if (positionals.length > 1 || Object.keys(others).length)
+        throw usageError('Send the next task separately from readings and decisions.', NEXT_USAGE)
+      const found = loadRun(io, positionals[0], NEXT_USAGE, { allowOutside: true })
+      return nextTaskCommand(found, { create, json }, io)
+    }
     if (values.board || values.create || values.at !== undefined) {
       const { board, create, at, json, ...others } = values
       if (!board || positionals.length > 1 || Object.keys(others).length)
@@ -450,6 +460,7 @@ export const learnCommand: Command = {
             ...(replaces
               ? [`Replaces ${replaces.decision}${replaces.note ? `: ${replaces.note}` : '.'}`]
               : []),
+            ...leftTaskLine(run, decision),
             ...notComparedLines(impact),
             ...(heard === 'unknown' ? [UNHEARD_LINE] : []),
             ...(followUp

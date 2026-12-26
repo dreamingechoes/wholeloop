@@ -136,6 +136,7 @@ export function summaryNotice(
 ): Notice | undefined {
   const done: string[] = []
   const waits: string[] = []
+  const decided: string[] = []
   const spent = { tokens: 0, seconds: 0 }
   for (const run of listRuns(store, { repo: root }).filter(takenByFactory)) {
     const events = readRun(store, run.id)
@@ -149,6 +150,10 @@ export function summaryNotice(
         (DONE.includes(event.type) ||
           (event.type === 'headless.stopped' && event.stop.reason === 'endpoint')),
     )
+    // A decision that the person changed is theirs, and they know it.
+    for (const { point, at, evidence, replaced } of run.laterDecisions ?? [])
+      if (point === 'learn' && at >= since && !replaced)
+        decided.push(`${run.learned?.decision} for ${run.slug}. ${evidence}`)
     if (stop && !answer && !stop.resumes) waits.push(run.slug)
     else if (finished) done.push(run.slug)
   }
@@ -157,13 +162,14 @@ export function summaryNotice(
       ? unsent(rollout).map(({ audience }) => `${audience} (${slug})`)
       : [],
   )
-  if (!done.length && !waits.length && !spent.seconds && !messages.length) return undefined
+  if (!done.length && !waits.length && !spent.seconds && !messages.length && !decided.length)
+    return undefined
   const part = (names: string[], what: string) =>
     names.length ? [`${names.length} ${what} (${names.join(', ')})`] : []
   const parts = [...part(done, 'done'), ...part(waits, 'waiting for you')]
   return {
     key: `summary ${iso(now)}`,
-    text: `Since ${since.slice(0, 16)}Z: ${parts.join(' and ') || 'nothing finished'}. ${duration(spent.seconds)} of work and ${count(spent.tokens)} output tokens.${messages.length ? ` Messages for you to send: ${messages.join(', ')}.` : ''}`,
+    text: `Since ${since.slice(0, 16)}Z: ${parts.join(' and ') || 'nothing finished'}. ${duration(spent.seconds)} of work and ${count(spent.tokens)} output tokens.${messages.length ? ` Messages for you to send: ${messages.join(', ')}.` : ''}${decided.map((text) => ` Decided ${text}`).join('')}`,
     next: `wl factory report --since ${since}`,
   }
 }

@@ -125,6 +125,7 @@ const DURING_ROLLOUT: { [T in RunEvent['type']]: StepKind | null } = {
   'learn.board-shown': 'rollout',
   'learn.checked': 'learn',
   'learn.checkpoint': 'learn',
+  'learn.next-task': 'learn',
   'learn.flag-removal': 'learn',
   'learn.recorded': 'learn',
   'learn.slice-completed': 'learn',

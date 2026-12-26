@@ -65,7 +65,7 @@ function fixture(extra: Record<string, string> = {}) {
 
 it('bounds a grant, warns before expiry and renews or revokes in the person’s terminal', async () => {
   const { invoke, repo, store } = fixture()
-  for (const point of ['rollout', 'learn', 'confirm'])
+  for (const point of ['rollout', 'confirm'])
     expect(await invoke('policy', 'grant', '--points', point)).toMatchObject({
       code: 3,
       err: expect.stringContaining('stays with the person'),

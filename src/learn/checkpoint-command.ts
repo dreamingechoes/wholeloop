@@ -41,6 +41,7 @@ import {
   impactRows,
   notCompared,
 } from './impact.js'
+import { leftTaskLine } from './next-task.js'
 import { pendingSuccessChecks, successCheckLines } from './person-checks.js'
 import { openScopesLine } from './scope-standing.js'
 import { checkSuccess, type SuccessCommandResults } from './success.js'
@@ -71,7 +72,8 @@ async function runCheckpoint(
   const { root, store, run } = context
   const pendingChecks = pendingSuccessChecks(text, run)
   const runs = listRuns(store, { repo: root })
-  const standing = checkpointProgress(store, run, runs)
+  const now = io.clock?.now() ?? Date.now()
+  const standing = checkpointProgress(store, run, runs, now)
   const anchor = checkpointAnchor(run, runs, Boolean(plan.rollout))
   const next = standing?.next
   const history = standing?.history ?? []
@@ -187,7 +189,7 @@ async function runCheckpoint(
       window,
       impact: impactRows(metrics, measurements),
       success,
-      recordedAt: new Date().toISOString(),
+      recordedAt: new Date(now).toISOString(),
       decision: null,
       note: null,
     }
@@ -258,7 +260,7 @@ async function runCheckpoint(
     checkpoint.decision && checkpoint.decision !== 'continue' ? checkpoint.decision : null
   const rerun = listRuns(store, { repo: root })
   const actual = rerun.find(({ id }) => id === run.id) ?? run
-  const progress = checkpointProgress(store, actual, rerun)
+  const progress = checkpointProgress(store, actual, rerun, now)
   writeReleaseSection(
     store,
     run.id,
@@ -317,6 +319,7 @@ async function runCheckpoint(
               `Ask the person for ${metric}, then run wl learn ${run.slug} --metric ${metric} --value "<reading>".`,
           ),
         ...(heard === 'unknown' ? [UNHEARD_LINE] : []),
+        ...(final ? leftTaskLine(run, decision) : []),
         ...(final && decision ? openScopesLine(store, root, run) : []),
         ...(followUp
           ? [
