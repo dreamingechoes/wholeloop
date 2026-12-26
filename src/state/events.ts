@@ -62,4 +62,4 @@ export type PersonCheck = Value<typeof personCheck>
 
 /** Records that wl makes on its own, also while nobody looks. They are not work of the person. */
 export const unattended = (type: RunEvent['type']) =>
-  /^(?:headless|factory)\./.test(type) || type === 'pr.observed'
+  /^(?:headless|factory)\.|^policy\.(?:merg|not-|revert)/.test(type) || type === 'pr.observed'

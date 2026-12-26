@@ -9,6 +9,7 @@ import { repositoryEntries } from '../rules/files.js'
 import { fetchBranch, git, validBranchName } from '../shared/git.js'
 import { shellWord } from '../shared/shell.js'
 import { webUrl } from '../shared/web-url.js'
+import { gitlabMerge } from './gitlab-merge.js'
 import { gitlabPlan } from './gitlab-plan.js'
 import type { RepositoryAddress } from './remote.js'
 import { hostText } from './text.js'
@@ -404,6 +405,7 @@ export function gitlab(
       }
       return view
     },
+    ...gitlabMerge({ api, mrPath }),
     closeDraftCommand(url) {
       return `glab mr close ${numberOf(url)} --repo ${shellWord(repositoryLink ?? '')}`
     },

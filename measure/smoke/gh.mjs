@@ -25,7 +25,11 @@ const entries =
     : single
       ? [single]
       : []
-const named = command === 'api' ? /\/(?:pulls|issues)\/(\d+)\//.exec(args[1])?.[1] : args[2]
+const named =
+  command === 'api'
+    ? (/\/(?:pulls|issues)\/(\d+)\//.exec(args[1])?.[1] ??
+      args.map((arg) => /^(?:number=|id=PR_)(\d+)$/.exec(arg)?.[1]).find(Boolean))
+    : args[2]
 const request =
   entries.find((item) => [item.url, item.head, String(item.number)].includes(named)) ??
   (!tasks ? single : null)
@@ -40,7 +44,16 @@ if (shared?.down) {
   console.error('HTTP 502: Bad Gateway')
   process.exit(1)
 }
-const git = (...values) => execFileSync('git', values, { encoding: 'utf8' }).trim()
+const git = (...values) =>
+  execFileSync('git', values, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+/** A branch can be only on the origin, such as one that wl pushed without a branch here. */
+function createdHead(head) {
+  try {
+    return git('rev-parse', '--verify', head)
+  } catch {
+    return git('ls-remote', 'origin', `refs/heads/${head}`).split(/\s/)[0]
+  }
+}
 
 // A fixture required check actually evaluates the published file, independently of local checks.
 function fixtureChecks() {
@@ -137,7 +150,111 @@ if (command === 'run' && subcommand === 'view' && feedback) {
   )
   process.exit(0)
 }
+/** What a case says about merging: rules, a state of the host, a queue, or how the merge ends. */
+const merging = feedback?.merging ?? {}
+const keep = (item) =>
+  writeFileSync(tasks ? `${folder}/${item.number}.json` : file, JSON.stringify(item))
+const remoteHead = (branch) =>
+  git('ls-remote', 'origin', `refs/heads/${branch}`).split(/\s/)[0] || null
+function mergedTree(base) {
+  try {
+    return git('merge-tree', '--write-tree', base, request.headRefOid).split('\n')[0]
+  } catch {
+    return null
+  }
+}
+/** The branch of the bare origin moves, as it does on a host, and no checkout of the person does. */
+function mergeRequest(method) {
+  git('fetch', '--quiet', 'origin')
+  const base = remoteHead(request.baseRefName)
+  const parents = method === 'merge' ? [base, request.headRefOid] : [base]
+  const commit = git(
+    ...['commit-tree', mergedTree(base), ...parents.flatMap((parent) => ['-p', parent])],
+    ...['-m', `${request.title} (#${request.number})`],
+  )
+  git('push', '--quiet', 'origin', `${commit}:refs/heads/${request.baseRefName}`)
+  keep({
+    ...request,
+    ...{ state: 'MERGED', mergeCommit: { oid: commit }, mergedAt: new Date().toISOString() },
+  })
+}
+if (command === 'api' && args[1] === 'graphql') {
+  const query = args.find((arg) => arg.startsWith('query=')) ?? ''
+  const say = (data) => {
+    console.log(JSON.stringify({ data }))
+    process.exit(0)
+  }
+  if (query.includes('enqueuePullRequest')) {
+    keep({ ...request, isInMergeQueue: true })
+    say({ enqueuePullRequest: { mergeQueueEntry: { id: 'MQE_1' } } })
+  }
+  if (query.includes('pullRequest(number'))
+    say({
+      repository: {
+        pullRequest: {
+          id: `PR_${request.number}`,
+          state: request.state,
+          isDraft: request.isDraft,
+          headRefOid: merging.head ?? request.headRefOid,
+          baseRefName: merging.base ?? request.baseRefName,
+          mergeable: mergedTree(remoteHead(request.baseRefName)) ? 'MERGEABLE' : 'CONFLICTING',
+          mergeStateStatus: merging.status ?? 'CLEAN',
+          reviewDecision: feedback?.reviewDecision ?? null,
+          isInMergeQueue: request.isInMergeQueue ?? false,
+          isMergeQueueEnabled: Boolean(merging.queue),
+        },
+      },
+    })
+  const methods = merging.methods ?? ['squash', 'merge', 'rebase']
+  say({
+    repository: {
+      squashMergeAllowed: methods.includes('squash'),
+      mergeCommitAllowed: methods.includes('merge'),
+      rebaseMergeAllowed: methods.includes('rebase'),
+      viewerDefaultMergeMethod: 'MERGE',
+      mergeQueue: merging.queue ? { id: 'MQ_1' } : null,
+    },
+  })
+}
 if (command === 'api') {
+  if (/\/rules\/branches\//.test(args[1])) {
+    console.log(JSON.stringify([merging.rules ?? []]))
+    process.exit(0)
+  }
+  if (/\/branches\/[^/]+$/.test(args[1])) {
+    const required_status_checks = { contexts: merging.required ?? [] }
+    console.log(JSON.stringify({ protection: { required_status_checks } }))
+    process.exit(0)
+  }
+  if (/\/pulls\/\d+\/merge$/.test(args[1])) {
+    const sent = (name) => args.find((arg) => arg.startsWith(`${name}=`))?.slice(name.length + 1)
+    appendFileSync(`${file}.merges`, `${request.number} ${sent('merge_method')} ${sent('sha')}\n`)
+    if (merging.refuse || sent('sha') !== request.headRefOid) {
+      console.error(`gh: ${merging.refuse ?? 'Head branch was modified. Review and try again.'}`)
+      process.exit(1)
+    }
+    mergeRequest(sent('merge_method'))
+    // The merge happened, and its answer was lost on the way.
+    if (merging.lost) {
+      console.error('HTTP 502: Bad Gateway')
+      process.exit(1)
+    }
+    console.log(JSON.stringify({ merged: true }))
+    process.exit(0)
+  }
+  // What the pipeline of a commit says, by commit, or for every one that has no answer of its own.
+  const commit = /\/commits\/([0-9a-f]+)\/(check-runs|status)$/.exec(args[1])
+  const state = commit && (feedback?.commits?.[commit[1]] ?? feedback?.commits?.default)
+  if (state) {
+    const run = {
+      name: 'main tests',
+      status: state === 'pending' ? 'in_progress' : 'completed',
+      conclusion: state === 'pending' ? null : state,
+    }
+    const runs = state === 'none' || commit[2] === 'status' ? [] : [run]
+    console.log(JSON.stringify([{ statuses: [], check_runs: runs }]))
+    process.exit(0)
+  }
   if (args[1].includes('/pulls/') && args[1].endsWith('/reviews')) {
     console.log(JSON.stringify([feedback?.reviews ?? []]))
     process.exit(0)
@@ -210,6 +327,7 @@ if (command === 'pr') {
   } else if (subcommand === 'comment' && request) {
     if (flags('--body-file'))
       appendFileSync(`${file}.review-comments`, readFileSync(flags('--body-file'), 'utf8'))
+    else appendFileSync(`${file}.comments`, `${flags('--body')}\n`)
     process.exit(0)
   } else if (subcommand === 'create' || (request && ['edit', 'ready'].includes(subcommand))) {
     const head = flags('--head')
@@ -225,9 +343,7 @@ if (command === 'pr') {
             number,
             url: `https://github.com/example/fixture/pull/${number}`,
             head,
-            headRefOid: execFileSync('git', ['rev-parse', '--verify', head], {
-              encoding: 'utf8',
-            }).trim(),
+            headRefOid: createdHead(head),
             baseRefName: flags('--base'),
             baseRefOid: git('rev-parse', flags('--base')),
             headRefName: head,

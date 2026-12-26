@@ -20,6 +20,22 @@ export const POLICY_POINTS = ['spec', 'result', 'ready', 'integrate'] as const
 export const POLICY_ENDPOINTS = ['planned', 'built', 'draft', 'ready', 'integrated'] as const
 export const policyPoint = oneOf(...POLICY_POINTS)
 export const allowance = object({ run: number, day: number })
+/** What a policy can decide once a pull request is ready. Each one is granted by its name (#645). */
+export const LATER_POINTS = ['merge', 'release', 'expose', 'learn'] as const
+export const MERGE_METHODS = ['squash', 'merge', 'rebase'] as const
+export const mergeMethod = oneOf(...MERGE_METHODS)
+/**
+ * Merging into the default branch. It is apart from `until` and `points`, whose published values are
+ * closed: a program that knows only those reads a policy that ends at ready.
+ */
+export const mergeGrant = object({
+  /** How many changes in a day. */
+  limit: number,
+  /** What the person read before they gave it. */
+  conditions: strings,
+  /** Whether it may also merge the change that takes a failed one back. */
+  revert: optional(literal(true)),
+})
 export const policyGrant = object({
   id: string,
   root: string,
@@ -39,6 +55,7 @@ export const policyGrant = object({
   tokens: allowance,
   seconds: allowance,
   comment: boolean,
+  merge: optional(mergeGrant),
   queue: optional(string),
   /** The fingerprint of the command that may move cards. Without it, none moves (#547). */
   move: optional(string),
@@ -93,6 +110,46 @@ export const policyRecordFields = {
   at: string,
   replaced: optional(string),
 }
+const laterFields = {
+  id: string,
+  point: oneOf(...LATER_POINTS),
+  heard: literal('policy'),
+  evidence: string,
+  /** The scores that stood in for a review by the person. */
+  angles: optional(array(nullable(number))),
+}
+export const laterDecision = object(laterFields)
+export const laterRecordFields = { ...laterFields, at: string }
+export const laterRecord = object(laterRecordFields)
+export const pipelineState = oneOf('passed', 'failed', 'absent')
+/** A merge that the policy decided, from the moment before the host was asked. */
+export const policyMerge = object({
+  url: string,
+  number: number,
+  branch: string,
+  head: string,
+  /** The default branch before the merge. */
+  base: string,
+  method: mergeMethod,
+  at: string,
+  /** The host puts it in its queue and merges it later. */
+  queued: optional(literal(true)),
+  /** Why the host did not merge this head. */
+  refused: optional(string),
+  commit: optional(string),
+  mergedAt: optional(string),
+  /** How the pipeline of the default branch ended. Without it, it has not. */
+  pipeline: optional(pipelineState),
+  checks: optional(strings),
+  /** The commit before had passed, so this merge broke it. */
+  broke: optional(literal(true)),
+  checkedAt: optional(string),
+  /** The change that takes it back, or why there is none. */
+  revert: optional(object({ url: string, number: number, head: string, commit: optional(string) })),
+  notReverted: optional(string),
+  /** The default branch works again, or the person said that the factory goes on. */
+  over: optional(oneOf('pipeline', 'person')),
+})
 /** Names only. A value of a variable is never printed or recorded. */
 export const policyVariables = object({
   all: boolean,

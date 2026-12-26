@@ -30,6 +30,8 @@ export interface Pulls {
   due: RunState[]
   /** Runs that were left waiting for the person. */
   parked: RunState[]
+  /** The runs that the host answered for, so what is recorded of them is from now. */
+  read: Set<string>
   /** The host gave no answer, so nothing more was asked of it. */
   silent?: true
 }
@@ -39,13 +41,14 @@ export function lookAtPulls(
   grant: Policy,
   busy: ReadonlySet<string> = new Set(),
 ): Pulls {
-  const found: Pulls = { due: [], parked: [] }
+  const found: Pulls = { due: [], parked: [], read: new Set() }
   for (const seen of openRuns(store, root).filter(published).reverse()) {
     if (busy.has(seen.slug)) continue
     const before = standing(seen, readRun(store, seen.id))
     if (before.running || before.answer) continue
     try {
       readPrStatus(loadRun(io, seen.slug, usage), io)
+      found.read.add(seen.id)
       const context = loadRun(io, seen.slug, usage)
       const { run } = context
       // Nobody records the end of an attempt, and its goal has to know it to go on (#606).

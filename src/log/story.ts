@@ -425,6 +425,44 @@ const TELL: Tell = {
     details: [policy.evidence],
     matters: true,
   }),
+  'policy.merging': ({ branch, head, method, queued, policy }) => ({
+    text: `${queued ? 'Asked for its place in the queue of' : 'Asked for its merge into'} ${branch}: ${commitName(head)}, with ${method}, by policy`,
+    details: [policy.evidence],
+    matters: true,
+  }),
+  'policy.not-merged': ({ reason }) => ({ text: `Not merged: ${reason}`, matters: true }),
+  'policy.merged': ({ commit }) => ({
+    text: `Merged as ${commitName(commit)}, by policy`,
+    matters: true,
+  }),
+  'policy.merge-checked': ({ pipeline, checks, broke }) => ({
+    text:
+      pipeline === 'passed'
+        ? 'The pipeline passed after the merge'
+        : pipeline === 'absent'
+          ? 'No pipeline ran after the merge'
+          : `The pipeline failed after the merge${checks.length ? `: ${checks.join(', ')}` : ''}${broke ? '' : '. It had not passed before either'}`,
+    matters: true,
+  }),
+  'policy.reverting': ({ url }) => ({
+    text: `Opened a draft that takes the merge back: ${url}`,
+    matters: true,
+  }),
+  'policy.not-reverted': ({ reason }) => ({
+    text: `The merge could not be taken back: ${reason}`,
+    matters: true,
+  }),
+  'policy.reverted': ({ commit }) => ({
+    text: `The merge was taken back as ${commitName(commit)}`,
+    matters: true,
+  }),
+  'policy.merge-over': ({ by }) => ({
+    text:
+      by === 'person'
+        ? 'The person said that the factory goes on'
+        : 'The default branch passes its checks again',
+    matters: true,
+  }),
   'build.reopened': ({ update }) => ({
     text: update ? 'Build reopened to bring its base in' : 'Build reopened for a follow-up',
     matters: true,

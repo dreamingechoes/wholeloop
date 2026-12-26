@@ -10,6 +10,8 @@ import type { maintenanceRun } from '../contracts/maintenance.js'
 import type { Outside } from '../contracts/outcome.js'
 import type {
   agreedCriteria,
+  laterRecord,
+  policyMerge,
   policyRecord,
   reviewEvidence,
   trackerItem,
@@ -108,6 +110,10 @@ export interface RunState {
   /** The last move of its card on the board of the team (#547). */
   card?: Value<typeof cardMove>
   policyDecisions?: Value<typeof policyRecord>[]
+  /** What a policy decided once the pull request was ready (#645). */
+  laterDecisions?: Value<typeof laterRecord>[]
+  /** The merge that a policy decided, and what came of it (#646). */
+  policyMerge?: Value<typeof policyMerge>
   review?: Value<typeof reviewEvidence>
   prObservation?: Value<typeof prObservation>
   hostFeedback?: Value<typeof hostFeedback>
@@ -469,7 +475,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       event.type !== 'decision.case-settled'
     )
       state.lastSession = event.session ?? null
-    if ('policy' in event && event.policy)
+    if ('policy' in event && event.policy && event.type !== 'policy.merging')
       state.policyDecisions = [...(state.policyDecisions ?? []), { ...event.policy, at: event.at }]
     switch (event.type) {
       case 'factory.stopped':
@@ -635,6 +641,59 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
             message: 'Reached integrated.',
             next: 'Review the integration pull request.',
           }
+        break
+      case 'policy.merging': {
+        const { url, number, branch, head, base, method, at, queued, policy } = event
+        state.policyMerge = {
+          ...{ url, number, branch, head, base, method, at },
+          ...(queued ? { queued } : {}),
+        }
+        // A merge that was asked for again after an interruption is still one decision.
+        state.laterDecisions = [
+          ...(state.laterDecisions ?? []).filter(({ point }) => point !== 'merge'),
+          { ...policy, at },
+        ]
+        break
+      }
+      case 'policy.not-merged':
+        if (state.policyMerge) state.policyMerge.refused = event.reason
+        state.laterDecisions = state.laterDecisions?.filter(({ point }) => point !== 'merge')
+        break
+      case 'policy.merged':
+        if (!state.policyMerge) break
+        Object.assign(state.policyMerge, {
+          commit: event.commit,
+          base: event.base,
+          mergedAt: event.mergedAt,
+        })
+        delete state.factoryStop
+        if (state.headless)
+          state.headless.stop = {
+            reason: 'endpoint',
+            message: `Merged into ${state.policyMerge.branch} by the policy.`,
+            next: `wl release ${state.slug}`,
+          }
+        break
+      case 'policy.merge-checked':
+        if (!state.policyMerge) break
+        Object.assign(state.policyMerge, {
+          ...{ pipeline: event.pipeline, checkedAt: event.at },
+          ...(event.checks.length ? { checks: event.checks } : {}),
+          ...(event.broke ? { broke: true } : {}),
+        })
+        break
+      case 'policy.reverting':
+        if (state.policyMerge)
+          state.policyMerge.revert = { url: event.url, number: event.number, head: event.head }
+        break
+      case 'policy.not-reverted':
+        if (state.policyMerge) state.policyMerge.notReverted = event.reason
+        break
+      case 'policy.reverted':
+        if (state.policyMerge?.revert) state.policyMerge.revert.commit = event.commit
+        break
+      case 'policy.merge-over':
+        if (state.policyMerge) state.policyMerge.over = event.by
         break
       case 'pr.ready':
         state.ready = true

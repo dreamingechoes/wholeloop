@@ -20,6 +20,7 @@ import { routineUse, useLine } from '../maintenance/grant.js'
 import { routineNamed } from '../maintenance/routines.js'
 import { isWorkType } from '../plan/naming.js'
 import { buildGate, reviewRounds, specGate } from '../run/clients.js'
+import { isOwnTerminal } from '../run/guard.js'
 import { defaultBranch, validBranchName } from '../shared/git.js'
 import { signalUseLine, signalUseOf } from '../signals/grant.js'
 import { grantedSources } from '../signals/pass.js'
@@ -32,6 +33,15 @@ import { grantProblem } from './angle-review.js'
 import { decisionLine, personDecides } from './decision.js'
 import { isolationLines, lastTrial, trialLines, tryLimits } from './isolation.js'
 import {
+  keptLine,
+  keptPoints,
+  laterLine,
+  mergeConditions,
+  mergeMethodFor,
+  mergeRulesOf,
+  mergesToday,
+} from './later.js'
+import {
   ask,
   costDefaults,
   DAY,
@@ -43,10 +53,11 @@ import {
   usageFor,
 } from './policy.js'
 import { specGrantProblem } from './proposal.js'
+import { noteShown, requirePerson } from './shown.js'
 import { turnEnv, underGrant, variableLines, variablesOf } from './variables.js'
 
 const GRANT =
-  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--signals <source>=<n>,...] [--goals <goal>=<n>,...] [--isolated] [--json]'
+  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated|merged] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--signals <source>=<n>,...] [--goals <goal>=<n>,...] [--merges <n>] [--revert] [--isolated] [--preview] [--json]'
 const REVIEW = 'wl policy review <slug> [--finding "<open finding>"] [--json]'
 const OVERRIDE = 'wl policy override <slug> <point> --note "<why>" [--json]'
 export const PRESETS = {
@@ -132,6 +143,26 @@ const routines = (raw: string | undefined, root: string, store: string): Policy[
     command: routineNamed({ root, store }, name).fingerprint,
   }))
 
+/** How far a policy goes here, with the points that come after a ready pull request. */
+function reachOf(policy: Policy, root: string, store: string, env: NodeJS.ProcessEnv) {
+  const reach = policyReach(policy, root, env)
+  if (!policy.merge) return reach
+  const kept = keptPoints(root, store).includes('merge')
+  return {
+    points: [
+      ...reach.points,
+      {
+        point: 'merge',
+        delegated: !kept,
+        detail: kept
+          ? keptLine('merge')
+          : 'Requires the checks of the exact commit, a review by angles at its minimum, and what the repository asks for.',
+      },
+    ],
+    endpoint: kept ? reach.endpoint.replace(/^merged/, 'ready') : reach.endpoint,
+  }
+}
+
 function show(
   io: Io,
   root: string,
@@ -142,7 +173,7 @@ function show(
   const summary = policySummary(store, root)
   const { active, policy, warning } = summary
   const usage = policy ? usageFor(policy, store, io.env).day : { runs: 0, tokens: 0, seconds: 0 }
-  const reach = policy ? policyReach(policy, root, io.env) : undefined
+  const reach = policy ? reachOf(policy, root, store, io.env) : undefined
   const rounds = reviewRounds(root, store)
   const signals = (policy?.signals ?? []).map((entry) =>
     signalUseOf({ root, store }, entry, io.clock?.now() ?? Date.now()),
@@ -174,7 +205,7 @@ function show(
     io.out(
       [
         `Policy ${policy.id}: ${active ? 'active' : policy.revoked ? 'revoked' : 'expired'}, expires ${policy.expiresAt}.`,
-        `Endpoint: ${policy.until}${policy.integration ? ` on ${policy.integration}` : ''}. Points: ${policy.points.join(', ') || 'none'}.`,
+        `Endpoint: ${policy.merge ? 'merged' : policy.until}${policy.integration ? ` on ${policy.integration}` : ''}. Points: ${[...policy.points, ...(policy.merge ? ['merge'] : [])].join(', ') || 'none'}.`,
         ...(reach
           ? [
               ...reach.points.map(
@@ -193,6 +224,7 @@ function show(
           : []),
         `Today: ${usage.runs}/${policy.runs} runs, ${usage.tokens ?? 'unknown'}/${policy.tokens.day} output tokens and ${usage.seconds}/${policy.seconds.day}s.`,
         ...reviewLines(policy, root, store, io.env),
+        ...mergeLines(policy, root, store, io.clock?.now() ?? Date.now()),
         ...(policy.questions
           ? [
               'Questions of a plan: the model takes the safest answer and says so in the pull request.',
@@ -340,7 +372,7 @@ function criteriaLines(
 }
 
 function reviewLines(
-  { review, points, until, integration }: Policy,
+  { review, points, until, integration, merge }: Policy,
   root: string,
   store: string,
   env: NodeJS.ProcessEnv,
@@ -349,8 +381,9 @@ function reviewLines(
   const counted = points.filter((point) => REVIEWED.includes(point))
   const least = Math.min(...review.angles.map(({ minimum }) => minimum))
   const problem = grantProblem(review, () => buildGate(root, store, env))
-  const end =
-    until === 'integrated'
+  const end = merge
+    ? 'it is merged'
+    : until === 'integrated'
       ? `it is on ${integration}. Merging that branch is yours`
       : until === 'ready'
         ? 'it is ready. Merging it is yours'
@@ -360,6 +393,76 @@ function reviewLines(
     `Nobody reads a change before ${end}.`,
     ...(problem ? [problem] : []),
   ]
+}
+
+function mergeLines({ merge }: Policy, root: string, store: string, now: number): string[] {
+  if (!merge) return []
+  const kept = keptPoints(root, store).includes('merge')
+  return [
+    ...merge.conditions,
+    `Merged by the policy today: ${mergesToday(store, root, now)} of ${merge.limit}.`,
+    ...(kept ? [`${keptLine('merge')} So it ends at ready.`] : []),
+  ]
+}
+
+const MERGED =
+  'wl policy grant --until merged --points spec,result,ready,merge --review angles --merges 3'
+
+/** The merge of a grant, or nothing. It is asked for twice, because nobody undoes it by accident. */
+function mergeFrom(
+  given: {
+    ends: boolean
+    points: readonly string[]
+    merges: string | undefined
+    revert: boolean
+    runs: number
+  },
+  review: Policy['review'],
+  root: string,
+  store: string,
+  io: Io,
+): Policy['merge'] {
+  const named = given.points.includes('merge')
+  if (!given.ends && !named) {
+    if (given.merges === undefined && !given.revert) return undefined
+    throw usageError('--merges and --revert belong to --until merged.', MERGED)
+  }
+  if (!given.ends || !named || !given.points.includes('ready') || !review)
+    throw usageError(
+      'Merging needs --until merged, the points ready and merge by their names, and --review angles.',
+      MERGED,
+    )
+  if (keptPoints(root, store).includes('merge')) return ask(keptLine('merge'))
+  const branch = defaultBranch(root)
+  const rules = mergeRulesOf(root, io.env, branch)
+  const merge = {
+    limit: number(given.merges ?? String(given.runs), 'merges'),
+    ...(given.revert ? { revert: true as const } : {}),
+  }
+  return {
+    ...merge,
+    conditions: mergeConditions(branch, merge, review, rules, mergeMethodFor(root, store, rules)),
+  }
+}
+
+/** The person reads what a merge needs before they give it, wherever they give it from. */
+async function confirmMerge(
+  { conditions }: NonNullable<Policy['merge']>,
+  given: { summary: string; json: boolean | undefined },
+  root: string,
+  io: Io,
+): Promise<void> {
+  requirePerson(root, io, given.summary, 'ask the person to run it in their own terminal.')
+  // A caller that reads the answer still has a person in front, who sees this before it is given.
+  ;(given.json ? io.err : io.out)(conditions.join('\n'))
+  if (given.json || !io.line || !isOwnTerminal(io.env)) return
+  const answer = await io.line('Grant it? [y/N] ')
+  if (!/^y(?:es)?$/i.test(answer?.trim() ?? ''))
+    throw new CliError(
+      'The policy was not granted.',
+      EXIT.refused,
+      'run it again when you want it.',
+    )
 }
 
 /** Before the policy is written, so that nothing starts with one whose limits do not hold. */
@@ -403,7 +506,10 @@ async function grant(args: string[], io: Io, root: string, store: string) {
       maintain: text,
       signals: text,
       goals: text,
+      merges: text,
+      revert: bool,
       isolated: bool,
+      preview: bool,
       json: bool,
     },
     GRANT,
@@ -412,13 +518,25 @@ async function grant(args: string[], io: Io, root: string, store: string) {
   if (presetName !== 'week' && presetName !== 'overnight')
     throw usageError('Choose overnight or week.', GRANT)
   const preset = PRESETS[presetName]
-  const until = POLICY_ENDPOINTS.find((item) => item === (values.until ?? 'draft'))
-  if (!until) throw usageError(`Choose an endpoint from ${POLICY_ENDPOINTS.join(', ')}.`, GRANT)
-  const points = list(values.points).map(
-    (value) =>
-      POLICY_POINTS.find((point) => point === value) ??
-      ask(`${value} stays with the person. The policy points are ${POLICY_POINTS.join(', ')}.`),
+  const ends = values.until === 'merged'
+  const until = POLICY_ENDPOINTS.find(
+    (item) => item === (ends ? 'ready' : (values.until ?? 'draft')),
   )
+  if (!until)
+    throw usageError(
+      `Choose an endpoint from ${[...POLICY_ENDPOINTS, 'merged'].join(', ')}.`,
+      GRANT,
+    )
+  const named = list(values.points)
+  const points = named
+    .filter((value) => value !== 'merge')
+    .map(
+      (value) =>
+        POLICY_POINTS.find((point) => point === value) ??
+        ask(
+          `${value} stays with the person. The policy points are ${[...POLICY_POINTS, 'merge'].join(', ')}.`,
+        ),
+    )
   const kinds = list(values.kinds, ['fix']).map((kind) => {
     if (!isWorkType(kind)) throw usageError(`Unknown work kind ${kind}.`, GRANT)
     return kind
@@ -458,6 +576,20 @@ async function grant(args: string[], io: Io, root: string, store: string) {
     : baselines?.seconds
       ? { run: baselines.seconds, day: baselines.seconds * runs }
       : preset.seconds
+  const merge = mergeFrom(
+    {
+      ...{ ends, points: named, runs, merges: values.merges },
+      revert: values.revert === true,
+    },
+    review,
+    root,
+    store,
+    io,
+  )
+  const summary = JSON.stringify([
+    args.filter((arg) => arg !== '--preview' && arg !== '--json'),
+    merge ?? null,
+  ])
   const now = new Date()
   const expiry = number(values.expires ?? '7', 'expires', 30)
   const { fingerprint: queue } = taskBindings(root, store)
@@ -497,14 +629,44 @@ async function grant(args: string[], io: Io, root: string, store: string) {
     ...(maintain?.length ? { maintain } : {}),
     ...(signals.length ? { signals } : {}),
     ...(goals.length ? { goals } : {}),
+    ...(merge ? { merge } : {}),
     ...(review ? { review } : {}),
     ...(questions ? { questions } : {}),
     ...(criteria ? { criteria } : {}),
     ...(values.isolated ? { isolated: true } : {}),
   }
+  if (values.preview) {
+    noteShown(root, io, summary)
+    return preview(policy, io, root, store, values.json)
+  }
+  if (merge) await confirmMerge(merge, { summary, json: values.json }, root, io)
   if (values.isolated) await tryBefore(policy, io, root, store)
   writeRepositoryState(store, 'policy', root, policy)
   return show(io, root, store, values.json, enoughFor(readSamples(store).items, root, policy))
+}
+
+/** What a grant would let wl do. It writes no policy, so the person can read it first. */
+function preview(policy: Policy, io: Io, root: string, store: string, json?: boolean) {
+  const reach = reachOf(policy, root, store, io.env)
+  if (json)
+    printJson(io, 'wholeloop/policy@1', {
+      ...{ policy, active: false, preview: true as const, reach },
+      usage: usageFor(policy, store, io.env).day,
+    })
+  else
+    io.out(
+      [
+        'Nothing is granted yet. This is what the policy would let wl do:',
+        `It ends at ${reach.endpoint}, in ${policy.expiresAt.slice(0, 10)}. Points: ${[...policy.points, ...(policy.merge ? ['merge'] : [])].join(', ') || 'none'}.`,
+        `Kinds: ${policy.kinds.join(', ')}. Paths: ${policy.paths.join(', ')}. Forbidden: ${policy.forbid.join(', ') || 'none declared'}.`,
+        `For each change: ${policy.attempts} attempts, ${policy.maxDiff} changed lines, ${policy.tokens.run} output tokens and ${policy.seconds.run}s.`,
+        `For each day: ${policy.runs} runs, ${policy.tokens.day} output tokens and ${policy.seconds.day}s.`,
+        ...reviewLines(policy, root, store, io.env),
+        ...(policy.merge?.conditions ?? []),
+        'To give it, run the same command without --preview.',
+      ].join('\n'),
+    )
+  return EXIT.ok
 }
 
 export const policyCommand: Command = {
@@ -534,14 +696,26 @@ export const policyCommand: Command = {
       if (!Number.isFinite(since))
         throw usageError('Use an ISO date for --since.', 'wl policy report [--since <date>]')
       const summary = policySummary(store, root)
-      const decisions = listRuns(store, { repo: root })
+      const runs = listRuns(store, { repo: root })
+      const decisions = runs
         .flatMap(({ slug, policyDecisions }) =>
           (policyDecisions ?? [])
             .filter(({ at }) => Date.parse(at) >= since)
             .map((item) => ({ slug, ...item })),
         )
         .sort((a, b) => a.at.localeCompare(b.at))
-      if (values.json) printJson(io, 'wholeloop/policy-report@1', { ...summary, decisions })
+      const later = runs
+        .flatMap(({ slug, laterDecisions }) =>
+          (laterDecisions ?? [])
+            .filter(({ at }) => Date.parse(at) >= since)
+            .map((item) => ({ slug, ...item })),
+        )
+        .sort((a, b) => a.at.localeCompare(b.at))
+      if (values.json)
+        printJson(io, 'wholeloop/policy-report@1', {
+          ...{ ...summary, decisions },
+          ...(later.length ? { later } : {}),
+        })
       else
         io.out(
           [
@@ -549,7 +723,8 @@ export const policyCommand: Command = {
               (record) =>
                 `${record.slug}: ${decisionLine(record)}${record.replaced ? ` Replaced by the person: ${record.replaced}` : ''}`,
             ),
-            ...(!decisions.length ? ['No decisions recorded by a policy.'] : []),
+            ...later.map((record) => `${record.slug}: ${laterLine(record)}`),
+            ...(!decisions.length && !later.length ? ['No decisions recorded by a policy.'] : []),
             ...(summary.warning ? [summary.warning] : []),
           ].join('\n'),
         )

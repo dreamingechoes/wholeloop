@@ -13,9 +13,10 @@ import { detectSession } from '../cli/session.js'
 import { skillInvoker } from '../cli/skill.js'
 import type { SetupReport } from '../contracts/setup.js'
 import { installedLines } from '../install/client.js'
+import { noteShown } from '../policy/shown.js'
 import { isOwnTerminal } from '../run/guard.js'
 import { checkAdvice } from './advice.js'
-import { grantAlone, noteShown, requirePerson } from './alone.js'
+import { grantAlone, requirePerson } from './alone.js'
 import {
   appliedReport,
   applySetup,

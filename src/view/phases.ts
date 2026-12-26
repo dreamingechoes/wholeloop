@@ -101,7 +101,10 @@ function build({ run, runs }: PhaseInput): Phase {
       ].join(', '),
     )
   }
-  if (run.phase === 'in review') return current('In review')
+  if (run.phase === 'in review')
+    return run.policyMerge?.commit
+      ? done('Merged by the policy, and no person read it')
+      : current('In review')
   if (run.phase === 'committed') return current('Committed')
   if (run.phase === 'blocked')
     return phase('stopped', `Stopped after ${amount(attempts, 'attempt')}`)

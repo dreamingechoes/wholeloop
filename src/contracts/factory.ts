@@ -9,7 +9,7 @@ import {
   refusedReads,
 } from './headless.js'
 import { maintenanceRun } from './maintenance.js'
-import { agreedCriteria, policyRecord, trackerItem } from './policy.js'
+import { agreedCriteria, laterRecord, policyRecord, trackerItem } from './policy.js'
 import { reviewSummary } from './review.js'
 import {
   array,
@@ -188,6 +188,7 @@ export const factoryReport = object({
       pullStatus: optional(string),
       followUps: optional(number),
       decisions: array(policyRecord),
+      later: optional(array(laterRecord)),
       stop: optional(headlessStop),
       interrupted: optional(headlessInterruption),
       cost: factoryCost,

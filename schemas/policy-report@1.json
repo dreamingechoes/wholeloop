@@ -104,6 +104,25 @@
             "comment": {
               "type": "boolean"
             },
+            "merge": {
+              "type": "object",
+              "properties": {
+                "limit": {
+                  "type": "number"
+                },
+                "conditions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "revert": {
+                  "const": true
+                }
+              },
+              "required": ["limit", "conditions"],
+              "additionalProperties": false
+            },
             "queue": {
               "type": "string"
             },
@@ -311,6 +330,47 @@
             "type": "string"
           },
           "replaced": {
+            "type": "string"
+          }
+        },
+        "required": ["slug", "id", "point", "heard", "evidence", "at"],
+        "additionalProperties": false
+      }
+    },
+    "later": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "point": {
+            "enum": ["merge", "release", "expose", "learn"]
+          },
+          "heard": {
+            "const": "policy"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "angles": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "at": {
             "type": "string"
           }
         },

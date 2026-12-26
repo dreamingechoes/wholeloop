@@ -93,15 +93,20 @@ export function activePolicy(store: string, root: string, now = Date.now()): Pol
 export const policyForRun = (
   policy: Policy,
   run: Pick<RunState, 'maintenance' | 'signal'>,
-): Policy =>
-  (run.maintenance || run.signal) && (policy.until === 'ready' || policy.until === 'integrated')
-    ? {
-        ...policy,
-        until: 'draft',
-        integration: null,
-        points: policy.points.filter((point) => point !== 'ready' && point !== 'integrate'),
-      }
-    : policy
+): Policy => {
+  if (
+    !(run.maintenance || run.signal) ||
+    (policy.until !== 'ready' && policy.until !== 'integrated')
+  )
+    return policy
+  const { merge: _merge, ...rest } = policy
+  return {
+    ...rest,
+    until: 'draft',
+    integration: null,
+    points: policy.points.filter((point) => point !== 'ready' && point !== 'integrate'),
+  }
+}
 
 export function projectCosts(
   root: string,
@@ -400,6 +405,6 @@ export function policyReach(policy: Policy, root: string, env: NodeJS.ProcessEnv
     dependencies.push('your integration decision')
   return {
     points,
-    endpoint: `${policy.until}${dependencies.length ? ` after ${[...new Set(dependencies)].join(' and ')}` : ''}`,
+    endpoint: `${policy.merge ? 'merged' : policy.until}${dependencies.length ? ` after ${[...new Set(dependencies)].join(' and ')}` : ''}`,
   }
 }

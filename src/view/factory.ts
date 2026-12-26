@@ -82,8 +82,8 @@ export function factoryOf(
             policy: {
               active,
               expiresAt: policy.expiresAt,
-              until: policy.until,
-              points: policy.points,
+              until: policy.merge ? 'merged' : policy.until,
+              points: [...policy.points, ...(policy.merge ? ['merge'] : [])],
               kinds: policy.kinds,
               ...(policy.goals
                 ? {

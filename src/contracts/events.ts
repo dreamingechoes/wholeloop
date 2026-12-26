@@ -34,6 +34,9 @@ import {
 import { branchCheck, outsideChange } from './outcome.js'
 import {
   agreedCriteria,
+  laterDecision,
+  mergeMethod,
+  pipelineState,
   policyDecision,
   policyPoint,
   reviewEvidence,
@@ -450,6 +453,25 @@ export const eventSchema = union(
   event('policy.reviewed', { review: reviewEvidence }),
   event('policy.overridden', { point: policyPoint, note: string }),
   event('policy.integrated', { branch: string, commit: string, policy: policyDecision }),
+  // Written before the host is asked, so an interruption after the merge is not merged twice (#646).
+  event('policy.merging', {
+    ...{ url: string, number: number, branch: string, head: string, base: string },
+    method: mergeMethod,
+    queued: optional(literal(true)),
+    policy: laterDecision,
+  }),
+  event('policy.not-merged', { head: string, reason: string }),
+  event('policy.merged', { commit: string, base: string, mergedAt: string }),
+  event('policy.merge-checked', {
+    commit: string,
+    pipeline: pipelineState,
+    checks: strings,
+    broke: optional(literal(true)),
+  }),
+  event('policy.reverting', { url: string, number: number, head: string }),
+  event('policy.not-reverted', { reason: string }),
+  event('policy.reverted', { commit: string }),
+  event('policy.merge-over', { by: oneOf('pipeline', 'person') }),
   // Follow-ups count their attempts afresh (#83).
   event('build.reopened', { limit: optional(number), update: optional(literal(true)) }),
   // The merge stays uncommitted until the build checks its result (#247).

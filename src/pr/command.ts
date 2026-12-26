@@ -467,10 +467,12 @@ async function openPullRequest(args: string[], io: Io): Promise<number> {
       // --ready also applies to the build's own draft once it exists, so marking it ready never
       // needs gh directly (#54). On a pull request that is already ready it changes nothing.
       const marked = values.ready === true && open.isDraft === true
-      if (marked) {
+      // A follow-up of a ready pull request is a new decision, although the host has nothing to change.
+      const again = policy !== undefined && open.isDraft === false && !run.ready
+      if (marked || again) {
         try {
           assertGrant()
-          host.ready(open.number)
+          if (marked) host.ready(open.number)
         } catch (error) {
           const detail = String((error as { stderr?: unknown }).stderr ?? '').trim()
           throw new CliError(

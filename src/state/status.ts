@@ -37,6 +37,7 @@ import {
   waitingFor,
 } from '../plan/initiative.js'
 import { agreedLines } from '../plan/proposal.js'
+import { mergeWords } from '../policy/merge-words.js'
 import { policySummary } from '../policy/policy.js'
 import { pullWords } from '../pr/status.js'
 import { scoresText } from '../review/gate.js'
@@ -331,6 +332,8 @@ function describeChange(
         ? `follow-up ${run.commit?.slice(0, 7)} ready for ${run.pr.url}: wl pr ${run.slug}${approvalsNote(run)}`
         : `commit ${run.commit?.slice(0, 7)}, ${run.outside ? 'not built with wl, ' : ''}ready for a ${request}: wl pr ${run.slug}${approvalsNote(run)}`
     case 'in review':
+      if (run.policyMerge?.commit)
+        return `${run.pr?.url}, ${mergeWords(run.policyMerge)}: wl release ${run.slug} records it`
       return `${run.pr?.url ?? `${request} open`}${pullNote(run)}${approvalsNote(run)}${unrehearsedNote(run)}${run.outside ? ', not built with wl' : ''}`
     case 'released':
       return `${run.merge ? `merged as ${run.merge.commit.slice(0, 7)} on ${run.merge.at.slice(0, 10)}` : `since ${run.outside?.since}, declared by the person`}${run.outside ? ', not built with wl' : ''}`
@@ -365,11 +368,15 @@ const pullNote = (run: StatusRun) => {
 /** The points a policy decided, which wl log tells with their evidence. */
 function policyNote(run: StatusRun): string[] {
   const decisions = run.policyDecisions ?? []
-  if (!decisions.length) return []
-  return decisions.map(
-    ({ id, point, angles, replaced }) =>
-      `${point} decided by policy${angles ? ` ${id}, ${scoresText(angles)}` : ''}${replaced ? ' and replaced by the person' : ''}`,
-  )
+  return [
+    ...decisions.map(
+      ({ id, point, angles, replaced }) =>
+        `${point} decided by policy${angles ? ` ${id}, ${scoresText(angles)}` : ''}${replaced ? ' and replaced by the person' : ''}`,
+    ),
+    ...(run.laterDecisions ?? []).map(
+      ({ id, point }) => `${point} decided by policy ${id}, and no person read it`,
+    ),
+  ]
 }
 
 /** What a headless run went on after, until its work is merged. */

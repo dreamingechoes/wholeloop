@@ -116,7 +116,7 @@ export function chooseItems({
   const runs = listRuns(store, { repo: root })
   const attached = runs.filter(onTracker)
   const merged = (run: RunState) => {
-    if (run.merge) return true
+    if (run.merge || run.policyMerge?.commit) return true
     // On the host its request is merged too, and only into the branch that collects the work.
     if (run.integrated)
       return grant?.until === 'integrated' && run.integrated.branch === grant.integration
@@ -259,7 +259,7 @@ function awaited(
 ): AwaitedMerge[] {
   const pulls = new Map<string, string>()
   for (const { key, run } of [...blockers.values()].flat())
-    if (run?.pr && !run.integrated) pulls.set(key, run.pr.url)
+    if (run?.pr && !run.integrated && !run.policyMerge?.commit) pulls.set(key, run.pr.url)
   const waiting = new Set(left.map(({ id }) => id))
   return [...pulls]
     .map(([key, url]) => ({ url, frees: freedBy(key, waits).filter((id) => waiting.has(id)) }))

@@ -9,6 +9,7 @@ import { program } from '../shared/program.js'
 import { shellWord } from '../shared/shell.js'
 import { webUrl } from '../shared/web-url.js'
 import { hostSilent, NO_SIGN_IN, silentHost } from './answer.js'
+import { githubMerge } from './github-merge.js'
 import { githubPlan } from './github-plan.js'
 import { hostText } from './text.js'
 import {
@@ -515,6 +516,12 @@ export function githubIssueNumber(
 
 export function github(root: string, env: NodeJS.ProcessEnv): CodeHost {
   const call = (args: string[], timeout?: number) => gh(root, env, args, timeout)
+  const repositoryLink = () => {
+    const { url } = JSON.parse(
+      gh(root, { ...env, GH_REPO: undefined }, ['repo', 'view', '--json', 'url'], 30_000),
+    )
+    return typeof url === 'string' ? url : null
+  }
   return {
     id: 'github',
     cli: 'gh',
@@ -529,12 +536,7 @@ export function github(root: string, env: NodeJS.ProcessEnv): CodeHost {
         return false
       }
     },
-    repositoryLink() {
-      const { url } = JSON.parse(
-        gh(root, { ...env, GH_REPO: undefined }, ['repo', 'view', '--json', 'url'], 30_000),
-      )
-      return typeof url === 'string' ? url : null
-    },
+    repositoryLink,
     issueNumber(item) {
       const remote = remoteUrl(root) ?? ''
       const identity = repositoryIdentity(remote)
@@ -658,6 +660,7 @@ export function github(root: string, env: NodeJS.ProcessEnv): CodeHost {
         'headRefOid',
       ])
     },
+    ...githubMerge(call, repositoryLink),
     closeDraftCommand(url) {
       return `gh pr close ${shellWord(url)}`
     },

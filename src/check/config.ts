@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
 import type { Kind } from '../angles/files.js'
 import { didYouMean } from '../cli/suggest.js'
+import { LATER_POINTS, MERGE_METHODS } from '../contracts/policy.js'
 import { outputTokens } from '../cost/budget.js'
 import { MAX_RESEARCH_ANGLES } from '../discover/angles.js'
 import { NOTICE_KINDS, quietHours } from '../factory/notice-rules.js'
@@ -409,6 +410,9 @@ export const RUN_SETTINGS: readonly string[] = [
   'factory-restarts',
   'factory-pause-after',
   'factory-fallback',
+  'merge-method',
+  'merge-wait',
+  'policy-person',
   'notify-about',
   'notify-before',
   'notify-quiet',
@@ -804,6 +808,29 @@ export const SETTINGS = {
           }
     },
   },
+  'merge-method': {
+    default: 'detect',
+    help: `how a policy merges a pull request: detect, which asks the code host, or ${MERGE_METHODS.join(', ')}`,
+    parse: (value: string): Parsed =>
+      value === 'detect' || MERGE_METHODS.some((known) => known === value)
+        ? { value }
+        : { problem: `merge-method must be detect or one of ${MERGE_METHODS.join(', ')}.` },
+  },
+  'merge-wait': {
+    default: 60,
+    help: 'the minutes that the pipeline of the default branch can take after a merge of the policy, before you are told',
+    parse: wholeNumber('merge-wait', 1),
+  },
+  'policy-person': {
+    default: 'none',
+    help: `none, or the decisions that stay with a person whatever a policy says, separated by commas, from ${LATER_POINTS.join(', ')}`,
+    parse: (value: string): Parsed => {
+      const given = value.split(',').map((point) => point.trim())
+      return value === 'none' || given.every((point) => LATER_POINTS.some((one) => one === point))
+        ? { value: [...new Set(given)].join(',') }
+        : { problem: `policy-person needs names from ${LATER_POINTS.join(', ')}, or none.` }
+    },
+  },
   'notify-about': {
     default: 'parked,policy,paused,goal',
     help: `what notify.person hears, separated by commas, from ${NOTICE_KINDS.join(', ')}, or none`,
@@ -998,6 +1025,9 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'factory-restarts',
       'factory-pause-after',
       'factory-fallback',
+      'merge-method',
+      'merge-wait',
+      'policy-person',
       'notify-about',
       'notify-before',
       'notify-quiet',

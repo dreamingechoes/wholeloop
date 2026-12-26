@@ -232,6 +232,16 @@ export function fetchBranch(
   }
 }
 
+/** Whether a commit has another one in its history. */
+export function contains(root: string, base: string, tip: string): boolean {
+  try {
+    git(root, ['merge-base', '--is-ancestor', base, tip])
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** How many commits origin's copy of the branch has that the local one lacks, or null if unknown. */
 export function commitsBehind(root: string, branch: string): number | null {
   const local = `refs/heads/${branch}`

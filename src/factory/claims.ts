@@ -54,7 +54,7 @@ export function claimOf(
   let taken: RunState | undefined
   let merged: RunState | undefined
   for (const run of history) {
-    if (run.merge || run.integrated) {
+    if (run.merge || run.integrated || run.policyMerge?.commit) {
       merged = run
       continue
     }

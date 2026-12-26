@@ -124,6 +124,7 @@ import {
 import { settingsCommitMessage } from './settings-commit.js'
 import { prepareBuildSetup } from './setup.js'
 import { sharedSettings } from './shared-settings.js'
+import { startPoint } from './start-point.js'
 import { commitTree, treeWithoutSettings, workingTree } from './tree.js'
 import { mergeBase, merging, refuseUnresolved } from './update.js'
 import { buildingIn, openWorktree, type Prepared, prepareWorktreeLinks } from './worktree.js'
@@ -233,7 +234,11 @@ async function start(args: string[], io: Io): Promise<number> {
   const recovered = run.preparing ? clearPreparation(context, run.preparing, false) : false
   const branch = run.branch ?? newBranch(root, run, preferences.branch)
   if (!run.branch) refuseTakenBranch(context, branch)
-  const base = run.integrationBase ?? defaultBranch(root)
+  const named = run.integrationBase ?? defaultBranch(root)
+  const base =
+    !run.branch && (io.unattended || io.env[HEADLESS]) && worktreesOn(settings)
+      ? startPoint(root, store, named)
+      : named
   const guide = io.unattended
     ? null
     : pickGuide({ root, store, env: io.env }, 'build', {
@@ -452,7 +457,7 @@ async function startInWorktree(
   prepared: Prepared | null
 }> {
   const { root, store, run } = context
-  if (!run.branch) refuseStaleBase(root, base, run.slug, io)
+  if (!run.branch && branchExists(root, base)) refuseStaleBase(root, base, run.slug, io)
   const fresh = !branchExists(root, branch)
   const existed = existsSync(checkoutPath(root, checkoutOf(root, run)))
   if (fresh && existed)

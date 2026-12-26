@@ -8,6 +8,8 @@ type Setting =
   | 'queue-goals'
   | 'factory-pause-after'
   | 'factory-fallback'
+  | 'merge-method'
+  | 'merge-wait'
   | 'notify-about'
   | 'notify-before'
   | 'notify-quiet'

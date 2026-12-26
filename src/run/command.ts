@@ -1289,6 +1289,9 @@ async function control(
         // A correction that broke a check is not finished. Its attempts say when to stop trying.
         const tried = after.run.history.length > context.run.history.length
         if (observed === 'build' && tried && after.run.gate?.used) continue
+        // The base brought other files in, so the review still holds and only the commit is left.
+        if (observed === 'build' && tried && after.run.merging && after.run.lastCheck?.passed)
+          continue
         if (typeof observed !== 'string') return finish(observed)
         // It ended with a question or without a word, and nobody will answer. One more turn says so.
         if (

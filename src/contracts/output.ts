@@ -56,7 +56,10 @@ import { metricBinding, metricReport, toolMetricReport } from './metrics.js'
 import { outside, outsideChange } from './outcome.js'
 import {
   agreedCriteria,
+  laterRecord,
+  laterRecordFields,
   policyDecision,
+  policyMerge,
   policyRecord,
   policyRecordFields,
   policySummary,
@@ -1144,6 +1147,8 @@ export const outputSchemas = {
   'wholeloop/answer@1': answerReport,
   'wholeloop/policy@1': object({
     ...policySummaryFields,
+    /** Nothing was granted: this is what the same command would grant. */
+    preview: optional(literal(true)),
     usage: policyUsage,
     reach: optional(
       object({
@@ -1172,6 +1177,8 @@ export const outputSchemas = {
   'wholeloop/policy-report@1': object({
     ...policySummaryFields,
     decisions: array(object({ slug: string, ...policyRecordFields })),
+    /** What it decided once a pull request was ready. */
+    later: optional(array(object({ slug: string, ...laterRecordFields }))),
   }),
   'wholeloop/review@1': object({
     review: reviewSession,
@@ -1247,6 +1254,8 @@ export const outputSchemas = {
         requeuedFrom: optional(runLink),
         sliceSlug: optional(string),
         policyDecisions: optional(array(policyRecord)),
+        laterDecisions: optional(array(laterRecord)),
+        policyMerge: optional(policyMerge),
         review: optional(reviewEvidence),
         prObservation: optional(prObservation),
         hostFeedback: optional(hostFeedback),

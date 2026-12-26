@@ -302,6 +302,7 @@ const UNTIL: Record<string, string> = {
   draft: 'a draft pull request',
   ready: 'a pull request that is ready to read',
   integrated: 'its integration branch',
+  merged: 'the merge into its main branch',
 }
 
 const TURNS = {
