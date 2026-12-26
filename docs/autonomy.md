@@ -703,10 +703,13 @@ It is a rule, and no model has a part in it. The same numbers always give the sa
 
 | What the last reading says | What is decided |
 | --- | --- |
-| Every measure reached its target, and every guardrail held | Keep |
-| A measure or a check did not reach it, and every guardrail held | Iterate |
+| Every measure reached its target, every line of `## Success` passed, and every guardrail held | Keep |
+| A measure did not reach it or a line of `## Success` failed, and every guardrail held | Iterate |
 | A guardrail is crossed | Remove |
 | A number has no data or no baseline, a person gave it, a check needs a person, or there are new errors | Yours. It tells you once, and looks again each day |
+
+Every line of `## Success` counts by its state, whatever its words say. A line with several checks has the state of its worst
+one, so a good number does not hide a command that failed. The reason of the decision names the lines.
 
 An earlier date of the plan is only a reading. An initiative and its slices are always yours to decide. With a rollout, the dates count from the step that reached everybody. Add
 `expose` and `--expose <flag>=100` to the grant, and the policy takes it there too.

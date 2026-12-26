@@ -9,7 +9,10 @@ import { run as git, repeatFixture, tempDir } from '../helpers/temp.js'
 
 const DAY = 24 * 60 * 60_000
 const PR = 'https://github.com/example/fixture/pull/7'
-const measured = (days: string) => `${SPEC}
+const measured = (
+  days: string,
+  success: string,
+) => `${SPEC}${success && `\n## Success\n${success}\n`}
 ## Measurement plan
 | Metric | Kind | Baseline | Target | Source | Window | Closing rule |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -29,13 +32,13 @@ const done = async (result: Promise<{ code: number; out: string; err: string }>)
   return out
 }
 
-export function measuredChange(days = 'D+1') {
+export function measuredChange(days = 'D+1', success = '') {
   const prepared = repeatFixture(
     async () => {
       const temp = tempDir()
       const command = (source: string) => ({ channel: 'command', source })
       const f = await committedBuild({
-        spec: measured(days),
+        spec: measured(days, success),
         bindings: {
           'metric.signups': command('cat "$SIGNUPS"'),
           'metric.errors': command('cat "$ERRORS"'),

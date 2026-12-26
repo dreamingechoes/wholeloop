@@ -28,28 +28,28 @@ function unknown(row: Row): string | null {
 
 export function verdictOf({ impact, success }: Reading): Verdict {
   const measures = impact.filter(({ target }) => target?.trim())
-  // A line of a metric repeats its row, and the row has the number.
-  const checks = success.filter(({ text }) => !measures.some(({ metric }) => text.includes(metric)))
-  if (!measures.length && !checks.length)
+  // Every line counts, also one that repeats a number. Its words cannot say that it only does that:
+  // a command that failed was once left out because its line named a metric (#671).
+  if (!measures.length && !success.length)
     return { person: 'its plan has nothing that wl can measure' }
   for (const row of measures) {
     const why = unknown(row)
     if (why) return { person: why }
   }
-  const open = checks.find(({ status }) => status !== 'passed' && status !== 'failed')
+  const open = success.find(({ status }) => status !== 'passed' && status !== 'failed')
   if (open) return { person: `"${open.text}" needs a person` }
   const crossed = measures.filter(({ kind, met }) => kind === 'guardrail' && !met)
   const say = (rows: readonly Row[]) => rows.map(numberLine).join('; ')
   if (crossed.length)
     return { decision: 'remove', evidence: `A guardrail is crossed: ${say(crossed)}.` }
   const missed = measures.filter(({ met }) => !met)
-  const failed = checks.filter(({ status }) => status === 'failed').map(({ text }) => `"${text}"`)
+  const failed = success.filter(({ status }) => status === 'failed').map(({ text }) => `"${text}"`)
   if (missed.length || failed.length)
     return {
       decision: 'iterate',
       evidence: `It did not reach what it was for: ${[say(missed), ...failed].filter(Boolean).join('; ')}.`,
     }
-  const passed = checks.map(({ text }) => `"${text}"`)
+  const passed = success.map(({ text }) => `"${text}"`)
   return {
     decision: 'keep',
     evidence: `It did what it was for: ${[say(measures), ...passed].filter(Boolean).join('; ')}.`,

@@ -71,6 +71,36 @@ it.each<[string, Row[], Check[], Verdict]>([
     [check('unverified')],
     { person: '"The page opens" needs a person' },
   ],
+  [
+    'a check that names a metric failed',
+    [row(), errors()],
+    [check('failed', 'The page of signups opens')],
+    { decision: 'iterate', evidence: expect.stringContaining('"The page of signups opens"') },
+  ],
+  [
+    'one of several checks failed, and says which',
+    [row()],
+    [check('passed'), check('failed', 'signups are sent')],
+    { decision: 'iterate', evidence: 'It did not reach what it was for: "signups are sent".' },
+  ],
+  ...['unverified', 'person', 'not run'].map((status): [string, Row[], Check[], Verdict] => [
+    `a check that names a metric is ${status}`,
+    [row()],
+    [check(status, 'The team likes signups')],
+    { person: '"The team likes signups" needs a person' },
+  ]),
+  [
+    'a guardrail is crossed and a check that names it failed',
+    [row(), errors({ value: 9, met: false })],
+    [check('failed', 'errors stay low')],
+    { decision: 'remove', evidence: expect.stringContaining('errors is 9') },
+  ],
+  [
+    'a check that names a metric passed',
+    [row()],
+    [check('passed', 'signups reach 12')],
+    { decision: 'keep', evidence: expect.stringContaining('; "signups reach 12".') },
+  ],
   ['nothing was planned', [], [], { person: 'its plan has nothing that wl can measure' }],
 ])('decides when %s', (_name, impact, success, verdict) => {
   expect(verdictOf({ impact, success })).toEqual(verdict)
