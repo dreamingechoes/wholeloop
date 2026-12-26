@@ -90,6 +90,7 @@ import {
 import {
   adoptedLesson,
   afterRun,
+  alteredCheck,
   baselineCheck,
   buildSettingsDecision,
   checkResult,
@@ -333,6 +334,7 @@ export const eventSchema = union(
     criteria: optional(array(criterionResult)),
     sensitivityProblem: optional(string),
     checksChanged: optional(array(string)),
+    altered: optional(array(alteredCheck)),
     /** What the change moved, when it is an attempt of a goal (#605). */
     goal: optional(goalMeasured),
   }),

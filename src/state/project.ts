@@ -231,6 +231,7 @@ export interface RunState {
     criteria: CriterionResult[] | null
     sensitivityProblem?: string
     checksChanged?: string[]
+    altered?: Extract<RunEvent, { type: 'check.recorded' }>['altered']
     goal?: Value<typeof goalMeasured>
   } | null
   /** The goal that it is an attempt of, with when it started (#605). */
@@ -930,6 +931,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           criteria: event.criteria ?? null,
           ...(event.sensitivityProblem ? { sensitivityProblem: event.sensitivityProblem } : {}),
           ...(event.checksChanged ? { checksChanged: event.checksChanged } : {}),
+          ...(event.altered ? { altered: event.altered } : {}),
           ...(event.goal ? { goal: event.goal } : {}),
         }
         state.history.push({

@@ -34,7 +34,7 @@ import {
   specAngles,
 } from './clients.js'
 import { limitProblem, resumeText } from './limit.js'
-import { committedChange, personLines, reviewStop } from './review.js'
+import { alteredBrief, committedChange, personLines, reviewStop } from './review.js'
 
 type Stop = Value<typeof headlessStop>
 const LIMIT_MS = 10 * 60 * 1000
@@ -102,6 +102,7 @@ function checkedChange({ root, store, run, work }: RunContext) {
     text: [
       readRunFile(store, run.id, 'spec.md') ?? '',
       ...personLines(readRun(store, run.id)),
+      ...alteredBrief(run),
     ].join('\n'),
   }
 }

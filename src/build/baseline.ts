@@ -13,6 +13,7 @@ import type { RunState } from '../state/project.js'
 import { latestBaseline } from '../state/runs.js'
 import { appendEvent } from '../state/store.js'
 import type { RunContext } from './context.js'
+import { keepTestsOfBase, rememberTests } from './how-checked.js'
 import { workingTree } from './tree.js'
 
 /** The first words of the refusal, by which a run knows that its task is not the problem (#549). */
@@ -83,6 +84,7 @@ export async function checkBase(
     }
     const { at, ...observed } = baseline
     appendEvent(store, run.id, root, { type: 'check.baseline', checkedAt: at, ...observed })
+    keepTestsOfBase(store, root, run, tree)
     return { baseline, reused: true }
   }
 
@@ -119,5 +121,7 @@ export async function checkBase(
       EXIT.refused,
       'show the person the summary and ask which option to take.',
     )
+  rememberTests(store, root, tree, report.checks)
+  keepTestsOfBase(store, root, run, tree)
   return { baseline: { at, ...observed }, reused: false }
 }

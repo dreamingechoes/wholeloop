@@ -785,6 +785,36 @@ name. If the check stops before it names any test, as when a new test does not c
 runs it once more without that file, and takes it as proof when it then passes. A test in the same file as its
 code cannot be tried apart: the pull request says so, and `test-sensitivity` decides what happens.
 
+#### When a change alters its own checks
+
+A change can touch what decides that it passes. `wl` compares both versions and says it, before you approve, in the pull
+request, in `wl view`, in `--json` and to the reviewers:
+
+```text
+This change alters how it is checked:
+  package.json: test runs something else (test)
+  titles.test.js: 2 tests no longer run: trims titles, keeps accents (test)
+```
+
+| What changed | How `wl` knows |
+| --- | --- |
+| The script, target or task that a check runs, the ones it calls and the variables they use | The [convention](extending.md#write-a-convention) of the project says how a file defines them |
+| A file that one of those commands names, such as `ci/verify.sh` | It is a word of the command |
+| The configuration of a tool that checks, in its own file or in a part of another one | It has the name of the tool |
+| The pipeline of the code host | Its usual place |
+| Anything else that decides | You name it: `wl config set check-files "ci/**,rules/**"` |
+| Tests that ran on the base, and are skipped or do not run now | Their names, when `wl` can read them. If not, the test files that were deleted |
+
+Another part of the same file, such as a new dependency, is not reported. Many of these changes are right, so nothing is
+refused. But a test that runs in another way on the base cannot say that it fails without the change, so its criterion says
+that it was not tried and why. The fix of a [signal](autonomy.md#let-the-factory-correct-what-fails) always needs that proof. A policy leaves these changes to you, unless you
+[allow them](autonomy.md#a-change-that-alters-its-own-checks).
+
+**What `wl` cannot follow.** It reads commands and definitions, and never the code of a script. When `ci/verify.sh` calls
+another script, or a tool reads a file with a name of its own, only `check-files` can name that file. `wl setup` asks for
+them when a check names no file, target or tool of the project. A test that still runs and proves less than before is for
+the reviewers.
+
 A repository or person may bind `run.project` to a command wrapper to choose where checks,
 setup, criterion commands, format and the detached sensitivity trial run. Local execution is
 the default. `wl config detect` can propose `container-docker`; explicitly apply it to use a
@@ -1959,6 +1989,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `worktree-links` | `none` | Ignored files to link, never copy, into a new worktree, such as `.env`, separated by spaces. Only paths git ignores are linked |
 | `turn-env` | `none` | The names of the variables that [a turn without you and its checks](autonomy.md#choose-what-a-turn-receives-from-your-environment) also receive, separated by commas, as in `DATABASE_URL,STORYBOOK_*`. It can also be a personal setting, with `--user` |
 | `test-paths` | The usual names: a folder such as `test`, `tests`, `spec` or `__tests__`, or a name such as `*.test.*`, `*_test.*`, `test_*.*` or `*Test.*` | Comma-separated repository-relative test file glob patterns for sensitivity trials, or `none` when the project has no files for its tests |
+| `check-files` | `none` | Files that [decide whether a change passes](#when-a-change-alters-its-own-checks) and that no command of a check names, as comma-separated paths or patterns, such as `ci/**,rules/**` |
 | `test-report` | `none` | The files where the checks write a report in the JUnit format, separated by commas. They can be patterns, such as `reports/*.xml` |
 | `test-format` | `detect` | How a line of the checks says that a test passed or failed, as in `passed=DONE {name} in {any};failed=BROKEN {name}` |
 | `app-start` | Unset | The command that serves the app on `$PORT` for criteria checked by app command, such as `./serve`. `wl doctor --all` shows it |

@@ -137,6 +137,39 @@ describe('a review by angles under a policy', () => {
     expect(() => decide(undefined, { by })).toThrow(/no open finding\.$/)
   })
 
+  describe('of a change that alters how it is checked', () => {
+    const altered = [{ path: 'Makefile', reason: 'test runs something else', checks: ['test'] }]
+    const change = (run: RunState) => {
+      if (run.lastCheck) run.lastCheck.altered = altered
+    }
+    const LINE = 'Makefile: test runs something else (test)'
+
+    it('counts only when the grant says so', () => {
+      expect(() => decide(change)).toThrow(
+        `The change alters how it is checked: ${LINE}. A policy accepts that only with --check-changes.`,
+      )
+      const by = { ...policy, checkChanges: true as const }
+      expect(decide(change, { by }).evidence).toContain(
+        `The policy accepted that the change alters how it is checked: ${LINE}.`,
+      )
+    })
+
+    it('says the same of a check with another command', () => {
+      const other = (run: RunState) => {
+        if (run.lastCheck) run.lastCheck.checksChanged = ['test runs npm test, not make test']
+      }
+      expect(() => decide(other)).toThrow('test runs npm test, not make test')
+    })
+
+    it('does not count once the person looked at the same files', () => {
+      const reviewed = (run: RunState) => {
+        change(run)
+        run.review = { tree: run.committedTree ?? '', findings: [], heard: 'yes', at: '' } as never
+      }
+      expect(decide(reviewed).evidence).toContain('clear review')
+    })
+  })
+
   it('lets a build that asked for more through', () => {
     const { review } = policy
     if (!review) throw new Error('Expected a grant of the angles.')
@@ -183,10 +216,16 @@ it('is granted only with a minimum and for a point that needs a review', async (
   expect(none.result.next).toContain('wl config set review-minimum 10')
   await set(f, 'review-minimum', '10')
   expect((await f.invoke([...start, '--points', 'spec', ...angles])).code).toBe(2)
+  const changes = [...start, '--points', 'spec,ready', '--check-changes']
+  expect(await f.invoke(changes)).toMatchObject({ code: 2 })
+  expect(await f.text([...changes, ...angles])).toContain(
+    'A change that alters how it is checked: the policy accepts it after its review',
+  )
   expect((await f.invoke([...start, '--points', 'ready', '--review', 'anybody'])).code).toBe(2)
   const text = await f.text([...start, '--points', 'spec,result,ready', ...angles])
   expect(text).toContain('A review by angles counts for result and ready: 4 angles, minimum 10.')
   expect(text).toContain('Nobody reads a change before it is ready. Merging it is yours.')
+  expect(text).toContain('A change that alters how it is checked waits for you.')
   const person = await f.text([...start, '--points', 'spec,ready', '--review', 'person'])
   expect(person).not.toContain('by angles')
   expect(activePolicy(f.store, f.root).review).toBeUndefined()

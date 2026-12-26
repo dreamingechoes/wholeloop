@@ -61,7 +61,7 @@ import { noteShown, requirePerson } from './shown.js'
 import { turnEnv, underGrant, variableLines, variablesOf } from './variables.js'
 
 const GRANT =
-  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated|merged|released|exposed|learned] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--signals <source>=<n>,...] [--goals <goal>=<n>,...] [--merges <n>] [--revert] [--expose <flag>=<percent>,...] [--follow-ups] [--iterations <n>] [--isolated] [--preview] [--json]'
+  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated|merged|released|exposed|learned] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--check-changes] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--signals <source>=<n>,...] [--goals <goal>=<n>,...] [--merges <n>] [--revert] [--expose <flag>=<percent>,...] [--follow-ups] [--iterations <n>] [--isolated] [--preview] [--json]'
 const REVIEW = 'wl policy review <slug> [--finding "<open finding>"] [--json]'
 const OVERRIDE = 'wl policy override <slug> <point> --note "<why>" [--json]'
 export const PRESETS = {
@@ -239,6 +239,7 @@ function show(
           : []),
         `Today: ${usage.runs}/${policy.runs} runs, ${usage.tokens ?? 'unknown'}/${policy.tokens.day} output tokens and ${usage.seconds}/${policy.seconds.day}s.`,
         ...reviewLines(policy, root, store, io.env),
+        ...checkChangeLines(policy),
         ...laterLines(policy, root, store, io.clock?.now() ?? Date.now()),
         ...(policy.questions
           ? [
@@ -428,6 +429,16 @@ function laterLines(policy: Policy, root: string, store: string, now: number): s
   ]
 }
 
+/** Said either way, because it decides whether some changes wait for the person. */
+const checkChangeLines = ({ review, checkChanges }: Policy) =>
+  !review
+    ? []
+    : [
+        checkChanges
+          ? 'A change that alters how it is checked: the policy accepts it after its review, and says so in the pull request.'
+          : 'A change that alters how it is checked waits for you. --check-changes lets the policy accept it.',
+      ]
+
 const MERGED =
   'wl policy grant --until merged --points spec,result,ready,merge --review angles --merges 3'
 
@@ -584,6 +595,7 @@ async function grant(args: string[], io: Io, root: string, store: string) {
       'follow-ups': bool,
       iterations: text,
       isolated: bool,
+      'check-changes': bool,
       preview: bool,
       json: bool,
     },
@@ -619,6 +631,11 @@ async function grant(args: string[], io: Io, root: string, store: string) {
   if (integration && (!validBranchName(root, integration) || integration === defaultBranch(root)))
     return ask('The integration branch must be a valid branch distinct from the default branch.')
   const review = reviewFrom(values.review, points, root, store, io)
+  if (values['check-changes'] && !review)
+    throw usageError(
+      '--check-changes needs --review angles: somebody has to look at how the change is checked.',
+      GRANT,
+    )
   const questions = questionsFrom(values.questions, points)
   const criteria = criteriaFrom(values.criteria, points, root, store, io)
   const move = values.move ? moveFrom(root, store) : undefined
@@ -717,6 +734,7 @@ async function grant(args: string[], io: Io, root: string, store: string) {
     ...(questions ? { questions } : {}),
     ...(criteria ? { criteria } : {}),
     ...(values.isolated ? { isolated: true } : {}),
+    ...(values['check-changes'] ? { checkChanges: true } : {}),
   }
   if (values.preview) {
     noteShown(root, io, summary)
@@ -746,6 +764,7 @@ function preview(policy: Policy, io: Io, root: string, store: string, json?: boo
         `For each change: ${policy.attempts} attempts, ${policy.maxDiff} changed lines, ${policy.tokens.run} output tokens and ${policy.seconds.run}s.`,
         `For each day: ${policy.runs} runs, ${policy.tokens.day} output tokens and ${policy.seconds.day}s.`,
         ...reviewLines(policy, root, store, io.env),
+        ...checkChangeLines(policy),
         ...conditionsOf(policy),
         'To give it, run the same command without --preview.',
       ].join('\n'),

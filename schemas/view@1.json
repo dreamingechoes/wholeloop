@@ -181,6 +181,12 @@
             "required": ["of", "angles"],
             "additionalProperties": false
           },
+          "altered": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "story": {
             "type": "array",
             "items": {

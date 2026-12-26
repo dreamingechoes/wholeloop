@@ -1,6 +1,7 @@
 // When a review from several angles counts as the review that a policy needs (#524). The person says
 // so in the grant, which keeps the angles and the minimum that they saw. A setting that changes later
 // can ask for more, and never for less.
+import { alteredLine } from '../build/altered.js'
 import type { RunContext } from '../build/context.js'
 import { CliError } from '../cli/errors.js'
 import type { policyGrant } from '../contracts/policy.js'
@@ -8,6 +9,7 @@ import type { Value } from '../contracts/schema.js'
 import { type ReviewGate, scoresText } from '../review/gate.js'
 import { standingNow } from '../review/round.js'
 import { buildGate } from '../run/clients.js'
+import { readRun } from '../state/store.js'
 import type { Policy } from './policy.js'
 
 export type AngleGrant = NonNullable<Value<typeof policyGrant>['review']>
@@ -40,13 +42,26 @@ export function grantProblem(
   }
 }
 
+export const ALTERED = 'The change alters how it is checked:'
+/** What the change alters of its own checks, unless the person already approved exactly these files. */
+function alteredFor(store: string, run: RunContext['run'], tree: string): string[] {
+  const { altered = [], checksChanged = [] } = run.lastCheck ?? {}
+  const found = [...altered.map(alteredLine), ...checksChanged]
+  if (!found.length || run.approvals !== 'spec-and-result' || run.committedTree !== tree)
+    return found
+  const commit = readRun(store, run.id)
+    .filter((event) => event.type === 'build.committed')
+    .at(-1)
+  return commit?.type === 'build.committed' && !commit.policy ? [] : found
+}
+
 /** What the angles prove about these files, or why their review does not count for the policy. */
 export function angleReview(
   { root, store, run }: Pick<RunContext, 'root' | 'store' | 'run'>,
-  { review: granted }: Pick<Policy, 'review'>,
+  { review: granted, checkChanges }: Pick<Policy, 'review' | 'checkChanges'>,
   tree: string,
   env: NodeJS.ProcessEnv,
-): { evidence: string; angles: (number | null)[] } | { problem: string } {
+): { evidence: string; angles: (number | null)[]; accepted?: string } | { problem: string } {
   if (!granted) return { problem: 'The policy counts only a review by the person.' }
   const { gate } = run
   if (!gate) return { problem: 'This build started without a minimum for its review.' }
@@ -60,9 +75,19 @@ export function angleReview(
     return { problem: 'The person accepted what its review left open, so it did not pass.' }
   if (!last?.passed || standingNow(root, run, tree) !== 'passed')
     return { problem: 'No review by angles reached its minimum on these files.' }
+  const altered = alteredFor(store, run, tree).join('; ')
+  if (altered && !checkChanges)
+    return {
+      problem: `${ALTERED} ${altered}. A policy accepts that only with --check-changes.`,
+    }
   const angles = last.scores.map(({ score }) => score)
   return {
     angles,
     evidence: `R${scoresText(angles).slice(1)}, minimum ${gate.minimum}. No person read the change.`,
+    ...(altered
+      ? {
+          accepted: ` The policy accepted that the change alters how it is checked: ${altered}.`,
+        }
+      : {}),
   }
 }

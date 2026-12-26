@@ -45,6 +45,7 @@ import { commandsIn } from './commands.js'
 import { formatterCommand } from './formatter.js'
 import { ignoredSettings } from './ignored.js'
 import {
+  decidesQuestion,
   openQuestions,
   PART_NAMES,
   projectQuestions,
@@ -52,6 +53,7 @@ import {
   trackerRecipes,
 } from './questions.js'
 import { testFiles } from './test-files.js'
+import { unfollowed } from './unfollowed.js'
 
 type Blocker = SetupReport['blocked'][number]
 type Row = SetupReport['ready'][number]
@@ -433,6 +435,11 @@ export function lookAt(root: string, io: Io): Look {
     : tests?.length
       ? [testsQuestion(tests)]
       : []
+  const unknown =
+    unproven || config?.['check-files'] !== undefined
+      ? undefined
+      : attempt(() => unfollowed(root, detectChecks(root).checks), undefined)
+  if (unknown) project.push(decidesQuestion(unknown.command))
   const code = createHash('sha256')
     .update(JSON.stringify({ root, ready, choices, blocked, project, questions }))
     .digest('hex')

@@ -44,10 +44,13 @@ export async function trySetup(
   {
     tests,
     seen,
+    ran,
     commit: given,
   }: {
     tests?: TestSource
     seen?: (output: string) => void
+    /** What the checks said, once all of them passed. */
+    ran?: (checks: readonly CheckOutcome[]) => void
     /** The commit to try, when it is not the one that the branch has here. */
     commit?: string
   } = {},
@@ -136,6 +139,7 @@ export async function trySetup(
     })
     const output = report.checks.map(({ output = '' }) => output).join('\n')
     seen?.(output)
+    if (report.passed) ran?.(report.checks)
     const failed = report.checks.filter((outcome) => !checkPassed(outcome))
     return {
       ...trial,

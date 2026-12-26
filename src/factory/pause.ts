@@ -4,6 +4,7 @@
 
 import { AgentEnvironmentError, agentEnvironment } from '../agent/environment.js'
 import { sameChecks } from '../build/baseline.js'
+import { rememberTests } from '../build/how-checked.js'
 import { startPoint } from '../build/start-point.js'
 import { detectChecks } from '../check/detect.js'
 import { CliError } from '../cli/errors.js'
@@ -196,7 +197,10 @@ export function openIntake(factory: Factory) {
     }, 500)
     try {
       io.err(`Checking ${name} before anything new starts.`)
-      const trial = await trySetup(root, given, stop.signal, () => {}, name, { commit })
+      const trial = await trySetup(root, given, stop.signal, () => {}, name, {
+        commit,
+        ran: (outcomes) => rememberTests(store, root, tree, outcomes),
+      })
       if (stop.signal.aborted) return undefined
       const failing = [...(trial.setup ? [trial.setup] : []), ...trial.checks].find(
         ({ passed }) => !passed,

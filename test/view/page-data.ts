@@ -70,6 +70,7 @@ export const example: ViewReport = {
         met('Results arrive in under 200 ms', 'command, 88 ms'),
         met('The empty state reads well', 'checked by you'),
       ],
+      altered: ['Makefile: test runs something else (test)'],
       review: angles(['correctness', 10], ['tests', 9], ['security', 10], ['guidelines', 9]),
       story: [
         { at: day(27, '18:30', '12').replace('2027', '2026'), text: 'You approved the spec' },

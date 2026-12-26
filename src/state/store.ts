@@ -349,6 +349,7 @@ const REPOSITORY_STATES = [
   'service',
   'hold',
   'intake',
+  'base-tests',
   'notices',
   'runner',
   'reviews',

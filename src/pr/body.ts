@@ -2,6 +2,7 @@
 // covered and what the checks proved (#32). The spec is not committed (#6), so the description
 // carries it in full for the reviewer. It never claims more than wl recorded.
 
+import { ALTERS, alteredLine } from '../build/altered.js'
 import type { Attention } from '../build/attention.js'
 import type { Commit, FileChange } from '../build/changes.js'
 import { checksChangedLine } from '../build/check-changes.js'
@@ -272,6 +273,8 @@ export function pullRequestBody({
   summary,
 }: PullRequest): string {
   const checks = run.lastCheck?.checks ?? []
+  const altered = run.lastCheck?.altered ?? []
+  const look = attention.filter(({ path }) => !altered.some((item) => item.path === path))
   const chosen = decidedAlone(spec)
   const differences = spec.sections.get(DIFFERENCES)?.trim()
   const tracked = trackerReference ?? (run.tracker?.url ? `Refs ${run.tracker.url}` : undefined)
@@ -304,11 +307,14 @@ export function pullRequestBody({
       : []),
     ...proposedLines(run),
     ...criteria(spec, run),
-    ...(attention.length
+    ...(altered.length
+      ? ['### How it is checked', ALTERS, ...altered.map((item) => `- ${alteredLine(item)}`), '']
+      : []),
+    ...(look.length
       ? [
           '### Worth a look',
           'These parts of the change go beyond what the spec describes:',
-          ...attention.map((item) => `- \`${item.path}\`: ${item.reason}`),
+          ...look.map((item) => `- \`${item.path}\`: ${item.reason}`),
           '',
         ]
       : []),

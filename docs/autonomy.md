@@ -557,6 +557,21 @@ person read the change. `wl policy override <slug> ready --note "<why>"` replace
 
 Without `--review`, or with `--review person`, these points wait for your review.
 
+#### A change that alters its own checks
+
+When a change touches [what decides that it passes](loop.md#when-a-change-alters-its-own-checks), such as the script behind
+a check, the policy does not commit it, mark it ready or merge it. It waits for you once, with the lines that say what
+changed. `wl policy review <slug>` accepts those exact files, and the work goes on.
+
+If you want nobody there for these changes either, say it in the grant:
+
+```sh
+wl policy grant --until ready --points spec,result,ready --review angles --check-changes
+```
+
+It needs `--review angles`, because the reviewers are told what changed and look at it. No preset includes it. The pull
+request and `wl policy report` say that a policy accepted it.
+
 ### Merge with nobody there
 
 A policy can also merge what it left ready. No preset includes it and `wl setup` does not offer it: you name the end and
@@ -589,6 +604,7 @@ At each pass, the factory looks at the pull requests that it left ready, the old
 | At least one check passed | It is yours. A policy never merges without one |
 | The branch has the last commits of the default branch | It brings them in and checks again, and reviews again when that changed the files of the change |
 | The review reached its minimum on those files, and nothing is open | It is yours |
+| It does not [alter its own checks](#a-change-that-alters-its-own-checks), or you allowed that | It is yours, with what it alters |
 | The code host lets it merge: approvals, code owners, rules, no conflict | It is yours, and `wl` says which rule |
 | The day has a merge left | It goes on the next day, in UTC |
 

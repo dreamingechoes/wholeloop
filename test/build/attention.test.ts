@@ -92,10 +92,10 @@ describe('worth a look', () => {
     mkdirSync(join(repo, 'test'))
     writeFileSync(join(repo, 'test', 'helper.js'), 'module.exports = 3\n')
     const { text, json } = await finish()
+    expect(text).toContain('  .github/workflows/ci.yml: it is the pipeline of the code host\n')
     expect(text).toContain(
       [
         'Worth a look:',
-        '  .github/workflows/ci.yml: CI, build or tooling configuration changed',
         '  old.js: deleted',
         '  package-lock.json: a lockfile changed',
         '  package.json: dependencies changed',

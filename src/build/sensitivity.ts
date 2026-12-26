@@ -20,6 +20,7 @@ import { criterionLines, parseCriterion } from '../plan/criteria.js'
 import { parseSpec } from '../plan/spec.js'
 import { UNPROVEN } from '../signals/proof.js'
 import type { CriterionResult } from '../state/events.js'
+import { type Altered, incomparable } from './altered.js'
 import { startApp } from './app.js'
 import type { RunContext } from './context.js'
 import {
@@ -293,6 +294,7 @@ export async function verifySensitivity(
   criteria: CriterionResult[],
   options: RunOptions & Pick<VerifyOptions, 'app'>,
   rewritten: string[],
+  altered: readonly Altered[] = [],
 ): Promise<{ criteria: CriterionResult[]; problem?: string }> {
   const { root, work, run } = context
   if (!report.passed || criteria.some(({ status }) => status === 'failed')) return { criteria }
@@ -335,13 +337,19 @@ export async function verifySensitivity(
       skip = 'the changed test files could not be read from the recorded base'
     }
   }
+  // An honest change of a check cannot be proven either, so the person sees it and nothing is refused.
+  const other = incomparable(altered)
+  const apart = new Set<string>()
   const proofs = new Map<string, Proof>()
   const groups = new Map<CheckOutcome, TriedTest[]>()
   for (const name of new Set(testsByCriterion.flat())) {
     const check = report.checks.find((check) => findTest(testsOf(check), name) === 'passed')
     if (skip) proofs.set(name, skipped(name, skip, check))
     else if (!check) proofs.set(name, skipped(name, 'the check did not report this test as passed'))
-    else if (base) {
+    else if (other.has(check.name)) {
+      apart.add(name)
+      proofs.set(name, skipped(name, 'the check is not the same as in the base', check))
+    } else if (base) {
       try {
         const existing = filesNamingTest(root, base, writtenNames(check, name)).some((path) =>
           matchesTestPath(path, patterns),
@@ -417,8 +425,9 @@ export async function verifySensitivity(
       mode === 'required' && applicable
         ? sensitivity.some((proof) => proof.status === 'insensitive')
           ? 'failed'
-          : [...sensitivity, ...appSensitivity].some((proof) => proof.status === 'not tried') &&
-              result.status === 'passed'
+          : [...sensitivity.filter(({ test }) => !apart.has(test)), ...appSensitivity].some(
+                (proof) => proof.status === 'not tried',
+              ) && result.status === 'passed'
             ? 'unverified'
             : result.status
         : result.status
@@ -444,6 +453,7 @@ export async function verifySensitivity(
     : mode === 'required' &&
         applicable &&
         tried.length > 0 &&
+        !apart.size &&
         !tried.some(({ status }) => status === 'sensitive')
       ? 'A fix or feature needs a criterion test or app command that fails without the change.'
       : undefined

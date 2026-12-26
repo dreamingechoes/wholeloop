@@ -32,9 +32,11 @@ import { currentBranch, git } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile, writeRunFile } from '../state/store.js'
+import { alteredLines } from './altered.js'
 import { changedChecks, checksChangedLine } from './check-changes.js'
 import { loadRun } from './context.js'
 import { formatCriteria, verifyCriteria } from './criteria.js'
+import { howChecked } from './how-checked.js'
 import { verifySensitivity } from './sensitivity.js'
 import { verifyUsedSettings } from './settings-choice.js'
 import { prepareBuildSetup } from './setup.js'
@@ -239,15 +241,28 @@ export async function checkForBuild(
   }
   const verified = await during(io.live, 'criteria', () => verifyCriteria(spec, report, options))
   const after = snapshot.changed() ?? tree
+  const detected = detectOrRefuse(work)
+  const how = howChecked(context, after, detected.checks)
   const rewritten = after === tree ? null : rewrittenFiles(work, tree, after)
   const { criteria, problem } = await during(
     io.live,
     'tests without the change',
     () =>
-      verifySensitivity(context, spec, after, report, verified, options, rewritten?.files ?? []),
+      verifySensitivity(
+        context,
+        spec,
+        after,
+        report,
+        verified,
+        options,
+        rewritten?.files ?? [],
+        how.altered,
+      ),
     (result) => !result.problem,
   )
-  const checksChanged = changedChecks(run.startChecks, detectOrRefuse(work).checks)
+  const checksChanged = changedChecks(run.startChecks, detected.checks)
+  // A run that failed stops before its last test, so only one that passed says which ones are gone.
+  const altered = report.passed ? how.withTests(report.checks) : how.altered
   const verifiedAll =
     report.passed && !problem && !criteria.some((criterion) => criterion.status === 'failed')
   const goal = goalOfRun(store, run)
@@ -277,6 +292,7 @@ export async function checkForBuild(
   const attempt = run.attempts + 1
   const lines = [
     formatReport(report),
+    ...alteredLines(altered),
     ...formatCriteria(criteria),
     ...(problem ? [problem] : []),
     ...rewrittenLines(rewritten),
@@ -301,6 +317,7 @@ export async function checkForBuild(
     criteria,
     ...(problem ? { sensitivityProblem: problem } : {}),
     ...(checksChanged.length ? { checksChanged } : {}),
+    ...(altered.length ? { altered } : {}),
     ...(measured ? { goal: measured } : {}),
   })
   const now = goal && measured && !passed ? loadRun(io, slug, 'wl check --for <slug>') : null
@@ -312,6 +329,7 @@ export async function checkForBuild(
       criteria,
       ...(problem ? { sensitivityProblem: problem } : {}),
       ...(checksChanged.length ? { checksChanged } : {}),
+      ...(altered.length ? { altered } : {}),
       ...(measured ? { goal: measured } : {}),
       attempt,
       limit: run.limit,

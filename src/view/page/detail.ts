@@ -197,6 +197,17 @@ const criteria = (item: Work) => [
   ),
 ]
 
+const altered = (lines: readonly string[]) => [
+  h('h2', {}, 'It alters how it is checked'),
+  h(
+    'ul',
+    { class: 'rows' },
+    lines.map((line) =>
+      h('li', {}, h('span', { class: 'no', role: 'img' }, '!'), h('span', {}, line)),
+    ),
+  ),
+]
+
 const review = ({ of, passed, angles }: NonNullable<Work['review']>) => [
   h('h2', {}, of === 'plan' ? 'Review of the spec' : 'Review'),
   h(
@@ -336,6 +347,7 @@ export function detail(item: Work | undefined, data: PageData): Child {
       ),
     ],
     item.criteria.length > 0 && criteria(item),
+    item.altered && altered(item.altered),
     item.review && review(item.review),
     item.story.length > 0 && story(item, readAt),
     cost(item),

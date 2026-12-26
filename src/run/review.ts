@@ -2,6 +2,7 @@
 // decides what follows. What the model says is advice: it can send the build back once, and it never
 // authorizes a decision or holds back a draft.
 import { basename, join } from 'node:path'
+import { alteredLines } from '../build/altered.js'
 import type { RunContext } from '../build/context.js'
 import { workingTree } from '../build/tree.js'
 import type { headlessStop } from '../contracts/headless.js'
@@ -86,6 +87,12 @@ export const personLines = (events: readonly RunEvent[]) => {
   )
   return said.length ? ['', '## Answers of the person during the run', ...said] : []
 }
+
+/** The reviewers of a change look at what judged it too, because its own checks cannot say it. */
+export const alteredBrief = ({ lastCheck }: Pick<RunState, 'lastCheck'>) =>
+  lastCheck?.altered?.length
+    ? ['', '## How the change is checked', ...alteredLines(lastCheck.altered)]
+    : []
 
 /** The findings as a file for the build, which reads them like the comments of a pull request. */
 export const reviewBrief = (review: ModelReview, events: readonly RunEvent[]) =>
@@ -237,6 +244,7 @@ export function committedChange({ store, run, work }: RunContext) {
       text: [
         readRunFile(store, run.id, 'spec.md') ?? '',
         ...personLines(readRun(store, run.id)),
+        ...alteredBrief(run),
       ].join('\n'),
     },
     earlier: (name: string) =>
@@ -299,6 +307,7 @@ export async function openReview(
           description: [
             spec,
             ...personLines(readRun(store, run.id)),
+            ...alteredBrief(run),
             ...(earlier
               ? [
                   '\n## Earlier findings',

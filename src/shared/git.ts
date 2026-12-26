@@ -18,6 +18,8 @@ export function git(cwd: string, args: string[]): string {
     cwd,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
+    // Node.js stops at one megabyte, which the names of the files of a big project already pass.
+    maxBuffer: 256 * 1024 * 1024,
   }).trim()
 }
 

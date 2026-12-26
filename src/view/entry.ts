@@ -1,5 +1,7 @@
 // One piece of work as a person reads it, in the words that wl status, wl next and wl log already use
 // for it (#600). Pure: whoever calls it has read the records.
+
+import { alteredLine } from '../build/altered.js'
 import type { SkillInvoker } from '../cli/skill.js'
 import { confirmed } from '../confirm/standing.js'
 import { tell } from '../log/story.js'
@@ -165,6 +167,7 @@ export function entryOf(input: EntryInput): ViewWork {
   const says = attention.stop?.says ?? attention.text ?? where
   const ask = askOf(input)
   const review = reviewOf(state)
+  const altered = state.lastCheck?.altered
   const follows = state.from ?? state.after ?? state.repairs
   const owner = state.scopeOf ?? ownerOf(state, runs) ?? state.partOf
   return {
@@ -191,6 +194,7 @@ export function entryOf(input: EntryInput): ViewWork {
     }),
     criteria: criteriaOf(input),
     ...(review ? { review } : {}),
+    ...(altered?.length ? { altered: altered.map(alteredLine) } : {}),
     story: tell(events, { slug: run.slug, all: false }).map(({ at, text, short }) => ({
       at,
       text: oneLine(short ?? text, 240).line,
