@@ -532,6 +532,9 @@
               },
               "review": {
                 "type": "string"
+              },
+              "reserves": {
+                "enum": ["rules", "second look"]
               }
             },
             "required": ["at"],
@@ -576,6 +579,9 @@
                       "items": {
                         "enum": ["plan", "build", "pull request"]
                       }
+                    },
+                    "reserved": {
+                      "const": true
                     },
                     "review": {
                       "const": true
@@ -927,6 +933,9 @@
                 "items": {
                   "enum": ["plan", "build", "pull request"]
                 }
+              },
+              "reserved": {
+                "const": true
               },
               "review": {
                 "const": true

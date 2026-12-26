@@ -799,6 +799,14 @@ you set another number, the build stops for you, also under a policy. The rule c
 `--last` shows what each one printed. `wl plan reserve` works only in your own terminal, because the session that helps
 you to plan is often the one that builds. The pull request and `wl view` have the rules with their results.
 
+**Ask a model for them.** `wl plan reserve <slug> --write` asks the model of `reserve-model` for up to `reserved-limit` rules
+once the plan passed its check. It reads what was asked for, the spec and the code, and its [guide](#choose-the-guide-that-each-model-reads)
+tells it to use what your repository already has to run a test. `wl` runs what it wrote on the code of today. A rule that
+cannot start goes back once and is then left out, and at least one has to fail there, because a set that passes without the
+change says nothing about it. Another model then reads the rules and takes away the ones that the task does not ask for.
+`wl plan reserve <slug>` shows what was left out and why. Read the rest, correct it, and approve it with the plan: nothing
+uses it before that. A policy can do the same [with nobody there](autonomy.md#checks-from-another-model).
+
 **What is not secret.** The files live with the records of `wl`, and never in the repository. A turn on your machine can
 still read what you can, so a builder that looks for them finds them. A turn in
 [an environment of its own](extending.md#turns-in-another-environment) does not receive that folder. The code of the
@@ -2006,6 +2014,9 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `review-parallel` | `4` | How many angles work at the same time, from 1 to 8. It can also be a personal setting, with `--user` |
 | `review.<angle>.client`, `review.<angle>.model` | Unset | The client and the model of one angle, such as `review.security.model`. Unset uses `review-client` and `review-model`. They can also be personal settings, with `--user` |
 | `review-minimum` | `none` | The score, from 1 to 10, that every angle has to reach [before a build is committed](#hold-a-build-back-until-its-review-is-good-enough). It can also be a personal setting, with `--user`, and the higher one counts |
+| `reserve-client`, `reserve-model` | Unset | The client and the model that write [reserved checks](#checks-that-the-builder-does-not-see). Once one of the two is set, headless runs get them too. Unset uses `review-client` and `review-model`. They can also be personal settings, with `--user` |
+| `reserved-limit` | `3` | How many reserved checks a model writes for a change at most, from 1 to 10. It can also be a personal setting, with `--user` |
+| `reserved-for` | `easy,normal,hard` | The difficulties of a task that get reserved checks from a model. It can also be a personal setting, with `--user` |
 | `reserved-rounds` | `2` | How many times a [reserved check](#checks-that-the-builder-does-not-see) sends a change back before the build stops for you. It can also be a personal setting, with `--user` |
 | `review-rounds` | `3` | How many times a build with a minimum is reviewed before it stops for you. It can also be a personal setting, with `--user` |
 | `plan-angles` | `criteria,scope,facts` | The questions of the [review of a spec](#review-a-spec-before-you-approve-it), built-in or your own. A shared list is the least that is asked, and a personal one adds to it. It can also be a personal setting, with `--user` |

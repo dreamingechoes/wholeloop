@@ -5087,6 +5087,135 @@
           "additionalProperties": false
         },
         "type": {
+          "const": "reserved.written"
+        },
+        "count": {
+          "type": "number"
+        },
+        "left": {
+          "type": "number"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "writer": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": ["client", "model"],
+          "additionalProperties": false
+        },
+        "reader": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": ["client", "model"],
+          "additionalProperties": false
+        },
+        "sameModel": {
+          "const": true
+        },
+        "grant": {
+          "type": "string"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "turns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "client": {
+                "type": "string"
+              },
+              "model": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "seconds": {
+                "type": "number"
+              },
+              "tokens": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["client", "model", "seconds", "tokens"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "count", "left", "writer", "reader"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
           "const": "reserved.accepted"
         },
         "tree": {
@@ -7242,6 +7371,29 @@
         "angles": {
           "type": "number"
         },
+        "reserves": {
+          "enum": ["rules", "second look"]
+        },
+        "using": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": ["client", "model"],
+          "additionalProperties": false
+        },
         "reserved": {
           "type": "object",
           "properties": {
@@ -7390,6 +7542,9 @@
             },
             "review": {
               "type": "string"
+            },
+            "reserves": {
+              "enum": ["rules", "second look"]
             }
           },
           "required": ["at"],
@@ -7456,6 +7611,9 @@
             },
             "refutes": {
               "const": true
+            },
+            "reserves": {
+              "enum": ["rules", "second look"]
             },
             "at": {
               "type": "string"

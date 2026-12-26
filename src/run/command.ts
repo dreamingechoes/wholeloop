@@ -57,6 +57,13 @@ import {
   usageFor,
 } from '../policy/policy.js'
 import { proposalNow } from '../policy/proposal.js'
+import {
+  noneReserved,
+  reservedLevels,
+  reservedNeed,
+  reservedProblem,
+  reservesHere,
+} from '../policy/reserved.js'
 import { underGrant } from '../policy/variables.js'
 import { prCommand } from '../pr/command.js'
 import { feedbackFor, forCurrentHead, readPrStatus, strangersNote } from '../pr/status.js'
@@ -83,12 +90,15 @@ import { reviewFromAngles, reviewSpecFromAngles, runPlan, specPlan } from './ang
 import { buildChoice, choiceName, choicesFor, type ModelStep } from './choice.js'
 import {
   angleNeeds,
+  buildersOf,
   buildGate,
   clientAdapter,
   currentChoices,
   neededChoices,
   requireAngles,
   requireClients,
+  reserveChoices,
+  reserveNeeds,
   reviewModeOf,
   reviewsOn,
   withAngles,
@@ -127,6 +137,7 @@ import {
   SPEC_READY,
   workSinceStop,
 } from './reply.js'
+import { reserveForRun } from './reserve.js'
 import {
   keepCommit,
   openReview,
@@ -416,6 +427,7 @@ function nextStep(
         `See them with wl review show ${run.slug}.`,
       )
     if (held === 'correct') return 'build'
+    const unproved = grant.points.includes('result') ? reservedProblem(context, grant) : null
     if (
       !reply &&
       !rework &&
@@ -429,12 +441,14 @@ function nextStep(
         (work !== root && approvalRestriction(work, env, 'result')) ||
         (run.review && checkedTree(run.lastCheck, run.review.tree)
           ? run.review.findings.length
-          : held !== 'passed' || 'problem' in angleReview(context, grant, workingTree(work), env)))
+          : held !== 'passed' ||
+            unproved ||
+            'problem' in angleReview(context, grant, workingTree(work), env)))
     )
       return needsPerson(
         run.slug,
         'build',
-        resultText(angleReview(context, grant, workingTree(work), env)),
+        `${resultText(angleReview(context, grant, workingTree(work), env))}${unproved ? ` ${unproved}` : ''}`,
         `Review with wl build finish ${run.slug}, then answer with wl run ${run.slug} --reply "<answer>".`,
       )
     // The policy takes the result, and some of its criteria can be only for the person to see.
@@ -454,15 +468,16 @@ function nextStep(
   const read = run.review?.tree === run.committedTree
   const angles =
     read || !run.committedTree ? null : angleReview(context, grant, run.committedTree, env)
+  const unproved = reservedProblem(context, grant)
   if (
     !grant.points.includes('ready') ||
-    (read ? run.review?.findings.length : !angles || 'problem' in angles)
+    (read ? run.review?.findings.length : !angles || 'problem' in angles || unproved)
   )
     return {
       ...needsPerson(
         run.slug,
         'pull request',
-        `Review the committed tree ${run.committedTree}. Marking the pull request ready needs a clear review and authorization.${grant.review && angles && 'problem' in angles ? ` ${angles.problem}` : ''}`,
+        `Review the committed tree ${run.committedTree}. Marking the pull request ready needs a clear review and authorization.${grant.review && angles && 'problem' in angles ? ` ${angles.problem}` : ''}${unproved && !read ? ` ${unproved}` : ''}`,
         `Review ${run.pr.url}, then run wl run ${run.slug} --reply "approve", or wl policy review ${run.slug} --finding "<finding>".`,
       ),
       ...(run.committedTree ? { fingerprint: run.committedTree } : {}),
@@ -742,7 +757,17 @@ async function control(
   const reviewsSpec =
     !run.specHash && run.planReviews?.gate ? specPlan(initial, io.env, options) : null
   if (reviewsSpec) requireAngles(reviewsSpec, 'plan')
-  const wants = [...needed, ...(reviewsSpec ? angleNeeds(reviewsSpec, 'plan') : [])]
+  const reserving =
+    grant.until !== 'planned' &&
+    !run.reserved &&
+    !run.reservedWritten &&
+    !run.commit &&
+    reservesHere(root, store, grant)
+  const wants = [
+    ...needed,
+    ...(reviewsSpec ? angleNeeds(reviewsSpec, 'plan') : []),
+    ...(reserving ? reserveNeeds(reserveChoices(root, store, io.env, options)) : []),
+  ]
   requireClients(wants, io.env, USAGE, root)
   const clients = [...new Set(wants.flatMap(({ choice }) => choice.client ?? []))]
   const unlock = recovered?.unlock ?? holdRun(store, root, run.id)
@@ -982,6 +1007,27 @@ async function control(
       }
       // A build whose plan was opened again has its branch, so it does not start here.
       if (next === 'build' && context.run.replanned) removePlanWorktree(context)
+      // Before the first attempt, unless the policy asks for them later than that.
+      const need =
+        next === 'build' && !reply && !context.run.reserved ? reservedNeed(context, current) : null
+      if (need === 'required' && context.run.reservedWritten)
+        return finish(needsPerson(slug, 'build', ...noneReserved(slug)))
+      if (
+        need &&
+        !context.run.reservedWritten &&
+        (need === 'required' || !context.run.history.length)
+      ) {
+        const outcome = await reserveForRun(
+          {
+            ...{ context, policy: current, required: need === 'required' },
+            choices: reserveChoices(root, store, io.env, options),
+            builders: buildersOf(steps, current.reserved?.for ?? reservedLevels(root, store)),
+          },
+          io,
+        )
+        if (outcome) return finish(outcome)
+        continue
+      }
       // Apart from the start of the build, because the controller can die between the two.
       const feedback =
         next === 'build' && !context.run.hostFeedback

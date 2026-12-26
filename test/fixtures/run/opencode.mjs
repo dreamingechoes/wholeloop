@@ -386,6 +386,48 @@ function used(tools) {
   )
   db.close()
 }
+if (step === 'reserve') {
+  // Writes checks, or reads them after another model. Its last message is its answer, in the order that
+  // the test gives them for each of the two.
+  const plan = JSON.parse(env.WHOLELOOP_TEST_RESERVE ?? '{}')
+  const turn = prompt.startsWith('Another model wrote') ? 'reader' : 'writer'
+  const log = (entry) => appendFileSync(env.WHOLELOOP_TEST_RUN_LOG, `${JSON.stringify(entry)}\n`)
+  const earlier =
+    readFileSync(env.WHOLELOOP_TEST_RUN_LOG, 'utf8').split(`{"reserve":"${turn}"`).length - 1
+  const files = ['asked.md', 'spec.md'].map((name) => {
+    const [path] = new RegExp(`\\S+/${name}`).exec(prompt)
+    return readFileSync(path, 'utf8')
+  })
+  log({
+    reserve: turn,
+    client: claude ? 'claude' : 'opencode',
+    prompt,
+    files,
+    argv,
+    cwd: process.cwd(),
+  })
+  for (const args of plan.calls ?? []) {
+    const { status, stderr } = await call(...args)
+    log({ called: args.join(' '), status, said: stderr })
+  }
+  if (earlier < (plan.hangs ?? 0)) {
+    // A client names its conversation first, and only then can a controller that ends have recorded it.
+    console.log(JSON.stringify({ type: 'step_start', sessionID: session }))
+    log({ hung: process.pid })
+    await new Promise((resolve) => setTimeout(resolve, 60_000))
+  }
+  const answers = plan[turn] ?? []
+  const answer = answers[Math.min(earlier, answers.length - 1)]
+  if (answer)
+    console.log(
+      JSON.stringify(
+        claude
+          ? { type: 'result', session_id: session, result: answer }
+          : { type: 'text', sessionID: session, part: { type: 'text', text: answer } },
+      ),
+    )
+  process.exit(0)
+}
 if (step === 'research') {
   // One reader with one source, or the one who goes back to it. Only its environment names it.
   const own = env.WHOLELOOP_HEADLESS_CHECK

@@ -32,7 +32,15 @@ import { appendEvent, closePartialEvent, readRun, takeRepositoryTask } from '../
 import { turnOfAngle } from './angles.js'
 import { buildChoice, type Choice } from './choice.js'
 import { buildLevel } from './escalation.js'
-import { answerInUse, DELIVERED, latest, type Of, openAttempt, REVIEWED } from './interruption.js'
+import {
+  answerInUse,
+  DELIVERED,
+  latest,
+  type Of,
+  openAttempt,
+  REVIEWED,
+  WRITTEN,
+} from './interruption.js'
 import { environmentProblem, untilSolved } from './project-problem.js'
 import { restoreWorkFiles } from './work-files.js'
 
@@ -61,7 +69,7 @@ function measureTurn(
     opened.step === 'pull request'
       ? undefined
       : opened.review
-        ? using?.steps?.review
+        ? (opened.using ?? using?.steps?.review)
         : opened.step === 'build' && using?.steps
           ? buildChoice(using.steps, buildLevel(run))
           : (using?.steps?.[opened.step] ?? using)
@@ -106,6 +114,7 @@ function measureTurn(
   return {
     step: opened.step,
     ...(opened.review ? { review: opened.review } : {}),
+    ...(opened.reserves ? { reserves: opened.reserves } : {}),
     at: opened.at,
     seconds: readable ? seconds : opened.reserved.seconds,
     tokens: readable
@@ -317,7 +326,8 @@ export async function settleRun(slug: string, io: Io, grant: Policy): Promise<St
   const measured = before?.turn.interrupted ? before.turn : undefined
   const step = opened?.step ?? measured?.step
   const review = opened?.review ?? measured?.review
-  const name = review ? 'review' : step
+  const reserves = opened?.reserves ?? measured?.reserves
+  const name = reserves ? 'reserved checks' : review ? 'review' : step
   const at = opened?.at ?? measured?.at ?? attempt[0]?.at ?? new Date().toISOString()
   const found: string[] = []
   const done: string[] = []
@@ -390,7 +400,8 @@ export async function settleRun(slug: string, io: Io, grant: Policy): Promise<St
           (event) =>
             event.type !== 'headless.interrupted' ||
             (event.interruption.step === step &&
-              Boolean(event.interruption.review) === Boolean(review)),
+              Boolean(event.interruption.review) === Boolean(review) &&
+              Boolean(event.interruption.reserves) === Boolean(reserves)),
         ),
         'headless.interrupted',
       )
@@ -399,13 +410,13 @@ export async function settleRun(slug: string, io: Io, grant: Policy): Promise<St
       previous &&
       !now.slice(now.indexOf(previous)).some(
         (event) =>
-          (review ? REVIEWED : DELIVERED[step]).includes(event.type) ||
+          (reserves ? WRITTEN : review ? REVIEWED : DELIVERED[step]).includes(event.type) ||
           // Each angle that answered is one that nobody has to ask again.
           (event.type === 'headless.turn' && event.turn.angle && !event.turn.message),
       )
     )
       park(
-        `The ${review ? 'review' : `${step} step`} was interrupted twice without progress, at ${previous.interruption.at} and ${at}.`,
+        `The ${reserves ? 'writing of the reserved checks' : review ? 'review' : `${step} step`} was interrupted twice without progress, at ${previous.interruption.at} and ${at}.`,
         `look for what ended the process, then continue with wl run ${slug}.`,
       )
   } catch (error) {
@@ -428,7 +439,12 @@ export async function settleRun(slug: string, io: Io, grant: Policy): Promise<St
   }
   record({
     type: 'headless.interrupted',
-    interruption: { at, ...(step ? { step } : {}), ...(review ? { review } : {}) },
+    interruption: {
+      at,
+      ...(step ? { step } : {}),
+      ...(review ? { review } : {}),
+      ...(reserves ? { reserves } : {}),
+    },
     found,
     done,
   })

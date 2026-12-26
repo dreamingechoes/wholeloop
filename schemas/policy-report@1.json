@@ -306,6 +306,19 @@
               "required": ["by", "minimum", "angles"],
               "additionalProperties": false
             },
+            "reserved": {
+              "type": "object",
+              "properties": {
+                "for": {
+                  "type": "array",
+                  "items": {
+                    "enum": ["easy", "normal", "hard"]
+                  }
+                }
+              },
+              "required": ["for"],
+              "additionalProperties": false
+            },
             "review": {
               "type": "object",
               "properties": {

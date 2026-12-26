@@ -9,7 +9,10 @@ import { guidesRoot } from '../state/location.js'
 
 declare const __WL_GUIDES__: Record<string, Partial<Record<GuideStep, string>>>
 
-export const GUIDE_STEPS = ['plan', 'build', 'frame', 'discover'] as const
+const STEPS = ['plan', 'build', 'frame', 'discover'] as const
+/** With the turn that writes reserved checks (#684), which the published steps do not have. */
+export const GUIDE_STEPS = [...STEPS, 'reserve'] as const
+export const isStep = (step: GuideStep): step is (typeof STEPS)[number] => step !== 'reserve'
 export type GuideStep = (typeof GUIDE_STEPS)[number]
 export type GuideSource = 'built-in' | 'repository' | 'user'
 export const STANDARD = 'standard'

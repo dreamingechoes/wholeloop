@@ -18,10 +18,12 @@ export function modelCosts(
   readers: readonly Value<typeof checkCost>[] = [],
   /** The cases against a decision, which the person or their session asks for. */
   cases: readonly Value<typeof checkCost>[] = [],
+  /** The turns that wrote reserved checks for a person. */
+  reserving: readonly Value<typeof checkCost>[] = [],
 ): ModelCost[] {
   const costs = new Map<string, ModelCost>()
-  for (const { client, model = null, step, tokens, seconds, review } of turns) {
-    if (!client) continue
+  for (const { client, model = null, step, tokens, seconds, review, reserves } of turns) {
+    if (!client || reserves) continue
     // The review of a plan and the one of its build are apart, as their steps are.
     const key = JSON.stringify([client, model, review ? step : null])
     const cost = costs.get(key) ?? {
@@ -43,6 +45,16 @@ export function modelCosts(
     ['check', checks] as const,
     ['reader', readers] as const,
     ['against', cases] as const,
+    [
+      'reserved',
+      [
+        // A step of their own (#684), whoever asked for them.
+        ...turns.flatMap(({ client, model = null, tokens, seconds, reserves }) =>
+          client && reserves ? [{ client, model, tokens, seconds }] : [],
+        ),
+        ...reserving,
+      ],
+    ] as const,
   ])
     for (const { client, model, tokens, seconds } of spent) {
       const key = JSON.stringify([client, model, name])
@@ -67,6 +79,6 @@ export const modelLine = (
   `Models: ${costs
     .map(
       (cost) =>
-        `${choiceName(cost)} (${cost.check ? 'check of the brief' : cost.reader ? 'readers of a research' : cost.against ? 'case against a decision' : cost.review ? (cost.steps.includes('plan') ? 'review of the plan' : 'review') : cost.steps.join(', ')}) ${cost.tokens === null ? 'unknown' : count(cost.tokens)} output tokens in ${cost.turns} ${cost.turns === 1 ? 'turn' : 'turns'}`,
+        `${choiceName(cost)} (${cost.check ? 'check of the brief' : cost.reader ? 'readers of a research' : cost.against ? 'case against a decision' : cost.reserved ? 'reserved checks' : cost.review ? (cost.steps.includes('plan') ? 'review of the plan' : 'review') : cost.steps.join(', ')}) ${cost.tokens === null ? 'unknown' : count(cost.tokens)} output tokens in ${cost.turns} ${cost.turns === 1 ? 'turn' : 'turns'}`,
     )
     .join('; ')}.`

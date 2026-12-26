@@ -197,8 +197,9 @@ const criteria = (item: Work) => [
   ),
 ]
 
-const reserved = (rules: NonNullable<Work['reserved']>) => [
+const reserved = (rules: NonNullable<Work['reserved']>, note: string | undefined) => [
   h('h2', {}, 'Checks that the builder did not see'),
+  note && h('p', {}, note),
   h(
     'ul',
     { class: 'rows' },
@@ -369,7 +370,7 @@ export function detail(item: Work | undefined, data: PageData): Child {
       ),
     ],
     item.criteria.length > 0 && criteria(item),
-    item.reserved && reserved(item.reserved),
+    item.reserved && reserved(item.reserved, item.reservedNote),
     item.altered && altered(item.altered),
     item.review && review(item.review),
     item.story.length > 0 && story(item, readAt),

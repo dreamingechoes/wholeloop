@@ -19,6 +19,8 @@ import {
 import { clientSession, difficultyLevel, strings, taskDifficulty } from './shared.js'
 
 export const headlessStep = oneOf('plan', 'build', 'pull request')
+/** What a turn did for the checks that the builder does not see. */
+export const reservesTurn = oneOf('rules', 'second look')
 /** The steps that use a model. wl runs the pull request step by itself. */
 export const modelStep = oneOf('plan', 'build')
 /** A null model is the client's own default. */
@@ -70,6 +72,8 @@ export const modelCost = object({
   client: string,
   model: nullable(string),
   steps: array(headlessStep),
+  /** These turns wrote reserved checks, or read them a second time (#684). */
+  reserved: optional(literal(true)),
   /** These turns reviewed builds, which costs apart from making them. */
   review: optional(literal(true)),
   /** These turns checked the findings of a brief, and belong to no step of a headless run. */
@@ -107,6 +111,8 @@ export const headlessTurn = object({
   angle: optional(string),
   /** It tried to refute what that angle found. */
   refutes: optional(literal(true)),
+  /** It wrote checks that the builder does not see, or read them a second time (#684). */
+  reserves: optional(reservesTurn),
   at: string,
   seconds: number,
   tokens: nullable(number),
@@ -188,6 +194,7 @@ export const headlessInterruption = object({
   at: string,
   step: optional(headlessStep),
   review: optional(string),
+  reserves: optional(reservesTurn),
 })
 export const headlessState = object({
   started: string,
@@ -205,6 +212,7 @@ export const headlessState = object({
       at: string,
       review: optional(string),
       angles: optional(number),
+      reserves: optional(reservesTurn),
     }),
   ),
   /** Set when read, or once recovered: the controller is gone and the work waits to go on. */

@@ -252,7 +252,7 @@ export async function factoryService(
     const { client, model } = OPTIONS
     const { values } = parse(rest, { client, model, ...json }, CHECK)
     const { policy } = policySummary(store, root)
-    const names = factoryClients({ root, store, io, options: values }, policy?.until ?? 'draft')
+    const names = factoryClients({ root, store, io, options: values }, policy ?? { until: 'draft' })
     const clients = await Promise.all(names.map((name) => signInOf(name, root, io.env)))
     if (values.json) printJson(io, 'wholeloop/factory-service-check@1', { store, clients })
     else io.out(clients.map(signInLine).join('\n'))

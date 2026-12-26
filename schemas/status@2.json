@@ -639,6 +639,19 @@
                   "required": ["by", "minimum", "angles"],
                   "additionalProperties": false
                 },
+                "reserved": {
+                  "type": "object",
+                  "properties": {
+                    "for": {
+                      "type": "array",
+                      "items": {
+                        "enum": ["easy", "normal", "hard"]
+                      }
+                    }
+                  },
+                  "required": ["for"],
+                  "additionalProperties": false
+                },
                 "review": {
                   "type": "object",
                   "properties": {
@@ -4272,10 +4285,91 @@
                   "required": ["rule", "times", "since"],
                   "additionalProperties": false
                 }
+              },
+              "by": {
+                "const": "model"
               }
             },
             "required": ["hash", "count"],
             "additionalProperties": false
+          },
+          "reservedWritten": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "count": {
+                "type": "number"
+              },
+              "left": {
+                "type": "number"
+              },
+              "writer": {
+                "type": "object",
+                "properties": {
+                  "client": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": ["client", "model"],
+                "additionalProperties": false
+              },
+              "sameModel": {
+                "const": true
+              },
+              "grant": {
+                "type": "string"
+              }
+            },
+            "required": ["at", "count", "left", "writer"],
+            "additionalProperties": false
+          },
+          "reserveCosts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "client": {
+                  "type": "string"
+                },
+                "model": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "seconds": {
+                  "type": "number"
+                },
+                "tokens": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": ["client", "model", "seconds", "tokens"],
+              "additionalProperties": false
+            }
           },
           "from": {
             "type": "object",
@@ -5418,6 +5512,9 @@
                     "refutes": {
                       "const": true
                     },
+                    "reserves": {
+                      "enum": ["rules", "second look"]
+                    },
                     "at": {
                       "type": "string"
                     },
@@ -5694,6 +5791,9 @@
                   },
                   "angles": {
                     "type": "number"
+                  },
+                  "reserves": {
+                    "enum": ["rules", "second look"]
                   }
                 },
                 "required": ["step", "at"],
@@ -5710,6 +5810,9 @@
                   },
                   "review": {
                     "type": "string"
+                  },
+                  "reserves": {
+                    "enum": ["rules", "second look"]
                   }
                 },
                 "required": ["at"],

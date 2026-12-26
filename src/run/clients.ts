@@ -38,6 +38,7 @@ import {
   resolveAngles,
   resolveChoices,
   resolveReaders,
+  resolveReserve,
   reviewMode,
   verifyResearchOn,
 } from './choice.js'
@@ -364,6 +365,42 @@ export function researchWays(root: string, store: string) {
 /** What writes the case against a decision, and whether it is asked for each time (#528). */
 export const againstChoice = (root: string, store: string, env: NodeJS.ProcessEnv) =>
   resolveAgainst(readConfig(root), readUserConfig(store), currentChoices(root, store, env).review)
+
+export interface ReserveChoices {
+  writer: Resolved
+  reader: Resolved
+}
+
+/** What writes the checks that a builder does not see, and what looks at them again (#684). */
+export function reserveChoices(
+  root: string,
+  store: string,
+  env: NodeJS.ProcessEnv,
+  given?: Given,
+): ReserveChoices {
+  const [repository, user] = [readConfig(root), readUserConfig(store)]
+  const { review } = currentChoices(root, store, env, given)
+  return {
+    writer: resolveReserve(repository, user, review),
+    reader: resolveAngles({ angles: [], repository, user, review }).refuter,
+  }
+}
+
+export const reserveNeeds = ({ writer, reader }: ReserveChoices) => [
+  { name: 'writer of the reserved checks', setting: 'reserve', choice: writer },
+  { name: 'second look at the reserved checks', setting: 'review-refute', choice: reader },
+]
+
+/** What can build a task of these difficulties. One can move up, so the levels above them count too. */
+export function buildersOf<C extends Choice>(
+  { build, levels }: Pick<StepChoices<C>, 'build' | 'levels'>,
+  covered: readonly Level[],
+): C[] {
+  const from = Math.min(...covered.map((level) => LEVELS.indexOf(level)))
+  return LEVELS.slice(from).flatMap((level) =>
+    level === 'normal' ? (build ?? []) : (levels?.[level] ?? build ?? []),
+  )
+}
 
 export const asksAgainst = (root: string, store: string) =>
   [readConfig(root), readUserConfig(store)]

@@ -28,7 +28,7 @@ import type {
   replanned,
 } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
-import type { reservedCheck, reservedStanding } from '../contracts/shared.js'
+import type { reservedCheck, reservedStanding, reservedWritten } from '../contracts/shared.js'
 import type { signalRun, unreproduced } from '../contracts/signals.js'
 import { type ResearchAngle, withAngle } from '../discover/angles.js'
 import {
@@ -242,6 +242,10 @@ export interface RunState {
   } | null
   /** The reserved checks that the approval of the plan saw (#682). */
   reserved?: Value<typeof reservedStanding>
+  /** What a model wrote of them for this spec, also when nothing was left (#684). */
+  reservedWritten?: Value<typeof reservedWritten>
+  /** Its turns, for a person who asked for them outside any headless run. */
+  reserveCosts?: Value<typeof checkCost>[]
   /** The goal that it is an attempt of, with when it started (#605). */
   goalOf?: Value<typeof goalRun>
   /** Why the last check could not say whether it helps its goal. */
@@ -529,6 +533,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
             at: event.at,
             ...(event.review ? { review: event.review } : {}),
             ...(event.angles ? { angles: event.angles } : {}),
+            ...(event.reserves ? { reserves: event.reserves } : {}),
           }
         break
       case 'headless.interrupted':
@@ -851,7 +856,11 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
             state.specHash !== event.hash || state.reserved?.hash !== event.reserved?.hash
           if (other && state.lastCheck?.passed) state.lastCheck = null
         } else if (!event.successOnly) state.phase = 'approved'
-        if (state.specHash !== event.hash) settleSpecAnswers(state, 'spec')
+        if (state.specHash !== event.hash) {
+          settleSpecAnswers(state, 'spec')
+          // Another spec can need checks that the last one did not.
+          if (state.specHash) delete state.reservedWritten
+        }
         if (state.planReviews) {
           // What was approved ends its rounds, and a later revision has all of them again.
           state.planReviews.used = 0
@@ -937,6 +946,21 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       case 'check.unable':
         state.unable = event.checks
         break
+      case 'reserved.written': {
+        const { count, left, hash, writer, sameModel, grant, problem, turns } = event
+        if (turns) state.reserveCosts = [...(state.reserveCosts ?? []), ...turns]
+        if (problem) break
+        state.reservedWritten = {
+          ...{ at: event.at, count, left, writer },
+          ...(sameModel ? { sameModel } : {}),
+          ...(grant ? { grant } : {}),
+        }
+        if (!grant || !hash) break
+        state.reserved = { hash, count, by: 'model' }
+        // They did not run in a check that came before them.
+        if (state.lastCheck?.passed && isUncommittedBuild(state)) state.lastCheck = null
+        break
+      }
       case 'reserved.extended':
         for (const told of state.reserved?.told ?? []) told.since = 0
         break
@@ -1260,7 +1284,13 @@ function approveReserved(
   }
   if (wrong(state.lastCheck?.reserved?.failed)) state.lastCheck = null
   const told = state.reserved?.told?.filter(({ rule }) => !(now?.corrected ?? []).includes(rule))
-  if (now) state.reserved = { hash: now.hash, count: now.count, ...(told?.length ? { told } : {}) }
+  const by = state.reserved?.hash === now?.hash ? state.reserved?.by : undefined
+  if (now)
+    state.reserved = {
+      ...{ hash: now.hash, count: now.count },
+      ...(told?.length ? { told } : {}),
+      ...(by ? { by } : {}),
+    }
   else delete state.reserved
 }
 

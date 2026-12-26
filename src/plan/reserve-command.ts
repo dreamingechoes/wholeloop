@@ -11,7 +11,9 @@ import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import { during } from '../cli/progress.js'
 import { boundCommand } from '../integrations/project-runner.js'
+import { choiceName } from '../run/choice.js'
 import { isOwnTerminal } from '../run/guard.js'
+import { leftOut, reserveForPerson } from '../run/reserve.js'
 import { headCommit } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { checkedTree, type RunState } from '../state/project.js'
@@ -27,7 +29,7 @@ import {
 } from './reserved.js'
 
 export const RESERVE_USAGE =
-  'wl plan reserve <slug> [--check | --last | --more | --accept "<why>"] [--json]'
+  'wl plan reserve <slug> [--write | --check | --last | --more | --accept "<why>"] [--json]'
 
 const TODAY = { passed: 'passes', failed: 'fails', 'no answer': 'no answer' } as const
 const SAYS = {
@@ -87,6 +89,7 @@ export async function reservePlan(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,
     {
+      write: { type: 'boolean' },
       check: { type: 'boolean' },
       last: { type: 'boolean' },
       more: { type: 'boolean' },
@@ -100,14 +103,16 @@ export async function reservePlan(args: string[], io: Io): Promise<number> {
   if (!slug || positionals.length > 1) throw usageError('Name one plan.', RESERVE_USAGE)
   const accept = values.accept?.trim()
   if (
-    [values.check, values.last, values.more, values.accept !== undefined].filter(Boolean).length > 1
+    [values.write, values.check, values.last, values.more, values.accept !== undefined].filter(
+      Boolean,
+    ).length > 1
   )
-    throw usageError('Choose one of --check, --last, --more and --accept.', RESERVE_USAGE)
+    throw usageError('Choose one of --write, --check, --last, --more and --accept.', RESERVE_USAGE)
   if (values.accept !== undefined && (!accept || accept.includes('\n')))
     throw usageError('--accept needs your reason in one quoted line.', RESERVE_USAGE)
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
-  const run = findRun(store, root, slug)
+  let run = findRun(store, root, slug)
   if (run?.kind !== 'change')
     throw noRunNamed(slug, {
       what: 'plan of a change *',
@@ -124,10 +129,29 @@ export async function reservePlan(args: string[], io: Io): Promise<number> {
     )
   const created = openReserved(store, run.id, RESERVED_TEMPLATE(slug))
   const folder = reservedFolder(store, run.id)
+  if (values.write) {
+    const { rules, problems } = readReserved(store, run.id)
+    if (rules.length || problems.length)
+      refuse(
+        `${slug} has reserved checks already.`,
+        `edit them in ${join(folder, RESERVED_RULES)}, or remove its rules to ask for others.`,
+      )
+    if (run.commit)
+      refuse(
+        `${slug} is already committed.`,
+        'reserved checks belong to a change before its build.',
+      )
+    await reserveForPerson({ root, store, run }, io)
+    run = findRun(store, root, slug) ?? run
+  }
   const reserved = readReserved(store, run.id)
   const told = run.reserved?.told ?? []
   const warnings = telling(store, run.id, reserved)
   const approved = reserved.hash === (run.reserved?.hash ?? null)
+  const written = run.reservedWritten && {
+    writer: run.reservedWritten.writer,
+    left: leftOut(store, run.id),
+  }
   const about = {
     ...{ run: run.id, slug, folder, file: join(folder, RESERVED_RULES) },
     ...(created ? { created: true as const } : {}),
@@ -136,6 +160,7 @@ export async function reservePlan(args: string[], io: Io): Promise<number> {
     approved,
     ...(told.length ? { told: told.map(({ rule, times }) => ({ rule, times })) } : {}),
     ...(warnings.length ? { warnings } : {}),
+    ...(written ? { written } : {}),
   }
   if (values.more || accept) {
     const context = loadRun(io, slug, RESERVE_USAGE)
@@ -246,6 +271,12 @@ export async function reservePlan(args: string[], io: Io): Promise<number> {
           return `  - ${text}${times ? `   sent the change back ${times === 1 ? 'once' : `${times} times`}` : ''}`
         }),
         ...reserved.problems.map((line) => `  ! ${line}`),
+        ...(written
+          ? [
+              `${choiceName(written.writer)} ${run.reservedWritten?.count ? 'wrote them' : 'was asked for some, and none was kept'}${run.reserved?.by ? ', and no person read them' : ''}.${written.left.length ? ' Left out:' : ''}`,
+              ...written.left.map(({ rule, why }) => `  - ${rule}. ${why}`),
+            ]
+          : []),
         ...(next ? [next] : []),
         'Whoever builds this change is never told what they are. It only learns the rule that failed.',
         ...(open ? [NOT_SECRET] : []),

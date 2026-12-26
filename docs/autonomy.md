@@ -572,6 +572,37 @@ wl policy grant --until ready --points spec,result,ready --review angles --check
 It needs `--review angles`, because the reviewers are told what changed and look at it. No preset includes it. The pull
 request and `wl policy report` say that a policy accepted it.
 
+### Checks from another model
+
+With nobody there, nobody writes [checks that the builder does not see](loop.md#checks-that-the-builder-does-not-see). A
+model that does not build the change can do it:
+
+```text
+$ wl config set reserve-model <model> --user
+$ wl policy grant --until ready --points spec,result,ready --review angles --reserved --preview
+…
+Each change needs reserved checks: up to 3, written by <client> <model>, which does not build it.
+  A second reader, <client> <other model>, takes away the ones that the task does not ask for.
+  The builder only learns the rule that failed.
+  They are two more turns. Usually: not enough to compare yet (no changes with these models, and it takes 5).
+  The builder could look for them when its turns run on this machine. Grant with --isolated to keep it away from them.
+```
+
+They are written once the spec is approved and before the build starts.
+
+| What happens | With `--reserved` | Without it, once `reserve-model` or `reserve-client` is set |
+| --- | --- | --- |
+| The checks passed | The policy decides, and its evidence says that a model wrote them and no person read them | The same |
+| None is left for a task | The task waits for you once, and nothing is built. Write one yourself, or grant the policy without the option | The build goes on, and the pull request says that there are none |
+| The model could also build | The grant is refused, and it says what to change. `wl` compares the names of the models, so name both when they use the same client | It is allowed, and the pull request says it |
+| A client or your project could not answer | The task waits, and is tried again as after any other problem of the project | The same |
+
+`reserved-for normal,hard` leaves out the easy tasks. The grant keeps the difficulties that you saw. Your own reserved checks
+count too, and then no model writes any. When you review a change yourself, your review is enough.
+
+Both turns count in the limits of the policy, and `wl cost` shows them as a step of their own. No preset includes
+`--reserved`.
+
 ### Merge with nobody there
 
 A policy can also merge what it left ready. No preset includes it and `wl setup` does not offer it: you name the end and

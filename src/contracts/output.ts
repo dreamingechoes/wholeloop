@@ -41,6 +41,7 @@ import {
   modelCost,
   movedUp,
   reviewSource,
+  stepChoice,
   stepSource,
 } from './headless.js'
 import { integrationBinding, recipeProposal, recipeSource } from './integrations.js'
@@ -137,6 +138,7 @@ import {
   reservedCheck,
   reservedOutput,
   reservedStanding,
+  reservedWritten,
   runLink,
   scope,
   slice,
@@ -964,6 +966,13 @@ export const outputSchemas = {
     warnings: optional(strings),
     accepted: optional(string),
     extended: optional(literal(true)),
+    /** What a model wrote, and what was taken away of it with the reason. */
+    written: optional(
+      object({
+        writer: stepChoice,
+        left: array(object({ rule: string, why: string })),
+      }),
+    ),
     next: optional(string),
   }),
   'wholeloop/plan-check@1': union(
@@ -1222,6 +1231,18 @@ export const outputSchemas = {
     enough: optional(policyEnough),
     /** The last trial of the environment that the policy requires. */
     isolation: optional(isolationTrial),
+    /** The two turns that write the checks which a builder does not see, when some work gets them. */
+    reserving: optional(
+      object({
+        required: boolean,
+        for: array(difficultyLevel),
+        limit: number,
+        writer: stepChoice,
+        reader: stepChoice,
+        sameModel: optional(literal(true)),
+        usually: string,
+      }),
+    ),
   }),
   'wholeloop/maintenance@1': object({ routines: array(routineReport) }),
   'wholeloop/maintenance-item@1': object({
@@ -1350,6 +1371,8 @@ export const outputSchemas = {
         attempts: number,
         lastCheck: nullable(lastCheck),
         reserved: optional(reservedStanding),
+        reservedWritten: optional(reservedWritten),
+        reserveCosts: optional(array(checkCost)),
         from: optional(runLink),
         goalOf: optional(goalRun),
         unmeasured: optional(goalUnmeasured),

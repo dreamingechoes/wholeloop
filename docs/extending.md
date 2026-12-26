@@ -1222,7 +1222,8 @@ Does the spec say what happens with each piece of personal data that it touches?
 ## Write a guide of your own
 
 A [guide](loop.md#choose-the-guide-that-each-model-reads) is a folder with one Markdown file for each step: `plan.md`,
-`build.md`, `frame.md` or `discover.md`. A step without a file reads the standard guide. Put the folder in
+`build.md`, `frame.md` or `discover.md`, and `reserve.md` for the model that writes
+[reserved checks](loop.md#checks-that-the-builder-does-not-see). A step without a file reads the standard guide. Put the folder in
 `.wholeloop/guides/` to share it with the repository, or in `~/.wholeloop/guides/` to have it in every repository of yours.
 
 A team usually wants to add what only it knows. With `extends`, its text goes after the guide it names. This one is

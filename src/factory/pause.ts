@@ -275,7 +275,7 @@ export function openIntake(factory: Factory) {
       }
     if (grant.isolated) {
       const { env } = underGrant(io, grant)
-      const clients = factoryClients(factory, grant.until)
+      const clients = factoryClients(factory, grant)
       try {
         await requireIsolation({ root, store, env, clients }, now, true)
       } catch (error) {
@@ -298,7 +298,7 @@ export function openIntake(factory: Factory) {
         : undefined
     }
     const usable = async (options: Factory['options']) => {
-      for (const client of factoryClients({ ...factory, options }, grant.until)) {
+      for (const client of factoryClients({ ...factory, options }, grant)) {
         const found = await out(client)
         if (found) return found
       }
