@@ -1,0 +1,33 @@
+{
+  "title": "Go",
+  "detect": {
+    "files": ["go.mod", "go.work"]
+  },
+  "checks": [
+    {
+      "name": "vet",
+      "command": "go vet ./...",
+      "when": [
+        {
+          "files": ["go.mod"]
+        }
+      ]
+    },
+    {
+      "name": "test",
+      "command": "go test -v ./...",
+      "when": [
+        {
+          "files": ["go.mod"]
+        }
+      ]
+    }
+  ],
+  "lines": "passed=--- PASS: {name} ({any});failed=--- FAIL: {name} ({any});skipped=--- SKIP: {name} ({any})",
+  "members": [
+    {
+      "file": "go.work",
+      "pattern": "^(?:use)?\\s+(\\./[^\\s()]+)"
+    }
+  ]
+}

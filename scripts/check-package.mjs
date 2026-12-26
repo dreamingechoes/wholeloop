@@ -25,7 +25,7 @@ const run = (command, args, cwd, env = process.env) =>
 try {
   const expected = run(
     'git',
-    ['ls-files', '-z', '--', 'skills/', 'adapters/', 'schemas/', 'recipes/'],
+    ['ls-files', '-z', '--', 'skills/', 'adapters/', 'schemas/', 'recipes/', 'conventions/'],
     root,
   )
     .split('\0')

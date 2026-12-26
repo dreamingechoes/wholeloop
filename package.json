@@ -16,7 +16,8 @@
     "guides",
     "adapters",
     "schemas",
-    "recipes"
+    "recipes",
+    "conventions"
   ],
   "engines": {
     "node": ">=22.13"

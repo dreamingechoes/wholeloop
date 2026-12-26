@@ -165,6 +165,34 @@ it('takes several commands from a client, with their names, and shares them when
   })
 })
 
+it('asks for the command when the one of a convention does not work', async () => {
+  const f = terminal()
+  const repo = unknown({ ...UNKNOWN, Makefile: 'check:\n\t./prove-it-all\n' })
+  const { code, out, err, left } = await f.talk(
+    ...([repo, '', '', '', 'none', 'y', 'y', 'y', './prove.sh', './collect.sh', 'y'] as const),
+  )
+  expect(code, out + err).toBe(0)
+  expect(left).toEqual([])
+  expect(out).toMatch(/Checks +check, from Makefile \(Make\)/)
+  expect(titles(out)[0]).toBe('How do you want to work?')
+  expect(titles(out)).toContain('Which command proves that a change works?')
+  expect(out).toContain('A build can work here.')
+  expect(f.settings(repo)).toMatchObject({
+    checks: [{ command: './prove.sh' }],
+    setup: './collect.sh',
+  })
+})
+
+it('takes from a client the command that corrects a convention', async () => {
+  const f = machine()
+  const repo = unknown({ ...UNKNOWN, Makefile: 'check:\n\t./prove-it-all\n' })
+  const { code } = await f.look(repo)
+  const args = ['--apply', code, 'check.prove=./prove.sh', 'client=none', 'approvals=none']
+  const applied = await f.call(repo, args)
+  expect(applied.code, applied.err).toBe(0)
+  expect(await f.wl(repo, 'check', '--list')).toBe('prove: ./prove.sh')
+})
+
 it('asks nothing when a check is known, whatever the project also names', async () => {
   const f = machine()
   const known = project({ ...UNKNOWN, 'package.json': '{"scripts":{"test":"./prove.sh"}}\n' })
@@ -176,9 +204,8 @@ it('asks nothing when a check is known, whatever the project also names', async 
   await f.wl(declared, 'config', 'add-check', 'prove', './prove.sh')
   expect(await names(declared)).toEqual([])
   // A lockfile says what a new copy needs, whatever proves the change.
-  expect(await names(unknown({ ...UNKNOWN, 'mix.lock': '%{}\n', 'test/a.zz': '' }))).toEqual([
-    'check',
-  ])
+  const locked = { 'package.json': '{}\n', 'package-lock.json': '{}\n', 'test/a.zz': '' }
+  expect(await names(unknown({ ...UNKNOWN, ...locked }))).toEqual(['check'])
 })
 
 const TOOL = {
@@ -198,7 +225,8 @@ it('asks how to read the tests, and keeps only a way that reads one', async () =
   expect(code, out + err).toBe(0)
   expect(left).toEqual([])
   expect(out).toMatch(/1 {2}proofs\/\*\* +from proofs\/titles\.zz/)
-  expect(out).toContain('wl cannot read which tests ran')
+  // Said once with the question, and once by the trial of the report that nobody wrote.
+  expect(out.match(/wl cannot read which tests ran/g)).toHaveLength(2)
   expect(out).toContain('    DONE trims titles in 3 ticks')
   expect(out).toContain('Nothing was set: no line of that output is like these.')
   expect(out).toContain('Nothing was set: this check did not write the report out/report.xml.')

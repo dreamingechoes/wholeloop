@@ -2,7 +2,8 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { type Config, SETUP_BY_LOCKFILE, setupCommand } from '../check/config.js'
+import { type Config, setupCommand } from '../check/config.js'
+import { conventionCatalog } from '../check/conventions.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import { projectRunner, runProjectCommand } from '../integrations/project-runner.js'
 import { uncommittedPaths } from '../shared/git.js'
@@ -18,13 +19,21 @@ const MANIFESTS = [
   'go.mod',
   'Cargo.toml',
 ]
-const LOCKS = [
-  ...SETUP_BY_LOCKFILE.map(([name]) => name),
-  'uv.lock',
-  'poetry.lock',
-  'go.sum',
-  'Cargo.lock',
-]
+const LOCKS = ['uv.lock', 'poetry.lock', 'go.sum', 'Cargo.lock']
+/** The files that say what a project needs, with the ones of every convention, also of its own (#641). */
+function dependencyFiles(work: string): { manifests: string[]; locks: string[] } {
+  const known = [...conventionCatalog(work).loaded.values()].filter(
+    ({ prepare }) => prepare?.length,
+  )
+  const locks = known.flatMap(({ prepare = [] }) => prepare.map(({ file }) => file))
+  const manifests = known.flatMap(({ detect }) =>
+    detect.files.filter((name) => !name.includes('*')),
+  )
+  return {
+    manifests: [...new Set([...MANIFESTS, ...manifests])],
+    locks: [...new Set([...locks, ...LOCKS])],
+  }
+}
 const UPDATE_LOCK: Record<string, string> = {
   'package-lock.json': 'npm install',
   'pnpm-lock.yaml': 'pnpm install --no-frozen-lockfile',
@@ -54,10 +63,11 @@ export async function prepareBuildSetup(
   fresh = false,
   runner = projectRunner(work, env),
 ): Promise<SetupResult | null> {
-  const configured = setupCommand(config, (file) => existsSync(join(work, file)))
+  const configured = setupCommand(config, work)
   const command = configured?.command ?? null
-  const manifests = fingerprint(work, MANIFESTS)
-  const locks = fingerprint(work, LOCKS)
+  const files = dependencyFiles(work)
+  const manifests = fingerprint(work, files.manifests)
+  const locks = fingerprint(work, files.locks)
   const previous = fresh
     ? undefined
     : [...readRun(store, run.id)].reverse().find((event) => event.type === 'build.setup')
@@ -76,15 +86,17 @@ export async function prepareBuildSetup(
   const manifestChanged =
     previous?.type === 'build.setup'
       ? previous.manifests !== manifests
-      : MANIFESTS.some((file) => edits.includes(file))
+      : files.manifests.some((file) => edits.includes(file))
   const lockChanged =
     previous?.type === 'build.setup'
       ? previous.locks !== locks
-      : LOCKS.some((file) => edits.includes(file))
+      : files.locks.some((file) => edits.includes(file))
   const refresh =
-    configured && manifestChanged && !lockChanged ? UPDATE_LOCK[configured.source] : undefined
+    configured?.steps && manifestChanged && !lockChanged
+      ? configured.steps.map(({ command, file }) => UPDATE_LOCK[file] ?? command).join(' && ')
+      : undefined
   const setup = configured
-    ? { ...configured, command: refresh ?? configured.command }
+    ? { source: configured.source, command: refresh ?? configured.command }
     : manifestChanged && (config?.setup === undefined || config.setup === 'detect') && usesNpm(work)
       ? { source: 'package.json', command: 'npm install' }
       : null
@@ -118,20 +130,20 @@ export async function prepareBuildSetup(
     }
     result = { ...setup, seconds: Math.round(ms / 1000) }
   }
-  if (fingerprint(work, MANIFESTS) !== manifests)
+  if (fingerprint(work, files.manifests) !== manifests)
     throw new CliError(
       'A manifest changed during setup.',
       EXIT.refused,
       'run the command again with the current manifest.',
     )
   // A resolver may have written the lockfile that the next attempt should test and commit.
-  const after = setupCommand(config, (file) => existsSync(join(work, file)))
+  const after = setupCommand(config, work)
   appendEvent(store, run.id, root, {
     type: 'build.setup',
     command: after?.command ?? null,
     ...(runner.source ? { bindingSource: runner.source } : {}),
     manifests,
-    locks: fingerprint(work, LOCKS),
+    locks: fingerprint(work, files.locks),
   })
   return result
 }

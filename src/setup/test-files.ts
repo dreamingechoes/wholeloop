@@ -15,8 +15,10 @@ const ASIDE =
 const looks = (name: string) => WORD.test(name.toLowerCase()) || CAMEL.test(name)
 
 /** The patterns to propose, with a file of each one, or null when the usual names already find a test. */
-export function testFiles(paths: readonly string[]): Found[] | null {
-  const usual = DEFAULT_TEST_PATHS.split(',')
+export function testFiles(
+  paths: readonly string[],
+  usual: readonly string[] = DEFAULT_TEST_PATHS.split(','),
+): Found[] | null {
   if (paths.some((path) => matchesTestPath(path, usual))) return null
   const found = new Map<string, string>()
   for (const path of paths) {

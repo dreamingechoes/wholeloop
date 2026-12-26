@@ -1,6 +1,7 @@
 // Bundles the CLI into one dependency-free file so it can be installed and run with plain Node.
 import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
+import { readConventions } from './conventions.mjs'
 import { readPage } from './page.mjs'
 import { readRecipes } from './recipes.mjs'
 import { readGuides, readSkills } from './skills.mjs'
@@ -21,6 +22,7 @@ await build({
   define: {
     __WL_VERSION__: JSON.stringify(version),
     __WL_RECIPES__: JSON.stringify(readRecipes(new URL('..', import.meta.url).pathname)),
+    __WL_CONVENTIONS__: JSON.stringify(readConventions(new URL('..', import.meta.url).pathname)),
     __WL_GUIDES__: JSON.stringify(readGuides(new URL('..', import.meta.url).pathname)),
     __WL_PAGE__: JSON.stringify(readPage(new URL('..', import.meta.url).pathname)),
     __WL_SKILLS__: JSON.stringify(readSkills(new URL('..', import.meta.url).pathname)),

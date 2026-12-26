@@ -48,7 +48,8 @@ const started = repeatFixture(
       }),
       '.gitignore': 'out/\n',
       'titles.zz': 'title := trim text\n',
-      'proofs/titles.zz': 'trims titles|titles.zz|trim text\n',
+      // The function of a test that was there before, which a criterion names by its words.
+      'proofs/titles.zz': 'test_trims_titles|titles.zz|trim text\n',
     })
     const origin = tempDir()
     git(origin, 'git', ['init', '--quiet', '--bare', '--initial-branch=main'])
@@ -76,7 +77,7 @@ const started = repeatFixture(
       specPath(root, SLUG),
       SPEC.replace(/slug: .*/, `slug: ${SLUG}`).replace(
         /- \[ \] .*checked by.*/,
-        '- [ ] A title has a code — checked by test "codes a title"',
+        '- [ ] A title has a code — checked by test "codes a title"\n- [ ] Titles are trimmed — checked by test "trims titles"',
       ),
     )
     await ready(root, 'plan', 'approve', SLUG)
@@ -136,6 +137,25 @@ describe.each([
   })
 })
 
+it.each([
+  ['a function with those words', 'test_codes_a_title|codes.zz|first letters\n', PRINTS],
+  [
+    'the end of its group',
+    'a title|codes.zz|first letters\n',
+    // The tool puts the group before the name of this one.
+    PRINTS.replaceAll(' $1 in', ' ${group}$1 in').replace(
+      'if grep',
+      'group=; [ "$name" != "a title" ] || group="codes "\n    if grep',
+    ),
+  ],
+])('proves a test that its file writes as %s', async (_, proofs, check) => {
+  const files = { 'codes.zz': CODES, 'proofs/codes.zz': proofs }
+  const { code, out, criterion, proof } = await build({ files, set: [FORMAT], check })
+  expect(code, out).toBe(0)
+  expect(criterion).toMatchObject({ status: 'passed' })
+  expect(proof).toMatchObject({ status: 'sensitive', base: 'failed' })
+})
+
 it('proves a test that stops the tool before it names any, as when it does not compile', async () => {
   const compiles = `for proofs in proofs/*.zz; do
   while IFS='|' read -r name file text; do [ -f "$file" ] || { echo "unknown $file"; exit 1; }; done < "$proofs"
@@ -168,7 +188,7 @@ it.each<[string, Case, string[]]>([
     {
       files: { 'codes.zz': CODES + CODED },
       set: [FORMAT],
-      check: `echo "DONE codes a title in 1 ticks"`,
+      check: 'for name in "codes a title" test_trims_titles; do echo "DONE $name in 1 ticks"; done',
     },
     ['this test is in codes.zz, which test-paths does not name'],
   ],

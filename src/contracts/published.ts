@@ -1,5 +1,6 @@
 // The files in schemas/ are a distribution of the same contracts used by the CLI and the store.
 import eventV1 from '../../schemas/event@1.json' with { type: 'json' }
+import { conventionSchema } from './conventions.js'
 import { eventSchema, eventSchemaName } from './events.js'
 import { recipeSchema } from './integrations.js'
 import { outputSchemas } from './output.js'
@@ -26,6 +27,7 @@ export function publishedSchemas() {
         ...entries,
         [eventSchemaName, eventSchema] as const,
         ['wholeloop/recipe@1', recipeSchema] as const,
+        ['wholeloop/convention@1', conventionSchema] as const,
       ].map(([name, schema]) => [
         `${name.slice('wholeloop/'.length)}.json`,
         { $schema: 'https://json-schema.org/draft/2020-12/schema', title: name, ...schema },

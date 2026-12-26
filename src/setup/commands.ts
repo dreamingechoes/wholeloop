@@ -2,6 +2,7 @@
 // (#639). They are found by what they say and never by the tool, because no list has every tool.
 import { accessSync, constants, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { conventionsIn } from '../check/conventions.js'
 import { pipelineCommands } from './pipeline.js'
 
 export interface Found {
@@ -43,7 +44,8 @@ function runnable(command: string): boolean {
   )
 }
 
-type Kind = 'proof' | 'prepare' | 'other'
+/** A program of the project whose name does not say what it does is only shown when nothing else is. */
+type Kind = 'proof' | 'prepare' | 'other' | 'unsaid'
 function kindOf(command: string): Kind {
   const last = command.split('&&').at(-1) ?? ''
   if (PREPARE.test(last)) return 'prepare'
@@ -77,12 +79,6 @@ const PIPELINES = [
     folder: '',
     name: /^(?:\.gitlab-ci|\.travis|\.woodpecker|\.drone|azure-pipelines|bitbucket-pipelines)\.ya?ml$|^Jenkinsfile$/,
   },
-]
-/** A task runner names what can be done with the project, and each one writes it in its own way. */
-const RUNNERS = [
-  { name: /^(?:GNU)?[Mm]akefile$/, run: 'make', target: /^([A-Za-z\d][\w.-]*)\s*:(?!=)/gm },
-  { name: /^\.?[Jj]ustfile$/, run: 'just', target: /^@?([A-Za-z][\w-]*)(?: [^:=\n]*)?:(?!=)/gm },
-  { name: /^[Tt]askfile\.ya?ml$/, run: 'task', target: /^ {2}([A-Za-z][\w-]*):/gm },
 ]
 const DOCUMENTS = {
   folders: ['', 'docs', '.github'],
@@ -121,7 +117,7 @@ export function documentCommands(text: string): string[] {
 function executable(path: string): boolean {
   try {
     accessSync(path, constants.X_OK)
-    return true
+    return statSync(path).isFile()
   } catch {
     return false
   }
@@ -132,8 +128,13 @@ export function commandsIn(root: string): Commands {
   const all: (Found & { kind: Kind })[] = []
   const add = (file: string, commands: readonly string[], others = false) => {
     for (const command of commands) {
-      const kind = kindOf(command)
-      if (runnable(command) && (others || kind !== 'other')) all.push({ command, file, kind })
+      let kind = kindOf(command)
+      if (kind === 'other' && !others) {
+        const [program = ''] = command.split(' ')
+        if (!program.startsWith('./') || !executable(join(root, program))) continue
+        kind = 'unsaid'
+      }
+      if (runnable(command)) all.push({ command, file, kind })
     }
   }
   const inside = (folder: string) => filesIn(join(root, folder))
@@ -141,12 +142,8 @@ export function commandsIn(root: string): Commands {
   for (const { folder, name } of PIPELINES)
     for (const file of inside(folder).filter((one) => name.test(one)))
       add(at(folder, file), pipelineCommands(read(join(root, folder, file))), true)
-  for (const { name, run, target } of RUNNERS)
-    for (const file of inside('').filter((one) => name.test(one)))
-      add(
-        file,
-        [...read(join(root, file)).matchAll(target)].map(([, one]) => `${run} ${one}`),
-      )
+  // A task runner names what can be done with the project.
+  for (const { command, file } of conventionsIn(root).targets) add(file, [command])
   for (const folder of DOCUMENTS.folders)
     for (const file of inside(folder).filter((one) => DOCUMENTS.name.test(one)))
       add(at(folder, file), documentCommands(read(join(root, folder, file))))
@@ -163,7 +160,11 @@ export function commandsIn(root: string): Commands {
       .flatMap((kind) => once.filter((one) => one.kind === kind))
       .slice(0, SHOWN)
       .map(({ command, file }) => ({ command, file }))
-  return { proof: of('proof', 'other'), prepare: of('prepare') }
+  const [proof, prepare] = [of('proof', 'other'), of('prepare')]
+  return {
+    proof: proof.length ? proof : of('unsaid'),
+    prepare: prepare.length ? prepare : of('unsaid'),
+  }
 }
 
 /** The name of a check that a person gave only as a command. */

@@ -1,0 +1,28 @@
+{
+  "title": "Elixir",
+  "detect": {
+    "files": ["mix.exs"]
+  },
+  "checks": [
+    {
+      "name": "lint",
+      "command": "mix credo",
+      "when": [
+        {
+          "files": [".credo.exs"]
+        }
+      ]
+    },
+    {
+      "name": "test",
+      "command": "mix test --trace"
+    }
+  ],
+  "prepare": [
+    {
+      "file": "mix.lock",
+      "command": "mix deps.get"
+    }
+  ],
+  "lines": "passed=* test {name} ({any}ms) [L#{any}];failed={any}) test {name} ({any});skipped=* test {name} (skipped) [L#{any}]"
+}

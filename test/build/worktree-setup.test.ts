@@ -7,7 +7,7 @@ import { setupCommand } from '../../src/check/config.js'
 import { run } from '../../src/cli/run.js'
 import { appendEvent, readRun } from '../../src/state/store.js'
 import { SLUG, titleTests } from '../helpers/flow.js'
-import { run as sh } from '../helpers/temp.js'
+import { run as sh, tempDir } from '../helpers/temp.js'
 
 import { approved, COLLAPSE, implement, prepareApproved, WORKTREE } from './worktree-fixture.js'
 
@@ -176,19 +176,22 @@ describe('preparing a new worktree (#158)', () => {
   )
 
   it.each([
-    ['package-lock.json', 'npm ci'],
-    ['pnpm-lock.yaml', 'pnpm install --frozen-lockfile'],
-    ['yarn.lock', 'yarn install --immutable'],
-    ['Gemfile.lock', 'bundle install'],
-    ['mix.lock', 'mix deps.get'],
-  ])('detects the setup from %s', (lockfile, command) => {
-    expect(setupCommand(null, (file) => file === lockfile)).toEqual({ command, source: lockfile })
+    ['package-lock.json', 'package.json', 'npm ci'],
+    ['pnpm-lock.yaml', 'package.json', 'pnpm install --frozen-lockfile'],
+    ['yarn.lock', 'package.json', 'yarn install --immutable'],
+    ['Gemfile.lock', 'Gemfile', 'bundle install'],
+    ['mix.lock', 'mix.exs', 'mix deps.get'],
+  ])('detects the setup from %s', (lockfile, manifest, command) => {
+    const root = tempDir()
+    writeFileSync(join(root, manifest), '{}')
+    writeFileSync(join(root, lockfile), '')
+    expect(setupCommand(null, root)).toMatchObject({ command, source: lockfile })
   })
 
   it('runs no setup without a lockfile or with none', () => {
-    expect(setupCommand(null, () => false)).toBeNull()
-    expect(setupCommand({ setup: 'none' }, () => true)).toBeNull()
-    expect(setupCommand({ setup: 'make deps' }, () => true)).toEqual({
+    expect(setupCommand(null, tempDir())).toBeNull()
+    expect(setupCommand({ setup: 'none' }, tempDir())).toBeNull()
+    expect(setupCommand({ setup: 'make deps' }, tempDir())).toEqual({
       command: 'make deps',
       source: 'declared',
     })

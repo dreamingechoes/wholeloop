@@ -77,9 +77,27 @@ export const lastPart = (full: string) =>
     .at(-1)
     ?.trim() ?? full
 
+const named = (full: string, name: string) => lastPart(full) === name || full.endsWith(` > ${name}`)
+
+const letters = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+/**
+ * In many languages a test is a function, so the words of its name have to be written as test_trims_the_ends or
+ * TestTrimsTheEnds (#641). All of the name has to be there: only its spaces, its marks and "test" can change.
+ */
+function asFunction(full: string, name: string): boolean {
+  const words = letters(name)
+  const own = letters(functionName(full) ?? '')
+  return words !== '' && (own === words || own === `test${words}`)
+}
+
+/** The function of a reported name, as its file has it, or null when the name is a sentence. */
+export function functionName(full: string): string | null {
+  const part = lastPart(full).replace(/\([^\s()]*\)$|\[[^\]]*\]$/, '')
+  return part && !/\s/.test(part) ? (part.split(/[/.#]/).at(-1) ?? null) : null
+}
+
 /** Whether a reported name is this test, also when the name has the mark that separates its suites. */
-export const namesTest = (full: string, name: string) =>
-  lastPart(full) === name || full.endsWith(` > ${name}`)
+export const namesTest = (full: string, name: string) => named(full, name) || asFunction(full, name)
 
 /**
  * The status of the test a criterion names. A runner prints the full path of a test, such as
@@ -89,11 +107,14 @@ export const namesTest = (full: string, name: string) =>
 export function findTest(results: Map<string, TestStatus>, name: string): TestStatus | null {
   const exact = results.get(name)
   if (exact) return exact
-  let found: TestStatus | null = null
-  for (const [full, status] of results) {
-    if (!namesTest(full, name)) continue
-    if (status === 'failed') return status
-    found = found === 'passed' ? found : status
+  for (const same of [named, asFunction]) {
+    let found: TestStatus | null = null
+    for (const [full, status] of results) {
+      if (!same(full, name)) continue
+      if (status === 'failed') return status
+      found = found === 'passed' ? found : status
+    }
+    if (found) return found
   }
-  return found
+  return null
 }

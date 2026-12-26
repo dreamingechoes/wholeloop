@@ -1,0 +1,26 @@
+{
+  "title": "Make",
+  "detect": {
+    "files": ["GNUmakefile", "makefile", "Makefile"]
+  },
+  "runner": true,
+  "run": "make {name}",
+  "targets": {
+    "pattern": "^([A-Za-z0-9][\\w.-]*)\\s*:(?!=)"
+  },
+  "everything": ["check", "ci", "verify", "validate"],
+  "checks": [
+    {
+      "name": "typecheck",
+      "targets": ["typecheck", "types", "tsc"]
+    },
+    {
+      "name": "lint",
+      "targets": ["lint"]
+    },
+    {
+      "name": "test",
+      "targets": ["test", "tests"]
+    }
+  ]
+}

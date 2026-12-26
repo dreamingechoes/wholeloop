@@ -1,0 +1,13 @@
+{
+  "title": ".NET",
+  "detect": {
+    "files": ["*.sln", "*.slnx", "*.csproj", "*.fsproj", "*.vbproj"]
+  },
+  "checks": [
+    {
+      "name": "test",
+      "command": "dotnet test --logger \"console;verbosity=normal\""
+    }
+  ],
+  "lines": "passed=Passed {name} [{any}];failed=Failed {name} [{any}];skipped=Skipped {name} [{any}]"
+}

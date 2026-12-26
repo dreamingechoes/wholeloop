@@ -11,10 +11,12 @@ import {
   readConfig,
   readSharedConfig,
   setupCommand,
+  testPaths,
   worktreeLinks,
   worktreesOn,
 } from '../check/config.js'
-import { detectChecks, formatCommand } from '../check/detect.js'
+import { conventionsIn } from '../check/conventions.js'
+import { checkOrigin, detectChecks, formatCommand } from '../check/detect.js'
 import { projectFiles } from '../check/test-paths.js'
 import { CliError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
@@ -76,11 +78,12 @@ const reasonOf = (error: unknown) => (error instanceof Error ? error.message : S
 function checks(root: string): Row | Blocker {
   const name = 'Checks'
   try {
-    const { checks: found, source } = detectChecks(root)
+    const detection = detectChecks(root)
+    const { checks: found, source } = detection
     if (found.length)
       return {
         name,
-        detail: `${found.map((check) => check.name).join(', ')}, from ${source === 'config' ? 'your settings' : source}`,
+        detail: `${found.map((check) => check.name).join(', ')}, from ${source === 'config' ? 'your settings' : checkOrigin(detection)}`,
       }
   } catch (error) {
     return { name, detail: reasonOf(error), next: 'correct the file, then run wl setup again' }
@@ -361,7 +364,7 @@ export function lookAt(root: string, io: Io): Look {
     codeHost(root, io.env),
     ...attempt(() => builders(config, io.env), []),
   ]
-  const setup = setupCommand(config, (file) => existsSync(join(root, file)))
+  const setup = setupCommand(config, root)
   const template = attempt(() => templateFor(root, io.env, 'pull-request').file, undefined)
   const store = storeRoot(io.env)
   const last = readSetupAnswers(store)
@@ -421,7 +424,12 @@ export function lookAt(root: string, io: Io): Look {
   )
   // Without a proposal, a project with known checks keeps the usual names for its first test.
   const tests =
-    config?.['test-paths'] === undefined ? attempt(() => testFiles(projectFiles(root)), null) : null
+    config?.['test-paths'] === undefined
+      ? attempt(
+          () => testFiles(projectFiles(root), testPaths(null, conventionsIn(root).tests)),
+          null,
+        )
+      : null
   const project = unproven
     ? projectQuestions(commandsIn(root), unprepared, tests)
     : tests?.length

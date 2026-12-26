@@ -1,0 +1,26 @@
+{
+  "title": "just",
+  "detect": {
+    "files": ["justfile", "Justfile", ".justfile"]
+  },
+  "runner": true,
+  "run": "just {name}",
+  "targets": {
+    "pattern": "^@?([A-Za-z][\\w-]*)(?: [^:\\n]*)?:(?!=)"
+  },
+  "everything": ["check", "ci", "verify", "validate"],
+  "checks": [
+    {
+      "name": "typecheck",
+      "targets": ["typecheck", "types", "tsc"]
+    },
+    {
+      "name": "lint",
+      "targets": ["lint"]
+    },
+    {
+      "name": "test",
+      "targets": ["test", "tests"]
+    }
+  ]
+}

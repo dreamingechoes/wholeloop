@@ -1,0 +1,101 @@
+{
+  "title": "Python",
+  "detect": {
+    "files": ["pyproject.toml", "setup.py", "setup.cfg", "tox.ini", "requirements*.txt"]
+  },
+  "checks": [
+    {
+      "name": "types",
+      "command": "{launcher} mypy .",
+      "when": [
+        {
+          "files": ["mypy.ini", ".mypy.ini"]
+        }
+      ]
+    },
+    {
+      "name": "types",
+      "command": "{launcher} mypy .",
+      "when": [
+        {
+          "files": ["pyproject.toml"],
+          "has": "^\\[tool\\.mypy\\]"
+        }
+      ]
+    },
+    {
+      "name": "lint",
+      "command": "{launcher} ruff check .",
+      "when": [
+        {
+          "files": ["ruff.toml", ".ruff.toml"]
+        }
+      ]
+    },
+    {
+      "name": "lint",
+      "command": "{launcher} ruff check .",
+      "when": [
+        {
+          "files": ["pyproject.toml"],
+          "has": "^\\[tool\\.ruff\\b"
+        }
+      ]
+    },
+    {
+      "name": "test",
+      "command": "{launcher} tox",
+      "when": [
+        {
+          "files": ["tox.ini"],
+          "has": "^\\[testenv\\]"
+        }
+      ]
+    },
+    {
+      "name": "test",
+      "command": "{launcher} pytest -v",
+      "when": [
+        {
+          "files": ["pytest.ini", "conftest.py"]
+        }
+      ]
+    },
+    {
+      "name": "test",
+      "command": "{launcher} pytest -v",
+      "when": [
+        {
+          "files": ["pyproject.toml", "setup.cfg", "setup.py", "requirements*.txt"],
+          "has": "\\bpytest\\b"
+        }
+      ]
+    }
+  ],
+  "prepare": [
+    {
+      "file": "uv.lock",
+      "command": "uv sync --frozen"
+    },
+    {
+      "file": "poetry.lock",
+      "command": "poetry install --no-interaction"
+    },
+    {
+      "file": "pdm.lock",
+      "command": "pdm sync"
+    },
+    {
+      "file": "Pipfile.lock",
+      "command": "pipenv sync --dev"
+    }
+  ],
+  "launcher": {
+    "files": {
+      "uv.lock": "uv run",
+      "poetry.lock": "poetry run",
+      "pdm.lock": "pdm run",
+      "Pipfile.lock": "pipenv run"
+    }
+  }
+}

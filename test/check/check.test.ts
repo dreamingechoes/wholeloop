@@ -181,7 +181,9 @@ describe('wl check', () => {
     const dir = repo({ 'package.json': pkg({ test: 'touch ran', lint: 'touch ran' }) })
     const io = memoryIo(dir, checkEnv())
     expect(await run(['check', '--list'], io)).toBe(0)
-    expect(io.stdout).toEqual(['lint: npm run lint\ntest: npm run test'])
+    expect(io.stdout).toEqual([
+      'lint: npm run lint\ntest: npm run test\nFrom package.json (JavaScript).',
+    ])
     expect(existsSync(join(dir, 'ran'))).toBe(false)
   })
 

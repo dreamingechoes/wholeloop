@@ -1,0 +1,19 @@
+{
+  "title": "Gradle",
+  "detect": {
+    "files": ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"]
+  },
+  "checks": [
+    {
+      "name": "check",
+      "command": "{launcher} check"
+    }
+  ],
+  "report": ["build/test-results/**/*.xml", "**/build/test-results/**/*.xml"],
+  "launcher": {
+    "default": "gradle",
+    "files": {
+      "gradlew": "./gradlew"
+    }
+  }
+}

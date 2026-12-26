@@ -2,6 +2,7 @@
 // change.
 import { basename, isAbsolute, relative } from 'node:path'
 import { readConfig, testPaths, testSensitivity } from '../check/config.js'
+import { conventionsIn } from '../check/conventions.js'
 import {
   type CheckOutcome,
   type CheckReport,
@@ -12,7 +13,7 @@ import {
 import { failureCause } from '../check/summary.js'
 import { matchesTestPath } from '../check/test-paths.js'
 import { testSource } from '../check/test-source.js'
-import { findTest, lastPart, namesTest } from '../check/tests.js'
+import { findTest, functionName, lastPart, namesTest } from '../check/tests.js'
 import type { Value } from '../contracts/schema.js'
 import type { appSensitivityResult, sensitivityResult } from '../contracts/shared.js'
 import { criterionLines, parseCriterion } from '../plan/criteria.js'
@@ -48,6 +49,16 @@ const skipped = (test: string, reason: string, check?: CheckOutcome): Proof => (
   ...(check ? { check: check.name, change: 'passed' } : {}),
 })
 
+/** How a file can write a test. Where it is a function, it has that name and not the words of the criterion. */
+const writtenNames = (check: CheckOutcome, name: string) => [
+  ...new Set([
+    name,
+    ...[...testsOf(check).keys()]
+      .filter((full) => namesTest(full, name))
+      .flatMap((full) => functionName(full) ?? []),
+  ]),
+]
+
 // A reporter may include a file path; otherwise only a unique test-name occurrence among
 // configured test files can identify which test file ran. Ambiguous names prove nothing here.
 function testFile(
@@ -67,18 +78,22 @@ function testFile(
     const file = (isAbsolute(first) ? relative(work, first) : first).replace(/^\.\//, '')
     return matchesTestPath(file, patterns) ? [file] : []
   })
-  const naming = reported.length ? [] : filesNamingTest(root, tree, name)
+  const naming = reported.length ? [] : filesNamingTest(root, tree, writtenNames(check, name))
   const files = reported.length
     ? reported
     : naming.filter((path) => matchesTestPath(path, patterns))
   const unique = [...new Set(files)]
   const [file, another] = unique
-  if (!file)
+  if (!file) {
+    // Some tools join the name of a group to the one of the test. One new file can only be tried whole.
+    const own = changed.filter((path) => matchesTestPath(path, patterns))
+    if (own.length === 1 && own[0] && !existing && !naming.length) return { file: own[0] }
     return {
       problem: naming.length
         ? `this test is in ${naming.slice(0, 3).join(', ')}, which test-paths does not name, so it cannot be tried apart from the code`
         : 'no configured test file names this test',
     }
+  }
   if (another) return { problem: 'the test name is ambiguous among configured test files' }
   return existing || changed.includes(file)
     ? { file }
@@ -296,7 +311,8 @@ export async function verifySensitivity(
   // Nobody saw the failure of a signal, so no setting lets its correction go without this proof.
   const mode = run.signal ? 'required' : testSensitivity(config)
   const applicable = run.workType === 'fix' || run.workType === 'feat'
-  const patterns = testPaths(config)
+  const conventions = conventionsIn(work)
+  const patterns = testPaths(config, conventions.tests)
   const base = run.base
   let skip =
     mode === 'off'
@@ -308,7 +324,7 @@ export async function verifySensitivity(
           : null
   if (!skip && !patterns.length)
     skip = 'test-paths is none, so no test can be tried without the change'
-  const source = testSource(config)
+  const source = testSource(config, conventions)
   let changed: string[] = []
   if (!skip && rewritten.some((path) => matchesTestPath(path, patterns)))
     skip = 'the checks rewrote test files, so the trial cannot pin the test that ran'
@@ -327,7 +343,7 @@ export async function verifySensitivity(
     else if (!check) proofs.set(name, skipped(name, 'the check did not report this test as passed'))
     else if (base) {
       try {
-        const existing = filesNamingTest(root, base, name).some((path) =>
+        const existing = filesNamingTest(root, base, writtenNames(check, name)).some((path) =>
           matchesTestPath(path, patterns),
         )
         const found = testFile(root, work, tree, patterns, changed, existing, check, name)

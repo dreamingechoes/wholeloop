@@ -39,6 +39,14 @@ it('names the refused Codex read command and file-tool paths', () => {
       },
     }),
   ).toEqual([{ command: 'cat references/spec-guide.md', refused: true }])
+  // What a command read can speak about permissions, and it was not refused for that.
+  const guide = { aggregated_output: 'Stay within the permissions of the person.', exit_code: 0 }
+  expect(
+    command('codex', {
+      type: 'item.completed',
+      item: { type: 'command_execution', command: 'cat guide.md', ...guide },
+    }),
+  ).toEqual([{ command: 'cat guide.md', refused: false }])
   expect(
     command('codex', {
       type: 'item.completed',

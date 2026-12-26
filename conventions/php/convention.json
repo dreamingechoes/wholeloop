@@ -1,0 +1,41 @@
+{
+  "title": "PHP",
+  "detect": {
+    "files": ["composer.json"]
+  },
+  "run": "composer run {name}",
+  "targets": {
+    "key": "scripts"
+  },
+  "everything": ["check", "ci", "verify", "validate"],
+  "checks": [
+    {
+      "name": "types",
+      "command": "vendor/bin/phpstan analyse",
+      "when": [
+        {
+          "files": ["phpstan.neon", "phpstan.neon.dist", "phpstan.dist.neon"]
+        }
+      ]
+    },
+    {
+      "name": "test",
+      "targets": ["test"]
+    },
+    {
+      "name": "test",
+      "command": "vendor/bin/phpunit --testdox",
+      "when": [
+        {
+          "files": ["phpunit.xml", "phpunit.xml.dist", "phpunit.dist.xml"]
+        }
+      ]
+    }
+  ],
+  "prepare": [
+    {
+      "file": "composer.lock",
+      "command": "composer install --no-interaction"
+    }
+  ]
+}

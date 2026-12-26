@@ -32,7 +32,8 @@ is truly needed, say why in the `--why` paragraph.
 - One test for each new behaviour, and one for each error case the spec names.
 - Write a test so it fails without the change. Existing tests that pass on both trees
   guard behaviour to keep; at least one test-backed fix or feature criterion needs sensitive proof.
-- Use the test names the spec gives in its `checked by test` forms, exactly.
+- Use the test names the spec gives in its `checked by test` forms, exactly. Where a test is a
+  function, write the same words in its form, as in `test_trims_the_ends` for "trims the ends".
 - Never weaken, skip or delete a test to make a check pass. If a test the spec relies on is
   wrong, stop and tell the person.
 - Follow the project's test style: its runner, its fixtures, real files over mocks where it does.

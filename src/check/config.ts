@@ -37,6 +37,7 @@ import { webUrl } from '../shared/web-url.js'
 import { parseRule } from '../signals/rules.js'
 import { locationEnv, storeRoot } from '../state/location.js'
 import { readRepositoryState, readUserConfig, writeRepositoryState } from '../state/store.js'
+import { conventionsIn, type FoundCommand } from './conventions.js'
 import { testLines } from './test-format.js'
 
 export const CONFIG_PATH = '.wholeloop/config.json'
@@ -1177,7 +1178,10 @@ export function verifyLevel(config: Config | null): Verify {
   return settingValues(config).find((setting) => setting.key === 'verify')?.value as Verify
 }
 
-export function testPaths(config: Config | null): string[] {
+/** The files that are tests: the ones of the setting, or the usual names with the ones of the conventions. */
+export function testPaths(config: Config | null, conventions: readonly string[] = []): string[] {
+  if (config?.['test-paths'] === undefined)
+    return [...DEFAULT_TEST_PATHS.split(','), ...conventions]
   const value = String(settingValues(config).find((setting) => setting.key === 'test-paths')?.value)
   return value === 'none' ? [] : value.split(',')
 }
@@ -1209,34 +1213,30 @@ export function worktreesOn(config: Config | null): boolean {
   return settingValues(config).find((setting) => setting.key === 'worktrees')?.value === 'on'
 }
 
-/** A lockfile and the command that installs exactly what it pins (#156). */
-export const SETUP_BY_LOCKFILE: readonly [string, string][] = [
-  ['package-lock.json', 'npm ci'],
-  ['pnpm-lock.yaml', 'pnpm install --frozen-lockfile'],
-  ['yarn.lock', 'yarn install --immutable'],
-  ['Gemfile.lock', 'bundle install'],
-  ['mix.lock', 'mix deps.get'],
-]
-
 export interface Setup {
   command: string
-  /** declared in the config, or detected from this lockfile. */
+  /** declared in the config, or the files that say it. */
   source: 'declared' | string
+  /** Each command with its file, when a project with several languages needs more than one. */
+  steps?: FoundCommand[]
 }
 
 /**
  * The command that prepares a new worktree for the checks (#158): the one the repository
- * declared, or the one its lockfile implies, or none.
+ * declared, or the one that its conventions say for its lockfile (#641), or none.
  */
-export function setupCommand(
-  config: Config | null,
-  exists: (file: string) => boolean,
-): Setup | null {
+export function setupCommand(config: Config | null, root: string | null): Setup | null {
   const value = String(settingValues(config).find((setting) => setting.key === 'setup')?.value)
   if (value === 'none') return null
   if (value !== 'detect') return { command: value, source: 'declared' }
-  const found = SETUP_BY_LOCKFILE.find(([file]) => exists(file))
-  return found ? { command: found[1], source: found[0] } : null
+  const steps = root === null ? [] : conventionsIn(root).prepare
+  return steps.length
+    ? {
+        command: steps.map(({ command }) => command).join(' && '),
+        source: steps.map(({ file }) => file).join(', '),
+        steps,
+      }
+    : null
 }
 
 /** The ignored paths the repository links into each new worktree, such as .env (#158). */

@@ -245,6 +245,9 @@ export function guardHeadless(
     return ask('A command in this run was refused. Stop the turn.')
   if (inspect.has(command)) return
   if ((command === 'policy' || command === 'config') && sub === 'show') return
+  // Neither runs anything: one reads the checks of the project, and the other what it could connect.
+  if (command === 'check' && args.includes('--list')) return
+  if (command === 'config' && sub === 'detect') return
   // Looking is free. Applying and trying are for the person, whatever a policy grants (#483).
   if (command === 'setup' && !args.some((arg) => arg === '--apply' || arg === '--try')) return
   if (command === 'plan' && sub === 'publish') return personPublishes()

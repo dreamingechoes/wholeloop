@@ -44,6 +44,18 @@ it('keeps a plan that tried the expression of a criterion on a line of text', as
   expect(turnsIn(f.log)[0]?.prompt).toContain('do not try the command of a criterion')
 })
 
+it('lets a turn read the checks of the project and what it could connect', async () => {
+  const f = await fixture()
+  await f.invoke(grant('planned'))
+  const reads = [
+    ['check', '--list'],
+    ['config', 'detect'],
+  ]
+  const { result } = await f.invoke(idea, { WHOLELOOP_TEST_RUN_READS: JSON.stringify(reads) })
+  expect(result.stop, JSON.stringify(result.stop)).toMatchObject({ reason: 'person', step: 'plan' })
+  expect(result.turns).toMatchObject([{ step: 'plan', recorded: ['plan.checked'] }])
+})
+
 it('goes on to the end of its step in the same turn, for a plan and for a build', async () => {
   const f = await fixture()
   await f.invoke(grant('built'))

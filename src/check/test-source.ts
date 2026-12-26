@@ -2,10 +2,10 @@
 // project describes, or the ones that wl knows. What none of them reads stays unproven.
 import { type Dirent, lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { ANSI } from '../shared/text.js'
 import { type Config, settingValues } from './config.js'
+import type { Conventions } from './conventions.js'
 import { junitResults } from './junit.js'
-import { formatResults, testLines } from './test-format.js'
+import { formatResults, outputLines, testLines } from './test-format.js'
 import { matchesTestPath } from './test-paths.js'
 import { type TestStatus, testResults } from './tests.js'
 
@@ -13,6 +13,8 @@ export interface TestSource {
   /** The files of the report, relative to where the checks run. */
   report: string[]
   format: string | null
+  /** What the conventions of the project say, for when nobody chose (#641). */
+  found?: Pick<Conventions, 'lines' | 'report'>
 }
 export interface TestNames {
   results: Map<string, TestStatus>
@@ -24,13 +26,17 @@ export interface TestNames {
 const LARGEST = 20 * 1024 * 1024
 const NOWHERE = new Set(['.git', 'node_modules'])
 
-export function testSource(config: Config | null): TestSource {
+export function testSource(
+  config: Config | null,
+  found?: Pick<Conventions, 'lines' | 'report'>,
+): TestSource {
   const value = (key: string) =>
     String(settingValues(config).find((setting) => setting.key === key)?.value)
   const [report, format] = [value('test-report'), value('test-format')]
   return {
     report: report === 'none' ? [] : report.split(','),
     format: format === 'detect' ? null : format,
+    ...(found ? { found } : {}),
   }
 }
 
@@ -60,7 +66,8 @@ function reportFiles(root: string, patterns: readonly string[]): string[] {
 
 type Stamps = ReadonlyMap<string, string>
 /** What each report is before a check, so that the one of an earlier run is told apart. */
-export function reportStamps(root: string, { report }: TestSource): Stamps {
+export function reportStamps(root: string, source: TestSource): Stamps {
+  const report = [...source.report, ...(source.found?.report ?? [])]
   const stamps = new Map<string, string>()
   for (const path of reportFiles(root, report))
     try {
@@ -74,7 +81,7 @@ export function reportStamps(root: string, { report }: TestSource): Stamps {
 
 function reported(root: string, source: TestSource, before: Stamps): TestNames {
   const results = new Map<string, TestStatus>()
-  const now = reportStamps(root, source)
+  const now = reportStamps(root, { report: source.report, format: null })
   const written = [...now].filter(([path, stamp]) => before.get(path) !== stamp)
   for (const [path] of written) {
     const file = join(root, path)
@@ -109,11 +116,22 @@ export function readTests(
   }
   const lines = source.format ? testLines(source.format) : null
   if (lines && !('problem' in lines)) {
-    const results = formatResults(output.replace(ANSI, '').split(/\r?\n/), lines)
+    const results = formatResults(outputLines(output), lines)
     if (results.size) return { results, from: 'format', ...(problem ? { problem } : {}) }
     problem ??= 'no line of the output is like the ones in test-format'
   }
   const results = testResults(output)
+  const { report = [], lines: known = [] } = source.found ?? {}
+  // Several languages can be in one check, and a failure of any of them stays.
+  const more = [
+    ...(report.length ? [reported(root, { report, format: null }, before).results] : []),
+    ...known.flatMap((value) => {
+      const format = testLines(value)
+      return 'problem' in format ? [] : [formatResults(outputLines(output), format)]
+    }),
+  ]
+  for (const one of more)
+    for (const [name, status] of one) if (results.get(name) !== 'failed') results.set(name, status)
   return {
     results,
     ...(results.size ? { from: 'known' as const } : {}),

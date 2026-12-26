@@ -271,6 +271,8 @@ if (after.length)
           .join('\n'),
       )
   })
+// Commands of wl that only read, which a model tries before its work.
+for (const read of JSON.parse(env.WHOLELOOP_TEST_RUN_READS ?? '[]')) await wl(...read)
 // Refused looks around, after which the client goes on with its work.
 const looks = JSON.parse(env.WHOLELOOP_TEST_RUN_LOOKS ?? '[]')
 const corrected = prompt.includes('Run each wl command on its own.')
