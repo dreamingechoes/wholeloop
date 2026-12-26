@@ -123,12 +123,13 @@ it('gives a policy only after its limits, and never to a team', async () => {
   const { code, out, err } = await f.talk(repo, '3', '1', '1', 'github-issues', 'y', 'n')
   expect(code, out + err).toBe(0)
   const [before = '', after = ''] = out.split('Set review-minimum')
-  for (const limit of [/3 attempts, 300 changed lines, 24k tokens/, /ends in 7 days/, /8 or more/])
+  for (const limit of [/3 attempts, 300 changed lines, 60k tokens/, /ends in 7 days/, /8 or more/])
     expect(before).toMatch(limit)
   expect(after).toMatch(/Granted policy-/)
   expect(f.policy(repo)).toMatchObject({
     ...{ until: 'draft', points: ['spec', 'result'], kinds: ['fix', 'feat'], questions: 'model' },
     ...{ attempts: 3, maxDiff: 300, review: { by: 'angles', minimum: 8 } },
+    tokens: { run: 60_000, day: 160_000 },
   })
 
   const shared = project(bare)
@@ -200,7 +201,7 @@ it('keeps the page without a terminal and with --page, and gives the questions a
   expect(full.code, full.err).toBe(0)
   const { preview: planned } = JSON.parse(full.out)
   expect(planned.recipes).toEqual(['npm-updates', 'github-milestone'])
-  expect(planned.policy.join('\n')).toContain('24k tokens')
+  expect(planned.policy.join('\n')).toContain('60k tokens')
   expect(f.everything(repo)).toEqual(before)
 })
 

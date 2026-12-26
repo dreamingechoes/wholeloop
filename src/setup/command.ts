@@ -1,7 +1,5 @@
 // wl setup: what is ready, what is worth a choice and what is in the way of a first change, on one
 // page that needs no model (#483). Looking writes nothing; applying and trying are asked for.
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import { requireRoot } from '../check/command.js'
 import { CONFIG_PATH, setupCommand as preparation, worktreeLinks } from '../check/config.js'
 import { detectChecks } from '../check/detect.js'
