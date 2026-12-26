@@ -102,9 +102,12 @@ export function flagChange(
   flag: string,
   percent: number,
   binding: Pick<Binding, 'change'> | undefined,
+  /** Where the flag was read last, so that the command can refuse when it is somewhere else. */
+  from?: number,
 ): string {
   const template = binding?.change ?? 'In the flag dashboard, set {flag} to {percent}%.'
   return template
     .replaceAll('{flag}', flag.slice('flag.'.length))
     .replaceAll('{percent}', String(percent))
+    .replaceAll('{from}', from === undefined ? '{from}' : String(from))
 }

@@ -445,7 +445,10 @@ export const rolloutCommand: Command = {
         decision: action,
         note: why,
         percent,
-        change: flagChange(rollout.flag, percent, binding),
+        change: flagChange(
+          ...([rollout.flag, percent, binding] as const),
+          current.exposure.percent ?? current.steps.at(-1)?.exposure.percent ?? 0,
+        ),
         messages: correction ? [] : messagesFor(context, plan, bindings, percent),
         ...(correction ? { correction } : {}),
         evidence: 'prepared',

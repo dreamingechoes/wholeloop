@@ -16,7 +16,7 @@ export const STEPS = plan.replace(
 )
 const HOUR = 60 * 60_000
 /** Changes the flag as a service would, and keeps what it was asked. */
-const CHANGE =
+export const CHANGE =
   'echo "{flag} {percent}" >> "$TEMPLATE_RAN"; printf "%s%%" "{percent}" > "$EXPOSURE_FILE"'
 
 const ok = async (result: Promise<{ code: number; out: string; err: string }>) => {

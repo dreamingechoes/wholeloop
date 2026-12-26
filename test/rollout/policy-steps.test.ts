@@ -110,7 +110,8 @@ it('reads the flag first after an interruption, and takes a step only once', asy
     expect(f.asked()).toEqual(applied ? [] : ['checkout 10'])
     expect(f.run().rollout).toMatchObject({
       ...{ pending: null, exposure: { percent: 10 } },
-      steps: [{ id: 'rollout-cut', policy: policy.id }],
+      // A step that was not taken is decided again, with its numbers of now.
+      steps: [{ id: applied ? 'rollout-cut' : expect.any(String), policy: policy.id }],
     })
   }
 }, 60_000)

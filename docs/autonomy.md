@@ -669,7 +669,7 @@ The factory reads each rollout every `expose-interval` minutes, 15 by default:
 
 | What it reads | What it does |
 | --- | --- |
-| Every number of the step is met, every guardrail holds and the time of the step has passed | Takes the next step, and reads the flag again. It counts only when the flag says the new percentage |
+| Every number of the step is met, every guardrail holds and the time of the step has passed | Reads the flag once more, takes the next step, and reads the flag again. It counts only when the flag says the new percentage |
 | A number is not met yet, or the time has not passed | Waits |
 | A guardrail is crossed, or a condition to go back is met | Goes back at once to the last percentage that held, takes no more work, merges nothing and tells you |
 | There is no data, a number or a check needs a person, or the flag says something that nobody recorded | Stays where it is, and tells you once |
@@ -677,9 +677,21 @@ The factory reads each rollout every `expose-interval` minutes, 15 by default:
 A step lasts at least `expose-wait` hours, 24 by default. When the window of its numbers in the plan is longer, it lasts
 that, because a number of seven days that is read on the second day still speaks of the step before.
 
+**When you move the flag yourself, it stays where you left it.** The last thing before each change is a reading of the
+flag. When it is not where the last recorded step left it, or it cannot be read, the policy changes nothing and tells
+you once. After harm the factory also takes no more work, and it tries to go back again only when the flag is where it was
+recorded, so going back never raises it. After you hold it or go back with `wl rollout <slug>`, only you widen it again.
+
+Between that reading and the change of another service there is always a moment. Write `{from}` in the command, and `wl`
+puts there the percentage that it read, so that the command can refuse when the flag is somewhere else:
+
+```sh
+wl config bind flag.search command "flags read search" --change "flags set {flag} --percent {percent} --only-from {from}"
+```
+
 After an interruption, the first thing that it does is to read the flag, so a step that was already taken is not taken
-again. After it went back, only you widen it again, with `wl rollout <slug>`. The factory takes work again with
-`wl factory start`.
+again. One that was not taken is decided again with new numbers. After it went back, only you widen it again, with
+`wl rollout <slug>`. The factory takes work again with `wl factory start`.
 
 **Messages are never sent.** `wl factory report`, the summary and `wl rollout <slug>` have the draft for each audience.
 

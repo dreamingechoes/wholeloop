@@ -4,7 +4,7 @@
       "channel": "command",
       "source": "bundle exec rails runner 'puts \"#{Flipper[:checkout].percentage_of_actors_value}%\"'",
       "value": "re:(\\d+(?:\\.\\d+)?%)",
-      "change": "bundle exec rails runner 'Flipper[\"{flag}\"].enable_percentage_of_actors({percent})'"
+      "change": "bundle exec rails runner 'flag = Flipper[\"{flag}\"]; now = flag.percentage_of_actors_value; abort \"The flag is at #{now}%, and not at {from}%\" if {percent} > now && now != {from}; flag.enable_percentage_of_actors({percent})'"
     }
   },
   "detect": {
