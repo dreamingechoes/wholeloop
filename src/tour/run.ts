@@ -1,19 +1,17 @@
 // The six steps of wl tour (#622). Each one runs the same commands as any other work and says what they
 // recorded, so a change of the product that breaks one of them breaks the tour.
-import { execFileSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { delimiter, dirname, join, resolve } from 'node:path'
+import { writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import type { Io } from '../cli/io.js'
 import { run as dispatch } from '../cli/run.js'
 import type { TourStep } from '../contracts/tour.js'
-import { standInHost } from '../hosts/stand-in.js'
 import { startPlan } from '../plan/command.js'
 import { specPath } from '../plan/workspace.js'
-import { program } from '../shared/program.js'
 import { withLocationEnv } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { findRun } from '../state/runs.js'
 import { readRun, setEventSession } from '../state/store.js'
+import { type Invented, inventProject } from './invented.js'
 import * as project from './project.js'
 
 const { SLUG } = project
@@ -21,62 +19,17 @@ const { SLUG } = project
 /** Something in wl changed and the tour does not know it. Nobody else can meet this. */
 export class TourBroken extends Error {}
 
-/** What the commands of the tour receive: nothing about the person, their client or their settings. */
-function tourEnv(folder: string, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const at = (name: string) => join(folder, name)
-  return {
-    // The code host of the tour goes first, so a real one is never asked.
-    PATH: [at('bin'), dirname(process.execPath), env.PATH].filter(Boolean).join(delimiter),
-    HOME: at('home'),
-    TMPDIR: at('tmp'),
-    LANG: 'C.UTF-8',
-    WHOLELOOP_HOME: at('store'),
-    WHOLELOOP_PROJECTS: at('projects'),
-    WHOLELOOP_WORKSPACE: 'user',
-    WHOLELOOP_LAST_READ_MS: '0',
-    GIT_CONFIG_GLOBAL: at('gitconfig'),
-    GIT_CONFIG_NOSYSTEM: '1',
-  }
-}
-
-export interface Tour {
-  folder: string
-  env: NodeJS.ProcessEnv
-  root: string
+export interface Tour extends Invented {
   /** Runs one wl command in the invented project, and expects this exit code. */
   wl(args: string[], code?: number): Promise<string>
   run(): RunState
-  git(...args: string[]): void
-  /** The pull request of the invented code host, after these changes to it. */
-  pull(change?: Record<string, unknown>): Record<string, unknown>
 }
 
 export function openTour(folder: string, io: Io): Tour {
-  const root = join(folder, 'titles')
-  const env = tourEnv(folder, io.env)
-  for (const name of ['bin', 'home', 'tmp', 'titles/.wholeloop'])
-    mkdirSync(join(folder, name), { recursive: true })
-  writeFileSync(
-    join(folder, 'gitconfig'),
-    '[user]\n\tname = wl tour\n\temail = tour@example.invalid\n[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n',
-  )
-  const pull = standInHost(join(folder, 'bin'))
-  for (const [name, text] of Object.entries(project.FILES)) writeFileSync(join(root, name), text)
-  const git = (...args: string[]) => {
-    execFileSync(program('git', env), args, { cwd: root, env, stdio: 'pipe' })
-  }
-  git('init', '--quiet', '--initial-branch=main')
-  git('add', '-A')
-  git('commit', '--quiet', '-m', 'chore: start the invented project')
-  git('init', '--quiet', '--bare', '--initial-branch=main', join(folder, 'origin.git'))
-  git('remote', 'add', 'origin', join(folder, 'origin.git'))
-  git('push', '--quiet', '-u', 'origin', 'main')
+  const own = inventProject(folder, io.env, project.FILES)
+  const { root, env } = own
   return {
-    folder,
-    env,
-    root,
-    git,
-    pull,
+    ...own,
     async wl(args, code = 0) {
       const said: string[] = []
       const failed: string[] = []

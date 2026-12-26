@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import { readGuides, readSkills } from './skills.mjs'
+import { readStandIns } from './stand-ins.mjs'
 
 const [entry = '', ...args] = process.argv.slice(2)
 const bundle = await build({
@@ -15,6 +16,7 @@ const bundle = await build({
   write: false,
   define: {
     __WL_SKILLS__: JSON.stringify(readSkills('.')),
+    __WL_STAND_INS__: JSON.stringify(readStandIns('.')),
     __WL_GUIDES__: JSON.stringify(readGuides('.')),
     __WL_VERSION__: JSON.stringify(JSON.parse(readFileSync('package.json', 'utf8')).version),
   },

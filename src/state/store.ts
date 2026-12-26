@@ -356,6 +356,7 @@ const REPOSITORY_STATES = [
   'log',
   'settings',
   'isolation',
+  'rehearsal',
   'setup',
   'rollouts',
   'learning',

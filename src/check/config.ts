@@ -422,6 +422,7 @@ export const RUN_SETTINGS: readonly string[] = [
   'expose-wait',
   'expose-interval',
   'policy-person',
+  'policy-rehearsal',
   'notify-about',
   'notify-before',
   'notify-quiet',
@@ -430,6 +431,8 @@ export const RUN_SETTINGS: readonly string[] = [
   'terminal',
   'turn-env',
 ]
+
+const REHEARSAL = ['offer', 'require'] as const
 
 /**
  * Every preference a repository can set, with its default (#55): a team changes them with
@@ -878,6 +881,14 @@ export const SETTINGS = {
         : { problem: `policy-person needs names from ${LATER_POINTS.join(', ')}, or none.` }
     },
   },
+  'policy-rehearsal': {
+    default: 'offer' as (typeof REHEARSAL)[number],
+    help: 'offer or require: whether a grant that goes further than a draft first needs a good trial of it (wl policy rehearse)',
+    parse: (value: string): Parsed =>
+      REHEARSAL.some((known) => known === value)
+        ? { value }
+        : { problem: `policy-rehearsal must be one of ${REHEARSAL.join(', ')}.` },
+  },
   'proof-folder': {
     default: 'none',
     help: 'none, or the folder for the proof of each change that a policy finished: an absolute path, or one that starts with ~/',
@@ -1098,6 +1109,7 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'expose-wait',
       'expose-interval',
       'policy-person',
+      'policy-rehearsal',
       'notify-about',
       'notify-before',
       'notify-quiet',

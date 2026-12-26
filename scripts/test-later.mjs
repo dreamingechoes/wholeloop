@@ -9,6 +9,8 @@ const LEFT_OUT = [
   'test/run/environment*.test.ts',
   'test/factory/isolation.test.ts',
   'test/factory/tracker-recipes.test.ts',
+  // The invented project of a trial starts with an empty environment too, and here days go by in it.
+  'test/rehearse/after.test.ts',
   // It reads the place that Node.js gives for an error, and a preloaded module changes it.
   'test/build/sensitivity-files.test.ts',
 ]

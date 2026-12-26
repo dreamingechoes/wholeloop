@@ -100,6 +100,8 @@ With `review-minimum`, a build is [held back until every angle reaches it](docs/
 No step needs the ones before it. A research can end in its brief, `wl pr start <branch>` [proposes a branch that you wrote](docs/loop.md#proposing-a-branch-that-you-wrote),
 and `wl learn start` [measures a change that shipped without `wl`](docs/loop.md#measuring-a-change-that-was-not-built-with-wl).
 
+Before you let `wl` decide alone, `wl policy rehearse` [tries the grant in an invented project](docs/autonomy.md#try-a-grant-before-giving-it) with your settings: a task that is closed halfway, a computer that stops during a merge, a flag that somebody else moved.
+
 When one change is not enough, `wl goal start` agrees [a result with its number](docs/loop.md#working-towards-a-goal), such as a page under 200 KB, and `wl` measures how far it is.
 
 The [getting started guide](docs/getting-started.md#your-first-change) walks through every step.

@@ -13,6 +13,7 @@ import {
   type Policy,
   usageFor,
 } from '../policy/policy.js'
+import { rehearsalNotices } from '../rehearse/record.js'
 import { differentNotices, settleTasks } from '../seen/tasks.js'
 import { factoryService, SERVICE, STARTS, startFactory } from '../service/command.js'
 import { signalsPass } from '../signals/pass.js'
@@ -279,7 +280,10 @@ async function intake(
       {
         ...{ now, retry: true, notes, parked: due },
         known: {
-          policy: policyNotices({ root, store }, now),
+          policy: [
+            ...policyNotices({ root, store }, now),
+            ...rehearsalNotices({ root, store, env: io.env }, grant),
+          ],
           paused: [
             ...pauseNotices(paused),
             ...(after.notices ?? []),

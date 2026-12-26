@@ -1,7 +1,7 @@
 // An in-memory Io for running commands in tests without the real process.
 
 import { mkdirSync, rmSync } from 'node:fs'
-import { delimiter, dirname, join } from 'node:path'
+import { delimiter, dirname, join, resolve } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import type { Io } from '../../src/cli/io.js'
 import { lastingDir } from './temp.js'
@@ -55,6 +55,7 @@ export function memoryIo(cwd = process.cwd(), env: NodeJS.ProcessEnv = {}): Memo
     env: env.HOME ? env : { ...fixtureClients(fixtureHome), ...env },
     stdout,
     stderr,
+    program: resolve('dist/wl.mjs'),
     out: (text) => {
       stdout.push(text)
       printed.add(text)

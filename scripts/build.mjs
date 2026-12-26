@@ -5,6 +5,7 @@ import { readConventions } from './conventions.mjs'
 import { readPage, readProof } from './page.mjs'
 import { readRecipes } from './recipes.mjs'
 import { readGuides, readSkills } from './skills.mjs'
+import { readStandIns } from './stand-ins.mjs'
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 // --outfile lets the live measurement build its own copy instead of replacing dist/ under tests.
@@ -27,6 +28,7 @@ await build({
     __WL_PAGE__: JSON.stringify(readPage(new URL('..', import.meta.url).pathname)),
     __WL_PROOF__: JSON.stringify(readProof(new URL('..', import.meta.url).pathname)),
     __WL_SKILLS__: JSON.stringify(readSkills(new URL('..', import.meta.url).pathname)),
+    __WL_STAND_INS__: JSON.stringify(readStandIns(new URL('..', import.meta.url).pathname)),
   },
   logLevel: 'warning',
 })

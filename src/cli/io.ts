@@ -22,6 +22,8 @@ export interface Io {
   unattended?: true
   /** Only a command that waits reads it. Absent, waiting uses the system clock. */
   clock?: Clock
+  /** The file of this wl, for the trial that starts it again as other processes (#688). */
+  program?: string
 }
 
 /** The terminal keeps its own way of reading a line, so Ctrl+C still ends wl as it does anywhere. */
@@ -45,6 +47,7 @@ export function processIo(): Io {
     out: (text) => process.stdout.write(text.endsWith('\n') ? text : `${text}\n`),
     terminal: Boolean(process.stdout.isTTY),
     columns: () => process.stdout.columns,
+    ...(process.argv[1] ? { program: process.argv[1] } : {}),
     err: (text) => process.stderr.write(text.endsWith('\n') ? text : `${text}\n`),
     ...(process.stdin.isTTY && process.stdout.isTTY ? { line: readLine } : {}),
     ...(process.stderr.isTTY ? { draw: (text: string) => void process.stderr.write(text) } : {}),

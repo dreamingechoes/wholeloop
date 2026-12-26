@@ -13,6 +13,7 @@ import {
   policySummary,
   usageFor,
 } from '../policy/policy.js'
+import { rehearsalNotices } from '../rehearse/record.js'
 import { interruptionLine, interruptionOf } from '../run/interruption.js'
 import { recoverRun } from '../run/recovery.js'
 import { differentNotices, settleTasks } from '../seen/tasks.js'
@@ -512,6 +513,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
   }
 
   const tell = async (retry: boolean, now: number) => {
+    const { policy } = policySummary(store, root, now)
     const busy = busySlugs()
     const runs = openRuns(store, root).filter(({ slug }) => !busy.has(slug))
     const { escalated, due } = parkedRuns(io, store, root, runs, retry, notes)
@@ -524,7 +526,10 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
       {
         ...{ now, retry, notes, parked: due },
         known: {
-          policy: policyNotices({ root, store }, now),
+          policy: [
+            ...policyNotices({ root, store }, now),
+            ...(policy ? rehearsalNotices({ root, store, env: io.env }, policy) : []),
+          ],
           paused: [
             ...(brief ? [] : pauseNotices(paused)),
             ...hostNotices,
