@@ -12,7 +12,7 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
-import { type Binding, resolveBindings } from '../integrations/bindings.js'
+import { resolveBindings } from '../integrations/bindings.js'
 import {
   preparationLines,
   repositoryHandoffs,
@@ -21,12 +21,12 @@ import {
 import { readMetrics } from '../metrics/read.js'
 import { readOutcome } from '../outcome/document.js'
 import { startOutcome, startUsage } from '../outcome/start.js'
-import { initiativeComplete, missingSlices, ownerOf } from '../plan/initiative.js'
+import { initiativeComplete, missingSlices } from '../plan/initiative.js'
 import { baselineProblem, readPrdFields } from '../plan/prd-fields.js'
 import { errorsForDecision } from '../product-errors/command.js'
 import { type ErrorView, errorObservation, readErrors } from '../product-errors/read.js'
 import { ERRORS_NEXT, errorLines } from '../product-errors/text.js'
-import { draftFor, releasePlan } from '../release/launch.js'
+import { releasePlan } from '../release/launch.js'
 import { writeReleaseSection } from '../release/sections.js'
 import {
   decisionFingerprint,
@@ -40,6 +40,7 @@ import { appendEvent, newRunId, readRun } from '../state/store.js'
 import { proposeFlagBinding } from './binding-proposal.js'
 import { criteriaFor, preventsWidening } from './criteria.js'
 import { flagChange, percentOf, readExposure } from './exposure.js'
+import { messagesFor } from './messages.js'
 import { ROLLOUT_NOTES, rolloutNotes } from './notes.js'
 import {
   type PendingRollout,
@@ -49,6 +50,7 @@ import {
   rolloutPersonPeriod,
   startingRollout,
   stepNumbers,
+  unsent,
 } from './state.js'
 
 const USAGE =
@@ -141,43 +143,19 @@ function response(
             : errors?.report.errors.length
               ? [ERRORS_NEXT]
               : []),
+        ...(state.steps.at(-1)?.policy
+          ? unsent(state).flatMap(({ audience, text }) => [
+              `Draft for ${audience}, which the policy did not send:`,
+              text,
+              `Once it is sent, run wl rollout ${slug} --sent ${audience} --note "<where>".`,
+            ])
+          : []),
         ...state.sent.map(
           ({ audience, note, evidence }) => `Sent to ${audience}: ${note} (${evidence}).`,
         ),
       ].join('\n'),
     )
   return EXIT.ok
-}
-
-type Scope = ReturnType<typeof loadRun>
-
-function messagesFor(
-  scope: Scope,
-  plan: ReturnType<typeof releasePlan>,
-  bindings: Binding[],
-  percent: number,
-) {
-  const { root, store, run } = scope
-  const runs = run.kind === 'initiative' ? listRuns(store, { repo: root }) : []
-  const notes =
-    run.launch?.notes ??
-    runs.find((slice) => slice.launch?.notes && ownerOf(slice, runs)?.id === run.id)?.launch?.notes
-  return plan.launch.flatMap(({ audience, channel, message }) => {
-    const target = bindings.find(({ point }) => point === `comms.${audience}`)
-    if (target?.channel === 'none') return []
-    const hasPercent = (text: string) => text.includes('{percent}')
-    const draft =
-      draftFor(notes, audience) ?? message ?? plan.spec.sections.get('Goal') ?? plan.spec.title
-    const text = `${draft.replaceAll('{flag}', plan.rollout?.flag ?? '').replaceAll('{percent}', String(percent))}${
-      hasPercent(draft) ? '' : `\n\n${plan.rollout?.flag ?? 'Flag'} exposure: ${percent}%.`
-    }${target?.channel === 'person' && target.source !== channel ? `\n\nChannel: ${target.source}.` : ''}`
-    return {
-      audience,
-      text,
-      evidence: 'prepared' as const,
-      ...(target?.channel === 'repository-skill' ? { skill: target.source } : {}),
-    }
-  })
 }
 
 export const rolloutCommand: Command = {
@@ -254,7 +232,9 @@ export const rolloutCommand: Command = {
           ? 'record the merges of the initiative slices.'
           : `run wl release ${run.slug} after merging.`,
       )
-    let state = run.rollout ?? startingRollout(rollout.flag)
+    const { held, ...kept } = run.rollout ?? startingRollout(rollout.flag)
+    // What the policy waited for ends with a decision of the person, or with their change in place.
+    let state: RolloutState = held && !decision && !values.applied ? { ...kept, held } : kept
     const history = readRun(store, run.id)
     const bindings = resolveBindings(root, store)
     const binding = bindings.find(({ point }) => point === rollout.flag)
@@ -435,6 +415,8 @@ export const rolloutCommand: Command = {
           note: pending.note,
           exposure,
           messages: pending.messages,
+          ...(pending.policy ? { policy: pending.policy } : {}),
+          ...(pending.numbers ? { numbers: pending.numbers } : {}),
         },
       ]
       const step = pending.step

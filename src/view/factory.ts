@@ -9,7 +9,7 @@ import {
 } from '../factory/escalation.js'
 import { goalUseLine, goalUseOf } from '../goal/grant.js'
 import { tell } from '../log/story.js'
-import { DAY, type Policy, policySummary, usageFor } from '../policy/policy.js'
+import { DAY, endOf, laterPoints, type Policy, policySummary, usageFor } from '../policy/policy.js'
 import { oneLine } from '../state/attention.js'
 import type { RunEvent } from '../state/events.js'
 import { factoryStanding } from '../state/factory.js'
@@ -82,8 +82,8 @@ export function factoryOf(
             policy: {
               active,
               expiresAt: policy.expiresAt,
-              until: policy.merge ? 'merged' : policy.until,
-              points: [...policy.points, ...(policy.merge ? ['merge'] : [])],
+              until: endOf(policy),
+              points: [...policy.points, ...laterPoints(policy)],
               kinds: policy.kinds,
               ...(policy.goals
                 ? {

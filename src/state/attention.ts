@@ -11,6 +11,7 @@ import {
 } from '../factory/escalation.js'
 import { countedCi } from '../hosts/types.js'
 import { forCurrentHead } from '../pr/status.js'
+import { rolloutLine, wentBack } from '../rollout/state.js'
 import { interruptionLine } from '../run/interruption.js'
 import { count } from '../shared/count.js'
 import { type RunEvent, unattended } from './events.js'
@@ -103,6 +104,9 @@ function standingOf(run: Shown, events: RunEvent[]): Omit<Attention, 'spent'> {
   const due = readingDue(run)
   if (due) return { group: 'waiting', since: due }
   if (OVER.includes(run.phase)) return other
+  const { rollout } = run
+  const moved = rollout && (wentBack(rollout)?.at ?? rollout.held?.at)
+  if (moved) return { group: 'waiting', since: moved, text: rolloutLine(run) ?? '' }
   const headless = run.headless
   const merged = run.policyMerge
   if (merged?.commit) {

@@ -26,7 +26,7 @@ import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { saveHold, serviceStanding } from '../state/service.js'
-import { brokenPause, lookAtMerges } from './after-merge.js'
+import { lookAfterReady } from './after-ready.js'
 import { beforeOwnWork, type Choice, chooseItems } from './choose.js'
 import { onTracker } from './claims.js'
 import { dayResumes, letThrough, openRuns, pauseLine } from './escalation.js'
@@ -38,6 +38,7 @@ import { openIntake, type Pause, pausedNow } from './pause.js'
 import { lookAtPulls } from './pulls.js'
 import { grantedBindings, type Queued, readQueue } from './queue.js'
 import { factoryReportFor, printFactory } from './report.js'
+import { heldNotices } from './rollouts.js'
 import { factorySetting } from './settings.js'
 import { stayFactory } from './stay.js'
 import { goalNotices, pauseNotices, policyNotices, reviewNotices, tellNotices } from './tell.js'
@@ -150,15 +151,12 @@ async function intake(
     // What is already open goes before anything new.
     const pulls = lookAtPulls(factory, grant)
     const at = io.clock?.now() ?? Date.now()
-    const merges = pulls.silent
-      ? undefined
-      : await lookAtMerges(factory, grant, pulls, {
-          spent: Boolean(budgetProblem(grant, usageFor(grant, store, io.env), false)),
-          now: at,
-        })
-    const broke = brokenPause(listRuns(store, { repo: root }))
-    if (broke) {
-      paused = pausedNow(broke, before?.watch?.paused ?? before?.paused, at)
+    const after = await lookAfterReady(factory, grant, pulls, {
+      spent: Boolean(budgetProblem(grant, usageFor(grant, store, io.env), false)),
+      now: at,
+    })
+    if (after.harm) {
+      paused = pausedNow(after.harm, before?.watch?.paused ?? before?.paused, at)
       stop('queue', pauseLine(paused))
     }
     await moveCards(factory)
@@ -178,7 +176,7 @@ async function intake(
     ])
     let remaining: (Candidate | RunState)[] = [
       ...pulls.due,
-      ...(merges?.due ?? []),
+      ...after.due,
       ...openRuns(store, root).filter(
         (run) => letThrough(run) || dayResumes(run, io.clock?.now() ?? Date.now()),
       ),
@@ -265,7 +263,7 @@ async function intake(
     }
     if (reason === 'empty' && waits.left.length)
       stop('empty', 'Nothing else in the queue can start now.')
-    const seen = [...pulls.parked, ...(merges?.parked ?? []), ...pulls.due, ...(merges?.due ?? [])]
+    const seen = [...pulls.parked, ...after.parked, ...pulls.due, ...after.due]
     const { due } = parkedRuns(io, store, root, seen, true, notes)
     const now = io.clock?.now() ?? Date.now()
     await tellNotices(
@@ -274,7 +272,11 @@ async function intake(
         ...{ now, retry: true, notes, parked: due },
         known: {
           policy: policyNotices({ root, store }, now),
-          paused: [...pauseNotices(paused), ...(merges?.notices ?? [])],
+          paused: [
+            ...pauseNotices(paused),
+            ...(after.notices ?? []),
+            ...heldNotices(listRuns(store, { repo: root })),
+          ],
           review: reviewNotices({ root, store }, waits.merges),
           goal: goalNotices(goalStops),
         },

@@ -10,6 +10,8 @@ type Setting =
   | 'factory-fallback'
   | 'merge-method'
   | 'merge-wait'
+  | 'expose-wait'
+  | 'expose-interval'
   | 'notify-about'
   | 'notify-before'
   | 'notify-quiet'

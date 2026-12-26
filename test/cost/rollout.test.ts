@@ -150,6 +150,7 @@ const DURING_ROLLOUT: { [T in RunEvent['type']]: StepKind | null } = {
   'policy.not-reverted': 'release',
   'policy.reverted': 'release',
   'policy.merge-over': 'release',
+  'policy.released': 'release',
   'policy.overridden': 'rollout',
   'policy.reviewed': 'rollout',
   'pr.body-updated': 'rollout',

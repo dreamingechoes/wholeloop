@@ -119,8 +119,11 @@ export function criteriaFor(
       : groups.every((group) => group.some((met) => met === false))
         ? false
         : null
+    const crossed =
+      (kind === 'rollback' && result === true) || (kind === 'guardrail' && result === false)
     return evaluated.map(({ item, group }) => ({
       ...item,
+      ...(crossed && (kind === 'rollback' || item.met === false) ? { crossed: true as const } : {}),
       blocking:
         kind === 'rollback'
           ? result !== false &&

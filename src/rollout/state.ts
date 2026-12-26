@@ -21,6 +21,23 @@ export const startingRollout = (flag: string): RolloutState => ({
   sent: [],
 })
 
+/** The step in which the policy went back, until the person decides something. */
+export function wentBack({ steps, decision }: Pick<RolloutState, 'steps' | 'decision'>) {
+  const last = steps.at(-1)
+  return last?.policy && last.decision === 'rollback' && decision?.policy ? last : null
+}
+
+/** The drafts of the last step that nobody sent. Those of an earlier one no longer say the truth. */
+export function unsent({ steps, sent }: Pick<RolloutState, 'steps' | 'sent'>) {
+  const last = steps.at(-1)
+  return last
+    ? last.messages.filter(
+        ({ audience }) =>
+          !sent.some((item) => item.activity === last.id && item.audience === audience),
+      )
+    : []
+}
+
 export function stepNumbers(plan: Rollout, percent: number | null) {
   if (percent === null) return { step: null, next: null }
   const exact = plan.steps.findIndex(({ exposure }) => exposure === percent)
@@ -44,6 +61,10 @@ export function rolloutLine(run: Pick<RunState, 'rollout'>): string | null {
   if (state.drift)
     return `${state.flag} drifted from ${state.drift.recorded}% to ${state.drift.observed}%`
   const percent = state.exposure.percent === null ? 'unavailable' : `${state.exposure.percent}%`
+  const back = wentBack(state)
+  if (back)
+    return `${state.flag} went back to ${back.exposure.percent}% by the policy, and waits for you. ${back.note}`
+  if (state.held) return `${state.flag} at ${percent}, waits for you: ${state.held.reason}`
   const decision = {
     observe: 'read exposure',
     decide: 'widen, hold or roll back',

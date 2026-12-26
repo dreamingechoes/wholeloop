@@ -472,6 +472,8 @@ export const eventSchema = union(
   event('policy.not-reverted', { reason: string }),
   event('policy.reverted', { commit: string }),
   event('policy.merge-over', { by: oneOf('pipeline', 'person') }),
+  // The release that follows is recorded by pr.merged, which does not say who decided it (#647).
+  event('policy.released', { policy: laterDecision }),
   // Follow-ups count their attempts afresh (#83).
   event('build.reopened', { limit: optional(number), update: optional(literal(true)) }),
   // The merge stays uncommitted until the build checks its result (#247).
@@ -561,6 +563,7 @@ export const eventSchema = union(
   event('release.deployment-settled', {}),
   event('rollout.updated', {
     rollout,
+    policy: optional(laterDecision),
     heard: optional(heard),
     decisionState: optional(string),
     replyAt: optional(string),

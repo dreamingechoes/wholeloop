@@ -1015,6 +1015,25 @@
         "additionalProperties": false
       }
     },
+    "messages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "audience": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": ["slug", "audience", "text"],
+        "additionalProperties": false
+      }
+    },
     "warning": {
       "type": "string"
     }

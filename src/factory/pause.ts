@@ -27,7 +27,7 @@ import { type CheckedBase, readIntake, saveIntake } from '../state/intake.js'
 import type { RunState } from '../state/project.js'
 import { latestBaseline, listRuns } from '../state/runs.js'
 import { readRun } from '../state/store.js'
-import { brokenPause } from './after-merge.js'
+import { harmPause } from './after-ready.js'
 import { takenByFactory } from './escalation.js'
 import { factoryPreference } from './settings.js'
 import { type Factory, factoryClients } from './work.js'
@@ -254,7 +254,7 @@ export function openIntake(factory: Factory) {
     now: number,
   ): Promise<{ paused: Found } | { paused?: undefined; options: Factory['options'] }> {
     const all = listRuns(store, { repo: root })
-    const broke = brokenPause(all)
+    const broke = harmPause(all, store, root)
     if (broke) return { paused: broke }
     const runs = all.filter((run) => takenByFactory(run) && !OVER.includes(run.phase))
     const stops = waiting(runs)

@@ -5,6 +5,7 @@ import type { Io } from '../cli/io.js'
 import type { GoalStop } from '../goal/intake.js'
 import { type Binding, resolveBindings } from '../integrations/bindings.js'
 import { storedPolicy } from '../policy/policy.js'
+import { unsent } from '../rollout/state.js'
 import { count } from '../shared/count.js'
 import { withoutSecrets } from '../shared/secrets.js'
 import { andList } from '../shared/text.js'
@@ -151,13 +152,18 @@ export function summaryNotice(
     if (stop && !answer && !stop.resumes) waits.push(run.slug)
     else if (finished) done.push(run.slug)
   }
-  if (!done.length && !waits.length && !spent.seconds) return undefined
+  const messages = listRuns(store, { repo: root }).flatMap(({ slug, rollout }) =>
+    rollout?.steps.at(-1)?.policy
+      ? unsent(rollout).map(({ audience }) => `${audience} (${slug})`)
+      : [],
+  )
+  if (!done.length && !waits.length && !spent.seconds && !messages.length) return undefined
   const part = (names: string[], what: string) =>
     names.length ? [`${names.length} ${what} (${names.join(', ')})`] : []
   const parts = [...part(done, 'done'), ...part(waits, 'waiting for you')]
   return {
     key: `summary ${iso(now)}`,
-    text: `Since ${since.slice(0, 16)}Z: ${parts.join(' and ') || 'nothing finished'}. ${duration(spent.seconds)} of work and ${count(spent.tokens)} output tokens.`,
+    text: `Since ${since.slice(0, 16)}Z: ${parts.join(' and ') || 'nothing finished'}. ${duration(spent.seconds)} of work and ${count(spent.tokens)} output tokens.${messages.length ? ` Messages for you to send: ${messages.join(', ')}.` : ''}`,
     next: `wl factory report --since ${since}`,
   }
 }

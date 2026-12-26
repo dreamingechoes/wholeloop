@@ -537,8 +537,23 @@ const TELL: Tell = {
   'release.launch': null,
   'release.deployment-pending': null,
   'release.deployment-settled': null,
-  'rollout.updated': ({ rollout: { flag, exposure } }) =>
-    exposure.percent === null ? null : { text: `${flag} read at ${exposure.percent}%` },
+  'policy.released': ({ policy }) => ({
+    text: 'Its release was recorded, by policy',
+    details: [policy.evidence],
+    matters: true,
+  }),
+  'rollout.updated': ({ rollout: { flag, exposure, held, pending }, policy }) =>
+    policy
+      ? {
+          text: `${flag} goes ${pending?.decision === 'rollback' ? 'back' : 'on'} to ${pending?.percent}%, by policy`,
+          details: [policy.evidence],
+          matters: true,
+        }
+      : held
+        ? { text: `${flag} waits for the person: ${held.reason}` }
+        : exposure.percent === null
+          ? null
+          : { text: `${flag} read at ${exposure.percent}%` },
   'metric.defined': null,
   'metric.read': null,
   'metric.tool-defined': null,

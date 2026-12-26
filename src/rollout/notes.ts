@@ -7,8 +7,8 @@ export function rolloutNotes(state: RolloutState | undefined): string[] {
   if (!state) return []
   return [
     ...state.steps.map(
-      ({ exposure, decision, correction, at, note }) =>
-        `- ${at.slice(0, 10)} · ${correction ?? decision} to ${exposure.percent}% (${exposure.evidence}) · ${note}`,
+      ({ exposure, decision, correction, at, note, policy }) =>
+        `- ${at.slice(0, 10)} · ${correction ?? decision} to ${exposure.percent}% (${exposure.evidence})${policy ? `, by policy ${policy}` : ''} · ${note}`,
     ),
     ...(state.decision?.decision === 'hold' ? [`- Hold · ${state.decision.note}`] : []),
     ...state.sent.map(

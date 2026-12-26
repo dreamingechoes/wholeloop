@@ -115,6 +115,7 @@ export const STEP: { [T in Type]: StepKind | 'around' | 'reading' | 'apart' } = 
   'policy.not-reverted': 'release',
   'policy.reverted': 'release',
   'policy.merge-over': 'release',
+  'policy.released': 'release',
   'release.launch': 'release',
   'release.deployment-pending': 'release',
   'release.deployment-settled': 'release',
