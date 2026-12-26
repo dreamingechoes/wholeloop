@@ -3678,6 +3678,34 @@
                   "after": {
                     "type": "string"
                   },
+                  "rewrites": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "ignored": {
+                    "type": "object",
+                    "properties": {
+                      "files": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "count": {
+                        "type": "number"
+                      },
+                      "needed": {
+                        "type": "boolean"
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["files", "count", "needed"],
+                    "additionalProperties": false
+                  },
                   "checks": {
                     "type": "array",
                     "items": {
@@ -6083,6 +6111,15 @@
               "required": ["name", "reason"],
               "additionalProperties": false
             }
+          },
+          "unsettled": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "again": {
+            "type": "string"
           },
           "trackerComment": {
             "enum": ["attempted", "sent", "unconfirmed"]

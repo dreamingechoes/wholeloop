@@ -36,6 +36,16 @@ export const alteredCheck = object({
   /** The checks that it decides about. Without them, it runs somewhere else. */
   checks: optional(array(string)),
 })
+/** New files that Git ignores, when the change needs them or nobody knows whether it does (#703). */
+export const ignoredFiles = object({
+  /** The first ones, because a tool can write thousands. */
+  files: array(string),
+  count: number,
+  /** The checks fail in a clean copy without them and pass with them. */
+  needed: boolean,
+  /** Why it could not be found out. */
+  reason: optional(string),
+})
 /** The reserved checks of an attempt (#682). Only the rules that failed are named. */
 export const reservedCheck = object({
   /** The rules and files that ran, which are the ones that the plan was approved with. */

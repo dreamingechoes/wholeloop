@@ -29,7 +29,12 @@ import type {
 } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
 import type { actionSeenRecord } from '../contracts/seen.js'
-import type { reservedCheck, reservedStanding, reservedWritten } from '../contracts/shared.js'
+import type {
+  ignoredFiles,
+  reservedCheck,
+  reservedStanding,
+  reservedWritten,
+} from '../contracts/shared.js'
 import type { signalRun, unreproduced } from '../contracts/signals.js'
 import { type ResearchAngle, withAngle } from '../discover/angles.js'
 import {
@@ -234,6 +239,9 @@ export interface RunState {
     tree: string
     /** The tree the checks left, when they rewrote files (#284). */
     after?: string
+    /** The files that `rewritten-files` names and the checks wrote again (#703). */
+    rewrites?: string[]
+    ignored?: Value<typeof ignoredFiles>
     checks: CheckResult[]
     /** Absent for attempts recorded before #38. */
     criteria: CriterionResult[] | null
@@ -257,6 +265,10 @@ export interface RunState {
   goalAllowed?: string[]
   /** The checks that could not start the last time, until an attempt runs them (#593). */
   unable?: { name: string; reason: string }[]
+  /** What changed in both rounds of the last check, which says nothing then (#703). */
+  unsettled?: string[]
+  /** The files as an earlier version left them after its checks, when nothing ran on them again. */
+  again?: string
   /** Every attempt, oldest first, with the checks that failed in it. */
   history: {
     attempt: number
@@ -958,7 +970,12 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         state.phase = 'building'
         break
       case 'check.unable':
+        delete state.unsettled
         state.unable = event.checks
+        break
+      case 'check.unsettled':
+        delete state.unable
+        state.unsettled = event.files
         break
       case 'reserved.written': {
         const { count, left, hash, writer, sameModel, grant, problem, turns } = event
@@ -990,13 +1007,20 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       case 'check.recorded':
         delete state.unreproduced
         delete state.unable
+        delete state.unsettled
         delete state.unmeasured
+        // It takes the place of the one that has the same number.
+        if (state.again && state.history.at(-1)?.attempt === event.attempt) state.history.pop()
+        delete state.again
+        if (event.passed && event.after && !event.rewrites) state.again = event.after
         state.attempts = Math.max(state.attempts, event.attempt)
         state.lastCheck = {
           attempt: event.attempt,
           passed: event.passed,
           tree: event.tree,
-          ...(event.after ? { after: event.after } : {}),
+          ...(event.after && !state.again ? { after: event.after } : {}),
+          ...(event.rewrites?.length ? { rewrites: event.rewrites } : {}),
+          ...(event.ignored ? { ignored: event.ignored } : {}),
           checks: event.checks,
           criteria: event.criteria ?? null,
           ...(event.sensitivityProblem ? { sensitivityProblem: event.sensitivityProblem } : {}),
@@ -1018,6 +1042,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
               criterion.status === 'failed' ? [`criterion ${index + 1}`] : [],
             ),
             ...(event.reserved?.failed.length ? ['reserved checks'] : []),
+            ...(event.ignored?.needed ? ['files that Git ignores'] : []),
             ...(event.goal && event.goal.result !== 'gain' ? ['no gain for its goal'] : []),
           ],
           failedEvidence: [
@@ -1064,6 +1089,9 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         else state.buildCommits.push(event.commit)
         state.commit = event.commit
         state.committedTree = event.tree ?? null
+        // It was committed like that, and a later check cannot take it back.
+        if (state.again && state.lastCheck) state.lastCheck.after = state.again
+        delete state.again
         state.merging = null
         state.why = event.why ?? state.why
         // A reworded commit keeps the build in review if a pull request is already open.
@@ -1090,6 +1118,8 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         if (event.update) state.updates += 1
         state.attempts = 0
         state.lastCheck = null
+        delete state.again
+        delete state.unsettled
         state.limit = event.limit ?? state.limit
         break
       case 'pr.updated':
@@ -1316,8 +1346,8 @@ function heardFrom(state: RunState, heard: Heard | undefined): void {
 
 /**
  * Whether a working tree is the one the last check ran on: as it was checked, or as the checks
- * left it. A check that rewrites a tracked file would otherwise ask for an attempt that cannot
- * change the result (#284).
+ * left it. They only differ in what `rewritten-files` names, because anything else that changes is
+ * checked again (#703).
  */
 export function checkedTree(last: { tree: string; after?: string }, tree: string): boolean {
   return tree === last.tree || tree === last.after

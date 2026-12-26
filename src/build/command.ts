@@ -109,6 +109,7 @@ import { attentionBetween, otherCommits, treeChanges } from './changes.js'
 import { checksChangedLine } from './check-changes.js'
 import { loadRun, type RunContext, requireApprovedSpec } from './context.js'
 import { formatCriteria } from './criteria.js'
+import { exactLines, ignoredLine } from './exact.js'
 import { type HookName, runCommitHooks } from './hooks.js'
 import { commitMessage, plain } from './message.js'
 import { clearPreparation } from './preparation.js'
@@ -832,11 +833,14 @@ async function finish(args: string[], io: Io): Promise<number> {
     ...formatCriteria(last?.criteria ?? []),
     ...(last?.sensitivityProblem ? [last.sensitivityProblem] : []),
     ...(last?.checksChanged ? [checksChangedLine(last.checksChanged)] : []),
+    ...(last ? exactLines(last) : []),
     ...(last?.reserved ? reservedLines(last.reserved) : []),
     ...(reservedNow ? [] : [reservedMoved(run.slug).message]),
     ...(changedSince
       ? [
-          `Files changed after the last check. Run wl check --for ${run.slug} again.`,
+          run.again === current
+            ? `An earlier version did not check what the checks themselves changed. Run wl check --for ${run.slug} again. It uses no attempt.`
+            : `Files changed after the last check. Run wl check --for ${run.slug} again.`,
           ...(added.length
             ? [
                 `New since then: ${added.join(', ')}. A temporary file belongs in ${dirname(workFile(root, run, 'spec.md', io))}/, which is never committed.`,
@@ -956,9 +960,11 @@ async function commit(args: string[], io: Io): Promise<number> {
       last?.sensitivityProblem ??
         (failed.length && last?.checks.every((check) => check.passed)
           ? `The checks for ${run.slug} passed, but a criterion did not: ${failed.map((criterion) => criterion.text).join('; ')}.`
-          : last?.reserved?.failed.length
-            ? `The checks for ${run.slug} passed, but a reserved one did not: ${last.reserved.failed.join('; ')}.`
-            : `The last recorded check for ${run.slug} did not pass.`),
+          : last?.ignored?.needed
+            ? ignoredLine(last.ignored)
+            : last?.reserved?.failed.length
+              ? `The checks for ${run.slug} passed, but a reserved one did not: ${last.reserved.failed.join('; ')}.`
+              : `The last recorded check for ${run.slug} did not pass.`),
       EXIT.refused,
       `fix the cause, then run wl check --for ${run.slug}`,
     )

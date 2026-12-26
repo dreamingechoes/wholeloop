@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename } from 'node:path'
 import { boardNotes } from '../board/standing.js'
+import { unsettledText } from '../build/exact.js'
 import { parse } from '../cli/args.js'
 import type { Command } from '../cli/commands.js'
 import { EXIT, usageError } from '../cli/errors.js'
@@ -309,6 +310,7 @@ function describeChange(
   if (run.lastCheck?.goal && run.lastCheck.goal.result !== 'gain' && !failing?.length)
     failing?.push(`the gain for ${run.lastCheck.goal.goal.slug}`)
   if (run.lastCheck?.reserved?.failed.length) failing?.push('a reserved check')
+  if (run.lastCheck?.ignored?.needed) failing?.push('a file that Git ignores')
   const attempt = `attempt ${run.attempts} of ${run.limit ?? '?'}`
   switch (run.phase) {
     case 'planning':
@@ -320,6 +322,7 @@ function describeChange(
       const where = run.worktree ? ` in ${run.worktree}` : ''
       if (run.unable)
         return `${run.unable.map(({ name, reason }) => `${name} could not run: ${reason}`).join(', ')}${where}${approvalsNote(run)}`
+      if (run.unsettled) return `${unsettledText(run.unsettled)}${where}${approvalsNote(run)}`
       if (run.unmeasured) return `${unmeasuredText(run.unmeasured)}${where}${approvalsNote(run)}`
       if (!run.lastCheck) return `implementing${where}, no checks run yet${approvalsNote(run)}`
       return run.lastCheck.passed

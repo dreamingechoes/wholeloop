@@ -86,6 +86,12 @@
         },
         "reservedUnable": {
           "type": "string"
+        },
+        "unsettled": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": ["schema", "passed", "durationMs", "checks"],
@@ -146,6 +152,28 @@
             "required": ["name", "command", "exitCode", "durationMs", "timedOut", "summary"],
             "additionalProperties": false
           }
+        },
+        "ignored": {
+          "type": "object",
+          "properties": {
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "count": {
+              "type": "number"
+            },
+            "needed": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": ["files", "count", "needed"],
+          "additionalProperties": false
         },
         "changedByChecks": {
           "type": "array",

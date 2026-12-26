@@ -136,6 +136,7 @@ import {
   difficultyLevel,
   frameDecision,
   heard,
+  ignoredFiles,
   learnDecision,
   rehearsalGap,
   rehearsalResult,
@@ -169,6 +170,8 @@ const lastCheck = object({
   passed: boolean,
   tree: string,
   after: optional(string),
+  rewrites: optional(strings),
+  ignored: optional(ignoredFiles),
   checks: array(checkResult),
   criteria: nullable(array(criterionResult)),
   sensitivityProblem: optional(string),
@@ -436,9 +439,12 @@ export const outputSchemas = {
       unmeasured: optional(goalUnmeasured),
       /** Why the reserved checks said nothing. */
       reservedUnable: optional(string),
+      /** What changed again while the checks ran. */
+      unsettled: optional(strings),
     }),
     object({
       ...checkReport,
+      ignored: optional(ignoredFiles),
       changedByChecks: optional(strings),
       ignoredButTracked: optional(strings),
       format: optional(
@@ -1484,6 +1490,10 @@ export const outputSchemas = {
         /** The person ended it with its decision or its spec, for others to go on. */
         ended: optional(object({ at: string, note: optional(string) })),
         unable: optional(array(object({ name: string, reason: string }))),
+        /** What changed in both rounds of the last check (#703). */
+        unsettled: optional(strings),
+        /** The files that passed in an earlier version, which have to be checked once more. */
+        again: optional(string),
         trackerComment: optional(oneOf('attempted', 'sent', 'unconfirmed')),
         card: optional(cardMove),
         seen: optional(array(actionSeenRecord)),

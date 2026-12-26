@@ -4,6 +4,7 @@
 import { isCase, type OpposingCase, type Option, withCase } from '../against/case.js'
 import { labelsOf } from '../against/lines.js'
 import { DOING } from '../against/prompt.js'
+import { namedFiles, unsettledText } from '../build/exact.js'
 import { tally } from '../discover/results.js'
 import { cardLine } from '../factory/move.js'
 import { measuredLines, unmeasuredText } from '../goal/lines.js'
@@ -258,11 +259,14 @@ const TELL: Tell = {
   'build.preparation-cleared': null,
   'build.setup': null,
   'build.started': ({ branch }) => ({ text: `Build started on ${branch}`, matters: true }),
-  'check.recorded': ({ attempt, passed, checks, criteria, goal, reserved }) => {
+  'check.recorded': ({ attempt, passed, checks, criteria, goal, reserved, ignored }) => {
     const failed = [
       ...checks.filter((check) => !check.passed).map(({ name }) => name),
       ...(criteria ?? []).filter(({ status }) => status === 'failed').map(({ text }) => text),
       ...(reserved?.failed ?? []),
+      ...(ignored?.needed
+        ? [`it needs ${namedFiles(ignored.files, ignored.count)}, which Git ignores`]
+        : []),
       ...(goal && goal.result !== 'gain' ? [`it does not help ${goal.goal.slug}`] : []),
     ]
     return {
@@ -294,6 +298,7 @@ const TELL: Tell = {
     text: `The person took the change with a reserved check that failed: ${note}`,
     matters: true,
   }),
+  'check.unsettled': ({ files }) => ({ text: unsettledText(files), matters: true }),
   'check.unable': ({ checks }) => ({
     text: `The checks could not run: ${checks.map(({ name, reason }) => `${name}, ${reason}`).join('; ')}`,
     matters: true,

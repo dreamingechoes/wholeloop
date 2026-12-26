@@ -993,6 +993,19 @@ export const SETTINGS = {
         : { value: paths.join(',') }
     },
   },
+  'rewritten-files': {
+    default: 'none',
+    help: 'none, or the files that a check writes differently each time, as comma-separated paths or patterns; a change in them does not run the checks again',
+    parse: (value: string): Parsed => {
+      const paths = value.split(',').map((path) => path.trim())
+      return paths.some((path) => !path || isAbsolute(path) || path.split(/[\\/]/).includes('..'))
+        ? {
+            problem:
+              'rewritten-files takes comma-separated paths or patterns inside the repository, such as reports/**.',
+          }
+        : { value: paths.join(',') }
+    },
+  },
   'test-paths': {
     default: DEFAULT_TEST_PATHS,
     help: 'none, or comma-separated repository-relative test file glob patterns',
@@ -1164,6 +1177,7 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'format',
       'turn-env',
       'check-files',
+      'rewritten-files',
       'test-paths',
       'test-report',
       'test-format',
@@ -1304,6 +1318,14 @@ export function testPaths(config: Config | null, conventions: readonly string[] 
   if (config?.['test-paths'] === undefined)
     return [...DEFAULT_TEST_PATHS.split(','), ...conventions]
   const value = String(settingValues(config).find((setting) => setting.key === 'test-paths')?.value)
+  return value === 'none' ? [] : value.split(',')
+}
+
+/** The files that a check writes differently each time, so that a change in them says nothing. */
+export function rewrittenFiles(config: Config | null): string[] {
+  const value = String(
+    settingValues(config).find((setting) => setting.key === 'rewritten-files')?.value,
+  )
   return value === 'none' ? [] : value.split(',')
 }
 

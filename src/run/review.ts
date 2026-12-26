@@ -4,6 +4,7 @@
 import { basename, join } from 'node:path'
 import { alteredLines } from '../build/altered.js'
 import type { RunContext } from '../build/context.js'
+import { exactLines } from '../build/exact.js'
 import { workingTree } from '../build/tree.js'
 import type { headlessStop } from '../contracts/headless.js'
 import type { angleScore, modelReview, reviewSummary } from '../contracts/review.js'
@@ -89,10 +90,10 @@ export const personLines = (events: readonly RunEvent[]) => {
 }
 
 /** The reviewers of a change look at what judged it too, because its own checks cannot say it. */
-export const alteredBrief = ({ lastCheck }: Pick<RunState, 'lastCheck'>) =>
-  lastCheck?.altered?.length
-    ? ['', '## How the change is checked', ...alteredLines(lastCheck.altered)]
-    : []
+export const alteredBrief = ({ lastCheck }: Pick<RunState, 'lastCheck'>) => {
+  const lines = lastCheck ? [...alteredLines(lastCheck.altered), ...exactLines(lastCheck)] : []
+  return lines.length ? ['', '## How the change is checked', ...lines] : []
+}
 
 /** The findings as a file for the build, which reads them like the comments of a pull request. */
 export const reviewBrief = (review: ModelReview, events: readonly RunEvent[]) =>

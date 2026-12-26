@@ -7,6 +7,7 @@ import type { Attention } from '../build/attention.js'
 import type { Commit, FileChange } from '../build/changes.js'
 import { checksChangedLine } from '../build/check-changes.js'
 import { formatCriteria } from '../build/criteria.js'
+import { exactLines } from '../build/exact.js'
 import { proposedLines } from '../goal/lines.js'
 import { checkedByPerson, criterionLines, parseCriterion } from '../plan/criteria.js'
 import { agreedLine, plain } from '../plan/proposal.js'
@@ -363,6 +364,7 @@ export function pullRequestBody({
     '| --- | --- |',
     ...checks.map((check) => `| ${check.name} | ${check.passed ? 'passed' : 'failed'} |`),
     '',
+    ...(run.lastCheck ? exactLines(run.lastCheck).flatMap((line) => [line, '']) : []),
     ...(run.lastCheck?.checksChanged ? [checksChangedLine(run.lastCheck.checksChanged), ''] : []),
     attempts(run),
     '',

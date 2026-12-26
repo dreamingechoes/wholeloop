@@ -3,6 +3,7 @@
 // give is named instead of filled.
 import { homedir } from 'node:os'
 import { readFailure } from '../build/check-output.js'
+import { ignoredLine, unsettledText } from '../build/exact.js'
 import { readConfig, testPaths } from '../check/config.js'
 import { conventionsIn } from '../check/conventions.js'
 import { matchesTestPath } from '../check/test-paths.js'
@@ -131,6 +132,14 @@ function failures({ store, state, document }: StoppedInput): Cause[] {
           },
         ]
       : []),
+    ...(last.ignored?.needed
+      ? [
+          {
+            ...{ kind: 'check' as const, state: 'failed' as const, attempt, tree },
+            ...{ text: 'It needs a file that Git ignores.', now: ignoredLine(last.ignored) },
+          },
+        ]
+      : []),
     ...(last.goal && last.goal.result !== 'gain'
       ? [
           {
@@ -159,10 +168,17 @@ function findings({ state }: StoppedInput): Cause[] {
 }
 
 const unable = ({ state }: StoppedInput): Cause[] =>
-  (state.unable ?? []).map(({ name, reason }) => ({
-    ...{ kind: 'cannot run', state: 'could not run', check: name, key: name },
-    ...{ text: `The check ${name} could not run.`, now: `${reason.replace(/\.$/, '')}.` },
-  }))
+  state.unsettled
+    ? [
+        {
+          ...{ kind: 'cannot run', state: 'could not run', key: 'unsettled' },
+          ...{ text: 'The checks have no result.', now: unsettledText(state.unsettled) },
+        },
+      ]
+    : (state.unable ?? []).map(({ name, reason }) => ({
+        ...{ kind: 'cannot run', state: 'could not run', check: name, key: name },
+        ...{ text: `The check ${name} could not run.`, now: `${reason.replace(/\.$/, '')}.` },
+      }))
 
 /** The reason that the person has to look at first, and the others after it. */
 function causes(input: StoppedInput): Cause[] {
@@ -171,7 +187,7 @@ function causes(input: StoppedInput): Cause[] {
   const text = input.asked.question
   const own = (kind: Cause['kind'], is: Cause['state']): Cause => ({ kind, state: is, text })
   const failed = failures(input)
-  if (state.unable) return [...unable(input), ...failed]
+  if (state.unable || state.unsettled) return [...unable(input), ...failed]
   // A rule that keeps failing stops the build before any review reads it.
   if (stop?.held) {
     const held = failed.some(({ kind }) => kind === 'rule')

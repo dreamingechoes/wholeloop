@@ -7,7 +7,6 @@ import {
   detectOrRefuse,
   formatReport,
   reportJson,
-  runRepositoryChecks,
   unableChecks,
   warnMissingChecks,
 } from '../check/command.js'
@@ -47,14 +46,17 @@ import { alteredLines } from './altered.js'
 import { changedChecks, checksChangedLine } from './check-changes.js'
 import { keepFailure, keepOutput } from './check-output.js'
 import { loadRun } from './context.js'
-import { formatCriteria, verifyCriteria } from './criteria.js'
+import { formatCriteria } from './criteria.js'
+import { exactLines, IGNORED_NEXT, unsettledNext, unsettledText } from './exact.js'
 import { howChecked } from './how-checked.js'
+import { neededIgnored, writing } from './ignored.js'
 import { checkReserved } from './reserved.js'
+import { firstLines, ignoredButTracked, runRounds } from './rounds.js'
 import { verifySensitivity } from './sensitivity.js'
 import { changedTestFiles } from './sensitivity-trial.js'
 import { verifyUsedSettings } from './settings-choice.js'
 import { prepareBuildSetup } from './setup.js'
-import { treeSnapshot, workingTree } from './tree.js'
+import { workingTree } from './tree.js'
 import { refuseUnresolved } from './update.js'
 
 /** The run file with what the last failed attempt of a headless build printed. */
@@ -141,37 +143,6 @@ async function formatFiles(work: string, env: NodeJS.ProcessEnv, project: Projec
   return { command: format.command, exitCode: result.exitCode, changed }
 }
 
-/**
- * The files the checks themselves changed, and which of them git ignores while still tracking
- * them: a generated file committed before it was ignored, which every build then rewrites (#284).
- */
-function rewrittenFiles(work: string, before: string, after: string) {
-  const files = git(work, ['diff-tree', '-r', '--name-only', before, after])
-    .split('\n')
-    .filter(Boolean)
-  let ignored: string[] = []
-  try {
-    // --no-index asks about the patterns alone, since git never reports a tracked file as ignored.
-    ignored = git(work, ['check-ignore', '--no-index', ...files])
-      .split('\n')
-      .filter(Boolean)
-  } catch {
-    // check-ignore exits 1 when no file is ignored.
-  }
-  return { files, ignored }
-}
-
-const rewrittenLines = (rewritten: ReturnType<typeof rewrittenFiles> | null) =>
-  !rewritten
-    ? []
-    : [
-        `The checks changed ${rewritten.files.join(', ')}.`,
-        ...rewritten.ignored.map(
-          (file) =>
-            `${file} is in .gitignore but still tracked; removing it from the index stops this.`,
-        ),
-      ]
-
 const formatLine = (formatted: Awaited<ReturnType<typeof formatFiles>>) =>
   !formatted
     ? []
@@ -228,10 +199,10 @@ export async function checkForBuild(
   // Markers left from a merge of the base would fail a check and spend an attempt (#247).
   refuseUnresolved(work, run)
   requireReserved(store, run)
-  const rounds = reservedRounds(root, store)
-  const spent = reservedSpent(run, rounds)
+  const limit = reservedRounds(root, store)
+  const spent = reservedSpent(run, limit)
   if (spent.length) {
-    const { message, next } = reservedStop(slug, spent, rounds)
+    const { message, next } = reservedStop(slug, spent, limit)
     // In a run the next step is of wl, so a model that tries once more did nothing wrong.
     throw io.env[HEADLESS]
       ? new CliError(message, EXIT.negative, 'end the turn here. The person decides now.')
@@ -246,12 +217,27 @@ export async function checkForBuild(
         )
       : null
   if (setup) io.err(`Setup: ${setup.command} (${setup.seconds}s).`)
+  // The result of an earlier version was not about these files, so this one takes its place.
+  const repeats = run.again !== undefined && workingTree(work) === run.again
   const formatted = formatCommand(work)
-    ? await during(io.live, 'format', () => formatFiles(work, io.env, project))
+    ? await during(io.live, 'format', () =>
+        writing(context, () => formatFiles(work, io.env, project)),
+      )
     : null
-  const snapshot = treeSnapshot(work)
-  const tree = snapshot.tree()
-  const report = await runRepositoryChecks(work, flags, io, project)
+  // The approved spec as wl recorded it, never the copy in the work folder the agent can edit.
+  const spec = readRunFile(store, run.id, 'spec.md') ?? ''
+  const options = {
+    cwd: work,
+    env: io.env,
+    project,
+    timeoutMs: checkTimeoutMs(detectOrRefuse(work), flags),
+    app: appSettings(readConfig(work)),
+  }
+  const { report, verified, tree, after, rewrites, first, moving } = await writing(context, () =>
+    runRounds(work, spec, { flags, io, options }),
+  )
+  const tracked = ignoredButTracked(work, [...(first?.files ?? []), ...rewrites])
+  const before = firstLines(first, tracked)
   const unable = unableChecks(report)
   if (unable.length) {
     // An attempt is a try at making the change right, and this says nothing about the change (#593).
@@ -264,6 +250,7 @@ export async function checkForBuild(
       io.out(
         [
           ...formatLine(formatted),
+          ...before,
           formatReport(report),
           'No attempt was used.',
           'Next: if this change removed or added what is missing, correct it and check again. Otherwise stop, and ask the person to install it or to correct the command.',
@@ -271,34 +258,32 @@ export async function checkForBuild(
       )
     return EXIT.negative
   }
-  // The approved spec as wl recorded it, never the copy in the work folder the agent can edit.
-  const spec = readRunFile(store, run.id, 'spec.md') ?? ''
-  const options = {
-    cwd: work,
-    env: io.env,
-    project,
-    timeoutMs: checkTimeoutMs(detectOrRefuse(work), flags),
-    app: appSettings(readConfig(work)),
+  // One that fails is known to be wrong. One that passes says nothing about files that nobody checked.
+  if (moving.length && report.passed && !verified.some(({ status }) => status === 'failed')) {
+    appendEvent(store, run.id, root, { type: 'check.unsettled', files: moving })
+    if (flags.json)
+      printJson(io, 'wholeloop/check@2', {
+        ...{ ...reportJson(report), passed: false, unsettled: moving },
+      })
+    else
+      io.out(
+        [
+          ...formatLine(formatted),
+          ...before,
+          ...formatReport(report).split('\n').slice(0, -1),
+          unsettledText(moving),
+          'No attempt was used.',
+          `Next: ${unsettledNext(moving)}`,
+        ].join('\n'),
+      )
+    return EXIT.negative
   }
-  const verified = await during(io.live, 'criteria', () => verifyCriteria(spec, report, options))
-  const after = snapshot.changed() ?? tree
   const detected = detectOrRefuse(work)
   const how = howChecked(context, after, detected.checks)
-  const rewritten = after === tree ? null : rewrittenFiles(work, tree, after)
   const { criteria, problem } = await during(
     io.live,
     'tests without the change',
-    () =>
-      verifySensitivity(
-        context,
-        spec,
-        after,
-        report,
-        verified,
-        options,
-        rewritten?.files ?? [],
-        how.altered,
-      ),
+    () => verifySensitivity(context, spec, after, report, verified, options, rewrites, how.altered),
     (result) => !result.problem,
   )
   const checksChanged = changedChecks(run.startChecks, detected.checks)
@@ -326,6 +311,7 @@ export async function checkForBuild(
       io.out(
         [
           ...formatLine(formatted),
+          ...before,
           formatReport(report),
           ...formatCriteria(criteria),
           `Reserved checks: ${unable.reason}.`,
@@ -336,19 +322,28 @@ export async function checkForBuild(
     return EXIT.negative
   }
   // Asked for after a rule failed, because a test of the repository stays when this build is over.
-  const before = run.lastCheck?.reserved?.failed.length ? run.lastCheck : null
+  const sentBack = run.lastCheck?.reserved?.failed.length ? run.lastCheck : null
   const patterns = testPaths(readConfig(work), conventionsIn(work).tests)
   const reserved = answer?.seen && {
     ...answer.seen,
-    ...(before && patterns.length
+    ...(sentBack && patterns.length
       ? {
-          tested: changedTestFiles(root, before.after ?? before.tree, after).some((path) =>
+          tested: changedTestFiles(root, sentBack.after ?? sentBack.tree, after).some((path) =>
             matchesTestPath(path, patterns),
           ),
         }
       : {}),
   }
-  const verifiedAll = visible && !reserved?.failed.length
+  const ignored =
+    visible && !reserved?.failed.length
+      ? await during(
+          io.live,
+          'ignored files',
+          () => neededIgnored(context, { tree: after, checks: detected.checks }, options),
+          (result) => !result?.needed,
+        )
+      : null
+  const verifiedAll = visible && !reserved?.failed.length && !ignored?.needed
   const goal = goalOfRun(store, run)
   // A change that breaks something has nothing to measure yet.
   const reading = goal && verifiedAll ? await measureAttempt(context, goal, after, io) : null
@@ -362,6 +357,7 @@ export async function checkForBuild(
       io.out(
         [
           ...formatLine(formatted),
+          ...before,
           formatReport(report),
           ...formatCriteria(criteria),
           unmeasuredText(unmeasured),
@@ -373,16 +369,18 @@ export async function checkForBuild(
   }
   const measured = reading?.measured
   const passed = verifiedAll && (!measured || measured.result === 'gain')
-  const attempt = run.attempts + 1
+  const attempt = run.attempts + (repeats ? 0 : 1)
   const lines = [
+    ...before,
     formatReport(report),
     ...alteredLines(altered),
     ...formatCriteria(criteria),
     ...(problem ? [problem] : []),
-    ...rewrittenLines(rewritten),
+    ...exactLines({ rewrites, ...(ignored ? { ignored } : {}) }),
+    ...(ignored?.needed ? [IGNORED_NEXT] : []),
     ...(checksChanged.length ? [checksChangedLine(checksChanged)] : []),
     ...(reserved ? reservedLines(reserved) : []),
-    ...(reserved?.failed.length ? backLines(run, reserved, rounds) : []),
+    ...(reserved?.failed.length ? backLines(run, reserved, limit) : []),
     ...(measured ? measuredLines(measured) : []),
   ]
   // Before the event, so whoever reads the failure from the record finds its output too. Another
@@ -397,7 +395,8 @@ export async function checkForBuild(
     attempt,
     passed,
     tree,
-    ...(rewritten ? { after } : {}),
+    ...(after === tree ? {} : { after, rewrites }),
+    ...(ignored ? { ignored } : {}),
     checks: report.checks.map((check) => ({
       name: check.name,
       location: check.location,
@@ -425,8 +424,12 @@ export async function checkForBuild(
       attempt,
       limit: run.limit,
       ...(formatted ? { format: formatted } : {}),
-      ...(rewritten
-        ? { changedByChecks: rewritten.files, ignoredButTracked: rewritten.ignored }
+      ...(ignored ? { ignored } : {}),
+      ...(first || rewrites.length
+        ? {
+            changedByChecks: [...new Set([...(first?.files ?? []), ...rewrites])],
+            ignoredButTracked: tracked,
+          }
         : {}),
     })
   else
@@ -435,7 +438,7 @@ export async function checkForBuild(
         ...formatLine(formatted),
         ...lines,
         report.passed && !passed
-          ? `Attempt ${attempt} of ${run.limit} failed: ${verifiedAll ? `it does not help ${goal?.slug}` : problem ? 'missing sensitivity proof' : reserved?.failed.length ? 'a reserved check failed' : 'a criterion failed'}.`
+          ? `Attempt ${attempt} of ${run.limit} failed: ${verifiedAll ? `it does not help ${goal?.slug}` : problem ? 'missing sensitivity proof' : ignored?.needed ? 'it needs a file that Git ignores' : reserved?.failed.length ? 'a reserved check failed' : 'a criterion failed'}.`
           : `Attempt ${attempt} of ${run.limit}.`,
         ...(over && goal
           ? [

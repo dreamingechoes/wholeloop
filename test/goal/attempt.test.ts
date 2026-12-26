@@ -44,6 +44,21 @@ describe('an attempt read on each commit', () => {
     expect(commit.code === 0).toBe(result === 'gain')
   })
 
+  it('is measured on what its checks left, after they ran again on it', async () => {
+    const { repo, build, check, run: recorded, invoke } = await start()
+    await invoke(
+      ...['config', 'add-check', 'build'],
+      'if test -e images.txt; then echo "318 KB" > page-weight; fi',
+    )
+    run(repo, 'git', ['commit', '--quiet', '-am', 'chore: check the build'])
+    await build('compress-images', { 'images.txt': 'small\n' })
+    const { code, out } = await check('compress-images')
+    expect(code, out).toBe(0)
+    expect(out).toContain('page-weight changed while the checks ran, so they run again.')
+    expect(out).toContain('page-weight 412 → 318 KB.')
+    expect(recorded('compress-images')?.attempts).toBe(1)
+  })
+
   it('one that cannot be measured stops, and uses no attempt', async () => {
     const { build, check, run: recorded } = await start()
     await build('compress-images', { 'page-weight': 'nothing here\n' })

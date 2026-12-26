@@ -5,6 +5,7 @@ import { quietGit } from '../agent/quiet.js'
 import { endLeftovers } from '../agent/turn.js'
 import { buildCommand } from '../build/command.js'
 import { loadRun, type RunContext, requireActiveRun, requireOwnPlan } from '../build/context.js'
+import { unsettledNext, unsettledText } from '../build/exact.js'
 import { workingTree } from '../build/tree.js'
 import { requireRoot } from '../check/command.js'
 import { readConfig, worktreesOn } from '../check/config.js'
@@ -1367,6 +1368,15 @@ async function control(
               'refused',
               `The checks could not run: ${unableText(after.run.unable)}. No attempt was used.`,
               `Install what is missing or correct the command, then continue with wl run ${slug}.`,
+              step,
+            ),
+          )
+        if (step === 'build' && after.run.unsettled)
+          return finish(
+            stop(
+              'refused',
+              `${unsettledText(after.run.unsettled)} No attempt was used.`,
+              `${unsettledNext(after.run.unsettled).replace(/^w/, 'W')} Then continue with wl run ${slug}.`,
               step,
             ),
           )

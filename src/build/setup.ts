@@ -9,6 +9,7 @@ import { projectRunner, runProjectCommand } from '../integrations/project-runner
 import { uncommittedPaths } from '../shared/git.js'
 import { appendEvent, readRun } from '../state/store.js'
 import type { RunContext } from './context.js'
+import { writing } from './ignored.js'
 
 const MANIFESTS = [
   'package.json',
@@ -109,11 +110,8 @@ export async function prepareBuildSetup(
         : [setup.command]
     let ms = 0
     for (const command of commands) {
-      const installed = await runProjectCommand(
-        command,
-        { cwd: work, env, timeoutMs: TIMEOUT },
-        runner,
-        'setup',
+      const installed = await writing({ store, run }, () =>
+        runProjectCommand(command, { cwd: work, env, timeoutMs: TIMEOUT }, runner, 'setup'),
       )
       if (installed.exitCode !== 0 || installed.timedOut)
         throw new CliError(
