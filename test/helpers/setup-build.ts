@@ -6,8 +6,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { TestProject } from 'vitest/node'
 import { writeExecutable } from '../../measure/smoke/executable.js'
+import { missingFromEnvironment } from '../../scripts/test-environment.mjs'
 
 export default async function setup({ config }: TestProject): Promise<() => void> {
+  const missing = await missingFromEnvironment()
+  if (missing) throw new Error(missing.join('\n'))
   // The gate already built this tree; direct Vitest runs still build their own CLI.
   if (!process.env.WHOLELOOP_TEST_CLI_BUILT)
     execFileSync(process.execPath, ['scripts/build.mjs'], { stdio: 'inherit' })
@@ -28,7 +31,14 @@ export default async function setup({ config }: TestProject): Promise<() => void
   )
   // Its Git commands need what the tests set for theirs.
   const host = fork('measure/smoke/gh-server.mjs', { env: { ...process.env, ...config.env } })
-  const [port] = await once(host, 'message')
+  // Waiting only for its message would never end when it does not start, and the runner then leaves
+  // with 0 and no test.
+  const [port] = await Promise.race([
+    once(host, 'message'),
+    once(host, 'exit').then(([code]) => {
+      throw new Error(`The fixture host of the tests did not start (exit ${code}).`)
+    }),
+  ])
   process.env.WHOLELOOP_TEST_HOST_PORT = String(port)
   return () => {
     host.disconnect()

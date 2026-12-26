@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileBudget } from './test-budget.mjs'
+import { missingFromEnvironment } from './test-environment.mjs'
 
 // Called by path, because npx takes longer to find a tool than some of them take to start.
 const tool = (name) => join('node_modules', '.bin', name)
@@ -44,6 +45,11 @@ function startTests(report) {
   return { ended, stop: () => child.kill('SIGINT') }
 }
 async function run() {
+  const missing = await missingFromEnvironment()
+  if (missing) {
+    console.log(missing.join('\n'))
+    return failed('environment')
+  }
   // The tests need the build and nothing else. The other two read only the sources, and leave most
   // cores idle, so waiting for them would add their time to every gate.
   const reading = steps.map(async ([step, command]) => ({ step, ...(await quietly(command)) }))
