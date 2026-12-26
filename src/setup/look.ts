@@ -1,8 +1,6 @@
 // What a repository and this machine already have for a first change (#483). Reading is all it does:
 // wl setup, wl doctor and wl plan start ask here, so that they never disagree.
 import { createHash } from 'node:crypto'
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import { ADAPTERS, DEFAULT_ADAPTER } from '../../adapters/index.js'
 import {
   APPROVALS,

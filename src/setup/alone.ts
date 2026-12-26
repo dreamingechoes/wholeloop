@@ -12,23 +12,25 @@ import { readRepositoryState, writeRepositoryState } from '../state/store.js'
 /** What each angle of the review has to give, when nobody chose another minimum. */
 export const MINIMUM = 8
 const DAYS = 7
+// Four angles read every change, and in some models that alone costs more than the preset of a week.
+const TOKENS = { run: 60_000, day: 160_000 }
 const GRANT = [
   ...['policy', 'grant', '--preset', 'week', '--until', 'draft', '--points', 'spec,result'],
   ...['--kinds', 'fix,feat', '--review', 'angles', '--questions', 'model'],
-  ...['--expires', String(DAYS)],
+  ...['--tokens', `${TOKENS.run},${TOKENS.day}`, '--expires', String(DAYS)],
 ]
 
 const thousands = (value: number) => `${value / 1000}k`
 const hours = (seconds: number) => `${seconds / 3600} ${seconds === 3600 ? 'hour' : 'hours'}`
 
 export function aloneLines(minimum: number, queue: boolean): string[] {
-  const { attempts, maxDiff, runs, tokens, seconds } = PRESETS.week
+  const { attempts, maxDiff, runs, seconds } = PRESETS.week
   return [
     'wl approves the spec and commits the result, for fixes and features that start from a task.',
     `It stops at a draft pull request. Reading it and merging it are yours.`,
     `Before each commit, a review from several angles has to give ${minimum} or more in every one.`,
-    `For each change: ${attempts} attempts, ${maxDiff} changed lines, ${thousands(tokens.run)} tokens and ${hours(seconds.run)}.`,
-    `For each day: ${runs} changes, ${thousands(tokens.day)} tokens and ${hours(seconds.day)}.`,
+    `For each change: ${attempts} attempts, ${maxDiff} changed lines, ${thousands(TOKENS.run)} tokens and ${hours(seconds.run)}.`,
+    `For each day: ${runs} changes, ${thousands(TOKENS.day)} tokens and ${hours(seconds.day)}.`,
     `It ends in ${DAYS} days. wl policy revoke ends it before, and wl config set approvals spec brings each spec back to you.`,
     ...(queue
       ? []
