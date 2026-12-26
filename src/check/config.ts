@@ -927,6 +927,19 @@ export const SETTINGS = {
           }
     },
   },
+  'check-files': {
+    default: 'none',
+    help: 'none, or the files that decide whether a change passes and that no command of a check names, as comma-separated paths or patterns',
+    parse: (value: string): Parsed => {
+      const paths = value.split(',').map((path) => path.trim())
+      return paths.some((path) => !path || isAbsolute(path) || path.split(/[\\/]/).includes('..'))
+        ? {
+            problem:
+              'check-files takes comma-separated paths or patterns inside the repository, such as ci/**.',
+          }
+        : { value: paths.join(',') }
+    },
+  },
   'test-paths': {
     default: DEFAULT_TEST_PATHS,
     help: 'none, or comma-separated repository-relative test file glob patterns',
@@ -1096,6 +1109,7 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'setup',
       'format',
       'turn-env',
+      'check-files',
       'test-paths',
       'test-report',
       'test-format',

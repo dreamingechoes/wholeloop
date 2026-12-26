@@ -1,6 +1,6 @@
 // A project that wl has never heard of gets ready by answering (#639): the command that proves a change,
 // what runs before it, and a trial that asks again when one of them was wrong.
-import { chmodSync, readFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { LOGIN, writeExecutable } from '../../measure/smoke/executable.js'
@@ -273,4 +273,28 @@ it.each<[string, string[], string[] | null]>([
   ['what runs or describes them', ['scripts/run_checks.sh', 'docs/checks/a.md', 'check.sh'], []],
 ])('finds the tests in %s', (_, paths, expected) => {
   expect(testFiles(paths)?.map(({ command }) => command) ?? null).toEqual(expected)
+})
+
+it('asks once which files decide a check that names none', async () => {
+  const f = machine()
+  const named = unknown()
+  const config = (command: string) => JSON.stringify({ checks: [{ name: 'proof', command }] })
+  const decides = async (repo: string) =>
+    (await f.look(repo)).project?.find(({ name }: { name: string }) => name === 'decides')
+  for (const [command, asks] of [
+    ['./prove.sh --check', false],
+    ['zz-prove --all', true],
+  ] as const) {
+    mkdirSync(join(named, '.wholeloop'), { recursive: true })
+    writeFileSync(join(named, '.wholeloop', 'config.json'), config(command))
+    expect(Boolean(await decides(named)), command).toBe(asks)
+  }
+  expect((await decides(named)).ask).toContain('Which files decide what zz-prove --all checks?')
+  const { code } = await f.look(named)
+  const { code: exit, out } = await f.call(named, ['--apply', code, 'decides=rules/**,prove.sh'])
+  expect(exit, out).toBe(0)
+  expect(f.here(() => readProjectConfig(named))).toMatchObject({
+    'check-files': 'rules/**,prove.sh',
+  })
+  expect(await decides(named)).toBeUndefined()
 })

@@ -100,6 +100,7 @@ import {
   readUserConfig,
   writeRunFile,
 } from '../state/store.js'
+import { alteredLines } from './altered.js'
 import { formatAttention } from './attention.js'
 import { keepsAttribution, withoutAttribution } from './attribution.js'
 import { checkBase, describeBaseline } from './baseline.js'
@@ -824,6 +825,7 @@ async function finish(args: string[], io: Io): Promise<number> {
           .map((check) => `${check.passed ? '✓' : '✗'} ${check.name}`)
           .join('  ')}`
       : `No checks recorded yet. Run wl check --for ${run.slug}.`,
+    ...alteredLines(last?.altered),
     ...formatCriteria(last?.criteria ?? []),
     ...(last?.sensitivityProblem ? [last.sensitivityProblem] : []),
     ...(last?.checksChanged ? [checksChangedLine(last.checksChanged)] : []),
@@ -838,7 +840,10 @@ async function finish(args: string[], io: Io): Promise<number> {
         ]
       : []),
     changes.stat || (committed ? 'The build commit changes nothing.' : 'No changes to commit.'),
-    ...formatAttention(attention),
+    // What alters the checks was already said, with what it alters.
+    ...formatAttention(
+      attention.filter(({ path }) => !last?.altered?.some((item) => item.path === path)),
+    ),
     ...(unwritten
       ? [
           `Write ${workFile(root, run, SUMMARY, io)} for the reviewer before the commit. The ${hostFor(root, io.env, run.pr?.url).change} begins with it.`,

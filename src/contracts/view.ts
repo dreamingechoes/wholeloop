@@ -73,6 +73,8 @@ const viewWork = object({
   phases: array(viewPhase),
   criteria: array(viewCriterion),
   review: optional(viewReview),
+  /** What it alters of the way it is checked. */
+  altered: optional(strings),
   /** What wl log tells of it, the oldest first. */
   story: array(object({ at: string, text: string })),
   cost: viewCost,

@@ -2,7 +2,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { mainRoot, repoRoot, repositoryRoots } from '../../src/shared/git.js'
+import { mainRoot, git as query, repoRoot, repositoryRoots } from '../../src/shared/git.js'
 import { run as git, tempDir, tempRepo } from '../helpers/temp.js'
 
 it.each(['ordinary path ', 'path with\nnewline '])(
@@ -28,4 +28,9 @@ it('has no checkout roots outside a repository or in a bare origin', () => {
   const bare = tempDir('wl-bare-')
   git(root, 'git', ['init', '--quiet', '--bare', '--initial-branch=main', bare])
   expect(repositoryRoots(bare)).toBeNull()
+})
+
+it('reads an answer of more than a megabyte, as the files of a big project need', () => {
+  const root = tempRepo({ 'names.txt': 'name\n'.repeat(300_000) })
+  expect(query(root, ['show', 'HEAD:names.txt'])).toHaveLength(300_000 * 5 - 1)
 })

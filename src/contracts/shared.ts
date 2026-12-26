@@ -1,6 +1,16 @@
 // Values that cross both the JSON output and event boundaries use the same schema.
 import { WORK_TYPES } from '../plan/naming.js'
-import { array, boolean, literal, number, object, oneOf, optional, string } from './schema.js'
+import {
+  array,
+  boolean,
+  literal,
+  nullable,
+  number,
+  object,
+  oneOf,
+  optional,
+  string,
+} from './schema.js'
 
 export const strings = array(string)
 export const workType = oneOf(...WORK_TYPES)
@@ -18,6 +28,14 @@ export const adoptedLesson = object({
   file: optional(string),
 })
 export const checkResult = object({ name: string, passed: boolean, location: optional(string) })
+/** Something that decides whether a change passes, and that the change alters (#664). */
+export const alteredCheck = object({
+  /** Null when no file says it, as with a check that stopped naming its tests. */
+  path: nullable(string),
+  reason: string,
+  /** The checks that it decides about. Without them, it runs somewhere else. */
+  checks: optional(array(string)),
+})
 export const baselineCheck = object({
   name: string,
   command: string,

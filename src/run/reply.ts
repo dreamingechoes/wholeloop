@@ -64,7 +64,7 @@ export const isQuestion = (stop: Pick<Stop, 'reason' | 'step' | 'message' | 'hel
   !stop.criteria &&
   (stop.step === 'plan' || stop.step === 'build') &&
   !asksForSpec(stop) &&
-  stop.message !== RESULT_DECISION
+  !stop.message.startsWith(RESULT_DECISION)
 
 /**
  * What the client asked in the turn before a stop. After wl refused a build, its last words are what

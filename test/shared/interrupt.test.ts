@@ -138,7 +138,7 @@ const KINDS: [string, object, string[], ((f: Project) => Promise<unknown>)?][] =
   ],
   [
     'a test tried without the change',
-    { checks: checks(`${TEST}; code=$?; grep -q replace titles.js || hang; exit $code`) },
+    { checks: checks(`${TEST}; code=$?; grep -q replace *s.js || hang; exit $code`) },
     FOR,
     changed,
   ],

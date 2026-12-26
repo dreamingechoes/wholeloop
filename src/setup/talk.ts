@@ -33,12 +33,12 @@ function chosenFrom(options: readonly Option[], typed: string): Option[] | null 
   return found.length && found.every((option) => option !== undefined) ? found : null
 }
 
-const PROJECT = ['check', 'prepare', 'tests']
+const PROJECT = ['check', 'prepare', 'tests', 'decides']
 
 async function ask(question: Question, title: string, say: Say, read: Read) {
   const { options, several, also } = question
   const kind =
-    question.name === 'tests'
+    question.name === 'tests' || question.name === 'decides'
       ? 'patterns of files, separated by commas'
       : 'a command, as you run it yourself'
   const free = PROJECT.includes(question.name)

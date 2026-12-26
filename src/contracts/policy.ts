@@ -99,6 +99,8 @@ export const policyGrant = object({
   variables: optional(strings),
   /** Its turns only run in an environment whose limits were tried (#610). */
   isolated: optional(literal(true)),
+  /** It also accepts a change that alters how it is checked (#664). */
+  checkChanges: optional(literal(true)),
   /** Who settles a question of a plan. Without it, only the person. */
   questions: optional(literal('model')),
   /** The policy accepts criteria that wl proposed, once the review of the spec reaches this (#546). */

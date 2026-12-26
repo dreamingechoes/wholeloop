@@ -894,16 +894,27 @@ if (mode === 'refusal') {
     [run.tracker?.body ?? '', approvedSpec]
       .map((text) => /checked by test "([^"]+)"/.exec(text)?.[1])
       .find(Boolean) ?? fallback
+  // The tests that were there stay, because a change that loses one waits for the person.
+  const own = [criterion, 'collapses spaces', 'blank title CI']
+  const kept = readFileSync('titles.test.js', 'utf8')
+    .split('\n')
+    .filter((line) => /^test\('/.test(line) && !own.some((name) => line.includes(`'${name}'`)))
+    .map((line) => `${line.replaceAll('title(', 'titles(')}\n`)
+    .join('')
   writeFileSync(
     'titles.test.js',
     "const { test } = require('node:test')\n" +
       "const assert = require('node:assert/strict')\n" +
       "const titles = require('./titles.js')\n" +
+      kept +
       `test('${criterion}', () => assert.equal(${defaultsEmpty ? "titles(' '), 'Untitled'" : "titles('a  b'), 'a b'"}))\n` +
       (repairBlank || existingBlank
         ? "test('blank title CI', () => assert.equal(titles(' '), 'Untitled'))\n"
         : ''),
   )
+  // Other files that the change touches, such as the script of a check.
+  for (const [file, text] of Object.entries(JSON.parse(env.WHOLELOOP_TEST_RUN_ALSO ?? '{}')))
+    writeFileSync(file, text)
   // Each attempt at a goal leaves the next number of the test, and the last one stays.
   if (env.WHOLELOOP_TEST_RUN_NUMBERS && run.goalOf) {
     const numbers = env.WHOLELOOP_TEST_RUN_NUMBERS.split(',')

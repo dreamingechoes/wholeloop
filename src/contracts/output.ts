@@ -121,6 +121,7 @@ import { setupReport, setupTrial } from './setup.js'
 import {
   adoptedLesson,
   afterRun,
+  alteredCheck,
   baseline,
   buildSettingsDecision,
   checkResult,
@@ -163,6 +164,7 @@ const lastCheck = object({
   criteria: nullable(array(criterionResult)),
   sensitivityProblem: optional(string),
   checksChanged: optional(strings),
+  altered: optional(array(alteredCheck)),
   goal: optional(goalMeasured),
 })
 const finding = object({ name: string, ok: boolean, detail: string })
@@ -434,6 +436,7 @@ export const outputSchemas = {
       criteria: array(criterionResult),
       sensitivityProblem: optional(string),
       checksChanged: optional(strings),
+      altered: optional(array(alteredCheck)),
       goal: optional(goalMeasured),
       attempt: number,
       limit: nullable(number),

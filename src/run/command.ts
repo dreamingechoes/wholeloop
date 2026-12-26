@@ -33,7 +33,7 @@ import { answerTo, proposalStop, refusedStop } from '../plan/proposal.js'
 import { reviewedLines } from '../plan/review-lines.js'
 import { planFile, proposedText, readyText, standingOf } from '../plan/standing.js'
 import { shownPath } from '../plan/workspace.js'
-import { angleReview } from '../policy/angle-review.js'
+import { ALTERED, angleReview } from '../policy/angle-review.js'
 import { askedFor, decidesAlone, decisionLine } from '../policy/decision.js'
 import { requireIsolation } from '../policy/isolation.js'
 import {
@@ -227,6 +227,12 @@ function criteriaLeft({ run, store, work }: RunContext, step: HeadlessStep): Sto
   return left ? { ...needsPerson(run.slug, step, left.message, left.next), ...left } : null
 }
 
+/** The person approves the result, and first reads that it alters how it is checked. */
+const resultText = (review: ReturnType<typeof angleReview>) =>
+  'problem' in review && review.problem.startsWith(ALTERED)
+    ? `${RESULT_DECISION} ${review.problem}`
+    : RESULT_DECISION
+
 /** The steps of a run that will still need a model to reach the policy's endpoint. */
 export function modelSteps(
   run: RunState | null,
@@ -408,7 +414,7 @@ function nextStep(
       return needsPerson(
         run.slug,
         'build',
-        RESULT_DECISION,
+        resultText(angleReview(context, grant, workingTree(work), env)),
         `Review with wl build finish ${run.slug}, then answer with wl run ${run.slug} --reply "<answer>".`,
       )
     // The policy takes the result, and some of its criteria can be only for the person to see.

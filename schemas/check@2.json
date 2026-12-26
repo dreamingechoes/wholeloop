@@ -260,6 +260,35 @@
             "type": "string"
           }
         },
+        "altered": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reason": {
+                "type": "string"
+              },
+              "checks": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": ["path", "reason"],
+            "additionalProperties": false
+          }
+        },
         "goal": {
           "type": "object",
           "properties": {

@@ -46,6 +46,13 @@ export const testsQuestion = (found: readonly Found[]): SetupProjectQuestion => 
   ],
 })
 
+/** Asked only for a check whose files wl cannot follow (#664). */
+export const decidesQuestion = (command: string): SetupProjectQuestion => ({
+  name: 'decides',
+  ask: `Which files decide what ${command} checks? wl tells you when a change touches one of them.`,
+  options: [{ value: 'none', label: 'None in this repository', recommended: true }],
+})
+
 /** The only thing that wl cannot work without, so it goes first. None is recommended: they are guesses. */
 export const projectQuestions = (
   { proof, prepare }: Commands,

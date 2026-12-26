@@ -255,7 +255,10 @@ export function reviewedTree(
   }
   const angles = angleReview(context, policy, tree, env)
   if ('evidence' in angles)
-    return { evidence: `${angles.evidence} ${attempt} for tree ${tree}.`, angles: angles.angles }
+    return {
+      evidence: `${angles.evidence} ${attempt} for tree ${tree}.${angles.accepted ?? ''}`,
+      angles: angles.angles,
+    }
   return ask(
     `The checked tree needs a recorded review with no open finding.${policy.review ? ` ${angles.problem}` : ''}`,
   )
