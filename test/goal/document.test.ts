@@ -20,7 +20,7 @@ const read = (text: string, bindings: readonly Binding[] = BOUND) => readGoal(te
 
 describe('readGoal', () => {
   it('reads the four sections into what the person agrees', () => {
-    expect(read(goalText())).toEqual({
+    expect(read(goalText({ until: 'Until: 2027-02-01' }))).toEqual({
       problems: [],
       terms: {
         goal: 'The home page weighs less than 200 KB, because half of the visits come from a phone.',

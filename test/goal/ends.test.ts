@@ -72,12 +72,15 @@ describe('a goal read after each release', () => {
     // The number means nothing before people use the change, so nothing is compared here.
     expect((await project.check('compress-images')).code).toBe(0)
     await project.commitBuild('compress-images')
-    // Merged a week ago, so its number is due today.
-    await project.merge('compress-images', new Date(Date.now() - 8 * 864e5))
+    await project.merge('compress-images', 6)
     const refused = await project.invoke('plan', 'start', 'smaller-fonts', '--for', GOAL, 'Another')
     expect(refused.code).toBe(3)
     expect(refused.err).toContain('compress-images, released, and waits for its number')
     expect(refused.err).toContain('read its number with wl learn compress-images when it is due')
+    // Its number is due on the seventh day, and not one before.
+    await project.must('learn', 'compress-images')
+    expect(await project.must('goal', GOAL)).toContain('released, and waits for its number')
+    project.later(1)
     await project.must('learn', 'compress-images')
     const shown = await project.must('goal', GOAL)
     expect(shown).toContain('page-weight: 318 KB, from 412.')
