@@ -1,6 +1,7 @@
 // The PR approves launch copy. A decision prepares a flag change, and read-back records it.
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { Io } from '../../src/cli/io.js'
 import { run } from '../../src/cli/run.js'
 import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
 import { run as git, repeatFixture, tempDir } from '../helpers/temp.js'
@@ -29,7 +30,7 @@ Flag: flag.checkout
 | support | weekly brief | Checkout will reach {percent}% of readers. |
 `
 
-async function prepareFixture(channel: 'command' | 'person' | 'client-tool', spec = plan) {
+export async function prepareFixture(channel: 'command' | 'person' | 'client-tool', spec = plan) {
   const temp = tempDir()
   const exposureFile = join(temp, 'exposure')
   const errorFile = join(temp, 'errors')
@@ -59,7 +60,7 @@ async function prepareFixture(channel: 'command' | 'person' | 'client-tool', spe
   let body: string | null = null
   let mergedAt: string | null = null
   const head = git(repo, 'git', ['rev-parse', 'HEAD'])
-  const invoke = async (args: string[], extra: NodeJS.ProcessEnv = {}) => {
+  const invoke = async (args: string[], extra: NodeJS.ProcessEnv = {}, over: Partial<Io> = {}) => {
     const input = io({
       EXPOSURE_FILE: exposureFile,
       ERROR_FILE: errorFile,
@@ -74,7 +75,7 @@ async function prepareFixture(channel: 'command' | 'person' | 'client-tool', spe
       }),
       ...extra,
     })
-    const code = await run(args, input)
+    const code = await run(args, { ...input, ...over })
     return { code, out: input.stdout.join('\n'), err: input.stderr.join('\n') }
   }
   return {

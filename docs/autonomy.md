@@ -603,7 +603,7 @@ passed before.
 
 **What you can see.** A comment on the pull request, `wl status`, `wl view`, `wl factory report` and `wl policy report` say
 which policy merged it and with what evidence, and that no person read the change. `wl release <slug>` records the merge
-when you want to go on with the release.
+when you want to go on with the release, or [the policy does it](#release-and-widen-with-nobody-there).
 
 **How to stop it.** `wl factory stop` ends the factory, and `wl policy revoke` takes the grant away. Both also stop a merge
 that was not asked for yet. A repository can forbid it for everybody, whatever a policy says:
@@ -613,6 +613,53 @@ wl config set policy-person merge --shared
 ```
 
 This never covers a pull request that `wl` did not build, the proposals of maintenance and of signals, or a deployment.
+
+### Release and widen with nobody there
+
+Two more points take a change from its merge to the people who use it. Each one is granted by its name too:
+
+```sh
+wl policy grant --until exposed --points spec,result,ready,merge,release,expose --review angles --expose search=50
+```
+
+`release` records the merge and its notes once the code host says that its deployment ended well. If the deployment
+failed, or nobody reported one, the release is yours. With `--until released` a policy ends there. Leave `merge` out, and
+the policy goes on after each merge that you do.
+
+`expose` follows the [rollout](loop.md) of the plan that you approved. `wl` needs the command that reads the flag and the
+one that changes it, with `{flag}` and `{percent}` where its name and the number go:
+
+```sh
+wl config bind flag.search command "flags read search" --change "flags set {flag} --percent {percent}"
+```
+
+The grant shows both commands and keeps them. `search=50` is the most that the policy may give, so the step to 100 is
+yours unless you write `search=100`. Another flag, a higher number or another command needs a new grant.
+
+The factory reads each rollout every `expose-interval` minutes, 15 by default:
+
+| What it reads | What it does |
+| --- | --- |
+| Every number of the step is met, every guardrail holds and the time of the step has passed | Takes the next step, and reads the flag again. It counts only when the flag says the new percentage |
+| A number is not met yet, or the time has not passed | Waits |
+| A guardrail is crossed, or a condition to go back is met | Goes back at once to the last percentage that held, takes no more work, merges nothing and tells you |
+| There is no data, a number or a check needs a person, or the flag says something that nobody recorded | Stays where it is, and tells you once |
+
+A step lasts at least `expose-wait` hours, 24 by default. When the window of its numbers in the plan is longer, it lasts
+that, because a number of seven days that is read on the second day still speaks of the step before.
+
+After an interruption, the first thing that it does is to read the flag, so a step that was already taken is not taken
+again. After it went back, only you widen it again, with `wl rollout <slug>`. The factory takes work again with
+`wl factory start`.
+
+**Messages are never sent.** `wl factory report`, the summary and `wl rollout <slug>` have the draft for each audience.
+
+**What you can see.** Each step keeps its numbers, where they came from and the policy that decided it, in `wl rollout
+<slug>`, the release notes and `wl policy report`. A repository can keep any of this with a person:
+
+```sh
+wl config set policy-person release,expose --shared
+```
 
 ### Take work from a tracker
 

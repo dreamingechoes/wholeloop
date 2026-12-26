@@ -204,12 +204,17 @@ export async function lookAtMerges(
   place: Place,
   grant: Policy,
   pulls: Pulls,
-  given: { busy?: ReadonlySet<string>; spent: boolean; now: number },
+  given: { busy?: ReadonlySet<string>; spent: boolean; now: number; held?: boolean },
 ): Promise<Merged & Pick<After, 'notices'>> {
   const { waiting, stopped } = settleMerges(place)
   const { held, notices } = await afterMerges(place, grant, given.now)
   const { busy = new Set<string>(), spent, now } = given
-  const merged = await mergePass(place, grant, pulls, { busy, held: waiting || held, spent, now })
+  const merged = await mergePass(place, grant, pulls, {
+    busy,
+    held: waiting || held || given.held === true,
+    spent,
+    now,
+  })
   return { ...merged, parked: [...stopped, ...merged.parked], notices }
 }
 

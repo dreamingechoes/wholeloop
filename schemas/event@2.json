@@ -8413,6 +8413,73 @@
           "additionalProperties": false
         },
         "type": {
+          "const": "policy.released"
+        },
+        "policy": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "point": {
+              "enum": ["merge", "release", "expose", "learn"]
+            },
+            "heard": {
+              "const": "policy"
+            },
+            "evidence": {
+              "type": "string"
+            },
+            "angles": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "required": ["id", "point", "heard", "evidence"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "policy"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
           "const": "build.reopened"
         },
         "limit": {
@@ -10095,6 +10162,9 @@
                   "blocking": {
                     "type": "boolean"
                   },
+                  "crossed": {
+                    "const": true
+                  },
                   "evidence": {
                     "enum": ["observed", "declared by the person", "unavailable"]
                   }
@@ -10163,6 +10233,69 @@
                     },
                     "evidence": {
                       "const": "prepared"
+                    },
+                    "policy": {
+                      "type": "string"
+                    },
+                    "numbers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "enum": ["entry", "exit", "rollback", "guardrail"]
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "met": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "value": {
+                            "type": "string"
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "confirm": {
+                            "type": "string"
+                          },
+                          "reading": {
+                            "type": "string"
+                          },
+                          "blocking": {
+                            "type": "boolean"
+                          },
+                          "crossed": {
+                            "const": true
+                          },
+                          "evidence": {
+                            "enum": ["observed", "declared by the person", "unavailable"]
+                          }
+                        },
+                        "required": ["kind", "text", "met", "evidence"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "failed": {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["at", "reason"],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -10195,6 +10328,9 @@
                     },
                     "correction": {
                       "enum": ["adopt", "restore"]
+                    },
+                    "policy": {
+                      "type": "string"
                     }
                   },
                   "required": ["decision", "note"],
@@ -10204,6 +10340,22 @@
                   "type": "null"
                 }
               ]
+            },
+            "held": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "next": {
+                  "type": "string"
+                }
+              },
+              "required": ["at", "reason", "next"],
+              "additionalProperties": false
             },
             "steps": {
               "type": "array",
@@ -10311,6 +10463,56 @@
                       "required": ["audience", "text", "evidence"],
                       "additionalProperties": false
                     }
+                  },
+                  "policy": {
+                    "type": "string"
+                  },
+                  "numbers": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "enum": ["entry", "exit", "rollback", "guardrail"]
+                        },
+                        "text": {
+                          "type": "string"
+                        },
+                        "met": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "value": {
+                          "type": "string"
+                        },
+                        "note": {
+                          "type": "string"
+                        },
+                        "confirm": {
+                          "type": "string"
+                        },
+                        "reading": {
+                          "type": "string"
+                        },
+                        "blocking": {
+                          "type": "boolean"
+                        },
+                        "crossed": {
+                          "const": true
+                        },
+                        "evidence": {
+                          "enum": ["observed", "declared by the person", "unavailable"]
+                        }
+                      },
+                      "required": ["kind", "text", "met", "evidence"],
+                      "additionalProperties": false
+                    }
                   }
                 },
                 "required": ["id", "step", "decision", "at", "note", "exposure", "messages"],
@@ -10351,6 +10553,38 @@
             "steps",
             "sent"
           ],
+          "additionalProperties": false
+        },
+        "policy": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "point": {
+              "enum": ["merge", "release", "expose", "learn"]
+            },
+            "heard": {
+              "const": "policy"
+            },
+            "evidence": {
+              "type": "string"
+            },
+            "angles": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "required": ["id", "point", "heard", "evidence"],
           "additionalProperties": false
         },
         "heard": {

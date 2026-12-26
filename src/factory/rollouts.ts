@@ -1,0 +1,441 @@
+// Follows the rollouts that a policy may move (#647). A step needs every number of its plan, read now by
+// a command, and counts only when the flag says the new percentage. Going back is decided on the same
+// numbers, needs no waiting, and stops the factory.
+import { loadRun } from '../build/context.js'
+import type { exposeGrant } from '../contracts/policy.js'
+import type { Value } from '../contracts/schema.js'
+import { hostFor } from '../hosts/index.js'
+import { type Binding, resolveBindings } from '../integrations/bindings.js'
+import { readMetrics } from '../metrics/read.js'
+import { readOutcome } from '../outcome/document.js'
+import { initiativeComplete } from '../plan/initiative.js'
+import { baselineProblem, readPrdFields } from '../plan/prd-fields.js'
+import { keptPoints, laterProof } from '../policy/later.js'
+import { activePolicy, type Policy } from '../policy/policy.js'
+import { releasePlan } from '../release/launch.js'
+import { writeReleaseSection } from '../release/sections.js'
+import { criteriaFor, derivedExit, preventsWidening } from '../rollout/criteria.js'
+import { flagChange, readExposure } from '../rollout/exposure.js'
+import { messagesFor } from '../rollout/messages.js'
+import { ROLLOUT_NOTES, rolloutNotes } from '../rollout/notes.js'
+import {
+  type PendingRollout,
+  type RolloutState,
+  rolloutDue,
+  rolloutPersonPeriod,
+  stepNumbers,
+  wentBack,
+} from '../rollout/state.js'
+import { windowHours } from '../rollout/window.js'
+import { runCommand } from '../shared/process.js'
+import { readIntake } from '../state/intake.js'
+import type { RunState } from '../state/project.js'
+import { listRuns } from '../state/runs.js'
+import {
+  appendEvent,
+  newRunId,
+  readRepositoryState,
+  readRun,
+  writeRepositoryState,
+} from '../state/store.js'
+import { factoryPreference } from './settings.js'
+import type { Notice } from './tell.js'
+import { cause, type Factory } from './work.js'
+
+type Place = Pick<Factory, 'root' | 'store' | 'io' | 'usage' | 'notes'>
+type Granted = Value<typeof exposeGrant>['flags'][number]
+type Criterion = RolloutState['criteria'][number]
+type Context = Omit<ReturnType<typeof loadRun>, 'run'> & { run: RunState }
+
+const MINUTE = 60_000
+const HOUR = 60 * MINUTE
+const CHANGE_MS = 2 * MINUTE
+const ANSWER_MS = 20_000
+const iso = (at: number) => new Date(at).toISOString()
+const recordedPercent = ({ steps }: RolloutState) => steps.at(-1)?.exposure.percent ?? 0
+
+/** A value or a check that the person gave. The words always and none are of the plan. */
+const declared = ({ evidence, value, note }: Criterion) =>
+  evidence === 'declared by the person' && Boolean(value ?? note)
+
+/** A number as the record keeps it, with where it came from. */
+const numberLine = ({ kind, text, value, evidence }: Criterion) =>
+  `${kind}: ${text}${value ? ` (${value})` : ''}, ${evidence}`
+
+/** Why nothing new starts after a change that did harm. The person says when the factory goes on. */
+export function rolloutPause(runs: readonly RunState[], store: string, root: string) {
+  const after = readIntake(store, root).after ?? ''
+  for (const { slug, rollout } of runs) {
+    if (!rollout) continue
+    const { flag, pending } = rollout
+    if (pending?.policy && pending.decision === 'rollback')
+      return {
+        kind: 'repeated' as const,
+        message: `${flag} has to go back to ${pending.percent}%, and it is not there yet. ${pending.note}`,
+        next: `Take it back yourself, and then run wl rollout ${slug} --applied.`,
+      }
+    const back = wentBack(rollout)
+    if (back && back.at >= after)
+      return {
+        kind: 'repeated' as const,
+        message: `The policy took ${flag} back to ${back.exposure.percent}%. ${back.note}`,
+        next: `Look at it with wl rollout ${slug}. The factory goes on with wl factory start.`,
+      }
+  }
+  return undefined
+}
+
+/** What each rollout waits for the person with, for as long as it does. */
+export const heldNotices = (runs: readonly RunState[]): Notice[] =>
+  runs.flatMap(({ id, slug, rollout }) =>
+    rollout?.held
+      ? [
+          {
+            key: `rollout ${id} ${rollout.held.reason}`,
+            text: `${slug}: ${rollout.held.reason}`,
+            next: rollout.held.next,
+          },
+        ]
+      : [],
+  )
+
+const readAt = (store: string, root: string) =>
+  (readRepositoryState(store, 'rollouts', root) ?? {}) as Record<string, string>
+
+class Follow {
+  private state: RolloutState
+  private readonly updates: number
+
+  constructor(
+    private readonly place: Place,
+    private readonly grant: Policy,
+    private readonly given: Granted,
+    private readonly context: Context,
+    private readonly plan: ReturnType<typeof releasePlan>,
+    private readonly binding: Binding,
+    private readonly now: number,
+  ) {
+    this.state = context.run.rollout as RolloutState
+    this.updates = this.recorded()
+  }
+
+  private recorded() {
+    const { store, run } = this.context
+    return readRun(store, run.id).filter(({ type }) => type === 'rollout.updated').length
+  }
+
+  private written = 0
+  /** The person can decide in another terminal while a number is read. Their decision goes first. */
+  private save(next: RolloutState, evidence?: string): boolean {
+    const { root, store, run } = this.context
+    if (this.recorded() !== this.updates + this.written) return false
+    appendEvent(store, run.id, root, {
+      type: 'rollout.updated',
+      rollout: next,
+      ...(evidence ? { policy: laterProof(this.grant, 'expose', { evidence }) } : {}),
+    })
+    this.written += 1
+    this.state = next
+    const title = this.plan.spec.title || run.slug
+    writeReleaseSection(store, run.id, title, ROLLOUT_NOTES, rolloutNotes(next))
+    return true
+  }
+
+  private hold(reason: string, next = `wl rollout ${this.context.run.slug}`) {
+    if (this.state.held?.reason === reason) return null
+    this.save({ ...this.state, held: { at: iso(this.now), reason, next } })
+    return null
+  }
+
+  private free() {
+    if (!this.state.held) return
+    const { held: _held, ...rest } = this.state
+    this.save(rest)
+  }
+
+  private read(purpose: string) {
+    const { store, run } = this.context
+    const history = readRun(store, run.id)
+    return readExposure(this.context, this.binding, history, this.place.io.env, purpose)
+  }
+
+  /** Runs the command that the person read, and believes only what the flag says after it. */
+  private async apply(pending: PendingRollout): Promise<string | null> {
+    const { root, io } = this.place
+    const before = await this.read(pending.id)
+    if (before.percent !== pending.percent) {
+      // A new grant can have another command, and only the one that the person read last runs.
+      const change = flagChange(this.state.flag, pending.percent, this.binding)
+      const result = await runCommand(change, {
+        cwd: root,
+        env: { ...io.env, CI: '1', NO_COLOR: '1' },
+        timeoutMs: CHANGE_MS,
+      })
+      const after = await this.read(pending.id)
+      if (after.percent !== pending.percent) {
+        const ended = result.timedOut
+          ? 'did not end in time'
+          : result.exitCode === 0
+            ? 'ended well'
+            : `ended with code ${result.exitCode}`
+        const reason = `The change of ${this.state.flag} to ${pending.percent}% ${ended}, and the flag says ${after.percent === null ? 'nothing' : `${after.percent}%`}.`
+        this.save({
+          ...this.state,
+          pending: { ...pending, failed: { at: iso(this.now), reason } },
+          held: {
+            at: iso(this.now),
+            reason,
+            next: `Correct it, and then run wl factory start or wl rollout ${this.context.run.slug} --applied.`,
+          },
+        })
+        return null
+      }
+      return this.applied(pending, after)
+    }
+    return this.applied(pending, before)
+  }
+
+  private applied(pending: PendingRollout, exposure: RolloutState['exposure']): string | null {
+    const { id, step, decision, note, messages, policy, numbers } = pending
+    const steps = [
+      ...this.state.steps,
+      {
+        ...{ id, step, decision, note, messages, exposure, at: iso(this.now) },
+        ...(policy ? { policy } : {}),
+        ...(numbers ? { numbers } : {}),
+      },
+    ]
+    const { held: _held, ...known } = this.state
+    const next = { ...known, exposure, pending: null, step, steps, criteria: [] }
+    const { next: upcoming } = stepNumbers(this.rollout, exposure.percent)
+    if (!this.save({ ...next, due: rolloutDue(next, upcoming) })) return null
+    return `${this.state.flag} is at ${exposure.percent}%, by the policy.`
+  }
+
+  private get rollout() {
+    return this.plan.rollout as NonNullable<ReturnType<typeof releasePlan>['rollout']>
+  }
+
+  private async move(
+    decision: 'widen' | 'rollback',
+    percent: number,
+    step: number | null,
+    seen: RolloutState,
+    note: string,
+  ): Promise<string | null> {
+    const { root, store } = this.place
+    // The person can take the grant away while the numbers were read.
+    const current = activePolicy(store, root)
+    if (
+      current.id !== this.grant.id ||
+      !current.expose ||
+      keptPoints(root, store).includes('expose')
+    )
+      return null
+    const bindings = resolveBindings(root, store)
+    const pending: PendingRollout = {
+      ...{ id: newRunId('rollout'), step, decision, note, percent, evidence: 'prepared' },
+      change: flagChange(this.state.flag, percent, this.binding),
+      messages: decision === 'widen' ? messagesFor(this.context, this.plan, bindings, percent) : [],
+      ...{ policy: this.grant.id, numbers: seen.criteria },
+    }
+    const { held: _held, ...known } = seen
+    const evidence = `${this.state.flag} from ${recordedPercent(seen)}% to ${percent}%. ${note}`
+    const intent = {
+      ...known,
+      ...{ due: 'apply' as const, pending },
+      decision: { decision, note, policy: this.grant.id },
+    }
+    return this.save(intent, evidence) ? this.apply(pending) : null
+  }
+
+  /** The last percentage under this one that was applied, which is what worked before. */
+  private lastGood(percent: number): number {
+    const earlier = this.state.steps
+      .slice(0, -1)
+      .reverse()
+      .find(({ exposure }) => exposure.percent !== null && exposure.percent < percent)
+    return earlier?.exposure.percent ?? 0
+  }
+
+  private deployment(): 'ready' | 'waits' | 'failed' {
+    const { root, io } = this.place
+    const { merge, pr } = this.context.run
+    if (!merge || !pr) return 'ready'
+    const { state } = hostFor(root, io.env, pr.url).commitChecks(
+      merge.commit,
+      pr.url,
+      Date.now() + ANSWER_MS,
+    )
+    // The person recorded a release that has no deployment to look at, so they know that it is out.
+    if (state === 'completed' || state === 'absent') return 'ready'
+    return state === 'failed' ? 'failed' : 'waits'
+  }
+
+  async go(): Promise<string | null> {
+    const { root, store, io } = this.place
+    const { run } = this.context
+    const { flag, pending } = this.state
+    const last = this.state.steps.at(-1)
+    if (pending && !pending.policy)
+      return this.hold(
+        `A change of ${flag} to ${pending.percent}% that a person decided waits to be applied.`,
+        `wl rollout ${run.slug} --applied`,
+      )
+    const exposure = await this.read(`policy:${last?.id ?? 'start'}`)
+    const { percent } = exposure
+    if (percent === null)
+      return this.hold(`${flag} could not be read${exposure.detail ? `: ${exposure.detail}` : ''}.`)
+    const recorded = recordedPercent(this.state)
+    if (pending) {
+      if (percent === pending.percent) return this.applied(pending, exposure)
+      if (percent !== recorded) return this.drifted(percent, recorded)
+      if (pending.decision === 'widen' && pending.percent > this.given.limit)
+        return this.hold(
+          `The change of ${flag} to ${pending.percent}% was prepared, and the policy may give up to ${this.given.limit}%.`,
+        )
+      // Going back is tried at every reading. Going on that failed waits for the person.
+      const again = (readIntake(store, root).after ?? '') > (pending.failed?.at ?? '')
+      return pending.failed && pending.decision === 'widen' && !again ? null : this.apply(pending)
+    }
+    if (percent !== recorded) return this.drifted(percent, recorded)
+    // After going back, only a decision of the person moves it again.
+    if (wentBack(this.state)) return null
+
+    const { step, next } = stepNumbers(this.rollout, percent)
+    const measurements = readPrdFields(this.plan.spec.sections).metrics
+    const metrics = await readMetrics(this.context, {
+      ...{ when: 'current', cwd: root, env: io.env },
+      period: `rollout:policy:${last?.id ?? 'start'}`,
+      personPeriod: rolloutPersonPeriod(run),
+    })
+    const criteria = criteriaFor(
+      this.rollout,
+      ...([step, next, metrics, measurements, run.confirmations, this.state.steps] as const),
+    )
+    const seen: RolloutState = {
+      ...this.state,
+      ...{ step, exposure, criteria },
+      due: rolloutDue({ ...this.state, step, exposure }, next),
+    }
+    const crossed = criteria.filter((item) => item.crossed)
+    if (crossed.length) {
+      const why = crossed.map(numberLine).join('; ')
+      if (!percent) return this.hold(`${flag} does not start, because of ${why}.`)
+      return this.move('rollback', this.lastGood(percent), null, seen, `It did harm: ${why}.`)
+    }
+    const target = next === null ? undefined : this.rollout.steps[next - 1]
+    if (!target) {
+      this.free()
+      return null
+    }
+    // The person said that it stays here, and a policy does not say otherwise.
+    if (this.state.decision?.decision === 'hold' && !this.state.decision.policy) return null
+    // Without its numbers nobody would see harm, so that is not left for the end of the step.
+    const failed = metrics.find(({ state }) => state === 'failed')
+    if (failed)
+      return this.hold(
+        `${flag} stays at ${percent}%, because ${failed.metric} could not be read: ${(failed.detail ?? '').split('\n')[0]}`,
+      )
+    // A number whose window started before the step is still about the exposure before it.
+    const windows = measurements
+      .filter(
+        ({ metric, kind }) =>
+          kind === 'guardrail' || criteria.some(({ text }) => text.includes(metric)),
+      )
+      .map(({ window }) => windowHours(window) ?? 0)
+    const wait = Math.max(this.grant.expose?.wait ?? 0, ...windows)
+    if (last && this.now - Date.parse(last.at) < wait * HOUR) {
+      this.free()
+      return null
+    }
+    const stops = preventsWidening(criteria)
+    // The entry that repeats the exit of the step before says nothing that the exit does not.
+    const unread =
+      stops.find(({ met, text }) => met === null && !(derivedExit(text) && stops.length > 1)) ??
+      criteria.find(declared)
+    if (unread)
+      return this.hold(
+        unread.confirm || unread.reading || declared(unread)
+          ? `${flag} stays at ${percent}%, because the next step needs a person: ${unread.text}.`
+          : `${flag} stays at ${percent}%, because there is no number for ${unread.text}.`,
+      )
+    const unnamed = measurements.map(baselineProblem).find(Boolean)
+    if (unnamed && metrics.some(({ baseline }) => baseline?.value == null))
+      return this.hold(`${flag} stays at ${percent}%. ${unnamed}`)
+    const deployment = this.deployment()
+    if (deployment === 'failed')
+      return this.hold(`${flag} stays at ${percent}%, because its deployment failed.`)
+    if (stops.length || deployment === 'waits') {
+      this.free()
+      return null
+    }
+    if (target.exposure > this.given.limit)
+      return this.hold(
+        `${flag} is at ${percent}%. The next step is ${target.exposure}%, and the policy may give up to ${this.given.limit}%.`,
+      )
+    const read = criteria.filter(({ value, note }) => value || note)
+    const numbers = read.map(numberLine).join('; ') || 'The plan asks for no number'
+    const steps = seen.steps.map((item, index) =>
+      index === seen.steps.length - 1 && item.step === step ? { ...item, exitMet: true } : item,
+    )
+    return this.move('widen', target.exposure, next, { ...seen, steps }, `${numbers}.`)
+  }
+
+  private drifted(percent: number, recorded: number) {
+    return this.hold(
+      `${this.state.flag} is at ${percent}%, and the last recorded step left it at ${recorded}%.`,
+    )
+  }
+}
+
+/** Looks at each granted flag, at most once in `expose-interval` minutes. */
+export async function followRollouts(place: Place, grant: Policy, now: number): Promise<string[]> {
+  const { root, store, io, usage, notes } = place
+  const { expose } = grant
+  if (!expose) return []
+  if (keptPoints(root, store).includes('expose')) {
+    notes.push('The settings of this repository leave each step of a rollout with a person.')
+    return []
+  }
+  const said: string[] = []
+  const interval = Number(factoryPreference(root, store, 'expose-interval')) * MINUTE
+  const runs = listRuns(store, { repo: root })
+  for (const { id, slug, phase, rollout } of runs) {
+    const given = expose.flags.find(({ flag }) => flag === rollout?.flag)
+    if (!given || phase === 'learned' || phase === 'dropped') continue
+    const read = readAt(store, root)
+    if (now - Date.parse(read[id] ?? '1970-01-01') < interval) continue
+    writeRepositoryState(store, 'rollouts', root, { ...read, [id]: iso(now) })
+    try {
+      const loaded = loadRun(io, slug, usage, { allowOutside: true })
+      const context = { ...loaded, run: readOutcome(loaded, io.env) }
+      const { run } = context
+      const plan = releasePlan(context)
+      if (!plan.rollout || plan.inherited || plan.rollout.flag !== given.flag) continue
+      if (!run.merge && !run.outside && !initiativeComplete(run, runs)) continue
+      const binding = resolveBindings(root, store).find(({ point }) => point === given.flag)
+      if (
+        binding?.channel !== 'command' ||
+        binding.source !== given.read ||
+        binding.change !== given.change
+      ) {
+        const reason = `The commands of ${given.flag} are not the ones that the policy was granted with.`
+        if (run.rollout && run.rollout.held?.reason !== reason)
+          appendEvent(store, run.id, root, {
+            type: 'rollout.updated',
+            rollout: {
+              ...run.rollout,
+              held: { at: iso(now), reason, next: 'Read them, and grant the policy again.' },
+            },
+          })
+        continue
+      }
+      const line = await new Follow(place, grant, given, context, plan, binding, now).go()
+      if (line) said.push(line)
+    } catch (error) {
+      notes.push(`${slug}: ${cause(error)} The next reading tries again.`)
+    }
+  }
+  return said
+}

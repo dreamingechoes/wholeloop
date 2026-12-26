@@ -31,6 +31,21 @@ const draft = object({
   skill: optional(string),
   evidence: literal('prepared'),
 })
+const criterion = object({
+  kind: oneOf('entry', 'exit', 'rollback', 'guardrail'),
+  text: string,
+  met: nullable(boolean),
+  value: optional(string),
+  note: optional(string),
+  confirm: optional(string),
+  reading: optional(string),
+  blocking: optional(boolean),
+  /** A guardrail that is not held, or a condition to go back that is met (#647). */
+  crossed: optional(literal(true)),
+  evidence: oneOf('observed', 'declared by the person', 'unavailable'),
+})
+/** The policy that decided a step. Without it, the person did. */
+const byPolicy = optional(string)
 const pending = object({
   id: string,
   decision: oneOf('widen', 'rollback'),
@@ -41,6 +56,11 @@ const pending = object({
   change: string,
   messages: array(draft),
   evidence: literal('prepared'),
+  policy: byPolicy,
+  /** What the policy read before it decided. */
+  numbers: optional(array(criterion)),
+  /** The command ended and the source still says another percentage. */
+  failed: optional(object({ at: string, reason: string })),
 })
 export const rollout = object({
   flag: string,
@@ -49,22 +69,14 @@ export const rollout = object({
   drift: optional(object({ recorded: number, observed: number })),
   bindingDeclined: optional(string),
   baselineProblems: optional(array(string)),
-  criteria: array(
-    object({
-      kind: oneOf('entry', 'exit', 'rollback', 'guardrail'),
-      text: string,
-      met: nullable(boolean),
-      value: optional(string),
-      note: optional(string),
-      confirm: optional(string),
-      reading: optional(string),
-      blocking: optional(boolean),
-      evidence: oneOf('observed', 'declared by the person', 'unavailable'),
-    }),
-  ),
+  criteria: array(criterion),
   due: oneOf('observe', 'decide', 'apply', 'complete'),
   pending: nullable(pending),
-  decision: nullable(object({ decision: rolloutDecision, note: string, correction })),
+  decision: nullable(
+    object({ decision: rolloutDecision, note: string, correction, policy: byPolicy }),
+  ),
+  /** Why the policy does not go on by itself, until its cause ends. */
+  held: optional(object({ at: string, reason: string, next: string })),
   steps: array(
     object({
       id: string,
@@ -76,6 +88,8 @@ export const rollout = object({
       note: string,
       exposure,
       messages: array(draft),
+      policy: byPolicy,
+      numbers: optional(array(criterion)),
     }),
   ),
   sent: array(

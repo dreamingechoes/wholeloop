@@ -98,7 +98,11 @@ export async function readExposure(
   return { percent: declared, channel: 'person', evidence: 'declared by the person' }
 }
 
-export function flagChange(flag: string, percent: number, binding: Binding | undefined): string {
+export function flagChange(
+  flag: string,
+  percent: number,
+  binding: Pick<Binding, 'change'> | undefined,
+): string {
   const template = binding?.change ?? 'In the flag dashboard, set {flag} to {percent}%.'
   return template
     .replaceAll('{flag}', flag.slice('flag.'.length))

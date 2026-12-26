@@ -376,7 +376,7 @@ export async function startFactory(
   const { values } = parse(args, { json: OPTIONS.json }, STARTS)
   saveHold(store, root, false)
   // Going on is also the answer to the tasks that stopped in a row for one cause (#549).
-  saveIntake(store, root, { after: new Date().toISOString() })
+  saveIntake(store, root, { after: new Date(io.clock?.now() ?? Date.now()).toISOString() })
   const service = serviceStanding(store, root)
   const alive = service && service.state !== 'ended' && !serviceGone(service)
   const place = alive ? null : placeOf(root, store, io, platform)

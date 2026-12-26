@@ -148,3 +148,4 @@
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"policy.reverting","url":"https://github.com/example/fixture/pull/8","number":8,"head":"b7710ff"}
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"policy.reverted","commit":"c40e11a"}
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"policy.merge-over","by":"pipeline"}
+{"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"policy.released","policy":{"id":"policy-fixture","point":"release","heard":"policy","evidence":"Every check and deployment of abc1234 ended well."}}

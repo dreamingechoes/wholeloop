@@ -8,7 +8,7 @@ import type { Command } from '../cli/commands.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
-import { POLICY_ENDPOINTS, POLICY_POINTS } from '../contracts/policy.js'
+import { LATER_POINTS, POLICY_ENDPOINTS, POLICY_POINTS } from '../contracts/policy.js'
 import { enoughFor, enoughLine } from '../cost/forecast.js'
 import { readSamples } from '../cost/samples.js'
 import { queueRules } from '../factory/choose.js'
@@ -31,6 +31,7 @@ import { listRuns } from '../state/runs.js'
 import { appendEvent, newRunId, readRun, writeRepositoryState } from '../state/store.js'
 import { grantProblem } from './angle-review.js'
 import { decisionLine, personDecides } from './decision.js'
+import { EXPOSED, exposeFrom, releaseFrom } from './expose-grant.js'
 import { isolationLines, lastTrial, trialLines, tryLimits } from './isolation.js'
 import {
   keptLine,
@@ -45,6 +46,8 @@ import {
   ask,
   costDefaults,
   DAY,
+  endOf,
+  laterPoints,
   type Policy,
   policyReach,
   policySummary,
@@ -57,7 +60,7 @@ import { noteShown, requirePerson } from './shown.js'
 import { turnEnv, underGrant, variableLines, variablesOf } from './variables.js'
 
 const GRANT =
-  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated|merged] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--signals <source>=<n>,...] [--goals <goal>=<n>,...] [--merges <n>] [--revert] [--isolated] [--preview] [--json]'
+  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated|merged|released|exposed] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--signals <source>=<n>,...] [--goals <goal>=<n>,...] [--merges <n>] [--revert] [--expose <flag>=<percent>,...] [--isolated] [--preview] [--json]'
 const REVIEW = 'wl policy review <slug> [--finding "<open finding>"] [--json]'
 const OVERRIDE = 'wl policy override <slug> <point> --note "<why>" [--json]'
 export const PRESETS = {
@@ -76,6 +79,9 @@ export const PRESETS = {
     seconds: { run: 3600, day: 14400 },
   },
 }
+/** The ends after a ready pull request, which a published `until` does not have. */
+const LATER_ENDS = ['merged', 'released', 'exposed'] as const
+const GRANTED_LATER: readonly string[] = ['merge', 'release', 'expose']
 const text = { type: 'string' } as const
 const bool = { type: 'boolean' } as const
 const list = (raw: string | undefined, fallback: string[] = []) =>
@@ -143,23 +149,30 @@ const routines = (raw: string | undefined, root: string, store: string): Policy[
     command: routineNamed({ root, store }, name).fingerprint,
   }))
 
+const NEEDS = {
+  merge:
+    'Requires the checks of the exact commit, a review by angles at its minimum, and what the repository asks for.',
+  release: 'Requires a deployment that ended well.',
+  expose: 'Requires every number of the step, read by a command, and every guardrail held.',
+}
+
 /** How far a policy goes here, with the points that come after a ready pull request. */
 function reachOf(policy: Policy, root: string, store: string, env: NodeJS.ProcessEnv) {
-  const reach = policyReach(policy, root, env)
-  if (!policy.merge) return reach
-  const kept = keptPoints(root, store).includes('merge')
+  const kept = keptPoints(root, store)
+  const given = laterPoints(policy)
+  const left = { ...policy }
+  for (const point of given) if (kept.includes(point)) delete left[point]
+  const reach = policyReach(left, root, env)
   return {
+    ...reach,
     points: [
       ...reach.points,
-      {
-        point: 'merge',
-        delegated: !kept,
-        detail: kept
-          ? keptLine('merge')
-          : 'Requires the checks of the exact commit, a review by angles at its minimum, and what the repository asks for.',
-      },
+      ...given.map((point) => ({
+        point,
+        delegated: !kept.includes(point),
+        detail: kept.includes(point) ? keptLine(point) : NEEDS[point],
+      })),
     ],
-    endpoint: kept ? reach.endpoint.replace(/^merged/, 'ready') : reach.endpoint,
   }
 }
 
@@ -205,7 +218,7 @@ function show(
     io.out(
       [
         `Policy ${policy.id}: ${active ? 'active' : policy.revoked ? 'revoked' : 'expired'}, expires ${policy.expiresAt}.`,
-        `Endpoint: ${policy.merge ? 'merged' : policy.until}${policy.integration ? ` on ${policy.integration}` : ''}. Points: ${[...policy.points, ...(policy.merge ? ['merge'] : [])].join(', ') || 'none'}.`,
+        `Endpoint: ${endOf(policy)}${policy.integration ? ` on ${policy.integration}` : ''}. Points: ${[...policy.points, ...laterPoints(policy)].join(', ') || 'none'}.`,
         ...(reach
           ? [
               ...reach.points.map(
@@ -224,7 +237,7 @@ function show(
           : []),
         `Today: ${usage.runs}/${policy.runs} runs, ${usage.tokens ?? 'unknown'}/${policy.tokens.day} output tokens and ${usage.seconds}/${policy.seconds.day}s.`,
         ...reviewLines(policy, root, store, io.env),
-        ...mergeLines(policy, root, store, io.clock?.now() ?? Date.now()),
+        ...laterLines(policy, root, store, io.clock?.now() ?? Date.now()),
         ...(policy.questions
           ? [
               'Questions of a plan: the model takes the safest answer and says so in the pull request.',
@@ -395,13 +408,21 @@ function reviewLines(
   ]
 }
 
-function mergeLines({ merge }: Policy, root: string, store: string, now: number): string[] {
-  if (!merge) return []
-  const kept = keptPoints(root, store).includes('merge')
+/** What the person read before they gave each later point. */
+const conditionsOf = (policy: Policy) =>
+  laterPoints(policy).flatMap((point) => policy[point]?.conditions ?? [])
+
+function laterLines(policy: Policy, root: string, store: string, now: number): string[] {
+  const { merge } = policy
+  const kept = keptPoints(root, store)
   return [
-    ...merge.conditions,
-    `Merged by the policy today: ${mergesToday(store, root, now)} of ${merge.limit}.`,
-    ...(kept ? [`${keptLine('merge')} So it ends at ready.`] : []),
+    ...conditionsOf(policy),
+    ...(merge
+      ? [`Merged by the policy today: ${mergesToday(store, root, now)} of ${merge.limit}.`]
+      : []),
+    ...laterPoints(policy)
+      .filter((point) => kept.includes(point))
+      .map(keptLine),
   ]
 }
 
@@ -411,7 +432,8 @@ const MERGED =
 /** The merge of a grant, or nothing. It is asked for twice, because nobody undoes it by accident. */
 function mergeFrom(
   given: {
-    ends: boolean
+    /** The end of the grant, when it comes after a ready pull request. */
+    end: string | undefined
     points: readonly string[]
     merges: string | undefined
     revert: boolean
@@ -423,13 +445,14 @@ function mergeFrom(
   io: Io,
 ): Policy['merge'] {
   const named = given.points.includes('merge')
-  if (!given.ends && !named) {
+  // A person can merge and leave the rest to the policy, so a later end does not need this point.
+  if (given.end !== 'merged' && !named) {
     if (given.merges === undefined && !given.revert) return undefined
-    throw usageError('--merges and --revert belong to --until merged.', MERGED)
+    throw usageError('--merges and --revert belong to the point merge.', MERGED)
   }
-  if (!given.ends || !named || !given.points.includes('ready') || !review)
+  if (!given.end || !named || !given.points.includes('ready') || !review)
     throw usageError(
-      'Merging needs --until merged, the points ready and merge by their names, and --review angles.',
+      'Merging needs --until merged or a later end, the points ready and merge by their names, and --review angles.',
       MERGED,
     )
   if (keptPoints(root, store).includes('merge')) return ask(keptLine('merge'))
@@ -445,9 +468,34 @@ function mergeFrom(
   }
 }
 
-/** The person reads what a merge needs before they give it, wherever they give it from. */
-async function confirmMerge(
-  { conditions }: NonNullable<Policy['merge']>,
+/** The points after the merge. Each one is named, and the end says that nobody forgot one. */
+function afterMergeFrom(
+  given: { end: string | undefined; points: readonly string[]; expose: string | undefined },
+  merges: boolean,
+  root: string,
+  store: string,
+  io: Io,
+): Pick<Policy, 'release' | 'expose'> {
+  const { end, points, expose } = given
+  const wanted = end === 'exposed' ? ['release', 'expose'] : end === 'released' ? ['release'] : []
+  const named = ['release', 'expose'].filter((point) => points.includes(point))
+  if (named.join() !== wanted.join() || (expose !== undefined && end !== 'exposed'))
+    throw usageError(
+      'Releasing needs --until released with the point release. Moving a rollout needs --until exposed with release, expose and --expose <flag>=<percent>.',
+      EXPOSED,
+    )
+  const kept = keptPoints(root, store)
+  for (const point of LATER_POINTS)
+    if (wanted.includes(point) && kept.includes(point)) return ask(keptLine(point))
+  return {
+    ...(wanted.includes('release') ? { release: releaseFrom(merges) } : {}),
+    ...(wanted.includes('expose') ? { expose: exposeFrom(expose, root, store, io.env) } : {}),
+  }
+}
+
+/** The person reads what each later point does before they give it, wherever they give it from. */
+async function confirmLater(
+  conditions: readonly string[],
   given: { summary: string; json: boolean | undefined },
   root: string,
   io: Io,
@@ -508,6 +556,7 @@ async function grant(args: string[], io: Io, root: string, store: string) {
       goals: text,
       merges: text,
       revert: bool,
+      expose: text,
       isolated: bool,
       preview: bool,
       json: bool,
@@ -518,23 +567,23 @@ async function grant(args: string[], io: Io, root: string, store: string) {
   if (presetName !== 'week' && presetName !== 'overnight')
     throw usageError('Choose overnight or week.', GRANT)
   const preset = PRESETS[presetName]
-  const ends = values.until === 'merged'
+  const end = LATER_ENDS.find((name) => name === values.until)
   const until = POLICY_ENDPOINTS.find(
-    (item) => item === (ends ? 'ready' : (values.until ?? 'draft')),
+    (item) => item === (end ? 'ready' : (values.until ?? 'draft')),
   )
   if (!until)
     throw usageError(
-      `Choose an endpoint from ${[...POLICY_ENDPOINTS, 'merged'].join(', ')}.`,
+      `Choose an endpoint from ${[...POLICY_ENDPOINTS, ...LATER_ENDS].join(', ')}.`,
       GRANT,
     )
   const named = list(values.points)
   const points = named
-    .filter((value) => value !== 'merge')
+    .filter((value) => !GRANTED_LATER.includes(value))
     .map(
       (value) =>
         POLICY_POINTS.find((point) => point === value) ??
         ask(
-          `${value} stays with the person. The policy points are ${[...POLICY_POINTS, 'merge'].join(', ')}.`,
+          `${value} stays with the person. The policy points are ${[...POLICY_POINTS, ...GRANTED_LATER].join(', ')}.`,
         ),
     )
   const kinds = list(values.kinds, ['fix']).map((kind) => {
@@ -578,7 +627,7 @@ async function grant(args: string[], io: Io, root: string, store: string) {
       : preset.seconds
   const merge = mergeFrom(
     {
-      ...{ ends, points: named, runs, merges: values.merges },
+      ...{ end, points: named, runs, merges: values.merges },
       revert: values.revert === true,
     },
     review,
@@ -586,9 +635,17 @@ async function grant(args: string[], io: Io, root: string, store: string) {
     store,
     io,
   )
+  const later = {
+    ...(merge ? { merge } : {}),
+    ...afterMergeFrom(
+      { end, points: named, expose: values.expose },
+      Boolean(merge),
+      ...([root, store, io] as const),
+    ),
+  }
   const summary = JSON.stringify([
     args.filter((arg) => arg !== '--preview' && arg !== '--json'),
-    merge ?? null,
+    later,
   ])
   const now = new Date()
   const expiry = number(values.expires ?? '7', 'expires', 30)
@@ -629,7 +686,7 @@ async function grant(args: string[], io: Io, root: string, store: string) {
     ...(maintain?.length ? { maintain } : {}),
     ...(signals.length ? { signals } : {}),
     ...(goals.length ? { goals } : {}),
-    ...(merge ? { merge } : {}),
+    ...later,
     ...(review ? { review } : {}),
     ...(questions ? { questions } : {}),
     ...(criteria ? { criteria } : {}),
@@ -639,7 +696,8 @@ async function grant(args: string[], io: Io, root: string, store: string) {
     noteShown(root, io, summary)
     return preview(policy, io, root, store, values.json)
   }
-  if (merge) await confirmMerge(merge, { summary, json: values.json }, root, io)
+  const conditions = conditionsOf(policy)
+  if (conditions.length) await confirmLater(conditions, { summary, json: values.json }, root, io)
   if (values.isolated) await tryBefore(policy, io, root, store)
   writeRepositoryState(store, 'policy', root, policy)
   return show(io, root, store, values.json, enoughFor(readSamples(store).items, root, policy))
@@ -657,12 +715,12 @@ function preview(policy: Policy, io: Io, root: string, store: string, json?: boo
     io.out(
       [
         'Nothing is granted yet. This is what the policy would let wl do:',
-        `It ends at ${reach.endpoint}, in ${policy.expiresAt.slice(0, 10)}. Points: ${[...policy.points, ...(policy.merge ? ['merge'] : [])].join(', ') || 'none'}.`,
+        `It ends at ${reach.endpoint}, in ${policy.expiresAt.slice(0, 10)}. Points: ${[...policy.points, ...laterPoints(policy)].join(', ') || 'none'}.`,
         `Kinds: ${policy.kinds.join(', ')}. Paths: ${policy.paths.join(', ')}. Forbidden: ${policy.forbid.join(', ') || 'none declared'}.`,
         `For each change: ${policy.attempts} attempts, ${policy.maxDiff} changed lines, ${policy.tokens.run} output tokens and ${policy.seconds.run}s.`,
         `For each day: ${policy.runs} runs, ${policy.tokens.day} output tokens and ${policy.seconds.day}s.`,
         ...reviewLines(policy, root, store, io.env),
-        ...(policy.merge?.conditions ?? []),
+        ...conditionsOf(policy),
         'To give it, run the same command without --preview.',
       ].join('\n'),
     )

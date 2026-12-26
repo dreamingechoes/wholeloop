@@ -373,8 +373,12 @@ function policyNote(run: StatusRun): string[] {
       ({ id, point, angles, replaced }) =>
         `${point} decided by policy${angles ? ` ${id}, ${scoresText(angles)}` : ''}${replaced ? ' and replaced by the person' : ''}`,
     ),
-    ...(run.laterDecisions ?? []).map(
-      ({ id, point }) => `${point} decided by policy ${id}, and no person read it`,
+    // A rollout has one for each step, and its line already says where it is.
+    ...new Set(
+      (run.laterDecisions ?? []).map(
+        ({ id, point }) =>
+          `${point} decided by policy ${id}${point === 'merge' ? ', and no person read it' : ''}`,
+      ),
     ),
   ]
 }

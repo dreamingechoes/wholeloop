@@ -456,6 +456,57 @@
                   "required": ["limit", "conditions"],
                   "additionalProperties": false
                 },
+                "release": {
+                  "type": "object",
+                  "properties": {
+                    "conditions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": ["conditions"],
+                  "additionalProperties": false
+                },
+                "expose": {
+                  "type": "object",
+                  "properties": {
+                    "flags": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "flag": {
+                            "type": "string"
+                          },
+                          "limit": {
+                            "type": "number"
+                          },
+                          "read": {
+                            "type": "string"
+                          },
+                          "change": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["flag", "limit", "read", "change"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "wait": {
+                      "type": "number"
+                    },
+                    "conditions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": ["flags", "wait", "conditions"],
+                  "additionalProperties": false
+                },
                 "queue": {
                   "type": "string"
                 },
@@ -1590,6 +1641,9 @@
                     "blocking": {
                       "type": "boolean"
                     },
+                    "crossed": {
+                      "const": true
+                    },
                     "evidence": {
                       "enum": ["observed", "declared by the person", "unavailable"]
                     }
@@ -1658,6 +1712,69 @@
                       },
                       "evidence": {
                         "const": "prepared"
+                      },
+                      "policy": {
+                        "type": "string"
+                      },
+                      "numbers": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "enum": ["entry", "exit", "rollback", "guardrail"]
+                            },
+                            "text": {
+                              "type": "string"
+                            },
+                            "met": {
+                              "anyOf": [
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "value": {
+                              "type": "string"
+                            },
+                            "note": {
+                              "type": "string"
+                            },
+                            "confirm": {
+                              "type": "string"
+                            },
+                            "reading": {
+                              "type": "string"
+                            },
+                            "blocking": {
+                              "type": "boolean"
+                            },
+                            "crossed": {
+                              "const": true
+                            },
+                            "evidence": {
+                              "enum": ["observed", "declared by the person", "unavailable"]
+                            }
+                          },
+                          "required": ["kind", "text", "met", "evidence"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "failed": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["at", "reason"],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
@@ -1690,6 +1807,9 @@
                       },
                       "correction": {
                         "enum": ["adopt", "restore"]
+                      },
+                      "policy": {
+                        "type": "string"
                       }
                     },
                     "required": ["decision", "note"],
@@ -1699,6 +1819,22 @@
                     "type": "null"
                   }
                 ]
+              },
+              "held": {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "next": {
+                    "type": "string"
+                  }
+                },
+                "required": ["at", "reason", "next"],
+                "additionalProperties": false
               },
               "steps": {
                 "type": "array",
@@ -1804,6 +1940,56 @@
                           }
                         },
                         "required": ["audience", "text", "evidence"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "policy": {
+                      "type": "string"
+                    },
+                    "numbers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "enum": ["entry", "exit", "rollback", "guardrail"]
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "met": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "value": {
+                            "type": "string"
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "confirm": {
+                            "type": "string"
+                          },
+                          "reading": {
+                            "type": "string"
+                          },
+                          "blocking": {
+                            "type": "boolean"
+                          },
+                          "crossed": {
+                            "const": true
+                          },
+                          "evidence": {
+                            "enum": ["observed", "declared by the person", "unavailable"]
+                          }
+                        },
+                        "required": ["kind", "text", "met", "evidence"],
                         "additionalProperties": false
                       }
                     }

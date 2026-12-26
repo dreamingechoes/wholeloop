@@ -475,7 +475,10 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       event.type !== 'decision.case-settled'
     )
       state.lastSession = event.session ?? null
-    if ('policy' in event && event.policy && event.type !== 'policy.merging')
+    if (event.type === 'policy.released' || event.type === 'rollout.updated') {
+      if (event.policy)
+        state.laterDecisions = [...(state.laterDecisions ?? []), { ...event.policy, at: event.at }]
+    } else if ('policy' in event && event.policy && event.type !== 'policy.merging')
       state.policyDecisions = [...(state.policyDecisions ?? []), { ...event.policy, at: event.at }]
     switch (event.type) {
       case 'factory.stopped':

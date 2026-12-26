@@ -36,6 +36,23 @@ export const mergeGrant = object({
   /** Whether it may also merge the change that takes a failed one back. */
   revert: optional(literal(true)),
 })
+/** Recording the merge once its deployment ended well (#647). */
+export const releaseGrant = object({ conditions: strings })
+/** Following the rollout of some flags. The commands are those that the person read. */
+export const exposeGrant = object({
+  flags: array(
+    object({
+      flag: string,
+      /** The most that the policy may give, in percent. */
+      limit: number,
+      read: string,
+      change: string,
+    }),
+  ),
+  /** The hours that a step lasts at least. */
+  wait: number,
+  conditions: strings,
+})
 export const policyGrant = object({
   id: string,
   root: string,
@@ -56,6 +73,8 @@ export const policyGrant = object({
   seconds: allowance,
   comment: boolean,
   merge: optional(mergeGrant),
+  release: optional(releaseGrant),
+  expose: optional(exposeGrant),
   queue: optional(string),
   /** The fingerprint of the command that may move cards. Without it, none moves (#547). */
   move: optional(string),

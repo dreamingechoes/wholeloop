@@ -215,6 +215,8 @@ export const factoryReport = object({
   ),
   total: factoryCost,
   escalations: optional(array(escalation)),
+  /** The drafts of a step that the policy took. Only the person sends one (#647). */
+  messages: optional(array(object({ slug: string, audience: string, text: string }))),
   warning: optional(string),
 })
 /** The queue as the next pass would take it. Reading it changes nothing. */

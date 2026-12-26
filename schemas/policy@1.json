@@ -123,6 +123,57 @@
               "required": ["limit", "conditions"],
               "additionalProperties": false
             },
+            "release": {
+              "type": "object",
+              "properties": {
+                "conditions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": ["conditions"],
+              "additionalProperties": false
+            },
+            "expose": {
+              "type": "object",
+              "properties": {
+                "flags": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "flag": {
+                        "type": "string"
+                      },
+                      "limit": {
+                        "type": "number"
+                      },
+                      "read": {
+                        "type": "string"
+                      },
+                      "change": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["flag", "limit", "read", "change"],
+                    "additionalProperties": false
+                  }
+                },
+                "wait": {
+                  "type": "number"
+                },
+                "conditions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": ["flags", "wait", "conditions"],
+              "additionalProperties": false
+            },
             "queue": {
               "type": "string"
             },

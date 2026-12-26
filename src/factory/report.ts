@@ -11,6 +11,7 @@ import { laterLine } from '../policy/later.js'
 import { mergeWords } from '../policy/merge-words.js'
 import { policySummary, projectCosts } from '../policy/policy.js'
 import { pullWords } from '../pr/status.js'
+import { unsent } from '../rollout/state.js'
 import { endpoint } from '../run/command.js'
 import { interruptionLine, withInterruption } from '../run/interruption.js'
 import { reviewLines, reviewSummaryOf } from '../run/review.js'
@@ -129,6 +130,11 @@ export function factoryReportFor(
     },
   )
   const warning = policySummary(store, root).warning
+  const messages = listRuns(store, { repo: root }).flatMap(({ slug, rollout }) =>
+    rollout?.steps.at(-1)?.policy
+      ? unsent(rollout).map(({ audience, text }) => ({ slug, audience, text }))
+      : [],
+  )
   const escalations = escalationsOf(store, claimed, io.clock?.now() ?? Date.now())
   return {
     factory: factoryStanding(store, root),
@@ -142,6 +148,7 @@ export function factoryReportFor(
       ...spentOn(claimed.flatMap(({ headless }) => headless?.turns ?? [])),
     },
     ...(escalations.length ? { escalations } : {}),
+    ...(messages.length ? { messages } : {}),
     ...(warning ? { warning } : {}),
   }
 }
@@ -151,7 +158,7 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
     printJson(io, 'wholeloop/factory@1', report)
     return
   }
-  const { factory, service, items, total, warning, escalations = [] } = report
+  const { factory, service, items, total, warning, escalations = [], messages = [] } = report
   io.out(
     [
       factory
@@ -195,6 +202,10 @@ export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>
         ...(item.card ? [`  ${cardLine(item.card)}`] : []),
       ]),
       ...(escalations.length ? ['Escalations:', ...escalationLines(escalations)] : []),
+      ...messages.map(
+        ({ slug, audience }) =>
+          `A message for ${audience} waits for you: wl rollout ${slug} has it.`,
+      ),
       ...queueLines(factory?.watch ?? factory ?? {}),
       ...(factory?.notes ?? []),
       ...(factory?.integrationPullRequest

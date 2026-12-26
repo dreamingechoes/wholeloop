@@ -89,6 +89,14 @@ export function activePolicy(store: string, root: string, now = Date.now()): Pol
   return policy
 }
 
+/** The points after a ready pull request that this grant has, in their order. */
+export const laterPoints = (policy: Pick<Policy, 'merge' | 'release' | 'expose'>) =>
+  (['merge', 'release', 'expose'] as const).filter((point) => policy[point])
+
+/** Where a policy ends, with the names of the later points, which `until` does not know. */
+export const endOf = (policy: Pick<Policy, 'until' | 'merge' | 'release' | 'expose'>): string =>
+  policy.expose ? 'exposed' : policy.release ? 'released' : policy.merge ? 'merged' : policy.until
+
 /** What no person wrote ends at a draft, however far the policy reaches for the work of the queue. */
 export const policyForRun = (
   policy: Policy,
@@ -99,7 +107,7 @@ export const policyForRun = (
     (policy.until !== 'ready' && policy.until !== 'integrated')
   )
     return policy
-  const { merge: _merge, ...rest } = policy
+  const { merge: _merge, release: _release, expose: _expose, ...rest } = policy
   return {
     ...rest,
     until: 'draft',
@@ -405,6 +413,6 @@ export function policyReach(policy: Policy, root: string, env: NodeJS.ProcessEnv
     dependencies.push('your integration decision')
   return {
     points,
-    endpoint: `${policy.merge ? 'merged' : policy.until}${dependencies.length ? ` after ${[...new Set(dependencies)].join(' and ')}` : ''}`,
+    endpoint: `${endOf(policy)}${dependencies.length ? ` after ${[...new Set(dependencies)].join(' and ')}` : ''}`,
   }
 }

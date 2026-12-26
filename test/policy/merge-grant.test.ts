@@ -87,15 +87,16 @@ it.concurrent('shows what a merge needs before it asks, and grants only after a 
 
 it.concurrent('takes a merge only by its name, with a review by angles and a way that the host accepts', async () => {
   const f = await project({ methods: ['merge'] })
-  const whole = 'Merging needs --until merged, the points ready and merge by their names'
+  const whole =
+    'Merging needs --until merged or a later end, the points ready and merge by their names'
   for (const [args, message] of [
     [['--until', 'merged', '--points', 'spec,result,ready', ...REVIEW], whole],
     [['--until', 'ready', ...POINTS, ...REVIEW], whole],
     [['--until', 'merged', ...POINTS], whole],
     [['--until', 'merged', '--points', 'merge'], whole],
-    [['--until', 'ready', '--points', 'ready', '--merges', '2'], 'belong to --until merged'],
-    [['--until', 'ready', '--points', 'ready', '--revert'], 'belong to --until merged'],
-    [['--points', 'release'], 'release stays with the person'],
+    [['--until', 'ready', '--points', 'ready', '--merges', '2'], 'belong to the point merge'],
+    [['--until', 'ready', '--points', 'ready', '--revert'], 'belong to the point merge'],
+    [['--points', 'learn'], 'learn stays with the person'],
   ] as const) {
     const { code, err } = await f.grant([...args], 'y')
     expect(code, args.join(' ')).not.toBe(0)

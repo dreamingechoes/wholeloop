@@ -1940,6 +1940,8 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `factory-fallback` | None | The clients that a new task uses [while yours cannot work](autonomy.md#when-the-problem-is-not-the-task), in order, as in `codex,opencode:provider/model`. It can also be a personal setting, with `--user` |
 | `merge-method` | `detect` | How [a policy merges](autonomy.md#merge-with-nobody-there): `detect`, which uses the usual way of the code host, `squash`, `merge` or `rebase`. It can also be a personal setting, with `--user` |
 | `merge-wait` | `60` | The minutes that the pipeline of the default branch can take after a merge of the policy, before you are told. It can also be a personal setting, with `--user` |
+| `expose-wait` | `24` | The hours that each step of a rollout lasts at least when [a policy takes them](autonomy.md#release-and-widen-with-nobody-there). A grant keeps the value that you saw |
+| `expose-interval` | `15` | The minutes between two readings of a rollout that a policy follows. It can also be a personal setting, with `--user` |
 | `policy-person` | `none` | The decisions that stay with a person [whatever a policy says](autonomy.md#merge-with-nobody-there), separated by commas: `merge`, `release`, `expose`, `learn`. Every layer counts, so nobody can take away what the repository asks for |
 | `signals-action` | `list` | What happens with [a signal that deserves a task](autonomy.md#turn-what-goes-wrong-into-tasks): `list`, `propose` or `create`. It can also be a personal setting, with `--user` |
 | `signals-details` | `off` | Whether the task of a signal has its details, which can hold private data. It can also be a personal setting, with `--user` |
