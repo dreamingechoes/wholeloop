@@ -18,6 +18,7 @@ import { describe, type StatusRun } from '../state/status.js'
 import { commandsIn } from './commands-in.js'
 import { phasesOf } from './phases.js'
 import type { ViewCost, ViewWork } from './report.js'
+import { type Allowed, stoppedParts, tidy } from './stopped.js'
 
 export interface EntryInput {
   /** As wl status shows it. */
@@ -36,6 +37,9 @@ export interface EntryInput {
   /** What its code host calls a pull request. */
   request: string
   cost: ViewCost
+  allowed: Allowed
+  store: string
+  env: NodeJS.ProcessEnv
   /** The result of each reserved check that the reader may know. */
   reserved: readonly { text: string; passed: boolean }[]
   /** Lines of the record that cannot be read. */
@@ -133,7 +137,14 @@ const failure = ({ lastCheck }: RunState) =>
       ].join(' ')
     : ''
 
+/** What it asks, with what a person needs to decide when it waits for them. */
 function askOf(input: EntryInput): ViewWork['ask'] {
+  const asked = questionOf(input)
+  if (!asked || input.run.phase === 'missing') return asked
+  return { ...tidy(asked, input.env), ...stoppedParts({ ...input, asked }) }
+}
+
+function questionOf(input: EntryInput): ViewWork['ask'] {
   const { run, state, attention, next } = input
   if (run.phase === 'missing')
     return {

@@ -92,10 +92,11 @@ export const viewCommand: Command = {
       return EXIT.ok
     }
     const start = slug ? named(report, slug, io) : undefined
-    const { file, address } = writePage(storeRoot(io.env), {
-      ...report,
-      ...(start ? { start } : {}),
-    })
+    const { file, address } = writePage(
+      storeRoot(io.env),
+      { ...report, ...(start ? { start } : {}) },
+      io.env,
+    )
     io.out(`${needsLine(report)}\nPage: ${address}`)
     const problem = values['no-open'] ? null : await openInBrowser(file, io.env)
     if (problem) io.out(`It was not opened, because ${problem}. Open that address in a browser.`)

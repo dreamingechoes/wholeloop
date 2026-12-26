@@ -83,6 +83,155 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "reason": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "criterion",
+                      "check",
+                      "rule",
+                      "finding",
+                      "cannot run",
+                      "question",
+                      "decision",
+                      "limit",
+                      "error"
+                    ]
+                  },
+                  "state": {
+                    "enum": [
+                      "not met",
+                      "failed",
+                      "to correct",
+                      "could not run",
+                      "asks you",
+                      "used up"
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "now": {
+                    "type": "string"
+                  },
+                  "lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "check": {
+                    "type": "string"
+                  },
+                  "attempt": {
+                    "type": "object",
+                    "properties": {
+                      "number": {
+                        "type": "number"
+                      },
+                      "of": {
+                        "type": "number"
+                      }
+                    },
+                    "required": ["number"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["kind", "state", "text"],
+                "additionalProperties": false
+              },
+              "before": {
+                "type": "string"
+              },
+              "where": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string"
+                  },
+                  "from": {
+                    "type": "number"
+                  },
+                  "to": {
+                    "type": "number"
+                  },
+                  "line": {
+                    "type": "number"
+                  },
+                  "lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "line": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "mark": {
+                          "enum": ["added", "removed", "same"]
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["line", "mark", "text"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "cut": {
+                    "const": true
+                  }
+                },
+                "required": ["file", "lines"],
+                "additionalProperties": false
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "left": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "can": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "command": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["text", "command"],
+                  "additionalProperties": false
+                }
+              },
+              "others": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "unknown": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               }
             },
             "required": ["question", "next", "commands"],

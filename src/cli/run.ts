@@ -9,6 +9,7 @@ import { storeRoot, withLocationEnv } from '../state/location.js'
 import { setEventSession } from '../state/store.js'
 import { probeWrite, writeRefusal } from '../state/writable.js'
 import { VERSION } from '../version.js'
+import { aim } from './aim.js'
 import { COMMANDS, type Command, MOMENTS, RECORDING } from './commands.js'
 import { CliError, EXIT, formatError } from './errors.js'
 import type { Io } from './io.js'
@@ -34,6 +35,10 @@ export function helpText(): string {
     'Options:',
     `  ${'--help'.padEnd(width)}  Show this help, or the forms of one command after its name`,
     `  ${'--version'.padEnd(width)}  Show the version`,
+    '',
+    'Before a command, as wl view writes them:',
+    `  ${'--in'.padEnd(width)}  The project where it acts`,
+    `  ${'--seen'.padEnd(width)}  What you had seen of a change. It does nothing if it went on`,
   ].join('\n')
 }
 
@@ -46,7 +51,14 @@ export function commandHelp(name: string, command: Command): string {
   ].join('\n')
 }
 
-export async function run(argv: string[], plain: Io): Promise<number> {
+export async function run(given: string[], outside: Io): Promise<number> {
+  let aimed: ReturnType<typeof aim>
+  try {
+    aimed = aim(given, outside)
+  } catch (error) {
+    return report(error instanceof CliError ? error : storeRefusal(error, outside), given, outside)
+  }
+  const { argv, io: plain } = aimed
   if (!isRich(argv, plain)) return dispatch(argv, plain)
   const { io, close } = richIo(plain)
   try {

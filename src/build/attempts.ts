@@ -45,7 +45,7 @@ import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile, writeRunFile } from '../state/store.js'
 import { alteredLines } from './altered.js'
 import { changedChecks, checksChangedLine } from './check-changes.js'
-import { keepOutput } from './check-output.js'
+import { keepFailure, keepOutput } from './check-output.js'
 import { loadRun } from './context.js'
 import { formatCriteria, verifyCriteria } from './criteria.js'
 import { howChecked } from './how-checked.js'
@@ -391,6 +391,7 @@ export async function checkForBuild(
     writeRunFile(store, run.id, LAST_FAILURE, `Attempt ${attempt} failed.\n\n${lines.join('\n')}\n`)
   if (passed)
     keepOutput(store, run.id, { attempt, tree: after, checks: report.checks, env: io.env })
+  else keepFailure(store, run.id, { attempt, tree, checks: report.checks, env: io.env })
   appendEvent(store, run.id, root, {
     type: 'check.recorded',
     attempt,

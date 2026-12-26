@@ -10,7 +10,7 @@ import { successIn } from '../learn/decision-due.js'
 import { writtenFile } from '../plan/document.js'
 import { scopeRuns } from '../plan/initiative.js'
 import { reservedResults } from '../plan/reserved.js'
-import { HEADLESS } from '../policy/policy.js'
+import { HEADLESS, policySummary, usageFor } from '../policy/policy.js'
 import { withInterruption } from '../run/interruption.js'
 import { attentionOf, GROUPS, type Group } from '../state/attention.js'
 import type { RunEvent } from '../state/events.js'
@@ -27,6 +27,7 @@ import { factoryOf } from './factory.js'
 import { goalOf } from './goals.js'
 import type { ViewReport, ViewResult, ViewWork } from './report.js'
 import { resultOf } from './results.js'
+import type { Allowed } from './stopped.js'
 
 /** The name of each folder, with the one above it when two projects share a name. */
 export function projectNames(paths: readonly string[]): Map<string, string> {
@@ -124,6 +125,30 @@ export function readView(env: NodeJS.ProcessEnv, now: number, patience?: number)
       return [repo, { name: names.get(repo) ?? repo, runs, invoke, request, next }]
     }),
   )
+  const granted = new Map<string, Allowed>()
+  const allowedIn = (root: string): Allowed => {
+    const known = granted.get(root)
+    if (known) return known
+    let summary: Pick<Allowed, 'policy' | 'active'> = { policy: null, active: false }
+    try {
+      summary = policySummary(store, root, now)
+    } catch {
+      // The page of the factory says that it cannot be read.
+    }
+    const allowed: Allowed = {
+      policy: summary.policy,
+      active: summary.active,
+      usage: (run) => {
+        try {
+          return summary.policy && usageFor(summary.policy, store, env, run, now)
+        } catch {
+          return null
+        }
+      },
+    }
+    granted.set(root, allowed)
+    return allowed
+  }
   for (const { id } of ordered) {
     const state = states.get(id)
     const seen = attention.get(id)
@@ -143,6 +168,7 @@ export function readView(env: NodeJS.ProcessEnv, now: number, patience?: number)
             ({ passed }) => !passed || !env[HEADLESS],
           ),
           cost: costs.get(id) ?? { state: 'unknown', steps: [] },
+          ...{ allowed: allowedIn(state.repo), store, env },
           invalid: invalidEvents.filter(({ run }) => run === id).map(({ line }) => line),
         }),
       )
