@@ -33,7 +33,7 @@ it('names the point after the flag, and refuses a key that cannot name one', asy
   const { code, added } = await applied('checkout')
   expect(code).toBe(0)
   expect(added).toMatchObject([{ point: 'flag.checkout', channel: 'command' }])
-  expect(added[0].change).toMatch(/-- 'web' 'production' \{flag\} \{percent\}$/)
+  expect(added[0].change).toMatch(/-- 'web' 'production' \{flag\} \{percent\} \{from\}$/)
   expect(await applied('Checkout.New')).toMatchObject({
     code: 2,
     said: expect.stringContaining('Use an integration point such as'),
@@ -74,21 +74,36 @@ it('reads the percentage and leaves each change to the person', async () => {
     expect((await f.done(call, env)).out).toContain('0%')
     const { out } = await f.done(decide('widen', 'The numbers are good.'), env)
     const [, command = ''] =
-      /Prepared change: (node -e '.*' 'production' checkout 25)$/ms.exec(out) ?? []
+      /Prepared change: (node -e '.*' 'production' checkout 25 0)$/ms.exec(out) ?? []
     expect(command).not.toBe('')
+    const apply = (text: string) =>
+      runCommand(text, {
+        cwd: tempDir(),
+        env: { PATH: process.env.PATH, ...env },
+        timeoutMs: 10_000,
+      })
     // Preparing it changed nothing, and wl says so when it reads it back too early.
     expect(server.asked.every(({ method }) => method === 'GET')).toBe(true)
     const early = await f.invoke([...call, '--applied'], env)
     expect(early.code, early.out).not.toBe(0)
 
-    const changed = await runCommand(command, {
-      cwd: tempDir(),
-      env: { PATH: process.env.PATH, ...env },
-      timeoutMs: 10_000,
+    // Somebody moved it between the reading and the command, so it does not raise it.
+    Object.assign(flag, { on: true, weight: 5_000 })
+    expect(await apply(command)).toMatchObject({
+      exitCode: 1,
+      output: 'The flag is at 5%, and not at 0%\n',
     })
+    expect(server.asked.every(({ method }) => method === 'GET')).toBe(true)
+    Object.assign(flag, { on: false, weight: 0 })
+    const changed = await apply(command)
     expect(changed).toMatchObject({ exitCode: 0, output: 'checkout is at 25% in production\n' })
     expect(flag).toEqual({ on: true, weight: 25_000 })
     expect((await f.done([...call, '--applied'], env)).out).toContain('25%')
+
+    // Lowering it is right from anywhere.
+    flag.weight = 60_000
+    expect(await apply(command.replace(/25 0$/, '10 25'))).toMatchObject({ exitCode: 0 })
+    expect(flag.weight).toBe(10_000)
 
     // Somebody changes it there, without wl.
     flag.weight = 60_000

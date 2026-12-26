@@ -375,7 +375,9 @@ project in `test/check/conventions.test.ts`.
 
 The [Flipper exposure recipe](../recipes/flipper-exposure/recipe.json) detects the dependency in
 `Gemfile`. Its `flag.checkout` command reads the percentage of actors; the `re:` selector extracts
-the numeric value and unit. Its `change` template has `{flag}` and `{percent}` placeholders.
+the numeric value and unit. Its `change` template has `{flag}` and `{percent}` placeholders, and `{from}`, which is
+optional: the percentage that `wl` read last. The recipe uses it to refuse a rise when somebody moved the flag in between.
+Lowering it is never refused, because turning something off has to work from anywhere.
 `wl rollout` substitutes the approved flag and step values and prepares the command for the person.
 The next observation reads exposure through the bound command, and the recorded response carries
 its [evidence label](philosophy.md#evidence-label). See [Releasing in steps](loop.md#releasing-in-steps).

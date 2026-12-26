@@ -62,17 +62,22 @@ const declared = ({ evidence, value, note }: Criterion) =>
 const numberLine = ({ kind, text, value, evidence }: Criterion) =>
   `${kind}: ${text}${value ? ` (${value})` : ''}, ${evidence}`
 
+/** What the policy could not take back yet. The factory waits for it, and says so by itself. */
+const owedBack = ({ pending }: RolloutState) =>
+  pending?.policy && pending.decision === 'rollback' ? pending : null
+
 /** Why nothing new starts after a change that did harm. The person says when the factory goes on. */
 export function rolloutPause(runs: readonly RunState[], store: string, root: string) {
   const after = readIntake(store, root).after ?? ''
   for (const { slug, rollout } of runs) {
     if (!rollout) continue
-    const { flag, pending } = rollout
-    if (pending?.policy && pending.decision === 'rollback')
+    const { flag, held } = rollout
+    const pending = owedBack(rollout)
+    if (pending)
       return {
         kind: 'repeated' as const,
-        message: `${flag} has to go back to ${pending.percent}%, and it is not there yet. ${pending.note}`,
-        next: `Take it back yourself, and then run wl rollout ${slug} --applied.`,
+        message: `${flag} has to go back to ${pending.percent}%, and it is not there yet. ${pending.note}${held ? ` ${held.reason}` : ''}`,
+        next: `Take it to ${pending.percent}% and run wl rollout ${slug} --applied, or turn it off and run wl rollout ${slug} --decision rollback --note "<why>".`,
       }
     const back = wentBack(rollout)
     if (back && back.at >= after)
@@ -88,7 +93,7 @@ export function rolloutPause(runs: readonly RunState[], store: string, root: str
 /** What each rollout waits for the person with, for as long as it does. */
 export const heldNotices = (runs: readonly RunState[]): Notice[] =>
   runs.flatMap(({ id, slug, rollout }) =>
-    rollout?.held
+    rollout?.held && !owedBack(rollout)
       ? [
           {
             key: `rollout ${id} ${rollout.held.reason}`,
@@ -159,40 +164,48 @@ class Follow {
     return readExposure(this.context, this.binding, history, this.place.io.env, purpose)
   }
 
-  /** Runs the command that the person read, and believes only what the flag says after it. */
+  /**
+   * Runs the command that the person read, and believes only what the flag says after it. Whoever calls
+   * this has just read the flag where the last recorded step left it, and nothing goes between the two.
+   */
   private async apply(pending: PendingRollout): Promise<string | null> {
     const { root, io } = this.place
-    const before = await this.read(pending.id)
-    if (before.percent !== pending.percent) {
-      // A new grant can have another command, and only the one that the person read last runs.
-      const change = flagChange(this.state.flag, pending.percent, this.binding)
-      const result = await runCommand(change, {
-        cwd: root,
-        env: { ...io.env, CI: '1', NO_COLOR: '1' },
-        timeoutMs: CHANGE_MS,
-      })
-      const after = await this.read(pending.id)
-      if (after.percent !== pending.percent) {
-        const ended = result.timedOut
-          ? 'did not end in time'
-          : result.exitCode === 0
-            ? 'ended well'
-            : `ended with code ${result.exitCode}`
-        const reason = `The change of ${this.state.flag} to ${pending.percent}% ${ended}, and the flag says ${after.percent === null ? 'nothing' : `${after.percent}%`}.`
-        this.save({
-          ...this.state,
-          pending: { ...pending, failed: { at: iso(this.now), reason } },
-          held: {
-            at: iso(this.now),
-            reason,
-            next: `Correct it, and then run wl factory start or wl rollout ${this.context.run.slug} --applied.`,
-          },
-        })
-        return null
-      }
-      return this.applied(pending, after)
-    }
-    return this.applied(pending, before)
+    // A new grant can have another command, and only the one that the person read last runs.
+    const from = recordedPercent(this.state)
+    const change = flagChange(this.state.flag, pending.percent, this.binding, from)
+    const result = await runCommand(change, {
+      cwd: root,
+      env: { ...io.env, CI: '1', NO_COLOR: '1' },
+      timeoutMs: CHANGE_MS,
+    })
+    const after = await this.read(pending.id)
+    if (after.percent === pending.percent) return this.applied(pending, after)
+    const ended = result.timedOut
+      ? 'did not end in time'
+      : result.exitCode === 0
+        ? 'ended well'
+        : `ended with code ${result.exitCode}`
+    const reason = `The change of ${this.state.flag} to ${pending.percent}% ${ended}, and the flag says ${after.percent === null ? 'nothing' : `${after.percent}%`}.`
+    this.save({
+      ...this.state,
+      pending: { ...pending, failed: { at: iso(this.now), reason } },
+      held: {
+        at: iso(this.now),
+        reason,
+        next: `Correct it, and then run wl factory start or wl rollout ${this.context.run.slug} --applied.`,
+      },
+    })
+    return null
+  }
+
+  /** Why the flag cannot be moved from here, when it is not where the last recorded step left it. */
+  private moved({ percent, detail }: RolloutState['exposure']): string | null {
+    const { flag } = this.state
+    if (percent === null) return `${flag} could not be read${detail ? `: ${detail}` : ''}.`
+    const recorded = recordedPercent(this.state)
+    return percent === recorded
+      ? null
+      : `${flag} is at ${percent}%, and the last recorded step left it at ${recorded}%.`
   }
 
   private applied(pending: PendingRollout, exposure: RolloutState['exposure']): string | null {
@@ -224,7 +237,10 @@ class Follow {
     note: string,
   ): Promise<string | null> {
     const { root, store } = this.place
-    // The person can take the grant away while the numbers were read.
+    // Reading the numbers can take minutes, and somebody can have turned the flag off meanwhile.
+    const id = newRunId('rollout')
+    const moved = this.moved(await this.read(id))
+    // The person can also take the grant away in that time.
     const current = activePolicy(store, root)
     if (
       current.id !== this.grant.id ||
@@ -233,9 +249,10 @@ class Follow {
     )
       return null
     const bindings = resolveBindings(root, store)
+    if (moved && decision === 'widen') return this.hold(moved)
     const pending: PendingRollout = {
-      ...{ id: newRunId('rollout'), step, decision, note, percent, evidence: 'prepared' },
-      change: flagChange(this.state.flag, percent, this.binding),
+      ...{ id, step, decision, note, percent, evidence: 'prepared' },
+      change: flagChange(this.state.flag, percent, this.binding, recordedPercent(seen)),
       messages: decision === 'widen' ? messagesFor(this.context, this.plan, bindings, percent) : [],
       ...{ policy: this.grant.id, numbers: seen.criteria },
     }
@@ -246,7 +263,9 @@ class Follow {
       ...{ due: 'apply' as const, pending },
       decision: { decision, note, policy: this.grant.id },
     }
-    return this.save(intent, evidence) ? this.apply(pending) : null
+    if (!this.save(intent, evidence)) return null
+    // Harm stops the factory also when the flag cannot go back from here.
+    return moved ? this.hold(moved) : this.apply(pending)
   }
 
   /** The last percentage under this one that was applied, which is what worked before. */
@@ -284,21 +303,24 @@ class Follow {
       )
     const exposure = await this.read(`policy:${last?.id ?? 'start'}`)
     const { percent } = exposure
-    if (percent === null)
-      return this.hold(`${flag} could not be read${exposure.detail ? `: ${exposure.detail}` : ''}.`)
-    const recorded = recordedPercent(this.state)
+    if (pending && percent === pending.percent) return this.applied(pending, exposure)
+    const moved = this.moved(exposure)
+    if (moved || percent === null) return this.hold(moved ?? '')
     if (pending) {
-      if (percent === pending.percent) return this.applied(pending, exposure)
-      if (percent !== recorded) return this.drifted(percent, recorded)
       if (pending.decision === 'widen' && pending.percent > this.given.limit)
         return this.hold(
           `The change of ${flag} to ${pending.percent}% was prepared, and the policy may give up to ${this.given.limit}%.`,
         )
       // Going back is tried at every reading. Going on that failed waits for the person.
       const again = (readIntake(store, root).after ?? '') > (pending.failed?.at ?? '')
-      return pending.failed && pending.decision === 'widen' && !again ? null : this.apply(pending)
+      if (pending.decision === 'rollback') return this.apply(pending)
+      if (pending.failed && !again) return null
+      // Its numbers can be from days ago, so the step is decided again.
+      const { held: _held, ...known } = this.state
+      const free = { ...known, exposure, pending: null }
+      if (!this.save({ ...free, due: rolloutDue(free, stepNumbers(this.rollout, percent).next) }))
+        return null
     }
-    if (percent !== recorded) return this.drifted(percent, recorded)
     // After going back, only a decision of the person moves it again.
     if (wentBack(this.state)) return null
 
@@ -329,8 +351,9 @@ class Follow {
       this.free()
       return null
     }
-    // The person said that it stays here, and a policy does not say otherwise.
-    if (this.state.decision?.decision === 'hold' && !this.state.decision.policy) return null
+    // The person said that it stays here or went back, and a policy does not say otherwise.
+    const { decision } = this.state
+    if (decision && decision.decision !== 'widen' && !decision.policy) return null
     // Without its numbers nobody would see harm, so that is not left for the end of the step.
     const failed = metrics.find(({ state }) => state === 'failed')
     if (failed)
@@ -380,12 +403,6 @@ class Follow {
       index === seen.steps.length - 1 && item.step === step ? { ...item, exitMet: true } : item,
     )
     return this.move('widen', target.exposure, next, { ...seen, steps }, `${numbers}.`)
-  }
-
-  private drifted(percent: number, recorded: number) {
-    return this.hold(
-      `${this.state.flag} is at ${percent}%, and the last recorded step left it at ${recorded}%.`,
-    )
   }
 }
 
