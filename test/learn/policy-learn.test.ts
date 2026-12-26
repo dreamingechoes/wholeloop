@@ -9,6 +9,11 @@ import { measuredChange } from './policy-fixture.js'
 
 const change = measuredChange()
 const twice = measuredChange('D+1, D+7')
+const failing = measuredChange(
+  'D+1',
+  '- [ ] signups reach 5, and their page answers — checked by metric "signups" at least 5 and by command "exit 1"',
+)
+const asking = measuredChange('D+1', '- [ ] The team can read the signups — checked by the person')
 
 it('only reads at an earlier date, and keeps what did its work at the last one', async () => {
   const f = await twice()
@@ -37,6 +42,23 @@ it('only reads at an earlier date, and keeps what did its work at the last one',
     `Decided keep for ${SLUG}. It did what it was for: signups is 6, from 2`,
   )
   expect(f.tasks()).toEqual([])
+})
+
+it('does not keep a change whose number is good and whose command fails', async () => {
+  const f = await failing()
+  f.signups('6')
+  await f.pass()
+  const { learned } = f.run()
+  expect(learned).toMatchObject({ decision: 'iterate' })
+  expect(learned?.note).toContain('"signups reach 5, and their page answers"')
+})
+
+it('leaves the decision to the person when a line waits for them, whatever it names', async () => {
+  const f = await asking()
+  f.signups('6')
+  await f.pass()
+  expect(f.run().learned).toBeNull()
+  expect(f.told().join('\n')).toContain('"The team can read the signups" needs a person')
 })
 
 it('writes the next task once, also when the answer of the tracker is lost', async () => {
