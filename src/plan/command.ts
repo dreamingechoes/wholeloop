@@ -83,7 +83,7 @@ import {
 } from '../state/store.js'
 import { planTemplate } from '../templates/choice.js'
 import { TEMPLATE_FILE } from '../templates/sections.js'
-import { approvalHash, requireRequestedPlan } from './approval.js'
+import { approvalHash, isRequested, requireRequestedPlan } from './approval.js'
 import {
   budgetOf,
   CHECK_USAGE,
@@ -1181,6 +1181,12 @@ async function approve(args: string[], io: Io): Promise<number> {
   const sameLevel = (difficulty?.level ?? 'normal') === (run.difficulty?.level ?? 'normal')
   const changed =
     run.specHash !== hash || workType !== run.workType || issue !== run.issue || !sameLevel
+  // A model can correct a line after its check. Nobody has to see that text again when no person
+  // approves it, so it is checked here instead of ending the run.
+  if (delegated && !isRequested(history, text, changed)) {
+    const code = await planCheck([slug], { ...io, out() {} })
+    return code === EXIT.ok ? approve(args, io) : code
+  }
   const problems = changeApprovalProblems(root, store, run, spec)
   if (problems.length)
     throw new CliError(

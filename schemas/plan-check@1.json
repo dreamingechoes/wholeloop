@@ -120,6 +120,12 @@
             "type": "string"
           }
         },
+        "changedMeasures": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "personChecks": {
           "type": "array",
           "items": {
@@ -281,6 +287,12 @@
           "type": "string"
         },
         "changedCriteria": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "changedMeasures": {
           "type": "array",
           "items": {
             "type": "string"

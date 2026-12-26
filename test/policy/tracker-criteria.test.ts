@@ -17,7 +17,7 @@ const checked = (text: string) => `- [ ] ${text} — checked by test "titles"`
 const spec = (...criteria: string[]) =>
   `# Empty titles\n\n## Goal\nName them.\n\n## Context\nThey print nothing.\n\n## Acceptance criteria\n${criteria.map(checked).join('\n')}\n\n## Checks\nnode titles.test.js\n\n## Open questions\n`
 
-function planned(text: string, tracker = true) {
+function planned(text: string, tracker = true, more = '') {
   const repo = tempRepo({
     'package.json': '{"scripts":{"test":"node titles.test.js"}}',
     'titles.test.js': '',
@@ -32,7 +32,7 @@ function planned(text: string, tracker = true) {
           tracker: {
             id: '12',
             title: 'Empty titles',
-            body: `## Acceptance criteria\n- [ ] ${first}\n- [ ] ${second}`,
+            body: `## Acceptance criteria\n- [ ] ${first}\n- [ ] ${second}${more}`,
             url: 'https://tracker.invalid/12',
           },
         }
@@ -84,6 +84,69 @@ it.each([
   expect(JSON.parse((await wl('plan', 'check', slug, '--json')).out)).not.toHaveProperty(
     'changedCriteria',
   )
+})
+
+const measured = (target: string, baseline: string, days = 'Checkpoints: D+1') =>
+  `\n\n## Measurement plan\n| Metric | Kind | Baseline | Target | Source | Window | Closing rule |\n| --- | --- | --- | --- | --- | --- | --- |\n| empty-titles | adoption | ${baseline} | ${target} | metric.empty-titles | one day | close after a day |\n\n${days}\n`
+const unread = 'unverified — read before the merge'
+
+it.each([
+  ['has no table', '', ['empty-titles: at most 1', 'Checkpoints: D+1']],
+  ['changes a target', measured('at most 9', unread), ['empty-titles: at most 1']],
+  ['drops the dates', measured('at most 1', unread, ''), ['Checkpoints: D+1']],
+])('asks for the measurement plan of the item when the spec %s', async (_name, plan, changed) => {
+  const wl = planned(spec(first, second) + plan, true, measured('at most 1', unread))
+  await wl('policy', 'grant', '--points', 'spec')
+  expect((await wl('plan', 'check', slug)).out).toContain(
+    `the spec does not keep it:\n${changed.map((line) => `- ${line}`).join('\n')}\nCopy the Measurement plan section`,
+  )
+  expect(JSON.parse((await wl('plan', 'check', slug, '--json')).out).changedMeasures).toEqual(
+    changed,
+  )
+  const refused = await wl('plan', 'approve', slug, '--by', 'policy')
+  expect(refused.code).toBe(3)
+  expect(refused.err).toContain(`that it will be measured: “${changed.join('”, “')}”.`)
+})
+
+it('keeps a measure whose source has an explanation in the item', async () => {
+  const plan = measured('at most 1', unread)
+  const item = plan.replace('metric.empty-titles', 'metric.empty-titles, which support counts')
+  const check = async (text: string) =>
+    JSON.parse((await planned(text, true, item)('plan', 'check', slug, '--json')).out)
+  expect((await check(spec(first, second))).changedMeasures).toHaveLength(2)
+  expect(await check(spec(first, second) + plan)).not.toHaveProperty('changedMeasures')
+})
+
+it.each([
+  ['with a measurement plan', measured('at most 1', unread), 1],
+  ['without one', '', 0],
+])('counts a Success line for the person that nobody asked for, %s', async (_name, plan, count) => {
+  const line = 'People stop reporting it — checked by the person'
+  const success = `\n\n## Success\n- [ ] ${line}\n`
+  const text = spec(first, second) + plan + success
+  const checks = async (item: string) =>
+    JSON.parse((await planned(text, true, item)('plan', 'check', slug, '--json')).out).personChecks
+  expect(await checks(plan)).toEqual(count ? [line] : undefined)
+  expect(await checks(plan + success)).toBeUndefined()
+})
+
+it.each([
+  [
+    'reads a baseline',
+    measured('at most 1', '12 measured 2026-12-01 · support'),
+    measured('at most 1', unread),
+  ],
+  [
+    'starts from a table that wl cannot read',
+    '',
+    '\n\n## Measurement plan\nWe count the reports by hand.',
+  ],
+])('accepts a spec that %s', async (_name, plan, item) => {
+  const wl = planned(spec(first, second) + plan, true, item)
+  await wl('policy', 'grant', '--points', 'spec')
+  expect((await wl('plan', 'check', slug)).out).not.toContain('tracker item')
+  const { code, err } = await wl('plan', 'approve', slug, '--by', 'policy')
+  expect(code, err).toBe(0)
 })
 
 it.each([

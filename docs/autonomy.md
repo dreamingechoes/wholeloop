@@ -34,6 +34,14 @@ its authorized tracker item word for word. `wl plan check` names the ones that c
 missing, so they can be restored first, and the refusal names them too. An answer goes in the
 Context, or in a criterion of its own next to the original.
 
+If the spec changed after its last check, the approval of the policy checks it again first. Only a
+person has to see the text again, because they approve what they read.
+
+When the item has a Measurement plan, the spec keeps that table and its `Checkpoints:` line too. Only a
+baseline can change, because a plan can read the one that the item did not know. Without the table
+nothing would read the numbers after the release, and a policy that covers `learn` could not decide.
+For the same reason, the spec adds no Success line for you to check when the item did not ask for it.
+
 It also refuses a criterion `checked by the person` that the item does not ask for, because nobody is there to look. Prove
 it with a test, a command or the running app. When only you can judge it, write it that way in the item, or answer the plan
 that asks you.

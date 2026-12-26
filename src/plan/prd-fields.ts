@@ -41,7 +41,7 @@ export interface LaunchAudience {
 
 export const notApplicable = (text: string) => /^N\/A\s+—\s+\S.*$/i.test(text.trim())
 const NAME = '[a-z][a-z0-9]*(?:-[a-z0-9]+)*'
-const validName = new RegExp(`^${NAME}$`)
+export const validName = new RegExp(`^${NAME}$`)
 const point = (name: string) => new RegExp(`^${name}\\.${NAME}$`)
 const flagLine = new RegExp(`^Flag:\\s*\`?(flag\\.${NAME})\`?$`, 'i')
 /** Whether an initiative is released in parts, which most are not. */
