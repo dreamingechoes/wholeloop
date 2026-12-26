@@ -70,6 +70,70 @@ its recorded decision, use `wl policy override <slug> <point> --note "<why>"`.
 
 Only your explicit `--comment` grant can allow one tracker comment per item at its stop.
 
+### Try a grant before giving it
+
+A trial does not prove that your real services behave like the invented ones, or that a model works well. It shows what a
+grant does with your settings, on this machine and with this version of `wl`, in the moments that a real project only meets
+by accident.
+
+`wl policy rehearse` takes the options of `wl policy grant`. Without any, it tries the policy that you have:
+
+```text
+$ wl policy rehearse --until exposed --points spec,result,ready,merge,release,expose --review angles --expose search=50 --read
+An invented project, with your settings. Nothing of yours is changed.
+
+  A task from the queue to the end of the grant          one draft, merged once
+  The plan leaves out something that the task asks for   stopped, nothing published
+  The task is closed during the build                    stopped, nothing published
+  The grant is revoked during a turn                     stopped, nothing published
+  The answer to the draft is lost                        one draft
+  The task asks for more after the draft                 it stayed a draft
+  It is given to somebody else before the merge          stopped, nothing merged
+  wl is killed after the merge, before it is recorded    merged once, and recorded
+  The checks of the pull request fail                    nothing went further than the draft
+  The deployment of a merge ends well                    its release was recorded
+  The deployment of a merge fails                        no release recorded, and you would be told
+  The numbers of a rollout are good                      it went to 50%, and no further
+  A person lowers the flag just before a step            left where the person put it
+  A number cannot be read                                the flag stayed, and you would be told
+
+Your own commands, only to read:
+  tasks.queue  answered, 3 tasks
+  tasks.item   answered, task 41 is open
+  flag.search  answered, 10%
+
+Your own commands that change something, as they would run. None of them ran:
+  flag.search  flags set search --percent 50 --only-from 10
+
+14 of 14 as it should. 17 s, no model used.
+```
+
+- **What is yours:** the settings that say how much is asked of a change and what stays with you, the angles that you wrote,
+  the limits of the grant and `wl` itself. The processes are real, and so are the interruptions.
+- **What is invented:** the project, the code host, the queue, the flag, the numbers and the model, which a script plays. They
+  live in a folder that goes away at the end, with a home and records of their own, so nothing of yours can be reached.
+- **What is tried:** only what the grant includes. A grant that ends at a draft does not try a merge. A small limit is
+  raised to what the invented change needs, and what no invented project has is listed under `Not tried`.
+- **How it is judged:** by what the invented services were asked to do. A release and the decision about its numbers reach no
+  service, so those two are read from the records.
+- **Your own commands:** the ones that only read run once, after you say yes or with `--read`. They get the variables that
+  the policy would give them. The ones that change something are shown and never run.
+
+When something is not as it should, the exit code is 1, and it says what was expected, what happened and which point to leave
+out of the grant until it is corrected. A command of yours that gives no answer counts as well.
+
+The result is kept with the grant, the settings and the version that it is about. `wl policy show` says `Tried today, 14 of 14
+as it should`, or which of the three changed since then. Dates, tokens, time and runs do not count as a change of the grant.
+
+A team can ask for it. With this setting, a grant that goes further than a draft is refused until a trial of the same grant,
+settings and version ended well:
+
+```sh
+wl config set policy-rehearsal require --shared
+```
+
+A policy that you already gave goes on when one of them changes, and you hear about it once.
+
 ### Run while away
 
 Use `wl run <slug>` to continue a change, or `wl run --idea "<text>" --type fix` to

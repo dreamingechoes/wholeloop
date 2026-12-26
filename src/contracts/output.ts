@@ -74,6 +74,7 @@ import { errorReport, knownError, productError, repairOrigin } from './product-e
 import { proofReport } from './proof.js'
 import { proofCheckReport } from './proof-check.js'
 import { publication, publicationDestination } from './publication.js'
+import { rehearsal, rehearsalStanding } from './rehearsal.js'
 import {
   angleCost,
   angleFound,
@@ -1251,6 +1252,8 @@ export const outputSchemas = {
         usually: string,
       }),
     ),
+    /** The last trial of this policy in an invented project, and what changed since then. */
+    rehearsal: optional(rehearsalStanding),
   }),
   'wholeloop/maintenance@1': object({ routines: array(routineReport) }),
   'wholeloop/maintenance-item@1': object({
@@ -1261,6 +1264,7 @@ export const outputSchemas = {
   'wholeloop/signals@1': signalsReport,
   'wholeloop/signal@1': signalItem,
   'wholeloop/signal-explained@1': signalExplained,
+  'wholeloop/policy-rehearsal@1': rehearsal,
   'wholeloop/policy-report@1': object({
     ...policySummaryFields,
     decisions: array(object({ slug: string, ...policyRecordFields })),

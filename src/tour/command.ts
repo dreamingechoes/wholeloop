@@ -15,6 +15,7 @@ import { isOwnTerminal } from '../run/guard.js'
 import { openInBrowser } from '../shared/browser.js'
 import { clearBeforeLeaving } from '../shared/interrupt.js'
 import { program } from '../shared/program.js'
+import { requireGit } from './invented.js'
 import { type Ask, openTour, TourBroken, takeTour } from './run.js'
 
 const USAGE = 'wl tour [--alone] [--keep] [--json]'
@@ -31,18 +32,6 @@ const TITLES: Record<TourStep['name'], string> = {
   result: 'Result',
 }
 const INDENT = ' '.repeat(12)
-
-function requireGit(env: NodeJS.ProcessEnv) {
-  try {
-    execFileSync(program('git', env), ['--version'], { env, stdio: 'pipe' })
-  } catch {
-    throw new CliError(
-      'The tour needs Git, and it was not found.',
-      EXIT.refused,
-      'install Git, then run wl tour again. Nothing was started.',
-    )
-  }
-}
 
 /**
  * The commands of the tour run in this process, and some of them start Git with its environment. Without
@@ -63,7 +52,7 @@ export const tourCommand: Command = {
       { alone: { type: 'boolean' }, keep: { type: 'boolean' }, json: { type: 'boolean' } },
       USAGE,
     )
-    requireGit(io.env)
+    requireGit(io.env, 'tour')
     const started = performance.now()
     // A client that runs this has nobody at its keyboard, whatever its terminal looks like.
     const { line } = io

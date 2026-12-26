@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/policy-rehearsal@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/policy-rehearsal@1"
+    },
+    "at": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "grant": {
+      "type": "string"
+    },
+    "settings": {
+      "type": "string"
+    },
+    "passed": {
+      "type": "boolean"
+    },
+    "situations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "goes": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "spec",
+                "result",
+                "ready",
+                "integrate",
+                "merge",
+                "release",
+                "expose",
+                "learn"
+              ]
+            }
+          },
+          "stops": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "spec",
+                "result",
+                "ready",
+                "integrate",
+                "merge",
+                "release",
+                "expose",
+                "learn"
+              ]
+            }
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "expected": {
+            "type": "string"
+          },
+          "happened": {
+            "type": "string"
+          },
+          "leave": {
+            "enum": ["spec", "result", "ready", "integrate", "merge", "release", "expose", "learn"]
+          },
+          "seconds": {
+            "type": "number"
+          }
+        },
+        "required": ["id", "title", "goes", "stops", "passed", "expected", "happened", "seconds"],
+        "additionalProperties": false
+      }
+    },
+    "reads": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "point": {
+            "type": "string"
+          },
+          "answered": {
+            "type": "boolean"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": ["point", "answered", "detail"],
+        "additionalProperties": false
+      }
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "point": {
+            "type": "string"
+          },
+          "command": {
+            "type": "string"
+          }
+        },
+        "required": ["point", "command"],
+        "additionalProperties": false
+      }
+    },
+    "untried": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "seconds": {
+      "type": "number"
+    }
+  },
+  "required": ["schema", "at", "version", "grant", "settings", "passed", "situations", "seconds"],
+  "additionalProperties": false
+}

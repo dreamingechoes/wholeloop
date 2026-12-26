@@ -834,6 +834,12 @@ Flag: flag.checkout
   { name: name('goals'), args: ['goal'] },
   { name: name('tour'), args: ['tour'] },
   {
+    name: name('policy-rehearsal'),
+    args: ['policy', 'rehearse', '--until', 'planned', '--points', 'spec'],
+    // The factory cannot work without worktrees, which this repository turned off, and the trial says so.
+    code: 1,
+  },
+  {
     name: name('goal-allow'),
     args: ['goal', goal, '--allow', 'smaller-page'],
     before({ repo, env }) {

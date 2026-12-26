@@ -1,7 +1,8 @@
 // The grant behind "work alone" (#627). It is the same policy that wl policy grant gives, with its limits
 // said before the person gives it, and nothing about it is ever written for a team.
 import type { Io } from '../cli/io.js'
-import { PRESETS, policyCommand } from '../policy/command.js'
+import { policyCommand } from '../policy/command.js'
+import { PRESETS } from '../policy/grant.js'
 import { storedPolicy } from '../policy/policy.js'
 import { requirePerson as requireShown } from '../policy/shown.js'
 import { storeRoot } from '../state/location.js'

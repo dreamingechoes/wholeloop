@@ -794,6 +794,31 @@
       },
       "required": ["required", "for", "limit", "writer", "reader", "usually"],
       "additionalProperties": false
+    },
+    "rehearsal": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "as": {
+          "type": "number"
+        },
+        "of": {
+          "type": "number"
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "enum": ["grant", "settings", "version"]
+          }
+        }
+      },
+      "required": ["at", "passed", "as", "of", "changed"],
+      "additionalProperties": false
     }
   },
   "required": ["schema", "policy", "active", "usage"],
