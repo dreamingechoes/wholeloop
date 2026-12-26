@@ -32,7 +32,13 @@ import { startPlan } from '../plan/command.js'
 import { sliceRuns, waitingFor } from '../plan/initiative.js'
 import { isWorkType } from '../plan/naming.js'
 import { answerTo, proposalStop, refusedStop } from '../plan/proposal.js'
-import { reservedMoved, reservedStands } from '../plan/reserved.js'
+import {
+  reservedMoved,
+  reservedRounds,
+  reservedSpent,
+  reservedStands,
+  reservedStop,
+} from '../plan/reserved.js'
 import { reviewedLines } from '../plan/review-lines.js'
 import { planFile, proposedText, readyText, standingOf } from '../plan/standing.js'
 import { shownPath } from '../plan/workspace.js'
@@ -365,6 +371,12 @@ function nextStep(
     if (!reservedStands(store, run)) {
       const { message, next } = reservedMoved(run.slug)
       return needsPerson(run.slug, 'build', message, next)
+    }
+    const rounds = reservedRounds(root, store)
+    const spent = reservedSpent(run, rounds)
+    if (spent.length) {
+      const { message, next } = reservedStop(run.slug, spent, rounds)
+      return { ...needsPerson(run.slug, 'build', message, next), held: true }
     }
     const wanted = reply ? null : specWanted(run)
     if (wanted) {

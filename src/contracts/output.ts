@@ -136,6 +136,7 @@ import {
   rehearsalResult,
   reservedCheck,
   reservedOutput,
+  reservedStanding,
   runLink,
   scope,
   slice,
@@ -957,6 +958,12 @@ export const outputSchemas = {
       ),
     ),
     last: optional(nullable(reservedOutput)),
+    /** How often each rule sent the change back, for the ones that did. */
+    told: optional(array(object({ rule: string, times: number }))),
+    /** Rules that say a value of their own files. */
+    warnings: optional(strings),
+    accepted: optional(string),
+    extended: optional(literal(true)),
     next: optional(string),
   }),
   'wholeloop/plan-check@1': union(
@@ -1342,7 +1349,7 @@ export const outputSchemas = {
         after: nullable(afterRun),
         attempts: number,
         lastCheck: nullable(lastCheck),
-        reserved: optional(object({ hash: string, count: number })),
+        reserved: optional(reservedStanding),
         from: optional(runLink),
         goalOf: optional(goalRun),
         unmeasured: optional(goalUnmeasured),
@@ -1403,6 +1410,7 @@ export const outputSchemas = {
             failing: strings,
             followUp: number,
             failedEvidence: optional(strings),
+            reserved: optional(strings),
           }),
         ),
         followUp: number,

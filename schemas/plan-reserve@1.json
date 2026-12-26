@@ -103,6 +103,34 @@
         }
       ]
     },
+    "told": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "rule": {
+            "type": "string"
+          },
+          "times": {
+            "type": "number"
+          }
+        },
+        "required": ["rule", "times"],
+        "additionalProperties": false
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "accepted": {
+      "type": "string"
+    },
+    "extended": {
+      "const": true
+    },
     "next": {
       "type": "string"
     }

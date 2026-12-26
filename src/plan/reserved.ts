@@ -1,11 +1,18 @@
 // The rules that a person reserves for a plan (#682): how they are written, which ones an approval saw,
 // and what of them can be said to whoever builds the change.
 import { createHash } from 'node:crypto'
+import { readConfig, SETTINGS, settingIn } from '../check/config.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import { isOwnTerminal } from '../run/guard.js'
 import type { RunState } from '../state/project.js'
-import { RESERVED, type ReservedFile, readReservedRules, reservedFiles } from '../state/reserved.js'
-import { readRunFile, writeRunFile } from '../state/store.js'
+import {
+  RESERVED,
+  type ReservedFile,
+  readReservedFile,
+  readReservedRules,
+  reservedFiles,
+} from '../state/reserved.js'
+import { readRunFile, readUserConfig, writeRunFile } from '../state/store.js'
 import { type Criterion, criterionLines, parseCriterion } from './criteria.js'
 
 /** What the last approval saw, to say later what is different. */
@@ -111,10 +118,79 @@ export function reservedChanges(before: Known, now: Known): ReservedChanges {
 export const changesSinceApproval = (store: string, run: string, now: Reserved) =>
   reservedChanges(approvedOf(store, run), now)
 
+/**
+ * Rules that say a value of their own files. The builder reads the rule, and could write the change for
+ * that value alone. Ordinary words are in both without telling anything.
+ */
+export function telling(store: string, run: string, { rules, files }: Reserved): string[] {
+  const texts = files.map(({ path }) => readReservedFile(store, run, path))
+  return rules.flatMap((rule) => {
+    const values = [
+      ...rule.text.matchAll(
+        /["'`“]([^"'`”]{2,})["'`”]|\b([A-Za-z]*[\d_][\w-]*\w|\w+(?:[-.@/]\w*\d\w*)+)\b/g,
+      ),
+    ].flatMap(([, quoted, word]) => quoted ?? word ?? [])
+    const inside = commandsOf(rule).join('\n')
+    const found = values.find(
+      (value) => inside.includes(value) || texts.some((text) => text.includes(value)),
+    )
+    return found ? [`"${rule.text}" says ${found}, which its check uses.`] : []
+  })
+}
+
 type Approved = Pick<RunState, 'id' | 'slug' | 'reserved'>
 
 export const reservedStands = (store: string, run: Approved): boolean =>
   readReserved(store, run.id).hash === (run.reserved?.hash ?? null)
+
+/** How many times a rule sends the change back before the person decides. */
+export function reservedRounds(root: string, store: string): number {
+  const own = [readConfig(root), readUserConfig(store)]
+    .map((layer) => settingIn(layer, 'reserved-rounds'))
+    .find((value) => value !== undefined)
+  return Number(own ?? SETTINGS['reserved-rounds'].default)
+}
+
+/** The rules that already told the builder as much as they may, while one of them still fails. */
+export function reservedSpent(
+  { reserved, lastCheck }: Pick<RunState, 'reserved' | 'lastCheck'>,
+  rounds: number,
+): string[] {
+  if (!lastCheck || lastCheck.passed) return []
+  return (reserved?.told ?? []).flatMap(({ rule, since }) =>
+    since >= rounds && lastCheck.reserved?.failed.includes(rule) ? [rule] : [],
+  )
+}
+
+export const FIND_IT = [
+  'Nobody can show you the command or its data. Read the criteria again, and look for the cases that your tests do not have.',
+  'First add a visible test that fails for the same reason, and then correct the change.',
+]
+
+/** What a new conversation has to know of them, which has not read what the last check said. */
+export function reservedPrompt({
+  slug,
+  lastCheck,
+}: Pick<RunState, 'slug' | 'lastCheck'>): string[] {
+  const seen = lastCheck?.reserved
+  if (!seen?.failed.length) return []
+  if (lastCheck?.passed)
+    return seen.accepted
+      ? [
+          `The person took the checked files as they are, with a reserved check that failed. Edit nothing, and go straight to the commit with wl build commit ${slug}.`,
+        ]
+      : []
+  return [
+    `The last check failed for a rule that is not in the spec: ${seen.failed.join('; ')}.`,
+    ...FIND_IT,
+  ]
+}
+
+/** What the person can do with a rule that failed again. The rule can be the one that is wrong. */
+export const reservedStop = (slug: string, rules: readonly string[], rounds: number) => ({
+  message: `The change came back ${rounds === 1 ? 'once' : `${rounds} times`} for the same reserved check: ${rules.join('; ')}.`,
+  next: `Look at why with wl plan reserve ${slug} --last. Then choose one: correct the rule, and approve it with wl plan check ${slug} and wl plan approve ${slug}; let the builder go on with wl plan reserve ${slug} --more; or take the change as it is with wl plan reserve ${slug} --accept "<why>".`,
+})
 
 export const reservedMoved = (slug: string) => ({
   message: `The reserved checks of ${slug} are not the ones that its approval saw.`,
@@ -132,16 +208,20 @@ export function requireReserved(store: string, run: Approved): void {
 export function reservedResults(store: string, run: Pick<RunState, 'id' | 'lastCheck'>) {
   const seen = run.lastCheck?.reserved
   if (!seen) return []
-  return approvedOf(store, run.id).rules.map(({ text }) => ({
-    text,
-    passed: !seen.failed.includes(text),
-  }))
+  return approvedOf(store, run.id).rules.map(({ text }) => {
+    const passed = !seen.failed.includes(text)
+    return { text, passed, ...(passed || !seen.accepted ? {} : { accepted: seen.accepted }) }
+  })
 }
 
-export const reservedLines = ({ count, failed }: { count: number; failed: string[] }): string[] =>
+export const reservedLines = ({
+  count,
+  failed,
+  accepted,
+}: NonNullable<NonNullable<RunState['lastCheck']>['reserved']>): string[] =>
   failed.length
     ? [
-        `Reserved checks: ${failed.length} of ${count} failed.`,
+        `Reserved checks: ${failed.length} of ${count} failed${accepted ? `, and the person accepted it: ${accepted}` : '.'}`,
         ...failed.map((text) => `  ✗ ${text}`),
       ]
     : [`Reserved checks: ${count} passed.`]

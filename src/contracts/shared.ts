@@ -42,6 +42,25 @@ export const reservedCheck = object({
   hash: string,
   count: number,
   failed: array(string),
+  /** Whether a visible test changed since the attempt that one of them sent back. */
+  tested: optional(boolean),
+  /** Why the person took the change with a rule that failed. */
+  accepted: optional(string),
+})
+/** The reserved checks of an approved plan, and how often each rule sent the change back (#683). */
+export const reservedStanding = object({
+  hash: string,
+  count: number,
+  told: optional(
+    array(
+      object({
+        rule: string,
+        times: number,
+        /** Since all of them last passed, or the person let the builder go on. */
+        since: number,
+      }),
+    ),
+  ),
 })
 /** What the reserved checks printed, which only the person reads. */
 export const reservedOutput = object({

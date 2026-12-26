@@ -11,8 +11,10 @@ import {
   unableChecks,
   warnMissingChecks,
 } from '../check/command.js'
-import { appSettings, readConfig } from '../check/config.js'
+import { appSettings, readConfig, testPaths } from '../check/config.js'
+import { conventionsIn } from '../check/conventions.js'
 import { formatCommand } from '../check/detect.js'
+import { matchesTestPath } from '../check/test-paths.js'
 import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
@@ -25,12 +27,20 @@ import {
   runProjectCommand,
 } from '../integrations/project-runner.js'
 import { criterionLines, parseCriterion } from '../plan/criteria.js'
-import { requireReserved, reservedLines } from '../plan/reserved.js'
+import {
+  FIND_IT,
+  requireReserved,
+  reservedLines,
+  reservedRounds,
+  reservedSpent,
+  reservedStop,
+} from '../plan/reserved.js'
 import { parseSpec } from '../plan/spec.js'
 import { checkoutPath } from '../plan/workspace.js'
 import { HEADLESS } from '../policy/policy.js'
 import { currentBranch, git } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
+import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile, writeRunFile } from '../state/store.js'
 import { alteredLines } from './altered.js'
@@ -40,6 +50,7 @@ import { formatCriteria, verifyCriteria } from './criteria.js'
 import { howChecked } from './how-checked.js'
 import { checkReserved } from './reserved.js'
 import { verifySensitivity } from './sensitivity.js'
+import { changedTestFiles } from './sensitivity-trial.js'
 import { verifyUsedSettings } from './settings-choice.js'
 import { prepareBuildSetup } from './setup.js'
 import { treeSnapshot, workingTree } from './tree.js'
@@ -171,6 +182,23 @@ const formatLine = (formatted: Awaited<ReturnType<typeof formatFiles>>) =>
           `Format: ${formatted.command} ${formatted.changed.length ? `changed ${formatted.changed.join(', ')}` : 'changed nothing'}.`,
         ]
 
+/** What a builder can do with a rule alone, or that it is over for now. */
+function backLines(
+  { reserved }: RunState,
+  { failed, tested }: { failed: string[]; tested?: boolean },
+  rounds: number,
+): string[] {
+  const over = failed.some(
+    (rule) => (reserved?.told?.find((told) => told.rule === rule)?.since ?? 0) + 1 >= rounds,
+  )
+  return [
+    ...(tested === false ? ['No visible test changed since it failed before.'] : []),
+    ...(over
+      ? ['It came back as many times as it may. Change nothing more: the person decides now.']
+      : FIND_IT),
+  ]
+}
+
 export async function checkForBuild(
   slug: string,
   flags: CheckFlags & { json?: boolean | undefined },
@@ -199,6 +227,15 @@ export async function checkForBuild(
   // Markers left from a merge of the base would fail a check and spend an attempt (#247).
   refuseUnresolved(work, run)
   requireReserved(store, run)
+  const rounds = reservedRounds(root, store)
+  const spent = reservedSpent(run, rounds)
+  if (spent.length) {
+    const { message, next } = reservedStop(slug, spent, rounds)
+    // In a run the next step is of wl, so a model that tries once more did nothing wrong.
+    throw io.env[HEADLESS]
+      ? new CliError(message, EXIT.negative, 'end the turn here. The person decides now.')
+      : new CliError(message, EXIT.refused, `the person decides now. ${next}`)
+  }
   if (run.settingsDecision?.choice !== 'leave') warnMissingChecks(io, root, work, run.slug)
   const project = projectRunner(work, io.env)
   const setup =
@@ -297,7 +334,19 @@ export async function checkForBuild(
       )
     return EXIT.negative
   }
-  const reserved = answer?.seen
+  // Asked for after a rule failed, because a test of the repository stays when this build is over.
+  const before = run.lastCheck?.reserved?.failed.length ? run.lastCheck : null
+  const patterns = testPaths(readConfig(work), conventionsIn(work).tests)
+  const reserved = answer?.seen && {
+    ...answer.seen,
+    ...(before && patterns.length
+      ? {
+          tested: changedTestFiles(root, before.after ?? before.tree, after).some((path) =>
+            matchesTestPath(path, patterns),
+          ),
+        }
+      : {}),
+  }
   const verifiedAll = visible && !reserved?.failed.length
   const goal = goalOfRun(store, run)
   // A change that breaks something has nothing to measure yet.
@@ -332,6 +381,7 @@ export async function checkForBuild(
     ...rewrittenLines(rewritten),
     ...(checksChanged.length ? [checksChangedLine(checksChanged)] : []),
     ...(reserved ? reservedLines(reserved) : []),
+    ...(reserved?.failed.length ? backLines(run, reserved, rounds) : []),
     ...(measured ? measuredLines(measured) : []),
   ]
   // Before the event, so whoever reads the failure from the record finds its output too. Another

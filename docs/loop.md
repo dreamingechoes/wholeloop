@@ -783,6 +783,19 @@ When everything else of an attempt passed, `wl check --for` opens a clean copy o
 | Failed | The attempt failed. The builder reads the rule, and nothing of its command or its output |
 | No answer: it could not start, or took too long | It never counts as passed, and it uses no attempt. `wl plan reserve <slug> --last` tells you why |
 
+Each failure tells the builder a little about the rule, so `wl plan reserve <slug>` counts them. The builder is asked to add
+a visible test first, and the record says whether one changed. After `reserved-rounds` failures of the same rule, 2 unless
+you set another number, the build stops for you, also under a policy. The rule can be the one that is wrong:
+
+| You want to | Command |
+| --- | --- |
+| See why it failed | `wl plan reserve <slug> --last` |
+| Correct the rule | Edit it, then `wl plan check <slug>` and `wl plan approve <slug>`. The attempts that it used come back |
+| Let the builder go on | `wl plan reserve <slug> --more` |
+| Take the change as it is | `wl plan reserve <slug> --accept "<why>"`. The pull request shows the rule with your reason |
+
+`--check` warns about a rule that says a value of its own files, because the builder reads the rule.
+
 `--last` shows what each one printed. `wl plan reserve` works only in your own terminal, because the session that helps
 you to plan is often the one that builds. The pull request and `wl view` have the rules with their results.
 
@@ -1993,6 +2006,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `review-parallel` | `4` | How many angles work at the same time, from 1 to 8. It can also be a personal setting, with `--user` |
 | `review.<angle>.client`, `review.<angle>.model` | Unset | The client and the model of one angle, such as `review.security.model`. Unset uses `review-client` and `review-model`. They can also be personal settings, with `--user` |
 | `review-minimum` | `none` | The score, from 1 to 10, that every angle has to reach [before a build is committed](#hold-a-build-back-until-its-review-is-good-enough). It can also be a personal setting, with `--user`, and the higher one counts |
+| `reserved-rounds` | `2` | How many times a [reserved check](#checks-that-the-builder-does-not-see) sends a change back before the build stops for you. It can also be a personal setting, with `--user` |
 | `review-rounds` | `3` | How many times a build with a minimum is reviewed before it stops for you. It can also be a personal setting, with `--user` |
 | `plan-angles` | `criteria,scope,facts` | The questions of the [review of a spec](#review-a-spec-before-you-approve-it), built-in or your own. A shared list is the least that is asked, and a personal one adds to it. It can also be a personal setting, with `--user` |
 | `plan-minimum` | `none` | The score, from 1 to 10, that every angle has to reach [before the spec of a change is approved](#review-a-spec-before-you-approve-it). It can also be a personal setting, with `--user`, and the higher one counts |

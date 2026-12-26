@@ -49,6 +49,9 @@ export function reservedFiles(store: string, run: string): ReservedFile[] {
   return found
 }
 
+export const readReservedFile = (store: string, run: string, path: string): string =>
+  readFileSync(join(reservedFolder(store, run), path), 'utf8')
+
 export function readReservedRules(store: string, run: string): string | null {
   const file = join(reservedFolder(store, run), RESERVED_RULES)
   return existsSync(file) ? readFileSync(file, 'utf8') : null

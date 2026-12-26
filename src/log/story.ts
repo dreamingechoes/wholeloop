@@ -263,7 +263,7 @@ const TELL: Tell = {
       ...(goal && goal.result !== 'gain' ? [`it does not help ${goal.goal.slug}`] : []),
     ]
     return {
-      text: `Check ${attempt} ${passed ? 'passed' : `failed${failed.length ? `: ${failed.join('; ')}` : ''}`}`,
+      text: `Check ${attempt} ${passed ? 'passed' : `failed${failed.length ? `: ${failed.join('; ')}` : ''}`}${reserved?.tested === false ? ', without another visible test' : ''}`,
       ...(goal ? { details: measuredLines(goal) } : {}),
       matters: !passed,
     }
@@ -275,6 +275,14 @@ const TELL: Tell = {
   }),
   'goal.continued': ({ idea }) => ({
     text: `Goal goes on with a new idea: ${idea}`,
+    matters: true,
+  }),
+  'reserved.extended': () => ({
+    text: 'The person let the builder go on after a reserved check',
+    matters: true,
+  }),
+  'reserved.accepted': ({ note }) => ({
+    text: `The person took the change with a reserved check that failed: ${note}`,
     matters: true,
   }),
   'check.unable': ({ checks }) => ({

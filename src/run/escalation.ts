@@ -27,14 +27,22 @@ export const buildLevel = (run: Pick<RunState, 'difficulty' | 'headless'>): Leve
  */
 export function failedAttempts(events: readonly RunEvent[]): number {
   let building = false
-  let failed = 0
+  let failed: (readonly string[])[] = []
   for (const event of events) {
     if (event.type === 'headless.turn-started') building = event.step === 'build' && !event.review
     else if (event.type === 'headless.turn' || event.type === 'headless.started') building = false
-    else if (event.type === 'build.reopened') failed = 0
-    else if (event.type === 'check.recorded' && building && !event.passed) failed += 1
+    else if (event.type === 'build.reopened') failed = []
+    else if (event.type === 'check.recorded' && building && !event.passed)
+      failed.push(event.reserved?.failed ?? [])
+    // A reserved rule that was wrong says nothing about the model either (#683).
+    else if (event.type === 'plan.approved' && event.reserved?.corrected) {
+      const { corrected } = event.reserved
+      failed = failed.filter(
+        (rules) => !rules.length || !rules.every((rule) => corrected.includes(rule)),
+      )
+    }
   }
-  return failed
+  return failed.length
 }
 
 /** Where a build has to go on now, or null while it stays with the model it has. */

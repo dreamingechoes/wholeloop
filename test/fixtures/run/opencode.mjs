@@ -813,7 +813,7 @@ if (mode === 'refusal') {
     process.exit(0)
   }
   // A build that only asked goes on in its conversation, with nothing to approve yet.
-  if (resumed && !builds) {
+  if (resumed && !builds && !prompt.includes('Read the approved spec at ')) {
     if (words !== 'I approve the checked result.')
       throw new Error('Expected the person’s exact result approval.')
     await wl('build', 'commit', slug, '--message', 'fix(titles): collapse spaces')

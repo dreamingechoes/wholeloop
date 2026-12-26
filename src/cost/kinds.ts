@@ -81,6 +81,8 @@ export const STEP: { [T in Type]: StepKind | 'around' | 'reading' | 'apart' } = 
   'check.baseline': 'around',
   'check.recorded': 'around',
   'check.unable': 'around',
+  'reserved.extended': 'around',
+  'reserved.accepted': 'around',
   'criterion.confirmed': 'around',
   'review.accepted': 'around',
   'review.extended': 'around',

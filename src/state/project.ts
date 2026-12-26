@@ -28,7 +28,7 @@ import type {
   replanned,
 } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
-import type { reservedCheck } from '../contracts/shared.js'
+import type { reservedCheck, reservedStanding } from '../contracts/shared.js'
 import type { signalRun, unreproduced } from '../contracts/signals.js'
 import { type ResearchAngle, withAngle } from '../discover/angles.js'
 import {
@@ -241,7 +241,7 @@ export interface RunState {
     reserved?: Value<typeof reservedCheck>
   } | null
   /** The reserved checks that the approval of the plan saw (#682). */
-  reserved?: { hash: string; count: number }
+  reserved?: Value<typeof reservedStanding>
   /** The goal that it is an attempt of, with when it started (#605). */
   goalOf?: Value<typeof goalRun>
   /** Why the last check could not say whether it helps its goal. */
@@ -258,6 +258,8 @@ export interface RunState {
     followUp: number
     /** What each failed criterion's check reported, so a lesson can say what went wrong (#107). */
     failedEvidence?: string[]
+    /** The reserved rules that sent it back, when nothing else did (#683). */
+    reserved?: string[]
   }[]
   /** 0 for the build itself, then 1, 2… for each follow-up, whose attempts count afresh (#83). */
   followUp: number
@@ -858,8 +860,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           else delete state.planReviews.accepted
         }
         if (event.criteria) state.criteria = event.criteria
-        if (event.reserved) state.reserved = event.reserved
-        else delete state.reserved
+        approveReserved(state, event.reserved)
         state.specHash = event.hash
         state.workType = event.workType ?? state.workType
         state.issue = event.issue === undefined ? state.issue : event.issue
@@ -936,6 +937,18 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
       case 'check.unable':
         state.unable = event.checks
         break
+      case 'reserved.extended':
+        for (const told of state.reserved?.told ?? []) told.since = 0
+        break
+      case 'reserved.accepted': {
+        const last = state.lastCheck
+        const attempt = state.history.at(-1)
+        if (!last?.reserved || !attempt || !checkedTree(last, event.tree)) break
+        last.passed = true
+        last.reserved = { ...last.reserved, accepted: event.note }
+        attempt.passed = true
+        break
+      }
       case 'check.recorded':
         delete state.unreproduced
         delete state.unable
@@ -954,7 +967,9 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           ...(event.goal ? { goal: event.goal } : {}),
           ...(event.reserved ? { reserved: event.reserved } : {}),
         }
+        if (event.reserved && state.reserved) tellReserved(state.reserved, event.reserved.failed)
         state.history.push({
+          ...(event.reserved?.failed.length ? { reserved: event.reserved.failed } : {}),
           followUp: state.followUp,
           attempt: event.attempt,
           passed: event.passed,
@@ -1210,6 +1225,43 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
   )
     state.phase = 'blocked'
   return state
+}
+
+type Reserved = NonNullable<RunState['reserved']>
+
+/** The builder reads each rule that failed, and learns a little about it every time. */
+function tellReserved(reserved: Reserved, failed: readonly string[]): void {
+  // The change got past all of them, so what comes later is other work.
+  if (!failed.length) for (const told of reserved.told ?? []) told.since = 0
+  for (const rule of failed) {
+    const told = reserved.told?.find((known) => known.rule === rule)
+    if (told) {
+      told.times += 1
+      told.since += 1
+    } else reserved.told = [...(reserved.told ?? []), { rule, times: 1, since: 1 }]
+  }
+}
+
+/** A rule that the person corrected was wrong, so what it sent back was no attempt of the builder. */
+function approveReserved(
+  state: RunState,
+  now: Extract<RunEvent, { type: 'plan.approved' }>['reserved'],
+): void {
+  const corrected = now?.corrected ?? state.reserved?.told?.map(({ rule }) => rule) ?? []
+  const wrong = (rules: readonly string[] | undefined) =>
+    Boolean(
+      rules?.length && (!now || now.corrected) && rules.every((rule) => corrected.includes(rule)),
+    )
+  const given = state.history.filter(({ reserved }) => wrong(reserved))
+  if (given.length) {
+    state.history = state.history.filter((attempt) => !given.includes(attempt))
+    const own = given.filter(({ followUp }) => followUp === state.followUp)
+    state.attempts = Math.max(0, state.attempts - own.length)
+  }
+  if (wrong(state.lastCheck?.reserved?.failed)) state.lastCheck = null
+  const told = state.reserved?.told?.filter(({ rule }) => !(now?.corrected ?? []).includes(rule))
+  if (now) state.reserved = { hash: now.hash, count: now.count, ...(told?.length ? { told } : {}) }
+  else delete state.reserved
 }
 
 /** Keeps whether the latest decision went unchecked, so wl status can say so (#275). */
