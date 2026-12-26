@@ -751,6 +751,46 @@ trial. Other work types, such as a refactor, also skip the trial. A missing or a
 file, unreadable check output or a base failure unrelated to the test is reported as not tried.
 `wl config detect` proposes test file patterns visible in the repository.
 
+#### Checks that the builder does not see
+
+Whoever builds a change reads its criteria and its tests, and often writes them. A change can then do exactly what they
+look at and nothing more. You can keep some checks for yourself:
+
+```text
+$ wl plan reserve unique-products
+Reserved checks of unique-products: ~/…/runs/unique-products-3f9a1c/reserved
+  reserved.md   the rules, with the command that checks each one
+Write them there, and run wl plan reserve unique-products --check.
+```
+
+`reserved.md` has one rule in each line, with the forms `checked by command` and `checked by app command` of a spec. The
+files that a command needs go next to it, in any language, and the command finds them in `reserved/`:
+
+```markdown
+- [ ] Two products with the same title stay in the list — checked by command "node reserved/same-title.mjs"
+- [ ] The first of two equal products stays, in its place — checked by command "sh reserved/order.sh"
+```
+
+`--check` runs them on the code of today and says which ones fail there. One that passes already is allowed: it protects
+something that works. You approve them with the plan, and a change of a rule or of one of its files asks for another approval.
+
+When everything else of an attempt passed, `wl check --for` opens a clean copy of exactly those files, prepares it, puts
+`reserved/` there and runs each rule, in `run.project` when it is bound. Only the files that passed can be committed.
+
+| Result | What happens |
+| --- | --- |
+| Passed | The rule holds on these files |
+| Failed | The attempt failed. The builder reads the rule, and nothing of its command or its output |
+| No answer: it could not start, or took too long | It never counts as passed, and it uses no attempt. `wl plan reserve <slug> --last` tells you why |
+
+`--last` shows what each one printed. `wl plan reserve` works only in your own terminal, because the session that helps
+you to plan is often the one that builds. The pull request and `wl view` have the rules with their results.
+
+**What is not secret.** The files live with the records of `wl`, and never in the repository. A turn on your machine can
+still read what you can, so a builder that looks for them finds them. A turn in
+[an environment of its own](extending.md#turns-in-another-environment) does not receive that folder. The code of the
+change also runs next to them in the copy.
+
 #### The evidence of a test in any stack
 
 Two things prove a criterion that names a test, and none depends on a tool that `wl` knows.

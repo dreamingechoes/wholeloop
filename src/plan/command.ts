@@ -118,6 +118,8 @@ import {
 import { hasPrd, PRD_DRAFT_HASH, prdDraft, slicePrd, slicePrdLines } from './prd.js'
 import { readPrdFields } from './prd-fields.js'
 import { agreedField, agreedOn } from './proposal.js'
+import { RESERVE_USAGE, reservePlan } from './reserve-command.js'
+import { keepApproved, readReserved, reservedProblems } from './reserved.js'
 import { planReview, REVIEW_USAGE, requirePassed } from './review.js'
 import { planStanding } from './review-gate.js'
 import { scopeChanges, sliceChanges } from './revise-initiative.js'
@@ -1179,26 +1181,38 @@ async function approve(args: string[], io: Io): Promise<number> {
   const history = readRun(store, run.id)
   const difficulty = plannedLevel(store, root, run, spec)
   const sameLevel = (difficulty?.level ?? 'normal') === (run.difficulty?.level ?? 'normal')
+  const reserved = readReserved(store, run.id)
+  const reservedChanged = reserved.hash !== (run.reserved?.hash ?? null)
   const changed =
-    run.specHash !== hash || workType !== run.workType || issue !== run.issue || !sameLevel
+    reservedChanged ||
+    run.specHash !== hash ||
+    workType !== run.workType ||
+    issue !== run.issue ||
+    !sameLevel
   // A model can correct a line after its check. Nobody has to see that text again when no person
   // approves it, so it is checked here instead of ending the run.
-  if (delegated && !isRequested(history, text, changed)) {
+  // The same for reserved checks that the person added after the turn that wrote the plan.
+  const added = Boolean(io.env[HEADLESS]) && isRequested(history, text, changed)
+  if ((delegated || added) && !isRequested(history, text, changed, reserved.hash)) {
     const code = await planCheck([slug], { ...io, out() {} })
     return code === EXIT.ok ? approve(args, io) : code
   }
-  const problems = changeApprovalProblems(root, store, run, spec)
+  const problems = [
+    ...changeApprovalProblems(root, store, run, spec),
+    ...reservedProblems(reserved, slug, io.env),
+  ]
   if (problems.length)
     throw new CliError(
       approvalProblemMessage('spec', problems),
       EXIT.refused,
       `fix each problem in the spec, show the person what changed, then run wl plan check ${slug}.`,
     )
-  requireRequestedPlan(history, slug, text, changed)
+  requireRequestedPlan(history, slug, text, changed, reserved.hash)
   const priorText = run.phase === 'in review' ? readRunFile(store, run.id, 'spec.md') : null
   const prior = priorText ? parseSpec(priorText) : null
   const successOnly =
     prior !== null &&
+    !reservedChanged &&
     bodyHash(prior) === run.specHash &&
     bodyWithoutSuccess(prior) === bodyWithoutSuccess(spec) &&
     workType === run.workType &&
@@ -1286,6 +1300,7 @@ async function approve(args: string[], io: Io): Promise<number> {
     ...(heard ? { heard } : {}),
     ...(successOnly ? { successOnly } : {}),
     ...(accepted ? { accepted } : {}),
+    ...(reserved.hash ? { reserved: { hash: reserved.hash, count: reserved.rules.length } } : {}),
     ...(first ? { spent, budget: budgetOf(root, run), ...splitFields(split) } : {}),
   })
   const spend = first ? measurePlan(io, store, root, run, approval(null)) : null
@@ -1296,6 +1311,7 @@ async function approve(args: string[], io: Io): Promise<number> {
   } as NewEvent)
   const planned = spend ? plannedLine(spend.spent, spend.budget, split) : null
   writeRunFile(store, run.id, 'spec.md', approvedText)
+  if (reservedChanged) keepApproved(store, run.id, reserved)
   const duringBuild = isUncommittedBuild(run)
   const build = { step: 'build' as const, level: difficulty?.level ?? ('normal' as const) }
   // An unattended run says it when the build starts, and a build in progress has its own already.
@@ -1356,14 +1372,15 @@ async function approve(args: string[], io: Io): Promise<number> {
 
 export const planCommand: Command = {
   summary: 'Start, check, review and approve a spec, or publish a PRD',
-  usage: [START_USAGE, CHECK_USAGE, REVIEW_USAGE, APPROVE_USAGE, PUBLISH_USAGE],
+  usage: [START_USAGE, CHECK_USAGE, REVIEW_USAGE, RESERVE_USAGE, APPROVE_USAGE, PUBLISH_USAGE],
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub === 'start') return startPlan(rest, io)
     if (sub === 'check') return planCheck(rest, io)
     if (sub === 'review') return planReview(rest, io)
+    if (sub === 'reserve') return reservePlan(rest, io)
     if (sub === 'approve') return approve(rest, io)
     if (sub === 'publish') return publishPlan(rest, io)
-    throw usageError('Choose start, check, review, approve or publish.', USAGE)
+    throw usageError('Choose start, check, review, reserve, approve or publish.', USAGE)
   },
 }

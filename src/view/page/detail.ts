@@ -197,6 +197,23 @@ const criteria = (item: Work) => [
   ),
 ]
 
+const reserved = (rules: NonNullable<Work['reserved']>) => [
+  h('h2', {}, 'Checks that the builder did not see'),
+  h(
+    'ul',
+    { class: 'rows' },
+    rules.map(({ rule, passed }) => {
+      const [name, mark, label] = MARKS[passed ? 'met' : 'not met']
+      return h(
+        'li',
+        {},
+        h('span', { class: name, role: 'img', 'aria-label': label }, mark),
+        h('span', {}, prose(rule), h('small', {}, label)),
+      )
+    }),
+  ),
+]
+
 const altered = (lines: readonly string[]) => [
   h('h2', {}, 'It alters how it is checked'),
   h(
@@ -347,6 +364,7 @@ export function detail(item: Work | undefined, data: PageData): Child {
       ),
     ],
     item.criteria.length > 0 && criteria(item),
+    item.reserved && reserved(item.reserved),
     item.altered && altered(item.altered),
     item.review && review(item.review),
     item.story.length > 0 && story(item, readAt),

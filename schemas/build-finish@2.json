@@ -640,6 +640,25 @@
               },
               "required": ["goal", "result", "before", "after"],
               "additionalProperties": false
+            },
+            "reserved": {
+              "type": "object",
+              "properties": {
+                "hash": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "number"
+                },
+                "failed": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": ["hash", "count", "failed"],
+              "additionalProperties": false
             }
           },
           "required": ["attempt", "passed", "tree", "checks", "criteria"],

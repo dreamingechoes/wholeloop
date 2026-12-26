@@ -134,6 +134,8 @@ import {
   learnDecision,
   rehearsalGap,
   rehearsalResult,
+  reservedCheck,
+  reservedOutput,
   runLink,
   scope,
   slice,
@@ -166,6 +168,7 @@ const lastCheck = object({
   checksChanged: optional(strings),
   altered: optional(array(alteredCheck)),
   goal: optional(goalMeasured),
+  reserved: optional(reservedCheck),
 })
 const finding = object({ name: string, ok: boolean, detail: string })
 const leftoverWorktree = object({
@@ -421,7 +424,12 @@ export const outputSchemas = {
     }),
   ),
   'wholeloop/check@2': union(
-    object({ ...checkReport, unmeasured: optional(goalUnmeasured) }),
+    object({
+      ...checkReport,
+      unmeasured: optional(goalUnmeasured),
+      /** Why the reserved checks said nothing. */
+      reservedUnable: optional(string),
+    }),
     object({
       ...checkReport,
       changedByChecks: optional(strings),
@@ -438,6 +446,7 @@ export const outputSchemas = {
       checksChanged: optional(strings),
       altered: optional(array(alteredCheck)),
       goal: optional(goalMeasured),
+      reserved: optional(reservedCheck),
       attempt: number,
       limit: nullable(number),
     }),
@@ -927,6 +936,29 @@ export const outputSchemas = {
     notRehearsed: optional(array(object({ text: string, reasons: strings }))),
     duringBuild: optional(literal(true)),
   }),
+  'wholeloop/plan-reserve@1': object({
+    ...run,
+    folder: string,
+    file: string,
+    /** Set when it was created now. */
+    created: optional(literal(true)),
+    rules: strings,
+    problems: strings,
+    /** Whether the approval of the plan saw these. */
+    approved: boolean,
+    /** What each rule says about the code of today, with --check. */
+    today: optional(
+      array(
+        object({
+          rule: string,
+          status: oneOf('fails', 'passes', 'no answer'),
+          reason: optional(string),
+        }),
+      ),
+    ),
+    last: optional(nullable(reservedOutput)),
+    next: optional(string),
+  }),
   'wholeloop/plan-check@1': union(
     object({
       ...run,
@@ -1310,6 +1342,7 @@ export const outputSchemas = {
         after: nullable(afterRun),
         attempts: number,
         lastCheck: nullable(lastCheck),
+        reserved: optional(object({ hash: string, count: number })),
         from: optional(runLink),
         goalOf: optional(goalRun),
         unmeasured: optional(goalUnmeasured),

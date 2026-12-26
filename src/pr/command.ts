@@ -21,6 +21,7 @@ import { hostFor } from '../hosts/index.js'
 import { metricLines, metricOutput, readMetrics } from '../metrics/read.js'
 import { criterionLines } from '../plan/criteria.js'
 import { trackerReference } from '../plan/issue.js'
+import { reservedResults } from '../plan/reserved.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import {
   actor,
@@ -122,6 +123,7 @@ function buildBody(
     beforeChange,
     launch,
     summary: readRunFile(store, run.id, SUMMARY),
+    reserved: reservedResults(store, run),
     files,
     others: otherCommits(root, build, head),
     attention: attentionBetween(root, { from, to: head, files }, specText),

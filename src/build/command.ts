@@ -28,6 +28,7 @@ import { followLessons } from '../learn/adopted.js'
 import { headlessLessons, startLines } from '../learn/lessons.js'
 import { trackerReference } from '../plan/issue.js'
 import { branchName, DEFAULT_BRANCH_PATTERN } from '../plan/naming.js'
+import { requireReserved, reservedLines, reservedMoved, reservedStands } from '../plan/reserved.js'
 import { parseSpec } from '../plan/spec.js'
 import {
   checkoutPath,
@@ -190,6 +191,7 @@ async function start(args: string[], io: Io): Promise<number> {
     run.phase === 'in review' ||
     (run.phase === 'approved' && run.commit !== null)
   requireApprovedSpec(context)
+  requireReserved(store, run)
   const selection = values.settings as (typeof SETTINGS_CHOICES)[number] | undefined
   if (selection !== undefined && !SETTINGS_CHOICES.includes(selection))
     throw usageError('--settings takes commit, use or leave.', START_USAGE)
@@ -765,7 +767,8 @@ async function finish(args: string[], io: Io): Promise<number> {
   // Next to the spec, so the review skill reads it without running git (#66). The work folder is never
   // committed.
   const diffFile = writeChange(root, work, run.slug, from, to)
-  const passed = Boolean(last?.passed) && !changedSince
+  const reservedNow = reservedStands(store, run)
+  const passed = Boolean(last?.passed) && !changedSince && reservedNow
   const launch = passed || committed ? prepareLaunch({ root, store, run }) : null
   const approvals = run.approvals ?? repositoryPreferences(root, io.env).approvals.value
   // A build with a minimum shows the person nothing to approve until its review let it through.
@@ -829,6 +832,8 @@ async function finish(args: string[], io: Io): Promise<number> {
     ...formatCriteria(last?.criteria ?? []),
     ...(last?.sensitivityProblem ? [last.sensitivityProblem] : []),
     ...(last?.checksChanged ? [checksChangedLine(last.checksChanged)] : []),
+    ...(last?.reserved ? reservedLines(last.reserved) : []),
+    ...(reservedNow ? [] : [reservedMoved(run.slug).message]),
     ...(changedSince
       ? [
           `Files changed after the last check. Run wl check --for ${run.slug} again.`,
@@ -951,12 +956,15 @@ async function commit(args: string[], io: Io): Promise<number> {
       last?.sensitivityProblem ??
         (failed.length && last?.checks.every((check) => check.passed)
           ? `The checks for ${run.slug} passed, but a criterion did not: ${failed.map((criterion) => criterion.text).join('; ')}.`
-          : `The last recorded check for ${run.slug} did not pass.`),
+          : last?.reserved?.failed.length
+            ? `The checks for ${run.slug} passed, but a reserved one did not: ${last.reserved.failed.join('; ')}.`
+            : `The last recorded check for ${run.slug} did not pass.`),
       EXIT.refused,
       `fix the cause, then run wl check --for ${run.slug}`,
     )
   }
   refuseUnresolved(work, run)
+  requireReserved(store, run)
   verifyUsedSettings(work, run)
   const tree = workingTree(work)
   if (!checkedTree(last, tree))

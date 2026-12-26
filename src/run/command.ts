@@ -32,6 +32,7 @@ import { startPlan } from '../plan/command.js'
 import { sliceRuns, waitingFor } from '../plan/initiative.js'
 import { isWorkType } from '../plan/naming.js'
 import { answerTo, proposalStop, refusedStop } from '../plan/proposal.js'
+import { reservedMoved, reservedStands } from '../plan/reserved.js'
 import { reviewedLines } from '../plan/review-lines.js'
 import { planFile, proposedText, readyText, standingOf } from '../plan/standing.js'
 import { shownPath } from '../plan/workspace.js'
@@ -360,6 +361,11 @@ function nextStep(
     return 'plan'
   }
   if (building(run, person)) {
+    // A turn would only find out at its first check, and nobody but the person can approve them.
+    if (!reservedStands(store, run)) {
+      const { message, next } = reservedMoved(run.slug)
+      return needsPerson(run.slug, 'build', message, next)
+    }
     const wanted = reply ? null : specWanted(run)
     if (wanted) {
       // What a pull request already shows is changed by the person, and not by a plan behind it.
@@ -701,6 +707,8 @@ async function control(
     !workSinceStop(events) &&
     !heardSinceStop(events) &&
     !inspectionError &&
+    // Reserved checks that changed since then are what it waits for now.
+    (reservedStands(store, run) || priorStop.message === reservedMoved(run.slug).message) &&
     !(
       (options.person || grant.points.includes('result')) &&
       feedbackFor(run, Boolean(options.person))

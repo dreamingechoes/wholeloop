@@ -187,6 +187,22 @@
               "type": "string"
             }
           },
+          "reserved": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rule": {
+                  "type": "string"
+                },
+                "passed": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["rule", "passed"],
+              "additionalProperties": false
+            }
+          },
           "story": {
             "type": "array",
             "items": {

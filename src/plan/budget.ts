@@ -18,6 +18,7 @@ import { spentSoFar } from '../cost/command.js'
 import type { AdapterContext } from '../install/adapter.js'
 import { unconnectedMetrics } from '../integrations/connected.js'
 import { plannedMetrics } from '../metrics/plan.js'
+import { isOwnTerminal } from '../run/guard.js'
 import { builderOf, plannedLevel } from '../run/planned-model.js'
 import { undecided } from '../run/replan.js'
 import { count } from '../shared/count.js'
@@ -31,6 +32,7 @@ import type { Difficulty } from './difficulty.js'
 import { parseSlices } from './initiative.js'
 import { PRD_DRAFT_HASH } from './prd.js'
 import { proposedIn } from './proposal.js'
+import { changesSinceApproval, readReserved, reservedProblems } from './reserved.js'
 import { nextOf } from './review.js'
 import { planStanding } from './review-gate.js'
 import { scoreLine } from './review-lines.js'
@@ -131,6 +133,29 @@ function plannedDifficulty(
 }
 
 /** What the person reads before they approve this text, in a check and where a run stops for it. */
+/** What the person approves of the reserved checks. A session can build the change, so it only counts. */
+function plannedReserved(
+  store: string,
+  run: RunState,
+  env: NodeJS.ProcessEnv,
+): Pick<Approval, 'reserved'> {
+  const now = readReserved(store, run.id)
+  const { added, changed, removed } = changesSinceApproval(store, run.id, now)
+  const moved = added.length + changed.length + removed.length > 0
+  if (!now.hash && !moved) return {}
+  return {
+    reserved: {
+      count: now.rules.length,
+      ...(run.specHash && moved
+        ? {
+            changes: { added: added.length, changed: changed.length, removed: removed.length },
+            ...(isOwnTerminal(env) ? { rules: { added, changed, removed } } : {}),
+          }
+        : {}),
+    },
+  }
+}
+
 export function approvalFor(
   { root, store, run }: PlanContext,
   text: string,
@@ -148,6 +173,7 @@ export function approvalFor(
     ...shown,
     ...(unconnected.length ? { unconnected } : {}),
     ...plannedDifficulty(root, store, run, spec, env),
+    ...plannedReserved(store, run, env),
   }
 }
 
@@ -217,12 +243,14 @@ export function planCheck(args: string[], io: Io): number {
     const kept = readRunFile(store, run.id, 'spec.md')
     return kept === null ? null : parseSpec(kept)
   }
+  const reserved = readReserved(store, run.id)
   const found =
     written && text !== null
       ? run.kind === 'initiative'
         ? initiativeApprovalProblems(root, store, run, parseSpec(text)).problems
         : [
             ...changeApprovalProblems(root, store, run, parseSpec(text)),
+            ...reservedProblems(reserved, slug, io.env),
             // A person who takes the plan over decides it, and has nothing to declare.
             ...(io.env.WHOLELOOP_HEADLESS ? undecided(run, parseSpec(text), approvedSpec()) : []),
           ]
@@ -312,6 +340,7 @@ export function planCheck(args: string[], io: Io): number {
     writeAt: PLAN_WRITE_AT,
     written,
     ...request,
+    ...(!found.length && reserved.hash ? { reserved: reserved.hash } : {}),
     ...(problems.length ? { problems } : {}),
     ...(unasked.length ? { personChecks: unasked } : {}),
     ...(proposed.length ? { proposed } : {}),

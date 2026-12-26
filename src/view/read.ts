@@ -9,6 +9,8 @@ import { addCheckpointProgress, checkpointPlan } from '../learn/checkpoints.js'
 import { successIn } from '../learn/decision-due.js'
 import { writtenFile } from '../plan/document.js'
 import { scopeRuns } from '../plan/initiative.js'
+import { reservedResults } from '../plan/reserved.js'
+import { HEADLESS } from '../policy/policy.js'
 import { withInterruption } from '../run/interruption.js'
 import { attentionOf, GROUPS, type Group } from '../state/attention.js'
 import type { RunEvent } from '../state/events.js'
@@ -136,6 +138,10 @@ export function readView(env: NodeJS.ProcessEnv, now: number, patience?: number)
           ...{ run, state, project: project.name, runs: project.runs, events: log, document },
           ...{ attention: standing, next: project.next.get(state.slug) },
           ...{ invoke: project.invoke, request: project.request },
+          reserved: reservedResults(store, state).filter(
+            // A turn that builds can open this too, and only learns what failed.
+            ({ passed }) => !passed || !env[HEADLESS],
+          ),
           cost: costs.get(id) ?? { state: 'unknown', steps: [] },
           invalid: invalidEvents.filter(({ run }) => run === id).map(({ line }) => line),
         }),

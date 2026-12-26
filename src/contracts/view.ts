@@ -75,6 +75,8 @@ const viewWork = object({
   review: optional(viewReview),
   /** What it alters of the way it is checked. */
   altered: optional(strings),
+  /** The rules that the builder did not see, and whether they hold (#682). */
+  reserved: optional(array(object({ rule: string, passed: boolean }))),
   /** What wl log tells of it, the oldest first. */
   story: array(object({ at: string, text: string })),
   cost: viewCost,

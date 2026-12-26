@@ -2,6 +2,8 @@
 // for approval by pointing to it instead of writing the spec out again in its reply (#294).
 import { createHash } from 'node:crypto'
 import { CliError, EXIT } from '../cli/errors.js'
+import type { Value } from '../contracts/schema.js'
+import type { reservedPlan } from '../contracts/shared.js'
 import { parseTarget, TARGET_FORMS } from '../metrics/value.js'
 import { type PlannedDifficulty, plannedLine } from '../run/planned-model.js'
 import type { RunEvent } from '../state/events.js'
@@ -28,20 +30,31 @@ export interface Approval {
   scopes?: string[]
   /** The level of the change, or of each slice that has one, with the model that builds it. */
   difficulty?: PlannedDifficulty[]
+  reserved?: Value<typeof reservedPlan>
 }
 
 // The request pins the entire file: front matter can change the linked issue or work type.
 export const approvalHash = (text: string) => createHash('sha256').update(text).digest('hex')
 
 /** Whether this is the text that the last check read. */
-export function isRequested(events: readonly RunEvent[], text: string, changed: boolean): boolean {
+export function isRequested(
+  events: readonly RunEvent[],
+  text: string,
+  changed: boolean,
+  /** The reserved checks of now, which have to be the ones that it read too. */
+  reserved?: string | null,
+): boolean {
   const recent = [...events].reverse()
   const request = recent.findIndex((event) => event.type === 'plan.checked' && event.approvalHash)
-  if (request < 0) return true // Older runs and terminal workflows may have no recorded request.
+  // Older runs and terminal workflows may have no recorded request. Reserved checks are newer than both.
+  if (request < 0) return !(changed && reserved)
   const event = recent[request]
   if (event?.type !== 'plan.checked') return true
   const previous = recent.findIndex(({ type }) => type === 'plan.approved')
-  return previous < 0 || request < previous ? event.approvalHash === approvalHash(text) : !changed
+  return previous < 0 || request < previous
+    ? event.approvalHash === approvalHash(text) &&
+        (reserved === undefined || (event.reserved ?? null) === reserved)
+    : !changed
 }
 
 export function requireRequestedPlan(
@@ -49,8 +62,9 @@ export function requireRequestedPlan(
   slug: string,
   text: string,
   changed: boolean,
+  reserved: string | null = null,
 ): void {
-  if (!isRequested(events, text, changed))
+  if (!isRequested(events, text, changed, reserved))
     throw new CliError(
       'The plan has changed since it was shown for approval.',
       EXIT.refused,
@@ -107,6 +121,25 @@ export function approvalOf(text: string, file: string): Approval {
   }
 }
 
+/** Their number, and what is different since the approval. The rules come only for the person. */
+function reservedApproval(reserved: Approval['reserved']): string[] {
+  if (!reserved) return []
+  const { count, changes, rules } = reserved
+  const parts = changes
+    ? (['added', 'changed', 'removed'] as const).flatMap((kind) =>
+        changes[kind] ? [`${changes[kind]} ${kind}`] : [],
+      )
+    : []
+  return [
+    `Reserved checks: ${count}${parts.length ? `. Since the approval: ${parts.join(', ')}` : ''}`,
+    ...(rules
+      ? (['added', 'changed', 'removed'] as const).flatMap((kind) =>
+          rules[kind].map((rule) => `- ${kind}: ${rule}`),
+        )
+      : []),
+  ]
+}
+
 export function approvalLines(approval: Approval): string[] {
   const list = (title: string, lines: string[], mark: (index: number) => string) =>
     lines.length ? [`${title}:`, ...lines.map((line, index) => `${mark(index)} ${line}`)] : []
@@ -117,6 +150,7 @@ export function approvalLines(approval: Approval): string[] {
       ? approval.difficulty.map((planned) => `Difficulty: ${plannedLine(planned)}`)
       : list('Difficulty', (approval.difficulty ?? []).map(plannedLine), () => '-')),
     ...list('Criteria', approval.criteria, (index) => `${index + 1}.`),
+    ...reservedApproval(approval.reserved),
     ...list('Scopes', approval.scopes ?? [], () => '-'),
     ...list('Baselines', approval.baselines ?? [], () => '-'),
     ...list('Targets', approval.targets ?? [], () => '-'),

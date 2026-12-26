@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/plan-reserve@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/plan-reserve@1"
+    },
+    "run": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "folder": {
+      "type": "string"
+    },
+    "file": {
+      "type": "string"
+    },
+    "created": {
+      "const": true
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "problems": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "approved": {
+      "type": "boolean"
+    },
+    "today": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "rule": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["fails", "passes", "no answer"]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": ["rule", "status"],
+        "additionalProperties": false
+      }
+    },
+    "last": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "at": {
+              "type": "string"
+            },
+            "tree": {
+              "type": "string"
+            },
+            "results": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "rule": {
+                    "type": "string"
+                  },
+                  "commands": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "status": {
+                    "enum": ["passed", "failed", "no answer"]
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "output": {
+                    "type": "string"
+                  }
+                },
+                "required": ["rule", "commands", "status", "output"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["at", "results"],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "next": {
+      "type": "string"
+    }
+  },
+  "required": ["schema", "run", "slug", "folder", "file", "rules", "problems", "approved"],
+  "additionalProperties": false
+}

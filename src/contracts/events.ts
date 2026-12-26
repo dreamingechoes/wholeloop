@@ -102,6 +102,7 @@ import {
   learnDecision,
   rehearsalGap,
   rehearsalResult,
+  reservedCheck,
   runLink,
   scope,
   slice,
@@ -246,6 +247,8 @@ export const eventSchema = union(
     writeAt: optional(number),
     written: optional(boolean),
     approvalHash: optional(string),
+    /** The reserved checks that were shown with it. */
+    reserved: optional(string),
     /** What keeps the written text from being approved (#623). */
     problems: optional(array(string)),
     /** What the spec leaves to the person without the tracker item asking for it. */
@@ -276,6 +279,7 @@ export const eventSchema = union(
     writing: optional(nullable(number)),
     cost: optional(stepCost),
     accepted: optional(planAccepted),
+    reserved: optional(object({ hash: string, count: number })),
   }),
   // What the person was shown before publishing. The creation refuses anything else (#473).
   event('plan.publication-shown', { digest: string }),
@@ -337,6 +341,7 @@ export const eventSchema = union(
     altered: optional(array(alteredCheck)),
     /** What the change moved, when it is an attempt of a goal (#605). */
     goal: optional(goalMeasured),
+    reserved: optional(reservedCheck),
   }),
   event('goal.unmeasured', { unmeasured: goalUnmeasured }),
   // The person lets an attempt change what the measure is made of, up to these versions (#605).
