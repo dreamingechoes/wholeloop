@@ -392,6 +392,7 @@ New styles.
     args: ['plan', 'start', SLUG, '--in', initiative, 'Collapse spaces in titles'],
   },
   { name: name('open'), args: ['open', SLUG] },
+  { name: name('plan-reserve'), args: ['plan', 'reserve', SLUG] },
   { name: name('plan-check'), args: ['plan', 'check', SLUG] },
   {
     name: name('plan-check'),

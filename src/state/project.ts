@@ -28,6 +28,7 @@ import type {
   replanned,
 } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
+import type { reservedCheck } from '../contracts/shared.js'
 import type { signalRun, unreproduced } from '../contracts/signals.js'
 import { type ResearchAngle, withAngle } from '../discover/angles.js'
 import {
@@ -237,7 +238,10 @@ export interface RunState {
     checksChanged?: string[]
     altered?: Extract<RunEvent, { type: 'check.recorded' }>['altered']
     goal?: Value<typeof goalMeasured>
+    reserved?: Value<typeof reservedCheck>
   } | null
+  /** The reserved checks that the approval of the plan saw (#682). */
+  reserved?: { hash: string; count: number }
   /** The goal that it is an attempt of, with when it started (#605). */
   goalOf?: Value<typeof goalRun>
   /** Why the last check could not say whether it helps its goal. */
@@ -841,7 +845,9 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         // A new spec needs fresh proof, but the same build keeps its attempts. Keep a failure
         // so reaching the limit still blocks the run (#174).
         if (isUncommittedBuild(state)) {
-          if (state.specHash !== event.hash && state.lastCheck?.passed) state.lastCheck = null
+          const other =
+            state.specHash !== event.hash || state.reserved?.hash !== event.reserved?.hash
+          if (other && state.lastCheck?.passed) state.lastCheck = null
         } else if (!event.successOnly) state.phase = 'approved'
         if (state.specHash !== event.hash) settleSpecAnswers(state, 'spec')
         if (state.planReviews) {
@@ -852,6 +858,8 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           else delete state.planReviews.accepted
         }
         if (event.criteria) state.criteria = event.criteria
+        if (event.reserved) state.reserved = event.reserved
+        else delete state.reserved
         state.specHash = event.hash
         state.workType = event.workType ?? state.workType
         state.issue = event.issue === undefined ? state.issue : event.issue
@@ -944,6 +952,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
           ...(event.checksChanged ? { checksChanged: event.checksChanged } : {}),
           ...(event.altered ? { altered: event.altered } : {}),
           ...(event.goal ? { goal: event.goal } : {}),
+          ...(event.reserved ? { reserved: event.reserved } : {}),
         }
         state.history.push({
           followUp: state.followUp,
@@ -955,6 +964,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
             ...(event.criteria ?? []).flatMap((criterion, index) =>
               criterion.status === 'failed' ? [`criterion ${index + 1}`] : [],
             ),
+            ...(event.reserved?.failed.length ? ['reserved checks'] : []),
             ...(event.goal && event.goal.result !== 'gain' ? ['no gain for its goal'] : []),
           ],
           failedEvidence: [

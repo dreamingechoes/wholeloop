@@ -81,64 +81,40 @@ function independentEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 }
 
 /**
- * Runs `use` in a detached checkout of the base with the build's changed test files applied and
- * the base's own setup done. The checkout is removed afterwards, whatever happened.
+ * Runs `use` in a detached checkout of a commit, once `fill` has put its files there and their own setup
+ * is done. The checkout is removed afterwards, whatever happened. `named` is what its problems call it.
  */
-export async function onBase<T>(
+export async function inCopy<T>(
   root: string,
-  base: string,
-  tree: string,
-  files: string[],
+  commit: string,
+  named: string,
+  fill: (git: (args: string[], input?: Buffer) => Buffer) => void,
   options: RunOptions,
   use: (checkout: string, env: NodeJS.ProcessEnv) => Promise<T>,
 ): Promise<T | { reason: string }> {
   const project = options.project ?? projectRunner(options.cwd, options.env)
   return untilCleaned(async () => {
     const folder = mkdtempSync(join(tmpdir(), 'wl-sensitivity-'))
-    const checkout = join(folder, 'base')
+    const checkout = join(folder, named)
     const env = { ...independentEnv(options.env), PWD: checkout, INIT_CWD: checkout }
     const gitEnv = independentEnv(process.env)
-    const worktree = (args: string[]) =>
-      execFileSync(program('git'), ['-c', 'core.hooksPath=/dev/null', 'worktree', ...args], {
-        cwd: root,
+    const git = (cwd: string, args: string[], input?: Buffer) =>
+      execFileSync(program('git'), args, {
+        cwd,
         env: gitEnv,
-        stdio: ['ignore', 'pipe', 'pipe'],
+        maxBuffer: 64 * 1024 * 1024,
+        ...(input ? { input } : {}),
+        stdio: [input ? 'pipe' : 'ignore', 'pipe', 'pipe'],
       })
+    const worktree = (args: string[]) =>
+      git(root, ['-c', 'core.hooksPath=/dev/null', 'worktree', ...args])
     let added = false
     try {
-      worktree(['add', '--quiet', '--detach', checkout, base])
+      worktree(['add', '--quiet', '--detach', checkout, commit])
       added = true
-      if (files.length) {
-        // Literal pathspecs are needed even for files whose names contain glob characters.
-        const patch = execFileSync(
-          program('git'),
-          [
-            '--literal-pathspecs',
-            'diff',
-            '--binary',
-            '--no-ext-diff',
-            '--no-renames',
-            base,
-            tree,
-            '--',
-            ...files,
-          ],
-          {
-            cwd: root,
-            env: gitEnv,
-            maxBuffer: 64 * 1024 * 1024,
-            stdio: ['ignore', 'pipe', 'pipe'],
-          },
-        )
-        execFileSync(program('git'), ['apply', '--index', '--binary', '-'], {
-          cwd: checkout,
-          env: gitEnv,
-          input: patch,
-          stdio: ['pipe', 'pipe', 'pipe'],
-        })
-      }
-      // Install only what the base declares. Linking dependencies or ignored files from the build
-      // would let the trial depend on the very change it is meant to remove.
+      fill((args, input) => git(checkout, args, input))
+      // Install only what these files declare. Linking dependencies or ignored files from the build
+      // would let a trial depend on the very change it is meant to remove.
       const setup = setupCommand(readConfig(checkout), checkout)
       if (setup) {
         const prepared = await runProjectCommand(
@@ -152,13 +128,13 @@ export async function onBase<T>(
           'setup',
         )
         if (prepared.exitCode !== 0 || prepared.timedOut)
-          return { reason: `base setup did not pass: ${setup.command}` }
+          return { reason: `${named} setup did not pass: ${setup.command}` }
       }
       return await use(checkout, env)
     } catch (error) {
       if (error instanceof ProjectEnvironmentError) throw error
       return {
-        reason: `the base trial could not run: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`,
+        reason: `the ${named} trial could not run: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`,
       }
     } finally {
       if (added) worktree(['remove', '--force', checkout])
@@ -166,6 +142,32 @@ export async function onBase<T>(
     }
   })
 }
+
+/** The base with the build's changed test files applied. */
+export const onBase = <T>(
+  root: string,
+  base: string,
+  tree: string,
+  files: string[],
+  options: RunOptions,
+  use: (checkout: string, env: NodeJS.ProcessEnv) => Promise<T>,
+): Promise<T | { reason: string }> =>
+  inCopy(
+    root,
+    base,
+    'base',
+    (git) => {
+      if (!files.length) return
+      // Literal pathspecs are needed even for files whose names contain glob characters.
+      const patch = git([
+        ...['--literal-pathspecs', 'diff', '--binary', '--no-ext-diff', '--no-renames'],
+        ...[base, tree, '--', ...files],
+      ])
+      git(['apply', '--index', '--binary', '-'], patch)
+    },
+    options,
+    use,
+  )
 
 export async function trialOnBase(
   root: string,

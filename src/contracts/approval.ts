@@ -1,7 +1,7 @@
 // What the person reads before approving a plan. The check of the plan and a run that stops for the
 // approval show the same.
 import { array, nullable, object, optional, string } from './schema.js'
-import { strings, taskDifficulty } from './shared.js'
+import { reservedPlan, strings, taskDifficulty } from './shared.js'
 
 /** The level of a task and what a headless build of it would run with. */
 const plannedDifficulty = object({
@@ -26,4 +26,5 @@ export const approvePlan = object({
   scopes: optional(strings),
   /** One for a change, or one for each slice that has a level. */
   difficulty: optional(array(plannedDifficulty)),
+  reserved: optional(reservedPlan),
 })

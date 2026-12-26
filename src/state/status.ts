@@ -308,6 +308,7 @@ function describeChange(
   const failing = run.lastCheck?.checks.filter((check) => !check.passed).map((check) => check.name)
   if (run.lastCheck?.goal && run.lastCheck.goal.result !== 'gain' && !failing?.length)
     failing?.push(`the gain for ${run.lastCheck.goal.goal.slug}`)
+  if (run.lastCheck?.reserved?.failed.length) failing?.push('a reserved check')
   const attempt = `attempt ${run.attempts} of ${run.limit ?? '?'}`
   switch (run.phase) {
     case 'planning':

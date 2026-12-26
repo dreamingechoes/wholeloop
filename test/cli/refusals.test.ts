@@ -20,7 +20,7 @@ describe('refusals', () => {
     [['check', '--for', 'tidy-titles'], 3, 'No work named tidy-titles here.'],
     [['plan', 'start', 'Tidy titles'], 2, 'Name the work with 2 to 5 English words'],
     [['plan', 'approve', 'tidy-titles'], 3, 'No plan named tidy-titles here.'],
-    [['plan', 'archive'], 2, 'Choose start, check, review, approve or publish.'],
+    [['plan', 'archive'], 2, 'Choose start, check, review, reserve, approve or publish.'],
     [['build', 'start', 'tidy-titles'], 3, 'No work named tidy-titles here.'],
     [['build', 'finish'], 2, 'Name the work by its slug.'],
     [['build', 'commit', 'tidy-titles', '--message', 'tidy'], 3, 'No work named tidy-titles here.'],

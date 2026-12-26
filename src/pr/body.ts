@@ -41,6 +41,8 @@ export interface PullRequest {
   launch?: ReleaseLaunch | null
   /** What the build wrote for the reviewer (#562). Without it, the reason of the commit is shown. */
   summary?: string | null
+  /** The rules that the builder did not see (#682). */
+  reserved?: { text: string; passed: boolean }[]
 }
 
 const STATUS: Record<string, string> = {
@@ -264,6 +266,7 @@ export function pullRequestBody({
   files,
   others,
   attention = [],
+  reserved = [],
   setup = [],
   shared = [],
   followUps = [],
@@ -307,6 +310,13 @@ export function pullRequestBody({
       : []),
     ...proposedLines(run),
     ...criteria(spec, run),
+    ...(reserved.length
+      ? [
+          '### Checks that the builder did not see',
+          ...reserved.map(({ text, passed }) => `- [${passed ? 'x' : ' '}] ${text}`),
+          '',
+        ]
+      : []),
     ...(run.taskNote ? [`**Task:** ${run.taskNote}`, ''] : []),
     ...(altered.length
       ? ['### How it is checked', ALTERS, ...altered.map((item) => `- ${alteredLine(item)}`), '']

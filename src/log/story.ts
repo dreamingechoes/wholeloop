@@ -228,7 +228,7 @@ const TELL: Tell = {
     matters: true,
   }),
   'plan.approved': (event) => ({
-    text: `${event.slices ? 'Initiative' : 'Spec'} approved${decidedBy(event)}${event.difficulty ? ` as ${event.difficulty.level}` : ''}${event.slices ? `, with ${amount(event.slices.length, 'slice')}` : ''}${event.scopes ? ` in ${amount(event.scopes.length, 'scope')}` : ''}`,
+    text: `${event.slices ? 'Initiative' : 'Spec'} approved${decidedBy(event)}${event.difficulty ? ` as ${event.difficulty.level}` : ''}${event.slices ? `, with ${amount(event.slices.length, 'slice')}` : ''}${event.scopes ? ` in ${amount(event.scopes.length, 'scope')}` : ''}${event.reserved ? `, with ${amount(event.reserved.count, 'reserved check')}` : ''}`,
     details: [event.policy?.evidence, ...(event.criteria ? agreedLines(event.criteria) : [])],
     matters: true,
   }),
@@ -255,10 +255,11 @@ const TELL: Tell = {
   'build.preparation-cleared': null,
   'build.setup': null,
   'build.started': ({ branch }) => ({ text: `Build started on ${branch}`, matters: true }),
-  'check.recorded': ({ attempt, passed, checks, criteria, goal }) => {
+  'check.recorded': ({ attempt, passed, checks, criteria, goal, reserved }) => {
     const failed = [
       ...checks.filter((check) => !check.passed).map(({ name }) => name),
       ...(criteria ?? []).filter(({ status }) => status === 'failed').map(({ text }) => text),
+      ...(reserved?.failed ?? []),
       ...(goal && goal.result !== 'gain' ? [`it does not help ${goal.goal.slug}`] : []),
     ]
     return {

@@ -36,6 +36,35 @@ export const alteredCheck = object({
   /** The checks that it decides about. Without them, it runs somewhere else. */
   checks: optional(array(string)),
 })
+/** The reserved checks of an attempt (#682). Only the rules that failed are named. */
+export const reservedCheck = object({
+  /** The rules and files that ran, which are the ones that the plan was approved with. */
+  hash: string,
+  count: number,
+  failed: array(string),
+})
+/** What the reserved checks printed, which only the person reads. */
+export const reservedOutput = object({
+  at: string,
+  /** Absent when they ran on the code of today. */
+  tree: optional(string),
+  results: array(
+    object({
+      rule: string,
+      commands: array(string),
+      status: oneOf('passed', 'failed', 'no answer'),
+      reason: optional(string),
+      output: string,
+    }),
+  ),
+})
+/** The reserved checks of a plan, for whoever approves it. */
+export const reservedPlan = object({
+  count: number,
+  /** Since the last approval. The rules are named only in the person's own terminal. */
+  changes: optional(object({ added: number, changed: number, removed: number })),
+  rules: optional(object({ added: array(string), changed: array(string), removed: array(string) })),
+})
 export const baselineCheck = object({
   name: string,
   command: string,

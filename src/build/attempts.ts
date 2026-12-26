@@ -25,6 +25,7 @@ import {
   runProjectCommand,
 } from '../integrations/project-runner.js'
 import { criterionLines, parseCriterion } from '../plan/criteria.js'
+import { requireReserved, reservedLines } from '../plan/reserved.js'
 import { parseSpec } from '../plan/spec.js'
 import { checkoutPath } from '../plan/workspace.js'
 import { HEADLESS } from '../policy/policy.js'
@@ -37,6 +38,7 @@ import { changedChecks, checksChangedLine } from './check-changes.js'
 import { loadRun } from './context.js'
 import { formatCriteria, verifyCriteria } from './criteria.js'
 import { howChecked } from './how-checked.js'
+import { checkReserved } from './reserved.js'
 import { verifySensitivity } from './sensitivity.js'
 import { verifyUsedSettings } from './settings-choice.js'
 import { prepareBuildSetup } from './setup.js'
@@ -196,6 +198,7 @@ export async function checkForBuild(
 
   // Markers left from a merge of the base would fail a check and spend an attempt (#247).
   refuseUnresolved(work, run)
+  requireReserved(store, run)
   if (run.settingsDecision?.choice !== 'leave') warnMissingChecks(io, root, work, run.slug)
   const project = projectRunner(work, io.env)
   const setup =
@@ -263,8 +266,39 @@ export async function checkForBuild(
   const checksChanged = changedChecks(run.startChecks, detected.checks)
   // A run that failed stops before its last test, so only one that passed says which ones are gone.
   const altered = report.passed ? how.withTests(report.checks) : how.altered
-  const verifiedAll =
+  const visible =
     report.passed && !problem && !criteria.some((criterion) => criterion.status === 'failed')
+  const answer =
+    visible && run.reserved
+      ? await during(
+          io.live,
+          'reserved checks',
+          () => checkReserved(context, after, options),
+          (result) => Boolean(result && 'seen' in result && !result.seen.failed.length),
+        )
+      : null
+  if (answer && 'unable' in answer) {
+    const { unable } = answer
+    appendEvent(store, run.id, root, { type: 'check.unable', checks: [unable] })
+    if (flags.json)
+      printJson(io, 'wholeloop/check@2', {
+        ...{ ...reportJson(report), passed: false, reservedUnable: unable.reason },
+      })
+    else
+      io.out(
+        [
+          ...formatLine(formatted),
+          formatReport(report),
+          ...formatCriteria(criteria),
+          `Reserved checks: ${unable.reason}.`,
+          'No attempt was used.',
+          'Next: stop here, and ask the person to look at them.',
+        ].join('\n'),
+      )
+    return EXIT.negative
+  }
+  const reserved = answer?.seen
+  const verifiedAll = visible && !reserved?.failed.length
   const goal = goalOfRun(store, run)
   // A change that breaks something has nothing to measure yet.
   const reading = goal && verifiedAll ? await measureAttempt(context, goal, after, io) : null
@@ -297,6 +331,7 @@ export async function checkForBuild(
     ...(problem ? [problem] : []),
     ...rewrittenLines(rewritten),
     ...(checksChanged.length ? [checksChangedLine(checksChanged)] : []),
+    ...(reserved ? reservedLines(reserved) : []),
     ...(measured ? measuredLines(measured) : []),
   ]
   // Before the event, so whoever reads the failure from the record finds its output too. Another
@@ -319,6 +354,7 @@ export async function checkForBuild(
     ...(checksChanged.length ? { checksChanged } : {}),
     ...(altered.length ? { altered } : {}),
     ...(measured ? { goal: measured } : {}),
+    ...(reserved ? { reserved } : {}),
   })
   const now = goal && measured && !passed ? loadRun(io, slug, 'wl check --for <slug>') : null
   const over = now && goal && settleAttempt(now, goal)
@@ -331,6 +367,7 @@ export async function checkForBuild(
       ...(checksChanged.length ? { checksChanged } : {}),
       ...(altered.length ? { altered } : {}),
       ...(measured ? { goal: measured } : {}),
+      ...(reserved ? { reserved } : {}),
       attempt,
       limit: run.limit,
       ...(formatted ? { format: formatted } : {}),
@@ -344,7 +381,7 @@ export async function checkForBuild(
         ...formatLine(formatted),
         ...lines,
         report.passed && !passed
-          ? `Attempt ${attempt} of ${run.limit} failed: ${verifiedAll ? `it does not help ${goal?.slug}` : problem ? 'missing sensitivity proof' : 'a criterion failed'}.`
+          ? `Attempt ${attempt} of ${run.limit} failed: ${verifiedAll ? `it does not help ${goal?.slug}` : problem ? 'missing sensitivity proof' : reserved?.failed.length ? 'a reserved check failed' : 'a criterion failed'}.`
           : `Attempt ${attempt} of ${run.limit}.`,
         ...(over && goal
           ? [

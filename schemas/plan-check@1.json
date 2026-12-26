@@ -101,6 +101,57 @@
                     "required": ["level", "client", "model"],
                     "additionalProperties": false
                   }
+                },
+                "reserved": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "changes": {
+                      "type": "object",
+                      "properties": {
+                        "added": {
+                          "type": "number"
+                        },
+                        "changed": {
+                          "type": "number"
+                        },
+                        "removed": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["added", "changed", "removed"],
+                      "additionalProperties": false
+                    },
+                    "rules": {
+                      "type": "object",
+                      "properties": {
+                        "added": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "changed": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "removed": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": ["added", "changed", "removed"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["count"],
+                  "additionalProperties": false
                 }
               },
               "required": ["file", "goal", "criteria", "assumptions", "questions"],
@@ -278,6 +329,57 @@
                 "required": ["level", "client", "model"],
                 "additionalProperties": false
               }
+            },
+            "reserved": {
+              "type": "object",
+              "properties": {
+                "count": {
+                  "type": "number"
+                },
+                "changes": {
+                  "type": "object",
+                  "properties": {
+                    "added": {
+                      "type": "number"
+                    },
+                    "changed": {
+                      "type": "number"
+                    },
+                    "removed": {
+                      "type": "number"
+                    }
+                  },
+                  "required": ["added", "changed", "removed"],
+                  "additionalProperties": false
+                },
+                "rules": {
+                  "type": "object",
+                  "properties": {
+                    "added": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "changed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "removed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": ["added", "changed", "removed"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["count"],
+              "additionalProperties": false
             }
           },
           "required": ["file", "goal", "criteria", "assumptions", "questions"],

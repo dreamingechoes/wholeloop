@@ -35,6 +35,8 @@ export interface EntryInput {
   /** What its code host calls a pull request. */
   request: string
   cost: ViewCost
+  /** The result of each reserved check that the reader may know. */
+  reserved: readonly { text: string; passed: boolean }[]
   /** Lines of the record that cannot be read. */
   invalid: readonly number[]
 }
@@ -195,6 +197,9 @@ export function entryOf(input: EntryInput): ViewWork {
     criteria: criteriaOf(input),
     ...(review ? { review } : {}),
     ...(altered?.length ? { altered: altered.map(alteredLine) } : {}),
+    ...(input.reserved.length
+      ? { reserved: input.reserved.map(({ text, passed }) => ({ rule: text, passed })) }
+      : {}),
     story: tell(events, { slug: run.slug, all: false }).map(({ at, text, short }) => ({
       at,
       text: oneLine(short ?? text, 240).line,

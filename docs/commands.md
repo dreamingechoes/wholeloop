@@ -140,6 +140,7 @@ Start, check, review and approve a spec, or publish a PRD
 wl plan start <slug> [--type <type>|initiative] [--issue <n>] [--from <problem>|<brief>] [--after <slug> [--error <id>]] [--for <goal>] [--lesson <id>] [--in <initiative>] [--prd <path>] [--guide <name>] "<idea>" [--json]
 wl plan check <slug> [--json]
 wl plan review <slug> [--rounds <n>] [--client <id>] [--model <id>] [--json]
+wl plan reserve <slug> [--check | --last] [--json]
 wl plan approve <slug> [--by policy] [--accept "<why>"] [--json]
 wl plan publish <initiative> [--create] [--json]
 ```
